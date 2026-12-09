@@ -1,0 +1,9345 @@
+# ignorespec cases: profile=icase seeds=0..299; expect = git version 2.43.0 check-ignore -v
+### icase-0
+config ignorecase
+--- .gitignore
+/sRc/[]a]/
+AB
+c/a**
+a /!
+--- C/.gitignore
+/[\]]
+--- C/!/.gitignore
+/#a/*b/[[:lower:]]
+!a/aB/
+--- aB/.gitignore
+!AB
+!src
+--- aB/~/.gitignore
+![A]
+/*a*/*.C/
+--- c/sRc/.gitignore
+![!]]
+ !!a/?
+--- tree
+.x/#/!
+A
+A⟨20⟩
+AB/src
+C/!/]/A
+]/a\B
+a
+aB/~/a
+c/sRc/#a
+~/a
+--- expect
+I AB/ ⇐ .gitignore:2:AB
+I AB/src ⇐ .gitignore:2:AB
+I aB/ ⇐ .gitignore:2:AB
+I aB/.gitignore ⇐ .gitignore:2:AB
+I aB/~/ ⇐ .gitignore:2:AB
+I aB/~/.gitignore ⇐ .gitignore:2:AB
+I aB/~/a ⇐ .gitignore:2:AB
+### icase-1
+config ignorecase
+--- .gitignore
+/[ab]/\A/
+/-/#a/*b
+!a/*.C⟨20⟩
+^/!A
+--- AB/.gitignore
+.C/*A*/
+[]a]/**
+--- ^/ba/.gitignore
+c/*.O
+\!a**b/a**/
+--- k.o/.gitignore
+*b/[[:lower:]]/[A-C]
+*b/!
+--- .git/info/exclude
+ \?/*.c
+^/[a/!
+src/a**b
+--- tree
+!
+#
+-/A /Src
+AB/src
+K.O
+\/ba
+^/ba/x?/aB
+a.o/!A/*
+a/\
+k.o/k.o/!
+src
+--- expect
+### icase-2
+config ignorecase
+--- .gitignore
+!#a
+![[:BOGUS:]]/*b
+--- a-B/.gitignore
+!k.o
+/[A-]\⟨20⟩⟨20⟩
+[a-]
+--- core.excludesFile
+src/!/
+/[a
+--- tree
+!/ab
+#a/k.o/.x/a\b
+.c
+A
+]/Src/ab
+^
+a-B/B
+a.o
+a\b
+--- expect
+! #a/ ⇐ .gitignore:1:!#a
+### icase-3
+config ignorecase
+--- .gitignore
+![--A]/[*]⟨20⟩⟨20⟩
+--- b/.gitignore
+![!a]/build
+!!a/
+!**b/*A*
+--- tree
+.c/x?
+A
+AB/X.c
+a\b/build
+b/!a
+bUILD/a.o
+--- expect
+### icase-4
+config ignorecase
+--- .gitignore
+*.O
+src/?*/
+A/*A*/
+**/*b/[A
+--- !a/.gitignore
+BUILD
+# c
+--- AB/.gitignore
+/?/***
+--- AB/]/.gitignore
+!/build/AB⟨20⟩⟨20⟩
+*.o
+ab
+--- B/*/-/.gitignore
+a.o/[[:BOGUS:]]
+--- X?/a-b/.gitignore
+B
+--- \/.gitignore
+![[:PUNCT:]]/
+--- core.excludesFile
+[!a]/
+[[:upper:]]/b
+--- tree
+!
+!a/aB/*/a\b
+#/.c
+*/AB
+AB/]/K.o
+B/*/-/b
+X?/a-b/*
+\/!/a-B
+a-b/a.o
+ab/a⟨20⟩
+src
+--- expect
+I !a/aB/*/ ⇐ core.excludesFile:1:[!a]/
+I !a/aB/*/a\b ⇐ core.excludesFile:1:[!a]/
+I #/ ⇐ core.excludesFile:1:[!a]/
+I #/.c ⇐ core.excludesFile:1:[!a]/
+I */ ⇐ core.excludesFile:1:[!a]/
+I */AB ⇐ core.excludesFile:1:[!a]/
+I AB/]/ ⇐ core.excludesFile:1:[!a]/
+I AB/]/.gitignore ⇐ core.excludesFile:1:[!a]/
+I AB/]/K.o ⇐ core.excludesFile:1:[!a]/
+I B/ ⇐ core.excludesFile:1:[!a]/
+I B/*/ ⇐ core.excludesFile:1:[!a]/
+I B/*/-/ ⇐ core.excludesFile:1:[!a]/
+I B/*/-/.gitignore ⇐ core.excludesFile:1:[!a]/
+I B/*/-/b ⇐ core.excludesFile:1:[!a]/
+I \/ ⇐ core.excludesFile:1:[!a]/
+I \/!/ ⇐ core.excludesFile:1:[!a]/
+I \/!/a-B ⇐ core.excludesFile:1:[!a]/
+I \/.gitignore ⇐ core.excludesFile:1:[!a]/
+I a-b/a.o ⇐ .gitignore:1:*.O
+### icase-5
+config ignorecase
+--- A-b/.gitignore
+/.c\⟨20⟩
+a**/
+--- B/!/aB/.gitignore
+!a\b/
+--- a /.gitignore
+/\a/[[:bogus:]]/
+!a\ /\\
+ \A
+# c
+--- x?/!/\/.gitignore
+[A-Z]
+]/a**
+/[ab]
+--- .git/info/exclude
+#/A⟨20⟩
+/[ab]
+--- core.excludesFile
+A/aB
+![[:bogus:]]
+--- tree
+A-b/ba
+B/!/aB/#a
+BUIld
+[ab]/-
+[ab]/a\b
+a
+a /]
+a-b
+b
+x?/!/\/src
+--- expect
+I B/ ⇐ .git/info/exclude:2:/[ab]
+I B/!/ ⇐ .git/info/exclude:2:/[ab]
+I B/!/aB/ ⇐ .git/info/exclude:2:/[ab]
+I B/!/aB/#a ⇐ .git/info/exclude:2:/[ab]
+I B/!/aB/.gitignore ⇐ .git/info/exclude:2:/[ab]
+I a ⇐ .git/info/exclude:2:/[ab]
+I b ⇐ .git/info/exclude:2:/[ab]
+### icase-6
+config ignorecase
+--- .gitignore
+!x.c/[ab]
+[!]]
+*/[A\-C]/aB
+--- !a/.gitignore
+[[:]
+!\\/
+[^A]
+--- tree
+!a/*
+buIlD/a /*
+x.c
+x?/aB
+--- expect
+I !a/* ⇐ !a/.gitignore:3:[^A]
+I buIlD/a /* ⇐ .gitignore:2:[!]]
+### icase-7
+config ignorecase
+--- .gitignore
+\?
+!x?/
+/\\/ab/
+!**b/[[:bogus:]]
+---  a/\/.gitignore
+!/src/?/[[:lower:]]
+a*
+--- c/.gitignore
+[a\-c]
+/a/
+/a\ /a*/[A-]/
+--- .git/info/exclude
+!a
+**B/**b
+\**/a /A**B
+--- tree
+ a/\/a-b/!
+ a/a /]/x?
+!a
+AB/ a/^
+a\b/src
+ab
+c/A
+k.o
+--- expect
+I  a/\/a-b/ ⇐  a/\/.gitignore:2:a*
+I  a/\/a-b/! ⇐  a/\/.gitignore:2:a*
+I c/A ⇐ c/.gitignore:1:[a\-c]
+### icase-8
+config ignorecase
+--- ab/.gitignore
+#b/build
+\A⟨20⟩⟨20⟩
+--- .git/info/exclude
+*.C/?*/
+--- core.excludesFile
+![A-Z]/
+[[:alpha:]
+--- tree
+[ab]
+\
+a-B/A
+ab/[ab]/b
+build
+src
+--- expect
+### icase-9
+config ignorecase
+--- .gitignore
+x?
+--- x.C/.gitignore
+\/
+!x.c/\[/
+\a
+--- x.C/#/.gitignore
+*.o/ab/
+![A-Z]/**
+c/!/\[/
+--- x.c/.gitignore
+ [a-c]/a**
+--- x?/ba/.gitignore
+!/[[:upper:]]/*.C/[[:alpha:]]
+!?/[a-z]/a\b
+--- tree
+!
+.X/a/A/c
+[ab]/X.C
+\
+a /a.o/#
+a\b/X.C
+k.o/src/x.c
+x.C/#/*
+x.c/SRC
+x?/#a
+x?/ba/a.o/a
+~
+--- expect
+I x?/ ⇐ .gitignore:1:x?
+I x?/#a ⇐ .gitignore:1:x?
+I x?/ba/ ⇐ .gitignore:1:x?
+I x?/ba/.gitignore ⇐ .gitignore:1:x?
+I x?/ba/a.o/ ⇐ .gitignore:1:x?
+I x?/ba/a.o/a ⇐ .gitignore:1:x?
+### icase-10
+config ignorecase
+--- .gitignore
+/\a
+[--A]/[[:upper:]]/#a/
+*.c/[a
+!c
+\
+--- core.excludesFile
+/x.C/
+!/!a/
+\A/
+--- tree
+#
+.c/BUIld
+b
+ba
+k.o/^/c
+x.C
+--- expect
+! k.o/^/c ⇐ .gitignore:4:!c
+### icase-11
+config ignorecase
+--- B/a.O/.gitignore
+\\
+A/[]A]/#a
+![[:bogus:]]/[A/**
+--- B/a\b/#a/.gitignore
+ a/
+*.c/a\ /
+c
+--- a/.gitignore
+/
+a\b
+!\A/?
+a**b/a.O
+--- ~/.gitignore
+[A]/
+*.C/[[:]
+--- tree
+ a
+!a
+B/a.O/a⟨20⟩
+B/a\b/#a/build
+\
+^
+a/[AB]/build
+c
+x.c
+~/k.o
+--- expect
+### icase-12
+config ignorecase
+--- .gitignore
+*/\?
+/?*
+/x.?
+a-b//**
+--- !a/.gitignore
+#/
+\*
+\\/!A
+--- !a/#/.gitignore
+![[:]
+a**/**
+/aB/[[:alpha:]
+--- !a/#/build/.gitignore
+![[:]/[--a]/A/
+/\?
+# c
+--- X?/.gitignore
+/*?
+!A
+--- bUILd/a-b/.gitignore
+a**
+!#a
+[a-z]/x.?/x.C
+--- bUILd/a-b/BuILd/.gitignore
+\*/[a\-c]/a /**
+--- tree
+!a/#/build/aB
+#/]/A
+X?/x.C/K.o
+^/!A
+bUILd/a-b/BuILd/.c
+--- expect
+I !a/ ⇐ .gitignore:2:/?*
+I !a/#/ ⇐ .gitignore:2:/?*
+I !a/#/.gitignore ⇐ .gitignore:2:/?*
+I !a/#/build/ ⇐ .gitignore:2:/?*
+I !a/#/build/.gitignore ⇐ .gitignore:2:/?*
+I !a/#/build/aB ⇐ .gitignore:2:/?*
+I !a/.gitignore ⇐ .gitignore:2:/?*
+I #/ ⇐ .gitignore:2:/?*
+I #/]/ ⇐ .gitignore:2:/?*
+I #/]/A ⇐ .gitignore:2:/?*
+I .gitignore ⇐ .gitignore:2:/?*
+I X?/ ⇐ .gitignore:2:/?*
+I X?/.gitignore ⇐ .gitignore:2:/?*
+I X?/x.C/ ⇐ .gitignore:2:/?*
+I X?/x.C/K.o ⇐ .gitignore:2:/?*
+I ^/ ⇐ .gitignore:2:/?*
+I ^/!A ⇐ .gitignore:2:/?*
+I bUILd/ ⇐ .gitignore:2:/?*
+I bUILd/a-b/ ⇐ .gitignore:2:/?*
+I bUILd/a-b/.gitignore ⇐ .gitignore:2:/?*
+I bUILd/a-b/BuILd/ ⇐ .gitignore:2:/?*
+I bUILd/a-b/BuILd/.c ⇐ .gitignore:2:/?*
+I bUILd/a-b/BuILd/.gitignore ⇐ .gitignore:2:/?*
+### icase-13
+config ignorecase
+--- -/[ab]/.gitignore
+-/\?/A\⟨20⟩
+--- -/[ab]/A.O/.gitignore
+!a / a/k.o/**
+#A/build\⟨20⟩⟨20⟩
+.c/ab/
+--- a /.gitignore
+!\\/k.o/SRc//**
+![[:alpha:]]/#a/!a/
+--- .git/info/exclude
+[[:space:]]
+[[:punct:]]
+--- tree
+-/!a
+-/[ab]/A.O/ a
+.x
+A/AB/x.C
+AB
+SRc
+[ab]
+a
+a /!
+ab/a
+--- expect
+I -/ ⇐ .git/info/exclude:2:[[:punct:]]
+I -/!a ⇐ .git/info/exclude:2:[[:punct:]]
+I -/[ab]/ ⇐ .git/info/exclude:2:[[:punct:]]
+I -/[ab]/.gitignore ⇐ .git/info/exclude:2:[[:punct:]]
+I -/[ab]/A.O/ ⇐ .git/info/exclude:2:[[:punct:]]
+I -/[ab]/A.O/ a ⇐ .git/info/exclude:2:[[:punct:]]
+I -/[ab]/A.O/.gitignore ⇐ .git/info/exclude:2:[[:punct:]]
+I a /! ⇐ .git/info/exclude:2:[[:punct:]]
+### icase-14
+config ignorecase
+--- .gitignore
+/[!a]/build/a⟨20⟩
+ab/**
+A/AB
+#!A**B/
+[[:lower:]]/
+--- [ab]/.gitignore
+⟨20⟩⟨20⟩⟨20⟩
+[[:ALPHA:]]
+--- [ab]/c/.gitignore
+⟨20⟩⟨20⟩⟨20⟩
+/[a\-c]/[ab]
+![ab]/
+--- k.o/.gitignore
+\x.C
+--- x.c/.gitignore
+*.c
+[ab]/\A//**
+\A
+--- .git/info/exclude
+/**b
+x.C/[\]]
+--- core.excludesFile
+ba
+--- tree
+A
+AB/X?
+[ab]/c/ba/a-b
+ab
+k.o/ A
+x.C
+x.c/aB
+x?/BuiLD
+--- expect
+I AB/ ⇐ .git/info/exclude:1:/**b
+I AB/X? ⇐ .git/info/exclude:1:/**b
+I [ab]/c/ ⇐ .gitignore:5:[[:lower:]]/
+I [ab]/c/.gitignore ⇐ .gitignore:5:[[:lower:]]/
+I [ab]/c/ba/ ⇐ .gitignore:5:[[:lower:]]/
+I [ab]/c/ba/a-b ⇐ .gitignore:5:[[:lower:]]/
+I ab ⇐ .git/info/exclude:1:/**b
+### icase-15
+config ignorecase
+--- .gitignore
+AB/
+*?/B
+/[A]/!a//**
+[--a]/[ab]/AB/
+\![ab]/[a-]
+--- AB/.gitignore
+!k.O
+[A]/^/
+--- a/*/X.C/.gitignore
+/AB
+--- core.excludesFile
+\/c/[!]]
+[a-]/-
+/[[:bogus:]]
+--- tree
+#/B
+#/a /A-b/.C
+-
+AB/x?
+B/#a/^
+^/x?/a /A
+a/*/X.C/k.o
+build/AB
+k.O/!
+src
+x.c/-
+--- expect
+I #/B ⇐ .gitignore:2:*?/B
+I AB/ ⇐ .gitignore:1:AB/
+I AB/.gitignore ⇐ .gitignore:1:AB/
+I AB/x? ⇐ .gitignore:1:AB/
+### icase-16
+config ignorecase
+--- .gitignore
+!x?
+**/[AB]
+⟨20⟩⟨20⟩⟨20⟩
+x.c/?/A \⟨20⟩⟨20⟩
+--- B/.gitignore
+#[[:alpha:]/
+**/*?
+# c
+--- ]/.gitignore
+!/k.o
+/aB
+--- buILd/x.c/x?/.gitignore
+!x.C/***
+A⟨20⟩
+\B
+--- tree
+!/#
+.x/!A
+AB/A
+B/AB/x.C/]
+B/x.C/k.o
+]/A⟨20⟩
+a/k.o
+buILd/x.c/x?/#
+k.o/.X/aB
+k.o/bA
+--- expect
+I B/.gitignore ⇐ B/.gitignore:2:**/*?
+I B/AB/ ⇐ B/.gitignore:2:**/*?
+I B/AB/x.C/ ⇐ B/.gitignore:2:**/*?
+I B/AB/x.C/] ⇐ B/.gitignore:2:**/*?
+I B/x.C/ ⇐ B/.gitignore:2:**/*?
+I B/x.C/k.o ⇐ B/.gitignore:2:**/*?
+! buILd/x.c/x?/ ⇐ .gitignore:1:!x?
+### icase-17
+config ignorecase
+--- .gitignore
+x.C
+!*.c/\
+--- .x/.gitignore
+!**//*.o/
+--- [AB]/.gitignore
+**/[[:SPACE:]]/[^A]/#
+.C/\*
+--- [AB]/a/x.C/.gitignore
+[ab]
+[[:punct:]]
+--- ~/.C/#A/.gitignore
+\[ab]
+--- .git/info/exclude
+~/**
+a.o/b/
+!.C/[a-c]/
+--- tree
+.x/#
+A/B
+[AB]/a/x.C/AB
+[ab]
+]/^/bA
+a.o
+~/.C/#A/AB
+--- expect
+I [AB]/a/x.C/ ⇐ .gitignore:1:x.C
+I [AB]/a/x.C/.gitignore ⇐ .gitignore:1:x.C
+I [AB]/a/x.C/AB ⇐ .gitignore:1:x.C
+I ~/.C/ ⇐ .git/info/exclude:1:~/**
+I ~/.C/#A/ ⇐ .git/info/exclude:1:~/**
+I ~/.C/#A/.gitignore ⇐ .git/info/exclude:1:~/**
+I ~/.C/#A/AB ⇐ .git/info/exclude:1:~/**
+### icase-18
+config ignorecase
+--- .gitignore
+[[:space:]]
+[a]
+/
+/b/#a
+--- .x/.gitignore
+!A
+--- A/.gitignore
+!/\[/!a/
+#/.C/AB
+--- ]/.gitignore
+!/[A]//**
+*.o
+/*.c
+--- .git/info/exclude
+.C
+--- core.excludesFile
+*.o/
+**/A**B/ \⟨20⟩
+A-B/.c/**⟨09⟩
+--- tree
+.X/.X
+.x/.C/.c/AB
+A/A-B/x?/a-b
+]/#
+ab/X.c
+--- expect
+I .x/.C/ ⇐ .git/info/exclude:1:.C
+I .x/.C/.c/ ⇐ .git/info/exclude:1:.C
+I .x/.C/.c/AB ⇐ .git/info/exclude:1:.C
+I A/ ⇐ .gitignore:2:[a]
+I A/.gitignore ⇐ .gitignore:2:[a]
+I A/A-B/ ⇐ .gitignore:2:[a]
+I A/A-B/x?/ ⇐ .gitignore:2:[a]
+I A/A-B/x?/a-b ⇐ .gitignore:2:[a]
+### icase-19
+config ignorecase
+--- .gitignore
+*A*/a/\⟨20⟩⟨20⟩
+**/a*
+/[[:space:]]/
+/\\/-
+--- !/.gitignore
+!*.c
+--- A/a-b/.gitignore
+[[:ALPHA:]]/[a-]/A/
+*/[\]]
+--- AB/build/-/.gitignore
+# c
+!?*/a /a*
+\build
+--- .git/info/exclude
+#**/a /
+!A /\/#a
+--- tree
+ a
+!/#A/!a/a
+#a/a⟨20⟩
+A/a-b/\
+AB/build/-/ a
+--- expect
+I !/#A/!a/a ⇐ .gitignore:2:**/a*
+I #a/a⟨20⟩ ⇐ .gitignore:2:**/a*
+I A/ ⇐ .gitignore:2:**/a*
+I A/a-b/ ⇐ .gitignore:2:**/a*
+I A/a-b/.gitignore ⇐ .gitignore:2:**/a*
+I A/a-b/\ ⇐ .gitignore:2:**/a*
+I AB/ ⇐ .gitignore:2:**/a*
+I AB/build/ ⇐ .gitignore:2:**/a*
+I AB/build/-/ ⇐ .gitignore:2:**/a*
+I AB/build/-/ a ⇐ .gitignore:2:**/a*
+I AB/build/-/.gitignore ⇐ .gitignore:2:**/a*
+### icase-20
+config ignorecase
+--- .gitignore
+\\//**
+a/aB
+--- !/^/.gitignore
+\?/\[/[AB]
+!/x?
+--- -/.gitignore
+^/x.C/**
+\a
+--- x.C/.gitignore
+-/[a\-c]/~/
+⟨20⟩⟨20⟩⟨20⟩
+/^
+--- tree
+!/^/[ab]
+*/a-b/.c
+-/b
+A
+A\b/]/#a
+[ab]
+a/a\b
+aB/-/sRc/b
+b/~
+x.C/k.o/ab/b
+x?/C
+--- expect
+### icase-21
+config ignorecase
+--- #a/.gitignore
+#a/**
+!\A
+A/**
+--- .C/\/.gitignore
+!a\⟨20⟩
+!a*
+/**b/**
+\
+--- C/.X/.gitignore
+ /[!]]
+/#a/.C
+!A/**
+--- ^/^/.c/.gitignore
+.C
+--- core.excludesFile
+**/~/[[:punct:]]
+![a
+--- tree
+#a/A-B
+-/A
+.C/\/a\b
+BUILD
+C/.X/b
+Src/#a
+\/\/a-b/a.O
+^/^/.c/build
+^/a\b
+k.o/AB
+~/#/B/a
+--- expect
+! .C/\/a\b ⇐ .C/\/.gitignore:2:!a*
+I ~/#/ ⇐ core.excludesFile:1:**/~/[[:punct:]]
+I ~/#/B/ ⇐ core.excludesFile:1:**/~/[[:punct:]]
+I ~/#/B/a ⇐ core.excludesFile:1:**/~/[[:punct:]]
+### icase-22
+config ignorecase
+--- .gitignore
+!#a
+[--a]/*a*
+*A*
+x.C/[--A]
+\![A-Z]
+--- A-B/.gitignore
+![A-C]/x?/
+# c
+--- A\b/.gitignore
+**//[[:alpha:]]/build//**
+--- a\b/.gitignore
+[^a]/[--a]/x?
+--- b/.gitignore
+!.c//**
+--- build/.gitignore
+*.C/AB/
+/
+--- tree
+A-B/~/ab/.c
+A\b/]
+]/SRC/x.C
+a\b/.c
+b/~/AB
+build/x?
+--- expect
+I A-B/ ⇐ .gitignore:3:*A*
+I A-B/.gitignore ⇐ .gitignore:3:*A*
+I A-B/~/ ⇐ .gitignore:3:*A*
+I A-B/~/ab/ ⇐ .gitignore:3:*A*
+I A-B/~/ab/.c ⇐ .gitignore:3:*A*
+I A\b/ ⇐ .gitignore:3:*A*
+I A\b/.gitignore ⇐ .gitignore:3:*A*
+I A\b/] ⇐ .gitignore:3:*A*
+I a\b/ ⇐ .gitignore:3:*A*
+I a\b/.c ⇐ .gitignore:3:*A*
+I a\b/.gitignore ⇐ .gitignore:3:*A*
+I b/~/AB ⇐ .gitignore:3:*A*
+### icase-23
+config ignorecase
+--- .gitignore
+/***
+!*
+--- ba/X.C/a/.gitignore
+[[:bogus:]]/[\]]
+--- tree
+ A/.C
+#/x?/.c
+*
+.C/A\b
+A
+a /B/a⟨20⟩
+ba/X.C/a/BUild
+c
+x.C/a\B
+--- expect
+!  A/ ⇐ .gitignore:2:!*
+!  A/.C ⇐ .gitignore:2:!*
+! #/ ⇐ .gitignore:2:!*
+! #/x?/ ⇐ .gitignore:2:!*
+! #/x?/.c ⇐ .gitignore:2:!*
+! * ⇐ .gitignore:2:!*
+! .C/ ⇐ .gitignore:2:!*
+! .C/A\b ⇐ .gitignore:2:!*
+! .gitignore ⇐ .gitignore:2:!*
+! A ⇐ .gitignore:2:!*
+! a / ⇐ .gitignore:2:!*
+! a /B/ ⇐ .gitignore:2:!*
+! a /B/a⟨20⟩ ⇐ .gitignore:2:!*
+! ba/ ⇐ .gitignore:2:!*
+! ba/X.C/ ⇐ .gitignore:2:!*
+! ba/X.C/a/ ⇐ .gitignore:2:!*
+! ba/X.C/a/.gitignore ⇐ .gitignore:2:!*
+! ba/X.C/a/BUild ⇐ .gitignore:2:!*
+! c ⇐ .gitignore:2:!*
+! x.C/ ⇐ .gitignore:2:!*
+! x.C/a\B ⇐ .gitignore:2:!*
+### icase-24
+config ignorecase
+--- !a/B/.gitignore
+*?
+**/[[:bogus:]]
+--- !a/B/a/.gitignore
+B/K.O/
+![[:space:]]/#/
+!A.O/a\b/[A]
+--- x.C/.gitignore
+[a\-c]
+--- .git/info/exclude
+\/**
+#/k.o
+c
+--- core.excludesFile
+\BUILD/
+SRC/BUILD
+--- tree
+!a/B/a/\
+!a/^
+#/.c
+.c
+.x/A /a\b
+A.O/.x/b
+K.O/SRC/c/[ab]
+SrC/a.o
+\/^
+x.C/AB
+--- expect
+I !a/B/.gitignore ⇐ !a/B/.gitignore:1:*?
+I !a/B/a/ ⇐ !a/B/.gitignore:1:*?
+I !a/B/a/.gitignore ⇐ !a/B/.gitignore:1:*?
+I !a/B/a/\ ⇐ !a/B/.gitignore:1:*?
+I K.O/SRC/c/ ⇐ .git/info/exclude:3:c
+I K.O/SRC/c/[ab] ⇐ .git/info/exclude:3:c
+### icase-25
+config ignorecase
+--- .gitignore
+!BA/.X
+ !/BA
+--- A /.gitignore
+!!A
+!A/BA/.X/
+!
+--- a\b/.X/.gitignore
+.X
+/.X/a\b
+!\*
+--- tree
+ a/BA
+!
+!a
+A /a / a/.X
+A/AB
+a\b/.X/!A
+b
+~
+--- expect
+### icase-26
+config ignorecase
+--- .gitignore
+!/!a
+--- #a/.gitignore
+!/#
+--- AB/!/.gitignore
+[A-Z]/#A/[^a]
+--- ]/.gitignore
+AB
+--- tree
+ A/x.c
+#
+#A
+#a/build
+.c
+AB/!/A⟨20⟩
+]/a\b/!a
+a /^/aB/.C
+ba/^
+~
+--- expect
+### icase-27
+config ignorecase
+--- .gitignore
+\/[\]]/\\/a**b/
+\[!]]/[\]]/a.o
+A/
+!/*/*.o/[[:]
+--- a\b/.gitignore
+!A**/#a
+*.c
+--- x.C/a.o/a.o/.gitignore
+#x?/
+*b/k.o/*
+***/a.o
+--- tree
+aB/ a
+aB/AB/A
+a\b/aB
+k.o/b/b/aB
+x.C/a.o/a.o/A
+x.C/c
+x?/*/a⟨20⟩
+--- expect
+### icase-28
+config ignorecase
+--- .gitignore
+/[ab]
+-/.c
+!**/ a
+ a/.c/\*
+**/a\b
+---  a/.gitignore
+!ab/*/[--a]/
+!.X/[[:punct:]]⟨20⟩
+*b/#a/build/**
+--- -/.gitignore
+/*A*/sRc
+!/build
+--- .c/k.o/.gitignore
+!a/[a-c]
+--- core.excludesFile
+[^A]/bUiLd/#a
+\*/[ab]/
+--- tree
+ a/bUiLd
+!a/a\b
+*
+-/[ab]
+.c/k.o/*/.X
+AB
+build/sRc
+--- expect
+!  a/ ⇐ .gitignore:3:!**/ a
+I AB ⇐ .gitignore:5:**/a\b
+### icase-29
+config ignorecase
+--- .gitignore
+SRC/*?
+#/
+A /bUIld
+!/a\ /.c
+a*/!a/
+--- #/x?/.gitignore
+!*b/**
+\!**/***/?/
+--- A/.gitignore
+\[
+\[[:punct:]]
+--- A/BA/.c/.gitignore
+\[*]/
+/[a
+\
+--- tree
+!a/#a
+#/x?/a.o
+.c
+A /bUIld
+A/BA/.c/SRC
+x.C
+--- expect
+I A /bUIld ⇐ .gitignore:3:A /bUIld
+### icase-30
+config ignorecase
+--- .gitignore
+[*]/
+--- BUiLD/#a/[ab]/.gitignore
+\
+!k.o
+--- src/.gitignore
+!*/
+!a**b
+k.o/***
+--- tree
+-
+.c
+BUiLD/#a/[ab]/a-b
+a.O/K.O
+c/k.o
+src/~/.x
+x.c/B
+--- expect
+! src/~/ ⇐ src/.gitignore:1:!*/
+### icase-31
+config ignorecase
+--- .gitignore
+/!A
+--- a.o/.gitignore
+!a.o/c/!
+a**b/x.?
+-/\[
+--- ba/.gitignore
+**/\\
+ba/\
+--- ba/.c/!a/.gitignore
+/*?
+--- core.excludesFile
+ab/?*/[[:lower:]]
+\a\⟨20⟩
+--- tree
+!
+-/ab
+[Ab]
+a.o/A.O
+ba/.c/!a/c
+--- expect
+I ba/.c/!a/.gitignore ⇐ ba/.c/!a/.gitignore:1:/*?
+I ba/.c/!a/c ⇐ ba/.c/!a/.gitignore:1:/*?
+### icase-32
+config ignorecase
+--- .gitignore
+!\[
+!src
+!*/?/
+K.O
+A\B
+--- A/.gitignore
+*.C/A-B
+--- .git/info/exclude
+/\?
+--- tree
+A-B
+A/A
+A\B/K.O/k.o/.x
+\/-/!/^
+src
+--- expect
+I A\B/K.O/ ⇐ .gitignore:4:K.O
+I A\B/K.O/k.o/ ⇐ .gitignore:4:K.O
+I A\B/K.O/k.o/.x ⇐ .gitignore:4:K.O
+! \/-/ ⇐ .gitignore:3:!*/?/
+! src ⇐ .gitignore:2:!src
+### icase-33
+config ignorecase
+--- .gitignore
+a/[[:alpha:]
+--- a-b/.gitignore
+c/
+aB/*B
+!x?/[\]]/?*
+--- a-b/.C/.gitignore
+\!a-b
+--- .git/info/exclude
+#![!]]/a-b\⟨20⟩
+--- core.excludesFile
+[[:SPACE:]]/[[:LOWER:]]/[^a]
+.C/
+!/\\/
+--- tree
+*/]
+*/aB
+*/ab
+AB/Ba
+]/x?/#a
+a-b/.C/.X
+build
+--- expect
+I a-b/.C/ ⇐ core.excludesFile:2:.C/
+I a-b/.C/.X ⇐ core.excludesFile:2:.C/
+I a-b/.C/.gitignore ⇐ core.excludesFile:2:.C/
+### icase-34
+config ignorecase
+--- .gitignore
+/#A
+--- .x/.gitignore
+!**//#A/.x
+--- A/.gitignore
+[[:upper:]]/
+⟨20⟩⟨20⟩⟨20⟩
+--- a-B/.gitignore
+/?* \⟨20⟩
+*.c/*.C
+[!]]
+--- c/aB/.gitignore
+[[:space:]]/[--A]
+\/?
+[a-c]/
+--- k.O/.gitignore
+*.c/BUILD
+#a-b/a /[[:alpha:]
+!a-B/[a
+--- k.O/BUIld/.gitignore
+[*]/a*/
+[^a]/BUILD/A*
+[\]]/[A]
+--- core.excludesFile
+!*b
+*A*
+--- tree
+.c
+.x/x.C/#
+A/x?
+B
+]/A/#A/*
+a-B/A
+a-b
+b
+c/.c
+c/aB/BUILD/*
+k.O/BUIld/.C/k.O
+x?
+--- expect
+I A/ ⇐ core.excludesFile:2:*A*
+I A/.gitignore ⇐ core.excludesFile:2:*A*
+I A/x? ⇐ core.excludesFile:2:*A*
+! B ⇐ core.excludesFile:1:!*b
+I ]/A/ ⇐ core.excludesFile:2:*A*
+I ]/A/#A/ ⇐ core.excludesFile:2:*A*
+I ]/A/#A/* ⇐ core.excludesFile:2:*A*
+I a-B/ ⇐ core.excludesFile:2:*A*
+I a-B/.gitignore ⇐ core.excludesFile:2:*A*
+I a-B/A ⇐ core.excludesFile:2:*A*
+I a-b ⇐ core.excludesFile:2:*A*
+! b ⇐ core.excludesFile:1:!*b
+I c/aB/ ⇐ core.excludesFile:2:*A*
+I c/aB/.gitignore ⇐ core.excludesFile:2:*A*
+I c/aB/BUILD/ ⇐ core.excludesFile:2:*A*
+I c/aB/BUILD/* ⇐ core.excludesFile:2:*A*
+### icase-35
+config ignorecase
+--- .gitignore
+/?*/
+a\B
+--- a\B/.gitignore
+/*a*/[[:upper:]]
+src/**
+a**b
+--- a\B/.x/.X/.gitignore
+!AB/[[:lower:]]
+--- tree
+A.o
+a.o/*
+a\B/.x/.X/BA
+src
+~/a-b/]
+--- expect
+I a.o/ ⇐ .gitignore:1:/?*/
+I a.o/* ⇐ .gitignore:1:/?*/
+I a\B/ ⇐ .gitignore:1:/?*/
+I a\B/.gitignore ⇐ .gitignore:1:/?*/
+I a\B/.x/ ⇐ .gitignore:1:/?*/
+I a\B/.x/.X/ ⇐ .gitignore:1:/?*/
+I a\B/.x/.X/.gitignore ⇐ .gitignore:1:/?*/
+I a\B/.x/.X/BA ⇐ .gitignore:1:/?*/
+I ~/ ⇐ .gitignore:1:/?*/
+I ~/a-b/ ⇐ .gitignore:1:/?*/
+I ~/a-b/] ⇐ .gitignore:1:/?*/
+### icase-36
+config ignorecase
+--- .gitignore
+!.x
+K.O/[A-Z]
+\!.c
+--- c/.gitignore
+\*
+!
+\[/[a-c]/
+?*/
+--- tree
+K.O/b/.x/.c
+^
+c/[Ab]
+--- expect
+I K.O/b/ ⇐ .gitignore:2:K.O/[A-Z]
+I K.O/b/.x/ ⇐ .gitignore:2:K.O/[A-Z]
+I K.O/b/.x/.c ⇐ .gitignore:2:K.O/[A-Z]
+### icase-37
+config ignorecase
+--- .gitignore
+[a\-c]
+--- build/x.C/Ba/.gitignore
+src/**b
+--- tree
+-
+.c
+A-b
+A/.C
+AB/AB
+[Ab]
+^
+build/x.C/Ba/!
+--- expect
+I - ⇐ .gitignore:1:[a\-c]
+I A/ ⇐ .gitignore:1:[a\-c]
+I A/.C ⇐ .gitignore:1:[a\-c]
+### icase-38
+config ignorecase
+--- b/.gitignore
+/!a/!a
+!]/
+!c
+--- b/A/.gitignore
+[!]]/[[:alpha:]]
+b/a-b
+--- ~/.gitignore
+a-b/
+x.c/\\/A**B/
+--- ~/b/.gitignore
+c/b/x.c
+--- core.excludesFile
+!/*?
+--- tree
+!a
+-/-
+.x/.c
+.x/a-b
+]
+a
+b/A/~/B
+bUiLd/ba
+x.c/#a
+~/b/a
+--- expect
+! !a ⇐ core.excludesFile:1:!/*?
+! -/ ⇐ core.excludesFile:1:!/*?
+! .x/ ⇐ core.excludesFile:1:!/*?
+! ] ⇐ core.excludesFile:1:!/*?
+! a ⇐ core.excludesFile:1:!/*?
+! b/ ⇐ core.excludesFile:1:!/*?
+I b/A/~/B ⇐ b/A/.gitignore:1:[!]]/[[:alpha:]]
+! bUiLd/ ⇐ core.excludesFile:1:!/*?
+! x.c/ ⇐ core.excludesFile:1:!/*?
+! ~/ ⇐ core.excludesFile:1:!/*?
+### icase-39
+config ignorecase
+--- .gitignore
+!~/\a
+--- ]/.gitignore
+!a\ /]/aB/
+!/~
+--- aB/.gitignore
+]
+\[
+--- tree
+#a/b/!A
+Ab
+X.c
+]/.c/#
+^
+a /.x
+a-b
+aB/^/x?
+~/a⟨20⟩
+--- expect
+### icase-40
+config ignorecase
+--- .gitignore
+?/A**B/**b⟨20⟩⟨20⟩
+![[:bogus:]]/*/[[:bogus:]]
+/[A]/[[:punct:]]/**
+--- !/.gitignore
+k.o/!/**
+--- !/a /.gitignore
+a\ /**
+?*
+ !build/[[:space:]]
+--- src/.x/\/.gitignore
+.x/.x/C
+--- tree
+!/a /A-b
+^/\
+a.o/~
+src/.x/\/\
+--- expect
+I !/a /.gitignore ⇐ !/a /.gitignore:2:?*
+I !/a /A-b ⇐ !/a /.gitignore:2:?*
+### icase-41
+config ignorecase
+--- .gitignore
+#/[A]/!/-/
+--- !/B/SrC/.gitignore
+!
+/\?/*A*
+--- ]/.gitignore
+-/[a-]/
+--- aB/.gitignore
+a\ /a⟨20⟩
+--- tree
+!/B/SrC/a.O
+*/B
+]/a.o/ba/-
+aB/B/]
+k.O/-
+--- expect
+### icase-42
+config ignorecase
+--- .gitignore
+!**b
+!/[a-c]
+src/**
+!**/a/[[:]//**
+[[:bogus:]]
+--- ^/.gitignore
+~/?/^/**
+!**b/src
+--- x.C/.gitignore
+[!]]
+\?
+--- core.excludesFile
+**/^
+A/k.o
+*.c/[^a]
+--- tree
+A
+AB/AB
+^/!
+^/*/a.o/*
+k.o/!
+src/#/!/^
+x.C/~
+--- expect
+! A ⇐ .gitignore:2:!/[a-c]
+! AB/ ⇐ .gitignore:1:!**b
+! AB/AB ⇐ .gitignore:1:!**b
+I ^/ ⇐ core.excludesFile:1:**/^
+I ^/! ⇐ core.excludesFile:1:**/^
+I ^/*/ ⇐ core.excludesFile:1:**/^
+I ^/*/a.o/ ⇐ core.excludesFile:1:**/^
+I ^/*/a.o/* ⇐ core.excludesFile:1:**/^
+I ^/.gitignore ⇐ core.excludesFile:1:**/^
+I src/#/ ⇐ .gitignore:3:src/**
+I src/#/!/ ⇐ .gitignore:3:src/**
+I src/#/!/^ ⇐ .gitignore:3:src/**
+I x.C/~ ⇐ x.C/.gitignore:1:[!]]
+### icase-43
+config ignorecase
+--- .gitignore
+x.?
+a/**b/
+[a-z]
+/.c
+!?*/c
+---  A/.gitignore
+# c
+ ! A
+--- !a/.gitignore
+[[:]/
+--- tree
+ A/build
+ a
+!a/-/buIld
+#a/-
+*
+A
+A\b
+B
+[ab]
+--- expect
+I A ⇐ .gitignore:3:[a-z]
+I B ⇐ .gitignore:3:[a-z]
+### icase-44
+config ignorecase
+--- .gitignore
+!A-B⟨20⟩⟨20⟩
+--- b/.gitignore
+\?
+!/
+/[a-c]/
+--- .git/info/exclude
+[ab]/**b
+/\\/*.C/[[:upper:]]/
+--- core.excludesFile
+!A-B
+sRc
+\*.c/**
+--- tree
+A/A-B
+X.C/build
+a-b
+b/!
+sRc
+--- expect
+! A/A-B ⇐ .gitignore:1:!A-B
+! a-b ⇐ .gitignore:1:!A-B
+I sRc ⇐ core.excludesFile:2:sRc
+### icase-45
+config ignorecase
+--- .gitignore
+[^a]/
+[a-c]/
+#\a/]/ a//** \⟨20⟩
+A\b/
+--- #/.gitignore
+**/
+[[:lower:]]/[^a]/**
+--- .c/.gitignore
+[a-c]
+--- X.C/.gitignore
+!^/*.c/
+\A
+C/build/[ab]
+--- X.C/ba/.c/.gitignore
+b
+/ab
+[*]/
+--- \/.gitignore
+/b/
+\/-/[*]
+--- b/]/.gitignore
+x.C
+--- tree
+!A/ a
+#/-
+.c/A/x.C/.C
+.c/BUilD/]/.c
+A.O
+X.C/ba/.c/A-b
+\/A\b/ba
+b/]/AB/#a
+build/^
+x?/.c
+--- expect
+I #/ ⇐ .gitignore:1:[^a]/
+I #/- ⇐ .gitignore:1:[^a]/
+I #/.gitignore ⇐ .gitignore:1:[^a]/
+I .c/A/ ⇐ .c/.gitignore:1:[a-c]
+I .c/A/x.C/ ⇐ .c/.gitignore:1:[a-c]
+I .c/A/x.C/.C ⇐ .c/.gitignore:1:[a-c]
+I .c/BUilD/]/ ⇐ .gitignore:1:[^a]/
+I .c/BUilD/]/.c ⇐ .gitignore:1:[^a]/
+I \/ ⇐ .gitignore:1:[^a]/
+I \/.gitignore ⇐ .gitignore:1:[^a]/
+I \/A\b/ ⇐ .gitignore:1:[^a]/
+I \/A\b/ba ⇐ .gitignore:1:[^a]/
+I b/ ⇐ .gitignore:2:[a-c]/
+I b/]/ ⇐ .gitignore:2:[a-c]/
+I b/]/.gitignore ⇐ .gitignore:2:[a-c]/
+I b/]/AB/ ⇐ .gitignore:2:[a-c]/
+I b/]/AB/#a ⇐ .gitignore:2:[a-c]/
+### icase-46
+config ignorecase
+--- .gitignore
+/[^A]\⟨20⟩
+!c/bA/k.o
+A/
+#/!/?
+\
+--- !/.gitignore
+**/A.O
+!\/
+!/*.C/C/.c
+--- A /.gitignore
+
+[[:punct:]]/a /**
+\!!
+--- B/bA/.gitignore
+a**/*/**
+B
+--- BUIlD/a /.gitignore
+[--a]
+[[:LOWER:]]/*/
+*.o/\[/*A*
+--- C/.gitignore
+/[[:punct:]]
+!/
+C/a \⟨20⟩
+--- [AB]/X.C/.gitignore
+/A⟨20⟩
+--- [AB]/X.C/^/.gitignore
+SrC
+/.c/
+/C/A*
+--- a /a.o/.gitignore
+*.c\⟨20⟩⟨20⟩
+[[:punct:]]/a**b/a
+!^/
+--- a.o/.gitignore
+[a/\?/**
+--- a.o/-/.gitignore
+C/a /
+*
+a.o
+--- core.excludesFile
+/[--a]
+bUIlD/b/a**b/**
+--- tree
+!/bUIlD/K.o
+!A/.C
+*
+A /\
+B/bA/Src
+BUIlD/a /^/A.O
+C/SrC
+[AB]/X.C/^/a⟨20⟩
+a /a.o/B
+a.o/-/.c
+b
+--- expect
+I A / ⇐ .gitignore:1:/[^A]\⟨20⟩
+I A /.gitignore ⇐ .gitignore:1:/[^A]\⟨20⟩
+I A /\ ⇐ .gitignore:1:/[^A]\⟨20⟩
+I B/ ⇐ core.excludesFile:1:/[--a]
+I B/bA/ ⇐ core.excludesFile:1:/[--a]
+I B/bA/.gitignore ⇐ core.excludesFile:1:/[--a]
+I B/bA/Src ⇐ core.excludesFile:1:/[--a]
+I BUIlD/a /^/ ⇐ BUIlD/a /.gitignore:1:[--a]
+I BUIlD/a /^/A.O ⇐ BUIlD/a /.gitignore:1:[--a]
+I C/ ⇐ core.excludesFile:1:/[--a]
+I C/.gitignore ⇐ core.excludesFile:1:/[--a]
+I C/SrC ⇐ core.excludesFile:1:/[--a]
+I a / ⇐ .gitignore:1:/[^A]\⟨20⟩
+I a /a.o/ ⇐ .gitignore:1:/[^A]\⟨20⟩
+I a /a.o/.gitignore ⇐ .gitignore:1:/[^A]\⟨20⟩
+I a /a.o/B ⇐ .gitignore:1:/[^A]\⟨20⟩
+I a.o/-/.c ⇐ a.o/-/.gitignore:2:*
+I a.o/-/.gitignore ⇐ a.o/-/.gitignore:2:*
+I b ⇐ core.excludesFile:1:/[--a]
+### icase-47
+config ignorecase
+--- .gitignore
+[[:alpha:]]/
+[a-c]/.c/
+\a
+!/\a/a /\?
+--- A\b/a /.gitignore
+a/[!A]/*.C
+--- .git/info/exclude
+#a/[]A]
+!
+[!a]
+#/\/**
+--- core.excludesFile
+/x.C/.c
+/*?/*.o/a⟨20⟩
+--- tree
+!
+*/Ab
+A\b/a /c
+x.C/x.C/\
+--- expect
+I ! ⇐ .git/info/exclude:3:[!a]
+I */ ⇐ .git/info/exclude:3:[!a]
+I */Ab ⇐ .git/info/exclude:3:[!a]
+I A\b/a /c ⇐ .git/info/exclude:3:[!a]
+I x.C/x.C/\ ⇐ .git/info/exclude:3:[!a]
+### icase-48
+config ignorecase
+--- .gitignore
+[[:punct:]]/[[:lower:]]/B
+/a /.c/build
+build/a
+/A/build
+--- tree
+.c
+A/A
+B
+Src
+x.c/build/A
+--- expect
+### icase-49
+config ignorecase
+--- .gitignore
+!\\
+[A]/
+[[:space:]]/ a/ a//**
+--- .C/.gitignore
+![ab]
+--- tree
+!
+!a/*
+.C/ a
+a/ba
+b/*/ba/x.C
+--- expect
+### icase-50
+config ignorecase
+--- .gitignore
+c/.c
+a**
+[!a]
+/*b/ a/
+!c
+--- !/.gitignore
+!.C
+--- .x/.C/.gitignore
+!k.o/bUILD/
+--- .x/.C/B/.gitignore
+/.x
+/#
+--- A/.gitignore
+**/\*/*b
+/\[/?*/[[:upper:]]
+--- ^/.gitignore
+!/[*]
+ a
+--- b/.gitignore
+\\/*/
+--- core.excludesFile
+ab/#
+!/
+bUILD
+--- tree
+!/A
+#/!A
+.X
+.x/.C/B/[ab]
+A/^
+[Ab]
+\/c
+^/[ab]
+b/bUILD
+c/#/ab
+k.o/B/#/B
+k.o/B/B/ a
+--- expect
+I !/ ⇐ .gitignore:3:[!a]
+I !/.gitignore ⇐ .gitignore:3:[!a]
+I !/A ⇐ .gitignore:3:[!a]
+I #/ ⇐ .gitignore:3:[!a]
+I #/!A ⇐ .gitignore:3:[!a]
+I .x/.C/B/ ⇐ .gitignore:3:[!a]
+I .x/.C/B/.gitignore ⇐ .gitignore:3:[!a]
+I .x/.C/B/[ab] ⇐ .gitignore:3:[!a]
+I A/ ⇐ .gitignore:2:a**
+I A/.gitignore ⇐ .gitignore:2:a**
+I A/^ ⇐ .gitignore:2:a**
+I \/ ⇐ .gitignore:3:[!a]
+I \/c ⇐ .gitignore:3:[!a]
+I ^/ ⇐ .gitignore:3:[!a]
+I ^/.gitignore ⇐ .gitignore:3:[!a]
+I ^/[ab] ⇐ .gitignore:3:[!a]
+I b/ ⇐ .gitignore:3:[!a]
+I b/.gitignore ⇐ .gitignore:3:[!a]
+I b/bUILD ⇐ .gitignore:3:[!a]
+! c/ ⇐ .gitignore:5:!c
+I c/#/ ⇐ .gitignore:3:[!a]
+I c/#/ab ⇐ .gitignore:3:[!a]
+I k.o/B/ ⇐ .gitignore:3:[!a]
+I k.o/B/#/ ⇐ .gitignore:3:[!a]
+I k.o/B/#/B ⇐ .gitignore:3:[!a]
+I k.o/B/B/ ⇐ .gitignore:3:[!a]
+I k.o/B/B/ a ⇐ .gitignore:3:[!a]
+### icase-51
+config ignorecase
+--- .gitignore
+a /x?/[a-]
+/]
+[[:LOWER:]]/[[:alpha:]
+/x?/
+**/AB
+--- !a/-/.gitignore
+!/
+!-/[*]
+--- core.excludesFile
+*/!A\⟨20⟩⟨20⟩
+--- tree
+ A/A\b/-
+!A/AB/A
+!a/-/a /x?
+.x
+]
+a/-
+--- expect
+I !A/AB/ ⇐ .gitignore:5:**/AB
+I !A/AB/A ⇐ .gitignore:5:**/AB
+I ] ⇐ .gitignore:2:/]
+### icase-52
+config ignorecase
+--- .gitignore
+*.c/
+--- .git/info/exclude
+**/[[:space:]]/[a-c]//**
+\!#a/[[:bogus:]]
+--- tree
+!
+!a/B/AB
+!a/a⟨20⟩
+SRc
+^/x.c/ a
+b/!a
+b/#a
+--- expect
+I ^/x.c/ ⇐ .gitignore:1:*.c/
+I ^/x.c/ a ⇐ .gitignore:1:*.c/
+### icase-53
+config ignorecase
+--- .gitignore
+[a\-c]
+C
+*/
+--- -/aB/aB/.gitignore
+#!a/[*]/
+!**/K.O/A
+--- x?/.gitignore
+#!/*.C
+/
+!c/
+--- tree
+-/aB/aB/X.c
+AB/AB
+X.c
+x?/K.o/~
+x?/c/A
+--- expect
+I -/ ⇐ .gitignore:3:*/
+I -/aB/ ⇐ .gitignore:3:*/
+I -/aB/aB/ ⇐ .gitignore:3:*/
+I -/aB/aB/.gitignore ⇐ .gitignore:3:*/
+I -/aB/aB/X.c ⇐ .gitignore:3:*/
+I AB/ ⇐ .gitignore:3:*/
+I AB/AB ⇐ .gitignore:3:*/
+I x?/ ⇐ .gitignore:3:*/
+I x?/.gitignore ⇐ .gitignore:3:*/
+I x?/K.o/ ⇐ .gitignore:3:*/
+I x?/K.o/~ ⇐ .gitignore:3:*/
+I x?/c/ ⇐ .gitignore:3:*/
+I x?/c/A ⇐ .gitignore:3:*/
+### icase-54
+config ignorecase
+--- .gitignore
+!**/\a/
+#/!a/[ab]
+/A\b/k.o
+build/b/AB/
+!ab
+--- !/AB/AB/.gitignore
+!/bUild/[]a]⟨09⟩
+/a\⟨20⟩
+--- a-b/.gitignore
+[A-Z]/[!]]/
+***/!
+--- core.excludesFile
+/.c/B/[ab]/
+a-b
+B/[^a]/c
+--- tree
+!/AB/AB/#A
+A\b
+[ab]
+\
+^
+a
+a-b/B
+bUild
+x?
+~/src/a\b/ a
+--- expect
+! !/AB/ ⇐ .gitignore:5:!ab
+! !/AB/AB/ ⇐ .gitignore:5:!ab
+I a-b/ ⇐ core.excludesFile:2:a-b
+I a-b/.gitignore ⇐ core.excludesFile:2:a-b
+I a-b/B ⇐ core.excludesFile:2:a-b
+### icase-55
+config ignorecase
+--- .gitignore
+[[:space:]]/
+#[[:alpha:]
+--- tree
+BA
+\/x.C/K.O/src
+b/.x/A/aB
+build
+--- expect
+### icase-56
+config ignorecase
+--- .gitignore
+!A**
+*
+a
+ab
+?/src/
+---  a/.gitignore
+C
+]/a**/A⟨20⟩
+/[\]]/a*
+--- A/.gitignore
+#a//**
+ a
+--- AB/.gitignore
+[[:space:]]
+\!/b/
+--- .git/info/exclude
+!?/**/\a/
+/
+ a/]
+[--a]/a**b/]
+--- tree
+ a/a/ba
+A/]
+AB/!a
+C
+--- expect
+I  a/ ⇐ .gitignore:2:*
+I  a/.gitignore ⇐ .gitignore:2:*
+I  a/a/ ⇐ .gitignore:2:*
+I  a/a/ba ⇐ .gitignore:2:*
+I .gitignore ⇐ .gitignore:2:*
+I A/ ⇐ .gitignore:3:a
+I A/.gitignore ⇐ .gitignore:3:a
+I A/] ⇐ .gitignore:3:a
+I AB/ ⇐ .gitignore:4:ab
+I AB/!a ⇐ .gitignore:4:ab
+I AB/.gitignore ⇐ .gitignore:4:ab
+I C ⇐ .gitignore:2:*
+### icase-57
+config ignorecase
+--- .gitignore
+\*/a**b/c
+a*/[\]]
+!A
+/ab
+--- ba/[ab]/A/.gitignore
+/b/
+**/A /
+\
+--- tree
+ a
+#a/.c
+*
+A/x.c/[ab]
+B
+[AB]
+]
+a\b/b
+ba/[ab]/A/a\b
+k.o/aB
+--- expect
+! A/ ⇐ .gitignore:3:!A
+! ba/[ab]/A/ ⇐ .gitignore:3:!A
+### icase-58
+config ignorecase
+--- .gitignore
+**/b/
+![[:punct:]]/
+#-/a/
+!/*.o/
+--- .c/.gitignore
+.c/a**
+/.x/A/
+--- A/.gitignore
+/a**b/#a/?
+/!a/
+--- [ab]/.gitignore
+a*
+!**/b/
+--- tree
+!a
+-
+.c/.c/B
+A/a\b
+[ab]/X?/B/.x
+aB/[ab]/b
+--- expect
+! [ab]/X?/B/ ⇐ [ab]/.gitignore:2:!**/b/
+### icase-59
+config ignorecase
+--- .gitignore
+a/#
+![!]]
+!X?/
+--- .c/#/.gitignore
+*.o/**
+ a/\/
+--- X?/ a/.gitignore
+/a/A**B
+[\]]
+**//*A*
+--- \/.gitignore
+[[:ALPHA:]/[[:]
+!/.c/A-b/
+/^/[a\-c]
+--- \/A-b/-/.gitignore
+/a⟨20⟩
+--- b/a/.gitignore
+!
+/\A
+!a⟨20⟩
+--- k.o/.gitignore
+!/[a/[!a]
+--- core.excludesFile
+x.?
+?*/X?
+--- tree
+#/\
+-/a-b
+.c/#/a⟨20⟩
+X?/ a/-/ a
+\/A-b/-/^
+^
+a⟨20⟩
+b/a/src
+k.o/ a
+--- expect
+! #/ ⇐ .gitignore:2:![!]]
+! #/\ ⇐ .gitignore:2:![!]]
+! -/ ⇐ .gitignore:2:![!]]
+! .c/#/ ⇐ .gitignore:2:![!]]
+! X?/ ⇐ .gitignore:3:!X?/
+! X?/ a/-/ ⇐ .gitignore:2:![!]]
+! \/ ⇐ .gitignore:2:![!]]
+! \/A-b/-/ ⇐ .gitignore:2:![!]]
+! \/A-b/-/^ ⇐ .gitignore:2:![!]]
+! ^ ⇐ .gitignore:2:![!]]
+! b/ ⇐ .gitignore:2:![!]]
+! b/a/ ⇐ .gitignore:2:![!]]
+### icase-60
+config ignorecase
+--- .gitignore
+!**/\A/
+x.?/a-b/[a/
+--- #/.gitignore
+**/#a/!
+--- ~/\/a-b/.gitignore
+!A/ab
+!**/[a\-c]/a*
+--- .git/info/exclude
+A/
+!-/?*
+--- tree
+!
+#/C
+-/A
+B/#a/.c
+b
+~/\/a-b/#
+--- expect
+! -/A ⇐ .git/info/exclude:2:!-/?*
+### icase-61
+config ignorecase
+--- .c/build/.gitignore
+[AB]/[\]]
+.c/ab
+--- A/.gitignore
+a.o/AB/[aB]
+.c/\\/
+a/K.O
+--- c/ab/.gitignore
+!x.c/\A/*.O
+--- x.C/.gitignore
+**// a/⟨20⟩⟨20⟩
+--- x.C/ab/.gitignore
+build/
+!*.c/*b
+--- .git/info/exclude
+!/A/a.o/.c
+***
+--- tree
+!a
+.c/build/build/AB
+A/[aB]/X.C
+[AB]/^
+a.o
+c/ab/!a/ a
+x.C/ab/]
+x.c/b
+--- expect
+I !a ⇐ .git/info/exclude:2:***
+I .c/ ⇐ .git/info/exclude:2:***
+I .c/build/ ⇐ .git/info/exclude:2:***
+I .c/build/.gitignore ⇐ .git/info/exclude:2:***
+I .c/build/build/ ⇐ .git/info/exclude:2:***
+I .c/build/build/AB ⇐ .git/info/exclude:2:***
+I A/ ⇐ .git/info/exclude:2:***
+I A/.gitignore ⇐ .git/info/exclude:2:***
+I A/[aB]/ ⇐ .git/info/exclude:2:***
+I A/[aB]/X.C ⇐ .git/info/exclude:2:***
+I [AB]/ ⇐ .git/info/exclude:2:***
+I [AB]/^ ⇐ .git/info/exclude:2:***
+I a.o ⇐ .git/info/exclude:2:***
+I c/ ⇐ .git/info/exclude:2:***
+I c/ab/ ⇐ .git/info/exclude:2:***
+I c/ab/!a/ ⇐ .git/info/exclude:2:***
+I c/ab/!a/ a ⇐ .git/info/exclude:2:***
+I c/ab/.gitignore ⇐ .git/info/exclude:2:***
+I x.C/ ⇐ .git/info/exclude:2:***
+I x.C/.gitignore ⇐ .git/info/exclude:2:***
+I x.C/ab/ ⇐ .git/info/exclude:2:***
+I x.C/ab/.gitignore ⇐ .git/info/exclude:2:***
+I x.C/ab/] ⇐ .git/info/exclude:2:***
+I x.c/ ⇐ .git/info/exclude:2:***
+I x.c/b ⇐ .git/info/exclude:2:***
+### icase-62
+config ignorecase
+--- .gitignore
+!*.o
+--- tree
+AB/A\B/!
+BuiLd
+^
+src
+--- expect
+### icase-63
+config ignorecase
+--- .gitignore
+\\A
+#?*/
+![[:alpha:]
+!/!
+~
+--- !/a.o/.gitignore
+ /?
+?*/A
+A⟨20⟩
+--- .git/info/exclude
+[[:alpha:]]/[a\-c]/\?/
+--- tree
+!/*
+!/a.o/x?/~
+*
+-/]
+B
+~
+--- expect
+! !/ ⇐ .gitignore:4:!/!
+I !/a.o/x?/~ ⇐ .gitignore:5:~
+I ~ ⇐ .gitignore:5:~
+### icase-64
+config ignorecase
+--- .gitignore
+[A-Z]
+! a
+~/?/!a/
+!c
+!**/[^a]/k.o/[a-c]
+--- #/.gitignore
+a.o/build/*.C/
+!b
+--- B/.gitignore
+!
+\\/a*/[\]]
+--- c/.gitignore
+***/-
+--- c/-/*/.gitignore
+X.?
+!x?\⟨20⟩⟨20⟩
+/X.?/a.o/!⟨09⟩
+--- c/^/build/.gitignore
+ A**B/B/[[:]
+--- x.C/.gitignore
+C
+!\A/a**
+--- core.excludesFile
+\/\\/**
+^/.c/\?
+!/ab/src/!a
+--- tree
+#/a /c
+*
+AB/x?/b/.X
+B/a-b/a / a
+\/a.o/ba
+c/-/*/!
+c/^/build/B
+src
+x.C/aB
+~/AB
+--- expect
+! #/a /c ⇐ .gitignore:4:!c
+I AB/x?/b/ ⇐ .gitignore:1:[A-Z]
+I AB/x?/b/.X ⇐ .gitignore:1:[A-Z]
+I B/ ⇐ .gitignore:1:[A-Z]
+I B/.gitignore ⇐ .gitignore:1:[A-Z]
+I B/a-b/ ⇐ .gitignore:1:[A-Z]
+I B/a-b/a / ⇐ .gitignore:1:[A-Z]
+I B/a-b/a / a ⇐ .gitignore:1:[A-Z]
+! c/ ⇐ .gitignore:4:!c
+I c/-/ ⇐ c/.gitignore:1:***/-
+I c/-/*/ ⇐ c/.gitignore:1:***/-
+I c/-/*/! ⇐ c/.gitignore:1:***/-
+I c/-/*/.gitignore ⇐ c/.gitignore:1:***/-
+I c/^/build/B ⇐ .gitignore:1:[A-Z]
+### icase-65
+config ignorecase
+--- .gitignore
+\[[:punct:]]/a**/a
+**//*
+/[a\
+\/
+ab
+--- ]/.gitignore
+*b/
+[[:]/\*
+[[:upper:]]
+--- c/.x/.gitignore
+a-b/?*/
+--- tree
+-/a-b
+X.C/*
+\/A
+]/#
+^/!a/build
+a
+bUiLd
+c/.x/.c
+k.o/#
+--- expect
+### icase-66
+config ignorecase
+--- .gitignore
+/[[:alpha:]]/a\ /[A]/**
+[ab]/k.o/a
+[[:alpha:]]
+X.C/#a/
+--- !/.gitignore
+ A/A.O/#a
+--- [ab]/.gitignore
+[[:bogus:]]/
+!/[a
+--- [ab]/#/AB/.gitignore
+/[[:]
+a*
+--- a.o/.gitignore
+
+/[[:alpha:]/X.c/
+X.C
+--- tree
+!/A.O
+#a
+X.C/ A
+[ab]/#/AB/X.c
+a.o/A
+a/^
+b/A/a /~
+bA/ba
+k.o
+--- expect
+I a/ ⇐ .gitignore:3:[[:alpha:]]
+I a.o/A ⇐ .gitignore:3:[[:alpha:]]
+I a/^ ⇐ .gitignore:3:[[:alpha:]]
+I b/ ⇐ .gitignore:3:[[:alpha:]]
+I b/A/ ⇐ .gitignore:3:[[:alpha:]]
+I b/A/a / ⇐ .gitignore:3:[[:alpha:]]
+I b/A/a /~ ⇐ .gitignore:3:[[:alpha:]]
+### icase-67
+config ignorecase
+--- .gitignore
+!#a
+ a
+![[:punct:]]/[[:punct:]]
+!**/[\]]/
+ [*]/!a
+--- .c/.gitignore
+[[:space:]]/[*]
+![A]
+--- .c/]/.gitignore
+!^
+!/
+--- .c/]/X.C/.gitignore
+**//\\/[A-Z]
+--- b/.gitignore
+!/[[:lower:]]/[ab]
+!a**/
+X.C/build/**
+--- src/.gitignore
+[[:punct:]]/
+a*
+--- tree
+ a/A
+.c/]/X.C/A
+AB/\/AB/AB
+X.C/c/a.o/!a
+X?/x.C
+]/build
+b/Ab/src
+b/X.C/*
+build
+src/AB/!/^
+x.C
+--- expect
+I  a/ ⇐ .gitignore:2: a
+I  a/A ⇐ .gitignore:2: a
+! .c/]/ ⇐ .gitignore:4:!**/[\]]/
+! ]/ ⇐ .gitignore:4:!**/[\]]/
+! b/Ab/ ⇐ b/.gitignore:2:!a**/
+I src/AB/ ⇐ src/.gitignore:2:a*
+I src/AB/!/ ⇐ src/.gitignore:2:a*
+I src/AB/!/^ ⇐ src/.gitignore:2:a*
+### icase-68
+config ignorecase
+--- bA/.gitignore
+[[:bogus:]]/\*/*?
+a /[aB]
+**/!/[[:alpha:]]
+--- src/k.o/.gitignore
+/[]A]/a-b/a/
+[a/bA/build/**
+--- x.c/.gitignore
+!/ab
+[[:space:]]/**
+--- x.c/a-b/.gitignore
+[--A]/[[:bogus:]]
+/build
+--- core.excludesFile
+!\/c/AB
+--- tree
+.c
+.x/!
+[aB]
+a⟨20⟩
+a-B
+ab/#/*
+bA/a-b/\
+build/k.o/AB
+src/k.o/[AB]
+x.c/a-b/b/B
+--- expect
+### icase-69
+config ignorecase
+--- .gitignore
+[[:alpha:]
+!#//**
+! A/
+]
+---  A/^/.gitignore
+/*
+.C/SRC
+---  A/^/~/.gitignore
+]/B/x.c/
+/B/#
+--- ]/.gitignore
+ a
+a**b/[]a]/c
+--- tree
+ A/^/~/A
+#/A/build
+]/X.C
+a.o/B/ a/AB
+x.c/a\b/A
+--- expect
+!  A/ ⇐ .gitignore:3:! A/
+I  A/^/.gitignore ⇐  A/^/.gitignore:1:/*
+I  A/^/~/ ⇐  A/^/.gitignore:1:/*
+I  A/^/~/.gitignore ⇐  A/^/.gitignore:1:/*
+I  A/^/~/A ⇐  A/^/.gitignore:1:/*
+I ]/ ⇐ .gitignore:4:]
+I ]/.gitignore ⇐ .gitignore:4:]
+I ]/X.C ⇐ .gitignore:4:]
+! a.o/B/ a/ ⇐ .gitignore:3:! A/
+### icase-70
+config ignorecase
+--- .gitignore
+#a/[!]]/!a
+[a-]
+--- #/.gitignore
+B/
+#!/A
+src
+--- aB/.gitignore
+a-b/
+/#
+--- tree
+ a/ a
+#/A/ba
+A
+[ab]/b
+]/aB
+a-b
+a.o/ab/#
+aB/C/A /B
+ba
+--- expect
+I #/A/ ⇐ .gitignore:2:[a-]
+I #/A/ba ⇐ .gitignore:2:[a-]
+I A ⇐ .gitignore:2:[a-]
+### icase-71
+config ignorecase
+--- .gitignore
+[AB]/~/
+/*.C
+--- A\b/.gitignore
+^
+!/^/[[:space:]]/A
+--- .git/info/exclude
+!/\[
+/[[:ALPHA:]
+--- tree
+A\b/A /^
+ab/.x/k.o
+k.o/#a/A.O/A
+~
+--- expect
+I A\b/A /^ ⇐ A\b/.gitignore:1:^
+### icase-72
+config ignorecase
+--- #A/.gitignore
+!src
+[--a]/\⟨20⟩
+/a-b/src/a /
+--- AB/.gitignore
+src/**
+\k.o/
+!c
+--- AB/b/.gitignore
+!a /b/a-b
+aB/!
+/c/[*]/A\b
+--- tree
+ A
+#A/A\b
+AB/b/AB
+a-b/ab
+aB/A-b
+~/!
+~/src
+--- expect
+### icase-73
+config ignorecase
+--- .gitignore
+a*/A*
+#[[:alpha:]/[a-]/
+!\A
+--- #/.gitignore
+build
+![AB]/[A]
+--- A/.gitignore
+a /
+--- A/^/\/.gitignore
+\/\*/.c
+!a*/X.C
+\/\a/-
+--- tree
+ a
+#/AB
+-
+A/^/\/Ab
+B/A/#a
+X.C
+[ab]
+a⟨20⟩
+k.o
+--- expect
+### icase-74
+config ignorecase
+--- .gitignore
+[A]
+--- Ba/.gitignore
+\
+!/[--a]/c
+--- BuILd/.gitignore
+/a*
+[[:punct:]]/
+!a /.c/A-b
+--- b/.gitignore
+!Ba/
+b/
+*/x?/
+--- build/.gitignore
+/*/.c/]/
+--- build/]/.gitignore
+[--a]/?*/\?
+[a/a\B
+!A-b/\
+--- .git/info/exclude
+\build/**b
+/.c/
+\[[:upper:]]
+/
+--- core.excludesFile
+![*]
+build/
+--- tree
+.c
+Ba/a /build
+BuILd/c/A-b
+\/ba/*/.c
+a\B/X.C
+b/x?
+build/]/ a
+--- expect
+I BuILd/ ⇐ core.excludesFile:2:build/
+I BuILd/.gitignore ⇐ core.excludesFile:2:build/
+I BuILd/c/ ⇐ core.excludesFile:2:build/
+I BuILd/c/A-b ⇐ core.excludesFile:2:build/
+! \/ba/*/ ⇐ core.excludesFile:1:![*]
+I build/ ⇐ core.excludesFile:2:build/
+I build/.gitignore ⇐ core.excludesFile:2:build/
+I build/]/ ⇐ core.excludesFile:2:build/
+I build/]/ a ⇐ core.excludesFile:2:build/
+I build/]/.gitignore ⇐ core.excludesFile:2:build/
+### icase-75
+config ignorecase
+--- .gitignore
+/\?
+![[:alpha:]]/\[
+--- #/.gitignore
+/[ab]/*/*/
+!/a/\\/**
+--- #/]/.gitignore
+A/a/
+--- \/ba/.gitignore
+a/A /
+#a/⟨20⟩
+/[*]/
+--- tree
+!/!/*
+!A/a⟨20⟩
+#/]/x?
+-/[ab]
+X.C
+\/ba/a/#
+a⟨20⟩
+ba
+build/-
+k.o
+--- expect
+### icase-76
+config ignorecase
+--- .gitignore
+-/
+]
+!/*b/**
+--- core.excludesFile
+*.o/[AB]/
+--- tree
+-/!
+A
+C/]
+aB
+--- expect
+I -/ ⇐ .gitignore:1:-/
+I -/! ⇐ .gitignore:1:-/
+I C/] ⇐ .gitignore:2:]
+### icase-77
+config ignorecase
+--- .gitignore
+/.x/**
+![[:bogus:]]
+![A]/[a-c]
+--- a.o/K.O/.gitignore
+\/a*/[ab]
+--- bUilD/AB/.gitignore
+.c/[ab]/[a\-c]
+a.o/[[:alpha:]⟨20⟩⟨20⟩
+*.c
+--- x.C/.c/.gitignore
+ [--a]/
+--- core.excludesFile
+[a-]/\A
+[a\-c]/**b/
+x.?
+--- tree
+*/B
+.x
+K.o
+\/#a
+a.o/K.O/A.O/[ab]
+bUilD/AB/]/.C
+c
+k.o/a⟨20⟩
+x.C/.c/]/c
+x.C/src/ a
+--- expect
+I bUilD/AB/]/.C ⇐ bUilD/AB/.gitignore:3:*.c
+I x.C/ ⇐ core.excludesFile:3:x.?
+I x.C/.c/ ⇐ core.excludesFile:3:x.?
+I x.C/.c/.gitignore ⇐ core.excludesFile:3:x.?
+I x.C/.c/]/ ⇐ core.excludesFile:3:x.?
+I x.C/.c/]/c ⇐ core.excludesFile:3:x.?
+I x.C/src/ ⇐ core.excludesFile:3:x.?
+I x.C/src/ a ⇐ core.excludesFile:3:x.?
+### icase-78
+config ignorecase
+--- .gitignore
+\
+/c/[\]]
+ [!A]⟨09⟩
+--- #a/k.o/aB/.gitignore
+![!]]
+--- -/!/A/.gitignore
+#a
+--- AB/.gitignore
+![aB]/⟨20⟩⟨20⟩
+\[a-c]/build
+--- ^/.gitignore
+!**/~/c/**
+--- a.o/.gitignore
+a*/!/
+/*?/*.o/[*]
+#!/[A]/
+--- a.o/c/.c/.gitignore
+.X
+!
+--- a\b/.gitignore
+!/[[:LOWER:]]
+!**/x.?
+--- core.excludesFile
+src/?
+--- tree
+#a/k.o/aB/[aB]
+-/!/A/k.o
+.X/~/AB
+.c/x.C
+AB/x.C/#/a
+X?
+[AB]
+[ab]
+^/K.o
+a.o/c/.c/#
+a\b/*
+k.o
+--- expect
+### icase-79
+config ignorecase
+--- .gitignore
+*A*/
+.x/sRc/!a
+[^a]/a\⟨20⟩
+!.x/x.?/A
+A/*A*/
+--- ab/.gitignore
+/sRc/[a-z]/.x/**
+--- tree
+!
+#a
+A
+K.O
+a/.x/~
+ab/A-b
+sRc
+x?
+--- expect
+I a/ ⇐ .gitignore:1:*A*/
+I a/.x/ ⇐ .gitignore:1:*A*/
+I a/.x/~ ⇐ .gitignore:1:*A*/
+I ab/ ⇐ .gitignore:1:*A*/
+I ab/.gitignore ⇐ .gitignore:1:*A*/
+I ab/A-b ⇐ .gitignore:1:*A*/
+### icase-80
+config ignorecase
+--- .gitignore
+!#
+--- -/#/!a/.gitignore
+!**/[[:alpha:]/\*/**
+[^a]/!/
+--- K.o/~/.gitignore
+a**b/**
+!a /[a-c]/
+#[[:]
+--- ~/.gitignore
+x.c/[ab]
+--- tree
+#a
+-/#/!a/!
+-/x.c
+AB/k.o/a-b/a-b
+Ab/~
+K.o/~/^/[ab]
+a⟨20⟩
+~/x.c
+--- expect
+! -/#/ ⇐ .gitignore:1:!#
+### icase-81
+config ignorecase
+--- .gitignore
+\\/x.C/
+--- #/.gitignore
+/[[:BOGUS:]]
+/[--a]/[Ab]/[a-]
+/\*/
+--- tree
+!a/a\b/.c
+#/[ab]
+[Ab]/B/x.C/!a
+^/ A
+^/Ab/[ab]
+a⟨20⟩
+a\b
+ba
+build
+--- expect
+### icase-82
+config ignorecase
+--- .gitignore
+?*/*?
+a\b/A
+ba/
+/build/.x
+a\b
+--- .x/#a/.gitignore
+/a.o/a\b
+/[*]
+--- AB/x?/.gitignore
+AB/?/
+![a-c]/ba
+/
+--- AB/x?/aB/.gitignore
+! a/\?/A**B
+--- Ab/.gitignore
+!*
+**b/[[:]
+--- x?/.gitignore
+a\b
+--- core.excludesFile
+!
+A
+--- tree
+#/.x
+.x/#a/#
+A/*/a.o
+AB/x?/aB/ a
+Ab/.c
+ba/aB
+x?/a\b
+--- expect
+I #/.x ⇐ .gitignore:1:?*/*?
+I .x/#a/ ⇐ .gitignore:1:?*/*?
+I .x/#a/# ⇐ .gitignore:1:?*/*?
+I .x/#a/.gitignore ⇐ .gitignore:1:?*/*?
+I A/ ⇐ core.excludesFile:2:A
+I A/*/ ⇐ core.excludesFile:2:A
+I A/*/a.o ⇐ core.excludesFile:2:A
+I AB/ ⇐ .gitignore:5:a\b
+I AB/x?/ ⇐ .gitignore:5:a\b
+I AB/x?/.gitignore ⇐ .gitignore:5:a\b
+I AB/x?/aB/ ⇐ .gitignore:5:a\b
+I AB/x?/aB/ a ⇐ .gitignore:5:a\b
+I AB/x?/aB/.gitignore ⇐ .gitignore:5:a\b
+I Ab/ ⇐ .gitignore:5:a\b
+I Ab/.c ⇐ .gitignore:5:a\b
+I Ab/.gitignore ⇐ .gitignore:5:a\b
+I ba/ ⇐ .gitignore:3:ba/
+I ba/aB ⇐ .gitignore:3:ba/
+I x?/.gitignore ⇐ .gitignore:1:?*/*?
+I x?/a\b ⇐ .gitignore:1:?*/*?
+### icase-83
+config ignorecase
+--- .gitignore
+/[[:bogus:]]/x.?
+!b/.c
+!*.o/\A/**
+b/\\/#a
+--- ^/.gitignore
+?*/[[:alpha:]]/
+**
+**B
+--- ^/x?/.gitignore
+a-b
+/.x
+--- ^/x?/~/.gitignore
+[!]]
+!/^/k.o/
+--- b/.gitignore
+k.o\⟨20⟩
+^/b/X.?
+--- src/ a/.gitignore
+^/[A]/
+**/c⟨09⟩
+?*/*.c/k.o/**
+--- core.excludesFile
+x.c
+⟨20⟩⟨20⟩⟨20⟩
+[ab]/x.c/[[:]
+--- tree
+[ab]
+^/x?/~/c
+b/.x/#a
+k.o
+src/ a/a-b
+x.c/*
+--- expect
+I ^/.gitignore ⇐ ^/.gitignore:2:**
+I ^/x?/ ⇐ ^/.gitignore:2:**
+I ^/x?/.gitignore ⇐ ^/.gitignore:2:**
+I ^/x?/~/ ⇐ ^/.gitignore:2:**
+I ^/x?/~/.gitignore ⇐ ^/.gitignore:2:**
+I ^/x?/~/c ⇐ ^/.gitignore:2:**
+I x.c/ ⇐ core.excludesFile:1:x.c
+I x.c/* ⇐ core.excludesFile:1:x.c
+### icase-84
+config ignorecase
+--- .gitignore
+[ab]/x?/ a
+![[:]/*A*
+!a
+--- */.gitignore
+!/[ab]
+Ab/[]a]/[[:alpha:]]
+[*]
+--- ab/.gitignore
+!/
+ab/\?/*?
+--- ba/.gitignore
+[Ab]/*A*
+/[ab]/
+--- ba/x.c/x?/.gitignore
+[\]]/
+*
+--- .git/info/exclude
+/*⟨20⟩
+[*]/[[:]/*?
+[A-Z]/!a/[A\-C]
+--- tree
+*/^
+A.O/Ab/[ab]
+[Ab]/a.o
+ab/ a/a\b
+ba/x.c/x?/a.o
+--- expect
+I */ ⇐ .git/info/exclude:1:/*
+I */.gitignore ⇐ .git/info/exclude:1:/*
+I */^ ⇐ .git/info/exclude:1:/*
+I .gitignore ⇐ .git/info/exclude:1:/*
+I A.O/ ⇐ .git/info/exclude:1:/*
+I A.O/Ab/ ⇐ .git/info/exclude:1:/*
+I A.O/Ab/[ab] ⇐ .git/info/exclude:1:/*
+I [Ab]/ ⇐ .git/info/exclude:1:/*
+I [Ab]/a.o ⇐ .git/info/exclude:1:/*
+I ab/ ⇐ .git/info/exclude:1:/*
+I ab/ a/ ⇐ .git/info/exclude:1:/*
+I ab/ a/a\b ⇐ .git/info/exclude:1:/*
+I ab/.gitignore ⇐ .git/info/exclude:1:/*
+I ba/ ⇐ .git/info/exclude:1:/*
+I ba/.gitignore ⇐ .git/info/exclude:1:/*
+I ba/x.c/ ⇐ .git/info/exclude:1:/*
+I ba/x.c/x?/ ⇐ .git/info/exclude:1:/*
+I ba/x.c/x?/.gitignore ⇐ .git/info/exclude:1:/*
+I ba/x.c/x?/a.o ⇐ .git/info/exclude:1:/*
+### icase-85
+config ignorecase
+--- .gitignore
+.c/***/
+/#A/
+!/\A/
+![A]/
+--- #A/.gitignore
+/Ba \⟨20⟩
+[[:]
+--- #A/!/x.c/.gitignore
+/\*
+**/[[:alpha:]/[[:SPACE:]]/\a
+*.O
+--- tree
+ a/.c
+#A/!/x.c/*
+*
+-
+A/#
+^/AB
+srC/a-b/ab
+src/ A/b
+~/aB/Ba
+--- expect
+I #A/ ⇐ .gitignore:2:/#A/
+I #A/!/ ⇐ .gitignore:2:/#A/
+I #A/!/x.c/ ⇐ .gitignore:2:/#A/
+I #A/!/x.c/* ⇐ .gitignore:2:/#A/
+I #A/!/x.c/.gitignore ⇐ .gitignore:2:/#A/
+I #A/.gitignore ⇐ .gitignore:2:/#A/
+### icase-86
+config ignorecase
+--- .gitignore
+SRC
+!/*?/!a/
+]/!a/*.C
+**/\?/ab/**
+--- a\b/.gitignore
+⟨20⟩⟨20⟩⟨20⟩
+!/SRC/AB/
+!AB
+a /**
+--- c/ab/.gitignore
+!a
+--- tree
+A
+]
+^
+a\b/AB/!a
+ab
+c/ab/a/a-b
+--- expect
+! a\b/AB/ ⇐ a\b/.gitignore:3:!AB
+! c/ab/a/ ⇐ c/ab/.gitignore:1:!a
+### icase-87
+config ignorecase
+--- .gitignore
+A/A-b
+src/**b/
+[--a]/[a\-c]/b
+k.o
+!/[--a]/B/
+---  a/.gitignore
+~/*?/B
+--- A-b/.gitignore
+[*]/~/a**b
+/
+--- core.excludesFile
+/ a/
+--- tree
+ a/ a/~/^
+.c/B
+A-b/^
+b
+--- expect
+I  a/ ⇐ core.excludesFile:1:/ a/
+I  a/ a/ ⇐ core.excludesFile:1:/ a/
+I  a/ a/~/ ⇐ core.excludesFile:1:/ a/
+I  a/ a/~/^ ⇐ core.excludesFile:1:/ a/
+I  a/.gitignore ⇐ core.excludesFile:1:/ a/
+### icase-88
+config ignorecase
+--- .gitignore
+\**B/[A-]/#A
+---  A/.gitignore
+![A-]
+*.C/
+--- AB/.gitignore
+x.c/*?\
+/*.o
+!a /
+--- AB/bA/src/.gitignore
+!.C/a**/
+--- B/^/a.o/.gitignore
+/.c/B/
+!/[!]]
+build
+!/
+--- K.O/.gitignore
+a\B
+!*.c/[A]/
+!#A
+--- a-b/.gitignore
+[ab]
+!AB
+--- aB/.gitignore
+!^/
+[[:space:]]
+--- core.excludesFile
+!*.c/\[
+--- tree
+ A/.x/#A
+AB/bA/src/x.c
+B/^/a.o/a⟨20⟩
+K.O/#
+K.o/src
+[ab]/c
+a-b/ a
+aB/c
+a\B
+c/.c
+c/aB
+--- expect
+### icase-89
+config ignorecase
+--- c/ba/A-B/.gitignore
+bA/*.o
+/[!a]
+--- x.C/.x/.gitignore
+[\]]/c/-
+!c/\?
+--- tree
+.c
+A
+K.o
+Src
+]
+^/!/#a
+a⟨20⟩
+aB/#
+bA/*/*/~
+c/ba/A-B/-
+x.C/.x/c/ A
+--- expect
+I c/ba/A-B/- ⇐ c/ba/A-B/.gitignore:2:/[!a]
+### icase-90
+config ignorecase
+--- core.excludesFile
+![[:UPPER:]]
+--- tree
+!a/[ab]
+.c
+A/^
+\
+]/x.C/AB/aB
+--- expect
+### icase-91
+config ignorecase
+--- A-B/[ab]/.gitignore
+*.c/*b
+A-B/[[:bogus:]]/#
+c/[a-c]
+--- K.O/BuiLD/.gitignore
+/src/
+\*/x?
+ab/⟨09⟩
+--- x?/.gitignore
+/[--a]/[\]]
+--- x?/AB/.gitignore
+/a**b/A.o
+!a⟨20⟩
+--- x?/AB/src/.gitignore
+!**/a/*A*/a**
+--- core.excludesFile
+/AB/A-B/*
+\/b/
+#!.x/k.o
+--- tree
+.c/src/[AB]/b
+.x/]
+A-B/[ab]/#
+K.O/BuiLD/A.o/a
+ab/.x
+x?/AB/src/*
+--- expect
+### icase-92
+config ignorecase
+--- .gitignore
+!~/src
+a\b/b/x.C
+!a/A
+ab/ab
+!\
+--- #/.gitignore
+!aB
+\[/[ab]
+\[^a]
+--- .c/.gitignore
+!^/*
+--- AB/AB/.gitignore
+***
+!A**B
+--- \/*/.gitignore
+[[:bogus:]]/A
+ !?*
+--- core.excludesFile
+!?
+#/?
+/[*]/\a/[\]]
+--- tree
+#/B/~/x.c
+#A/^
+#a/~
+*/^
+.c/src/ba/a.o
+AB/AB/BuiLD/]
+\/*/B
+aB/x.C
+a\b
+b
+x.C/AB
+--- expect
+! #/ ⇐ core.excludesFile:1:!?
+! #/B/ ⇐ core.excludesFile:1:!?
+! #/B/~/ ⇐ core.excludesFile:1:!?
+! #A/^ ⇐ core.excludesFile:1:!?
+! #a/~ ⇐ core.excludesFile:1:!?
+! */ ⇐ core.excludesFile:1:!?
+! */^ ⇐ core.excludesFile:1:!?
+I AB/AB/ ⇐ .gitignore:4:ab/ab
+I AB/AB/.gitignore ⇐ .gitignore:4:ab/ab
+I AB/AB/BuiLD/ ⇐ .gitignore:4:ab/ab
+I AB/AB/BuiLD/] ⇐ .gitignore:4:ab/ab
+! \/ ⇐ core.excludesFile:1:!?
+! \/*/ ⇐ core.excludesFile:1:!?
+! \/*/B ⇐ core.excludesFile:1:!?
+! b ⇐ core.excludesFile:1:!?
+### icase-93
+config ignorecase
+--- .gitignore
+!A
+!src/
+!a
+!/a-b⟨20⟩
+⟨20⟩⟨20⟩⟨20⟩
+\[\]]
+--- !/.gitignore
+[ab]/[]a]/[[:alpha:]]
+[[:UPPER:]]/[!a]
+!a//**
+--- sRc/*/.gitignore
+~
+\!/B/\a
+**/*A*/[^a]
+--- .git/info/exclude
+\*
+*A*
+/**/
+--- core.excludesFile
+!\\
+!sRc/\?/***/
+--- tree
+!/[ab]
+*/B/*
+]
+a-b
+k.O
+sRc/*/~
+x.c
+--- expect
+I !/ ⇐ .git/info/exclude:3:/**/
+I !/.gitignore ⇐ .git/info/exclude:3:/**/
+I !/[ab] ⇐ .git/info/exclude:3:/**/
+I */ ⇐ .git/info/exclude:3:/**/
+I */B/ ⇐ .git/info/exclude:3:/**/
+I */B/* ⇐ .git/info/exclude:3:/**/
+! a-b ⇐ .gitignore:4:!/a-b
+! sRc/ ⇐ .gitignore:2:!src/
+I sRc/*/ ⇐ .git/info/exclude:3:/**/
+I sRc/*/.gitignore ⇐ .git/info/exclude:3:/**/
+I sRc/*/~ ⇐ .git/info/exclude:3:/**/
+### icase-94
+config ignorecase
+--- a.o/.gitignore
+**/a/A
+!ba/x?
+--- ba/.gitignore
+k.o/k.o/[[:bogus:]]
+--- tree
+*/A
+A
+a.o/a
+a/ a/!A
+aB/[ab]/x?
+ba/buIld/a/K.o
+k.o
+x.C
+--- expect
+### icase-95
+config ignorecase
+--- .gitignore
+[[:bogus:]]/ab
+[a-c]
+/#a/?/.c
+--- -/.gitignore
+![!]]/[ab]
+build/[a\-c]
+--- K.O/.gitignore
+a**
+*
+/*/
+--- K.O/*/.gitignore
+A/[--a]
+?*/**
+--- K.O/*/src/.gitignore
+/k.o/c/ab
+# c
+--- .git/info/exclude
+/\*/[A-Z]
+[[:ALPHA:]]/[!a]/a\ /
+c
+--- tree
+-/c
+.c/#a
+A.O
+K.O/*/src/A
+[ab]/B/-
+x?/\
+--- expect
+I -/c ⇐ .gitignore:2:[a-c]
+I K.O/*/ ⇐ K.O/.gitignore:3:/*/
+I K.O/*/.gitignore ⇐ K.O/.gitignore:3:/*/
+I K.O/*/src/ ⇐ K.O/.gitignore:3:/*/
+I K.O/*/src/.gitignore ⇐ K.O/.gitignore:3:/*/
+I K.O/*/src/A ⇐ K.O/.gitignore:3:/*/
+I K.O/.gitignore ⇐ K.O/.gitignore:2:*
+I [ab]/B/ ⇐ .gitignore:2:[a-c]
+I [ab]/B/- ⇐ .gitignore:2:[a-c]
+### icase-96
+config ignorecase
+--- .gitignore
+/?*/A⟨20⟩
+-/A /#
+![A/**b
+/~/**
+!x?
+--- #/.gitignore
+*.c/
+[[:lower:]]/
+!A
+--- #/#A/.gitignore
+!SRC/*.C/**
+[]A]/[--a]
+--- -/.gitignore
+\[/.x
+ a/[[:lower:]]/
+--- x.c/ab/.gitignore
+[[:alpha:]]/[[:bogus:]]/#/
+!x.c/a**/
+A
+--- x.c/ab/]/.gitignore
+/a\b/A
+!*?/***
+/a*
+--- ~/.gitignore
+/*.c/ a/
+--- tree
+ a/.x/!
+#/#A/A⟨20⟩
+-/A
+A.o/a\b/x.C/a.o
+X.C
+aB
+x.c/ab/]/x?
+~/aB
+--- expect
+I -/A ⇐ .gitignore:1:/?*/A
+! x.c/ab/]/x? ⇐ .gitignore:5:!x?
+I ~/.gitignore ⇐ .gitignore:4:/~/**
+I ~/aB ⇐ .gitignore:4:/~/**
+### icase-97
+config ignorecase
+--- .gitignore
+!/-/\A
+/A/src
+--- a-b/#/.gitignore
+-
+!A/a-b
+/AB/[a/**
+--- core.excludesFile
+*.o/[a-c]/
+-/[\]]
+***/[[:space:]]/**
+--- tree
+ a
+-
+\
+a-b/#/AB/A
+--- expect
+### icase-98
+config ignorecase
+--- .gitignore
+![a-c]/[ab]
+![[:punct:]]/
+!/C
+![!A]
+--- #a/k.O/.gitignore
+*.c
+!a**b/k.O/a**
+--- B/[aB]/.gitignore
+build/?
+--- C/c/!A/.gitignore
+!A /#A/
+--- tree
+#a/k.O/ba/.x
+.x
+A /ab
+A/aB
+B/[aB]/x.C
+C/c/!A/AB
+\/src
+]
+a.o/!a/[aB]/[AB]
+c/*
+--- expect
+! A/ ⇐ .gitignore:4:![!A]
+! B/ ⇐ .gitignore:4:![!A]
+! C/ ⇐ .gitignore:4:![!A]
+! C/c/ ⇐ .gitignore:4:![!A]
+! \/ ⇐ .gitignore:4:![!A]
+! ] ⇐ .gitignore:4:![!A]
+! c/ ⇐ .gitignore:4:![!A]
+! c/* ⇐ .gitignore:4:![!A]
+### icase-99
+config ignorecase
+--- .gitignore
+*A*/
+/[--a]/[[:]
+B
+!A\⟨20⟩
+--- A.O/.gitignore
+!**/k.o/ab
+--- tree
+ a/x.C
+#a
+*/#a
+A.O/x.c
+AB/X?
+Ab
+x.c
+x?/B/bA
+--- expect
+I  a/ ⇐ .gitignore:1:*A*/
+I  a/x.C ⇐ .gitignore:1:*A*/
+I A.O/ ⇐ .gitignore:1:*A*/
+I A.O/.gitignore ⇐ .gitignore:1:*A*/
+I A.O/x.c ⇐ .gitignore:1:*A*/
+I AB/ ⇐ .gitignore:1:*A*/
+I AB/X? ⇐ .gitignore:1:*A*/
+I x?/B/ ⇐ .gitignore:3:B
+I x?/B/bA ⇐ .gitignore:3:B
+### icase-100
+config ignorecase
+--- .c/.gitignore
+!a/[[:]/A
+!
+--- .c/src/AB/.gitignore
+BUILD
+!AB/[\]]
+[a\-c]/[!]]/*
+--- tree
+!
+.c/src/AB/B
+A
+B/!
+C
+--- expect
+### icase-101
+config ignorecase
+--- .gitignore
+[!a]
+!\\
+--- X.C/build/.gitignore
+/*?/[!]]
+**/[[:bogus:]]/x?
+!build/[[:BOGUS:]]/A⟨20⟩
+--- x?/.gitignore
+a**b
+!*?/*/**
+!*?
+--- tree
+#A
+*/B
+.x
+A
+A⟨20⟩
+X.C/build/^
+x.C/^
+x.c
+x?/BA/!a/\
+x?/]
+--- expect
+I */ ⇐ .gitignore:1:[!a]
+I */B ⇐ .gitignore:1:[!a]
+I X.C/build/^ ⇐ .gitignore:1:[!a]
+I x.C/^ ⇐ .gitignore:1:[!a]
+! x?/.gitignore ⇐ x?/.gitignore:3:!*?
+! x?/BA/ ⇐ x?/.gitignore:3:!*?
+! x?/BA/!a/ ⇐ x?/.gitignore:3:!*?
+! x?/BA/!a/\ ⇐ x?/.gitignore:3:!*?
+! x?/] ⇐ x?/.gitignore:3:!*?
+### icase-102
+config ignorecase
+--- .gitignore
+![[:space:]]
+[^a]/[!a]/**
+!*b/**b/\A
+*/**\⟨20⟩⟨20⟩
+A
+--- aB/.gitignore
+/a\⟨20⟩
+[a
+--- x.C/ba/.gitignore
+!/A
+a*/
+[ab]/*/⟨20⟩
+--- .git/info/exclude
+!/[--A]/a /b
+\*
+![ab]/.x/*/
+--- tree
+ a
+*
+aB/.x/A
+build/b
+x.C/ba/!a/b
+--- expect
+I * ⇐ .git/info/exclude:2:\*
+I aB/.x/A ⇐ .gitignore:5:A
+### icase-103
+config ignorecase
+--- .gitignore
+/a\⟨20⟩
+[a-]
+![[:ALPHA:]]/build/#A/
+a/*?/!a
+--- */\/.gitignore
+/[[:upper:]]
+--- A/k.o/.gitignore
+a**b/
+#![a-]/[^A]/[[:alpha:]]
+--- aB/.gitignore
+/A\b/[A-Z]/A\b
+k.o/!a/[[:lower:]]/
+*.C/[*]
+--- tree
+!
+!a/~/B
+#A
+*/\/^/a
+A/k.o/*
+AB
+A\b
+a/B
+aB/B/b/[ab]
+b
+bUild/[aB]/build
+--- expect
+I */\/^/a ⇐ .gitignore:2:[a-]
+I A/ ⇐ .gitignore:2:[a-]
+I A/k.o/ ⇐ .gitignore:2:[a-]
+I A/k.o/* ⇐ .gitignore:2:[a-]
+I A/k.o/.gitignore ⇐ .gitignore:2:[a-]
+I a/ ⇐ .gitignore:2:[a-]
+I a/B ⇐ .gitignore:2:[a-]
+### icase-104
+config ignorecase
+--- .gitignore
+!AB/
+--- AB/.gitignore
+/[[:space:]]/***/!/
+b
+--- \/!a/.gitignore
+!!/[*]/[[:]
+!\/!a
+/[[:alpha:]]/BA
+--- a\B/.gitignore
+/
+!a/k.o/\
+[a/*b/
+--- a\B/A/.gitignore
+^//**
+^
+--- ~/.gitignore
+ !bUild
+\*
+--- tree
+AB/BA/sRC
+\/!a/[Ab]/a\B
+^/AB
+a\B/A/b
+~/!/bUild
+--- expect
+! AB/ ⇐ .gitignore:1:!AB/
+### icase-105
+config ignorecase
+--- .gitignore
+ab
+--- !a/.gitignore
+**/ab/[A
+/!a/***
+--- tree
+!a/~/x.C/-
+*
+-
+ab/-
+src/A/ba/x.C
+x.C
+--- expect
+I ab/ ⇐ .gitignore:1:ab
+I ab/- ⇐ .gitignore:1:ab
+### icase-106
+config ignorecase
+--- .gitignore
+[!a]/*.c/[--a]
+k.o/\[\
+![]a]
+/
+---  a/.gitignore
+!*?
+--- .x/.gitignore
+[]a]/\[/\*/
+/[[:upper:]]
+/ab
+--- AB/.gitignore
+ src/[[:alpha:]
+![[:space:]]/***
+[\]]/~
+--- AB/AB/#a/.gitignore
+!?
+![--a]/
+/[A]/*?/
+--- src/.gitignore
+/\A
+!
+--- x?/x?/.gitignore
+!/a*/^
+\a
+\^/
+--- tree
+ a/ab
+.x/aB
+A-b/~
+A/a\b/!
+AB/AB/#a/.x
+^/A
+bA/SRC
+src/bUilD
+x.C/B/~
+x?/x?/^/ A
+--- expect
+!  a/.gitignore ⇐  a/.gitignore:1:!*?
+!  a/ab ⇐  a/.gitignore:1:!*?
+I .x/aB ⇐ .x/.gitignore:3:/ab
+! A/ ⇐ .gitignore:3:![]a]
+! ^/A ⇐ .gitignore:3:![]a]
+I x?/x?/^/ ⇐ x?/x?/.gitignore:3:\^/
+I x?/x?/^/ A ⇐ x?/x?/.gitignore:3:\^/
+### icase-107
+config ignorecase
+--- .gitignore
+AB/[[:UPPER:]]/
+--- A /.gitignore
+^ \⟨20⟩
+!k.o/
+/A
+--- A /b/.gitignore
+b/src
+--- ^/ba/.gitignore
+#a
+!A/*b/
+**/***
+--- tree
+ A/x.c/A
+#a/src/ A
+.x
+A /b/B
+SrC/A.O/B
+X.C
+X?
+]/ a
+^/ba/.c
+a-B
+k.o/#/B
+--- expect
+I ^/ba/.c ⇐ ^/ba/.gitignore:3:**/***
+I ^/ba/.gitignore ⇐ ^/ba/.gitignore:3:**/***
+### icase-108
+config ignorecase
+--- .gitignore
+[[:alpha:]]
+[A-]/**
+A.o/
+\\/a\⟨20⟩
+--- .x/.gitignore
+/a
+\A
+\?
+--- X.C/.gitignore
+.c
+![--a]
+--- src/src/A/.gitignore
+a
+B/?*
+--- x?/.gitignore
+*.C
+--- x?/a/.gitignore
+?
+![[:]/A\B
+--- .git/info/exclude
+/?/**
+*
+[a/[!A]/
+--- tree
+#A/X.c/ab
+*
+.x/X.C/K.o
+A.o/a /A\B/B
+X.C/B/#
+[aB]
+a-b
+ab/^/.c
+bA/A\b/ a/b
+src/src/A/ba
+x.c
+x?/a/#A/BuILD
+--- expect
+I #A/ ⇐ .git/info/exclude:2:*
+I #A/X.c/ ⇐ .git/info/exclude:2:*
+I #A/X.c/ab ⇐ .git/info/exclude:2:*
+I * ⇐ .git/info/exclude:2:*
+I .gitignore ⇐ .git/info/exclude:2:*
+I .x/ ⇐ .git/info/exclude:2:*
+I .x/.gitignore ⇐ .git/info/exclude:2:*
+I .x/X.C/ ⇐ .git/info/exclude:2:*
+I .x/X.C/K.o ⇐ .git/info/exclude:2:*
+I A.o/ ⇐ .gitignore:3:A.o/
+I A.o/a / ⇐ .gitignore:3:A.o/
+I A.o/a /A\B/ ⇐ .gitignore:3:A.o/
+I A.o/a /A\B/B ⇐ .gitignore:3:A.o/
+I X.C/ ⇐ .git/info/exclude:2:*
+I X.C/.gitignore ⇐ .git/info/exclude:2:*
+I X.C/B/ ⇐ .git/info/exclude:2:*
+I X.C/B/# ⇐ .git/info/exclude:2:*
+I [aB] ⇐ .git/info/exclude:2:*
+I a-b ⇐ .git/info/exclude:2:*
+I ab/ ⇐ .git/info/exclude:2:*
+I ab/^/ ⇐ .git/info/exclude:2:*
+I ab/^/.c ⇐ .git/info/exclude:2:*
+I bA/ ⇐ .git/info/exclude:2:*
+I bA/A\b/ ⇐ .git/info/exclude:2:*
+I bA/A\b/ a/ ⇐ .git/info/exclude:2:*
+I bA/A\b/ a/b ⇐ .git/info/exclude:2:*
+I src/ ⇐ .git/info/exclude:2:*
+I src/src/ ⇐ .git/info/exclude:2:*
+I src/src/A/ ⇐ .git/info/exclude:2:*
+I src/src/A/.gitignore ⇐ .git/info/exclude:2:*
+I src/src/A/ba ⇐ .git/info/exclude:2:*
+I x.c ⇐ .git/info/exclude:2:*
+I x?/ ⇐ .git/info/exclude:2:*
+I x?/.gitignore ⇐ .git/info/exclude:2:*
+I x?/a/ ⇐ .git/info/exclude:2:*
+I x?/a/#A/ ⇐ .git/info/exclude:2:*
+I x?/a/#A/BuILD ⇐ .git/info/exclude:2:*
+I x?/a/.gitignore ⇐ .git/info/exclude:2:*
+### icase-109
+config ignorecase
+--- .gitignore
+A\⟨20⟩⟨20⟩
+[!]]/ab/
+#![A/[[:space:]]/a\⟨20⟩
+!B/*.o
+--- core.excludesFile
+!src/[ab]
+**b/
+/a /A\ /[[:punct:]]⟨09⟩
+--- tree
+-
+A
+AB
+B/ab
+a
+a⟨20⟩
+a.o/x.C
+aB
+b
+--- expect
+I B/ ⇐ core.excludesFile:2:**b/
+I B/ab ⇐ core.excludesFile:2:**b/
+I a⟨20⟩ ⇐ .gitignore:1:A\⟨20⟩
+### icase-110
+config ignorecase
+--- .gitignore
+B/
+!/*B/a/
+\*/
+a
+--- tree
+A\b
+B
+a-b/x.C
+k.o
+--- expect
+### icase-111
+config ignorecase
+--- .gitignore
+k.o/build
+/[[:LOWER:]]/**
+!a.o
+--- */.gitignore
+a**
+--- */src/.gitignore
+[[:]
+\[[:]/*?
+--- c/.gitignore
+![[:upper:]]/a**b/\?/
+--- x.C/~/.gitignore
+ !/[[:punct:]]
+k.o/*.c/
+--- .git/info/exclude
+[[:alpha:]]
+?*/[!]]/\
+[[:]
+--- core.excludesFile
+#a/[a-]/
+--- tree
+ a
+*/a.o
+*/src/!a
+a /^
+a.o
+a\B/#
+bUild
+buiLd
+build/k.o
+c/AB
+x.C/~/\/~
+--- expect
+I */a.o ⇐ */.gitignore:1:a**
+! a.o ⇐ .gitignore:3:!a.o
+I c/ ⇐ .git/info/exclude:1:[[:alpha:]]
+I c/.gitignore ⇐ .git/info/exclude:1:[[:alpha:]]
+I c/AB ⇐ .git/info/exclude:1:[[:alpha:]]
+### icase-112
+config ignorecase
+--- .gitignore
+X?/⟨20⟩⟨20⟩
+!/BA/SRc
+!a**/*
+/!
+--- ]/.gitignore
+!***/~
+/a.o/BUILD
+--- tree
+#
+A
+SRc
+\/X?/*
+\/\
+]/.x
+a /BA
+a.o/~/!
+b/k.o
+k.o
+src
+--- expect
+! A ⇐ .gitignore:3:!a**/*
+I \/X?/ ⇐ .gitignore:1:X?/
+I \/X?/* ⇐ .gitignore:1:X?/
+! a / ⇐ .gitignore:3:!a**/*
+! a /BA ⇐ .gitignore:3:!a**/*
+! a.o/ ⇐ .gitignore:3:!a**/*
+! a.o/~/ ⇐ .gitignore:3:!a**/*
+! a.o/~/! ⇐ .gitignore:3:!a**/*
+### icase-113
+config ignorecase
+--- .gitignore
+aB
+A /[[:alpha:]
+**B/BuilD
+--- A-b/.gitignore
+build/
+c
+!/**b/a
+--- build/.gitignore
+*.c/[A-Z]
+/aB/x?
+--- build/ab/a /.gitignore
+#[A]/A**B//**
+\c/
+--- c/.gitignore
+/#/\A
+A\⟨20⟩
+x?/A /*
+--- tree
+!/aB/\/x?
+-/ab
+-/~/#
+.x/[AB]/A/B
+A-b/*
+BuilD
+build/ab/a /*
+c/!
+x.C
+--- expect
+I !/aB/ ⇐ .gitignore:1:aB
+I !/aB/\/ ⇐ .gitignore:1:aB
+I !/aB/\/x? ⇐ .gitignore:1:aB
+I -/ab ⇐ .gitignore:1:aB
+I build/ab/ ⇐ .gitignore:1:aB
+I build/ab/a / ⇐ .gitignore:1:aB
+I build/ab/a /* ⇐ .gitignore:1:aB
+I build/ab/a /.gitignore ⇐ .gitignore:1:aB
+### icase-114
+config ignorecase
+--- X.C/.gitignore
+ A/\?/.c/
+.X/k.o
+--- ]/.gitignore
+[^A]
+--- tree
+ A/a
+B/!A
+Ba/.X
+X.C/*/.C/.c
+]/#a/A\B/]
+ba
+--- expect
+I ]/#a/A\B/] ⇐ ]/.gitignore:1:[^A]
+### icase-115
+config ignorecase
+--- .gitignore
+AB/AB/**
+!BUiLD
+k.o
+!build
+--- .git/info/exclude
+!.x/BUiLD
+.c/*.C
+/[!]]
+--- core.excludesFile
+*B/A*/.x
+--- tree
+#a
+AB/.x
+BUiLD/B
+\/aB
+--- expect
+! BUiLD/ ⇐ .gitignore:4:!build
+I \/ ⇐ .git/info/exclude:3:/[!]]
+I \/aB ⇐ .git/info/exclude:3:/[!]]
+### icase-116
+config ignorecase
+--- .gitignore
+**/[[:ALPHA:]/[*]/A⟨20⟩
+!
+--- ^/.gitignore
+/ab
+--- b/.gitignore
+**
+--- core.excludesFile
+\A/c
+![--a]/
+ /A.O
+--- tree
+!/A
+-/A
+A.O/]
+A/aB
+[ab]/b
+\
+^/a.O/A /-
+ab
+b/^
+c
+x?
+--- expect
+! -/ ⇐ core.excludesFile:2:![--a]/
+! A/ ⇐ core.excludesFile:2:![--a]/
+! ^/ ⇐ core.excludesFile:2:![--a]/
+! b/ ⇐ core.excludesFile:2:![--a]/
+I b/.gitignore ⇐ b/.gitignore:1:**
+I b/^ ⇐ b/.gitignore:1:**
+### icase-117
+config ignorecase
+--- */.gitignore
+/**/*/!a/
+^
+--- \/^/.gitignore
+!x.C
+[[:alpha:]]/\[/A**
+.c/c/.X
+--- x?/x.C/.gitignore
+\
+--- core.excludesFile
+!.c/*.O/AB
+?\⟨20⟩
+--- tree
+!a/.x/a⟨20⟩
+*/a-b
+.X/.x
+AB
+K.o/*
+\/^/.x
+a-b/build/a/.c
+build/x?
+k.o
+x?/x.C/\
+--- expect
+I !a/.x/a⟨20⟩ ⇐ core.excludesFile:2:?\⟨20⟩
+### icase-118
+config ignorecase
+--- .gitignore
+[^A]/\?
+/a /a**/*?
+\AB/[*]//**
+#a
+!
+--- builD/.gitignore
+*?/[[:BOGUS:]]
+*b
+--- builD/[aB]/!a/.gitignore
+!a
+\[[:ALPHA:]]/[a/
+[[:alpha:]/\
+--- .git/info/exclude
+#/[AB]
+.c/[ab]/]
+--- tree
+!a/a.O/X.C
+-/#
+A.O
+]/^
+a
+a /AB
+a /B
+a-b
+aB
+builD/[aB]/!a/x.C
+c/^
+~
+--- expect
+I a /AB ⇐ .gitignore:2:/a /a**/*?
+### icase-119
+config ignorecase
+--- .gitignore
+!B
+!a/**
+!/!a/a**b/
+--- ~/.gitignore
+!A**B/[^a]/\A
+!/#A\⟨20⟩⟨20⟩
+--- core.excludesFile
+/~/A/**
+--- tree
+#
+SRc
+\/AB/bA/X?
+]/AB
+a\b
+ab/AB
+~/B/c/ A
+--- expect
+! ~/B/ ⇐ .gitignore:1:!B
+### icase-120
+config ignorecase
+--- .gitignore
+AB/[a/AB
+!**/[*]/[[:space:]]/a  \⟨20⟩
+!*.C/**
+c
+[\]]
+--- ab/a /a-b/.gitignore
+[a-z]//**
+\[[:ALPHA:]/ab
+b/a-b
+--- tree
+#/X?/A
+#/]
+#/^/\/\
+C
+Src/ba
+\
+a.o
+ab/a /a-b/A\B
+c/]
+k.o/a\b
+x.c/[ab]
+--- expect
+I #/] ⇐ .gitignore:5:[\]]
+I C ⇐ .gitignore:4:c
+I c/ ⇐ .gitignore:4:c
+I c/] ⇐ .gitignore:4:c
+! x.c/[ab] ⇐ .gitignore:3:!*.C/**
+### icase-121
+config ignorecase
+--- BUiLd/a-B/.gitignore
+![[:ALPHA:]]/bA
+BUiLd/A/
+\![a-]
+--- c/.gitignore
+!bA/
+!A/A
+--- c/#/.gitignore
+\.c/\*/*.c
+\*
+!a⟨20⟩
+--- tree
+B/a⟨20⟩
+BUiLd/a-B/A/a\B
+[ab]/a⟨20⟩
+bA/B
+c/#/X.C
+--- expect
+### icase-122
+config ignorecase
+--- .gitignore
+![[:bogus:]]
+⟨20⟩⟨20⟩⟨20⟩
+--- !A/.gitignore
+!/a /
+!/
+--- B/.gitignore
+!A/
+!\[/*b/
+b/AB/*.c
+--- B/.C/.gitignore
+[Ab]/a⟨20⟩
+[^a]
+--- core.excludesFile
+[--a]/a⟨20⟩
+[a-c]/src
+!/!a\⟨20⟩
+--- tree
+!A/[AB]
+!a
+B/.C/a⟨20⟩
+B/src/^
+X.C/ab
+[AB]
+[Ab]/AB/X.c
+]
+^
+c
+--- expect
+I B/src/ ⇐ core.excludesFile:2:[a-c]/src
+I B/src/^ ⇐ core.excludesFile:2:[a-c]/src
+### icase-123
+config ignorecase
+--- .gitignore
+[[:upper:]]/[[:space:]]
+*A*/B
+!Ab/[[:space:]]/
+[[:alpha:]/[ab]
+x.?/[a-]
+--- A\B/.gitignore
+[[:ALPHA:]]/c
+ .c/ a/x.c
+--- tree
+A\B/x.c/ a/B
+Ab/]/bUIld/build
+B/srC
+[ab]
+]/a\b
+ab/!A
+build
+--- expect
+I B/ ⇐ .gitignore:4:[[:alpha:]/[ab]
+I B/srC ⇐ .gitignore:4:[[:alpha:]/[ab]
+### icase-124
+config ignorecase
+--- .gitignore
+AB/[--a]
+AB
+*\⟨20⟩
+--- AB/aB/.gitignore
+/#A/!a/
+[a/.c
+!A/[[:alpha:]]/**
+--- B/.gitignore
+!/[a\-c]/A**B
+/[]a]
+a*
+--- C/k.o/.gitignore
+x.c/x.?/[[:ALPHA:]]
+/\A/[^a]/
+! a/X.?/?
+--- ^/.gitignore
+.X
+--- c/\/.gitignore
+\
+B/
+--- .git/info/exclude
+#!a**b
+--- tree
+#/\/.c/A
+AB/aB/A/ a
+B/*/.c
+C/k.o/A\b/\
+^/a/B
+c/.X/A/c
+c/\/x.c
+k.o/k.O
+x.c
+x?
+--- expect
+I AB/ ⇐ .gitignore:2:AB
+I AB/aB/ ⇐ .gitignore:2:AB
+I AB/aB/.gitignore ⇐ .gitignore:2:AB
+I AB/aB/A/ ⇐ .gitignore:2:AB
+I AB/aB/A/ a ⇐ .gitignore:2:AB
+### icase-125
+config ignorecase
+--- .x/.gitignore
+/a.o/
+!/b/[!]]
+**/ab
+--- X?/#A/.gitignore
+ [^a]/\\/
+/aB/.X/
+\*
+--- ab/.gitignore
+b/\*/x.c
+!K.O/a.o
+![*]/\?/
+--- ab/\/.gitignore
+!k.o/]/
+!/
+--- x.c/.X/!a/.gitignore
+!/
+~/*.c/[!a]
+--- tree
+.x/ a/K.O
+X?/#A/ a
+]/]
+a.o
+ab/\/c
+b/aB
+x.c/.X/!a/ab
+x.c/~
+~/k.o
+--- expect
+### icase-126
+config ignorecase
+--- .gitignore
+a\B/[--a]/ \⟨20⟩
+\[a-c]/c/?*/**
+\a/*A*//**
+#***/#
+/a\ /?
+--- .x/.gitignore
+ba/b/
+--- .x/ A/.gitignore
+.x
+!***
+#/
+--- A/a.o/.gitignore
+!/ba/
+!ba
+--- b/.gitignore
+/?*/x?/\?
+#a/B/.x
+\\/[a-c]
+--- core.excludesFile
+!/.c
+a.o
+--- tree
+.x/ A/.c/x?
+A/a.o/a.o
+AB/x.C/!/A
+aB/#
+b/ba/a\B
+b/x?/#a/!
+x.C
+--- expect
+! .x/ A/.c/ ⇐ .x/ A/.gitignore:2:!***
+! .x/ A/.c/x? ⇐ .x/ A/.gitignore:2:!***
+! .x/ A/.gitignore ⇐ .x/ A/.gitignore:2:!***
+I A/a.o/ ⇐ core.excludesFile:2:a.o
+I A/a.o/.gitignore ⇐ core.excludesFile:2:a.o
+I A/a.o/a.o ⇐ core.excludesFile:2:a.o
+### icase-127
+config ignorecase
+---  A/.gitignore
+![!a]/^
+--- sRC/.gitignore
+#!*.o
+#a/]/B/**
+[a\-c]/!a
+--- tree
+ A/Ba/B
+#a
+a /^
+b/#/]
+k.O/~
+sRC/!
+--- expect
+### icase-128
+config ignorecase
+--- .gitignore
+[[:SPACE:]]
+\![[:lower:]]/k.o
+# c
+\a/!a
+--- b/.gitignore
+⟨20⟩⟨20⟩⟨20⟩
+a.o/
+--- b/B/ba/.gitignore
+*/*.c/AB\⟨20⟩⟨20⟩
+*?/
+--- core.excludesFile
+[[:alpha:]/#A/[!]]/⟨20⟩⟨20⟩
+*.C/x.?/~/**
+--- tree
+!/ba/k.o/ a
+AB
+B
+b/B/ba/!a
+ba
+build/*
+k.o/AB
+src/*/]/src
+src/AB/]
+x.C/a.o
+x?/AB
+~/ a/a /[ab]
+--- expect
+### icase-129
+config ignorecase
+--- -/.gitignore
+*.C/
+--- X?/.gitignore
+![^a]/**b
+--- [ab]/#A/A /.gitignore
+/*.C/**
+--- [ab]/A/.gitignore
+/A*
+--- a-b/.gitignore
+\![A\-C]/a\ /
+--- a-b/AB/BuIld/.gitignore
+a /*A*
+A-B/
+--- core.excludesFile
+[a-]/a-b
+!c/
+b
+--- tree
+!
+-/*
+B
+X?/*
+[ab]/#A/A /A-B
+[ab]/A/[AB]/*
+\
+]
+a-b/AB/BuIld/A
+bA/build
+x.c/~
+--- expect
+I B ⇐ core.excludesFile:3:b
+### icase-130
+config ignorecase
+--- .gitignore
+**/[]a]/[[:lower:]]/
+\A**/
+x?/*.c/**
+--- -/.gitignore
+~/build
+--- AB/~/.gitignore
+![AB]/.c/c/**
+!?
+--- B/.gitignore
+*.c/x.C
+--- C/.gitignore
+]
+**/.c/.c
+--- C/!a/.gitignore
+[A-]/[!]]/~
+--- build/.c/.gitignore
+!*A*
+ /C/[ab]
+!c/A\⟨20⟩
+--- core.excludesFile
+!x.C/build
+--- tree
+#
+-/[ab]/^/A
+AB/~/A
+B/!a/~
+C/!a/A\B
+]/]/]/B
+a\b/!
+build/.c/[ab]
+x.C
+x?
+--- expect
+! AB/~/A ⇐ AB/~/.gitignore:2:!?
+! build/.c/[ab] ⇐ build/.c/.gitignore:1:!*A*
+### icase-131
+config ignorecase
+--- .gitignore
+![]a]/[[:space:]]
+--- !/.gitignore
+[!a]/[[:punct:]]/[a-]
+--- #A/B/*/.gitignore
+!**/b
+ ?/*A*/[[:upper:]]
+x.?/b
+--- #a/.gitignore
+!*/
+x.c
+.C/[a-c]
+--- .C/build/.gitignore
+**/!a
+--- X.C/build/A/.gitignore
+#a/#a/*?/
+b/
+--- x.c/-/*/.gitignore
+[ab]/BUILD \⟨20⟩
+\[/.c
+--- .git/info/exclude
+[^a]/a /b
+!⟨20⟩⟨20⟩
+!a\  \⟨20⟩
+--- tree
+!/^
+!a/ba
+#A/B/*/.c
+#a/.X
+.C/build/build
+.c/.c
+B
+X.C/build/A/^
+^
+b
+x.C/[ab]
+x.c/-/*/!a
+--- expect
+### icase-132
+config ignorecase
+--- .gitignore
+*.O/
+k.o/c/
+\**b/a**/
+--- B/.gitignore
+a⟨20⟩
+ !a/A/[--a]
+--- X.c/.gitignore
+!**B
+--- a.o/.gitignore
+\a\b/c/a**b
+--- core.excludesFile
+
+ !/~/bA
+/[\]]⟨20⟩
+--- tree
+.c
+B/#
+B/X.C/#a
+X.c/^
+a.o/]
+ba
+c
+srC
+~/!a/a\b/bA
+--- expect
+I a.o/ ⇐ .gitignore:1:*.O/
+I a.o/.gitignore ⇐ .gitignore:1:*.O/
+I a.o/] ⇐ .gitignore:1:*.O/
+### icase-133
+config ignorecase
+--- .gitignore
+**b/src
+--- .x/AB/#/.gitignore
+#!a*
+/[[:upper:]]
+--- a\b/[AB]/.gitignore
+[[:space:]]/c
+--- core.excludesFile
+\/[A]
+--- tree
+#a/#
+#a/aB
+.x/AB/#/build
+A
+A.o/x?/b
+^
+a /!a
+aB/x.C
+a\b/[AB]/A/AB
+a\b/~
+src
+--- expect
+### icase-134
+config ignorecase
+--- .gitignore
+AB/*?/[*]
+--- .x/.gitignore
+/a**/[[:alpha:]]
+!/k.o
+--- .x/x.C/.gitignore
+!\\/[[:]
+.C/\\
+--- ]/\/.gitignore
+/*.c/
+![a-c]/!a/[[:alpha:]
+\*/[[:bogus:]]/
+--- .git/info/exclude
+***
+--- tree
+-
+.x/ab
+.x/x.C/X.C
+A
+]/\/Ba
+--- expect
+I - ⇐ .git/info/exclude:1:***
+I .gitignore ⇐ .git/info/exclude:1:***
+I .x/ ⇐ .git/info/exclude:1:***
+I .x/.gitignore ⇐ .git/info/exclude:1:***
+I .x/ab ⇐ .git/info/exclude:1:***
+I .x/x.C/ ⇐ .git/info/exclude:1:***
+I .x/x.C/.gitignore ⇐ .git/info/exclude:1:***
+I .x/x.C/X.C ⇐ .git/info/exclude:1:***
+I A ⇐ .git/info/exclude:1:***
+I ]/ ⇐ .git/info/exclude:1:***
+I ]/\/ ⇐ .git/info/exclude:1:***
+I ]/\/.gitignore ⇐ .git/info/exclude:1:***
+I ]/\/Ba ⇐ .git/info/exclude:1:***
+### icase-135
+config ignorecase
+--- .gitignore
+/?*/\
+--- BA/.gitignore
+/.c
+--- ]/[aB]/.gitignore
+!a/
+**/[[:UPPER:]]
+a-B/
+--- ]/[aB]/a.o/.gitignore
+**/b
+a**/]/[\]]
+--- k.O/.gitignore
+!a*/[[:lower:]]/*
+[aB]/**
+!~/
+--- ~/.gitignore
+!AB/[!a]
+X.C/]
+--- .git/info/exclude
+\?/\\/
+***/[a-]
+/c/X.C/[[:lower:]]/
+--- tree
+*
+A
+BA/X.C/AB
+X.C/.c/b/AB
+]/[aB]/a.o/AB
+a-B/SrC
+k.O/^
+~/x.C/^
+--- expect
+I A ⇐ .git/info/exclude:2:***/[a-]
+### icase-136
+config ignorecase
+--- .gitignore
+!/K.O/\?/#a
+--- tree
+ a/x.C
+!a/-/a⟨20⟩
+#/build
+.c
+A/]/!A/\
+K.o/A/*
+a /!a
+ab/-
+src
+--- expect
+### icase-137
+config ignorecase
+--- !/.gitignore
+[A]/A**
+--- .git/info/exclude
+!/A/!
+A/x.c/a*
+!a/\
+--- tree
+!/-
+*/AB/A
+A/x?/-
+[ab]/\/a⟨20⟩
+^
+a⟨20⟩
+a\b
+c
+x.c/A
+--- expect
+### icase-138
+config ignorecase
+--- .gitignore
+![!a]/a**/[[:]
+\a*
+--- !/AB/.gitignore
+A /*?
+**/A/
+--- B/.gitignore
+#a/.x \⟨20⟩
+--- a.o/.gitignore
+![a\-c]/
+.x
+x?/x.?/B
+--- c/a.o/.gitignore
+!**/[--a]/\\
+\
+.x/[!]]
+--- k.o/^/.gitignore
+/[[:LOWER:]]/[^a]//**
+--- k.o/^/BA/.gitignore
+#/[!a]
+--- core.excludesFile
+!AB/
+--- tree
+!/#/A /.x
+!/AB/a/#
+!a/a\B
+-/\
+AB/a /aB
+AB/a/C
+B/B/A/\
+a.o/^/C
+aB/!/x?
+c/a.o/!
+k.o/^/BA/B
+--- expect
+I !/#/A / ⇐ .gitignore:2:\a*
+I !/#/A /.x ⇐ .gitignore:2:\a*
+I !/AB/ ⇐ .gitignore:2:\a*
+I !/AB/.gitignore ⇐ .gitignore:2:\a*
+I !/AB/a/ ⇐ .gitignore:2:\a*
+I !/AB/a/# ⇐ .gitignore:2:\a*
+I !a/a\B ⇐ .gitignore:2:\a*
+I AB/ ⇐ .gitignore:2:\a*
+I AB/a/ ⇐ .gitignore:2:\a*
+I AB/a / ⇐ .gitignore:2:\a*
+I AB/a /aB ⇐ .gitignore:2:\a*
+I AB/a/C ⇐ .gitignore:2:\a*
+I B/B/A/ ⇐ .gitignore:2:\a*
+I B/B/A/\ ⇐ .gitignore:2:\a*
+I a.o/ ⇐ .gitignore:2:\a*
+I a.o/.gitignore ⇐ .gitignore:2:\a*
+I a.o/^/ ⇐ .gitignore:2:\a*
+I a.o/^/C ⇐ .gitignore:2:\a*
+I aB/ ⇐ .gitignore:2:\a*
+I aB/!/ ⇐ .gitignore:2:\a*
+I aB/!/x? ⇐ .gitignore:2:\a*
+I c/a.o/ ⇐ .gitignore:2:\a*
+I c/a.o/! ⇐ .gitignore:2:\a*
+I c/a.o/.gitignore ⇐ .gitignore:2:\a*
+### icase-139
+config ignorecase
+--- .gitignore
+![A]
+x.C/a\B/?
+x.c
+!a/\?
+--- x.c/.gitignore
+!x.c
+/\\
+# c
+--- core.excludesFile
+ /X.C/*b/**
+--- tree
+#/ba/a-b
+AB/a\B
+X.C/#/k.o
+[ab]
+a\b/]/aB
+k.o/x?/]/AB
+x.C/]/!a/#
+x.c/AB
+--- expect
+I X.C/ ⇐ .gitignore:3:x.c
+I X.C/#/ ⇐ .gitignore:3:x.c
+I X.C/#/k.o ⇐ .gitignore:3:x.c
+I x.C/ ⇐ .gitignore:3:x.c
+I x.C/]/ ⇐ .gitignore:3:x.c
+I x.C/]/!a/ ⇐ .gitignore:3:x.c
+I x.C/]/!a/# ⇐ .gitignore:3:x.c
+I x.c/ ⇐ .gitignore:3:x.c
+I x.c/.gitignore ⇐ .gitignore:3:x.c
+I x.c/AB ⇐ .gitignore:3:x.c
+### icase-140
+config ignorecase
+--- A/.gitignore
+!AB
+![!]]/-/X.?
+--- A/c/.x/.gitignore
+!\?
+--- [ab]/.gitignore
+ab/\A/
+--- .git/info/exclude
+/[[:ALPHA:]]/*.o
+\\
+--- tree
+.c
+A/c/.x/C
+Ab/x.C/#a/ab
+B
+BA
+BuIlD
+[ab]/#/ab/B
+[ab]/bUILd
+a/-
+x.c/K.o/AB
+--- expect
+### icase-141
+config ignorecase
+--- .gitignore
+/src/
+[^a]
+**/a
+![a/[--a]
+a**
+--- X.c/.gitignore
+\!b/
+# c
+.c/ab
+--- X.c/x.c/.gitignore
+[^A]
+![[:]/[^a]/AB
+--- X.c/x.c/x?/.gitignore
+!\[/a**
+--- [ab]/X.C/.gitignore
+/\?/build
+!c/***
+AB/x.c
+--- a-B/.gitignore
+/X.?
+*b
+--- a-B/x.C/a-b/.gitignore
+[[:ALPHA:]]
+!/ab/a /
+\a/.x/[a/
+--- tree
+.x/k.o
+A/build/]
+AB
+X.c/x.c/x?/#a
+[ab]/X.C/*
+\/#
+a /#a
+a /a⟨20⟩
+a-B/x.C/a-b/\
+a\b/buILd
+--- expect
+I A/ ⇐ .gitignore:5:a**
+I A/build/ ⇐ .gitignore:5:a**
+I A/build/] ⇐ .gitignore:5:a**
+I AB ⇐ .gitignore:5:a**
+I [ab]/X.C/* ⇐ .gitignore:2:[^a]
+I \/ ⇐ .gitignore:2:[^a]
+I \/# ⇐ .gitignore:2:[^a]
+I a / ⇐ .gitignore:5:a**
+I a /#a ⇐ .gitignore:5:a**
+I a /a⟨20⟩ ⇐ .gitignore:5:a**
+I a-B/ ⇐ .gitignore:5:a**
+I a-B/.gitignore ⇐ .gitignore:5:a**
+I a-B/x.C/ ⇐ .gitignore:5:a**
+I a-B/x.C/a-b/ ⇐ .gitignore:5:a**
+I a-B/x.C/a-b/.gitignore ⇐ .gitignore:5:a**
+I a-B/x.C/a-b/\ ⇐ .gitignore:5:a**
+I a\b/ ⇐ .gitignore:5:a**
+I a\b/buILd ⇐ .gitignore:5:a**
+### icase-142
+config ignorecase
+--- .gitignore
+[a\-c]
+[[:lower:]]/a**/**
+--- .x/.gitignore
+x.C/b/
+!\*/
+a
+--- .x/bUILD/x.C/.gitignore
+!b/[a-c]
+ !/a-b/c/build
+--- A/.gitignore
+A
+/!a/*.c
+![--A]/B
+--- core.excludesFile
+*/^
+
+--- tree
+#/^/X?/AB
+*/.X
+.x/bUILD/x.C/B
+A/a-b
+A\B/x.C
+BUIlD
+a.O/x.c
+a/-/!a
+a/b/a.o
+x.C
+--- expect
+I #/^/ ⇐ core.excludesFile:1:*/^
+I #/^/X?/ ⇐ core.excludesFile:1:*/^
+I #/^/X?/AB ⇐ core.excludesFile:1:*/^
+I A/ ⇐ .gitignore:1:[a\-c]
+I A/.gitignore ⇐ .gitignore:1:[a\-c]
+I A/a-b ⇐ .gitignore:1:[a\-c]
+I a/ ⇐ .gitignore:1:[a\-c]
+I a/-/ ⇐ .gitignore:1:[a\-c]
+I a/-/!a ⇐ .gitignore:1:[a\-c]
+I a/b/ ⇐ .gitignore:1:[a\-c]
+I a/b/a.o ⇐ .gitignore:1:[a\-c]
+### icase-143
+config ignorecase
+--- .gitignore
+ !a /\\/
+!!a/a**
+--- tree
+ a/X.c
+ a/aB
+AB/a-b/a\b
+a.o/!a
+k.o/a / A
+--- expect
+### icase-144
+config ignorecase
+--- .gitignore
+!/
+\[\]]/c/
+--- AB/x?/.gitignore
+[A]
+!**/!a/\A/[[:punct:]]/
+**/K.O
+--- core.excludesFile
+[[:alpha:]/[[:UPPER:]]/
+\/
+--- tree
+.x
+AB/x?/-
+Src/\
+[ab]/src
+]
+^/!/~
+a /[ab]/#a
+build/.C
+--- expect
+### icase-145
+config ignorecase
+--- .gitignore
+?
+--- !/.gitignore
+!B/!A/⟨20⟩
+!?*
+/*.c/ a/\?
+--- tree
+!/!A/A
+*
+-
+A
+ab/#a
+ab/^
+ab/a\b/!A/-
+bA/Ba/ a
+bUIld/^/B
+x.C/a\b/B/x.c
+~
+--- expect
+I !/ ⇐ .gitignore:1:?
+I !/!A/ ⇐ .gitignore:1:?
+I !/!A/A ⇐ .gitignore:1:?
+I !/.gitignore ⇐ .gitignore:1:?
+I * ⇐ .gitignore:1:?
+I - ⇐ .gitignore:1:?
+I A ⇐ .gitignore:1:?
+I ab/^ ⇐ .gitignore:1:?
+I ab/a\b/!A/- ⇐ .gitignore:1:?
+I bUIld/^/ ⇐ .gitignore:1:?
+I bUIld/^/B ⇐ .gitignore:1:?
+I x.C/a\b/B/ ⇐ .gitignore:1:?
+I x.C/a\b/B/x.c ⇐ .gitignore:1:?
+I ~ ⇐ .gitignore:1:?
+### icase-146
+config ignorecase
+--- .gitignore
+a⟨20⟩
+[!A]/#/-
+.C/\
+--- -/.gitignore
+
+!?*
+!/[[:upper:]]/[[:UPPER:]]
+[^a]/~
+--- -/!a/.gitignore
+#[A-C]
+--- .git/info/exclude
+!A/**b/**
+!
+a*
+--- tree
+-/!a/#
+.C
+SRc/A
+X.c/~
+--- expect
+! -/!a/ ⇐ -/.gitignore:2:!?*
+! -/!a/# ⇐ -/.gitignore:2:!?*
+! -/!a/.gitignore ⇐ -/.gitignore:2:!?*
+! -/.gitignore ⇐ -/.gitignore:2:!?*
+I SRc/A ⇐ .gitignore:1:a
+### icase-147
+config ignorecase
+--- .gitignore
+BUILD/
+!.C//**\⟨20⟩
+.c/\/
+--- tree
+*
+.C/build
+\
+src
+--- expect
+### icase-148
+config ignorecase
+--- .gitignore
+x.?/⟨09⟩
+BUILD
+--- #a/.gitignore
+/
+**/**B/.X/[a/**
+--- #a/srC/.gitignore
+[[:lower:]]/*
+--- ]/a\b/.gitignore
+ *
+--- tree
+#
+#a/srC/ a
+*/#/a\b
+.X/AB
+\
+]/a\b/!
+--- expect
+### icase-149
+config ignorecase
+--- .gitignore
+K.O/AB/
+*.C/a*
+!*.C
+!/A/a**
+[a-]
+--- #/^/A/.gitignore
+a**b/!a/
+
+!*.C
+ab
+--- tree
+ a/B
+#/^/A/x.C
+AB
+\
+--- expect
+I #/^/A/ ⇐ .gitignore:5:[a-]
+I #/^/A/.gitignore ⇐ .gitignore:5:[a-]
+I #/^/A/x.C ⇐ .gitignore:5:[a-]
+### icase-150
+config ignorecase
+--- .gitignore
+\![!a]/
+
+--- \/.gitignore
+/ab/
+#?*
+#\?/\A
+--- ab/.gitignore
+\a-b
+\*/a /[\]]/**
+--- c/.gitignore
+[[:]/
+![AB]
+[a
+--- core.excludesFile
+a/k.o
+! A
+--- tree
+ A/x?
+!a
+#
+X?
+[AB]/B/aB/#
+\/A-b
+ab/a-b
+c/~/BuIlD/x.C
+--- expect
+!  A/ ⇐ core.excludesFile:2:! A
+I ab/a-b ⇐ ab/.gitignore:1:\a-b
+### icase-151
+config ignorecase
+--- .gitignore
+**/SRC/[\]]
+ !**/a*/
+X.C/]/[!]]/
+!/\A/BUiLD
+![\]]/]/ab
+--- X.C/.gitignore
+!/.c
+--- X.C/^/.gitignore
+[*]/[AB]/**
+[A]/build
+!a**
+--- ^/.gitignore
+x?/**
+\/[--a]/\
+--- ^/x.C/.gitignore
+!\A/x.c/x.C⟨09⟩
+]
+! a/.X/
+--- ^/x?/x.c/.gitignore
+**/\a
+#A/c
+![[:alpha:]/\A
+--- ~/.gitignore
+!***
+--- core.excludesFile
+*.o/
+--- tree
+ a
+.X/~
+.c
+AB/c
+X.C/^/AB/build
+]
+^/x.C/aB
+^/x?/x.c/BUiLD
+aB/\
+sRC/.x/Build
+~/]/a.o/!a
+--- expect
+! X.C/^/AB/ ⇐ X.C/^/.gitignore:3:!a**
+I ^/x?/x.c/ ⇐ ^/.gitignore:1:x?/**
+I ^/x?/x.c/.gitignore ⇐ ^/.gitignore:1:x?/**
+I ^/x?/x.c/BUiLD ⇐ ^/.gitignore:1:x?/**
+! ~/.gitignore ⇐ ~/.gitignore:1:!***
+! ~/]/ ⇐ ~/.gitignore:1:!***
+! ~/]/a.o/ ⇐ ~/.gitignore:1:!***
+! ~/]/a.o/!a ⇐ ~/.gitignore:1:!***
+### icase-152
+config ignorecase
+--- .gitignore
+?
+!\\
+a\⟨20⟩
+/a\b/a\B
+!X.C
+--- B/A /.gitignore
+!/a**/#a
+--- X?/.gitignore
+!AB/*A*
+--- X?/a.o/.gitignore
+*.c/
+--- X?/a.o/!a/.gitignore
+![[:alpha:]]
+\a
+--- .git/info/exclude
+![[:alpha:]]/\\/
+--- core.excludesFile
+B/[A-]
+!*A*/a/[[:space:]]
+--- tree
+ a/#
+.c
+AB/[Ab]
+B/A /a\b/\
+X.C
+X?/a.o/!a/a\B
+\/a-b/a /AB
+--- expect
+I  a/# ⇐ .gitignore:1:?
+I B/ ⇐ .gitignore:1:?
+I B/A / ⇐ .gitignore:1:?
+I B/A /.gitignore ⇐ .gitignore:1:?
+I B/A /a\b/ ⇐ .gitignore:1:?
+I B/A /a\b/\ ⇐ .gitignore:1:?
+! X.C ⇐ .gitignore:5:!X.C
+! \/ ⇐ .gitignore:2:!\\
+I \/a-b/a / ⇐ .gitignore:3:a\⟨20⟩
+I \/a-b/a /AB ⇐ .gitignore:3:a\⟨20⟩
+### icase-153
+config ignorecase
+--- .gitignore
+[[:upper:]]/a**b
+--- Ab/.gitignore
+![[:bogus:]]
+!**//A**B
+--- buiLD/B/.gitignore
+^/!a/**
+![^a]
+--- k.o/~/.gitignore
+#
+[[:]/*.o
+.c
+--- core.excludesFile
+#/[a-z]/A
+a*/\?/
+**/a.o/?*/[--a]\⟨20⟩
+--- tree
+#/]/#a/!a
+Ab/B/^
+B
+a.o
+ba
+buiLD/B/a⟨20⟩
+k.o/~/]
+~/[Ab]/bUIld
+--- expect
+### icase-154
+config ignorecase
+--- .gitignore
+!B \⟨20⟩
+[!]]/*
+**//[ab]/ab
+!#a/b
+/[a-c]
+--- \/.gitignore
+C
+--- \/x.C/.gitignore
+k.o/[[:BOGUS:]]/a /⟨09⟩
+/.c/
+!/[--a]/*/[--a]
+--- a\b/.gitignore
+[[:punct:]]/c
+*/a/
+?/
+--- tree
+#a/a /*
+-/x.C/.c/ A
+\/x.C/#
+a\b/x?
+build/b
+~/k.o/SRc
+--- expect
+I -/x.C/ ⇐ .gitignore:2:[!]]/*
+I -/x.C/.c/ ⇐ .gitignore:2:[!]]/*
+I -/x.C/.c/ A ⇐ .gitignore:2:[!]]/*
+I \/.gitignore ⇐ .gitignore:2:[!]]/*
+I \/x.C/ ⇐ .gitignore:2:[!]]/*
+I \/x.C/# ⇐ .gitignore:2:[!]]/*
+I \/x.C/.gitignore ⇐ .gitignore:2:[!]]/*
+I ~/k.o/ ⇐ .gitignore:2:[!]]/*
+I ~/k.o/SRc ⇐ .gitignore:2:[!]]/*
+### icase-155
+config ignorecase
+--- .gitignore
+a
+ [[:upper:]]/a
+[!a]/c
+*.C
+ba
+--- A/.C/.gitignore
+!-/ab/
+A/\\
+--- tree
+.x/a/[AB]/ba
+A/.C/B
+A/b
+]/-
+--- expect
+I .x/a/ ⇐ .gitignore:1:a
+I .x/a/[AB]/ ⇐ .gitignore:1:a
+I .x/a/[AB]/ba ⇐ .gitignore:1:a
+I A/ ⇐ .gitignore:1:a
+I A/.C/ ⇐ .gitignore:1:a
+I A/.C/.gitignore ⇐ .gitignore:1:a
+I A/.C/B ⇐ .gitignore:1:a
+I A/b ⇐ .gitignore:1:a
+### icase-156
+config ignorecase
+--- .gitignore
+/\/[*]/b/\⟨20⟩
+A/]/
+![ab]
+/*.C
+--- */.gitignore
+^/*b
+--- */]/\/.gitignore
+#!\*/a
+--- ^/.gitignore
+x.?
+C
+]
+--- ^/#/.gitignore
+[a]
+--- .git/info/exclude
+#!*
+\
+--- tree
+*/]/\/build
+.c
+.x
+B
+^/#/aB
+builD
+c/B
+--- expect
+I .c ⇐ .gitignore:4:/*.C
+! B ⇐ .gitignore:3:![ab]
+! c/B ⇐ .gitignore:3:![ab]
+### icase-157
+config ignorecase
+--- .gitignore
+A/
+/Src
+!a/
+!k.o/
+--- AB/.gitignore
+!.X
+ Src/A
+/*.o
+--- Ab/.gitignore
+*
+k.o/**/A/
+/*/a\b/
+--- Ab/*/.gitignore
+a
+--- Src/.gitignore
+.x
+[ab]
+--- ]/b/.gitignore
+a\b/[a\-c]
+#a/***
+AB/
+--- a/A/AB/.gitignore
+[[:upper:]]/
+.X/[!]]/A
+--- ba/.gitignore
+[A]/*.C
+AB
+?*
+--- c/BA/.gitignore
+[a-]/\*/.x
+#!a-B/\?
+![[:upper:]]/[!]]
+--- tree
+.x
+AB/a-B
+AB/a\b
+Ab/*/ a
+Src/AB/.X
+]/b/ a
+a/A/AB/ A
+ba/!
+c/!
+c/BA/!
+k.o
+~
+--- expect
+I Ab/*/ ⇐ Ab/.gitignore:1:*
+I Ab/*/ a ⇐ Ab/.gitignore:1:*
+I Ab/*/.gitignore ⇐ Ab/.gitignore:1:*
+I Ab/.gitignore ⇐ Ab/.gitignore:1:*
+I Src/ ⇐ .gitignore:2:/Src
+I Src/.gitignore ⇐ .gitignore:2:/Src
+I Src/AB/ ⇐ .gitignore:2:/Src
+I Src/AB/.X ⇐ .gitignore:2:/Src
+! a/ ⇐ .gitignore:3:!a/
+! a/A/ ⇐ .gitignore:3:!a/
+I ba/! ⇐ ba/.gitignore:3:?*
+I ba/.gitignore ⇐ ba/.gitignore:3:?*
+### icase-158
+config ignorecase
+--- A/.gitignore
+!/
+[[:space:]]/\\/k.o
+--- aB/A\B/.gitignore
+A/a**/BuILD/**
+--- core.excludesFile
+/[A]
+**b/A
+/C/
+--- tree
+#
+-
+A/BuILD
+aB/A\B/]/B
+--- expect
+### icase-159
+config ignorecase
+--- .x/.gitignore
+!x?/
+--- tree
+.x/.x
+A.O/ A
+A/*
+AB
+a
+ab/b/x?
+b
+c/a\B
+k.o
+--- expect
+### icase-160
+config ignorecase
+--- .gitignore
+!.c/[a-]
+[A-Z]
+**/.c
+--- A/.gitignore
+/[[:space:]]/b/***
+**/[!a]\⟨20⟩
+--- .git/info/exclude
+/B
+--- tree
+#a/.c
+A/A\b
+AB
+build/aB
+--- expect
+I #a/.c ⇐ .gitignore:3:**/.c
+I A/ ⇐ .gitignore:2:[A-Z]
+I A/.gitignore ⇐ .gitignore:2:[A-Z]
+I A/A\b ⇐ .gitignore:2:[A-Z]
+### icase-161
+config ignorecase
+--- .gitignore
+[*]/x.?
+**/A\B/[a
+*.c/
+/a**b
+\/\a
+--- #/.gitignore
+/\\
+/*
+a\ /[!]]
+--- A/.gitignore
+![a-]
+!/[a-c]/a-b/?
+--- A/~/x?/.gitignore
+A
+/[[:bogus:]]/-/[[:]
+--- [Ab]/.gitignore
+*a*
+--- a/.gitignore
+!b/SRC/[!]]
+*b
+!-\⟨20⟩
+--- a.o/.gitignore
+[Ab]/[[:alpha:]/c/
+/**/
+--- .git/info/exclude
+[\]]/
+/c
+--- tree
+!
+#/*
+A/~/x?/a-b
+A\B/!
+BuIlD/x?
+BuiLd
+[Ab]/-
+\/a-b
+a.o/B
+a/-/a.o
+c
+--- expect
+I #/* ⇐ #/.gitignore:2:/*
+I #/.gitignore ⇐ #/.gitignore:2:/*
+I A\B/ ⇐ .gitignore:4:/a**b
+I A\B/! ⇐ .gitignore:4:/a**b
+I c ⇐ .git/info/exclude:2:/c
+### icase-162
+config ignorecase
+--- .gitignore
+!/b/ a
+[^a]/\a/
+[^a]
+ba/[\]]
+--- !/x.C/.gitignore
+a**b/a /a**/
+!\[/
+--- [ab]/.gitignore
+[[:alpha:]
+**/.c/
+--- ba/.gitignore
+/*.c/a*/a
+!?
+\
+--- ~/.gitignore
+***
+!/\[/\?
+X.?/[A]
+--- .git/info/exclude
+A.o
+!.c/
+--- core.excludesFile
+![ab]/a
+--- tree
+!/x.C/a.o
+#/*
+A
+A.o/ a
+[ab]/#
+a⟨20⟩
+ba/BUilD/^
+k.O
+~/.c
+--- expect
+I !/ ⇐ .gitignore:3:[^a]
+I !/x.C/ ⇐ .gitignore:3:[^a]
+I !/x.C/.gitignore ⇐ .gitignore:3:[^a]
+I !/x.C/a.o ⇐ .gitignore:3:[^a]
+I #/ ⇐ .gitignore:3:[^a]
+I #/* ⇐ .gitignore:3:[^a]
+I A.o/ ⇐ .git/info/exclude:1:A.o
+I A.o/ a ⇐ .git/info/exclude:1:A.o
+I [ab]/# ⇐ .gitignore:3:[^a]
+! ba/BUilD/^ ⇐ ba/.gitignore:2:!?
+I ~/ ⇐ .gitignore:3:[^a]
+I ~/.c ⇐ .gitignore:3:[^a]
+I ~/.gitignore ⇐ .gitignore:3:[^a]
+### icase-163
+config ignorecase
+--- B/.gitignore
+\\/a**b
+--- core.excludesFile
+![*]/**
+#/\a/x.C/
+\/]/a-b/\\
+--- tree
+*
+B/A
+B/a-b
+]
+a/a/build
+x.C
+x.c/c
+--- expect
+### icase-164
+config ignorecase
+--- .gitignore
+\\
+**/a**b
+[ab]/#/!
+build
+---  a/.gitignore
+*.c/[--a]
+--- \/.gitignore
+!A/[a\-c]
+!!A/[[:alpha:]]/a\⟨20⟩
+!/#a/**
+--- \/!/~/.gitignore
+!/A**/**
+[[:PUNCT:]]/
+!/~/a /⟨09⟩
+--- core.excludesFile
+#/a*/**\
+[ab]
+--- tree
+ a/#/-
+!A
+AB
+\/!/~/#
+^/build/\/c
+a\b
+--- expect
+I AB ⇐ .gitignore:2:**/a**b
+I \/ ⇐ .gitignore:1:\\
+I \/!/ ⇐ .gitignore:1:\\
+I \/!/~/ ⇐ .gitignore:1:\\
+I \/!/~/# ⇐ .gitignore:1:\\
+I \/!/~/.gitignore ⇐ .gitignore:1:\\
+I \/.gitignore ⇐ .gitignore:1:\\
+I ^/build/ ⇐ .gitignore:4:build
+I ^/build/\/ ⇐ .gitignore:4:build
+I ^/build/\/c ⇐ .gitignore:4:build
+I a\b ⇐ .gitignore:2:**/a**b
+### icase-165
+config ignorecase
+--- B/.gitignore
+/[]A]/
+B
+\*/*/.x
+--- B/[Ab]/.gitignore
+[[:bogus:]]/src
+--- B/[Ab]/\/.gitignore
+[]A]/a\b
+*A*
+--- SRc/.gitignore
+/[Ab]
+/a\ /
+[[:upper:]]
+--- SRc/!/.gitignore
+src/\\/a⟨20⟩
+~/k.o/
+--- ]/c/.gitignore
+/!
+**/src/[!a]
+#a/src/[Ab]/
+--- tree
+.x/a\b/~/a⟨20⟩
+AB/#a/a\b/~
+AB/c/.x
+B/[Ab]/\/k.o
+SRc/!/#/A.o
+[ab]
+]/c/k.o/src
+c
+--- expect
+### icase-166
+config ignorecase
+--- .gitignore
+!/^/[*]
+--- SrC/.gitignore
+[^a]/\\/[[:ALPHA:]/**
+!/[A-Z]//**
+**b/\⟨20⟩
+--- \/.gitignore
+#[--a]/c/
+* \⟨20⟩
+X?
+--- build/.gitignore
+A.O/**
+--- c/A.O/.gitignore
+!/[!a]/build
+--- ~/.gitignore
+*b/
+/[[:alpha:]]/\⟨20⟩⟨20⟩
+**/SrC/*.o/*/
+--- tree
+-/SrC
+.x/#
+.x/b/src
+SrC/X.c
+[AB]
+\/x.c
+build/^/~
+c/A.O/^
+x.C
+~/X?
+--- expect
+### icase-167
+config ignorecase
+--- .gitignore
+ a
+!src/[[:upper:]]/[[:alpha:]/
+[a-z]/K.O/[!a]/
+---  a/.gitignore
+/a**b/ a/[a-]
+!src
+/#a
+--- X?/.gitignore
+/[[:bogus:]]/[[:upper:]]/[A]
+--- tree
+ a/-/C
+!a/#a
+A
+X?/.x/k.O/\
+aB/A⟨20⟩
+src
+x.C/\
+--- expect
+I  a/ ⇐ .gitignore:1: a
+I  a/-/ ⇐ .gitignore:1: a
+I  a/-/C ⇐ .gitignore:1: a
+I  a/.gitignore ⇐ .gitignore:1: a
+### icase-168
+config ignorecase
+--- .gitignore
+[[:punct:]]/[A-Z]
+!#A
+!a
+!*.c
+--- B/!A/.gitignore
+*b
+a**/
+[a-]/.c
+--- core.excludesFile
+[]a]
+--- tree
+.c
+A
+AB
+B/!A/~/c
+a.o/[Ab]/[ab]
+a\B/c
+x?
+--- expect
+! .c ⇐ .gitignore:4:!*.c
+! A ⇐ .gitignore:3:!a
+### icase-169
+config ignorecase
+--- .gitignore
+!**/src/]
+!/[!]]/a/[\]]
+!/SRC/B/A
+--- k.o/^/SRC/.gitignore
+*.C/?
+![\]]⟨20⟩
+--- tree
+#
+.x/b/#a
+]
+a-b/B
+b/b
+k.o/^/SRC/x?
+src
+--- expect
+### icase-170
+config ignorecase
+--- .gitignore
+![[:lower:]]
+~
+~/[a]/a.o
+--- sRC/.gitignore
+/\*/build
+!**//[[:LOWER:]]
+/[[:alpha:]//**
+--- x?/~/src/.gitignore
+**/k.o/k.o/
+--- .git/info/exclude
+[!]]/X?
+k.o
+--- core.excludesFile
+x?
+/*.c
+--- tree
+X?
+a.o/\/.x
+k.o/AB/A\B/]
+sRC/a-b/build
+x?/~/src/~
+~
+--- expect
+I X? ⇐ core.excludesFile:1:x?
+I k.o/ ⇐ .git/info/exclude:2:k.o
+I k.o/AB/ ⇐ .git/info/exclude:2:k.o
+I k.o/AB/A\B/ ⇐ .git/info/exclude:2:k.o
+I k.o/AB/A\B/] ⇐ .git/info/exclude:2:k.o
+I x?/ ⇐ core.excludesFile:1:x?
+I x?/~/ ⇐ core.excludesFile:1:x?
+I x?/~/src/ ⇐ core.excludesFile:1:x?
+I x?/~/src/.gitignore ⇐ core.excludesFile:1:x?
+I x?/~/src/~ ⇐ core.excludesFile:1:x?
+I ~ ⇐ .gitignore:2:~
+### icase-171
+config ignorecase
+--- .gitignore
+\*/a**/
+
+--- .c/.gitignore
+!A /?*/[[:BOGUS:]]
+--- .c/\/.gitignore
+]/*.c
+ab/\a/
+--- .c/\/.C/.gitignore
+\!/\A/A\b
+!~/]
+[[:]/**b/**
+--- A/.gitignore
+**/~/!a
+--- A/^/A\b/.gitignore
+build/
+\[ab]
+/A/A/[[:UPPER:]]
+--- BA/.gitignore
+.c
+--- .git/info/exclude
+![A-C]/**
+\\?/
+*.o
+--- tree
+#/#
+.c/\/.C/.x
+.c/x?/~
+A.o
+A/^/A\b/k.O
+A/c/]/c
+BA/ a/.x
+K.O
+^
+a
+build
+--- expect
+I A.o ⇐ .git/info/exclude:3:*.o
+! A/.gitignore ⇐ .git/info/exclude:1:![A-C]/**
+! A/^/ ⇐ .git/info/exclude:1:![A-C]/**
+! A/^/A\b/ ⇐ .git/info/exclude:1:![A-C]/**
+! A/^/A\b/.gitignore ⇐ .git/info/exclude:1:![A-C]/**
+I A/^/A\b/k.O ⇐ .git/info/exclude:3:*.o
+! A/c/ ⇐ .git/info/exclude:1:![A-C]/**
+! A/c/]/ ⇐ .git/info/exclude:1:![A-C]/**
+! A/c/]/c ⇐ .git/info/exclude:1:![A-C]/**
+I K.O ⇐ .git/info/exclude:3:*.o
+### icase-172
+config ignorecase
+--- .gitignore
+a /**
+*?
+**/bA/!/***/
+/]/sRC/
+!/[*]
+--- bA/.gitignore
+!a
+[[:]/bA
+AB
+--- sRC/a /.gitignore
+![A]//**
+--- tree
+.x
+a
+bA/]
+sRC/a /!
+--- expect
+I .gitignore ⇐ .gitignore:2:*?
+I .x ⇐ .gitignore:2:*?
+I a ⇐ .gitignore:2:*?
+I bA/ ⇐ .gitignore:2:*?
+I bA/.gitignore ⇐ .gitignore:2:*?
+I bA/] ⇐ .gitignore:2:*?
+I sRC/ ⇐ .gitignore:2:*?
+I sRC/a / ⇐ .gitignore:2:*?
+I sRC/a /! ⇐ .gitignore:2:*?
+I sRC/a /.gitignore ⇐ .gitignore:2:*?
+### icase-173
+config ignorecase
+--- .gitignore
+!AB/[!]]
+/src/a\⟨20⟩
+!A\ /***/\⟨20⟩
+--- A/.gitignore
+\k.O/aB/
+AB/k.O/[--a]
+![a-c]/
+--- AB/.gitignore
+\A
+!AB/
+--- .git/info/exclude
+[ab]
+!/[!a]/
+/a\b
+--- tree
+ a/!a/-
+A/k.O
+AB/a.o
+a\b/aB
+buIlD/src
+--- expect
+I A/ ⇐ .git/info/exclude:1:[ab]
+I A/.gitignore ⇐ .git/info/exclude:1:[ab]
+I A/k.O ⇐ .git/info/exclude:1:[ab]
+I AB/ ⇐ .git/info/exclude:3:/a\b
+I AB/.gitignore ⇐ .git/info/exclude:3:/a\b
+I AB/a.o ⇐ .git/info/exclude:3:/a\b
+### icase-174
+config ignorecase
+--- .gitignore
+x?/[[:SPACE:]]/*.o
+/\
+a⟨20⟩
+!/[[:alpha:]]/\\/**b/
+c
+--- -/x?/.gitignore
+**b
+*
+**/src
+--- \/aB/[ab]/.gitignore
+/.c
+a\b/***/
+\[
+--- a\b/.gitignore
+!\*
+/[[:upper:]]
+--- ba/.gitignore
+a/
+--- .git/info/exclude
+[--a]
+\!src/^/*
+ ![a-]/**b/
+--- tree
+-/x?/*
+.c
+A/!
+\/aB/[ab]/a
+]/.c/B
+^
+a\b/A/c
+b/ba
+ba/B
+src
+--- expect
+I -/ ⇐ .git/info/exclude:1:[--a]
+I -/x?/ ⇐ .git/info/exclude:1:[--a]
+I -/x?/* ⇐ .git/info/exclude:1:[--a]
+I -/x?/.gitignore ⇐ .git/info/exclude:1:[--a]
+I A/ ⇐ .gitignore:3:a
+I A/! ⇐ .gitignore:3:a
+I \/ ⇐ .git/info/exclude:1:[--a]
+I \/aB/ ⇐ .git/info/exclude:1:[--a]
+I \/aB/[ab]/ ⇐ .git/info/exclude:1:[--a]
+I \/aB/[ab]/.gitignore ⇐ .git/info/exclude:1:[--a]
+I \/aB/[ab]/a ⇐ .git/info/exclude:1:[--a]
+I ]/ ⇐ .git/info/exclude:1:[--a]
+I ]/.c/ ⇐ .git/info/exclude:1:[--a]
+I ]/.c/B ⇐ .git/info/exclude:1:[--a]
+I ^ ⇐ .git/info/exclude:1:[--a]
+I a\b/A/ ⇐ a\b/.gitignore:2:/[[:upper:]]
+I a\b/A/c ⇐ a\b/.gitignore:2:/[[:upper:]]
+I b/ ⇐ .git/info/exclude:1:[--a]
+I b/ba ⇐ .git/info/exclude:1:[--a]
+I ba/B ⇐ .git/info/exclude:1:[--a]
+### icase-175
+config ignorecase
+--- .gitignore
+/*/bUilD\
+/#a
+!/\/
+#a/x?/
+--- #a/.gitignore
+[a-]/#a
+--- #a/\/.gitignore
+/?*/a\⟨20⟩
+A /bUilD/X.?\
+--- C/#/.gitignore
+a**
+x.C
+--- .git/info/exclude
+[[:UPPER:]]/\A/
+src/** \⟨20⟩
+/C/[--A]
+--- core.excludesFile
+\/a/X.?/
+--- tree
+#a/\/*
+C/#/!a
+x.C/bUilD
+x?
+--- expect
+I #a/ ⇐ .gitignore:2:/#a
+I #a/.gitignore ⇐ .gitignore:2:/#a
+I #a/\/ ⇐ .gitignore:2:/#a
+I #a/\/* ⇐ .gitignore:2:/#a
+I #a/\/.gitignore ⇐ .gitignore:2:/#a
+### icase-176
+config ignorecase
+--- A/.gitignore
+/k.o/**
+--- A/buILD/.gitignore
+#/[a-c]⟨20⟩
+--- a /.gitignore
+**/#A/a /A
+--- .git/info/exclude
+!\a/[[:space:]]/A\b
+[[:bogus:]]
+AB/[[:lower:]]/[ab]
+--- core.excludesFile
+a /#a/\a/
+a**/C
+--- tree
+#
+A/buILD/k.o/A\b
+AB/#A
+AB/a\b/^
+a /b
+a.o
+ab
+src
+--- expect
+### icase-177
+config ignorecase
+--- !a/.gitignore
+**/[a/[*]/*
+**/[[:upper:]]/
+--- -/A\b/.gitignore
+/[--A]/
+⟨20⟩⟨20⟩⟨20⟩
+\a/-/
+ !\\/[[:]
+--- A/.gitignore
+!**/x?
+--- B/.gitignore
+/x.c/ab/*
+[--a]/\[
+\!/ab/sRC
+--- [ab]/.gitignore
+!#a
+*b/**
+B/**b
+--- ^/.gitignore
+*?/
+!a
+/A
+--- src/b/AB/.gitignore
+c/*b/[[:]
+!AB/[A]/
+--- tree
+!a/.C
+-/A\b/*
+.C
+A/ab/ab/c
+B/#A
+[ab]/K.O
+^/a/x.c/BuiLd
+^/a\B/x.c
+src/b/AB/x?
+x?/b/-/sRC
+--- expect
+I ^/a/ ⇐ ^/.gitignore:3:/A
+I ^/a/x.c/ ⇐ ^/.gitignore:3:/A
+I ^/a/x.c/BuiLd ⇐ ^/.gitignore:3:/A
+I ^/a\B/ ⇐ ^/.gitignore:1:*?/
+I ^/a\B/x.c ⇐ ^/.gitignore:1:*?/
+### icase-178
+config ignorecase
+--- .gitignore
+!a/
+!/[[:]/#a/
+--- #/.gitignore
+**b/x.?
+!
+--- A/.gitignore
+B/x?\⟨20⟩
+--- core.excludesFile
+C/ab/
+x.?/#a
+--- tree
+!/!
+!a/aB/-
+#/.X/ab
+#a
+A/x?
+a.o/*/x.c/a.o
+aB
+build
+--- expect
+! A/ ⇐ .gitignore:1:!a/
+### icase-179
+config ignorecase
+--- .gitignore
+!a
+a*
+[^a]
+[[:punct:]]
+---  a/.gitignore
+A/
+[[:upper:]]/[^a]
+---  a/ab/-/.gitignore
+/ab/\*
+A/!a//**
+K.O
+--- tree
+ a/ab/-/B
+!
+!a/!a/c
+.C/*
+A/ a
+B/a
+a.o/!a
+x.c/AB
+--- expect
+I  a/ab/ ⇐ .gitignore:2:a*
+I  a/ab/-/ ⇐ .gitignore:2:a*
+I  a/ab/-/.gitignore ⇐ .gitignore:2:a*
+I  a/ab/-/B ⇐ .gitignore:2:a*
+I ! ⇐ .gitignore:4:[[:punct:]]
+I !a/!a/c ⇐ .gitignore:3:[^a]
+I .C/* ⇐ .gitignore:4:[[:punct:]]
+I A/ ⇐ .gitignore:2:a*
+I A/ a ⇐ .gitignore:2:a*
+I B/ ⇐ .gitignore:3:[^a]
+I B/a ⇐ .gitignore:3:[^a]
+I a.o/ ⇐ .gitignore:2:a*
+I a.o/!a ⇐ .gitignore:2:a*
+I x.c/AB ⇐ .gitignore:2:a*
+### icase-180
+config ignorecase
+--- .gitignore
+^/k.o
+[ab]/[[:space:]]
+--- !a/.gitignore
+[[:space:]]
+--- ]/.gitignore
+!
+[\]]/
+--- ab/.gitignore
+/ab/a⟨20⟩
+^⟨20⟩⟨20⟩
+--- build/.gitignore
+/[a-c]
+/*.o
+!**b/[]a]/k.o
+--- k.o/.gitignore
+!/ab/X.C
+--- k.o/^/B/.gitignore
+**
+--- core.excludesFile
+\a/?*/ba
+**/[[:ALPHA:]]/[ab]
+--- tree
+!a/[ab]
+AB
+B/ba/*
+]/a
+a
+ab/-/X.C/src
+build/X.C
+k.o/^/B/*
+--- expect
+I k.o/^/B/* ⇐ k.o/^/B/.gitignore:1:**
+I k.o/^/B/.gitignore ⇐ k.o/^/B/.gitignore:1:**
+### icase-181
+config ignorecase
+--- .gitignore
+!\?/A\ /X.C/**
+\/A-B
+a\ /**
+/SRC/[a-]
+--- !/.gitignore
+/[a-z]/K.O/\A
+--- !/a/.gitignore
+#a
+A
+#[[:alpha:]/[a-]
+--- tree
+!/a/ a
+A-B/a
+X.C/^
+a\b/x?/x?/ab
+--- expect
+### icase-182
+config ignorecase
+--- .gitignore
+#/?/X.C
+!/a
+/]
+# c
+--- src/.gitignore
+/build/[[:LOWER:]]/A
+AB
+--- tree
+ A
+A/x?
+AB/~
+B/!
+X.C
+aB
+src/]
+--- expect
+! A/ ⇐ .gitignore:2:!/a
+### icase-183
+config ignorecase
+--- sRc/.gitignore
+a /A⟨20⟩
+/src
+!/ba/
+--- .git/info/exclude
+!
+[^a]/\a
+#a/c/**
+--- tree
+*/\/AB
+.c
+[ab]/Ab/ a
+ba/c
+sRc/*/sRC/a⟨20⟩
+--- expect
+### icase-184
+config ignorecase
+--- .gitignore
+[^a]/x.C
+#[[:LOWER:]]/ \⟨20⟩
+#A
+/c/a /
+--- !a/.gitignore
+![[:bogus:]]/
+*.C
+--- .x/c/.gitignore
+k.o/c/AB
+/*.c/a**b
+k.o
+--- .x/c/k.o/.gitignore
+/[[:alpha:]]/A/x.C
+!*b/a*
+--- B/.gitignore
+c/c
+\\/c/K.O
+!a/a /src
+--- tree
+!a/a.o
+.x/c/k.o/c
+A/ a
+AB
+B/a⟨20⟩
+bUiLD
+k.o
+x.C
+--- expect
+I .x/c/k.o/ ⇐ .x/c/.gitignore:3:k.o
+I .x/c/k.o/.gitignore ⇐ .x/c/.gitignore:3:k.o
+I .x/c/k.o/c ⇐ .x/c/.gitignore:3:k.o
+### icase-185
+config ignorecase
+--- .gitignore
+a/
+[--a]/a /
+a / a
+[Ab]
+--- #/B/.gitignore
+ a
+.c/[[:alpha:]]
+--- AB/^/A/.gitignore
+[Ab]/a⟨20⟩
+c/
+--- a/.gitignore
+b
+--- a /.gitignore
+![Ab]/A/[A]/
+![[:upper:]]
+--- a-b/.gitignore
+!k.o/.x/A
+a/[[:punct:]]
+--- a-b/.c/.gitignore
+a**b/[[:alpha:]
+--- aB/ab/.gitignore
+![A-C]/[[:bogus:]]
+--- core.excludesFile
+!/
+#**//[a\-c]/a /*
+--- tree
+ a
+#/B/[Ab]
+.x/b
+AB/]/-
+AB/^/A/[Ab]
+a /x.c/]/b
+a-b/.c/-/.c
+a-b/^
+a/A-B
+aB/ab/AB
+bA
+src
+--- expect
+I #/B/ ⇐ .gitignore:4:[Ab]
+I #/B/.gitignore ⇐ .gitignore:4:[Ab]
+I #/B/[Ab] ⇐ .gitignore:4:[Ab]
+I .x/b ⇐ .gitignore:4:[Ab]
+I AB/^/A/ ⇐ .gitignore:1:a/
+I AB/^/A/.gitignore ⇐ .gitignore:1:a/
+I AB/^/A/[Ab] ⇐ .gitignore:1:a/
+I a/ ⇐ .gitignore:1:a/
+! a /x.c/]/b ⇐ a /.gitignore:2:![[:upper:]]
+I a/.gitignore ⇐ .gitignore:1:a/
+I a/A-B ⇐ .gitignore:1:a/
+### icase-186
+config ignorecase
+--- .gitignore
+![[:alpha:]/a\ /[a-]/
+**/a**/a.o
+/[[:alpha:]]/[A]/[[:]
+--- .git/info/exclude
+/[a/[A-C]
+/Src/
+A
+--- core.excludesFile
+!.c
+[!]]/[[:alpha:]]
+--- tree
+#
+A/src/a/\
+]
+a⟨20⟩
+aB
+ab
+b/.c
+b/X.c/a.o/~
+x.C/Src
+--- expect
+! A/ ⇐ .gitignore:1:![[:alpha:]/a\ /[a-]/
+I A/src/a/ ⇐ .git/info/exclude:3:A
+I A/src/a/\ ⇐ .git/info/exclude:3:A
+! b/ ⇐ .gitignore:1:![[:alpha:]/a\ /[a-]/
+! b/.c ⇐ core.excludesFile:1:!.c
+### icase-187
+config ignorecase
+--- .gitignore
+!a
+*A*/[[:upper:]]
+\A
+!/a/**
+!?*
+--- tree
+!/x?
+K.o/aB
+a
+~
+--- expect
+! !/ ⇐ .gitignore:5:!?*
+! !/x? ⇐ .gitignore:5:!?*
+! .gitignore ⇐ .gitignore:5:!?*
+! K.o/ ⇐ .gitignore:5:!?*
+! K.o/aB ⇐ .gitignore:5:!?*
+! a ⇐ .gitignore:5:!?*
+! ~ ⇐ .gitignore:5:!?*
+### icase-188
+config ignorecase
+--- .gitignore
+[^a]/⟨20⟩⟨20⟩
+!/*?
+--- build/.gitignore
+[[:]
+a/
+--- tree
+A
+\/*
+b
+build/a
+build/k.O
+k.O
+--- expect
+! .gitignore ⇐ .gitignore:2:!/*?
+! A ⇐ .gitignore:2:!/*?
+! \/ ⇐ .gitignore:2:!/*?
+! b ⇐ .gitignore:2:!/*?
+! build/ ⇐ .gitignore:2:!/*?
+! k.O ⇐ .gitignore:2:!/*?
+### icase-189
+config ignorecase
+--- .gitignore
+/.x
+--- a.o/.gitignore
+**B/
+--- x?/.gitignore
+!A\ /
+*?/#a
+--- .git/info/exclude
+/[A-Z]/A**
+ **/[[:alpha:]]/.c
+--- core.excludesFile
+x?
+/!
+A/!/
+--- tree
+!a/ab
+#a/.x
+#a/a.o
+*/!/K.O
+B/!
+\/A
+a.o/\/x?
+x.c
+x?/a /a⟨20⟩
+--- expect
+I a.o/\/x? ⇐ core.excludesFile:1:x?
+I x?/ ⇐ core.excludesFile:1:x?
+I x?/.gitignore ⇐ core.excludesFile:1:x?
+I x?/a / ⇐ core.excludesFile:1:x?
+I x?/a /a⟨20⟩ ⇐ core.excludesFile:1:x?
+### icase-190
+config ignorecase
+--- .gitignore
+\[!]]
+--- ~/X.c/.gitignore
+/a\b
+--- ~/X.c/!/.gitignore
+x.?/
+**/#/a\b
+--- core.excludesFile
+\A/X.c/**
+X.c
+[[:]/
+--- tree
+#A/.X
+-
+A/a\b/ a/-
+[ab]
+]
+a.O/[ab]
+b/A
+c/#/.c
+c/A/*/b
+x.C/ab
+x.c
+~/X.c/!/x.C
+--- expect
+I x.C/ ⇐ core.excludesFile:2:X.c
+I x.C/ab ⇐ core.excludesFile:2:X.c
+I x.c ⇐ core.excludesFile:2:X.c
+I ~/X.c/ ⇐ core.excludesFile:2:X.c
+I ~/X.c/!/ ⇐ core.excludesFile:2:X.c
+I ~/X.c/!/.gitignore ⇐ core.excludesFile:2:X.c
+I ~/X.c/!/x.C ⇐ core.excludesFile:2:X.c
+I ~/X.c/.gitignore ⇐ core.excludesFile:2:X.c
+### icase-191
+config ignorecase
+--- .gitignore
+**/*.C/[[:PUNCT:]]/*.C
+--- #/.gitignore
+ !~/[[:space:]]/A /
+!?*/A/?*
+--- ]/A/-/.gitignore
+.c/^
+/*?/a\ /a*
+--- ~/.gitignore
+!A\⟨20⟩
+--- tree
+#/src/\
+.x/A⟨20⟩
+]/A/-/.x
+^
+a.o
+c
+src/A /-/BuiLd
+~/a.o
+--- expect
+### icase-192
+config ignorecase
+--- .gitignore
+!
+!/#a/*A*/
+Ab/k.o
+--- .X/.gitignore
+/A /
+--- a.o/-/!/.gitignore
+Ab
+/*A*
+?/[[:bogus:]]/x.?/
+--- k.o/.gitignore
+!/K.o/\*
+--- k.o/BUILD/.gitignore
+\/[ab]
+--- tree
+ A
+.X/K.o
+Ab
+\
+a.o/-/!/x.C
+b
+k.o/BUILD/A⟨20⟩
+x?
+--- expect
+### icase-193
+config ignorecase
+--- .gitignore
+AB//**
+*
+\a**
+\*
+aB/[a/[a-c]
+--- */#/.gitignore
+ba
+⟨20⟩⟨20⟩⟨20⟩
+--- ba/.gitignore
+/aB
+--- core.excludesFile
+/
+!B/A/
+/!a/build/
+--- tree
+*/#/B/k.o
+A/A
+\
+a.o/.c
+aB/AB
+ab/A
+ba/aB
+build
+--- expect
+I */ ⇐ .gitignore:4:\*
+I */#/ ⇐ .gitignore:4:\*
+I */#/.gitignore ⇐ .gitignore:4:\*
+I */#/B/ ⇐ .gitignore:4:\*
+I */#/B/k.o ⇐ .gitignore:4:\*
+I .gitignore ⇐ .gitignore:2:*
+I A/ ⇐ .gitignore:3:\a**
+I A/A ⇐ .gitignore:3:\a**
+I \ ⇐ .gitignore:2:*
+I a.o/ ⇐ .gitignore:3:\a**
+I a.o/.c ⇐ .gitignore:3:\a**
+I aB/ ⇐ .gitignore:3:\a**
+I aB/AB ⇐ .gitignore:3:\a**
+I ab/ ⇐ .gitignore:3:\a**
+I ab/A ⇐ .gitignore:3:\a**
+I ba/ ⇐ .gitignore:2:*
+I ba/.gitignore ⇐ .gitignore:2:*
+I ba/aB ⇐ .gitignore:2:*
+I build ⇐ .gitignore:2:*
+### icase-194
+config ignorecase
+--- .gitignore
+#
+[[:punct:]]
+![a-]/**\
+--- .x/ a/.gitignore
+/k.o/
+!*.o
+⟨20⟩⟨20⟩⟨20⟩
+--- .x/ a/a\b/.gitignore
+!x?
+--- x?/ba/#/.gitignore
+/ a
+!!a
+.x
+--- core.excludesFile
+!!a/ab
+!A.o
+--- tree
+!a
+#
+#a/~
+-/A\B
+.x/ a/a\b/a⟨20⟩
+A/~/.c
+]/BA/c
+a-b/~/k.o/b
+x?/ba/#/A.o
+--- expect
+I # ⇐ .gitignore:2:[[:punct:]]
+I #a/~ ⇐ .gitignore:2:[[:punct:]]
+I -/ ⇐ .gitignore:2:[[:punct:]]
+I -/A\B ⇐ .gitignore:2:[[:punct:]]
+I A/~/ ⇐ .gitignore:2:[[:punct:]]
+I A/~/.c ⇐ .gitignore:2:[[:punct:]]
+I ]/ ⇐ .gitignore:2:[[:punct:]]
+I ]/BA/ ⇐ .gitignore:2:[[:punct:]]
+I ]/BA/c ⇐ .gitignore:2:[[:punct:]]
+I a-b/~/ ⇐ .gitignore:2:[[:punct:]]
+I a-b/~/k.o/ ⇐ .gitignore:2:[[:punct:]]
+I a-b/~/k.o/b ⇐ .gitignore:2:[[:punct:]]
+I x?/ba/#/ ⇐ .gitignore:2:[[:punct:]]
+I x?/ba/#/.gitignore ⇐ .gitignore:2:[[:punct:]]
+I x?/ba/#/A.o ⇐ .gitignore:2:[[:punct:]]
+### icase-195
+config ignorecase
+--- .gitignore
+![A\-C]/[!]]
+**/*b
+**/[!a]/
+
+![]A]/a-b/c
+!~/\\
+--- */]/.gitignore
+!/[a-c]/[Ab]/x?/
+[[:BOGUS:]]/\/
+!a/\
+--- x?/[Ab]/.gitignore
+!src
+![a]/[AB]/[!]]
+![ab]
+--- .git/info/exclude
+x?
+a-b
+--- core.excludesFile
+!?*
+--- tree
+*/]/\
+[ab]
+]/~/a-b/ab
+x?/[Ab]/[ab]/[ab]
+--- expect
+I */ ⇐ .gitignore:3:**/[!a]/
+I */]/ ⇐ .gitignore:3:**/[!a]/
+I */]/.gitignore ⇐ .gitignore:3:**/[!a]/
+I */]/\ ⇐ .gitignore:3:**/[!a]/
+! .gitignore ⇐ core.excludesFile:1:!?*
+! [ab] ⇐ core.excludesFile:1:!?*
+I ]/ ⇐ .gitignore:3:**/[!a]/
+I ]/~/ ⇐ .gitignore:3:**/[!a]/
+I ]/~/a-b/ ⇐ .gitignore:3:**/[!a]/
+I ]/~/a-b/ab ⇐ .gitignore:3:**/[!a]/
+I x?/ ⇐ .git/info/exclude:1:x?
+I x?/[Ab]/ ⇐ .git/info/exclude:1:x?
+I x?/[Ab]/.gitignore ⇐ .git/info/exclude:1:x?
+I x?/[Ab]/[ab]/ ⇐ .git/info/exclude:1:x?
+I x?/[Ab]/[ab]/[ab] ⇐ .git/info/exclude:1:x?
+### icase-196
+config ignorecase
+--- .gitignore
+!A/
+**/[^a]
+--- #/*/.X/.gitignore
+a\ /**
+--- ~/.gitignore
+a
+--- tree
+!a/src/src
+#/*/.X/A⟨20⟩
+.c/b
+.x/A
+X.c/]
+a.o/A/A-B/SRC
+aB
+b/.x/A/-
+x?/X.C
+~/build
+--- expect
+I #/ ⇐ .gitignore:2:**/[^a]
+I #/*/ ⇐ .gitignore:2:**/[^a]
+I #/*/.X/ ⇐ .gitignore:2:**/[^a]
+I #/*/.X/.gitignore ⇐ .gitignore:2:**/[^a]
+I #/*/.X/A⟨20⟩ ⇐ .gitignore:2:**/[^a]
+I .c/b ⇐ .gitignore:2:**/[^a]
+I X.c/] ⇐ .gitignore:2:**/[^a]
+! a.o/A/ ⇐ .gitignore:1:!A/
+I b/ ⇐ .gitignore:2:**/[^a]
+I b/.x/ ⇐ .gitignore:2:**/[^a]
+I b/.x/A/ ⇐ .gitignore:2:**/[^a]
+I b/.x/A/- ⇐ .gitignore:2:**/[^a]
+I ~/ ⇐ .gitignore:2:**/[^a]
+I ~/.gitignore ⇐ .gitignore:2:**/[^a]
+I ~/build ⇐ .gitignore:2:**/[^a]
+### icase-197
+config ignorecase
+--- .gitignore
+/x.C
+--- c/.gitignore
+/*.C
+--- x.C/.gitignore
+build
+!A /#a
+!!/[[:ALPHA:]]/
+--- core.excludesFile
+#a
+--- tree
+A /BuIld
+C
+[AB]
+\/A/#a
+ba
+c/A\B
+c/build/AB/*
+x.C/#
+x.C/Src
+x.c/!
+--- expect
+I x.C/ ⇐ .gitignore:1:/x.C
+I x.C/# ⇐ .gitignore:1:/x.C
+I x.C/.gitignore ⇐ .gitignore:1:/x.C
+I x.C/Src ⇐ .gitignore:1:/x.C
+I x.c/ ⇐ .gitignore:1:/x.C
+I x.c/! ⇐ .gitignore:1:/x.C
+### icase-198
+config ignorecase
+--- .gitignore
+!build/*.c
+/a
+src/\a
+/\?/*/[A-Z]
+--- */.gitignore
+/x?/**
+!/[[:]/A.O/
+--- b/.gitignore
+src/
+--- .git/info/exclude
+x.C
+\!/[[:lower:]]/[!A]
+--- tree
+*/a
+A-b
+A/a-b/A.O/build
+X.C
+[ab]
+\
+b/x?
+ba/#/[ab]
+ba/a/src
+x.C/SRC
+--- expect
+I A/ ⇐ .gitignore:2:/a
+I A/a-b/ ⇐ .gitignore:2:/a
+I A/a-b/A.O/ ⇐ .gitignore:2:/a
+I A/a-b/A.O/build ⇐ .gitignore:2:/a
+I X.C ⇐ .git/info/exclude:1:x.C
+I x.C/ ⇐ .git/info/exclude:1:x.C
+I x.C/SRC ⇐ .git/info/exclude:1:x.C
+### icase-199
+config ignorecase
+--- !/.gitignore
+!bUIld/[[:alpha:]/[[:alpha:]]/
+*b/a*
+--- tree
+!/A.O
+#A/sRC/.C/a\B
+AB/a.o
+SRC
+[aB]/K.O/AB
+]/A\b/k.o
+a-b/.x
+a.o
+a/A
+b/bUIld
+src/B
+x.C
+--- expect
+### icase-200
+config ignorecase
+--- .gitignore
+**/!a/[!]]
+*/
+/!a/
+[[:alpha:]/
+/AB/c
+!
+--- !/-/.gitignore
+#[[:alpha:]]/
+\
+/a-b/b
+--- A/.gitignore
+!A /[[:]
+**/\*/[[:punct:]]
+--- b/.gitignore
+\!a/
+![a/[[:bogus:]]/B
+--- x.c/.gitignore
+[[:lower:]]
+!a/[[:UPPER:]]/**
+\A
+--- tree
+!/-/k.o
+.C
+A/ a/B/*
+X.C/a-b
+b/bUIlD/*
+c/~
+x.c/.c/x.c/!
+--- expect
+I !/ ⇐ .gitignore:2:*/
+I !/-/ ⇐ .gitignore:2:*/
+I !/-/.gitignore ⇐ .gitignore:2:*/
+I !/-/k.o ⇐ .gitignore:2:*/
+I A/ ⇐ .gitignore:2:*/
+I A/ a/ ⇐ .gitignore:2:*/
+I A/ a/B/ ⇐ .gitignore:2:*/
+I A/ a/B/* ⇐ .gitignore:2:*/
+I A/.gitignore ⇐ .gitignore:2:*/
+I X.C/ ⇐ .gitignore:2:*/
+I X.C/a-b ⇐ .gitignore:2:*/
+I b/ ⇐ .gitignore:2:*/
+I b/.gitignore ⇐ .gitignore:2:*/
+I b/bUIlD/ ⇐ .gitignore:2:*/
+I b/bUIlD/* ⇐ .gitignore:2:*/
+I c/ ⇐ .gitignore:2:*/
+I c/~ ⇐ .gitignore:2:*/
+I x.c/ ⇐ .gitignore:2:*/
+I x.c/.c/ ⇐ .gitignore:2:*/
+I x.c/.c/x.c/ ⇐ .gitignore:2:*/
+I x.c/.c/x.c/! ⇐ .gitignore:2:*/
+I x.c/.gitignore ⇐ .gitignore:2:*/
+### icase-201
+config ignorecase
+--- .gitignore
+\/X?/[[:lower:]]
+!**/[!]]
+A/
+--- */x?/^/.gitignore
+\
+! A/*/
+/*/ A
+ !X?/A*/***
+--- A/.gitignore
+ a/[]a]/
+/?/[[:SPACE:]]
+--- A/ a/.gitignore
+.c/\A/*
+--- tree
+*/x?/^/builD
+A/ a/*
+B
+X?/src/ a/ A
+--- expect
+! */ ⇐ .gitignore:2:!**/[!]]
+! */x?/^/ ⇐ .gitignore:2:!**/[!]]
+I A/ ⇐ .gitignore:3:A/
+I A/ a/ ⇐ .gitignore:3:A/
+I A/ a/* ⇐ .gitignore:3:A/
+I A/ a/.gitignore ⇐ .gitignore:3:A/
+I A/.gitignore ⇐ .gitignore:3:A/
+! B ⇐ .gitignore:2:!**/[!]]
+### icase-202
+config ignorecase
+--- .gitignore
+*.O
+a /C
+[a-]
+a /**
+src/[a\-c]/
+--- AB/.gitignore
+*/x.?/
+*.C
+[A/a /
+--- ]/.c/.gitignore
+/BuilD/[[:]
+/a**/[a\-c]
+!*.o
+--- .git/info/exclude
+/[a/[[:alpha:]
+--- core.excludesFile
+ !*a*/b/AB/
+--- tree
+*
+-/a⟨20⟩
+AB/#
+]/.c/A
+^
+a /.c/b
+bA/bA/#
+c
+src/BuilD
+--- expect
+I -/ ⇐ .gitignore:3:[a-]
+I -/a⟨20⟩ ⇐ .gitignore:3:[a-]
+I ]/.c/A ⇐ .gitignore:3:[a-]
+I a /.c/ ⇐ .gitignore:4:a /**
+I a /.c/b ⇐ .gitignore:4:a /**
+### icase-203
+config ignorecase
+--- .gitignore
+B/b/
+!*/#
+[[:alpha:]]/[[:bogus:]]/a\ /
+!~/.C/A⟨20⟩
+--- b/aB/~/.gitignore
+![a
+*?/*/[[:punct:]]
+aB/#a/
+--- tree
+#/b
+.C
+B
+b/aB/~/*
+~/c/A /c
+--- expect
+### icase-204
+config ignorecase
+--- .git/info/exclude
+/
+!?*/Ab/A /
+--- core.excludesFile
+*/^
+--- tree
+.C/*
+A /ab
+^/Ab
+b/x.C
+ba
+--- expect
+### icase-205
+config ignorecase
+--- */.gitignore
+\a*/[[:LOWER:]]
+--- a\b/.gitignore
+A/⟨20⟩
+/-/b
+--- k.O/.gitignore
+A-B\⟨20⟩⟨20⟩
+!/\[/k.O/
+src
+--- k.O/#/.gitignore
+/[A]/*
+***
+--- .git/info/exclude
+\[[:alpha:]]
+A-B
+--- tree
+#a/*
+*/c
+-/~/src/a\b
+A-B/X.C
+X.C
+a\b/a
+k.O/#/A
+src
+~
+--- expect
+I A-B/ ⇐ .git/info/exclude:2:A-B
+I A-B/X.C ⇐ .git/info/exclude:2:A-B
+I k.O/#/.gitignore ⇐ k.O/#/.gitignore:2:***
+I k.O/#/A ⇐ k.O/#/.gitignore:2:***
+### icase-206
+config ignorecase
+--- .gitignore
+!*.c/ a/#
+b
+*?
+[[:upper:]]/
+--- .c/.gitignore
+#a**b/*b/
+\!A*/\\
+--- AB/.gitignore
+/ a
+--- \/.gitignore
+A*
+ab/# \⟨20⟩
+\/\
+--- tree
+ a
+#/sRC
+.c/]
+AB/B
+\/a\b
+aB
+--- expect
+I  a ⇐ .gitignore:3:*?
+I #/ ⇐ .gitignore:3:*?
+I #/sRC ⇐ .gitignore:3:*?
+I .c/ ⇐ .gitignore:3:*?
+I .c/.gitignore ⇐ .gitignore:3:*?
+I .c/] ⇐ .gitignore:3:*?
+I .gitignore ⇐ .gitignore:3:*?
+I AB/ ⇐ .gitignore:3:*?
+I AB/.gitignore ⇐ .gitignore:3:*?
+I AB/B ⇐ .gitignore:3:*?
+I \/ ⇐ .gitignore:3:*?
+I \/.gitignore ⇐ .gitignore:3:*?
+I \/a\b ⇐ .gitignore:3:*?
+I aB ⇐ .gitignore:3:*?
+### icase-207
+config ignorecase
+--- #a/#/.gitignore
+c/
+\\/ab/[[:punct:]]/
+**//[[:PUNCT:]]/C
+--- .x/.gitignore
+?*⟨20⟩
+--- \/x.C/K.o/.gitignore
+ \
+--- src/.gitignore
+[[:alpha:]
+[!a]
+⟨20⟩⟨20⟩⟨20⟩
+!/^/B/
+--- x.c/^/a-b/.gitignore
+\!a.o/?/*.c
+--- tree
+#a/#/a-B/.c
+.x/X.C
+A/!A
+[ab]
+\/x.C/K.o/ a
+]/B
+a-b/x?
+a.o/ba
+ab/aB/AB/.x
+build/AB
+src/c
+x.c/^/a-b/C
+--- expect
+I .x/.gitignore ⇐ .x/.gitignore:1:?*
+I .x/X.C ⇐ .x/.gitignore:1:?*
+I src/c ⇐ src/.gitignore:2:[!a]
+### icase-208
+config ignorecase
+--- .gitignore
+!A /[[:alpha:]
+a.O
+--- ]/.gitignore
+!/A/[[:space:]]
+--- ]/[ab]/.gitignore
+![!]]/
+![ab]/*/
+/[[:]
+⟨20⟩⟨20⟩⟨20⟩
+--- .git/info/exclude
+[[:BOGUS:]]
+
+C/
+!A /BUILD
+--- tree
+*/AB/.c
+]/[ab]/ab
+b/A⟨20⟩
+src/a.O/B
+--- expect
+I src/a.O/ ⇐ .gitignore:2:a.O
+I src/a.O/B ⇐ .gitignore:2:a.O
+### icase-209
+config ignorecase
+--- .gitignore
+**/[[:space:]]/a/ab/
+[A]/
+*
+![*]/ab/a.o
+!\*/
+--- -/.gitignore
+![!]]
+--- .git/info/exclude
+#![a]
+*A*/[[:UPPER:]]/
+aB
+
+--- tree
+-/aB
+]/*
+^
+a.o/B
+aB
+x?/^
+--- expect
+I -/ ⇐ .gitignore:3:*
+I -/.gitignore ⇐ .gitignore:3:*
+I -/aB ⇐ .gitignore:3:*
+I .gitignore ⇐ .gitignore:3:*
+I ]/ ⇐ .gitignore:3:*
+I ]/* ⇐ .gitignore:3:*
+I ^ ⇐ .gitignore:3:*
+I a.o/ ⇐ .gitignore:3:*
+I a.o/B ⇐ .gitignore:3:*
+I aB ⇐ .gitignore:3:*
+I x?/ ⇐ .gitignore:3:*
+I x?/^ ⇐ .gitignore:3:*
+### icase-210
+config ignorecase
+--- .gitignore
+#
+--- #/X?/.gitignore
+!**/[[:lower:]]/aB
+/[A]
+--- c/^/.gitignore
+#a\B/b/b
+ !A
+--- c/^/a\B/.gitignore
+\[ab]//**
+a/c
+--- ~/.gitignore
+\/a\B/[A]/~/
+[^a]/c
+--- .git/info/exclude
+\!a\B/[a-c]
+[[:lower:]]/⟨09⟩
+--- tree
+!
+#/X?/a
+B/src
+]
+aB
+c/^/a\B/#a
+~/x?/a⟨20⟩
+--- expect
+### icase-211
+config ignorecase
+--- .gitignore
+![!a]/
+#\*
+!Src
+?/*.c/A /
+*b
+--- !/-/.gitignore
+⟨20⟩⟨20⟩⟨20⟩
+/[[:]/[]a]/
+--- !/-/K.o/.gitignore
+[[:alpha:]]
+#**/?*
+--- #/A-B/.gitignore
+[a-c]
+--- src/*/#/.gitignore
+\a/[[:LOWER:]]/[[:ALPHA:]
+--- core.excludesFile
+!**/src/-
+--- tree
+!/-/K.o/#
+#/A-B/a⟨20⟩
+*
+a/AB/a-b/A
+b/ba/Src
+src/*/#/]
+--- expect
+! !/ ⇐ .gitignore:1:![!a]/
+! !/-/ ⇐ .gitignore:1:![!a]/
+! #/ ⇐ .gitignore:1:![!a]/
+I #/A-B/ ⇐ .gitignore:5:*b
+I #/A-B/.gitignore ⇐ .gitignore:5:*b
+I #/A-B/a⟨20⟩ ⇐ .gitignore:5:*b
+I a/AB/ ⇐ .gitignore:5:*b
+I a/AB/a-b/ ⇐ .gitignore:5:*b
+I a/AB/a-b/A ⇐ .gitignore:5:*b
+I b/ ⇐ .gitignore:5:*b
+I b/ba/ ⇐ .gitignore:5:*b
+I b/ba/Src ⇐ .gitignore:5:*b
+! src/ ⇐ .gitignore:3:!Src
+! src/*/ ⇐ .gitignore:1:![!a]/
+! src/*/#/ ⇐ .gitignore:1:![!a]/
+### icase-212
+config ignorecase
+--- .gitignore
+[ab]
+A
+--- #A/.gitignore
+!*/\a
+build
+!#A
+--- AB/.gitignore
+**
+--- B/.gitignore
+!*
+# c
+--- .git/info/exclude
+[[:space:]]/!a
+--- core.excludesFile
+src
+--- tree
+#A/x.c
+A-B/k.o/aB/a\B
+A/!/!/*
+A/src
+AB/src
+B/B
+build/X.C
+--- expect
+I A/ ⇐ .gitignore:2:A
+I A/!/ ⇐ .gitignore:2:A
+I A/!/!/ ⇐ .gitignore:2:A
+I A/!/!/* ⇐ .gitignore:2:A
+I A/src ⇐ .gitignore:2:A
+I AB/.gitignore ⇐ AB/.gitignore:1:**
+I AB/src ⇐ AB/.gitignore:1:**
+I B/ ⇐ .gitignore:1:[ab]
+I B/.gitignore ⇐ .gitignore:1:[ab]
+I B/B ⇐ .gitignore:1:[ab]
+### icase-213
+config ignorecase
+--- AB/~/.gitignore
+src
+--- B/a.o/.gitignore
+A/a.O/
+a.o
+--- tree
+!/x.C
+*/#
+A/\
+AB/AB
+AB/~/#
+B/a.o/c
+a.O
+a.o/a\B/aB/!A
+x.C
+x?/ab/b
+~
+--- expect
+### icase-214
+config ignorecase
+--- .gitignore
+
+x.c
+--- tree
+ a/A
+ a/b
+B/-
+]/A
+src/.c/x.c/!
+--- expect
+I src/.c/x.c/ ⇐ .gitignore:2:x.c
+I src/.c/x.c/! ⇐ .gitignore:2:x.c
+### icase-215
+config ignorecase
+--- #a/.gitignore
+[*]/[!]]/\[
+--- #a/a.o/.gitignore
+?/a**b
+--- */\/]/.gitignore
+!/*?/a-B/*
+--- A/.gitignore
+\a/#a
+[a/~/[\]]
+--- A/~/.gitignore
+#[]A]/[A-Z]
+![[:lower:]]
+--- \/.gitignore
+[--A]/\*/\
+# c
+*B
+--- \/#/.gitignore
+a\ \⟨20⟩
+!**//k.o/\
+⟨20⟩⟨20⟩⟨20⟩
+a /A
+--- x?/.gitignore
+!/[!]]/*B/
+--- x?/#a/.gitignore
+\
+\
+--- x?/#a/\/.gitignore
+#**/[[:space:]]/#/
+--- tree
+#a/a.o/#
+*/\/]/~
+A/.x
+A/~/-/c
+\/#/.x/*
+^/b
+a-B/bUiLd
+k.o
+x?/#a/\/a⟨20⟩
+~/.x
+--- expect
+I A/~/ ⇐ A/.gitignore:2:[a/~/[\]]
+I A/~/-/ ⇐ A/.gitignore:2:[a/~/[\]]
+I A/~/-/c ⇐ A/.gitignore:2:[a/~/[\]]
+I A/~/.gitignore ⇐ A/.gitignore:2:[a/~/[\]]
+### icase-216
+config ignorecase
+--- .gitignore
+\
+\/
+--- BUild/.gitignore
+# c
+!!A/?*
+BUild/
+--- [ab]/.gitignore
+/B/[ab]
+\?/!a
+--- .git/info/exclude
+!#a
+!c/
+--- tree
+#a
+BUild/^
+[ab]/x?/]
+\/!a/a-b
+^/!a
+--- expect
+! #a ⇐ .git/info/exclude:1:!#a
+### icase-217
+config ignorecase
+--- .gitignore
+A/k.o/
+--- .X/A/.gitignore
+#a*/?*/[\]]
+--- tree
+!
+#/BA
+.X/A/^/a⟨20⟩
+]
+a.o
+k.o/.c
+--- expect
+### icase-218
+config ignorecase
+--- .gitignore
+!/a /
+[a\-c]/[a-c]/
+!*b
+[!]]
+--- */.gitignore
+build/
+\A/[AB]
+!*/
+--- */k.o/.gitignore
+A/a**b/b
+ !build
+[[:]/a\⟨20⟩
+--- */k.o/a /.gitignore
+# c
+!*.o
+--- ba/.gitignore
+[*]/[[:lower:]]
+**/a\b/[[:upper:]]/
+[[:bogus:]]/[*]
+--- ba/x.C/.gitignore
+!/
+AB/ba/
+--- build/.gitignore
+*.C
+!/!
+[[:ALPHA:]]/*/[a\-c]
+--- src/a\b/.gitignore
+*.C\⟨20⟩⟨20⟩
+ba/
+--- tree
+*/k.o/a /!
+A/A
+B
+a /aB/!a
+ab/B
+ba/x.C/a-b/build
+build/.C
+src/a\b/sRc/AB
+--- expect
+I */ ⇐ .gitignore:4:[!]]
+I */.gitignore ⇐ .gitignore:4:[!]]
+I */k.o/ ⇐ .gitignore:4:[!]]
+I */k.o/.gitignore ⇐ .gitignore:4:[!]]
+I */k.o/a / ⇐ .gitignore:4:[!]]
+I */k.o/a /! ⇐ .gitignore:4:[!]]
+I */k.o/a /.gitignore ⇐ .gitignore:4:[!]]
+I A/ ⇐ .gitignore:4:[!]]
+I A/A ⇐ .gitignore:4:[!]]
+I B ⇐ .gitignore:4:[!]]
+! a / ⇐ .gitignore:1:!/a /
+! a /aB/ ⇐ .gitignore:3:!*b
+! ab/ ⇐ .gitignore:3:!*b
+I ab/B ⇐ .gitignore:4:[!]]
+! ba/x.C/a-b/ ⇐ .gitignore:3:!*b
+I build/.C ⇐ build/.gitignore:1:*.C
+! src/a\b/ ⇐ .gitignore:3:!*b
+! src/a\b/sRc/AB ⇐ .gitignore:3:!*b
+### icase-219
+config ignorecase
+--- .gitignore
+a
+**/b\⟨20⟩
+--- .x/.gitignore
+!A/[[:LOWER:]]/*.C
+*A*/a\ \⟨20⟩
+\\
+--- tree
+ a
+!/#/Ab
+.x/#a
+A
+^/x.C
+a.o
+b
+c/.x
+c/a/]/!a
+x.c/!
+x.c/#a
+--- expect
+I A ⇐ .gitignore:1:a
+I c/a/ ⇐ .gitignore:1:a
+I c/a/]/ ⇐ .gitignore:1:a
+I c/a/]/!a ⇐ .gitignore:1:a
+### icase-220
+config ignorecase
+--- .gitignore
+\/*.c
+/[[:space:]]
+[[:upper:]]
+!\[/a**b
+x.?/a /**
+--- src/.gitignore
+a**
+!\[
+--- core.excludesFile
+![!]]/[[:BOGUS:]]/src
+**/.x/*A*
+--- tree
+*/ba/.x/src
+]/AB
+^/a-b
+a /build/c
+ba
+c/AB/b
+k.o
+src/C
+--- expect
+I a /build/c ⇐ .gitignore:3:[[:upper:]]
+I c/ ⇐ .gitignore:3:[[:upper:]]
+I c/AB/ ⇐ .gitignore:3:[[:upper:]]
+I c/AB/b ⇐ .gitignore:3:[[:upper:]]
+I src/C ⇐ .gitignore:3:[[:upper:]]
+### icase-221
+config ignorecase
+--- .gitignore
+k.o/a/*.O
+--- .x/\/.gitignore
+![ab]
+\\
+!
+--- tree
+*/ba
+-/!
+.x/\/*/x.C
+AB
+a/.c/aB/X.C
+aB
+build
+c
+--- expect
+### icase-222
+config ignorecase
+--- .gitignore
+*?/\A/X.C//**
+--- .C/a\b/A/.gitignore
+**
+b/\
+--- .c/*/.gitignore
+/*/?*
+!x.C/src
+AB/ a
+--- B/\/.gitignore
+!*?
+!build
+--- a/.gitignore
+\
+\/A/[[:ALPHA:]/\⟨20⟩⟨20⟩
+a/[a-z]/ \⟨20⟩
+\/[ab]
+--- a/ a/^/.gitignore
+/a**b
+--- tree
+.C/a\b/A/~
+.c/*/!a/A
+.c/a
+B/\/x.C/X.C
+a/ a/^/\
+src
+--- expect
+I .C/a\b/A/.gitignore ⇐ .C/a\b/A/.gitignore:1:**
+I .C/a\b/A/~ ⇐ .C/a\b/A/.gitignore:1:**
+I .c/*/!a/A ⇐ .c/*/.gitignore:1:/*/?*
+! B/\/.gitignore ⇐ B/\/.gitignore:1:!*?
+! B/\/x.C/ ⇐ B/\/.gitignore:1:!*?
+! B/\/x.C/X.C ⇐ B/\/.gitignore:1:!*?
+### icase-223
+config ignorecase
+--- .gitignore
+!A
+x.c/]
+\![a-]/?*
+!a/⟨09⟩
+**/[--a]
+--- A/.gitignore
+***/?*/
+--- A/a /.gitignore
+/[a-z]
+!/Src
+*.c/
+--- core.excludesFile
+[ab]
+!\[/ab/**
+--- tree
+!/Src/.c/a-b
+#a/!a
+A/a /#
+X.c
+a.o/]/[ab]
+a/\/*
+aB
+ab/a-b/A
+b/src
+bUild
+ba/x.c/ab
+~/ab/a
+--- expect
+I A/ ⇐ .gitignore:5:**/[--a]
+I A/.gitignore ⇐ .gitignore:5:**/[--a]
+I A/a / ⇐ .gitignore:5:**/[--a]
+I A/a /# ⇐ .gitignore:5:**/[--a]
+I A/a /.gitignore ⇐ .gitignore:5:**/[--a]
+I a/ ⇐ .gitignore:5:**/[--a]
+I a.o/]/ ⇐ .gitignore:5:**/[--a]
+I a.o/]/[ab] ⇐ .gitignore:5:**/[--a]
+I a/\/ ⇐ .gitignore:5:**/[--a]
+I a/\/* ⇐ .gitignore:5:**/[--a]
+I ab/a-b/A ⇐ .gitignore:5:**/[--a]
+I b/ ⇐ .gitignore:5:**/[--a]
+I b/src ⇐ .gitignore:5:**/[--a]
+I ~/ab/a ⇐ .gitignore:5:**/[--a]
+### icase-224
+config ignorecase
+--- .gitignore
+\
+/a/[!A]/\*⟨20⟩⟨20⟩
+A/[[:upper:]]\⟨20⟩
+[[:alpha:]]/ a/
+/\A
+A/
+--- tree
+ a
+!
+#a
+A
+\
+]
+^/^
+aB/a /a.o/!
+--- expect
+### icase-225
+config ignorecase
+--- .gitignore
+[[:bogus:]]/]/
+--- !a/.gitignore
+]/
+B
+!build/
+--- b/.gitignore
+[*]
+**/*.o/*
+--- tree
+!a/ A
+A /~
+]/c
+b/#
+--- expect
+### icase-226
+config ignorecase
+--- .gitignore
+![aB]/?*
+[ab]/\\
+/A/
+*.c/
+---  A/a /k.o/.gitignore
+*a*/ A
+--- -/.gitignore
+!a.o/[ab]
+# c
+A**B/a/[A]
+--- AB/.gitignore
+/[[:]/]/a \⟨20⟩
+[ab]\⟨20⟩
+*A*/[[:alpha:]]
+--- ^/.gitignore
+!\?/!
+\A/
+**/a
+--- tree
+ A/a /k.o/a
+!
+-/A.o/x.C/A
+AB/a.o
+A\b
+[ab]/[aB]
+^/]
+^/~
+a
+ba/A
+--- expect
+I -/A.o/x.C/ ⇐ .gitignore:4:*.c/
+I -/A.o/x.C/A ⇐ .gitignore:4:*.c/
+### icase-227
+config ignorecase
+--- .gitignore
+/?/#A
+---  a/.gitignore
+a
+---  a/#A/.gitignore
+[[:LOWER:]]/*.c/A-b
+#[--a]/X?/
+--- ]/.gitignore
+![[:space:]]/build
+\
+--- tree
+ a/#A/#A/!
+ a/srC
+#a
+A-b/c/k.o
+X?
+]/ a/a-b
+a
+a-b
+x?
+--- expect
+### icase-228
+config ignorecase
+--- .gitignore
+ /K.O/\[/B
+/
+--- #A/.gitignore
+[a-]//**
+--- b/.gitignore
+*.C/A
+\A\ /\?/?*
+--- ~/srC/.gitignore
+[[:lower:]]/ab
+[]a]
+--- core.excludesFile
+/[!A]
+--- tree
+#A/a\B
+#a/K.O/C
+.X
+B
+a-b
+aB
+b/B
+~/aB/a
+~/srC/!/A
+--- expect
+I B ⇐ core.excludesFile:1:/[!A]
+I b/ ⇐ core.excludesFile:1:/[!A]
+I b/.gitignore ⇐ core.excludesFile:1:/[!A]
+I b/B ⇐ core.excludesFile:1:/[!A]
+I ~/ ⇐ core.excludesFile:1:/[!A]
+I ~/aB/ ⇐ core.excludesFile:1:/[!A]
+I ~/aB/a ⇐ core.excludesFile:1:/[!A]
+I ~/srC/ ⇐ core.excludesFile:1:/[!A]
+I ~/srC/!/ ⇐ core.excludesFile:1:/[!A]
+I ~/srC/!/A ⇐ core.excludesFile:1:/[!A]
+I ~/srC/.gitignore ⇐ core.excludesFile:1:/[!A]
+### icase-229
+config ignorecase
+--- */.gitignore
+*/
+[ab]/[--A]
+--- \/.gitignore
+\[A]/\/BA
+!/
+!/*?/
+/a*/[ab]
+--- tree
+ a/-/src/A
+*/a.o
+A⟨20⟩
+A\B
+\/AB
+^/.c
+a\b/\
+ab/aB/A/BA
+k.o
+x.c/^
+--- expect
+### icase-230
+config ignorecase
+--- .gitignore
+A.o/\/[[:]
+--- AB/[ab]/x.C/.gitignore
+/[*]/?*/]
+--- a/.gitignore
+!/
+x.c/[ab]
+--- a/x?/.gitignore
+x?/*
+.c/~
+--- a/x?/!a/.gitignore
+⟨20⟩⟨20⟩⟨20⟩
+\*/\[/#a
+\a/x?/[a-c]
+--- .git/info/exclude
+*.c
+/
+--- tree
+#/b
+#a/x.c/a⟨20⟩
+A.o/a\B
+AB/[ab]/x.C/AB
+BUIld/]
+\
+]
+a /~/.c
+a/x?/!a/!
+build
+c/SRC/a /.C
+x?/x.c
+--- expect
+I #a/x.c/ ⇐ .git/info/exclude:1:*.c
+I #a/x.c/a⟨20⟩ ⇐ .git/info/exclude:1:*.c
+I AB/[ab]/x.C/ ⇐ .git/info/exclude:1:*.c
+I AB/[ab]/x.C/.gitignore ⇐ .git/info/exclude:1:*.c
+I AB/[ab]/x.C/AB ⇐ .git/info/exclude:1:*.c
+I a /~/.c ⇐ .git/info/exclude:1:*.c
+I c/SRC/a /.C ⇐ .git/info/exclude:1:*.c
+I x?/x.c ⇐ .git/info/exclude:1:*.c
+### icase-231
+config ignorecase
+--- .gitignore
+/.c/*.C
+.c/A-b/\[
+/*/
+/x.?/**\⟨20⟩⟨20⟩
+*\⟨20⟩
+--- aB/ba/.gitignore
+\/aB/[[:UPPER:]]/bA
+--- bA/a.o/.gitignore
+*?/b
+--- bA/a.o/~/.gitignore
+!A**/*.C/[^a]
+[a\-c]
+A-b/⟨09⟩
+--- core.excludesFile
+[A-Z]//**
+/a/^//**
+--- tree
+!A
+.c
+A/A-b/A-B/k.o
+AB/b
+aB/ba/src
+bA/a.o/~/^
+x.C
+--- expect
+I A/ ⇐ .gitignore:3:/*/
+I A/A-b/ ⇐ .gitignore:3:/*/
+I A/A-b/A-B/ ⇐ .gitignore:3:/*/
+I A/A-b/A-B/k.o ⇐ .gitignore:3:/*/
+I AB/ ⇐ .gitignore:3:/*/
+I AB/b ⇐ .gitignore:3:/*/
+I aB/ ⇐ .gitignore:3:/*/
+I aB/ba/ ⇐ .gitignore:3:/*/
+I aB/ba/.gitignore ⇐ .gitignore:3:/*/
+I aB/ba/src ⇐ .gitignore:3:/*/
+I bA/ ⇐ .gitignore:3:/*/
+I bA/a.o/ ⇐ .gitignore:3:/*/
+I bA/a.o/.gitignore ⇐ .gitignore:3:/*/
+I bA/a.o/~/ ⇐ .gitignore:3:/*/
+I bA/a.o/~/.gitignore ⇐ .gitignore:3:/*/
+I bA/a.o/~/^ ⇐ .gitignore:3:/*/
+### icase-232
+config ignorecase
+---  a/.gitignore
+!a/[Ab]
+--- -/!/.gitignore
+BA
+/k.o
+--- x.C/!a/.gitignore
+!**/aB/**
+*.o/ a/-
+a/[[:space:]]/b
+--- core.excludesFile
+![[:upper:]]/**/
+**b/[[:lower:]]
+--- tree
+ a/-/.X
+#A/AB
+-/!/a
+.C/.X
+BA/~/[ab]
+\/~
+a-b
+aB
+x.C/!a/x.C/[Ab]
+~
+--- expect
+### icase-233
+config ignorecase
+--- .gitignore
+!B/*b/**
+--- tree
+ a
+AB
+B/!
+a.O/AB
+--- expect
+### icase-234
+config ignorecase
+--- .gitignore
+/\\//**
+/K.O/**
+#a
+---  a/.gitignore
+!/^/#/
+[[:punct:]]
+\?/a\ /[^a]
+--- !a/.gitignore
+***
+--- ab/#a/\/.gitignore
+**//[[:punct:]]
+[A-]\⟨20⟩
+--- tree
+ a/#
+!a/^
+#a/.X
+AB
+B
+K.o/AB/-
+\
+^/c
+ab/#a/\/ba
+src/src/a.O
+~
+--- expect
+I  a/# ⇐  a/.gitignore:2:[[:punct:]]
+I !a/.gitignore ⇐ !a/.gitignore:1:***
+I !a/^ ⇐ !a/.gitignore:1:***
+I K.o/AB/ ⇐ .gitignore:2:/K.O/**
+I K.o/AB/- ⇐ .gitignore:2:/K.O/**
+### icase-235
+config ignorecase
+--- .gitignore
+/a\B/\?/
+b/
+--- A/.gitignore
+x.c/\*
+--- a/*/.gitignore
+k.o
+[!A]/[[:upper:]]/
+#!**//B/build/[A
+--- a\B/A.O/.c/.gitignore
+!\A/\?/a
+# c
+--- tree
+!/bA
+*/.x/AB/k.o
+A/B
+AB/\
+^/#A
+a/*/build
+a\B/A.O/.c/x.c
+b/A/B/build
+--- expect
+I b/ ⇐ .gitignore:2:b/
+I b/A/ ⇐ .gitignore:2:b/
+I b/A/B/ ⇐ .gitignore:2:b/
+I b/A/B/build ⇐ .gitignore:2:b/
+### icase-236
+config ignorecase
+--- .gitignore
+**/**b/\\⟨20⟩
+/.x/[[:alpha:]]/A/**
+[[:alpha:]/[a-z]
+A/[\]]/
+A.O
+--- core.excludesFile
+[[:UPPER:]]
+#A-B
+/A-B/A-b
+--- tree
+#a
+.x
+A
+A.O/A.o/A-b/A-B
+B
+a
+--- expect
+I A ⇐ .gitignore:3:[[:alpha:]/[a-z]
+I A.O/ ⇐ .gitignore:5:A.O
+I A.O/A.o/ ⇐ .gitignore:5:A.O
+I A.O/A.o/A-b/ ⇐ .gitignore:5:A.O
+I A.O/A.o/A-b/A-B ⇐ .gitignore:5:A.O
+I B ⇐ .gitignore:3:[[:alpha:]/[a-z]
+I a ⇐ .gitignore:3:[[:alpha:]/[a-z]
+### icase-237
+config ignorecase
+--- Ba/.gitignore
+**B/[a\-c]
+\*
+!**b/**
+--- aB/\/.gitignore
+![[:alpha:]/AB
+*.C/X?/a⟨20⟩
+--- aB/\/build/.gitignore
+\[/[[:]/AB
+--- x.c/.gitignore
+X.C
+c/[!]]
+/[[:ALPHA:]]
+--- x.c/-/.gitignore
+A.O/ a/[^a]
+!*.o
+!#a/[[:ALPHA:]
+--- tree
+A.O
+Ba/#a/X?
+X.C
+[aB]
+]
+aB/\/build/ a
+b/buiLd
+bA/AB
+build/!A
+x.c/-/b
+--- expect
+### icase-238
+config ignorecase
+--- .gitignore
+b/
+**/a /*.o
+/x.c/[[:alpha:]]/b
+!#a
+--- b/.gitignore
+!**/a**b/[a-]
+/SRC/[a
+--- core.excludesFile
+[[:space:]]/A
+/[[:upper:]]/[a-z]/?*
+--- tree
+#a/x.c
+.C
+]
+b/.c
+--- expect
+! #a/ ⇐ .gitignore:4:!#a
+I b/ ⇐ .gitignore:1:b/
+I b/.c ⇐ .gitignore:1:b/
+I b/.gitignore ⇐ .gitignore:1:b/
+### icase-239
+config ignorecase
+--- .gitignore
+[--a]/a /[Ab]
+!**/[*]
+[Ab]/[ab]/X.c//**
+[a-]
+.c/A
+--- K.O/.gitignore
+![[:]/A
+\*A*/[^a]
+--- K.O/~/.gitignore
+**/b
+![A]
+K.O
+--- [ab]/aB/.gitignore
+!**//.x
+X.c/**
+--- b/.gitignore
+[a\-c]
+--- .git/info/exclude
+.x/\?
+--- core.excludesFile
+/*/K.O
+ !-/*
+a*/[ab]/[ab]/
+--- tree
+-/aB
+B/#/a⟨20⟩
+K.O/~/#A
+[Ab]
+[ab]/aB/ab/#a
+^/*
+^/.x
+a-b/.c/A
+ab
+b/^
+~/b/X.c/X.c
+--- expect
+I -/ ⇐ .gitignore:4:[a-]
+I -/aB ⇐ .gitignore:4:[a-]
+! ^/* ⇐ .gitignore:2:!**/[*]
+I a-b/.c/A ⇐ .gitignore:4:[a-]
+### icase-240
+config ignorecase
+--- .gitignore
+!a*/[\]]
+*B
+!\?
+#a**/
+---  a/.gitignore
+[[:BOGUS:]]/\\/\[/
+--- .c/Src/a.o/.gitignore
+#!a*/ab
+!**/?/.c/!
+--- A /B/.gitignore
+^/**/**
+/*b/b/!/
+--- AB/X.c/.gitignore
+[a-c]
+#!A\b/A\b/*.c
+!/
+/[ab]/ab
+--- ]/.gitignore
+![A]/*/[[:PUNCT:]]
+--- ]/a\b/.gitignore
+⟨20⟩⟨20⟩⟨20⟩
+ ![[:lower:]]
+--- .git/info/exclude
+!a.o/!
+--- tree
+ a/!a/C/!
+!a
+#a
+*
+.c/A
+.c/Src/a.o/A\b
+A /B/a/!a
+AB/X.c/[ab]
+]/a\b/a/x.C
+bA/^/*
+--- expect
+I .c/Src/a.o/A\b ⇐ .gitignore:2:*B
+I A /B/ ⇐ .gitignore:2:*B
+I A /B/.gitignore ⇐ .gitignore:2:*B
+I A /B/a/ ⇐ .gitignore:2:*B
+I A /B/a/!a ⇐ .gitignore:2:*B
+I AB/ ⇐ .gitignore:2:*B
+I AB/X.c/ ⇐ .gitignore:2:*B
+I AB/X.c/.gitignore ⇐ .gitignore:2:*B
+I AB/X.c/[ab] ⇐ .gitignore:2:*B
+I ]/a\b/ ⇐ .gitignore:2:*B
+I ]/a\b/.gitignore ⇐ .gitignore:2:*B
+I ]/a\b/a/ ⇐ .gitignore:2:*B
+I ]/a\b/a/x.C ⇐ .gitignore:2:*B
+### icase-241
+config ignorecase
+--- AB/.gitignore
+*?/[]a]
+--- k.o/.gitignore
+**/[^a]/
+# c
+--- .git/info/exclude
+\!build
+#src/**\⟨20⟩
+--- tree
+AB/\/B/build
+^
+ab
+k.o/B/a.o
+--- expect
+I k.o/B/ ⇐ k.o/.gitignore:1:**/[^a]/
+I k.o/B/a.o ⇐ k.o/.gitignore:1:**/[^a]/
+### icase-242
+config ignorecase
+--- .gitignore
+*B/[[:SPACE:]]
+/B
+!/[a-]/ab/a*
+--- tree
+!a/SRC
+A.O
+AB
+A\b/a⟨20⟩
+a.o/a.o
+a\b
+ab/[aB]/ba
+~/!
+~/.c/B
+--- expect
+### icase-243
+config ignorecase
+--- .gitignore
+**/!/
+!?
+--- tree
+!a/^/.C
+bA
+~/!
+--- expect
+! !a/^/ ⇐ .gitignore:2:!?
+! ~/ ⇐ .gitignore:2:!?
+! ~/! ⇐ .gitignore:2:!?
+### icase-244
+config ignorecase
+--- !/.gitignore
+\!^/
+B/*.C\⟨20⟩⟨20⟩
+.c
+--- !/^/!/.gitignore
+!c/[[:]
+/[[:BOGUS:]]/[a-c]/.c/**
+--- ]/.gitignore
+[[:upper:]]/\\//**
+--- c/x.C/.gitignore
+.c
+#!**/a-b
+!A.O
+--- c/x.C/a/.gitignore
+\\/a\b/c
+--- k.o/#a/.gitignore
+#**//\a/\
+/
+x.C/
+A/[[:]/[a/
+--- tree
+!/^/!/#
+#/#a
+#/A
+#a
+.c/a-b
+A.O/B
+]/src
+a-b/src
+ba/\
+c/x.C/a/ a
+k.o/#a/x.C
+k.o/.c/a\b/build
+--- expect
+### icase-245
+config ignorecase
+--- .gitignore
+![[:bogus:]]
+\?/**/A**B/
+*
+\\A
+--- Ab/!a/.C/.gitignore
+/*b/⟨20⟩
+--- tree
+!/buIlD
+#a/BA/x.C/c
+.x
+Ab/!a/.C/*
+\/src
+a /SrC/]
+x?/a
+--- expect
+I !/ ⇐ .gitignore:3:*
+I !/buIlD ⇐ .gitignore:3:*
+I #a/ ⇐ .gitignore:3:*
+I #a/BA/ ⇐ .gitignore:3:*
+I #a/BA/x.C/ ⇐ .gitignore:3:*
+I #a/BA/x.C/c ⇐ .gitignore:3:*
+I .gitignore ⇐ .gitignore:3:*
+I .x ⇐ .gitignore:3:*
+I Ab/ ⇐ .gitignore:3:*
+I Ab/!a/ ⇐ .gitignore:3:*
+I Ab/!a/.C/ ⇐ .gitignore:3:*
+I Ab/!a/.C/* ⇐ .gitignore:3:*
+I Ab/!a/.C/.gitignore ⇐ .gitignore:3:*
+I \/ ⇐ .gitignore:3:*
+I \/src ⇐ .gitignore:3:*
+I a / ⇐ .gitignore:3:*
+I a /SrC/ ⇐ .gitignore:3:*
+I a /SrC/] ⇐ .gitignore:3:*
+I x?/ ⇐ .gitignore:3:*
+I x?/a ⇐ .gitignore:3:*
+### icase-246
+config ignorecase
+--- .x/.gitignore
+**/[[:lower:]]/A\B/c
+!B/*?
+--- A\B/.gitignore
+A
+\
+!a**b\
+--- x.c/.gitignore
+\a/!a/a-b
+--- tree
+.x/-
+A
+A\B/ a
+B/x.C
+x.c/*/a-b
+--- expect
+### icase-247
+config ignorecase
+--- .gitignore
+**//[^A]/\A/
+!a-b
+!**/[[:lower:]]
+/?*
+~
+--- #A/[ab]/.gitignore
+**/\a/X?/~
+--- -/src/.gitignore
+!a⟨20⟩
+--- a-b/.gitignore
+# a/*A*/[--A]
+? \⟨20⟩
+**//[A-Z]/\\/[--a]/
+--- core.excludesFile
+\*/c
+*B/**b
+--- tree
+!a
+#A/[ab]/[aB]/.c
+-/src/ A
+A-b
+X?/AB/ a/ba
+a /src/x.c
+a-b/x.C
+~/BA
+~/~
+--- expect
+I !a ⇐ .gitignore:4:/?*
+I #A/ ⇐ .gitignore:4:/?*
+I #A/[ab]/ ⇐ .gitignore:4:/?*
+I #A/[ab]/.gitignore ⇐ .gitignore:4:/?*
+I #A/[ab]/[aB]/ ⇐ .gitignore:4:/?*
+I #A/[ab]/[aB]/.c ⇐ .gitignore:4:/?*
+I -/ ⇐ .gitignore:4:/?*
+I -/src/ ⇐ .gitignore:4:/?*
+I -/src/ A ⇐ .gitignore:4:/?*
+I -/src/.gitignore ⇐ .gitignore:4:/?*
+I .gitignore ⇐ .gitignore:4:/?*
+I A-b ⇐ .gitignore:4:/?*
+I X?/ ⇐ .gitignore:4:/?*
+I X?/AB/ ⇐ .gitignore:4:/?*
+I X?/AB/ a/ ⇐ .gitignore:4:/?*
+I X?/AB/ a/ba ⇐ .gitignore:4:/?*
+I a / ⇐ .gitignore:4:/?*
+I a /src/ ⇐ .gitignore:4:/?*
+I a /src/x.c ⇐ .gitignore:4:/?*
+I a-b/ ⇐ .gitignore:4:/?*
+I a-b/.gitignore ⇐ .gitignore:4:/?*
+I a-b/x.C ⇐ .gitignore:4:/?*
+I ~/ ⇐ .gitignore:5:~
+I ~/BA ⇐ .gitignore:5:~
+I ~/~ ⇐ .gitignore:5:~
+### icase-248
+config ignorecase
+--- A/.gitignore
+Ab/[A-Z]/
+ [[:space:]]/
+--- b/.gitignore
+#***/
+\AB/
+**/[--a]
+--- tree
+ a/x.c
+A /aB
+A/]
+AB/ba/a /*
+Ab
+[aB]/x?
+]/!
+aB
+a\B
+b/buILd
+x.C/#
+x?
+--- expect
+### icase-249
+config ignorecase
+--- .gitignore
+#a
+--- tree
+.c
+A
+X?/bUIlD
+\
+a.o/.c/a\b
+b
+c/~
+~/]/#a/SRC
+--- expect
+### icase-250
+config ignorecase
+--- .gitignore
+!\*/B/[a-z]
+[!a]/ab
+--- ba/A/.gitignore
+/*b/a\B⟨20⟩⟨20⟩
+#/a /!a/
+--- tree
+.x/]
+B
+a /k.o
+a\B/#/x?
+ab
+b
+ba/A/x.C/^
+~/A/Ab
+--- expect
+### icase-251
+config ignorecase
+--- .gitignore
+~/B/.x
+[--A]
+[[:space:]]/[a]/
+--- tree
+.x/x?
+A\B
+B
+Ba/a\b/^
+~
+--- expect
+### icase-252
+config ignorecase
+--- \/.gitignore
+[ab]
+A /*A*/a-b
+--- a-b/.gitignore
+\!A
+--- aB/]/.gitignore
+[[:]/**
+/\\
+/[A\-C]
+--- b/.gitignore
+\/[[:upper:]]
+!*b/**
+A/***
+--- tree
+.C
+A/x.c/AB
+[AB]/BuiLd
+\/a.o/x.c
+]/b
+a-b/AB
+aB/]/[ab]/aB
+ab/.x
+b/A /aB/#
+x.C/!a
+--- expect
+### icase-253
+config ignorecase
+--- */.gitignore
+*.o/
+!B
+!a /[!]]
+--- ^/x.C/.gitignore
+**b⟨20⟩
+--- .git/info/exclude
+[A-Z]/B/a**
+A-B/!A//**
+/x.C
+--- tree
+!/.x
+*/src
+.c/build/.X
+.x/#
+A /BA/x.C
+A-B
+B
+^/x.C/AB
+x.c/x.c/K.o/a.o
+--- expect
+I ^/x.C/AB ⇐ ^/x.C/.gitignore:1:**b
+I x.c/ ⇐ .git/info/exclude:3:/x.C
+I x.c/x.c/ ⇐ .git/info/exclude:3:/x.C
+I x.c/x.c/K.o/ ⇐ .git/info/exclude:3:/x.C
+I x.c/x.c/K.o/a.o ⇐ .git/info/exclude:3:/x.C
+### icase-254
+config ignorecase
+--- .gitignore
+![[:punct:]]
+*?/^\⟨20⟩⟨20⟩
+--- ^/.gitignore
+[[:alpha:]/[a-c]/c
+[[:lower:]]/[!]]
+AB/#
+--- a\b/.gitignore
+ab/^
+/[[:upper:]]
+/
+--- tree
+.c
+^/src/#
+a\b/!a
+ab/^/c
+--- expect
+! ^/ ⇐ .gitignore:1:![[:punct:]]
+! ^/src/# ⇐ .gitignore:1:![[:punct:]]
+! ab/^/ ⇐ .gitignore:1:![[:punct:]]
+### icase-255
+config ignorecase
+--- .gitignore
+#!/bUilD/[[:space:]]/\*
+*.o
+![a\-c]
+!/a /[[:punct:]]/x.c
+--- #/.gitignore
+^//**
+x.c
+--- core.excludesFile
+#a \⟨20⟩
+--- tree
+#/B
+#a/a /^
+A-B/A/A\b/bUilD
+x.c
+--- expect
+! A-B/A/ ⇐ .gitignore:3:![a\-c]
+### icase-256
+config ignorecase
+--- .gitignore
+src
+!src/ba
+#!a /[[:]/**
+--- #/.gitignore
+!*.C/[^a]
+[[:punct:]]
+![!]]/***/src/
+--- #/[ab]/X.C/.gitignore
+X.C/src/*.O
+\!c
+--- [aB]/~/#a/.gitignore
+!/[--a]
+\?
+--- tree
+ a
+#/[ab]/X.C/ba
+A/~
+B
+[aB]/~/#a/aB
+a-b/A/k.o/\
+aB/c
+c/aB/a⟨20⟩
+src
+~
+--- expect
+I src ⇐ .gitignore:1:src
+### icase-257
+config ignorecase
+--- .gitignore
+ A
+?
+/B/a.O/[a-c]
+!b
+---  A/C/.gitignore
+/?
+ [[:alpha:]/
+!b
+--- AB/.gitignore
+ **/
+*.C/[[:space:]]/
+--- ab/.gitignore
+ A/b/#/
+[[:alpha:]]/c
+--- ab/a-b/AB/.gitignore
+A /[]A]
+!/[a-]/AB
+***
+--- b/.gitignore
+a**b
+!\A
+--- tree
+ A/C/b
+!A/#a/A⟨20⟩
+AB/a\b/#
+B
+a
+a\b
+ab/a-b/AB/]
+b/a.O
+build
+c
+--- expect
+I  A/ ⇐ .gitignore:1: A
+I  A/C/ ⇐ .gitignore:1: A
+I  A/C/.gitignore ⇐ .gitignore:1: A
+I  A/C/b ⇐ .gitignore:1: A
+I AB/a\b/# ⇐ .gitignore:2:?
+! B ⇐ .gitignore:4:!b
+I a ⇐ .gitignore:2:?
+I ab/a-b/AB/.gitignore ⇐ ab/a-b/AB/.gitignore:3:***
+I ab/a-b/AB/] ⇐ ab/a-b/AB/.gitignore:3:***
+! b/ ⇐ .gitignore:4:!b
+I c ⇐ .gitignore:2:?
+### icase-258
+config ignorecase
+--- .gitignore
+\A/k.O
+![a \⟨20⟩
+--- A/.gitignore
+a/
+!/ a
+--- A/B/.gitignore
+!ab/\a
+\\/
+--- A/B/ba/.gitignore
+ba/ a
+--- A/]/k.O/.gitignore
+/#a/ \⟨20⟩
+*b
+!/[[:lower:]]/
+--- B/.gitignore
+\
+/[[:alpha:]/*.O
+--- B/X?/.gitignore
+#!~\⟨20⟩⟨20⟩
+!/*.C/a\⟨20⟩
+k.o
+--- X?/.gitignore
+!*a*\⟨20⟩⟨20⟩
+--- core.excludesFile
+~/a⟨20⟩
+~
+--- tree
+ a/!a
+A/B/ba/k.O
+A/]/k.O/~
+B/X?/ab
+X?/a/!a
+--- expect
+I A/]/k.O/~ ⇐ core.excludesFile:2:~
+### icase-259
+config ignorecase
+--- .gitignore
+!**/a.o
+--- .x/#a/.gitignore
+\!*b/.x
+!*.o
+--- x?/.gitignore
+-/***/
+/.x/[A-Z]
+\!\\/
+--- x?/k.O/a.o/.gitignore
+!/[]a]/.x
+!a.o/*.c
+--- tree
+-
+.x/#a/A
+AB
+src
+x?/k.O/a.o/]
+--- expect
+! x?/k.O/a.o/ ⇐ .gitignore:1:!**/a.o
+### icase-260
+config ignorecase
+--- .gitignore
+[[:upper:]]\⟨20⟩
+#[^a]
+[[:punct:]]/[[:space:]]/**
+\?
+[[:alpha:]/src
+--- A/.c/.gitignore
+\A/[AB]/***
+--- A/A-B/.gitignore
+*.o
+\!*
+#A/
+--- A/A-B/x.c/.gitignore
+!a/A/B/
+--- BuILD/~/AB/.gitignore
+!ab/a/AB/**
+![^a]
+!a**/?*/AB
+--- K.o/a /aB/.gitignore
+/.c/
+--- a.o/~/.gitignore
+!/a⟨20⟩
+--- bUILD/.gitignore
+build/**
+--- bUILD/a /.gitignore
+!*b/AB
+[[:ALPHA:]]
+--- x.C/.gitignore
+**b/A
+!/x.c/** \⟨20⟩
+!A/[ab]/**
+--- .git/info/exclude
+!ab/
+--- core.excludesFile
+[A-Z]
+--- tree
+A/.c/]
+A/A-B/x.c/x.c
+A/a
+AB
+BuILD/~/AB/B
+K.o/a /aB/aB
+\
+a.o/~/AB/build
+bUILD/a /B
+x.C/#A/#/a\b
+--- expect
+I A/ ⇐ core.excludesFile:1:[A-Z]
+I A/.c/ ⇐ core.excludesFile:1:[A-Z]
+I A/.c/.gitignore ⇐ core.excludesFile:1:[A-Z]
+I A/.c/] ⇐ core.excludesFile:1:[A-Z]
+I A/A-B/ ⇐ core.excludesFile:1:[A-Z]
+I A/A-B/.gitignore ⇐ core.excludesFile:1:[A-Z]
+I A/A-B/x.c/ ⇐ core.excludesFile:1:[A-Z]
+I A/A-B/x.c/.gitignore ⇐ core.excludesFile:1:[A-Z]
+I A/A-B/x.c/x.c ⇐ core.excludesFile:1:[A-Z]
+I A/a ⇐ core.excludesFile:1:[A-Z]
+! BuILD/~/AB/ ⇐ .git/info/exclude:1:!ab/
+! BuILD/~/AB/B ⇐ BuILD/~/AB/.gitignore:2:![^a]
+I K.o/a / ⇐ .gitignore:1:[[:upper:]]\⟨20⟩
+I K.o/a /aB/ ⇐ .gitignore:1:[[:upper:]]\⟨20⟩
+I K.o/a /aB/.gitignore ⇐ .gitignore:1:[[:upper:]]\⟨20⟩
+I K.o/a /aB/aB ⇐ .gitignore:1:[[:upper:]]\⟨20⟩
+! a.o/~/AB/ ⇐ .git/info/exclude:1:!ab/
+I bUILD/a / ⇐ .gitignore:1:[[:upper:]]\⟨20⟩
+I bUILD/a /.gitignore ⇐ .gitignore:1:[[:upper:]]\⟨20⟩
+I bUILD/a /B ⇐ .gitignore:1:[[:upper:]]\⟨20⟩
+### icase-261
+config ignorecase
+--- .gitignore
+!AB
+[]a]/
+!a\B
+--- tree
+!A
+!a/*
+-/bUiLD
+.c/c/#A
+B/B/build
+SrC/ba/]/a\B
+[ab]/]/a\b
+ba/.X
+--- expect
+I SrC/ba/]/ ⇐ .gitignore:2:[]a]/
+I SrC/ba/]/a\B ⇐ .gitignore:2:[]a]/
+I [ab]/]/ ⇐ .gitignore:2:[]a]/
+I [ab]/]/a\b ⇐ .gitignore:2:[]a]/
+### icase-262
+config ignorecase
+--- core.excludesFile
+AB
+/\?/
+/\[/*?
+--- tree
+ a/k.o
+ a/sRc/k.o
+#
+*
+.C
+.c
+.x
+AB/build
+ab
+c
+--- expect
+I AB/ ⇐ core.excludesFile:1:AB
+I AB/build ⇐ core.excludesFile:1:AB
+I ab ⇐ core.excludesFile:1:AB
+### icase-263
+config ignorecase
+--- AB/b/.gitignore
+a/x.?
+--- tree
+ a/A/build
+#/AB
+AB/b/a\B/a.o
+a/ab
+--- expect
+### icase-264
+config ignorecase
+--- .gitignore
+k.o/Ba
+ba
+!src
+/^
+--- core.excludesFile
+\a/BUILD
+/\/[--a]/
+--- tree
+A /x.c
+X.C/build/!a
+^/ba/Ba/src
+k.o/\
+--- expect
+I ^/ ⇐ .gitignore:4:/^
+I ^/ba/ ⇐ .gitignore:4:/^
+I ^/ba/Ba/ ⇐ .gitignore:4:/^
+I ^/ba/Ba/src ⇐ .gitignore:4:/^
+### icase-265
+config ignorecase
+--- .gitignore
+AB
+\[/build
+--- .x/k.o/.gitignore
+A/**
+[[:space:]]/[[:]
+--- [ab]/.gitignore
+!/a\⟨20⟩
+!build/
+--- tree
+!/src
+.c
+.x/k.o/Src/\
+[ab]/ab/~/[aB]
+\
+a⟨20⟩
+a\B
+build/AB
+--- expect
+I [ab]/ab/ ⇐ .gitignore:1:AB
+I [ab]/ab/~/ ⇐ .gitignore:1:AB
+I [ab]/ab/~/[aB] ⇐ .gitignore:1:AB
+I build/AB ⇐ .gitignore:1:AB
+### icase-266
+config ignorecase
+--- .gitignore
+#/#
+[[:alpha:]
+/[--A]
+--- #/build/B/.gitignore
+!**/a\b/bA
+[--a]/ a
+--- B/.gitignore
+![^a]/x.C
+--- B/*/.gitignore
+[[:BOGUS:]]/#
+x?
+#*.o/
+--- core.excludesFile
+build/a**b⟨20⟩⟨20⟩
+X.?/x.?/*A*
+\build
+--- tree
+ a/x.C
+#/build/B/bA
+B/*/x.C/a\b
+\/AB
+x?/B
+--- expect
+I #/build/ ⇐ core.excludesFile:3:\build
+I #/build/B/ ⇐ core.excludesFile:3:\build
+I #/build/B/.gitignore ⇐ core.excludesFile:3:\build
+I #/build/B/bA ⇐ core.excludesFile:3:\build
+! B/*/x.C/ ⇐ B/.gitignore:1:![^a]/x.C
+### icase-267
+config ignorecase
+--- Ab/.gitignore
+!!a/!A
+--- Ab/A/a-b/.gitignore
+![[:alpha:]]
+--- B/.gitignore
+!b/a⟨20⟩
+--- \/.gitignore
+![[:alpha:]]
+#!\/!A/.c
+--- tree
+!A
+!a/a-b/x.C/#
+.c/b
+AB/x?
+Ab/A/a-b/]
+B/X.c/AB
+K.o
+\/\
+--- expect
+### icase-268
+config ignorecase
+--- .gitignore
+/[\]]
+!***
+[[:space:]]/
+!/*.C
+--- #A/~/\/.gitignore
+
+!#A/*b
+*.C/[[:punct:]]/src
+![A-Z]/*.C
+--- A-B/sRc/\/.gitignore
+.c/
+![ab]
+x.?/#A/[AB]/
+--- tree
+#A/~/\/src
+A-B/sRc/\/.c
+ab
+~/#a/A.o
+--- expect
+! #A/ ⇐ .gitignore:2:!***
+! #A/~/ ⇐ .gitignore:2:!***
+! #A/~/\/ ⇐ .gitignore:2:!***
+! #A/~/\/.gitignore ⇐ .gitignore:2:!***
+! #A/~/\/src ⇐ .gitignore:2:!***
+! .gitignore ⇐ .gitignore:2:!***
+! A-B/ ⇐ .gitignore:2:!***
+! A-B/sRc/ ⇐ .gitignore:2:!***
+! A-B/sRc/\/ ⇐ .gitignore:2:!***
+! A-B/sRc/\/.c ⇐ .gitignore:2:!***
+! A-B/sRc/\/.gitignore ⇐ .gitignore:2:!***
+! ab ⇐ .gitignore:2:!***
+! ~/ ⇐ .gitignore:2:!***
+! ~/#a/ ⇐ .gitignore:2:!***
+! ~/#a/A.o ⇐ .gitignore:2:!***
+### icase-269
+config ignorecase
+--- core.excludesFile
+/\A/#/a**
+#/
+--- tree
+!a/a.o/X?
+#/\
+a\b/a.O
+ab/a\b/AB
+--- expect
+### icase-270
+config ignorecase
+--- .gitignore
+/b/
+!/?/[^A]
+a-b/[A-Z]/\\
+[[:]/[!]]/[[:bogus:]]/
+!/^
+--- core.excludesFile
+A/[[:PUNCT:]]/
+#!/[a-z]/a-b/a**b
+--- tree
+^
+a-b/B
+ab
+x.c
+--- expect
+! ^ ⇐ .gitignore:5:!/^
+### icase-271
+config ignorecase
+--- .gitignore
+!\A
+!\a
+**/A/[A]/a\b/**
+^/** \⟨20⟩
+---  a/]/.gitignore
+a/\*
+!k.o/**
+--- .x/.gitignore
+!*.C/[[:lower:]]/[[:alpha:]]
+
+c/k.o
+\A
+--- a.O/.gitignore
+![[:ALPHA:]]
+/
+--- a.O/[ab]/.gitignore
+!x.?/*A*
+\[/c/
+--- src/.gitignore
+\?
+a.o/[[:bogus:]]
+--- src/k.o/ba/.gitignore
+/\/**
+!/^/\\/**⟨09⟩
+--- tree
+ A/a\b
+ a/]/!/]
+!a
+.x/a.o
+\/c
+a
+a-B/x?
+a.O/[ab]/k.O/*
+a.o/ A/^
+src/k.o/ba/aB
+x.c
+--- expect
+! a ⇐ .gitignore:2:!\a
+### icase-272
+config ignorecase
+--- .gitignore
+[[:lower:]]/ab
+!
+!*/A /?*/
+/[[:space:]]/b/*b
+ .x
+--- .x/build/.gitignore
+![[:bogus:]]/?*/?
+\[a-]/?*
+--- [Ab]/a-b/.gitignore
+\!#A/!A/**
+--- [aB]/B/.gitignore
+!?*
+--- [aB]/B/*/.gitignore
+!b
+--- tree
+-
+.x/b
+.x/build/a
+A/a-b
+[Ab]/a-b/x?
+[aB]/B/*/a.O
+^/a⟨20⟩
+b/A/a⟨20⟩
+c/build/]/ba
+--- expect
+! [aB]/B/*/ ⇐ [aB]/B/.gitignore:1:!?*
+! [aB]/B/*/.gitignore ⇐ [aB]/B/.gitignore:1:!?*
+! [aB]/B/*/a.O ⇐ [aB]/B/.gitignore:1:!?*
+! [aB]/B/.gitignore ⇐ [aB]/B/.gitignore:1:!?*
+### icase-273
+config ignorecase
+--- .gitignore
+!/a//**
+build//**
+--- #/sRC/.gitignore
+x.C/x.?
+a /c/
+\?/A/
+--- #a/a-b/.gitignore
+[*]/[*]
+[--A]/src
+--- #a/a-b/Ab/.gitignore
+**/a/x.C
+sRC/#/#
+!/.x/
+--- aB/.gitignore
+c/a**b/⟨09⟩
+![!]]
+--- .git/info/exclude
+!*?/[*]
+[!]]/#/build/
+--- tree
+#/sRC/!
+#a/a-b/Ab/^
+^
+a⟨20⟩
+a/.x
+aB/A
+src
+x.C
+--- expect
+! aB/A ⇐ aB/.gitignore:2:![!]]
+### icase-274
+config ignorecase
+--- -/x.c/.gitignore
+![^a]/[!a]/ \⟨20⟩
+!/**/#a/\
+--- ~/.gitignore
+!A/
+x.c/
+/[--a]/c/[[:alpha:]]/
+--- core.excludesFile
+[[:punct:]]/
+a.O/
+!**/[a\-c]
+--- tree
+-/[ab]
+-/x.c/b/c
+A/x.c
+\
+]/A.o
+a.O/.x
+ab/X.C
+ba
+~/#A
+--- expect
+! -/ ⇐ core.excludesFile:3:!**/[a\-c]
+! -/x.c/b/c ⇐ core.excludesFile:3:!**/[a\-c]
+! A/ ⇐ core.excludesFile:3:!**/[a\-c]
+I ]/ ⇐ core.excludesFile:1:[[:punct:]]/
+I ]/A.o ⇐ core.excludesFile:1:[[:punct:]]/
+I a.O/ ⇐ core.excludesFile:2:a.O/
+I a.O/.x ⇐ core.excludesFile:2:a.O/
+I ~/ ⇐ core.excludesFile:1:[[:punct:]]/
+I ~/#A ⇐ core.excludesFile:1:[[:punct:]]/
+I ~/.gitignore ⇐ core.excludesFile:1:[[:punct:]]/
+### icase-275
+config ignorecase
+--- .gitignore
+!SRC/
+!/\/[A]\
+AB/a*
+--- A\B/.gitignore
+.x/[[:alpha:]]
+*.c/
+--- ^/.x/AB/.gitignore
+!/[[:alpha:]/x.?
+--- c/[ab]/.gitignore
+[--a]
+--- sRc/.gitignore
+[[:punct:]]/X.?
+--- .git/info/exclude
+ab/[!]]
+--- tree
+#/X.c
+AB/!/SRC
+A\B/.x
+X.C/#a
+[ab]/\
+^/.x/AB/*
+c/[ab]/X.C
+c/b
+sRc/AB
+x.c
+--- expect
+I AB/!/ ⇐ .git/info/exclude:1:ab/[!]]
+I AB/!/SRC ⇐ .git/info/exclude:1:ab/[!]]
+! sRc/ ⇐ .gitignore:1:!SRC/
+### icase-276
+config ignorecase
+--- .gitignore
+
+!*/?/[[:BOGUS:]]
+\[
+a\b/.c/build\⟨20⟩⟨20⟩
+--- tree
+.c/a\b/B/AB
+AB/k.o
+B
+BuilD/\/AB
+[ab]/x.C/*
+\/!/]/build
+aB
+c/a\b/a
+src/AB/\/!a
+x.c/x.C/-
+--- expect
+### icase-277
+config ignorecase
+--- .gitignore
+![!]]/x.C/!/
+[[:lower:]]
+/
+---  A/!/.gitignore
+# c
+![A]/[[:alpha:]
+!c/
+--- ]/B/.gitignore
+build/X.c
+X.c/ab
+--- core.excludesFile
+\
+ab/a/?
+--- tree
+ A/!/ab
+A/[ab]
+B
+X.c
+[ab]/.x/ a/Ba
+]/B/x.C
+a /#a
+a.o
+aB
+c/^/x.C/A
+x.c
+--- expect
+I A/ ⇐ .gitignore:2:[[:lower:]]
+I A/[ab] ⇐ .gitignore:2:[[:lower:]]
+I B ⇐ .gitignore:2:[[:lower:]]
+I ]/B/ ⇐ .gitignore:2:[[:lower:]]
+I ]/B/.gitignore ⇐ .gitignore:2:[[:lower:]]
+I ]/B/x.C ⇐ .gitignore:2:[[:lower:]]
+I c/ ⇐ .gitignore:2:[[:lower:]]
+I c/^/ ⇐ .gitignore:2:[[:lower:]]
+I c/^/x.C/ ⇐ .gitignore:2:[[:lower:]]
+I c/^/x.C/A ⇐ .gitignore:2:[[:lower:]]
+### icase-278
+config ignorecase
+--- !/.gitignore
+!c/[ab]/x.?
+--- */.gitignore
+a-b
+!**/[[:]/\a
+--- */a/.c/.gitignore
+/[!a]/~/!a
+--- build/.gitignore
+!A.o/.c
+[a-]/b/
+!\\/?*/\
+--- tree
+!/!/B/!a
+#/[Ab]/.C
+#a
+*/a/.c/~
+A/A.o
+aB
+build/a-b
+~
+--- expect
+### icase-279
+config ignorecase
+--- #/.gitignore
+!a*/
+\?/
+[--a] \⟨20⟩
+--- ^/a/.gitignore
+\![ab]
+ a.o
+--- a/.C/.gitignore
+# c
+]/
+--- aB/.gitignore
+src
+!x.c/b/#
+/a /
+--- k.O/.gitignore
+/\A/[[:lower:]]/*?\
+--- tree
+!a
+#/~
+-
+AB/[ab]/B
+]/a.o
+^/a/x.c/src
+a⟨20⟩
+a/.C/]
+aB/*
+b/#/x.c/A-B
+b/]/~
+k.O/k.o
+--- expect
+### icase-280
+config ignorecase
+--- .gitignore
+/a**
+--- tree
+AB/k.o
+a
+a\b
+b/-
+src/B
+--- expect
+I AB/ ⇐ .gitignore:1:/a**
+I AB/k.o ⇐ .gitignore:1:/a**
+I a ⇐ .gitignore:1:/a**
+I a\b ⇐ .gitignore:1:/a**
+### icase-281
+config ignorecase
+--- .gitignore
+\a/A
+/*?/
+[^A]
+**/[^a]/
+/\/*.C/A*
+--- k.o/.gitignore
+!\\/[[:punct:]]
+[*]/!a/
+/a-b
+--- tree
+#/-/a/\
+#a/[ab]
+.c
+A/a-b
+X.c/a/a-B
+a-b
+a.O/Ab/A
+k.o/AB
+--- expect
+I #/ ⇐ .gitignore:4:**/[^a]/
+I #/-/ ⇐ .gitignore:4:**/[^a]/
+I #/-/a/ ⇐ .gitignore:4:**/[^a]/
+I #/-/a/\ ⇐ .gitignore:4:**/[^a]/
+I #a/ ⇐ .gitignore:2:/*?/
+I #a/[ab] ⇐ .gitignore:2:/*?/
+I A/ ⇐ .gitignore:3:[^A]
+I A/a-b ⇐ .gitignore:3:[^A]
+I X.c/ ⇐ .gitignore:2:/*?/
+I X.c/a/ ⇐ .gitignore:2:/*?/
+I X.c/a/a-B ⇐ .gitignore:2:/*?/
+I a.O/ ⇐ .gitignore:2:/*?/
+I a.O/Ab/ ⇐ .gitignore:2:/*?/
+I a.O/Ab/A ⇐ .gitignore:2:/*?/
+I k.o/ ⇐ .gitignore:2:/*?/
+I k.o/.gitignore ⇐ .gitignore:2:/*?/
+I k.o/AB ⇐ .gitignore:2:/*?/
+### icase-282
+config ignorecase
+---  A/.gitignore
+!a
+**/bA/*.o
+--- !a/.gitignore
+\
+ #a
+--- a-b/.gitignore
+a-b/***
+a-b/**
+ A/**
+--- core.excludesFile
+[ab]/BA/src
+--- tree
+ A/bA
+!a/[ab]
+[ab]/*
+a-b/BA/src/*
+ab/#a
+--- expect
+### icase-283
+config ignorecase
+--- .gitignore
+ [[:UPPER:]]/[[:punct:]]
+ab/***
+--- ba/~/k.o/.gitignore
+!a/[a-]
+!
+--- x.C/.gitignore
+!/\*/.c
+/A
+--- x.C/a.O/.gitignore
+[*]
+[*]/#a/**
+--- .git/info/exclude
+![[:bogus:]]/?*
+[a-]
+a\ /[!]]
+--- tree
+!a
+#/#a
+#/ba/\
+#A/x.C
+A
+AB/-/a.o/~
+AB/x.c
+a-b/!a
+ba/~/k.o/B
+x.C/a.O/ab
+--- expect
+I A ⇐ .git/info/exclude:2:[a-]
+I AB/-/ ⇐ .gitignore:2:ab/***
+I AB/-/a.o/ ⇐ .gitignore:2:ab/***
+I AB/-/a.o/~ ⇐ .gitignore:2:ab/***
+I AB/x.c ⇐ .gitignore:2:ab/***
+### icase-284
+config ignorecase
+--- .gitignore
+/*.c/src/[--a]
+#a\ /[[:space:]]/**
+!*
+---  a/.gitignore
+\a**b
+]/]/
+ab/B
+--- -/.gitignore
+!//**\⟨20⟩⟨20⟩
+[!]]/[^a]
+--- -/*/.gitignore
+#!X?/*
+--- AB/ab/a\b/.gitignore
+ A/
+--- B/#/.gitignore
+src/[[:lower:]]/^
+--- ab/.gitignore
+a.O/[a\-c]/*A*
+**b/
+--- ab/-/.gitignore
+[[:]
+--- core.excludesFile
+!/**/#a/x.C/**
+--- tree
+ a/a.O
+!a/#A/\
+*/X?
+-/*/.c
+AB/ab/a\b/x.C
+A\B
+B/#/!
+a-b/^/B/~
+a-b/bA/ A/[ab]
+ab/-/ab
+build/]
+x.C/\
+--- expect
+!  a/ ⇐ .gitignore:3:!*
+!  a/.gitignore ⇐ .gitignore:3:!*
+!  a/a.O ⇐ .gitignore:3:!*
+! !a/ ⇐ .gitignore:3:!*
+! !a/#A/ ⇐ .gitignore:3:!*
+! !a/#A/\ ⇐ .gitignore:3:!*
+! */ ⇐ .gitignore:3:!*
+! */X? ⇐ .gitignore:3:!*
+! -/ ⇐ .gitignore:3:!*
+! -/*/ ⇐ .gitignore:3:!*
+! -/*/.c ⇐ .gitignore:3:!*
+! -/*/.gitignore ⇐ .gitignore:3:!*
+! -/.gitignore ⇐ .gitignore:3:!*
+! .gitignore ⇐ .gitignore:3:!*
+! AB/ ⇐ .gitignore:3:!*
+! AB/ab/ ⇐ .gitignore:3:!*
+! AB/ab/a\b/ ⇐ .gitignore:3:!*
+! AB/ab/a\b/.gitignore ⇐ .gitignore:3:!*
+! AB/ab/a\b/x.C ⇐ .gitignore:3:!*
+! A\B ⇐ .gitignore:3:!*
+! B/ ⇐ .gitignore:3:!*
+! B/#/ ⇐ .gitignore:3:!*
+! B/#/! ⇐ .gitignore:3:!*
+! B/#/.gitignore ⇐ .gitignore:3:!*
+! a-b/ ⇐ .gitignore:3:!*
+! a-b/^/ ⇐ .gitignore:3:!*
+! a-b/^/B/ ⇐ .gitignore:3:!*
+! a-b/^/B/~ ⇐ .gitignore:3:!*
+! a-b/bA/ ⇐ .gitignore:3:!*
+! a-b/bA/ A/ ⇐ .gitignore:3:!*
+! a-b/bA/ A/[ab] ⇐ .gitignore:3:!*
+! ab/ ⇐ .gitignore:3:!*
+! ab/-/ ⇐ .gitignore:3:!*
+! ab/-/.gitignore ⇐ .gitignore:3:!*
+! ab/-/ab ⇐ .gitignore:3:!*
+! ab/.gitignore ⇐ .gitignore:3:!*
+! build/ ⇐ .gitignore:3:!*
+! build/] ⇐ .gitignore:3:!*
+! x.C/ ⇐ .gitignore:3:!*
+! x.C/\ ⇐ .gitignore:3:!*
+### icase-285
+config ignorecase
+--- .gitignore
+A /!a
+A**B
+--- A /!a/.gitignore
+![a-z]
+X?
+!*A*/#A
+--- AB/.gitignore
+[[:bogus:]]/A/
+[A]/**b
+--- AB/ a/.gitignore
+[*]/*
+
+--- X.c/.gitignore
+a-b
+/!a/
+/B
+--- tree
+#A/A
+A /!a/x.c/#
+A/AB
+AB/ a/a-b
+AB/B/-
+X.c/b
+k.o/ a
+src
+x.C
+x.c/x?/X?
+--- expect
+I A /!a/ ⇐ .gitignore:1:A /!a
+I A /!a/.gitignore ⇐ .gitignore:1:A /!a
+I A /!a/x.c/ ⇐ .gitignore:1:A /!a
+I A /!a/x.c/# ⇐ .gitignore:1:A /!a
+I A/AB ⇐ .gitignore:2:A**B
+I AB/ ⇐ .gitignore:2:A**B
+I AB/ a/ ⇐ .gitignore:2:A**B
+I AB/ a/.gitignore ⇐ .gitignore:2:A**B
+I AB/ a/a-b ⇐ .gitignore:2:A**B
+I AB/.gitignore ⇐ .gitignore:2:A**B
+I AB/B/ ⇐ .gitignore:2:A**B
+I AB/B/- ⇐ .gitignore:2:A**B
+I X.c/b ⇐ X.c/.gitignore:3:/B
+### icase-286
+config ignorecase
+--- .gitignore
+.c/[[:bogus:]]/build
+--- tree
+!
+-
+[Ab]/build
+b/src
+ba
+x.C/A⟨20⟩
+--- expect
+### icase-287
+config ignorecase
+--- .gitignore
+A**B/src/*?/
+[[:BOGUS:]]
+ A/b
+a/[[:alpha:]
+/a*/aB
+---  A/.gitignore
+?*
+[a\-c]
+---  A/#a/.gitignore
+**/
+!\?
+---  A/#a/b/.gitignore
+\*
+/
+--- ab/!a/.gitignore
+aB/BuILd
+--- ba/.gitignore
+![!]]
+!src/\a/
+aB
+--- tree
+ A/#a/b/\
+A-B
+BuILd
+a /ba
+ab/!a/src
+ba/!a/aB
+x.c
+--- expect
+I  A/#a/ ⇐  A/.gitignore:1:?*
+I  A/#a/.gitignore ⇐  A/.gitignore:1:?*
+I  A/#a/b/ ⇐  A/.gitignore:1:?*
+I  A/#a/b/.gitignore ⇐  A/.gitignore:1:?*
+I  A/#a/b/\ ⇐  A/.gitignore:1:?*
+I  A/.gitignore ⇐  A/.gitignore:1:?*
+I ba/!a/aB ⇐ ba/.gitignore:3:aB
+### icase-288
+config ignorecase
+--- .gitignore
+a.o/[[:]
+![]a]/[*]
+#!\\/*?/
+--- ba/.gitignore
+!**//src/^/
+--- src/.gitignore
+**//[\]]
+[A]/***/a*
+**/b/?
+--- tree
+AB/C
+a\b
+b/a.o/*/BUIld
+ba/a-b/K.o/.x
+src/^
+--- expect
+### icase-289
+config ignorecase
+--- .gitignore
+/a\b/⟨09⟩
+?*/#a\⟨20⟩
+!*.c/srC⟨20⟩⟨20⟩
+--- A /ba/.gitignore
+[[:alpha:]]/ a/A⟨20⟩
+a\B/[[:alpha:]]
+--- srC/.gitignore
+ab/
+/a⟨20⟩
+!\*
+--- .git/info/exclude
+/***
+ba/a⟨20⟩
+!/A
+--- core.excludesFile
+\!/k.o/ba
+--- tree
+!
+#a
+A /ba/ a/B
+[ab]/a\b
+a\B
+ab/a\b
+k.o
+srC/a\b
+src
+--- expect
+I ! ⇐ .git/info/exclude:1:/***
+I #a ⇐ .git/info/exclude:1:/***
+I .gitignore ⇐ .git/info/exclude:1:/***
+I A / ⇐ .git/info/exclude:1:/***
+I A /ba/ ⇐ .git/info/exclude:1:/***
+I A /ba/ a/ ⇐ .git/info/exclude:1:/***
+I A /ba/ a/B ⇐ .git/info/exclude:1:/***
+I A /ba/.gitignore ⇐ .git/info/exclude:1:/***
+I [ab]/ ⇐ .git/info/exclude:1:/***
+I [ab]/a\b ⇐ .git/info/exclude:1:/***
+I a\B ⇐ .git/info/exclude:1:/***
+I ab/ ⇐ .git/info/exclude:1:/***
+I ab/a\b ⇐ .git/info/exclude:1:/***
+I k.o ⇐ .git/info/exclude:1:/***
+I srC/ ⇐ .git/info/exclude:1:/***
+I srC/.gitignore ⇐ .git/info/exclude:1:/***
+I srC/a\b ⇐ .git/info/exclude:1:/***
+I src ⇐ .git/info/exclude:1:/***
+### icase-290
+config ignorecase
+--- .gitignore
+^/?/x.?\
+⟨20⟩⟨20⟩⟨20⟩
+X.C
+\\/
+--- ba/!/.gitignore
+!!
+--- core.excludesFile
+X.C/build/-
+[!a]/!
+!/
+--- tree
+AB
+X.C/-
+^
+ba/!/-/A\b
+--- expect
+I X.C/ ⇐ .gitignore:3:X.C
+I X.C/- ⇐ .gitignore:3:X.C
+### icase-291
+config ignorecase
+--- .gitignore
+[!a]
+[A-Z]/a**/src
+\[/build/
+--- .x/.gitignore
+[a-]
+!?/[a-]
+--- .x/src/.gitignore
+src/
+[!]]/A\b/b
+!***/b/\?
+--- core.excludesFile
+!/~/!a
+**/a**
+*.c/?*
+--- tree
+.x/src/a
+X.C/A\b
+b/build
+~/-/src/AB
+--- expect
+I .x/src/a ⇐ .x/.gitignore:1:[a-]
+I X.C/A\b ⇐ core.excludesFile:3:*.c/?*
+I b/ ⇐ .gitignore:1:[!a]
+I b/build ⇐ .gitignore:1:[!a]
+I ~/ ⇐ .gitignore:1:[!a]
+I ~/-/ ⇐ .gitignore:1:[!a]
+I ~/-/src/ ⇐ .gitignore:1:[!a]
+I ~/-/src/AB ⇐ .gitignore:1:[!a]
+### icase-292
+config ignorecase
+--- .c/^/.gitignore
+⟨20⟩⟨20⟩⟨20⟩
+c/[a-c]
+!\a \⟨20⟩
+--- AB/]/X.C/.gitignore
+k.o/a\b
+#
+--- ~/c/\/.gitignore
+AB
+X.C/[[:lower:]]
+--- .git/info/exclude
+![ab]
+c
+--- tree
+#/ a
+-/-
+.c/^/a\b
+.x
+AB/]/X.C/x.c
+[ab]
+aB/~
+~/c/\/~
+--- expect
+I ~/c/ ⇐ .git/info/exclude:2:c
+I ~/c/\/ ⇐ .git/info/exclude:2:c
+I ~/c/\/.gitignore ⇐ .git/info/exclude:2:c
+I ~/c/\/~ ⇐ .git/info/exclude:2:c
+### icase-293
+config ignorecase
+--- .gitignore
+[*]/**
+*A*
+k.O/[[:lower:]]
+/#a/[[:alpha:]]/
+---  a/.gitignore
+c/-/***/
+\[/ a
+--- .C/ab/.gitignore
+![]a]/**
+~/[--a]
+--- .C/ab/~/.gitignore
+#![[:punct:]]
+!*A*/~/⟨20⟩⟨20⟩
+--- AB/AB/.gitignore
+!AB
+/\*
+--- AB/AB/*/.gitignore
+[[:PUNCT:]]
+--- tree
+ a/^
+-/X.C/k.O
+.C/ab/~/.c
+AB/AB/*/~
+X.c
+a⟨20⟩
+x.C
+--- expect
+I  a/ ⇐ .gitignore:2:*A*
+I  a/.gitignore ⇐ .gitignore:2:*A*
+I  a/^ ⇐ .gitignore:2:*A*
+I .C/ab/ ⇐ .gitignore:2:*A*
+I .C/ab/.gitignore ⇐ .gitignore:2:*A*
+I .C/ab/~/ ⇐ .gitignore:2:*A*
+I .C/ab/~/.c ⇐ .gitignore:2:*A*
+I .C/ab/~/.gitignore ⇐ .gitignore:2:*A*
+I AB/ ⇐ .gitignore:2:*A*
+I AB/AB/ ⇐ .gitignore:2:*A*
+I AB/AB/*/ ⇐ .gitignore:2:*A*
+I AB/AB/*/.gitignore ⇐ .gitignore:2:*A*
+I AB/AB/*/~ ⇐ .gitignore:2:*A*
+I AB/AB/.gitignore ⇐ .gitignore:2:*A*
+I a⟨20⟩ ⇐ .gitignore:2:*A*
+### icase-294
+config ignorecase
+--- .gitignore
+!/*b/a /
+**/a**/?*
+/a/[a-c]
+--- B/.gitignore
+!/
+x.c/**
+/[]a]/[--a]
+--- K.o/.gitignore
+ba/
+--- \/.gitignore
+***/[[:alpha:]]/
+--- tree
+-/A.o/-/ab
+B/*/[aB]/ab
+K.o/#
+\/[ab]
+a /~/!
+ab
+ba
+x.C/x.c/!a
+--- expect
+I -/A.o/-/ ⇐ .gitignore:2:**/a**/?*
+I -/A.o/-/ab ⇐ .gitignore:2:**/a**/?*
+I a /~/ ⇐ .gitignore:2:**/a**/?*
+I a /~/! ⇐ .gitignore:2:**/a**/?*
+### icase-295
+config ignorecase
+--- .gitignore
+K.O
+K.O
+B/*.C/\[
+B/
+/[A-Z]/ab
+---  A/.gitignore
+*.O/
+*/B
+--- tree
+ A/C
+-/aB
+B/K.O
+--- expect
+I B/ ⇐ .gitignore:4:B/
+I B/K.O ⇐ .gitignore:4:B/
+### icase-296
+config ignorecase
+--- .gitignore
+!c
+--- #a/.gitignore
+![[:ALPHA:]/
+***/[ab]/]
+--- A/.gitignore
+!/\\
+--- A-B/x.c/!/.gitignore
+*
+--- [ab]/.gitignore
+[[:upper:]]/\\
+#a
+--- core.excludesFile
+!x.c/[!]]/*.o
+/.c
+!/[]a]/#A
+--- tree
+#a/B/a /[ab]
+A-B/x.c/!/c
+A/a\b
+[ab]/AB
+]
+^/a\B
+ba/x?
+--- expect
+I A-B/x.c/!/.gitignore ⇐ A-B/x.c/!/.gitignore:1:*
+I A-B/x.c/!/c ⇐ A-B/x.c/!/.gitignore:1:*
+### icase-297
+config ignorecase
+--- .gitignore
+-
+# c
+*.c/A-b
+[[:space:]]/x.?
+[AB]/
+*A*/a\⟨20⟩
+--- [AB]/.gitignore
+![AB]/**
+!aB/.c/*A*
+--- tree
+-/c
+A/A-b
+[AB]/aB/!A
+aB
+x.c
+~
+--- expect
+I -/ ⇐ .gitignore:1:-
+I -/c ⇐ .gitignore:1:-
+### icase-298
+config ignorecase
+--- .gitignore
+![A\-C]/x?
+!\
+!*?
+!^
+ba/**
+--- !A/.gitignore
+\!/a-b/ba/^
+!K.O/\
+!*.C
+--- ~/.gitignore
+!\?/!A
+ab
+--- ~/!/.gitignore
+ !ba
+k.o
+/
+--- .git/info/exclude
+#/x?\
+[[:bogus:]]/
+--- core.excludesFile
+\[/*b/
+--- tree
+!
+!A/*
+!A/a-b
+.C/X?/]/!
+A /~/~
+AB/x?
+A\B/ba
+\
+build/aB/~/^
+x?
+~/!/~
+--- expect
+! ! ⇐ .gitignore:3:!*?
+! !A/ ⇐ .gitignore:3:!*?
+! !A/* ⇐ .gitignore:3:!*?
+! !A/.gitignore ⇐ .gitignore:3:!*?
+! !A/a-b ⇐ .gitignore:3:!*?
+! .C/ ⇐ .gitignore:3:!*?
+! .C/X?/ ⇐ .gitignore:3:!*?
+! .C/X?/]/ ⇐ .gitignore:3:!*?
+! .C/X?/]/! ⇐ .gitignore:3:!*?
+! .gitignore ⇐ .gitignore:3:!*?
+! A / ⇐ .gitignore:3:!*?
+! A /~/ ⇐ .gitignore:3:!*?
+! A /~/~ ⇐ .gitignore:3:!*?
+! AB/ ⇐ .gitignore:3:!*?
+! AB/x? ⇐ .gitignore:3:!*?
+! A\B/ ⇐ .gitignore:3:!*?
+! A\B/ba ⇐ .gitignore:3:!*?
+! \ ⇐ .gitignore:3:!*?
+! build/ ⇐ .gitignore:3:!*?
+! build/aB/ ⇐ .gitignore:3:!*?
+! build/aB/~/ ⇐ .gitignore:3:!*?
+! build/aB/~/^ ⇐ .gitignore:4:!^
+! x? ⇐ .gitignore:3:!*?
+! ~/ ⇐ .gitignore:3:!*?
+! ~/!/ ⇐ .gitignore:3:!*?
+! ~/!/.gitignore ⇐ .gitignore:3:!*?
+! ~/!/~ ⇐ .gitignore:3:!*?
+! ~/.gitignore ⇐ .gitignore:3:!*?
+### icase-299
+config ignorecase
+--- A/.gitignore
+**/**
+--- A/*/.gitignore
+A*
+[\]]/!a/a**/
+\/X?/**/[a\-c]/
+--- A/*/x.C/.gitignore
+-
+c/[a-c]/\/
+X.C/?
+--- a /.gitignore
+!a\⟨20⟩
+**/A
+--- .git/info/exclude
+a.o
+--- tree
+#
+-/^
+.X/AB/A
+A/*/x.C/~
+A/a.o/x.C
+Src/\/C
+X.C
+a /.x/B/X?
+a.o/!a
+aB
+ab
+b/^
+--- expect
+I A/*/ ⇐ A/.gitignore:1:**/**
+I A/*/.gitignore ⇐ A/.gitignore:1:**/**
+I A/*/x.C/ ⇐ A/.gitignore:1:**/**
+I A/*/x.C/.gitignore ⇐ A/.gitignore:1:**/**
+I A/*/x.C/~ ⇐ A/.gitignore:1:**/**
+I A/.gitignore ⇐ A/.gitignore:1:**/**
+I A/a.o/ ⇐ A/.gitignore:1:**/**
+I A/a.o/x.C ⇐ A/.gitignore:1:**/**
+I a.o/ ⇐ .git/info/exclude:1:a.o
+I a.o/!a ⇐ .git/info/exclude:1:a.o
