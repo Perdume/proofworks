@@ -1,0 +1,6 @@
+HTTP/2 200
+server: nginx
+date: Wed, 09 Dec 2026 10:00:00 GMT
+content-type: text/html; charset=utf-8
+cache-control: public, max-age=300
+set-cookie: sid=0b85c2e6aa19; Path=/; HttpOnly; Secure; SameSite=Lax

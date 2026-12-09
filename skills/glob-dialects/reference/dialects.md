@@ -28,8 +28,9 @@ server (GitHub), the vendor's documentation is linked instead.
 ## `.dockerignore`
 
 - **Reader**: the `docker build` client and BuildKit: moby/patternmatcher's `ignorefile`
-  cleans each line, then fsutil walks the context with Go's `filepath.Match` plus `**`.
-  globdiff does not model it yet.
+  cleans each line, `patternmatcher` turns it into a Go regular expression (`*`, `?`, `**`,
+  bracket expressions passed to Go's regexp), then fsutil walks the context.
+  globdiff models it: `globdiff list -d dockerignore -f .dockerignore PATH...`.
 - **Base**: the root of the build context, for every pattern. Leading and trailing `/` are
   dropped. A pattern without `/` therefore matches **at the root only**: `*.log` excludes
   `a.log` and sends `sub/a.log`; `**/*.log` reaches every level (recorded:
