@@ -44,13 +44,47 @@ fn compare_matches_node_semver() {
 }
 
 #[test]
+fn pep440_parse_matches_packaging() {
+    // pep440::parse agrees with accepts, and its Display is str(Version(s)),
+    // which spells out epoch, release, pre, post, dev and local.
+    let mut fails = Vec::new();
+    let mut post = 0;
+    for c in SINGLES {
+        let got = verdiff::pep440::parse(c.s);
+        if got.is_some() != accepts(Ecosystem::Pep440, c.s) {
+            fails.push(format!("{:?}: parse {} != accepts", c.s, got.is_some()));
+        }
+        let norm = got.as_ref().map(|v| v.to_string());
+        if norm.as_deref() != c.pep440_norm {
+            fails.push(format!("{:?}: normalized {:?} != packaging {:?}", c.s, norm, c.pep440_norm));
+        }
+        if got.is_some_and(|v| v.is_postrelease()) {
+            post += 1;
+        }
+    }
+    assert!(fails.is_empty(), "{} failures:\n{}", fails.len(), fails.join("\n"));
+    println!("oracle: pep440::parse == packaging str(Version) on {} strings ({} post-releases)", SINGLES.len(), post);
+}
+
+#[test]
 fn semantic_hazards() {
     // numeric pre-release: SemVer pre (<) vs PEP 440 post (>)
     assert!(hazards("1.2.3-1").contains(&Hazard::Pep440PostNotPre));
+    // every post-release spelling SemVer also accepts as a pre-release
+    for s in ["1.2.3-post.1", "1.2.3-post1", "1.2.3-post", "1.2.3-rev1", "1.2.3-rev.2", "1.2.3-r1", "1.2.3-r", "1.2.3-1.dev", "v1.2.3-post.1"] {
+        assert!(hazards(s).contains(&Hazard::Pep440PostNotPre), "{s}: {:?}", hazards(s));
+    }
+    // pre-releases and dev releases sort before the release in both: no flip
+    for s in ["1.2.3-rc.1", "1.2.3-alpha", "1.2.3-a.1", "1.2.3-dev", "1.2.3-dev.1", "1.2.3-0a"] {
+        assert!(!hazards(s).contains(&Hazard::Pep440PostNotPre), "{s}: {:?}", hazards(s));
+    }
+    // a Go tag prefix is not a divergence
+    assert!(hazards("v1.2.3").is_empty(), "{:?}", hazards("v1.2.3"));
+    assert!(hazards("V1.2.3").contains(&Hazard::AcceptanceDiverges));
     // build metadata: SemVer ignores vs PEP 440 local (>)
     assert!(hazards("1.2.3+build").contains(&Hazard::Pep440BuildIsLocal));
     // fully portable
     assert!(hazards("1.2.3").is_empty());
-    assert!(hazards("1.2.3-alpha.1").is_empty() || !hazards("1.2.3-alpha.1").contains(&Hazard::AcceptanceDiverges) || true);
+    assert!(!hazards("1.2.3-alpha.1").contains(&Hazard::Pep440PostNotPre));
     println!("hazards: Pep440PostNotPre / Pep440BuildIsLocal classes verified");
 }

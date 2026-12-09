@@ -35,6 +35,10 @@
 | 13 | G13 | PROGRESS.md 상태가 낡음(idnaguard·b64strict가 미구현으로 표기) | 문서 정확성 | 수정됨 |
 | 14 | G14 | wasm32 타깃이 없으면 54개 게이트가 `can't find crate for core`로 불친절하게 실패 | 재현성 | 수정됨 (`make toolchain` 선행 검사) |
 | 15 | G15 | 루트에 CANDIDATES 보고서 50개가 흩어져 있다 | 저장소 탐색성 | 보류 (다른 스레드가 쓰는 중이라 이동 시 충돌) |
+| 16 | G16 | verdiff: `1.2.3-post.1`, `-rev1`, `-r1`을 SemVer는 프리릴리스(<), PEP 440은 post(>)로 읽는데 `Pep440PostNotPre`가 `-숫자`만 잡았다 | 순서가 뒤집히는 버전을 놓침 | 수정됨 |
+| 17 | G17 | verdiff: Go 판정이 `v`를 뗀 문자열을 전제해 `v1.2.3`이 `AcceptanceDiverges` 오탐 | 가장 흔한 Go 태그 형식에서 오탐 | 수정됨 |
+| 18 | G18 | spdx: `canonical()`이 S-식만 내고, 사람이 쓰는 중위 표기 정규형이 없다 | proofkit `canon` 출력 | 수정됨 |
+| 19 | G19 | fastdate 성능 게이트가 절대 시간(파싱 14ns)이라 GitHub 러너에서 실패(main CI 2회) | CI가 기능과 무관하게 빨개짐 | 수정됨 (같은 실행의 기준 알고리즘 대비 비율) |
 
 ## 항목 상세
 
@@ -151,6 +155,29 @@ README마다 비교 절을 추가하거나, 하나의 `codecs` 크레이트로 �
 README 54행: "This is a tested claim, not a proof." 정규 해석 술어를 순수 함수로 분리하고, 헤더 체인
 길이·필드 값이 유계인 공간에서 술어 통과 입력이 6개 리더 모델과 같은 멤버 목록을 낸다는 것을
 전수 또는 SAT로 확인하는 검증기를 추가한다.
+
+### G19. 성능 게이트의 기계 의존성 (수정됨)
+
+CI를 켠 뒤 main 실행 두 번에서 fastdate만 실패했다. `RFC 3339 parse <= 14 ns`가 개발 컨테이너(Xeon 2.3 GHz)
+기준 절대값이었고, GitHub 러너는 기준 알고리즘(Hinnant `civil_from_days`)까지 포함해 전부 약 1.45배 느려
+14.4~15.8 ns가 나왔다. 게이트를 같은 실행에서 잰 Hinnant 시간 대비 비율(포맷 1.35배, 파싱 2.4배 이하)로
+바꿔 예전과 같은 여유를 유지했다(개발 컨테이너 0.61배/1.72배, 러너 0.62배/1.70~1.76배). sortnet(5배),
+idnaguard·medianet 성능 게이트는 이미 비율이거나 러너에서 통과했다.
+
+### G16~G18. proofkit 통합 중 발견한 엔진 빈틈 (수정됨)
+
+proofkit(통합 CLI·MCP)이 엔진을 묶다가 찾았다.
+
+- **G16 verdiff post 표기**: `verdiff::pep440::parse`를 새로 넣었다. packaging의 정규식 캡처(epoch, release,
+  pre, post, dev, local)를 같은 순서로 재현하고 정규형(`str(Version)`)을 출력한다. `hazards`는 이제 "SemVer는
+  프리릴리스, PEP 440은 자기 릴리스보다 뒤(post)"인 모든 표기를 잡는다(`-post.1`, `-post1`, `-post`,
+  `-rev1`, `-r1`, `-1.dev`). 코퍼스 1,176건의 정규형과 무작위 40만 건을 packaging 26.3과 대조해 0 불일치.
+- **G17 Go `v` 접두사**: `accepts(Go, s)`는 `s`가 `v`로 시작하면 그대로, 아니면 `v`를 붙여 판정한다. 오라클
+  (`govalid.go`)도 같은 규칙으로 바꿔 코퍼스를 다시 만들었고, 바뀐 행은 `v`로 시작하는 19행뿐이다. 새 행을
+  추가하다 node-semver 7.8.6이 대문자 `V` 접두사를 거부하는데 verdiff는 받아들이던 버그도 찾아 고쳤다.
+- **G18 spdx 중위 정규형**: `Expr::infix()` / `spdx::infix()`와 CLI `--infix`. 연산자 대문자, 공백 하나, 트리에
+  필요한 괄호만 쓴다. 코퍼스의 유효 식 3,785개와 무작위 트리 20만 개가 같은 트리로 되돌아오고, 괄호를 하나라도
+  빼면 트리가 바뀐다. npm spdx-expression-parse 5.0.0에 3만 3,785개를 넣어 같은 AST를 확인했다.
 
 ## 게이트 실측
 
