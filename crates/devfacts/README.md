@@ -1,6 +1,6 @@
 # devfacts
 
-**An MCP server that tells an AI agent what git, GitHub, EditorConfig, robots.txt readers, cron, npm and Kubernetes actually do**, instead of letting it guess. One binary, no third-party code.
+**An MCP server that tells an AI agent what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes, Chrome's CORS checks and date libraries actually do**, instead of letting it guess. One binary, no third-party code.
 
 Ask a model whether a file is ignored, who has to review a path, or what indentation a file uses, and it answers from a mental model of the tool. The model is wrong in exactly the cases that matter:
 
@@ -12,11 +12,14 @@ Ask a model whether a file is ignored, who has to review a path, or what indenta
 - the cron line `0 0 1 * MON` runs on the 1st **and** on every Monday, and a 02:30 job on a DST night runs at 03:00 under cronie but not at all in a Kubernetes CronJob;
 - npm's `^0.2.3` stops before 0.3.0 and never picks `0.2.4-beta.1`; `Apache 2.0` and `mit` are not SPDX ids; Kubernetes stores `0.5` as `500m`, and `1G` is less than `1Gi`;
 - a hand-made pairwise table that puts every browser on two systems still misses pairs, a Safari-on-Linux row tests nothing when Safari runs only on macOS, and a constraint naming `"Mac OS"` instead of `"macOS"` silently does nothing;
-- a pull request titled "Bump dotenv from 16.4.7 to 16.6.1" can also give `ms@2.1.3` a new integrity hash, and `https://registry.npmjs.org@evil.example/debug/-/debug-4.4.3.tgz` downloads from `evil.example`; nobody sees that in a 500-line `package-lock.json` diff, nor a `Cargo.lock` checksum swapped for the same version, nor an extra index a `requirements.txt` now consults.
+- a pull request titled "Bump dotenv from 16.4.7 to 16.6.1" can also give `ms@2.1.3` a new integrity hash, and `https://registry.npmjs.org@evil.example/debug/-/debug-4.4.3.tgz` downloads from `evil.example`; nobody sees that in a 500-line `package-lock.json` diff, nor a `Cargo.lock` checksum swapped for the same version, nor an extra index a `requirements.txt` now consults;
+- a `fetch()` with `credentials: 'include'` is refused `Access-Control-Allow-Origin: *`, `Content-Type: application/json` sends a preflight first, a preflight answered `401` fails however correct its headers are, and `fetch(url, {method: 'patch'})` goes out lower-case and does not match `Access-Control-Allow-Methods: PATCH`.
+
+The same goes for date format strings: `YYYY-MM-dd` in Java prints **2026**-12-29 on 29 December 2025 (`YYYY` is the week-based year), `SSSSSS` in SimpleDateFormat pads milliseconds instead of printing microseconds, date-fns refuses `YYYY` outright, and `%Y-%m-%d` handed to an LDML library prints `%2026-%5-%29`.
 
 Each devfacts tool answers from an engine of this workspace that is checked against the real program, and names the rule that decided.
 
-> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, robots.txt가 크롤러(Googlebot, GPTBot 등)의 URL 접근을 막는지와 Google·Python 파서가 엇갈리는지, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값, lockfile 변경이 실제로 추가·제거·업그레이드하는 패키지(semver 단계, 직접 의존성 여부)와 diff 화면에 안 보이는 변조 신호(같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트, 중복 JSON 키)를 알려 주고, 조합 테스트(pairwise·t-wise) 표를 만들거나 기존 테스트 표가 빠뜨린 값 조합과 제약을 어긴 행을 찾아 줍니다(돌려주는 표는 매번 전수 재검). 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
+> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·날짜 형식 문자열의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, robots.txt가 크롤러(Googlebot, GPTBot 등)의 URL 접근을 막는지와 Google·Python 파서가 엇갈리는지, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값, lockfile 변경이 실제로 추가·제거·업그레이드하는 패키지(semver 단계, 직접 의존성 여부)와 diff 화면에 안 보이는 변조 신호(같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트, 중복 JSON 키)를 알려 주고, 조합 테스트(pairwise·t-wise) 표를 만들거나 기존 테스트 표가 빠뜨린 값 조합과 제약을 어긴 행을 찾아 줍니다(돌려주는 표는 매번 전수 재검). 브라우저(Chrome)가 교차 출처 `fetch()`를 CORS로 막는지와 막는 단계·콘솔 메시지·고칠 응답 헤더, 날짜 형식 문자열이 각 라이브러리(Java·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP)에서 실제로 찍는 값과 함정(주 기준 연도 `YYYY`, 연중 일 `DD`, 분 `mm`, 다른 계열 문법)·번역도 알려 줍니다. 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
 
 ## Install and register
 
@@ -52,6 +55,8 @@ Paths are relative to the project root: the tool's `root` argument, else `$CLAUD
 | `k8s_quantity` | whether the Kubernetes API server accepts each quantity, what it stores (`String()`), the exact value, `Value()`/`MilliValue()`, and the order of the quantities | `0.5` CPU is kept as written; `1G` equals `1Gi`; `1e3` and `1k` differ |
 | `test_matrix` | `generate`: a small table in which every combination of values of every 2 (or 3, 4) parameters appears, every row satisfies the PICT constraints and given rows are kept; `check`: the combinations an existing table misses, the rows that break a constraint, the fewest rows any complete table needs, constraints that remove a value or do nothing. Every table is recounted before it is returned | "this table covers every pair"; counting a row that cannot run; a misspelled value in a constraint that silently removes or keeps combinations |
 | `lockfile_diff` | what a lockfile change (npm `package-lock.json`, `Cargo.lock`, `uv.lock`, `poetry.lock`, `pdm.lock`, hash-pinned `requirements.txt`, `go.mod`, `go.sum`) adds, removes, upgrades and downgrades as the package manager reads the files (level, outside the old caret range, direct or transitive, duplicates), and the supply-chain signals a line diff hides; the lockfile at a git revision against the working tree or another revision (finds the changed lockfile by itself), or two files, or two texts | judging a Dependabot PR by its title; reading 5,000 lockfile lines and missing the one `integrity` that changed for an unchanged version, or a `resolved` URL whose host is after the `@` |
+| `cors_check` | what Chrome does with a cross-origin `fetch()`, from the request and the response headers (as an object, pairs, or pasted `curl -i`/DevTools text): whether and why it sends a preflight, each CORS step, the failing one with Chromium's exact console message and the headers to change, which response headers JavaScript can read; without responses, what the server must send, with `curl` commands to get the live answers | `*` with credentials; "`Allow-Headers: *` covers everything" (not with credentials, and not `Authorization` in Firefox); OPTIONS behind an auth check; `https://app.example/` with a trailing slash; the `null` origin after a cross-origin redirect |
+| `date_format` | what a date pattern prints in a given library at trap instants (or yours, in any zone), each token's meaning, the traps, what the other libraries of the family print for the same pattern, and translations checked at 110 instants | `YYYY` for the year, `DD` for the day, `mm` for the month, SimpleDateFormat `SSSSSS`, a strftime pattern given to Java (or the reverse), Python's `%s` |
 
 Every result carries a one-sentence `summary` and a structured result that matches the tool's `outputSchema`; clients that do not read structured content get the same JSON as a second text block.
 
@@ -218,6 +223,112 @@ $ devfacts call test_matrix '{"mode":"generate","parameters":{"OS":["Linux","mac
 constraints[1]: IF [OS] = "Mac OS" THEN [Browser] <> "Edge" excludes no row: it holds for every combination (is a value or parameter in its condition misspelled?)
 ```
 
+CORS: what Chrome does with a cross-origin `fetch()`, from the headers alone. With `credentials: 'include'` the preflight's `Access-Control-Allow-Origin: *` is refused; the tool names the step, prints the console message Chromium shows and the headers to send instead (here pasted as `curl -i` text):
+
+```console
+$ devfacts call --summary cors_check '{"origin":"https://app.example","url":"https://api.example/v1/cart","method":"PUT","request_headers":{"Content-Type":"application/json"},"credentials":"include","preflight_response_headers":"HTTP/1.1 204 No Content\nAccess-Control-Allow-Origin: *\nAccess-Control-Allow-Methods: PUT, POST"}'
+Blocked at the preflight (OPTIONS https://api.example/v1/cart): Access-Control-Allow-Origin is `*`, which is refused when the request includes credentials (credentials: 'include'). (The preflight is sent because the method PUT is not GET, HEAD or POST; Content-Type `application/json` is not application/x-www-form-urlencoded, multipart/form-data or text/plain.) Fix the preflight response: `Access-Control-Allow-Origin: https://app.example`, `Access-Control-Allow-Credentials: true`, `Vary: Origin`, `Access-Control-Allow-Headers: content-type`. Note: credentials 'include': cookies are sent only if the cookie's SameSite and third-party cookie rules allow it.
+$ devfacts call cors_check '{"origin":"https://app.example","url":"https://api.example/v1/cart","method":"PUT","request_headers":{"Content-Type":"application/json"},"credentials":"include","preflight_response_headers":"HTTP/1.1 204 No Content\nAccess-Control-Allow-Origin: *\nAccess-Control-Allow-Methods: PUT, POST"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["console"])'
+Access to fetch at 'https://api.example/v1/cart' from origin 'https://app.example' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: The value of the 'Access-Control-Allow-Origin' header in the response must not be the wildcard '*' when the request's credentials mode is 'include'.
+```
+
+Without any response the tool says what the browser will send and what the server must answer, with `curl` commands that send the same requests, so the live server's headers can be checked next:
+
+```console
+$ devfacts call --summary cors_check '{"origin":"http://localhost:5173","url":"https://api.example/v1/orders","method":"POST","request_headers":{"Content-Type":"application/json","Authorization":"Bearer t"}}'
+Chromium sends a preflight first (Content-Type `application/json` is not application/x-www-form-urlencoded, multipart/form-data or text/plain; authorization is not a CORS-safelisted header): OPTIONS https://api.example/v1/orders with Origin: http://localhost:5173, Access-Control-Request-Method: POST, Access-Control-Request-Headers: authorization,content-type. For JavaScript to read the response, the server must answer the preflight with a 2xx status such as 204 (no redirect), `Access-Control-Allow-Origin: http://localhost:5173`, `Access-Control-Allow-Headers: authorization, content-type`; and the response with `Access-Control-Allow-Origin: http://localhost:5173`.
+$ devfacts call cors_check '{"origin":"http://localhost:5173","url":"https://api.example/v1/orders","method":"POST","request_headers":{"Content-Type":"application/json","Authorization":"Bearer t"}}' | python3 -c 'import json,sys; [print(r["curl"]) for r in json.load(sys.stdin)["network"]]'
+curl -sS -o /dev/null -D - -X OPTIONS https://api.example/v1/orders -H 'Origin: http://localhost:5173' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,content-type'
+curl -sS -o /dev/null -D - -X POST https://api.example/v1/orders -H 'Origin: http://localhost:5173' -H 'Content-Type: application/json' -H 'Authorization: Bearer t'
+```
+
+A response header that JavaScript reads must be listed in `Access-Control-Expose-Headers`:
+
+```console
+$ devfacts call --summary cors_check '{"origin":"https://app.example","url":"https://api.example/v1/items","read":["X-Total-Count"],"response_headers":"HTTP/2 200\naccess-control-allow-origin: *\ncontent-type: application/json\nx-total-count: 42"}'
+Readable, but x-total-count is hidden: Chromium sends it without a preflight, and JavaScript gets the 200 response; response.headers shows content-type and hides access-control-allow-origin, x-total-count. JavaScript cannot read x-total-count (headers.get() returns null); fix the response: `Access-Control-Expose-Headers: x-total-count`.
+```
+
+Date format strings: without `instants`, `date_format` renders four trap instants as wall-clock times in `timezone` (default UTC): the last Monday of 2025 (already in week 1 of 2026), New Year 2027 at midnight (ISO week 53 of 2026), a leap day at noon, and single-digit fields with half a second.
+
+```console
+$ devfacts call --summary date_format '{"pattern":"YYYY-MM-dd","dialect":"java"}'
+java prints "YYYY-MM-dd" as "2026-12-29" at 2025-12-29T13:05:09.123456789Z, "2027-01-01" at 2027-01-01T00:00:00Z, "2024-02-29" at 2024-02-29T12:00:00Z and "2025-07-04" at 2025-07-04T09:08:07.5Z. High: YYYY is the week-based year, not the calendar year: it prints 2026 on 2025-12-29 (en); use yyyy. 1 low-severity note in findings. Other LDML libraries: date-fns rejects it (use `yyyy` instead of `YYYY` (week-numbering year); date-fns throws unless useAdditionalWeekYearTokens is set); java-sdf and icu print the same.
+$ devfacts call --summary date_format '{"pattern":"yyyy-MM-dd HH:mm:ss.SSSSSS","dialect":"sdf","instants":["2025-12-29T13:05:09.123456Z"]}'
+java-sdf prints "yyyy-MM-dd HH:mm:ss.SSSSSS" as "2025-12-29 13:05:09.000123" at 2025-12-29T13:05:09.123456Z. High: SimpleDateFormat SSSSSS is the millisecond count zero-padded to 6 digits, not a fraction: .123 prints 000123 (java.time prints 123456). Other LDML libraries: java prints "2025-12-29 13:05:09.123456" at 2025-12-29T13:05:09.123456Z (not "2025-12-29 13:05:09.000123"); icu and date-fns print "2025-12-29 13:05:09.123000" at 2025-12-29T13:05:09.123456Z (not "2025-12-29 13:05:09.000123").
+```
+
+A pattern written for the other family is caught, with the pattern to write instead, and `translate_to` rewrites a pattern for other libraries; a translation is `verified` only when both libraries print the same text at 110 sample instants:
+
+```console
+$ devfacts call --summary date_format '{"pattern":"%Y-%m-%d %H:%M","dialect":"kotlin","instants":["2025-07-04T09:08:07Z"],"compare":false}'
+java prints "%Y-%m-%d %H:%M" as "%2025-%8-%4 %9:%7" at 2025-07-04T09:08:07Z. High: % is literal text in java, not a conversion: %Y reads as '%' then the field Y, so the pattern prints "%2026-%5-%29 %13:%12" on 2025-12-29; it is a strftime pattern: in java write yyyy-MM-dd HH:mm. High: Y is the week-based year, not the calendar year: it prints 2026 on 2025-12-29 (en); use y. 1 low-severity note in findings.
+$ devfacts call --summary date_format '{"pattern":"%Y-%m-%dT%H:%M:%S.%f%z","dialect":"python","instants":["2025-12-29T13:05:09.123456Z"],"translate_to":["java","ruby","date-fns"],"compare":false}'
+python prints "%Y-%m-%dT%H:%M:%S.%f%z" as "2025-12-29T13:05:09.123456+0000" at 2025-12-29T13:05:09.123456Z. No traps found. Translation: for java write yyyy-MM-dd'T'HH:mm:ss.SSSSSSxxxx (verified at 110 sample instants). Translation: for ruby write %Y-%m-%dT%H:%M:%S.%6N%z (verified at 110 sample instants). Translation: date-fns has no exact translation: no date-fns token prints the fraction of second, 6 digits.
+```
+
+Instants without an offset are wall-clock times in `timezone`; one in a daylight-saving gap is moved later by the gap, as java.time and Python do, and the note says so. The structured result carries each token's meaning, each render with its local time and calendar facts, and the findings:
+
+```console
+$ devfacts call date_format '{"pattern":"hh:mm","dialect":"java","instants":["2025-03-09T02:30:00"],"timezone":"America/New_York","compare":false}' | python3 -m json.tool
+{
+    "dialect": "java",
+    "library": "java.time.format.DateTimeFormatter (Java 21)",
+    "family": "ldml",
+    "pattern": "hh:mm",
+    "timezone": "America/New_York",
+    "locale": "en",
+    "accepted": true,
+    "error": null,
+    "tokens": [
+        {
+            "start": 0,
+            "end": 2,
+            "text": "hh",
+            "kind": "field",
+            "meaning": "hour 1-12, at least 2 digits"
+        },
+        {
+            "start": 2,
+            "end": 3,
+            "text": ":",
+            "kind": "literal",
+            "meaning": "literal \":\""
+        },
+        {
+            "start": 3,
+            "end": 5,
+            "text": "mm",
+            "kind": "field",
+            "meaning": "minute, at least 2 digits"
+        }
+    ],
+    "renders": [
+        {
+            "at": "2025-03-09T07:30:00Z",
+            "local": "2025-03-09T03:30:00-04:00",
+            "note": "2025-03-09T02:30:00 does not exist in America/New_York (a DST gap); java.time and Python move it later by the gap, to 2025-03-09T03:30:00-04:00; Sunday, day 68 of 2025, ISO week 2025-W10, en week 11 of 2025 (weeks start on Sunday), EDT -04:00",
+            "output": "03:30",
+            "error": null
+        }
+    ],
+    "findings": [
+        {
+            "rule": "hour12-without-marker",
+            "severity": "medium",
+            "message": "hh is a 12-hour clock and the pattern has no AM/PM marker (a): 01:00 and 13:00 print the same",
+            "start": 0,
+            "end": 2,
+            "text": "hh"
+        }
+    ],
+    "other_dialects": [],
+    "translations": []
+}
+```
+
+Dialects: `java` (java.time `DateTimeFormatter`, also Kotlin), `java-sdf` (`SimpleDateFormat`), `icu` (ICU4C/ICU4J, Swift and Objective-C `DateFormatter`, Android), `date-fns`, `c` (glibc `strftime`), `python`, `ruby`, `php` (`strftime`); locales `en`, `en-US`, `en-GB`. moment, Day.js, Luxon, Go layouts, PHP `date()`, .NET and SQL templates are not covered yet: the tool refuses them and says how they differ instead of letting a model pass `date-fns` or `java` for them.
+
 ## Command line
 
 ```console
@@ -233,6 +344,8 @@ license_check         Is this license expression valid and approved
 k8s_quantity          What Kubernetes stores for a quantity
 test_matrix           Pairwise / t-wise test table (generate or check)
 lockfile_diff         What a lockfile change adds, upgrades and hides
+cors_check            Why a cross-origin fetch() is blocked by CORS, and the fix
+date_format           What a date format pattern prints, and its traps
 ```
 
 - `devfacts mcp`: serve MCP over stdin/stdout, one JSON-RPC message per line (protocol layer: [mcpserve](../mcpserve), the 2026-07-28 stateless protocol and the `initialize` handshake of 2024-11-05 to 2025-11-25).
@@ -253,10 +366,13 @@ lockfile_diff         What a lockfile change adds, upgrades and hides
 - **k8s_quantity against apimachinery v0.37.3**: 40,713 strings (accepted or not, `String()`, `Value()`, `MilliValue()`, exact value) and 7,183 `Cmp` pairs recorded from `k8s.io/apimachinery/pkg/api/resource`.
 - **test_matrix against brute force and covarr**: on 147 random constrained models with random tables (some rows partial, some breaking a constraint), `check` equals a brute-force count that enumerates every valid row: required and missing combinations (the full list), excluded combinations, invalid and incomplete rows, the lower bound; `generate` with those rows keeps them and covers everything, or names the first row no valid row extends. Every generated table in the tests is recounted with covarr's `verify_space` outside the tool. `generate` equals `covarr gen` byte for byte on 10 models (the PICT user guide's disk model, covarr's documented model with aliases, a negative value, a sub-model and `LIKE`, uniform models, covarr's constrained benchmark models) and with seed rows; `check` equals `covarr check` on 17 tables; uniform tables for t = 2 to 4 pass `covarr verify` and covarr's independent Python `verify_ca.py` as certificates.
 - **lockfile_diff against node-semver, npm, cargo, uv, Poetry, PDM, pip and go**: the 18 npm lockfile pairs of lockdiff's oracle (lockfiles written by npm 6, 8 and 12; 172 changes whose levels were computed with npm's own node-semver) go through the tool three ways, as two texts, as a commit against the working tree and as two commits, and give the same change lists; each of lockdiff's 12 tampered npm lockfiles and 21 tampered Cargo, uv, Poetry, PDM, requirements, go.mod and go.sum files, committed as a pull request on top of its base under its real file name, raises exactly its signals (all 11 kinds); the 7 honest Cargo, Python and Go upgrades are found by name and read the same through git and as texts; every report equals the engine's, counts, order and signals. The engine itself reads each format as its package manager does ([lockdiff](../lockdiff): 262 real npm lockfiles against `npm ls`, the other formats against `cargo metadata`, `uv export`, Poetry's `Locker`, PDM, pip's `parse_requirements` and `go mod edit -json` / `readGoSum`).
+- **cors_check against Chromium**: corsguard's oracle corpus (3,441 `fetch()` calls with the servers' answers: request headers and bodies, preflight answers, final responses, redirect chains, the opaque `null` origin, Local Network Access, the preflight cache) was run through Chromium 158 by Playwright, recording every request the servers saw, the header values they received, the `fetch()` result with the header names JavaScript could read, and the console message. Every case goes through the tool as JSON arguments and must give the same requests (preflight or not, method, `Origin`, `Access-Control-Request-*`), the same sent header values, the same outcome and readable header names, and the console message byte for byte (1,283 readable, 2,136 blocked, 20 TypeError, 2 network errors). The tool's own advice is checked too: a server that sends exactly the headers it lists without responses makes all 3,062 valid cross-origin requests readable, and writing its `fixes` into the failing response, round after round, makes 2,098 of the 2,136 blocked cases readable (the other 38 are a plain-http public page reaching a private address, which no header fixes). corsguard's own gate re-runs the corpus and 20,000 fresh random cases in Chromium.
+- **date_format against the libraries**: datefmt's recorded runs of java.time (Java 21), SimpleDateFormat, ICU4J 78.3, date-fns 4.4.0, glibc 2.39, CPython 3.13, Ruby 3.3 and PHP 8.3 (1,186 patterns at 28 trap instants, 32 everyday patterns at 1,552 instants in 52 zones) replayed through the tool as a client calls it, the instants as RFC 3339 text and the zones loaded by name: all 267,932 outputs equal the libraries, 66,943 as the library asked for and 200,989 as `other_dialects` of the same call, and every rejection agrees. `make verify-full` records the eight libraries again on 500 fresh patterns (corpus patterns joined two or three at a time) at 60 fresh instants (New Year weeks from 1584 to 9998, DST transitions, random times, random zones and locales) plus the everyday patterns at 150 fresh instants, and replays that too: on 23 seeds (about 92,000 outputs each), every output equals the library except zone names that the tool flags itself (`zone-history`, `zone-name-fold`, see Limits).
 - **Live, beyond the recordings** (`make verify-full`, needs node, npm and Go): random ranges, versions, SPDX expressions and policies sent to `devfacts mcp` over stdio and compared with the real semver 7.8.6, spdx-expression-parse 5.0.0 and spdx-satisfies 6.0.1 (13,000 ranges and 13,000 expressions with policies over six seeds while building this, all equal), and fresh quantities and pairs labelled by the pinned apimachinery oracle (60,000 strings and 8,467 `Cmp` pairs over three seeds, all equal).
 - **Contract**: every structured result in every test matches the tool's `outputSchema`; every schema stays inside the subset `mcpserve::schema::validate` checks; arguments outside the schema are tool errors; `..`, outside absolute paths and escaping symbolic links are refused by every tool; `gitignore_whatif` writes nothing; `lockfile_diff` leaves every file of the work tree and `.git` as it was (git runs with `GIT_OPTIONAL_LOCKS=0` and no fsmonitor hook) and refuses revisions that start with `-`; the binary answers `initialize`, `tools/list` and `tools/call` over stdio; every console example in this README reproduces.
 
 ## Limits
+
 
 - `gitignore_whatif` stops after 200,000 directory entries (`complete: false`); directories excluded before and after the edit are not entered, since nothing inside them can change.
 - At most 1,000 paths per call; files over 4 MiB are not read (CODEOWNERS: 3 MB, GitHub's own limit).
@@ -270,3 +386,5 @@ lockfile_diff         What a lockfile change adds, upgrades and hides
 - `k8s_quantity` takes at most 100 quantities per call.
 - `test_matrix` takes strengths 2 to 4 (sub-models `{A, B} @ n` for more on some parameters) and models of at most 20,000,000 required combinations. The search stops at its move budget (default 1,000,000, `budget.moves`) or after 10 s (`budget.seconds`, at most 60); a table the clock stopped is still recounted but may differ between runs (`search.deterministic: false`). Tables are small, not proven minimal: `lower_bound` is the proven floor. Parameter and value names from `parameters` may not contain `,`, `|`, `:` (names) or tabs, since PICT models cannot express them.
 - `lockfile_diff` reads the formats its engine reads: npm `package-lock.json` (lockfileVersion 1 to 4), `npm-shrinkwrap.json`, `node_modules/.package-lock.json`, `Cargo.lock`, `uv.lock`, `poetry.lock`, `pdm.lock`, `requirements*.txt` / `constraints*.txt`, `go.mod`, `go.sum` and `go.work.sum` today; formats lockdiff learns later are read with no change here. Another lockfile that changed (`yarn.lock`, `pnpm-lock.yaml`, `Gemfile.lock`, ...) is named in the notes, not read. A Go update changes `go.mod` and `go.sum` together: the tool names both and takes one per call. It reads git's object database and never fetches: fetch the base first. Finding the changed lockfile uses `git diff`, which does not see an untracked new lockfile (give `path`). One lockfile per call, at most 32 MiB; at most 20 signals per kind are listed (the rest are counted).
+- `cors_check` follows Chromium (Chrome, Edge); Firefox and Safari differ in the places its notes name (`Access-Control-Allow-Headers: *` and `Authorization`, client-hint headers, `Max-Age` caps), which it does not model. It covers `fetch()` from a document: not `XMLHttpRequest`, `<img crossorigin>`, service workers or `mode: 'no-cors'`. It says when cookies are sent, not whether a given cookie is (SameSite, third-party cookie settings). It checks one request with an empty preflight cache, and does not fetch anything: the `curl` commands in `network` get the live answers. Header arguments take at most 200 lines (64 KiB as text), redirect chains at most 25 URLs.
+- `date_format`: zone names (`z`, `zzzz`, `v`, `vvvv`, `VVVV`) and Python/PHP `%s` were checked in named zones for 2024 to 2037. Before or after, in a zone whose rules changed (Mexico City kept daylight saving until 2022, Perth tried it in 1991-92 and 2006-09), the real library can print another name (`Central Daylight Time` where the tool says `Central Standard Time`), and the tool adds a low `zone-history` finding. Offsets and every other field are exact in any year from 1583 to 9999. ICU also prints generic names (`v`, `vvvv`) in a partial-location form (`AKT (Anchorage)`) during the first pass of an hour that repeats when the clocks go back; the tool shows the plain name there and adds a low `zone-name-fold` finding. At most 100 instants per call.

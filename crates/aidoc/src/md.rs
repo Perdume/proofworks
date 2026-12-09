@@ -276,6 +276,7 @@ fn table(md: &Document, id: NodeId, aligns: &[mdparse::Align]) -> Table {
         align,
         header,
         rows,
+        ..Table::default()
     }
 }
 
@@ -345,6 +346,7 @@ pub(crate) fn inlines(md: &Document, id: NodeId) -> Vec<Inline> {
             superscript: raw.sup > 0,
             subscript: raw.sub > 0 && raw.sup == 0,
             link,
+            ..Style::default()
         };
         let text = match r.kind {
             RunKind::Text => r.text,
