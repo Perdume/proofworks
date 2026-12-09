@@ -8,7 +8,7 @@ use std::io::{self, IsTerminal, Read, Write};
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-devfacts: what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes, Chrome's CORS checks, date libraries, URL resolvers, pip's dependency specifiers and wheel tags, and text-length limits actually do, as an MCP server
+devfacts: what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes, Chrome's CORS and Content-Security-Policy checks, date libraries, URL resolvers, pip's dependency specifiers and wheel tags, and text-length limits actually do, as an MCP server
 
 Usage:
   devfacts mcp                     serve MCP over stdin/stdout (one JSON-RPC message per line)

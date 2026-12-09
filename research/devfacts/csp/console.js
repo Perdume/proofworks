@@ -25,6 +25,13 @@
 //            rendered; null when not observable
 //   net      as in cspguard's record: the URLs Chromium requested (sorted)
 //
+// devfacts' own cases (crates/devfacts/tests/data/csp_extra.jsonl: fetch()
+// and upgrade-insecure-requests, <object> documents; a load may carry mime,
+// the object's type attribute and the Content-Type it is served with) go the
+// same way:
+//   node console.js ../../../crates/devfacts/tests/data/csp_extra.jsonl \
+//     ../../../crates/devfacts/tests/data/csp_extra_chromium.jsonl
+//
 // The same script checks devfacts' fixes: csp_fixed.jsonl holds the cases
 // with the tool's fixes applied (tests/csp_oracle.rs writes it), and
 //   node console.js ../../../crates/devfacts/tests/data/csp_fixed.jsonl \

@@ -39,6 +39,15 @@ fn own_data(name: &str) -> String {
     format!("{}/tests/data/{name}", env!("CARGO_MANIFEST_DIR"))
 }
 
+/// A record of Chromium's: tests/data, or the directory DEVFACTS_CSP_RECORDS
+/// names (`make csp-live` records into one, from the browser run now).
+fn record(name: &str) -> String {
+    match std::env::var("DEVFACTS_CSP_RECORDS") {
+        Ok(dir) if !dir.is_empty() => format!("{dir}/{name}"),
+        _ => own_data(name),
+    }
+}
+
 fn st<'a>(v: &'a Json, k: &str) -> &'a str {
     get(v, k).and_then(as_str).unwrap_or("")
 }
@@ -51,7 +60,8 @@ fn flag(v: &Json, k: &str) -> bool {
     matches!(get(v, k), Some(Json::Bool(true)))
 }
 
-const REQUESTS: [&str; 11] = ["script", "img", "connect", "frame", "style", "font", "media", "object", "worker", "base", "form"];
+const REQUESTS: [&str; 11] =
+    ["script", "img", "connect", "frame", "style", "font", "media", "object", "worker", "base", "form"];
 
 /// The origin of a page URL (scheme://host[:port]).
 fn origin(url: &str) -> String {
@@ -229,7 +239,7 @@ fn compare(label: &str, cases: &[Json], recs: &[Json]) -> (usize, usize, usize, 
 #[test]
 fn console_messages_and_verdicts() {
     let cases = lines(&cspguard_data("cases.jsonl"));
-    let recs = lines(&own_data("csp_console.jsonl"));
+    let recs = lines(&record("csp_console.jsonl"));
     let (messages, errors, decided, blocked) = compare("console", &cases, &recs);
     println!(
         "oracle: csp_check console messages agree with Chromium on all {} cases ({messages} distinct violation messages, {errors} JavaScript errors); verdicts on the {decided} cases where Chromium shows it ({blocked} blocked)",
@@ -245,7 +255,7 @@ fn console_messages_and_verdicts() {
 #[test]
 fn extra_cases() {
     let cases = lines(&own_data("csp_extra.jsonl"));
-    let recs = lines(&own_data("csp_extra_chromium.jsonl"));
+    let recs = lines(&record("csp_extra_chromium.jsonl"));
     let (messages, errors, decided, blocked) = compare("extra", &cases, &recs);
     println!(
         "oracle: csp_check agrees with Chromium on all {} extra cases ({messages} violation messages, {errors} JavaScript errors; {decided} visible outcomes, {blocked} blocked)",
@@ -259,7 +269,9 @@ fn extra_cases() {
 fn fixed_args(args: &Json, out: &Json, fixes: &[&Json]) -> Json {
     let mut texts: Vec<(String, String, String)> = arr_of(out, "policies")
         .iter()
-        .map(|p| (str_of(p, "disposition").to_string(), str_of(p, "delivery").to_string(), str_of(p, "text").to_string()))
+        .map(|p| {
+            (str_of(p, "disposition").to_string(), str_of(p, "delivery").to_string(), str_of(p, "text").to_string())
+        })
         .collect();
     let mut load = arr_of(args, "loads")[0].clone();
     for f in fixes {
@@ -275,7 +287,8 @@ fn fixed_args(args: &Json, out: &Json, fixes: &[&Json]) -> Json {
             }
         }
     }
-    let pick = |d: &str, del: &str| arr(texts.iter().filter(|t| t.0 == d && t.1 == del).map(|t| s(t.2.clone())).collect());
+    let pick =
+        |d: &str, del: &str| arr(texts.iter().filter(|t| t.0 == d && t.1 == del).map(|t| s(t.2.clone())).collect());
     let mut a = vec![
         ("page_url", get(args, "page_url").unwrap().clone()),
         ("policy", pick("enforce", "header")),
@@ -299,9 +312,13 @@ fn fixed_case(case: &Json, fixed: &Json) -> Option<Json> {
         Some(Json::Object(p)) => p.clone(),
         _ => unreachable!(),
     };
-    for key in ["nonce", "dynamic"] {
+    // The arguments as case_args wrote them (a blob: URL made concrete).
+    let args = case_args(case);
+    let before = &arr_of(&args, "loads")[0];
+    for key in ["nonce", "dynamic", "url"] {
         if let Some(v) = get(load, key) {
-            if get(get(case, "load").unwrap(), key) != Some(v) {
+            let was = if key == "url" { get(before, key) } else { get(get(case, "load").unwrap(), key) };
+            if was != Some(v) {
                 l.retain(|(k, _)| k != key);
                 l.push((key.to_string(), v.clone()));
                 if key == "nonce" {
@@ -356,7 +373,10 @@ fn fixes_allow_it() {
         let new_args = fixed_args(&args, &out, &fixes);
         let again = ok("csp_check", new_args.clone());
         if violations(result_of(&again)) != 0 {
-            bad.add("fixes", format!("#{id}: still {} after {}", str_of(result_of(&again), "verdict"), json::to_string(&new_args)));
+            bad.add(
+                "fixes",
+                format!("#{id}: still {} after {}", str_of(result_of(&again), "verdict"), json::to_string(&new_args)),
+            );
             continue;
         }
         fixed += 1;
@@ -387,7 +407,7 @@ fn fixes_allow_it() {
         "{path} is not what the tool's fixes give now; rewrite it (DEVFACTS_CSP_WRITE_FIXED=1) and run research/devfacts/csp/console.js on it"
     );
     // What Chromium did with the fixed cases.
-    let recs = lines(&own_data("csp_fixed_chromium.jsonl"));
+    let recs = lines(&record("csp_fixed_chromium.jsonl"));
     assert_eq!(recs.len(), for_chromium.len(), "csp_fixed_chromium.jsonl does not cover csp_fixed.jsonl");
     let mut bad = Mismatches(BTreeMap::new());
     let mut ran = 0usize;

@@ -22,6 +22,12 @@
 #               console message) through cors_check as JSON arguments; its
 #               requirements and fixes, written back into the responses, make
 #               the requests readable
+#             - oracle (CSP): cspguard's 6,270 cases and 30 of devfacts' own,
+#               recorded from Chromium 158 (console messages, JavaScript
+#               errors, what ran or was requested), through csp_check as JSON
+#               arguments; its fixes, written back into the arguments, leave
+#               no violation, and the 4,239 fixed pages recorded from Chromium
+#               log none
 #             - oracle: cron_schedule on cronspec's recorded cronie, robfig/cron
 #               (Kubernetes) and Quartz runs; semver_check on node-semver 7.8.6
 #               satisfies/desugar/maxSatisfying; license_check on npm
@@ -80,14 +86,19 @@
 # patterns and instants from the same seed (research/devfacts/datefmt/
 # gen_live.py, then research/datefmt/record.sh; needs java + javac 21, node +
 # npm 22, python3 3.13, ruby 3.3, php 8.3, gcc, curl, and network for the
-# first ICU4J and date-fns download).
+# first ICU4J and date-fns download), and
+# csp-live: the CSP cases, devfacts' extra cases and the fixed pages run in
+# Chromium now (research/devfacts/csp/console.js, Playwright 1.63.0 from npm
+# ci; the browser is downloaded if Playwright has none) and compared with
+# csp_check as the recorded ones are; needs node + npm 22 and network on the
+# first run.
 
 SHELL := /bin/bash
 CARGO ?= cargo
 ROOT := ../..
 ORACLE_SEED ?= $(shell date +%Y%m%d%H)
 
-.PHONY: verify verify-full hygiene tools test oracle-full live-schedule datefmt-live
+.PHONY: verify verify-full hygiene tools test oracle-full live-schedule datefmt-live csp-live
 
 verify: hygiene tools test
 
@@ -107,7 +118,7 @@ test:
 	$(CARGO) test -q --release -p devfacts -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -oE '(oracle|documented|protocol):.*' $(LOG)
 
-verify-full: verify oracle-full live-schedule datefmt-live
+verify-full: verify oracle-full live-schedule datefmt-live csp-live
 
 FULL_LOG := $(ROOT)/target/devfacts-oracle-full.log
 oracle-full:
@@ -133,3 +144,17 @@ datefmt-live:
 	$(ROOT)/research/datefmt/record.sh $(DFLIVE) > $(DFLIVE_LOG) 2>&1 || { tail -30 $(DFLIVE_LOG); exit 1; }
 	DEVFACTS_DATEFMT_DATA=$(DFLIVE) $(CARGO) test -q --release -p devfacts --test date_format_corpus -- --nocapture >> $(DFLIVE_LOG) 2>&1 || { tail -60 $(DFLIVE_LOG); exit 1; }
 	@grep -oE '(datefmt record|oracle):.*' $(DFLIVE_LOG)
+
+CSPLIVE := $(abspath $(ROOT)/target/devfacts-csp-live)
+CSPLIVE_LOG := $(ROOT)/target/devfacts-csp-live.log
+CSPREC := $(ROOT)/research/devfacts/csp
+csp-live:
+	@for t in node npm; do command -v $$t >/dev/null || { echo "devfacts: csp-live needs $$t on PATH"; exit 1; }; done
+	rm -rf $(CSPLIVE) && mkdir -p $(CSPLIVE)
+	cd $(CSPREC) && npm ci --silent --no-audit --no-fund
+	cd $(CSPREC) && { node -e 'require("fs").accessSync(require("playwright").chromium.executablePath())' 2>/dev/null || node node_modules/playwright/cli.js install chromium; }
+	cd $(CSPREC) && node console.js ../../../crates/cspguard/tests/data/cases.jsonl $(CSPLIVE)/csp_console.jsonl \
+	  && node console.js ../../../crates/devfacts/tests/data/csp_extra.jsonl $(CSPLIVE)/csp_extra_chromium.jsonl \
+	  && node console.js ../../../crates/devfacts/tests/data/csp_fixed.jsonl $(CSPLIVE)/csp_fixed_chromium.jsonl
+	DEVFACTS_CSP_RECORDS=$(CSPLIVE) $(CARGO) test -q --release -p devfacts --test csp_oracle -- --nocapture > $(CSPLIVE_LOG) 2>&1 || { tail -60 $(CSPLIVE_LOG); exit 1; }
+	@grep -oE 'oracle:.*' $(CSPLIVE_LOG)

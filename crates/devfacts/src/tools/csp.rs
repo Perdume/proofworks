@@ -19,7 +19,9 @@ use cspguard::hash::{Algorithm, source_expression};
 use cspguard::lint::{self, Severity};
 use cspguard::policy::{Delivery, Disposition, Policy};
 use cspguard::source::{HostSource, PortPattern};
-use cspguard::{Destination, DirectiveName, EvalKind, Inline, InlineKind, Page, PolicyVerdict, Reason, Request, Url, Verdict};
+use cspguard::{
+    Destination, DirectiveName, EvalKind, Inline, InlineKind, Page, PolicyVerdict, Reason, Request, Url, Verdict,
+};
 use mcpserve::{Json, Tool, ToolResult};
 
 /// The tools of this group, in the order clients list them.
@@ -80,9 +82,8 @@ fn csp_check() -> Tool {
     let policy = policy_value(
         "Content-Security-Policy header value(s), enforced: `default-src 'self'; script-src 'self' https://cdn.example`. A string may also be response header text (`Name: value` lines as curl -i or DevTools print them): then every Content-Security-Policy and Content-Security-Policy-Report-Only line in it is used and other headers are skipped. Several values, or commas inside one, are several policies; a load must pass all of them.",
     );
-    let report_only = policy_value(
-        "Content-Security-Policy-Report-Only header value(s): checked and reported, never blocking.",
-    );
+    let report_only =
+        policy_value("Content-Security-Policy-Report-Only header value(s): checked and reported, never blocking.");
     let meta = policy_value(
         "The content of <meta http-equiv=Content-Security-Policy> element(s), or the whole element. Enforced; frame-ancestors, report-uri and sandbox are ignored there.",
     );
@@ -106,7 +107,7 @@ fn csp_check() -> Tool {
 }},"required":["page_url"],"additionalProperties":false}}"#
     );
     let check = r#"{"type":"object","properties":{"step":{"type":"string","enum":["main","as-written","redirect","nested-frame","nested-frame-redirect"],"description":"Which check: main (the request after any upgrade, or the one check of inline code, eval or framing); as-written (fetch() checks the URL before upgrade-insecure-requests rewrites it); redirect (the redirect target); nested-frame (an object's document loads in a nested frame, checked against frame-src) and nested-frame-redirect."},"url":{"type":["string","null"],"description":"The URL this check is for: the request's URL, or the redirect's."},"policy":{"type":"integer","description":"The policy, counted from 1 in the order of policies."},"disposition":{"type":"string","enum":["enforce","report"]},"directive":{"type":["string","null"],"description":"The directive of this policy that decided, after fallback; null when none applies."},"directive_text":{"type":["string","null"],"description":"That directive as written in the policy."},"fallback":{"type":"boolean","description":"The directive is a fallback for the effective directive, which the policy does not set."},"decision":{"type":"string","enum":["allowed","blocked","reported"],"description":"reported: a report-only policy's violation, which does not block."},"reason":{"type":"string","description":"cspguard's reason code: no-directive, star, self, source, nonce, hash, integrity, strict-dynamic, strict-dynamic-worker, unsafe-inline, unsafe-eval, trusted-types-eval, about-url, no-match, strict-dynamic-ignores-hosts, inline-blocked, eval-blocked, trusted-types-sink, wasm-blocked."},"explanation":{"type":"string"},"console":{"type":["string","null"],"description":"A violation: the message Chromium prints in the console, exactly (null where Chromium prints none, or where this tool does not know its wording)."}},"required":["step","url","policy","disposition","directive","directive_text","fallback","decision","reason","explanation","console"],"additionalProperties":false}"#;
-    let fix = r#"{"type":"object","properties":{"policy":{"type":"integer"},"enforced":{"type":"boolean","description":"false: the policy is report-only; the change only stops the report."},"kind":{"type":"string","enum":["policy","markup","code"],"description":"policy: change the policy as shown; markup: change the element (a nonce attribute); code: change how the page's code does it."},"edits":{"type":"array","description":"The directives to change: a directive the policy has, or one it adds for the type (starting from the sources of the directive it fell back to, so that other types keep what they had).","items":{"type":"object","properties":{"directive":{"type":"string"},"add":{"type":"array","items":{"type":"string"},"description":"Source expressions to add."},"directive_after":{"type":"string","description":"The directive as it should read."}},"required":["directive","add","directive_after"],"additionalProperties":false}},"policy_after":{"type":["string","null"],"description":"The whole policy (this one policy of the header) with the change."},"markup":{"type":["string","null"]},"load_after":{"type":["object","null"],"description":"markup and code fixes: the load's arguments that change, to check it again.","properties":{"nonce":{"type":"string"},"dynamic":{"type":"boolean"},"type":{"type":"string"}},"additionalProperties":false},"why":{"type":"string"}},"required":["policy","enforced","kind","edits","policy_after","markup","load_after","why"],"additionalProperties":false}"#;
+    let fix = r#"{"type":"object","properties":{"policy":{"type":"integer"},"enforced":{"type":"boolean","description":"false: the policy is report-only; the change only stops the report."},"kind":{"type":"string","enum":["policy","markup","code"],"description":"policy: change the policy as shown; markup: change the element (a nonce attribute); code: change how the page's code does it."},"edits":{"type":"array","description":"The directives to change: a directive the policy has, or one it adds for the type (starting from the sources of the directive it fell back to, so that other types keep what they had).","items":{"type":"object","properties":{"directive":{"type":"string"},"add":{"type":"array","items":{"type":"string"},"description":"Source expressions to add."},"directive_after":{"type":"string","description":"The directive as it should read."}},"required":["directive","add","directive_after"],"additionalProperties":false}},"policy_after":{"type":["string","null"],"description":"The whole policy (this one policy of the header) with the change."},"markup":{"type":["string","null"]},"load_after":{"type":["object","null"],"description":"markup and code fixes: the load's arguments that change, to check it again.","properties":{"nonce":{"type":"string"},"dynamic":{"type":"boolean"},"type":{"type":"string"},"url":{"type":"string"}},"additionalProperties":false},"why":{"type":"string"}},"required":["policy","enforced","kind","edits","policy_after","markup","load_after","why"],"additionalProperties":false}"#;
     let output = format!(
         r#"{{"type":"object","properties":{{
 "browser":{{"type":"string"}},
@@ -220,15 +221,32 @@ fn meta_content(text: &str) -> String {
     if !t.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("<meta")) {
         return text.to_string();
     }
+    // The attribute named content (not the word in http-equiv's value): a
+    // whitespace before it and `=` after it, outside quotes.
+    let bytes = t.as_bytes();
     let lower = t.to_ascii_lowercase();
-    let Some(k) = lower.find("content") else {
+    let mut quote: Option<u8> = None;
+    let mut found = None;
+    for (k, &c) in bytes.iter().enumerate() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            Some(_) => {}
+            None if c == b'"' || c == b'\'' => quote = Some(c),
+            None if k > 0
+                && bytes[k - 1].is_ascii_whitespace()
+                && lower[k..].starts_with("content")
+                && t[k + 7..].trim_start().starts_with('=') =>
+            {
+                found = Some(k);
+                break;
+            }
+            None => {}
+        }
+    }
+    let Some(k) = found else {
         return text.to_string();
     };
-    let rest = t[k + 7..].trim_start();
-    let Some(rest) = rest.strip_prefix('=') else {
-        return text.to_string();
-    };
-    let rest = rest.trim_start();
+    let rest = t[k + 7..].trim_start()[1..].trim_start();
     let value = match rest.chars().next() {
         Some(q @ ('"' | '\'')) => rest[1..].split(q).next().unwrap_or(""),
         _ => rest.split(|c: char| c.is_ascii_whitespace() || c == '>').next().unwrap_or(""),
@@ -249,7 +267,9 @@ fn header_lines(text: &str) -> Option<Vec<(Disposition, String)>> {
     let mut header_text = false;
     for raw in text.split('\n') {
         let line = raw.strip_suffix('\r').unwrap_or(raw);
-        let Some((name, value)) = line.split_once(':') else { continue };
+        let Some((name, value)) = line.split_once(':') else {
+            continue;
+        };
         let name = name.trim();
         if name.eq_ignore_ascii_case("content-security-policy") {
             out.push((Disposition::Enforce, value.trim().to_string()));
@@ -417,7 +437,8 @@ pub fn setup(args: &Json) -> Result<(Page, Vec<Load>, Vec<String>), String> {
                         }
                     }
                 } else {
-                    let u = url_arg.ok_or_else(|| format!("{at}: framed needs url (the embedding page) or ancestors"))?;
+                    let u =
+                        url_arg.ok_or_else(|| format!("{at}: framed needs url (the embedding page) or ancestors"))?;
                     load.ancestors.push(parse_url(u, &format!("{at}.url"))?);
                 }
                 for key in ["redirect_to", "content", "nonce", "integrity", "dynamic", "mime"] {
@@ -521,7 +542,12 @@ pub fn run(page: &Page, load: &Load) -> Vec<Step> {
                 steps.push(Step { kind: StepKind::Nested, what: frame, url: Some(url.clone()), verdict: v });
                 if let (true, Some(target)) = (ok, &load.redirect) {
                     let r = Request { url: target, redirected: true, ..freq };
-                    steps.push(Step { kind: StepKind::NestedRedirect, what: frame, url: Some(target.clone()), verdict: page.check_request(&r) });
+                    steps.push(Step {
+                        kind: StepKind::NestedRedirect,
+                        what: frame,
+                        url: Some(target.clone()),
+                        verdict: page.check_request(&r),
+                    });
                 }
                 return steps;
             }
@@ -533,7 +559,12 @@ pub fn run(page: &Page, load: &Load) -> Vec<Step> {
                 let pre = without_upgrade(page).check_request(&req);
                 let stop = !pre.allowed;
                 if stop || pre.violations().next().is_some() {
-                    steps.push(Step { kind: StepKind::AsWritten, what: load.what, url: Some(url.clone()), verdict: pre });
+                    steps.push(Step {
+                        kind: StepKind::AsWritten,
+                        what: load.what,
+                        url: Some(url.clone()),
+                        verdict: pre,
+                    });
                 }
                 if stop {
                     return steps;
@@ -543,17 +574,28 @@ pub fn run(page: &Page, load: &Load) -> Vec<Step> {
             steps.push(Step { kind: StepKind::Main, what: load.what, url: Some(url.clone()), verdict: v });
             if let (true, Some(target)) = (allowed, &load.redirect) {
                 let req2 = Request { url: target, redirected: true, ..req };
-                steps.push(Step { kind: StepKind::Redirect, what: load.what, url: Some(target.clone()), verdict: page.check_request(&req2) });
+                steps.push(Step {
+                    kind: StepKind::Redirect,
+                    what: load.what,
+                    url: Some(target.clone()),
+                    verdict: page.check_request(&req2),
+                });
             }
             steps
         }
         What::Inline(kind) => {
-            let inline =
-                Inline { kind, content: &load.content, nonce: &load.nonce, parser_inserted: !load.dynamic };
+            let inline = Inline { kind, content: &load.content, nonce: &load.nonce, parser_inserted: !load.dynamic };
             vec![Step { kind: StepKind::Main, what: load.what, url: None, verdict: page.check_inline(&inline) }]
         }
-        What::Eval(kind) => vec![Step { kind: StepKind::Main, what: load.what, url: None, verdict: page.check_eval(kind) }],
-        What::Framed => vec![Step { kind: StepKind::Main, what: load.what, url: None, verdict: page.check_frame_ancestors(&load.ancestors) }],
+        What::Eval(kind) => {
+            vec![Step { kind: StepKind::Main, what: load.what, url: None, verdict: page.check_eval(kind) }]
+        }
+        What::Framed => vec![Step {
+            kind: StepKind::Main,
+            what: load.what,
+            url: None,
+            verdict: page.check_frame_ancestors(&load.ancestors),
+        }],
     }
 }
 
@@ -623,7 +665,9 @@ const OBJECT_IMAGES: [&str; 13] = [
 /// object declared as an image whose data: URL holds something that is not
 /// one falls back to a document too.
 pub fn object_document(load: &Load) -> bool {
-    let Some(url) = load.url.as_ref() else { return false };
+    let Some(url) = load.url.as_ref() else {
+        return false;
+    };
     let data = (url.scheme() == "data").then(|| data_mime(url));
     let declared = if !load.mime.trim().is_empty() {
         Some(essence(&load.mime))
@@ -659,7 +703,8 @@ fn effective(load: &Load) -> DirectiveName {
 // console messages (Chromium 158 wording)
 // ---------------------------------------------------------------------------
 
-const REPORT_ONLY_TAIL: &str = " The policy is report-only, so the violation has been logged but no further action has been taken.";
+const REPORT_ONLY_TAIL: &str =
+    " The policy is report-only, so the violation has been logged but no further action has been taken.";
 const BLOCKED_TAIL: &str = " The action has been blocked.";
 
 /// What Chromium's renderer says it was doing.
@@ -787,7 +832,13 @@ pub fn console_message(page: &Page, load: &Load, step: &Step, pv: &PolicyVerdict
             let url = url?;
             let what = request_phrase(d)?;
             let shown = if d == Destination::Frame { browser_url(page, url) } else { url.to_string() };
-            Some(browser_message(what, &shown, &network_text(policy, operative), report, &fallback_note(effective, operative)))
+            Some(browser_message(
+                what,
+                &shown,
+                &network_text(policy, operative),
+                report,
+                &fallback_note(effective, operative),
+            ))
         }
         What::Request(d) => {
             let url = url?;
@@ -991,6 +1042,9 @@ pub enum LoadChange {
     Dynamic,
     /// Pass a TrustedScript.
     TrustedScript,
+    /// Request this URL instead (the https one fetch() would have been
+    /// upgraded to).
+    Url(Url),
 }
 
 /// The directive a new source list should go in for `effective`: the
@@ -1101,7 +1155,14 @@ fn own_directive_note(i: usize, e: &Edit) -> String {
 
 /// A policy fix adding the wants, and `change` to the load if given;
 /// None unless policy `i` then allows the load.
-fn wants_fix(page: &Page, load: &Load, i: usize, wants: Vec<Want>, change: Option<LoadChange>, why: String) -> Option<Fix> {
+fn wants_fix(
+    page: &Page,
+    load: &Load,
+    i: usize,
+    wants: Vec<Want>,
+    change: Option<LoadChange>,
+    why: String,
+) -> Option<Fix> {
     let policy = &page.policies[i];
     let (edits, after) = edit_wants(page, i, &wants);
     let fixed = with_policy(page, i, &after);
@@ -1127,13 +1188,22 @@ fn wants_fix(page: &Page, load: &Load, i: usize, wants: Vec<Want>, change: Optio
 
 /// A policy fix adding `add` for the load's own check, whose operative
 /// directive is `operative`.
-fn source_fix(page: &Page, load: &Load, i: usize, operative: DirectiveName, add: Vec<String>, why: String) -> Option<Fix> {
+fn source_fix(
+    page: &Page,
+    load: &Load,
+    i: usize,
+    operative: DirectiveName,
+    add: Vec<String>,
+    why: String,
+) -> Option<Fix> {
     wants_fix(page, load, i, vec![Want { eff: effective(load), operative, add }], None, why)
 }
 
 /// The first check of policy `i` that is a violation.
 fn first_violation(steps: &[Step], i: usize) -> Option<(&Step, &PolicyVerdict)> {
-    steps.iter().find_map(|st| st.verdict.policies.iter().find(|pv| pv.policy == i && pv.is_violation()).map(|pv| (st, pv)))
+    steps
+        .iter()
+        .find_map(|st| st.verdict.policies.iter().find(|pv| pv.policy == i && pv.is_violation()).map(|pv| (st, pv)))
 }
 
 /// The URL a request step was checked with.
@@ -1144,11 +1214,19 @@ fn checked_url(step: &Step) -> Option<&Url> {
 /// What a source is added for, in a fix's text.
 fn role(st: &Step, url: &Url) -> String {
     match st.kind {
-        StepKind::AsWritten => format!("{url} as written (fetch() checks it before upgrade-insecure-requests makes it https)"),
-        StepKind::Main if st.verdict.upgraded_url.is_some() => format!("{url} (the URL after upgrade-insecure-requests)"),
+        StepKind::AsWritten => {
+            format!("{url} as written (fetch() checks it before upgrade-insecure-requests makes it https)")
+        }
+        StepKind::Main if st.verdict.upgraded_url.is_some() => {
+            format!("{url} (the URL after upgrade-insecure-requests)")
+        }
         StepKind::Main => String::new(),
-        StepKind::Redirect => format!("{url}, where the request redirects (after a redirect only the origin counts)"),
-        StepKind::Nested => format!("{url}: the object shows a document, which loads in a nested frame"),
+        StepKind::Redirect => {
+            format!("{url}, where the request redirects (after a redirect only the origin counts)")
+        }
+        StepKind::Nested => {
+            format!("{url}: the object shows a document, which loads in a nested frame")
+        }
         StepKind::NestedRedirect => format!("{url}, where the object's document redirects"),
     }
 }
@@ -1195,7 +1273,8 @@ fn request_sources(page: &Page, load: &Load, i: usize) -> Option<Vec<(Want, Vec<
             trial[gi].0.add.push(x.clone());
             trial[gi].1.push(what.clone());
             let after = steps_with(&trial);
-            let still = first_violation(&after, i).and_then(|(s2, _)| checked_url(s2).map(|u| (s2.kind, u.to_string())));
+            let still =
+                first_violation(&after, i).and_then(|(s2, _)| checked_url(s2).map(|u| (s2.kind, u.to_string())));
             if still.as_ref() != Some(&here) {
                 groups = trial;
                 moved = true;
@@ -1237,18 +1316,28 @@ fn with_load(load: &Load, change: &LoadChange) -> Load {
         LoadChange::Nonce(n) => l.nonce = n.clone(),
         LoadChange::Dynamic => l.dynamic = true,
         LoadChange::TrustedScript => l.what = What::Eval(EvalKind::TrustedScript),
+        LoadChange::Url(u) => l.url = Some(u.clone()),
     }
     l
 }
 
-fn markup_fix(page: &Page, load: &Load, i: usize, change: LoadChange, markup: Option<String>, why: String) -> Option<Fix> {
+fn markup_fix(
+    page: &Page,
+    load: &Load,
+    i: usize,
+    change: LoadChange,
+    markup: Option<String>,
+    why: String,
+) -> Option<Fix> {
     let changed = with_load(load, &change);
     if !policy_allows(page, &changed, i) {
         return None;
     }
     let nonce = matches!(change, LoadChange::Nonce(_));
     let why = if nonce {
-        format!("{why} Chromium ignores the nonce of an element with an attribute whose name or value contains \"<script\" or \"<style\" (a sign of injected markup).")
+        format!(
+            "{why} Chromium ignores the nonce of an element with an attribute whose name or value contains \"<script\" or \"<style\" (a sign of injected markup)."
+        )
     } else {
         why
     };
@@ -1280,7 +1369,9 @@ fn nonce_markup(load: &Load, nonce: &str) -> Option<String> {
         )),
         What::Inline(InlineKind::Script) => Some(format!("<script nonce=\"{n}\">...</script>")),
         What::Inline(InlineKind::Style) => Some(format!("<style nonce=\"{n}\">...</style>")),
-        What::Inline(InlineKind::SpeculationRules) => Some(format!("<script type=\"speculationrules\" nonce=\"{n}\">...</script>")),
+        What::Inline(InlineKind::SpeculationRules) => {
+            Some(format!("<script type=\"speculationrules\" nonce=\"{n}\">...</script>"))
+        }
         _ => None,
     }
 }
@@ -1316,7 +1407,9 @@ pub fn fixes_for(page: &Page, load: &Load, steps: &[Step], i: usize) -> Vec<Fix>
     let Some((_, pv)) = first_violation(steps, i) else {
         return out;
     };
-    let Some(operative) = pv.directive else { return out };
+    let Some(operative) = pv.directive else {
+        return out;
+    };
     let dname = operative.as_str();
     let policy = &page.policies[i];
     match (&load.what, &pv.reason) {
@@ -1326,7 +1419,14 @@ pub fn fixes_for(page: &Page, load: &Load, steps: &[Step], i: usize) -> Vec<Fix>
                 let why = format!(
                     "{dname} has 'strict-dynamic', which turns host-sources and 'self' off for scripts in the HTML; give the element the policy's nonce."
                 );
-                out.extend(markup_fix(page, load, i, LoadChange::Nonce(nonce.clone()), nonce_markup(load, &nonce), why));
+                out.extend(markup_fix(
+                    page,
+                    load,
+                    i,
+                    LoadChange::Nonce(nonce.clone()),
+                    nonce_markup(load, &nonce),
+                    why,
+                ));
             }
             let why = format!(
                 "{dname} has 'strict-dynamic': a script that the policy already allows may insert this one (document.createElement('script'), then append it), and Chromium trusts it."
@@ -1334,6 +1434,24 @@ pub fn fixes_for(page: &Page, load: &Load, steps: &[Step], i: usize) -> Vec<Fix>
             out.extend(markup_fix(page, load, i, LoadChange::Dynamic, None, why));
         }
         (What::Request(d), Reason::NoMatch) => {
+            if let (Some((st, _)), Some(url)) = (first_violation(steps, i), load.url.as_ref()) {
+                if st.kind == StepKind::AsWritten {
+                    let req = Request {
+                        destination: *d,
+                        url,
+                        nonce: &load.nonce,
+                        integrity: &load.integrity,
+                        parser_inserted: !load.dynamic,
+                        redirected: false,
+                    };
+                    if let Some(https) = page.check_request(&req).upgraded_url {
+                        let why = format!(
+                            "fetch() checks the URL as written, before upgrade-insecure-requests makes it https, so the upgrade does not help it; write the https URL in the code: {https}."
+                        );
+                        out.extend(markup_fix(page, load, i, LoadChange::Url(https), None, why));
+                    }
+                }
+            }
             if let Some(groups) = request_sources(page, load, i) {
                 let mut why = Vec::new();
                 for (w, roles) in &groups {
@@ -1355,16 +1473,28 @@ pub fn fixes_for(page: &Page, load: &Load, steps: &[Step], i: usize) -> Vec<Fix>
                     });
                 }
                 let mut why = why.join(" ");
-                let risky = groups.iter().flat_map(|g| g.0.add.iter()).find(|x| matches!(x.as_str(), "data:" | "blob:"));
+                let risky =
+                    groups.iter().flat_map(|g| g.0.add.iter()).find(|x| matches!(x.as_str(), "data:" | "blob:"));
                 if let (Some(x), Destination::Script | Destination::Worker | Destination::Object) = (risky, d) {
-                    why.push_str(&format!(" {x} in a script directive lets injected code run; prefer serving the code from a URL."));
+                    why.push_str(&format!(
+                        " {x} in a script directive lets injected code run; prefer serving the code from a URL."
+                    ));
                 }
                 out.extend(wants_fix(page, load, i, groups.into_iter().map(|g| g.0).collect(), None, why));
             }
             if matches!(d, Destination::Script | Destination::Style) {
                 if let Some(nonce) = policy_nonce(page, i, operative) {
-                    let why = format!("{dname} has a nonce; giving the element that nonce allows it without listing its origin.");
-                    out.extend(markup_fix(page, load, i, LoadChange::Nonce(nonce.clone()), nonce_markup(load, &nonce), why));
+                    let why = format!(
+                        "{dname} has a nonce; giving the element that nonce allows it without listing its origin."
+                    );
+                    out.extend(markup_fix(
+                        page,
+                        load,
+                        i,
+                        LoadChange::Nonce(nonce.clone()),
+                        nonce_markup(load, &nonce),
+                        why,
+                    ));
                 }
             }
             if *d == Destination::Script {
@@ -1390,17 +1520,24 @@ pub fn fixes_for(page: &Page, load: &Load, steps: &[Step], i: usize) -> Vec<Fix>
             let hash_fix = if load.content_given {
                 let h = sha256_source(&load.content);
                 let mut add = vec![h.clone()];
-                let mut why = format!("{dname} allows inline code whose hash it lists; add {h}, the sha256 of this exact code (any change to it, whitespace included, needs a new hash).");
+                let mut why = format!(
+                    "{dname} allows inline code whose hash it lists; add {h}, the sha256 of this exact code (any change to it, whitespace included, needs a new hash)."
+                );
                 if matches!(k, InlineKind::ScriptAttribute | InlineKind::StyleAttribute | InlineKind::Navigation) {
                     add.push("'unsafe-hashes'".into());
-                    why = format!("{dname} allows {} only with 'unsafe-hashes' and its hash: add {h} and 'unsafe-hashes'. Better: move the code to a script file (addEventListener instead of the attribute).", match k {
-                        InlineKind::ScriptAttribute => "event handler attributes",
-                        InlineKind::StyleAttribute => "style attributes",
-                        _ => "javascript: URLs",
-                    });
+                    why = format!(
+                        "{dname} allows {} only with 'unsafe-hashes' and its hash: add {h} and 'unsafe-hashes'. Better: move the code to a script file (addEventListener instead of the attribute).",
+                        match k {
+                            InlineKind::ScriptAttribute => "event handler attributes",
+                            InlineKind::StyleAttribute => "style attributes",
+                            _ => "javascript: URLs",
+                        }
+                    );
                 }
                 if *unsafe_inline_ignored {
-                    why.push_str(" Its 'unsafe-inline' does nothing here (a nonce or hash is listed, or 'strict-dynamic').");
+                    why.push_str(
+                        " Its 'unsafe-inline' does nothing here (a nonce or hash is listed, or 'strict-dynamic').",
+                    );
                 }
                 source_fix(page, load, i, operative, add, why)
             } else {
@@ -1410,11 +1547,15 @@ pub fn fixes_for(page: &Page, load: &Load, steps: &[Step], i: usize) -> Vec<Fix>
             out.extend(hash_fix);
         }
         (What::Eval(EvalKind::Wasm), Reason::WasmBlocked) => {
-            let why = format!("{dname} needs 'wasm-unsafe-eval' to compile WebAssembly; unlike 'unsafe-eval' it does not allow eval() of strings.");
+            let why = format!(
+                "{dname} needs 'wasm-unsafe-eval' to compile WebAssembly; unlike 'unsafe-eval' it does not allow eval() of strings."
+            );
             out.extend(source_fix(page, load, i, operative, vec!["'wasm-unsafe-eval'".into()], why));
         }
         (What::Eval(_), Reason::EvalBlocked) => {
-            let why = format!("{dname} needs 'unsafe-eval' for eval(), new Function() and setTimeout with a string; it lets every script on the page run strings as code, so removing the eval is better.");
+            let why = format!(
+                "{dname} needs 'unsafe-eval' for eval(), new Function() and setTimeout with a string; it lets every script on the page run strings as code, so removing the eval is better."
+            );
             out.extend(source_fix(page, load, i, operative, vec!["'unsafe-eval'".into()], why));
         }
         (What::Eval(EvalKind::Eval), Reason::TrustedTypesSink) => {
@@ -1426,12 +1567,25 @@ pub fn fixes_for(page: &Page, load: &Load, steps: &[Step], i: usize) -> Vec<Fix>
                     if let Some((script, _)) = policy.operative(DirectiveName::ScriptSrc) {
                         for kw in ["'trusted-types-eval'", "'unsafe-eval'"] {
                             let more = if kw == "'trusted-types-eval'" {
-                                format!(" {} also needs 'trusted-types-eval', which lets eval() run TrustedScripts only (a plain string is still refused).", script.as_str())
+                                format!(
+                                    " {} also needs 'trusted-types-eval', which lets eval() run TrustedScripts only (a plain string is still refused).",
+                                    script.as_str()
+                                )
                             } else {
-                                format!(" {} also needs 'unsafe-eval' to run it ('trusted-types-eval' would be narrower, but only works while Trusted Types are enforced).", script.as_str())
+                                format!(
+                                    " {} also needs 'unsafe-eval' to run it ('trusted-types-eval' would be narrower, but only works while Trusted Types are enforced).",
+                                    script.as_str()
+                                )
                             };
                             let w = Want { eff: DirectiveName::ScriptSrc, operative: script, add: vec![kw.into()] };
-                            out.extend(wants_fix(page, load, i, vec![w], Some(LoadChange::TrustedScript), format!("{why}{more}")));
+                            out.extend(wants_fix(
+                                page,
+                                load,
+                                i,
+                                vec![w],
+                                Some(LoadChange::TrustedScript),
+                                format!("{why}{more}"),
+                            ));
                         }
                     }
                 }
@@ -1451,7 +1605,11 @@ pub fn fixes_for(page: &Page, load: &Load, steps: &[Step], i: usize) -> Vec<Fix>
                 }
             }
             if !add.is_empty() {
-                let why = format!("frame-ancestors does not list {}; add {}.", add.join(", "), if add.len() == 1 { "it" } else { "them" });
+                let why = format!(
+                    "frame-ancestors does not list {}; add {}.",
+                    add.join(", "),
+                    if add.len() == 1 { "it" } else { "them" }
+                );
                 out.extend(source_fix(page, load, i, operative, add, why));
             }
         }
@@ -1465,8 +1623,10 @@ pub fn fixes_for(page: &Page, load: &Load, steps: &[Step], i: usize) -> Vec<Fix>
 pub fn all_fixes(page: &Page, load: &Load, steps: &[Step]) -> (Vec<Fix>, Vec<Fix>) {
     let mut fixes = Vec::new();
     let mut alternatives = Vec::new();
-    let mut violating: Vec<usize> =
-        steps.iter().flat_map(|st| st.verdict.policies.iter().filter(|pv| pv.is_violation()).map(|pv| pv.policy)).collect();
+    let mut violating: Vec<usize> = steps
+        .iter()
+        .flat_map(|st| st.verdict.policies.iter().filter(|pv| pv.is_violation()).map(|pv| pv.policy))
+        .collect();
     violating.sort_unstable();
     violating.dedup();
     for i in violating {
@@ -1569,6 +1729,7 @@ fn fix_json(f: &Fix) -> Json {
                 Some(LoadChange::Nonce(x)) => obj(vec![("nonce", s(x.clone()))]),
                 Some(LoadChange::Dynamic) => obj(vec![("dynamic", b(true))]),
                 Some(LoadChange::TrustedScript) => obj(vec![("type", s("trusted-eval"))]),
+                Some(LoadChange::Url(u)) => obj(vec![("url", s(u.to_string()))]),
             },
         ),
         ("why", s(f.why.clone())),
@@ -1577,7 +1738,13 @@ fn fix_json(f: &Fix) -> Json {
 
 /// A short phrase for a fix, for the summary.
 fn fix_phrase(f: &Fix) -> String {
-    let edits = || f.edits.iter().map(|e| format!("add {} to {}", e.add.join(" "), e.directive.as_str())).collect::<Vec<_>>().join(" and ");
+    let edits = || {
+        f.edits
+            .iter()
+            .map(|e| format!("add {} to {}", e.add.join(" "), e.directive.as_str()))
+            .collect::<Vec<_>>()
+            .join(" and ")
+    };
     match f.kind {
         "policy" => edits(),
         "markup" => "give the element the policy's nonce".into(),
@@ -1585,6 +1752,7 @@ fn fix_phrase(f: &Fix) -> String {
             Some(LoadChange::Dynamic) => "insert it from an allowed script".into(),
             Some(LoadChange::TrustedScript) if f.edits.is_empty() => "pass a TrustedScript".into(),
             Some(LoadChange::TrustedScript) => format!("pass a TrustedScript and {}", edits()),
+            Some(LoadChange::Url(ref u)) => format!("request {u} in the code"),
             _ => "change the code".into(),
         },
     }
@@ -1608,19 +1776,17 @@ pub struct Outcome {
 pub fn evaluate(page: &Page, load: &Load) -> Outcome {
     let steps = run(page, load);
     let ok = allowed(&steps);
-    let reported = steps.iter().any(|st| st.verdict.policies.iter().any(|pv| pv.is_violation() && pv.disposition == Disposition::Report));
+    let reported = steps
+        .iter()
+        .any(|st| st.verdict.policies.iter().any(|pv| pv.is_violation() && pv.disposition == Disposition::Report));
     let mut checks = Vec::new();
     for st in &steps {
         for pv in &st.verdict.policies {
             let policy = &page.policies[pv.policy];
             let explanation = match pv.directive {
-                Some(d) if d != pv.effective => format!(
-                    "{}: {} (no {}, so {} applies)",
-                    d.as_str(),
-                    pv.reason,
-                    pv.effective.as_str(),
-                    d.as_str()
-                ),
+                Some(d) if d != pv.effective => {
+                    format!("{}: {} (no {}, so {} applies)", d.as_str(), pv.reason, pv.effective.as_str(), d.as_str())
+                }
                 Some(d) => format!("{}: {}", d.as_str(), pv.reason),
                 None => format!("no {} and nothing it falls back to: not restricted", pv.effective.as_str()),
             };
@@ -1641,12 +1807,22 @@ pub fn evaluate(page: &Page, load: &Load) -> Outcome {
     }
     let (fixes, alternatives) = if ok && !reported { (Vec::new(), Vec::new()) } else { all_fixes(page, load, &steps) };
     let upgraded = steps.iter().find_map(|st| st.verdict.upgraded_url.as_ref()).map(|u| u.to_string());
-    let hash = matches!(load.what, What::Inline(_)).then(|| sha256_source(&load.content)).filter(|_| load.content_given);
+    let hash =
+        matches!(load.what, What::Inline(_)).then(|| sha256_source(&load.content)).filter(|_| load.content_given);
     let json = obj(vec![
         ("type", s(load.type_name.clone())),
         ("target", s(target(load))),
         ("allowed", b(ok)),
-        ("verdict", s(if !ok { "blocked" } else if reported { "reported" } else { "allowed" })),
+        (
+            "verdict",
+            s(if !ok {
+                "blocked"
+            } else if reported {
+                "reported"
+            } else {
+                "allowed"
+            }),
+        ),
         ("effective_directive", s(effective(load).as_str())),
         ("upgraded_url", opt_s(upgraded)),
         ("hash", opt_s(hash)),
@@ -1700,10 +1876,16 @@ fn csp_handler(args: &Json) -> ToolResult {
     };
     let outcomes: Vec<Outcome> = loads.iter().map(|l| evaluate(&page, l)).collect();
     for (k, (load, out)) in loads.iter().zip(&outcomes).enumerate() {
-        if matches!(load.what, What::Request(Destination::Manifest | Destination::FencedFrame) | What::Inline(InlineKind::SpeculationRules))
-            && (!out.allowed || out.reported)
+        if matches!(
+            load.what,
+            What::Request(Destination::Manifest | Destination::FencedFrame)
+                | What::Inline(InlineKind::SpeculationRules)
+        ) && (!out.allowed || out.reported)
         {
-            notes.push(format!("loads[{k}]: the decision is Chromium's; its console message for {} is not given (not recorded).", load.type_name));
+            notes.push(format!(
+                "loads[{k}]: the decision is Chromium's; its console message for {} is not given (not recorded).",
+                load.type_name
+            ));
         }
     }
     let policies = arr(page
@@ -1753,7 +1935,8 @@ fn csp_handler(args: &Json) -> ToolResult {
                 format!("{} by {}{fix}", load_label(l), blocked_by(&page, o))
             })
             .collect();
-        let more = if blocked.len() > MAX_NAMED { format!(" and {} more", blocked.len() - MAX_NAMED) } else { String::new() };
+        let more =
+            if blocked.len() > MAX_NAMED { format!(" and {} more", blocked.len() - MAX_NAMED) } else { String::new() };
         if loads.len() == 1 {
             format!("Blocked: {}.", named[0])
         } else {
@@ -1782,24 +1965,41 @@ mod tests {
     #[test]
     fn meta_tags() {
         assert_eq!(
-            meta_content(r#"<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src &quot;x&quot;">"#),
+            meta_content(
+                r#"<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src &quot;x&quot;">"#
+            ),
             "default-src 'self'; img-src \"x\""
         );
         assert_eq!(meta_content("default-src 'self'"), "default-src 'self'");
         assert_eq!(meta_content("<META CONTENT='a b'>"), "a b");
+        assert_eq!(
+            meta_content(
+                r#"<meta http-equiv="Content-Security-Policy" content="default-src *; frame-ancestors 'none'">"#
+            ),
+            "default-src *; frame-ancestors 'none'"
+        );
+        assert_eq!(meta_content(r#"<meta data-x="a content=b" content="img-src 'self'">"#), "img-src 'self'");
     }
 
     #[test]
     fn headers() {
         assert_eq!(header_lines("default-src 'self'"), None);
-        let h = header_lines("HTTP/2 200\r\ncontent-security-policy: a\r\nContent-Security-Policy-Report-Only: b\r\nx: y").unwrap();
+        let h =
+            header_lines("HTTP/2 200\r\ncontent-security-policy: a\r\nContent-Security-Policy-Report-Only: b\r\nx: y")
+                .unwrap();
         assert_eq!(h, vec![(Disposition::Enforce, "a".into()), (Disposition::Report, "b".into())]);
     }
 
     #[test]
     fn editing() {
-        assert_eq!(edit_policy("default-src 'self'", DirectiveName::ScriptSrc, "x"), "default-src 'self'; script-src x");
-        assert_eq!(edit_policy("default-src 'self'; Script-Src y; img-src z", DirectiveName::ScriptSrc, "y x"), "default-src 'self'; script-src y x; img-src z");
+        assert_eq!(
+            edit_policy("default-src 'self'", DirectiveName::ScriptSrc, "x"),
+            "default-src 'self'; script-src x"
+        );
+        assert_eq!(
+            edit_policy("default-src 'self'; Script-Src y; img-src z", DirectiveName::ScriptSrc, "y x"),
+            "default-src 'self'; script-src y x; img-src z"
+        );
         assert_eq!(edit_policy("", DirectiveName::ScriptSrc, "x"), "script-src x");
         assert_eq!(edit_policy("img-src a;", DirectiveName::ScriptSrc, "x"), "img-src a; script-src x");
         assert_eq!(value_with("'none'", &["https://a".into()]), "https://a");
