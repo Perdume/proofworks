@@ -666,7 +666,7 @@
         if (kind === 'pdf' || kind === 'lock') {
           const opts = { width_mm: KINDS[M.kind].mm[0], margin_mm: MARGIN_MM };
           if (password) {
-            const rng = crypto.getRandomValues(new Uint8Array(140));
+            const rng = crypto.getRandomValues(new Uint8Array(64));
             opts.password = password;
             opts.rng = Array.from(rng, (b) => b.toString(16).padStart(2, '0')).join('');
           }
