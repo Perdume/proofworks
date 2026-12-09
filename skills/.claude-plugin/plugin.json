@@ -26,5 +26,13 @@
     "lockfile",
     "supply-chain"
   ],
-  "skills": "./"
+  "skills": "./",
+  "mcpServers": {
+    "devfacts": {
+      "command": "devfacts",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
 }
