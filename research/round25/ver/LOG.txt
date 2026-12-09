@@ -36,3 +36,24 @@ Red-team: polyglot supply-chain tooling (SBOM, audit, monorepo, mirrors) must
 agree on what a version string means; these ecosystems do not. No no_std Rust
 tool flags the cross-ecosystem divergence. Oracles are runnable references;
 a third party reruns gen.py. SURVIVES.
+
+=== 2026-12-09 follow-up (audit thread, proofkit integration gaps) ===
+- hazards(): Pep440PostNotPre only caught `-<digits>`. It now asks the new
+  structured pep440::parse whether PEP 440 places the string after its release
+  (post-release) while SemVer reads a pre-release: `1.2.3-post.1`, `-post1`,
+  `-post`, `-rev1`, `-r1`, `-1.dev` are flagged; `-rc.1`, `-alpha`, `-dev` are not.
+- pep440::parse reproduces packaging's captures (greedy, in regex order) and
+  normalization; Display == str(Version(s)). Checked on the 1176-string corpus
+  (new pep440_norm column) and on 400,000 random strings from a PEP 440 token
+  alphabet (two seeds, 63,281 valid): 0 mismatches vs packaging 26.3.
+- Go acceptance: the oracle is now IsValid(s) when s starts with "v", else
+  IsValid("v"+s), so `v1.2.3` is no longer an AcceptanceDiverges false
+  positive. Only the 19 v-prefixed corpus rows changed.
+- New crafted rows surfaced a latent bug: node-semver 7.8.6 rejects an
+  uppercase `V` prefix; verdiff::parse accepted it. Fixed.
+Oracles: node semver 7.8.6, packaging 26.3, golang.org/x/mod v0.43.0.
+Pinned for `make oracle-drift.verdiff` (research/ORACLES.md): semver 7.8.6
+(package-lock.json), packaging 26.3 (requirements.txt), golang.org/x/mod
+v0.33.0 (go.mod; the newest release that builds on the pinned Go 1.24). The
+corpus body is byte-identical to the one generated with x/mod v0.43.0; only
+the header line now names the pinned module version.

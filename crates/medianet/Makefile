@@ -19,7 +19,7 @@ unsafe-audit:
 	@grep -q '^#!\[deny(unsafe_code)\]' src/lib.rs || { echo "lib.rs must deny(unsafe_code)"; exit 1; }
 	@bad=$$(grep -rlE '\bunsafe\b|allow\(unsafe_code\)' src | grep -v '^src/dispatch.rs$$' || true); \
 	  if [ -n "$$bad" ]; then echo "unsafe outside src/dispatch.rs: $$bad"; exit 1; fi
-	@echo "unsafe-audit: only src/dispatch.rs uses unsafe (target-feature calls)"
+	@echo "unsafe-audit: only src/dispatch.rs uses unsafe (target-feature calls, bounds-checked vector loads/stores)"
 
 nostd:
 	$(CARGO) build -q -p medianet --no-default-features --lib

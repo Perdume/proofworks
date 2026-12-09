@@ -1,5 +1,7 @@
 import json
-data = json.load(open("/tmp/probe_r17/js/cases.json"))
+import os
+HERE = os.path.dirname(os.path.abspath(__file__))
+data = json.load(open(os.path.join(HERE, "cases.json")))
 out = {}
 def render(v):
     if isinstance(v, dict):
@@ -17,5 +19,5 @@ for name, doc in data["cases"].items():
         out[name] = render(v)
     except Exception as e:
         out[name] = "ERR:" + type(e).__name__
-json.dump({"python json.loads": out}, open("/tmp/probe_r17/js/o_py.json", "w"))
+json.dump({"python json.loads": out}, open(os.path.join(HERE, "o_py.json"), "w"))
 print("py done")

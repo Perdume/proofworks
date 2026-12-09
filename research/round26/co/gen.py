@@ -11,12 +11,12 @@
 # Builds CODEOWNERS files + target paths, records each oracle's resolved owner
 # string, and emits crates/codeowners/tests/corpus.rs. A third party reruns this
 # to re-capture the oracle (make verify-full).
-import json, os, subprocess, random, sys
+import json, os, subprocess, random, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 OUT = os.path.join(ROOT, "crates", "codeowners", "tests", "corpus.rs")
-JS_NODE_MODULES = "/tmp/probe_codeowners/js/node_modules"
+JS_NODE_MODULES = os.path.join(HERE, "node_modules")  # npm ci (package-lock.json)
 
 def rule(pattern, owner):
     return f"{pattern} {owner}"
@@ -153,7 +153,7 @@ fuzz(260, 20261, "f1")
 fuzz(180, 777, "f2")
 
 # ---- run the oracles ----
-suites_json = "/tmp/co_suites.json"
+suites_json = os.path.join(tempfile.mkdtemp(prefix="co_"), "suites.json")
 with open(suites_json, "w") as f:
     json.dump(suites, f)
 

@@ -13,12 +13,15 @@
 //! | `1.0`         | invalid              | `1.0`               | `v1.0.0`          |
 //! | `01.2.3`      | invalid              | `1.2.3`             | invalid           |
 //! | `1.2.3-1`     | pre-release (`<1.2.3`) | **post** (`>1.2.3`) | pre-release     |
+//! | `1.2.3-r1`    | pre-release (`<1.2.3`) | **post** (`>1.2.3`) | pre-release     |
 //! | `1.2.3+b`     | build (ignored)      | **local** (`>1.2.3`)| build (ignored)   |
 //! | `1.0.0-alpha.beta` | valid           | **invalid**         | valid             |
 //!
 //! [`parse`] / [`compare`] implement strict SemVer 2.0.0 (matching node-semver);
-//! [`accepts`] answers each ecosystem's validity; [`hazards`] / [`is_divergent`]
-//! flag a string whose meaning is not portable.
+//! [`pep440::parse`] splits a PEP 440 version into pre/post/dev/local segments
+//! and prints `packaging`'s normal form; [`accepts`] answers each ecosystem's
+//! validity; [`hazards`] / [`is_divergent`] flag a string whose meaning is not
+//! portable.
 //!
 //! ```
 //! use verdiff::{is_divergent, accepts, Ecosystem};
@@ -49,6 +52,8 @@ pub enum Ecosystem {
     /// PEP 440, as accepted by Python's `packaging.version.Version`.
     Pep440,
     /// Go module semver (`golang.org/x/mod/semver`), i.e. `vMAJOR[.MINOR[.PATCH]]…`.
+    /// [`accepts`] takes the string either as a tag (`v1.2.3`) or bare
+    /// (`1.2.3`, read as `v1.2.3`); only a lowercase `v` is Go's prefix.
     Go,
 }
 
@@ -129,10 +134,10 @@ fn valid_build(s: &str) -> Option<Vec<String>> {
 }
 
 /// Parse a SemVer 2.0.0 version with node-semver's leniency (trim surrounding
-/// whitespace, accept a single leading `v`/`V`).
+/// whitespace, accept a single leading lowercase `v`; node-semver rejects `V`).
 pub fn parse(input: &str) -> Option<Semver> {
     let s = input.trim_matches(|c: char| c.is_ascii_whitespace());
-    let s = s.strip_prefix('v').or_else(|| s.strip_prefix('V')).unwrap_or(s);
+    let s = s.strip_prefix('v').unwrap_or(s);
 
     // split off build (first '+'), then pre-release (first '-' after core).
     let (core_pre, build) = match s.split_once('+') {
@@ -242,13 +247,24 @@ fn go_accepts(s: &str) -> bool {
 // PEP 440 acceptance (Python `packaging` VERSION_PATTERN).
 // ---------------------------------------------------------------------------
 
-mod pep440;
+pub mod pep440;
 
 /// Whether `ecosystem` accepts `s` as a version.
+///
+/// For [`Ecosystem::Go`] the string is `semver.IsValid(s)` when it already
+/// starts with `v`, and `semver.IsValid("v" + s)` otherwise, so `v1.2.3` and
+/// `1.2.3` both name the Go version `v1.2.3`.
+///
+/// ```
+/// use verdiff::{accepts, Ecosystem};
+/// assert!(accepts(Ecosystem::Go, "v1.2.3"));
+/// assert!(accepts(Ecosystem::Go, "1.2.3"));
+/// assert!(!accepts(Ecosystem::Go, "V1.2.3")); // Go's prefix is lowercase only
+/// ```
 pub fn accepts(ecosystem: Ecosystem, s: &str) -> bool {
     match ecosystem {
         Ecosystem::Semver => parse(s).is_some(),
-        Ecosystem::Go => go_accepts(s),
+        Ecosystem::Go => go_accepts(s.strip_prefix('v').unwrap_or(s)),
         Ecosystem::Pep440 => pep440::accepts(s),
     }
 }
@@ -263,9 +279,10 @@ pub enum Hazard {
     /// The three ecosystems do not agree on whether the string is a valid
     /// version at all.
     AcceptanceDiverges,
-    /// SemVer reads the suffix as a numeric *pre-release* (sorts **before** the
-    /// base version) while PEP 440 reads it as a *post-release* (sorts
-    /// **after**). The orderings are opposite. E.g. `1.2.3-1`.
+    /// SemVer reads the suffix as a *pre-release* (sorts **before** the base
+    /// version) while PEP 440 reads it as a *post-release* (sorts **after**).
+    /// The orderings are opposite. E.g. `1.2.3-1`, `1.2.3-post.1`,
+    /// `1.2.3-rev1`, `1.2.3-r1`, `1.2.3-1.dev`.
     Pep440PostNotPre,
     /// SemVer carries build metadata (ignored for precedence) that PEP 440
     /// treats as a *local version*, which sorts **after** the base version.
@@ -284,8 +301,8 @@ pub fn hazards(s: &str) -> Vec<Hazard> {
     }
     // Semantic reinterpretations when SemVer and PEP 440 both accept.
     if sv && pp {
-        if let Some(v) = parse(s) {
-            if v.pre.len() == 1 && v.pre[0].bytes().all(|c| is_digit(c)) {
+        if let (Some(v), Some(p)) = (parse(s), pep440::parse(s)) {
+            if !v.pre.is_empty() && p.position() == Ordering::Greater {
                 out.push(Hazard::Pep440PostNotPre);
             }
             if !v.build.is_empty() {

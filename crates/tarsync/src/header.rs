@@ -46,8 +46,9 @@ pub(crate) fn octal(b: &[u8]) -> Option<u64> {
 }
 
 /// GNU base-256: first byte exactly 0x80, value big-endian in the rest,
-/// at most 63 bits (Go stores numbers as int64; tar-rs reads only the
-/// low 8 bytes of a 12-byte field).
+/// below 2^53 (node-tar reads numbers as JavaScript doubles and drops the
+/// member above that; Go stores int64; tar-rs reads only the low 8 bytes of
+/// a 12-byte field).
 pub(crate) fn base256(b: &[u8]) -> Option<u64> {
     if b.first() != Some(&0x80) {
         return None;
@@ -62,7 +63,7 @@ pub(crate) fn base256(b: &[u8]) -> Option<u64> {
         &b[1..]
     };
     let v = tail.iter().fold(0u64, |v, &c| (v << 8) | u64::from(c));
-    if v > i64::MAX as u64 { None } else { Some(v) }
+    if v >= 1 << 53 { None } else { Some(v) }
 }
 
 /// Decoded view of one header block. Construction checks everything that
@@ -152,7 +153,9 @@ impl<'a> Header<'a> {
     /// Decode a non-zero header block found at byte offset `off`.
     pub(crate) fn parse(raw: &'a Block, off: u64) -> Result<Header<'a>, Ambiguity> {
         // Checksum first: a block that fails it is not a header to anyone.
+        // It must end in NUL or space: node-tar reads twelve bytes there.
         let stored = octal(slice(raw, Field::Checksum))
+            .filter(|_| matches!(raw[155], 0 | b' '))
             .ok_or(Ambiguity::field(Rule::NumericField, off, Field::Checksum))?;
         let (u, s) = sums(raw);
         if stored != u {
@@ -238,5 +241,12 @@ mod tests {
         g[0] = 0x80;
         g[7] = 1;
         assert_eq!(base256(&g), Some(1));
+        let mut h = [0u8; 12];
+        h[0] = 0x80;
+        h[5] = 0x20; // 2^53
+        assert_eq!(base256(&h), None, "node-tar drops members at 2^53 and above");
+        h[5] = 0x1f;
+        h[6..].fill(0xff);
+        assert_eq!(base256(&h), Some((1 << 53) - 1));
     }
 }

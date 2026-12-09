@@ -14,7 +14,11 @@
 #             - strict RFC 8259 parser accept/reject on every corpus case
 #             - lossless: large integer tokens preserved exactly (never f64)
 #
-# verify-full re-runs the reference parsers if go/python3/node are present.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh jsonguard): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -39,13 +43,9 @@ LOG := $(ROOT)/target/jsonguard-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p jsonguard -- --nocapture > $(LOG) 2>&1 || { tail -50 $(LOG); exit 1; }
-	@grep -oE '(detector|strict parser|lossless|robustness):.*' $(LOG)
+	@grep -oE '(oracle|detector|strict parser|lossless|robustness):.*' $(LOG)
 
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@command -v python3 >/dev/null && command -v node >/dev/null && command -v go >/dev/null || { \
-	  echo 'jsonguard: oracle-drift needs go, python3 and node; skipping'; exit 0; }
-	@cd $(RES) && python3 -I gen.py >/dev/null && python3 -I py_probe.py >/dev/null \
-	  && node node_probe.js >/dev/null && go run go_probe.go >/dev/null \
-	  && echo 'jsonguard: reference parsers re-ran; compare o_*.json under version control'
+	@$(ROOT)/scripts/oracle-drift.sh jsonguard

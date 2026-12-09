@@ -4,6 +4,8 @@
 
 use qsguard::{diverges, hazards, parse, Hazard, Policy};
 
+mod oracle;
+
 type Expect<'a> = &'a [(&'a [u8], &'a [u8])];
 
 fn pairs(p: &qsguard::Parsed) -> Vec<(Vec<u8>, Vec<u8>)> {
@@ -112,4 +114,27 @@ fn hazard_classes() {
     // both axes at once
     assert_eq!(hazards(b"a;=&x"), vec![Hazard::SemicolonSeparator, Hazard::BlankDrop]);
     println!("hazard classes: SemicolonSeparator / BlankDrop classified correctly");
+}
+
+/// CASES are exactly the recorded oracle query strings: each preset's expected
+/// pairs (grouped by key, value order kept), Go's rejection and the divergence
+/// flag all equal what the reference parsers produced. tests/oracle.rs is
+/// derived from the recorded outputs and re-derived by `make verify-full`.
+#[test]
+fn cases_match_recorded_oracle() {
+    fn grouped(e: Expect) -> Vec<(Vec<u8>, Vec<u8>)> {
+        let mut v = as_vecs(e);
+        v.sort_by(|a, b| a.0.cmp(&b.0)); // stable: values keep parser order
+        v
+    }
+    assert_eq!(CASES.len(), oracle::ORACLE.len(), "case count vs oracle");
+    for (c, o) in CASES.iter().zip(oracle::ORACLE) {
+        assert_eq!((c.name, c.q), (o.name, o.q), "case order / bytes vs oracle");
+        assert_eq!(grouped(c.go), as_vecs(o.go), "go pairs vs oracle for {}", c.name);
+        assert_eq!(c.go_rejected, o.go_err, "go rejection vs oracle for {}", c.name);
+        assert_eq!(grouped(c.py), as_vecs(o.py), "python pairs vs oracle for {}", c.name);
+        assert_eq!(grouped(c.nd), as_vecs(o.nd), "node pairs vs oracle for {}", c.name);
+        assert_eq!(c.divergent, o.divergent, "divergence vs oracle for {}", c.name);
+    }
+    println!("oracle: {} query strings match the recorded Go/Python/Node parameter maps", CASES.len());
 }

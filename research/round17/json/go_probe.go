@@ -38,7 +38,7 @@ func render(v interface{}) string {
 }
 
 func main() {
-	raw, _ := os.ReadFile("/tmp/probe_r17/js/cases.json")
+	raw, _ := os.ReadFile("cases.json")
 	var data struct {
 		Cases map[string]string `json:"cases"`
 	}
@@ -55,6 +55,6 @@ func main() {
 	}
 	res := map[string]interface{}{"go encoding/json": out}
 	b, _ := json.Marshal(res)
-	os.WriteFile("/tmp/probe_r17/js/o_go.json", b, 0644)
+	os.WriteFile("o_go.json", b, 0644)
 	println("go done")
 }

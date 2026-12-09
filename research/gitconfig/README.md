@@ -66,9 +66,21 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
 - `commands/probe.py` → `commands-git-*.tsv`: for each key whose value
   git runs as a command, what the git command that runs it does when the
   command is not installed (directly and through the shell; pagers on a
-  pseudo-terminal), with a control script proving git runs it;
+  pseudo-terminal), with a control script proving git runs it, and
+  whether the control still runs with an argument after it and as
+  `~/bin/<control>` (how git starts the value: shell, its own word
+  split, or the whole value as one program);
   `crates/gitconfig/tests/commands.rs` holds `lint::command_key` to it.
-  FINDINGS.md §16.
+  Run git 2.52.0 from its build tree with `GIT_EXEC_PATH` set to that
+  tree (difftool, mergetool and `git daemon` come from there).
+  FINDINGS.md §16 and §25.
+- `signing/probe.py` → `signing-git-*.tsv`: `git commit` with
+  `commit.gpgSign = true` (and `git tag` with `tag.gpgSign`) under 26
+  signing setups, PATH limited to the programs each installs: real GnuPG
+  with a fresh key, a stand-in ssh-keygen that logs its arguments. Exit
+  status, git's first error line, ssh-keygen's arguments, and what a tag
+  command made. `crates/gitconfig/tests/signing.rs` holds lint and doctor
+  to it. FINDINGS.md §26.
 - `valueless/probe.py` → `valueless-git-*.tsv`: each of the 1,173 keys in
   `keys/` written with no `=` to the global config of a small fixture
   (a clone with an origin, a side branch, an alternate, a remote group),
@@ -91,6 +103,25 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   `pushurl` lines, with what `git remote get-url [--push] --all` and
   `git ls-remote --get-url` print; `crates/gitconfig/tests/insteadof.rs`
   holds `gitconfig::remote` to it. FINDINGS.md §19.
+- `credential/probe.py` → `credential-git-*.tsv`: 4,176 configs of
+  `credential.*` / `credential.<url>.*` entries (48 patterns against 24
+  URLs, then random lists) with the helpers `git credential fill` ran,
+  the lines each got, and git's stderr; `crates/gitconfig/tests/credential.rs`
+  holds `gitconfig::credential` to it. FINDINGS.md §21.
+  `credential/git2.py` replays those cases (and 22 more) through git2-rs
+  0.21.0's `Cred::credential_helper`, as cargo calls it, with the program
+  in `git2-harness.rs.txt` (build: a scratch crate depending on
+  `git2 = { version = "=0.21.0", default-features = false, features =
+  ["vendored-libgit2", "cred"] }` and `url = "2"`) →
+  `credential-git2-0.21.0.tsv`. FINDINGS.md §22.
+  `credential/missing.sh` → `missing.LOG.txt`: what git does with a
+  helper that is not installed (each form), on git 2.43 and 2.52.0.
+  FINDINGS.md §24.
+- `aliasdefs/probe.py` → `aliasdefs-git-*.tsv`: 147 sets of `alias.*`
+  entries run as `git <name>` (quoting, every global option at the start
+  of an alias, empty values, recursion, loops, chains), with git's exit
+  status, first line of output and stderr; `crates/gitconfig/tests/aliasdefs.rs`
+  holds `lint::alias_run` to it. FINDINGS.md §23.
 - `keys/`: `run.sh` → `keys-git-2.43.txt`, `keys-git-2.52.txt`
   (`git help --config`) and `keys-source-2.52.txt` (`extract.py` over the
   2.52.0 sources); `gen.py` writes `crates/gitconfig/src/lint/keys.rs`.

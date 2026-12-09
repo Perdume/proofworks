@@ -12,7 +12,11 @@
 #               idempotent; 1M random addresses canonicalize and parse back.
 #             - documented: compression, mapped dotted-quad, strict parse rules.
 #
-# verify-full re-derives the CPython oracle corpus (needs python3).
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh ipcanon): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -43,8 +47,4 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@echo 'ipcanon: regenerate CPython oracle corpora (needs python3), then diff'
-	@cd $(RES) && python3 -I gen.py
-	@cd $(RES_PREFIX) && python3 -I gen.py
-	@git --no-pager diff --stat crates/ipcanon/tests/corpus.rs crates/ipcanon/tests/prefix_corpus.rs || true
-	@echo 'ipcanon: corpora regenerated; run `make verify.ipcanon` to re-check'
+	@$(ROOT)/scripts/oracle-drift.sh ipcanon

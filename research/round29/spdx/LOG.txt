@@ -67,3 +67,13 @@ Notable confirmed quirks (interop hazards):
   - NOASSERTION / NONE are NOT valid expression-parse input.
 
 Regenerate: cd research/round29/spdx && (cd js && npm install) && python3 -I gen.py
+
+=== 2026-12-09 follow-up: canonical infix form ===
+Expr::infix() / spdx::infix() print a valid expression with upper-case
+operators, single spaces and only the parentheses the tree needs (AND binds
+tighter than OR, both right-associative; operands never reordered).
+Checks: tests/infix.rs (3,785 valid corpus expressions round-trip to the same
+tree and the oracle's AST, are fixed points, and lose their tree when any one
+pair of parentheses is removed; 200,000 random trees round-trip). One-off
+oracle run: npm spdx-expression-parse 5.0.0 parsed infix() of the 3,785 corpus
+expressions + 30,000 random trees to the expected AST, 0 mismatches.

@@ -1,5 +1,6 @@
 # Runs every crate's quick gate (`make verify.<crate>`) on each pull request
-# and on main, one job per crate so a failure names the crate.
+# and on main, one job per crate so a failure names the crate, and the agent
+# skills gate (`make skills`, skills/README.md) as its own job.
 name: verify
 
 on:
@@ -45,3 +46,20 @@ jobs:
         run: rustup target add x86_64-unknown-linux-musl i686-unknown-linux-musl
       - name: make verify.${{ matrix.crate }}
         run: make verify.${{ matrix.crate }}
+
+  skills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+      - name: make skills (format, links, evals, every console example against the real binaries)
+        run: make skills
+      - name: claude plugin validate (marketplace and plugin manifests, Claude Code's own validator)
+        run: |
+          npx --yes @anthropic-ai/claude-code@2 plugin validate .claude-plugin/marketplace.json
+          npx --yes @anthropic-ai/claude-code@2 plugin validate skills

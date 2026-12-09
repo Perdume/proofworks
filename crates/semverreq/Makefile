@@ -10,7 +10,11 @@
 #             - robustness: 200k random (version, range) pairs never panic and
 #               are deterministic; an invalid range is never satisfied
 #
-# verify-full re-captures the oracle from node-semver if present.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh semverreq): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -40,4 +44,4 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@command -v node >/dev/null && echo 'semverreq: node present; research/round27/ver/gen.py regenerates the corpus (needs the `semver` package in node_modules)' || echo 'semverreq: oracle-drift needs node + node-semver; skipping'
+	@$(ROOT)/scripts/oracle-drift.sh semverreq

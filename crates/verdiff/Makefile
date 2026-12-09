@@ -5,12 +5,17 @@
 #   wasm      the library builds for wasm32-unknown-unknown without std
 #   test      cargo test --release:
 #             - oracle: accepts() == node-semver / Python packaging / Go
-#               x/mod/semver on 1155 version strings (923 acceptance-divergent),
-#               and compare() == node-semver on 96 pairs (research/round25)
+#               x/mod/semver on 1176 version strings (921 acceptance-divergent),
+#               pep440::parse() == packaging str(Version), and compare() ==
+#               node-semver on 112 pairs (research/round25)
 #             - robustness: 300k random strings never panic; accepts
 #               deterministic; SemVer precedence antisymmetric
 #
-# verify-full re-captures the oracle from node/python/go if present.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh verdiff): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -40,4 +45,4 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@command -v node >/dev/null && command -v go >/dev/null && python3 -c 'import packaging' 2>/dev/null && echo 'verdiff: node/go/python packaging present; research/round25/ver/gen.py regenerates the corpus' || echo 'verdiff: oracle-drift needs node semver + go + python packaging; skipping'
+	@$(ROOT)/scripts/oracle-drift.sh verdiff
