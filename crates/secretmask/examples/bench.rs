@@ -1,10 +1,13 @@
 //! `cargo run --release -p secretmask --example bench`: scan and mask speed on
-//! an 8 MB log (the app fixture every 20 lines of ordinary log), native.
+//! an 8 MB log (a block of secrets every 20 lines of ordinary log), native.
 use std::time::Instant;
 
 fn main() {
-    let log = secretmask::samples::expand(include_str!(
-        "../../../apps/secretmask/tests/fixtures/app.log"
+    let log = secretmask::samples::expand(concat!(
+        "GITHUB_TOKEN={{github:1}}\nOLD={{github-bad:2}}\nAWS_ACCESS_KEY_ID={{aws-id:3}}\n",
+        "AWS_SECRET_ACCESS_KEY={{aws-secret:3}}\nAuthorization: Bearer {{jwt:4}}\n",
+        "DATABASE_URL=postgres://app:{{password:5}}@db:5432/app\nslack: {{slack:6}}\n",
+        "aws_access_key_id = AKIAIOSFODNN7EXAMPLE\n{{pem:7}}\n",
     ));
     let line = "2026-12-09 11:02:11 INFO  request id=4f9c2a7e-1b3d-4c5e-9f00-112233445566 path=/api/orders status=200 took=12ms\n";
     let mut doc = String::new();
