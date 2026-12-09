@@ -137,6 +137,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [purl](crates/purl) | packageurl-go와 바이트 단위로 같은 Package URL 파서·정규화기 |
 | [spdx](crates/spdx) | npm과 같은 SPDX 라이선스 표현식 파서 + 라이선스 만족 판정 |
 | [imgref](crates/imgref) | 컨테이너 이미지 레퍼런스 정규화 + distribution/containerd/ggcr 불일치 탐지 |
+| [wheeltags](crates/wheeltags) | pip과 같은 wheel 호환 판정: 파일 이름·태그 우선순위(manylinux·musllinux·macOS·Windows)와 설치 안 되는 이유. `pip --platform`의 조용한 동작까지 재현 |
 
 ### 웹·API 표준
 

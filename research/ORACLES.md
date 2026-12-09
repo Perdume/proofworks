@@ -1,6 +1,6 @@
 # Oracle drift
 
-31 crates claim "0 mismatches against the reference implementation". Each such
+32 crates claim "0 mismatches against the reference implementation". Each such
 claim rests on a corpus that a reference implementation (the *oracle*) produced
 and that the crate's tests compare against. `make oracle-drift.<crate>` (also
 the last step of `make verify-full.<crate>`) re-runs that oracle and checks
@@ -8,7 +8,7 @@ the committed corpus is exactly what it produces today.
 
 ```
 make oracle-drift.base32      # one crate
-make oracle-drift             # all 31 (about 20 s with warm caches)
+make oracle-drift             # all 32 (about 20 s with warm caches)
 scripts/oracle-drift.sh --list
 ```
 
@@ -93,6 +93,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | uritemplate | RFC 6570 suite, uri-templates/uritemplate-test@4171dac | 4 suite files, `tests/corpus.rs` |
 | uucode | CPython `binascii` | `tests/corpus.rs` |
 | verdiff | npm semver 7.8.6, PyPI packaging 26.3, Go golang.org/x/mod v0.33.0 | `tests/corpus.rs` |
+| wheeltags | PyPI packaging 26.3 + pip 26.3 (`packaging.tags`, `pip install --dry-run` on built wheels), CPython 3.13 `str` tables | 7 `tests/data/*.tsv`, `src/unicode.rs` |
 
 The seven crates whose tests used hand-transcribed tables (floatparse,
 hexguard, imgref, jsonguard, numguard, pctguard, qsguard) now have a generated
