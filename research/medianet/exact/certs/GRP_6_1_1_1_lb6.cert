@@ -1,0 +1,8 @@
+# median of 9 on sorted groups 6,1,1,1 lower bound 6: every h < 6 refuted (exact synthesis, research/medianet/exact/maj_cnf.py --heights 6,1,1,1)
+# columns: h  status  solve_s  check_s  cnf_sha256  proof_sha256  drat-trim
+5  UNSAT  0.02  0.20  58142354c10e05fe  798c700e42225312  s VERIFIED
+4  UNSAT  0.01  0.20  5b9ac53cb17ab3c9  3f7b3779e6fe761f  s VERIFIED
+3  UNSAT  0.01  0.19  bdb14646fd4d5eaa  f25a5c39c1510e03  s VERIFIED
+2  UNSAT  0.02  0.20  445b32dfd583f99c  7c2061159b7f150c  s VERIFIED
+1  UNSAT  0.01  0.05  79171d64f54b7095  c2cfec1805ff2a61  s VERIFIED
+median of 9 on sorted groups 6,1,1,1: all h < 6 refuted and verified

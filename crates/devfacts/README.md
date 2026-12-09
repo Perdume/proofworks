@@ -8,6 +8,7 @@ Ask a model whether a file is ignored, who has to review a path, or what indenta
 - `!build/keep.txt` after `build/` re-includes nothing, because git never looks inside an excluded directory;
 - in CODEOWNERS the **last** matching line wins, and on GitHub `/apps/*` owns only the direct children of `apps/`;
 - an `.editorconfig` that sets `indent_style = tab` for `Makefile` still takes `indent_size` from `[*]`;
+- a diff that `git apply` accepts with exit status 0 can still land on another copy of the same lines;
 - in robots.txt `Disallow: /private` also blocks `/private-notes`, a `User-agent: GPTBot` group replaces the `*` group for GPTBot instead of adding to it, and Googlebot takes the longest matching rule while Python's `urllib.robotparser` before 3.13.14 takes the first;
 - the cron line `0 0 1 * MON` runs on the 1st **and** on every Monday, and a 02:30 job on a DST night runs at 03:00 under cronie but not at all in a Kubernetes CronJob;
 - npm's `^0.2.3` stops before 0.3.0 and never picks `0.2.4-beta.1`; `Apache 2.0` and `mit` are not SPDX ids; Kubernetes stores `0.5` as `500m`, and `1G` is less than `1Gi`;
@@ -29,7 +30,7 @@ And for text length, which models cannot count at all: `👨‍👩‍👧` is 1
 
 Each devfacts tool answers from an engine of this workspace that is checked against the real program, and names the rule that decided.
 
-> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·CSP·날짜 형식 문자열·URL 해석의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, robots.txt가 크롤러(Googlebot, GPTBot 등)의 URL 접근을 막는지와 Google·Python 파서가 엇갈리는지, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값, lockfile 변경이 실제로 추가·제거·업그레이드하는 패키지(semver 단계, 직접 의존성 여부)와 diff 화면에 안 보이는 변조 신호(같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트, 중복 JSON 키)를 알려 주고, 조합 테스트(pairwise·t-wise) 표를 만들거나 기존 테스트 표가 빠뜨린 값 조합과 제약을 어긴 행을 찾아 줍니다(돌려주는 표는 매번 전수 재검). 브라우저(Chrome)가 교차 출처 `fetch()`를 CORS로 막는지와 막는 단계·콘솔 메시지·고칠 응답 헤더, 페이지의 Content-Security-Policy(헤더, report-only, `<meta>`)가 스크립트·스타일·이미지·fetch·프레임·object·인라인 코드·이벤트 핸들러·eval·WebAssembly·다른 사이트의 프레임 삽입을 허용하는지와 결정한 지시어(폴백 포함), Chromium이 찍는 콘솔 메시지와 JavaScript 오류 그대로, 허용하게 만드는 가장 작은 수정(추가할 소스, nonce, 해시, `'strict-dynamic'` 아래 삽입, https 주소로 요청, 다시 검사해 확인)(`csp_check`), 날짜 형식 문자열이 각 라이브러리(Java·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP)에서 실제로 찍는 값과 함정(주 기준 연도 `YYYY`, 연중 일 `DD`, 분 `mm`, 다른 계열 문법)·번역, 응답을 CDN(공유 캐시)과 브라우저(개인 캐시)가 저장하는지, 얼마 동안 신선한지, 몇 초 뒤 같은 요청이 캐시에서 나가는지 재검증되는지(보낼 `If-None-Match`·`If-Modified-Since`)와 시간에 따른 변화, 304가 저장된 응답을 어떻게 바꾸는지, npm http-cache-semantics와 Chromium이 다르게 판단하는 곳(`http_cache_check`), 상대 URL(링크, 리디렉션 Location)이 브라우저(WHATWG)·RFC 3986·Python urljoin·Go에서 각각 어디로 풀리는지와 서로 다른 이유, Python 의존성 줄(requirements.txt·pyproject.toml·Requires-Dist의 PEP 508)과 버전 지정자(`~=`, `==1.*`, 로컬 버전 `+cu121`, 프리릴리스)가 pip에서 받는 버전과 pip가 고를 버전, 마커가 주어진 Python·플랫폼에서 참인지와 그 비교 하나하나(`python_version in` 부분 문자열 함정 포함)도 알려 줍니다(`python_requirement_check`). wheel 파일이 주어진 Python·머신(glibc·musl 버전, macOS 버전과 아키텍처, Windows) 또는 `pip --platform` 옵션에서 설치되는지, 안 되면 이유(glibc가 낮음, abi3와 free-threaded, 아키텍처, pip의 `--platform` 문자 그대로 해석)와 여러 wheel 중 pip가 고르는 것도 알려 줍니다(`wheel_compat`). 글자 수는 단위마다 정확히 셉니다: UTF-8 바이트, UTF-16(JavaScript `.length`, HTML `maxlength`), 코드 포인트(Python `len`), 자소 클러스터(사람이 보는 글자), 터미널 폭, X 가중 길이, SMS 메시지 수(GSM-7/UCS-2), CP949·EUC-KR 바이트, MySQL·PostgreSQL·SQL Server·Oracle `VARCHAR(n)`에 넣었을 때의 결과(오류 코드, 저장 못 하는 문자, 끝 공백 버림)와 한도 안으로 자를 위치(자소 경계, 바이트·JavaScript·Python 인덱스), 보이지 않는 문자와 방향 제어 문자까지 알려 줍니다(`text_measure`). git 설정은 git이 실제로 읽는 파일(시스템·`~/.gitconfig`·저장소·worktree와 그 include)을 그대로 따라가서, 키마다 git이 쓰는 값과 그 값을 정한 파일·줄, 덮어쓴 앞선 값, `includeIf`(gitdir·onbranch·hasconfig)가 적용되지 않은 이유(끝의 `/` 누락 등), `insteadOf`·`pushInsteadOf`로 바뀐 URL, URL에 대해 git이 차례로 부르는 credential helper와 적용되지 않는 `credential.<url>` 항목과 그 이유, 커밋에 찍힐 작성자·커미터, git이 거부하는 별칭과 그 메시지를 알려 줍니다(`gitconfig_explain`, 비밀번호·토큰은 가림). Docker 없이 `docker compose config`와 같은 실효 설정을 계산하고, 서비스의 각 키를 어느 파일 몇째 줄이 정했는지와 여러 파일이 합쳐지는 규칙(ports는 이어붙이기, command는 통째 교체, environment는 이름별 병합), 보간된 변수의 값과 출처(셸·.env·미설정), 빈 문자열이 된 변수, 프로필 때문에 빠진 서비스, docker compose가 낼 오류 문구까지 알려 줍니다(`compose_config`). glob 패턴 목록이 경로를 고르는지는 도구별로(minimatch 9/10/11, picomatch 2/4, bash, git, EditorConfig, Python fnmatch·pathlib·glob, Go, BuildKit `.dockerignore`, GitHub Actions 필터, CODEOWNERS) 각자의 목록 규칙(마지막 일치 줄이 결정, `!` 부정)으로 판정하고 결정한 패턴과 도구 간 불일치를 묶어 보여 주며, `.gitignore`·`.dockerignore`·`CODEOWNERS`·`.editorconfig` 파일 이름으로 방언을 고르고 GitHub 워크플로가 push에 대해 실행되는지도 알려 줍니다(`glob_match`). 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
+> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·CSP·날짜 형식 문자열·URL 해석의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, robots.txt가 크롤러(Googlebot, GPTBot 등)의 URL 접근을 막는지와 Google·Python 파서가 엇갈리는지, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값, lockfile 변경이 실제로 추가·제거·업그레이드하는 패키지(semver 단계, 직접 의존성 여부)와 diff 화면에 안 보이는 변조 신호(같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트, 중복 JSON 키)를 알려 주고, 조합 테스트(pairwise·t-wise) 표를 만들거나 기존 테스트 표가 빠뜨린 값 조합과 제약을 어긴 행을 찾아 줍니다(돌려주는 표는 매번 전수 재검). 브라우저(Chrome)가 교차 출처 `fetch()`를 CORS로 막는지와 막는 단계·콘솔 메시지·고칠 응답 헤더, 페이지의 Content-Security-Policy(헤더, report-only, `<meta>`)가 스크립트·스타일·이미지·fetch·프레임·object·인라인 코드·이벤트 핸들러·eval·WebAssembly·다른 사이트의 프레임 삽입을 허용하는지와 결정한 지시어(폴백 포함), Chromium이 찍는 콘솔 메시지와 JavaScript 오류 그대로, 허용하게 만드는 가장 작은 수정(추가할 소스, nonce, 해시, `'strict-dynamic'` 아래 삽입, https 주소로 요청, 다시 검사해 확인)(`csp_check`), 날짜 형식 문자열이 각 라이브러리(Java·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP)에서 실제로 찍는 값과 함정(주 기준 연도 `YYYY`, 연중 일 `DD`, 분 `mm`, 다른 계열 문법)·번역, 응답을 CDN(공유 캐시)과 브라우저(개인 캐시)가 저장하는지, 얼마 동안 신선한지, 몇 초 뒤 같은 요청이 캐시에서 나가는지 재검증되는지(보낼 `If-None-Match`·`If-Modified-Since`)와 시간에 따른 변화, 304가 저장된 응답을 어떻게 바꾸는지, npm http-cache-semantics와 Chromium이 다르게 판단하는 곳(`http_cache_check`), 상대 URL(링크, 리디렉션 Location)이 브라우저(WHATWG)·RFC 3986·Python urljoin·Go에서 각각 어디로 풀리는지와 서로 다른 이유, Python 의존성 줄(requirements.txt·pyproject.toml·Requires-Dist의 PEP 508)과 버전 지정자(`~=`, `==1.*`, 로컬 버전 `+cu121`, 프리릴리스)가 pip에서 받는 버전과 pip가 고를 버전, 마커가 주어진 Python·플랫폼에서 참인지와 그 비교 하나하나(`python_version in` 부분 문자열 함정 포함)도 알려 줍니다(`python_requirement_check`). wheel 파일이 주어진 Python·머신(glibc·musl 버전, macOS 버전과 아키텍처, Windows) 또는 `pip --platform` 옵션에서 설치되는지, 안 되면 이유(glibc가 낮음, abi3와 free-threaded, 아키텍처, pip의 `--platform` 문자 그대로 해석)와 여러 wheel 중 pip가 고르는 것도 알려 줍니다(`wheel_compat`). 글자 수는 단위마다 정확히 셉니다: UTF-8 바이트, UTF-16(JavaScript `.length`, HTML `maxlength`), 코드 포인트(Python `len`), 자소 클러스터(사람이 보는 글자), 터미널 폭, X 가중 길이, SMS 메시지 수(GSM-7/UCS-2), CP949·EUC-KR 바이트, MySQL·PostgreSQL·SQL Server·Oracle `VARCHAR(n)`에 넣었을 때의 결과(오류 코드, 저장 못 하는 문자, 끝 공백 버림)와 한도 안으로 자를 위치(자소 경계, 바이트·JavaScript·Python 인덱스), 보이지 않는 문자와 방향 제어 문자까지 알려 줍니다(`text_measure`). git 설정은 git이 실제로 읽는 파일(시스템·`~/.gitconfig`·저장소·worktree와 그 include)을 그대로 따라가서, 키마다 git이 쓰는 값과 그 값을 정한 파일·줄, 덮어쓴 앞선 값, `includeIf`(gitdir·onbranch·hasconfig)가 적용되지 않은 이유(끝의 `/` 누락 등), `insteadOf`·`pushInsteadOf`로 바뀐 URL, URL에 대해 git이 차례로 부르는 credential helper와 적용되지 않는 `credential.<url>` 항목과 그 이유, 커밋에 찍힐 작성자·커미터, git이 거부하는 별칭과 그 메시지를 알려 줍니다(`gitconfig_explain`, 비밀번호·토큰은 가림). Docker 없이 `docker compose config`와 같은 실효 설정을 계산하고, 서비스의 각 키를 어느 파일 몇째 줄이 정했는지와 여러 파일이 합쳐지는 규칙(ports는 이어붙이기, command는 통째 교체, environment는 이름별 병합), 보간된 변수의 값과 출처(셸·.env·미설정), 빈 문자열이 된 변수, 프로필 때문에 빠진 서비스, docker compose가 낼 오류 문구까지 알려 줍니다(`compose_config`). glob 패턴 목록이 경로를 고르는지는 도구별로(minimatch 9/10/11, picomatch 2/4, bash, git, EditorConfig, Python fnmatch·pathlib·glob, Go, BuildKit `.dockerignore`, GitHub Actions 필터, CODEOWNERS) 각자의 목록 규칙(마지막 일치 줄이 결정, `!` 부정)으로 판정하고 결정한 패턴과 도구 간 불일치를 묶어 보여 주며, `.gitignore`·`.dockerignore`·`CODEOWNERS`·`.editorconfig` 파일 이름으로 방언을 고르고 GitHub 워크플로가 push에 대해 실행되는지도 알려 줍니다(`glob_match`). 패치는 모든 hunk가 파일에서 딱 한 곳에만 맞을 때만 적용합니다(`patch_apply`, 아니면 후보 줄과 git이 골랐을 줄을 보고하고 아무것도 쓰지 않음). 한 곳에만 맞는 diff도 만들어 줍니다(`diff_unique`). 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
 
 ## Install and register
 
@@ -40,7 +41,7 @@ cargo install --git https://github.com/Perdume/proofworks proofkit
 claude mcp add proofkit -- proofkit mcp          # Claude Code
 ```
 
-The `devfacts` binary serves only these tools and stays for setups that already register it:
+proofkit's server is read-only by promise, so it carries every devfacts tool except `patch_apply`, the one that writes files. To let an agent apply patches, register `devfacts` (alone or next to proofkit). The `devfacts` binary serves only these tools, all of them:
 
 ```sh
 cargo install --git https://github.com/Perdume/proofworks devfacts
@@ -67,6 +68,8 @@ Paths are relative to the project root: the tool's `root` argument, else `$CLAUD
 | `gitignore_whatif` | the files a proposed `.gitignore` edit would ignore or un-ignore, tracked files it cannot affect, added rules that match nothing; nothing is written | adding `*.log` to stop committing a log that is already tracked |
 | `codeowners_lookup` | GitHub's owners of each path (search order `.github/`, root, `docs/`), the deciding line, earlier lines it overrides, lines GitHub skips, where gitignore-style readers disagree | "the first match wins"; "`/apps/*` covers `apps/web/index.ts`" |
 | `editorconfig_resolve` | the effective properties of each file and the file and `[section]` that set each one, up to `root = true` | taking indentation from a neighbouring file, or assuming `[Makefile]` tabs are 8 wide |
+| `patch_apply` | applies a unified diff only if every hunk matches exactly one place (git apply's matching rules), all files or none; otherwise every candidate line and the one `git apply` would have used, or the closest partial match with the expected and found line | "git apply succeeded, so it changed the right code" when the hunk's context occurs more than once |
+| `diff_unique` | a unified diff whose hunks each match exactly one place in the original (context widened only where needed), checked by applying it back | handing out `git diff` output whose 3 lines of context also match another copy |
 | `robots_check` | whether each crawler may fetch each URL under the project's robots.txt (or given text), as Googlebot and each CPython `urllib.robotparser` release decide it: the deciding line, whether the readers disagree, lines they read differently | "`Disallow: /private` only blocks the directory"; "a `GPTBot` group adds to the `*` rules"; "the first matching rule wins" (it does only in Python before 3.13.14) |
 | `cron_schedule` | the next (or previous) runs of a cron line in cronie, Kubernetes, Quartz, GitHub Actions or AWS, in UTC and local time, each field in words, the day-of-month/day-of-week rule, what happens at DST changes, and where the other schedulers would run it differently (with dates) | "`0 0 1 * MON` is the first Monday"; GitHub schedules in local time; a 02:30 job runs every night |
 | `semver_check` | for each version whether npm's range accepts it and why not (outside the range, or only npm's prerelease rule), the range desugared as node-semver prints it, the version npm would pick | `^0.2.3` allows 0.3.0; `>=1.0.0` matches `2.0.0-rc.1`; Cargo's reading of a bare `1.2` |
@@ -598,6 +601,86 @@ $ devfacts call --summary glob_match '{"patterns":["sub-project/**","!sub-projec
 GitHub Actions filter: `sub-project/docs/a.md` is not included by the filter (line 2 `!sub-project/docs/**`). GitHub Actions paths: the workflow does not run for this push.
 ```
 
+Patches: `m.py` has the same block in `a()`, `b()` and `c()`, and a plain `diff -u` fixes `b()`:
+
+```console
+$ mkdir patch && printf 'def %s():\n    x = load()\n    if x is None:\n        return 0\n    y = x + 1\n    z = y * 2\n    w = z - 1\n    return w\n\n' a b c > patch/m.py
+$ sed '14s/x + 1/x + 2/' patch/m.py > patch/m.new && diff -u --label a/m.py --label b/m.py patch/m.py patch/m.new > patch/fix-b.patch; cat patch/fix-b.patch
+--- a/m.py
++++ b/m.py
+@@ -11,7 +11,7 @@
+     x = load()
+     if x is None:
+         return 0
+-    y = x + 1
++    y = x + 2
+     z = y * 2
+     w = z - 1
+     return w
+```
+
+Before it is applied, eight imports are added at the top of the file. `git apply` exits 0 and changes `a()`:
+
+```console
+$ cp patch/m.py patch/m.orig && { printf 'import mod%s\n' 1 2 3 4 5 6 7 8; echo; cat patch/m.orig; } > patch/m.py && cp patch/m.py patch/m.drifted
+$ cd patch && git apply fix-b.patch && grep -n 'def \|x + 2' m.py
+10:def a():
+14:    y = x + 2
+19:def b():
+28:def c():
+```
+
+`patch_apply` on the same file writes nothing and lists the candidates:
+
+```console
+$ cp patch/m.drifted patch/m.py && python3 -c 'import json; print(json.dumps({"root": "patch", "patch": open("patch/fix-b.patch").read()}))' > patch/args.json
+$ devfacts call --summary patch_apply - < patch/args.json
+Refused, nothing was written: m.py hunk 1 matches 3 places (lines 11, 20, 29); git apply would silently use line 11.
+$ devfacts call patch_apply - < patch/args.json | python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin)["files"][0]["hunks"][0], indent=2))'
+{
+  "index": 1,
+  "header": "@@ -11,7 +11,7 @@",
+  "patch_line": 3,
+  "status": "ambiguous",
+  "candidates": [
+    11,
+    20,
+    29
+  ],
+  "git_would_pick": 11,
+  "hint": "The context of this hunk occurs 3 times in m.py (lines 11, 20, 29); git apply would have silently used line 11. Add unchanged lines from around the intended spot until the context occurs once, or call diff_unique with path and the intended new content."
+}
+$ cmp patch/m.py patch/m.drifted && echo unchanged
+unchanged
+```
+
+`diff_unique` makes the patch from the original and the intended new text; it widens the context only as far as `def b():`, and that patch lands in `b()`:
+
+```console
+$ python3 -c 'import json; print(json.dumps({"old_content": open("patch/m.orig").read(), "new_content": open("patch/m.new").read(), "label": "m.py"}))' | devfacts call diff_unique - | python3 -c 'import json, sys; print(json.load(sys.stdin)["diff"], end="")' > patch/fix-b-unique.patch; cat patch/fix-b-unique.patch
+--- a/m.py
++++ b/m.py
+@@ -10,10 +10,10 @@
+ def b():
+     x = load()
+     if x is None:
+         return 0
+-    y = x + 1
++    y = x + 2
+     z = y * 2
+     w = z - 1
+     return w
+ 
+ def c():
+$ python3 -c 'import json; print(json.dumps({"root": "patch", "patch": open("patch/fix-b-unique.patch").read()}))' | devfacts call --summary patch_apply -
+Applied 1 hunk to 1 file (m.py line 19); every hunk matched exactly one place.
+$ grep -n 'def \|x + 2' patch/m.py
+10:def a():
+19:def b():
+23:    y = x + 2
+28:def c():
+```
+
 ## Command line
 
 ```console
@@ -606,6 +689,8 @@ gitignore_check           Is this path ignored by git, and why
 gitignore_whatif          Preview what a .gitignore edit changes
 codeowners_lookup         Who owns this path under CODEOWNERS
 editorconfig_resolve      Effective EditorConfig settings for a file
+patch_apply               Apply a patch only where it matches exactly one place
+diff_unique               Make a diff whose hunks match exactly one place
 robots_check              May this crawler fetch this URL under robots.txt
 cron_schedule             When a cron line really runs, per scheduler
 semver_check              Which versions an npm range accepts
@@ -614,7 +699,6 @@ k8s_quantity              What Kubernetes stores for a quantity
 test_matrix               Pairwise / t-wise test table (generate or check)
 lockfile_diff             What a lockfile change adds, upgrades and hides
 cors_check                Why a cross-origin fetch() is blocked by CORS, and the fix
-csp_check                 Whether a Content-Security-Policy lets the page load or run something, and the fix
 http_cache_check          Is this response cached, for how long, and when is it revalidated
 date_format               What a date format pattern prints, and its traps
 url_resolve               What a relative URL resolves to in browsers, RFC 3986, Python and Go
@@ -654,6 +738,7 @@ glob_match                Does this glob pattern list match these paths, per too
 - **wheel_compat against packaging 26.3 and pip 26.3**: wheeltags' recorded corpus goes through the tool as JSON arguments: 5,483 wheel file names (4,437 valid, real PyPI names and broken ones) parse as `packaging.utils.parse_wheel_filename` does (name, version, build tag, tags, and the kind of error); 2,336 real PyPI tag strings in each of 34 environments (CPython, PyPy and free-threaded builds on glibc and musl Linux, macOS, Windows, iOS and Android machines, and `pip --platform` option sets) get the same verdict and the same rank as pip's tag priority, 79,424 verdicts, every refusal with a reason; and in all 38 recorded `pip install --dry-run --only-binary=:all:` scenarios the tool picks the wheel pip picked. The engine's own gate ([wheeltags](../wheeltags)) checks the tag lists themselves (525 machines, 322 `--platform` option sets) against packaging and pip.
 - **compose_config against docker compose**: composespec's recorded corpus (4,627 cases from research/composespec/gen.py: every interpolation form, `.env` and `env_file` precedence, every service field in valid and invalid forms, scalars, multi-file merge with `!reset`/`!override`, `extends`, profiles, schema errors, project naming and top-level resources; answers recorded from docker compose v5.8.1's own `config` command) is written to disk case by case and asked through the tool with the same `-f`, `--env-file`, `--profile`, `-p`, `--project-directory` and shell environment. On every case the tool says exactly what the engine says for the same files from memory (YAML text or error message, and the warnings), so reading through the root adds and loses nothing; and the tool gives docker compose's answer, YAML byte for byte or the same error and warnings, on all 4,596 cases the engine supports that can be asked inside a root (the 24 others hold a raw U+2028/U+2029, which the engine reports as unsupported; 7 more set `--project-directory` above the case directory). Each `merge` description is checked against the engine by merging a base and an override that both set the key.
 - **glob_match against the real programs**: globdiff's recorded corpora go through the tool as JSON arguments, one call per pattern: 889,610 answers recorded from minimatch 9.0.9/10.2.6/11.0.12, picomatch 4.0.7/4.0.3/2.3.2, bash 5.3, git 2.56.1, EditorConfig core-py 0.17.1, CPython 3.11/3.12/3.13 (`fnmatch`, `PurePath.match`, `full_match`, `glob`), Go `path.Match`/`filepath.Match` and BuildKit's `.dockerignore` walk (random patterns, the libraries' own test files, globdiff's findings), and 34,788 answers of the Go-regexp model of GitHub's filter matcher; every answer is the recorded one (3,370 EditorConfig answers globdiff declines and 4,255 on which core-py raises are counted apart). On github.com itself: all 413 workflows GitHub loaded or refused and all 8,195 recorded pushes and refs (did the workflow run?) through `github_filter`, and 62 CODEOWNERS lines through GitHub's syntax check. Files read from disk: 80 random `.gitignore` files (comments, blank lines, `!`, anchors, escapes, trailing spaces) give, for 1,538 files and directories, the verdict and the deciding line of `git check-ignore -v -n --no-index`; 800 random multi-line `.dockerignore` files (research/devfacts/glob/gen_dockerignore.py) give, for 12,883 paths, what BuildKit's moby/patternmatcher + fsutil walk leaves out of the build context (a directory the tool leaves out is sent only to hold a file re-included below it, 10 times).
+- **patch_apply against patchguard and git**: patchguard's drift benchmark (2,300 drifted files with repeated blocks x 3 patch kinds) through the tool, writing to disk: 6,900 verdicts, hunk lines and refusal details equal the engine's, every applied file equals the recorded `git apply` 2.43 output, and the tallies equal patchguard's `bench/BENCH.md`. Live: 2,850 runs give the same per-hunk verdict as `patchguard apply --check --json`, the 1,383 the tool applied give the same bytes as `git apply`, 950 `diff_unique` outputs equal `patchguard diff`, and a `git diff -M -C` patch (modify, create, delete, rename of an executable, copy, mode change) leaves the same tree, modes included, as `git apply`. All or nothing across files, `..`, absolute paths, `.git` and symbolic links refused, 3,000 mutated patches without an internal error, a write outside the root or a partial write.
 - **Live, beyond the recordings** (`make verify-full`, needs node, npm and Go): random ranges, versions, SPDX expressions and policies sent to `devfacts mcp` over stdio and compared with the real semver 7.8.6, spdx-expression-parse 5.0.0 and spdx-satisfies 6.0.1 (13,000 ranges and 13,000 expressions with policies over six seeds while building this, all equal), and fresh quantities and pairs labelled by the pinned apimachinery oracle (60,000 strings and 8,467 `Cmp` pairs over three seeds, all equal).
 - **gitconfig_explain against git**: 120 random homes and repositories (global and XDG config, the repository's config, `include.path` and `includeIf` with `gitdir:`, `gitdir/i:`, `onbranch:`, `hasconfig:remote.*.url:` and misspelt conditions, relative, `~/` and missing includes, nested includes): for every key git lists, the tool's values with their files, scopes and order equal `git config --list --show-origin --show-scope`, the value equals `git config --get`, and every include is read exactly when git lists the settings of its file (about 2,000 values and 400 includes); 60 sets of `insteadOf` / `pushInsteadOf` rules and remotes give the URLs of `git ls-remote --get-url` and `git remote get-url [--push] --all`; 60 sets of `credential.*` sections give, for five URLs each, the helper commands `git credential fill` runs, in order; 150 aliases give git's verdict, message and exit status when run; 80 identity settings give `git var GIT_AUTHOR_IDENT` / `GIT_COMMITTER_IDENT`, or git's death. The engine underneath ([gitconfig](../gitconfig)) is checked against git 2.43 and 2.52.0 on its own corpora (225,660 parser cases, 34,061 include trees, 20,000 `insteadOf` cases, 4,176 credential configs, alias and identity probes), and the include record the tool reports agrees with the files the load read on all 34,061 trees.
 - **Contract**: every structured result in every test matches the tool's `outputSchema`; every schema stays inside the subset `mcpserve::schema::validate` checks; arguments outside the schema are tool errors; `..`, outside absolute paths and escaping symbolic links are refused by every tool; `gitignore_whatif` writes nothing; `lockfile_diff` leaves every file of the work tree and `.git` as it was (git runs with `GIT_OPTIONAL_LOCKS=0` and no fsmonitor hook) and refuses revisions that start with `-`; the binary answers `initialize`, `tools/list` and `tools/call` over stdio; every console example in this README reproduces.
@@ -665,6 +750,7 @@ glob_match                Does this glob pattern list match these paths, per too
 - At most 1,000 paths per call; files over 4 MiB are not read (CODEOWNERS: 3 MB, GitHub's own limit).
 - git's `includeIf` config sections are not evaluated when looking for `core.excludesFile` and `core.ignoreCase`.
 - `codeowners_lookup` checks owner syntax, not whether an owner exists or has write access (that needs the GitHub API).
+- `patch_apply` takes patches up to 4 MiB and files up to 16 MiB, applies text hunks only (binary patches are refused), never follows a symbolic link, and does not touch anything under `.git`. A refused patch is a normal result (`ok: false`), so the model reads the candidates; a malformed one is a tool error that says what to send instead.
 - The EditorConfig search continues above the root up to a `root = true` file, as editors do; files read there are marked `outside_root`.
 - `robots_check` reads robots.txt from the project or from the text given; it does not fetch a live site, and it does not model what Googlebot does around the file (HTTP status codes, redirects, caching). Googlebot's 500 KiB read limit is applied (`googlebot_size_limit: false` turns it off). URLs are compared as given: pass them percent-encoded, as crawlers request them (the tool notes URLs that are not). At most 1,000 URL × crawler pairs per call.
 - `cron_schedule` lists at most 50 runs and compares the schedulers over the year after `from`; cronie's random `~` fields, `@reboot`, robfig's `@every` and Quartz's `0W` are refused with the reason rather than guessed. Without `timezone`, a `CRON_TZ=`/`TZ=` prefix or UTC is used; zone rules come from the system tzdata (or a POSIX TZ string).
