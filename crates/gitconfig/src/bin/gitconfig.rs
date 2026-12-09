@@ -704,6 +704,13 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
             None => summary.to_string(),
         },
         lint::Hazard::BadValue => {
+            let dies = at_line().find(|e| e.value().is_none()).and_then(|e| {
+                let key = String::from_utf8_lossy(e.key()).into_owned();
+                Some((lint::valueless_dies(e.key())?, key))
+            });
+            if let Some((d, key)) = dies {
+                return valueless_dies_text(d, &key);
+            }
             let refspec = at_line().find(|e| {
                 matches!(e.section(), b"remote")
                     && e.subsection().is_some()
@@ -812,22 +819,44 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
     }
 }
 
+/// What `explain` says for a key git dies on with no value.
+fn valueless_dies_text(d: &lint::ValuelessDies, key: &str) -> String {
+    let both = d.git_2_43 == d.git_2_52 && d.every_2_43 == d.every_2_52;
+    let (release, cmds, every) = if !d.git_2_52.is_empty() || d.every_2_52 {
+        (
+            if both { "git" } else { "git 2.52.0" },
+            d.git_2_52,
+            d.every_2_52,
+        )
+    } else {
+        ("git 2.43", d.git_2_43, d.every_2_43)
+    };
+    format!(
+        "no '=': {release} dies in {} ({}); give it a value or remove the line",
+        command_list(cmds, every),
+        d.message.replace("{key}", key)
+    )
+}
+
+/// "git status, git fetch and 3 more", "every command".
+fn command_list(cmds: &[&str], every: bool) -> String {
+    if every {
+        return "every command".into();
+    }
+    if cmds.iter().all(|c| c.ends_with(" in a bare repository")) {
+        return "every command in a bare repository git finds".into();
+    }
+    let shown: Vec<String> = cmds.iter().take(4).map(|c| format!("git {c}")).collect();
+    match cmds.len() {
+        n if n > 4 => format!("{} and {} more", shown.join(", "), n - 4),
+        _ => shown.join(", "),
+    }
+}
+
 /// What `explain` says for [`lint::Hazard::ValuelessCrash`]: where git
 /// 2.52.0 and 2.43 crash, and what 2.52.0 does when only 2.43 crashes.
 fn valueless_crash_text(c: &lint::ValuelessCrash) -> String {
-    let list = |cmds: &[&str], every: bool| -> String {
-        if every {
-            return "every command".into();
-        }
-        if cmds.iter().all(|c| c.ends_with(" in a bare repository")) {
-            return "every command in a bare repository git finds".into();
-        }
-        let shown: Vec<String> = cmds.iter().take(4).map(|c| format!("git {c}")).collect();
-        match cmds.len() {
-            n if n > 4 => format!("{} and {} more", shown.join(", "), n - 4),
-            _ => shown.join(", "),
-        }
-    };
+    let list = command_list;
     let new = !c.git_2_52.is_empty() || c.every_2_52;
     let old = !c.git_2_43.is_empty() || c.every_2_43;
     let mut text = String::from("no '=': ");

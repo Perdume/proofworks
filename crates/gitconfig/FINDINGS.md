@@ -852,8 +852,8 @@ git status; echo $?   # git 2.52.0: Segmentation fault, 139
   2.48): `git status`, `branch`, `remote`, `fetch`, `pull`, `push`,
   `switch`, `clone`, `ls-remote`, 14 of the 52 commands.
 - `grep.patternType`: `git log`, `show`, `grep`, `format-patch`.
-- `core.alternateRefsCommand`, `core.alternateRefsPrefixes`: `git fetch`
-  and `pull` in a repository with an alternate.
+- `core.alternateRefsCommand`, `core.alternateRefsPrefixes`: `git fetch`,
+  `pull` and `push` in a repository with an alternate.
 - `safe.bareRepository`: every command in a bare repository git finds
   (the check runs during discovery).
 - `branch.<name>.mergeOptions` (`git merge`, `pull`),
@@ -974,3 +974,43 @@ the rules across files. `gitconfig remote-url [--push] FILE NAME` prints
 the URLs git uses. `tests/insteadof.rs` holds `gitconfig::remote` to the
 records, and checks that removing a rule lint reports as shadowed changes
 nothing git does.
+
+## 20. A key with no `=` that git needs a value for: 345 keys stop git 2.52.0
+
+Most keys that do not crash on a missing value (§17) still need one:
+git stops with "error: missing value for 'user.name'" (or "bad numeric
+config value ''" for numbers) in every command that reads the key.
+`research/gitconfig/valueless/dies.py` runs §17's 52 commands for each of
+the 1,173 keys written with no value and keeps the commands whose exit
+status changed and whose first error names the key (a changed status for
+another reason is what the key does as `true`: `pull.rebase` with no
+value rebases). The fixture now fetches from and pushes to its own
+upstream (the first run of §17 shared one; rerun, the crashes are the same
+keys, and `core.alternateRefs*` also crash `git push`).
+
+- git 2.52.0 stops on 345 keys, git 2.43 on 232 (228 on both). 117 keys
+  that crash git 2.43 or that it ignores stop git 2.52.0 instead (every
+  `trace2.*` key, `core.checkStat`, `diff.dirstat`, the `fsck.<msg-id>`
+  keys, ...); git 2.43 alone stops on `init.defaultBranch`,
+  `init.templateDir`, `maintenance.<task>.schedule` and
+  `status.showUntrackedFiles`.
+- 54 keys stop 40 or more of the 52 commands on git 2.52.0:
+  `include.path` and the `trace2.*` keys 50, `user.name`, `user.email`,
+  `core.editor`, `core.abbrev`, `core.excludesFile`, `core.attributesFile`,
+  `core.whitespace`, `i18n.commitEncoding` and the other keys git's
+  default configuration reads 47.
+- `diff.renames` with no value is `true` to `git log` and `git diff`
+  but stops `git merge` and `git cherry-pick` ("missing value for
+  'diff.renames'"), on both releases: merge reads it with a callback of
+  its own.
+- `url.<base>.insteadOf` and `remote.<name>.url` stop `git status`,
+  `branch`, `fetch`, `push` and `remote` (14 commands).
+- `push.recurseSubmodules` with no value prints
+  "fatal: bad push.recursesubmodules argument: (null)": git passes the
+  NULL value to `printf("%s")`, which glibc prints as `(null)` (the C
+  standard leaves it undefined).
+
+`lint` reports these as `BadValue` (unless `ValuelessCrash` already
+applies), and the CLI says which commands stop, with git's message
+(`lint::valueless_dies`). `tests/valueless.rs` checks every key in the
+records.
