@@ -1166,3 +1166,22 @@ alias's last definition, through any chain of aliases in the file
 and, for an environment option, the `!git ...` form.
 `tests/aliasdefs.rs` holds `alias_run` to every record, including the
 exit status.
+
+## 24. A credential helper that is not installed: an error on every fetch, then the next helper
+
+Dotfiles carry helpers from one machine to another: `helper =
+osxkeychain` on Linux, `manager-core` after Git Credential Manager
+renamed it, a `!` command whose tool is gone.
+`research/gitconfig/credential/missing.sh` (log in `missing.LOG.txt`)
+configured each form before a helper that logs itself, on git 2.43 and
+2.52.0. git does not stop: it prints `git: 'credential-osxkeychain' is
+not a git command. See 'git --help'.` (or the shell's `nosuch-cmd: not
+found`, for `!` commands and absolute paths) and asks the next helper.
+It does so each time it asks for a password, and again when it stores
+or erases one.
+
+`doctor` now reports such helpers as `MissingHelper`, with the message git
+prints, looking where git does: built-in helpers (`cache`, `store`), then
+`git-credential-<name>` in git's exec path and on `PATH`, and for `!`
+commands and absolute paths the program the shell would run.
+`gitconfig credential URL` marks them in its list.

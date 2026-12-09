@@ -817,3 +817,79 @@ fn insteadof_rules() {
     );
     assert_eq!(code, 1);
 }
+
+#[test]
+fn credential_helpers_not_installed() {
+    let s = Scenario {
+        name: "credential helpers",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[credential]\n\thelper = osxkeychain\n\thelper = cache --timeout=60\n\
+                 \thelper = !gh auth git-credential\n\thelper = !no-such-tool-xyz get\n\
+                 \thelper = /no/such/helper\n\thelper =\n\
+                 [credential \"https://example.com\"]\n\thelper = installed --flag\n\
+                 \thelper = manager\n",
+            ),
+            ("bin/gh", "#!/bin/sh\n"),
+            ("exec/git-credential-installed", "#!/bin/sh\n"),
+        ],
+        dirs: &[],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("PATH", "{root}/bin"),
+            ("GIT_EXEC_PATH", "{root}/exec"),
+        ],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    #[cfg(unix)]
+    for p in ["bin/gh", "exec/git-credential-installed"] {
+        use std::os::unix::fs::PermissionsExt;
+        let p = root.join(p);
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let out = command(BIN, &s, &root).arg("doctor").output().unwrap();
+    let out = String::from_utf8(out.stdout)
+        .unwrap()
+        .replace(&*root.to_string_lossy(), "{root}");
+    let note = |line: u32, key: &str, cmd: &str, why: &str| {
+        format!(
+            "{{root}}/home/.gitconfig:{line}: MissingHelper: {key} runs '{cmd}', which is not \
+             installed: each time git asks it for a password {why}, and goes on with the next \
+             helper\n"
+        )
+    };
+    assert_eq!(
+        out,
+        [
+            note(
+                2,
+                "credential.helper",
+                "git credential-osxkeychain get",
+                "git says \"git: 'credential-osxkeychain' is not a git command\""
+            ),
+            note(
+                5,
+                "credential.helper",
+                "no-such-tool-xyz get get",
+                "the shell says 'no-such-tool-xyz: not found'"
+            ),
+            note(
+                6,
+                "credential.helper",
+                "/no/such/helper get",
+                "the shell says '/no/such/helper: not found'"
+            ),
+            note(
+                10,
+                "credential.https://example.com.helper",
+                "git credential-manager get",
+                "git says \"git: 'credential-manager' is not a git command\""
+            ),
+        ]
+        .concat()
+    );
+}

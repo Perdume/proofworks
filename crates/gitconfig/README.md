@@ -168,7 +168,10 @@ cargo picks helpers its own way (git2-rs's `CredentialHelper`: the URL as
 written, then `<scheme>://<host>`, then `credential.helper`, one value
 each), alike with git in 153 of 1,196 measured cases (FINDINGS.md §22);
 `credential::git2_settings` models it and the CLI shows cargo's list
-when it differs.
+when it differs. Helpers that are not installed (`osxkeychain` on Linux,
+the old `manager-core`) are marked there, and `doctor` reports them
+(`MissingHelper`): git prints an error each time it asks one, then goes
+on (FINDINGS.md §24).
 
 `lint` reports aliases git cannot run (`BadAlias`, FINDINGS.md §23,
 measured on git 2.43 and 2.52.0): `lg = --no-pager log` (an option that

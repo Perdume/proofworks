@@ -102,6 +102,9 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   `git2 = { version = "=0.21.0", default-features = false, features =
   ["vendored-libgit2", "cred"] }` and `url = "2"`) →
   `credential-git2-0.21.0.tsv`. FINDINGS.md §22.
+  `credential/missing.sh` → `missing.LOG.txt`: what git does with a
+  helper that is not installed (each form), on git 2.43 and 2.52.0.
+  FINDINGS.md §24.
 - `aliasdefs/probe.py` → `aliasdefs-git-*.tsv`: 147 sets of `alias.*`
   entries run as `git <name>` (quoting, every global option at the start
   of an alias, empty values, recursion, loops, chains), with git's exit

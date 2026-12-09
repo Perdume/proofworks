@@ -363,6 +363,9 @@ fn credential(url: &str, files: &[String], dialect: Dialect) -> ExitCode {
             out += " (partial URL, compared field by field)";
         }
         out += "\n";
+        if let Some(why) = helper_missing(e.value().unwrap(), &mut env) {
+            out += &format!("     not installed: {why}, and git goes on with the next\n");
+        }
     }
     // Helpers an empty `helper =` threw away, with the entry that did it.
     let mut dropped: Vec<(&gitconfig::Entry, &gitconfig::Entry)> = Vec::new();
@@ -1246,6 +1249,37 @@ fn command_found(program: &[u8], env: &mut gitconfig::include::StdEnv) -> bool {
         .any(|p| is_program(&p))
 }
 
+/// What git prints when the program a `credential.helper` value runs is
+/// not installed (it then goes on with the next helper), or `None` when
+/// it is installed or cannot be checked (a complex shell command, a
+/// relative path).
+fn helper_missing(helper: &[u8], env: &mut gitconfig::include::StdEnv) -> Option<String> {
+    if let Some(shell) = helper.strip_prefix(b"!") {
+        let (program, _) = lint::command_program(shell.trim_ascii_start())?;
+        return (!command_found(program, env)).then(|| {
+            let p = String::from_utf8_lossy(program);
+            format!("the shell says '{p}: not found'")
+        });
+    }
+    if helper.first() == Some(&b'/') {
+        let (program, _) = lint::command_program(helper)?;
+        return (!command_found(program, env)).then(|| {
+            format!(
+                "the shell says '{}: not found'",
+                String::from_utf8_lossy(program)
+            )
+        });
+    }
+    let name = helper.split(|c| c.is_ascii_whitespace()).next()?;
+    let mut cmd = b"credential-".to_vec();
+    cmd.extend_from_slice(name);
+    if lint::builtin_command(&cmd).is_some() || git_program(&cmd).is_some() {
+        return None;
+    }
+    let cmd = String::from_utf8_lossy(&cmd);
+    Some(format!("git says \"git: '{cmd}' is not a git command\""))
+}
+
 fn is_program(p: &std::path::Path) -> bool {
     let Ok(m) = std::fs::metadata(p) else {
         return false;
@@ -1482,6 +1516,29 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                 format!(
                     "MissingCommand: {key} runs {}, which is not installed (not on PATH): {effect}",
                     String::from_utf8_lossy(program)
+                ),
+            ));
+        }
+    }
+    // Credential helpers that are not installed: git says so each time it
+    // asks one for a password (and on store and erase), then goes on.
+    for loc in loaded.entries() {
+        let e = loc.entry;
+        let Some(helper) = e.value().filter(|v| !v.is_empty()) else {
+            continue;
+        };
+        if e.section() != b"credential" || e.name() != b"helper" {
+            continue;
+        }
+        if let Some(why) = helper_missing(helper, &mut env) {
+            path_notes.push((
+                loc.path.to_vec(),
+                e.span().start,
+                format!(
+                    "MissingHelper: {} runs '{}', which is not installed: each time git asks it \
+                     for a password {why}, and goes on with the next helper",
+                    String::from_utf8_lossy(e.key()),
+                    String::from_utf8_lossy(&gitconfig::credential::helper_command(helper, "get"))
                 ),
             ));
         }
