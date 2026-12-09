@@ -35,6 +35,9 @@ python3 research/sortnet/solve.py research/sortnet/results/prefixes/<prefix file
 | 28 | 13 | SAT | 1575 | 777 | 574,209 | --merge-last | 91.98 | `073e0e7b67_n28_p2.txt` | verified 2^28: depth 13, size 166 |
 | 28 | 13 | UNSAT | 1023 | 994 | 580,907 | --sym-layers 4 | 999.32 | `a09d2d852d_p00_o1023.txt` | first 4 suffix layers mirror-tied, last 3 free |
 | 28 | 13 | SAT | 2905 | 1442 | 1,191,181 | symmetric (reflection) | 773.83 | `5b09a83692_n28_nest5_o2905.txt` | verified 2^28: depth 13, size 171 |
+| 28 | 13 | TIMEOUT | 2905 | 1442 | 1,190,508 | --merge-last --idle 0 | 900.01 | `3b99cd8eaf_n28_empty6.txt` |  |
+| 28 | 13 | SAT | 2897 | 1438 | 1,170,857 | --merge-last | 877.66 | `bcfcba7b9f_n28_empty6_c0_0-18.txt` | verified 2^28: depth 13, size 174 |
+| 28 | 13 | TIMEOUT | 2905 | 1442 | 2,915,921 | --both | 1500.03 | `5b09a83692_n28_nest5_o2905.txt` |  |
 | 30 | 13 | UNSAT | 1853 | 917 | 634,897 | symmetric (reflection) | 152.49 | `93895428b1_p00_o1853.txt` |  |
 | 30 | 13 | UNSAT | 1693 | 837 | 596,247 | symmetric (reflection) | 129.58 | `d4936ac46a_p00_o1693.txt` |  |
 | 30 | 13 | UNSAT | 1693 | 837 | 592,835 | symmetric (reflection) | 121.29 | `83e2fd5de8_p01_o1693.txt` |  |

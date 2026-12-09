@@ -9,7 +9,12 @@ use gitconfig::edit::{self, EditError, ValuePattern};
 use gitconfig::value::{self, BoolOrInt};
 use gitconfig::{Dialect, color, lint};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
+gitconfig - read, check and edit git config files byte for byte like git
+
 usage: gitconfig [--git244] <command> FILE [args]
 
   list [-z] [--includes] [--show-origin] FILE
@@ -55,6 +60,12 @@ usage: gitconfig [--git244] <command> FILE [args]
                                    go-git read the values git reads
   lint [--format F] FILE...        report constructs other readers misread,
                                    and values git would die on
+  fix [--dry-run] FILE...          repair, in place, the findings that have one
+                                   clear fix: a misspelt key or word, #rgb
+                                   colors, a color git takes for a comment,
+                                   an alias git may not run as written;
+                                   prints each repair; exit 1 if findings
+                                   are left
   doctor [--all | --files] [--format F]
                                    lint every file git reads here: system,
                                    global, repository, worktree and the
@@ -68,9 +79,20 @@ usage: gitconfig [--git244] <command> FILE [args]
                                    severity, message) or github (GitHub
                                    Actions annotations)
 
-  --git244   read as git <= 2.44 does: its value whitespace rules,
-             and no #rgb colors (default: current git)
+options:
+  --git244       read as git <= 2.44 does: its value whitespace rules,
+                 and no #rgb colors (default: current git)
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: as git config --file: 0 success, 1 key not found (get) or lint
+findings, 3 or 128 a file git refuses; 2 usage error
 ";
+
+/// Wrong arguments for a command: exit 2 (git itself uses 129).
+fn bad_args(cmd: &str) -> ExitCode {
+    cli::usage_error(format_args!("wrong arguments for '{cmd}'"))
+}
 
 fn die(msg: &str, code: u8) -> ExitCode {
     eprintln!("{msg}");
@@ -155,16 +177,13 @@ fn take_format(args: &mut Vec<String>) -> Result<Format, ExitCode> {
         None => take_opt(args, "--format"),
     };
     if args.iter().any(|a| a == "--format") {
-        return Err(die(USAGE, 129));
+        cli::usage_error("--format needs a value: text, json or github");
     }
     match value.as_deref() {
         None | Some("text") => Ok(Format::Text),
         Some("json") => Ok(Format::Json),
         Some("github") => Ok(Format::Github),
-        Some(other) => Err(die(
-            &format!("error: unknown --format '{other}' (text, json or github)\n\n{USAGE}"),
-            129,
-        )),
+        Some(other) => cli::usage_error(format_args!("unknown --format '{other}' (text, json or github)")),
     }
 }
 
@@ -342,10 +361,9 @@ fn format_typed(
                 ))
             })
         }
-        other => Err(Bad::Died(die(
-            &format!("error: unsupported type {other}"),
-            129,
-        ))),
+        other => cli::usage_error(format_args!(
+            "unsupported type '{other}' (want bool, int, bool-or-int or color)"
+        )),
     }
 }
 
@@ -752,15 +770,16 @@ fn list_includes(path: &str, dialect: Dialect, nul: bool, origin: bool) -> ExitC
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let dialect = if take_flag(&mut args, "--git244") {
         Dialect::Git244
     } else {
         Dialect::Git245
     };
-    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        print!("{USAGE}");
-        return ExitCode::SUCCESS;
+    if args.is_empty() {
+        eprint!("{USAGE}");
+        return ExitCode::from(2);
     }
     let cmd = args.remove(0);
     let mut stdout = std::io::stdout().lock();
@@ -770,7 +789,7 @@ fn main() -> ExitCode {
             let includes = take_flag(&mut args, "--includes");
             let origin = take_flag(&mut args, "--show-origin");
             let [path] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             if includes {
                 return list_includes(path, dialect, nul, origin);
@@ -807,7 +826,7 @@ fn main() -> ExitCode {
             let ty = take_opt(&mut args, "--type");
             let all = take_flag(&mut args, "--all");
             let [path, key] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             let input = match read(path) {
                 Ok(b) => b.unwrap_or_default(),
@@ -870,7 +889,7 @@ fn main() -> ExitCode {
         "remote-url" => {
             let push = take_flag(&mut args, "--push");
             let [path, name] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             remote_url(path, name, push, dialect)
         }
@@ -878,7 +897,7 @@ fn main() -> ExitCode {
             let ty = take_opt(&mut args, "--type");
             let nul = take_flag(&mut args, "-z");
             let [path, name, url] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             get_urlmatch(path, name, url, ty.as_deref(), nul, dialect)
         }
@@ -888,7 +907,7 @@ fn main() -> ExitCode {
             let (path, key, val) = match (&args[..], needs_value) {
                 ([p, k, v], true) => (p, k, Some(v.as_bytes())),
                 ([p, k], false) => (p, k, None),
-                _ => return die(USAGE, 129),
+                _ => return bad_args(&cmd),
             };
             let input = match read(path) {
                 Ok(b) => b,
@@ -913,7 +932,7 @@ fn main() -> ExitCode {
             let input = match args.first().map(|p| read(p)) {
                 Some(Ok(b)) => b,
                 Some(Err(c)) => return c,
-                None => return die(USAGE, 129),
+                None => return bad_args(&cmd),
             };
             let res = match (&args[..], scanner) {
                 ([_, old, new], true) if cmd == "rename-section" => {
@@ -928,7 +947,7 @@ fn main() -> ExitCode {
                 ([_, name], false) if cmd == "remove-section" => {
                     edit::remove_section_parsed(input.as_deref(), name)
                 }
-                _ => return die(USAGE, 129),
+                _ => return bad_args(&cmd),
             };
             match res {
                 Ok(out) => match write_atomic(&args[0], &out) {
@@ -940,7 +959,7 @@ fn main() -> ExitCode {
         }
         "canonical" => {
             let [path] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             let input = match read(path) {
                 Ok(b) => b.unwrap_or_default(),
@@ -966,7 +985,7 @@ fn main() -> ExitCode {
                 rest => (false, rest),
             };
             let [path] = rest else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             let input = match read(path) {
                 Ok(b) => b.unwrap_or_default(),
@@ -1006,13 +1025,81 @@ fn main() -> ExitCode {
                 }
             }
         }
+        "fix" => {
+            let dry_run = take_flag(&mut args, "--dry-run");
+            if args.is_empty() || args.iter().any(|a| a.starts_with('-')) {
+                return bad_args("fix");
+            }
+            let (mut status, mut repaired, mut left) = (0u8, 0usize, 0usize);
+            for path in &args {
+                let input = match read(path) {
+                    Ok(Some(b)) => b,
+                    Ok(None) => {
+                        return die(&format!("error: {path}: No such file or directory"), 1);
+                    }
+                    Err(c) => return c,
+                };
+                let fixes = match gitconfig::fix::fixes(&input) {
+                    Ok(f) => f,
+                    Err(e) => {
+                        let _ = writeln!(
+                            stdout,
+                            "{path}:{}: rejected by git ({:?})",
+                            e.line(),
+                            e.reason()
+                        );
+                        status = 2;
+                        continue;
+                    }
+                };
+                for f in &fixes {
+                    let _ = writeln!(
+                        stdout,
+                        "{path}:{}: {:?}: '{}' -> '{}'",
+                        f.line,
+                        f.hazard,
+                        String::from_utf8_lossy(&input[f.range.clone()]),
+                        String::from_utf8_lossy(f.replacement.trim_ascii_end())
+                    );
+                }
+                let fixed = gitconfig::fix::apply(&input, &fixes);
+                if !dry_run && !fixes.is_empty() {
+                    if let Err(c) = write_atomic(path, &fixed) {
+                        return c;
+                    }
+                }
+                repaired += fixes.len();
+                let remaining = lint::lint(&fixed).map_or(0, |f| f.len());
+                left += remaining;
+                if remaining > 0 {
+                    status = status.max(1);
+                }
+            }
+            let _ = stdout.flush();
+            eprintln!(
+                "fix: {repaired} {}{}, {left} finding{} left{}",
+                if repaired == 1 { "repair" } else { "repairs" },
+                if dry_run {
+                    " (not written: --dry-run)"
+                } else {
+                    ""
+                },
+                if left == 1 { "" } else { "s" },
+                if left > 0 {
+                    " (gitconfig lint shows them)"
+                } else {
+                    ""
+                }
+            );
+            ExitCode::from(status)
+        }
         "lint" => {
             let format = match take_format(&mut args) {
                 Ok(f) => f,
                 Err(c) => return c,
             };
             if args.is_empty() {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             }
             let mut report = Report {
                 format,
@@ -1060,9 +1147,9 @@ fn main() -> ExitCode {
         "doctor" => doctor(args, dialect),
         "credential" => match args.split_first() {
             Some((url, files)) => credential(url, files, dialect),
-            None => die(USAGE, 129),
+            None => bad_args(&cmd),
         },
-        _ => die(USAGE, 129),
+        _ => cli::usage_error(format_args!("unknown command '{cmd}'")),
     }
 }
 
@@ -1077,7 +1164,8 @@ struct Context<'a> {
     newlines: Vec<usize>,
     lines: Vec<usize>,
     by_line: std::collections::BTreeMap<usize, Vec<usize>>,
-    shadowed: Vec<(usize, usize)>,
+    /// The rule that shadows the insteadOf rule on a line, by line.
+    shadowed: std::collections::BTreeMap<usize, usize>,
     aliases: std::collections::BTreeMap<Vec<u8>, usize>,
     runs: std::cell::OnceCell<std::collections::BTreeMap<Vec<u8>, Option<lint::AliasRun>>>,
 }
@@ -1104,12 +1192,16 @@ impl<'a> Context<'a> {
                 aliases.insert(e.name().to_ascii_lowercase(), i);
             }
         }
+        let mut shadowed = std::collections::BTreeMap::new();
+        for (s, w) in gitconfig::remote::shadowed_rules(entries) {
+            shadowed.entry(lines[s]).or_insert(w);
+        }
         Context {
             entries,
             newlines,
             lines,
             by_line,
-            shadowed: gitconfig::remote::shadowed_rules(entries),
+            shadowed,
             aliases,
             runs: std::cell::OnceCell::new(),
         }
@@ -1185,6 +1277,25 @@ fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
                     None => base.to_string(),
                 };
             }
+            if let Some(e) = at_line().find(|e| {
+                e.section() == b"http"
+                    && matches!(e.name(), b"sslbackend" | b"sslcainfo" | b"sslcert")
+            }) {
+                let v = String::from_utf8_lossy(e.value().unwrap_or_default());
+                return match lint::path_key(e.key()) {
+                    Some(k) => format!("an empty {} names no file: {}", http_key(e, k.name), k.effect),
+                    None if v.is_empty() => "an empty http.sslBackend names no TLS library: every \
+                         http and https fetch, pull, push and clone dies (\"Unsupported SSL backend \
+                         ''\")"
+                        .to_string(),
+                    None => format!(
+                        "no libcurl has a TLS library called '{v}': every http and https fetch, \
+                         pull, push and clone dies (\"Unsupported SSL backend '{v}'\"); libcurl \
+                         knows {}",
+                        lint::SSL_BACKENDS[..8].join(", ")
+                    ),
+                };
+            }
             if let Some(e) = at_line().find(|e| e.key() == b"gpg.format") {
                 let fix = match e.value().and_then(|v| lint::suggest_value(e.key(), v)) {
                     Some(w) => format!("; did you mean '{w}'?"),
@@ -1243,11 +1354,9 @@ fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
             }
         }
         lint::Hazard::ShadowedInsteadOf => {
-            let winner = ctx
-                .shadowed
-                .iter()
-                .find(|&&(s, _)| ctx.lines[s] == f.line)
-                .map(|&(_, w)| w);
+            // One lookup per finding: a search of every shadowed rule
+            // made lint quadratic in them.
+            let winner = ctx.shadowed.get(&f.line).copied();
             match winner {
                 Some(wi) => {
                     let w = &ctx.entries[wi];
@@ -1369,6 +1478,53 @@ fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
                 None => summary.to_string(),
             }
         }
+        // Never the secret itself: the header's name at most.
+        lint::Hazard::PlaintextSecret => match at_line().find(|e| e.value().is_some()) {
+            Some(e) if e.name() == b"extraheader" => {
+                let v = e.value().unwrap_or_default();
+                let header = v
+                    .split(|&c| c == b':')
+                    .next()
+                    .unwrap_or_default()
+                    .trim_ascii();
+                format!(
+                    "{} sends a '{}' header with credentials stored here in plain text: anyone \
+                     who can read this file can use them",
+                    String::from_utf8_lossy(e.key()),
+                    String::from_utf8_lossy(header)
+                )
+            }
+            Some(e) => format!(
+                "{} holds a password or token in plain text: anyone who can read this file can \
+                 use it",
+                String::from_utf8_lossy(e.key())
+            ),
+            None => summary.to_string(),
+        },
+        lint::Hazard::LiteralPath => match at_line().find_map(|e| {
+            let k = lint::path_key(e.key())?;
+            Some((
+                http_key(e, k.name),
+                String::from_utf8_lossy(e.value()?),
+                k.effect,
+            ))
+        }) {
+            Some((key, v, effect)) => format!(
+                "git passes {key} to libcurl as written, though its documentation calls it a \
+                 pathname: '{v}' is not expanded and names no file: {effect}; write the full path"
+            ),
+            None => summary.to_string(),
+        },
+        lint::Hazard::SslBackend => match at_line().find_map(|e| e.value()) {
+            Some(v) => format!(
+                "git dies on every http and https fetch, pull, push and clone where its libcurl \
+                 lacks '{}' (\"Unsupported SSL backend\"), though its documentation says the \
+                 setting is then ignored: Debian and Ubuntu's git takes only gnutls, a git whose \
+                 libcurl has OpenSSL alone only openssl, and schannel is Windows' own library",
+                String::from_utf8_lossy(v)
+            ),
+            None => summary.to_string(),
+        },
         _ => summary.to_string(),
     }
 }
@@ -1438,6 +1594,38 @@ fn valueless_crash_text(c: &lint::ValuelessCrash) -> String {
         }
     }
     text + "; give it a value or remove the line"
+}
+
+/// A key as `http.sslCAInfo` or `http.<url>.sslCAInfo`, in the case git
+/// documents (`name`), with the entry's URL.
+fn http_key(e: &gitconfig::Entry, name: &str) -> String {
+    match (name.split_once('.'), e.subsection()) {
+        (Some((sec, var)), Some(url)) => {
+            format!("{sec}.{}.{var}", String::from_utf8_lossy(url))
+        }
+        _ => name.to_string(),
+    }
+}
+
+/// The value up to a NUL byte, as git reads it.
+fn gitconfig_cstr(v: &[u8]) -> &[u8] {
+    v.split(|&b| b == 0).next().unwrap_or_default()
+}
+
+/// The `git-remote-https` git runs, when it links Debian's and Ubuntu's
+/// `libcurl-gnutls.so` (libcurl built with GnuTLS alone, which takes no
+/// `http.sslBackend` but `gnutls`; research/gitconfig/ssl).
+fn gnutls_only_curl() -> Option<std::path::PathBuf> {
+    let prog = exec_dirs()
+        .into_iter()
+        .map(|d| d.join("git-remote-https"))
+        .find(|p| p.is_file())?;
+    let bytes = std::fs::read(&prog).ok()?;
+    let needle = b"libcurl-gnutls.so";
+    bytes
+        .windows(needle.len())
+        .any(|w| w == needle)
+        .then_some(prog)
 }
 
 /// git's exec path: `$GIT_EXEC_PATH`, else `libexec/git-core` or
@@ -1585,7 +1773,7 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
         Err(c) => return c,
     };
     if !args.is_empty() {
-        return die(USAGE, 129);
+        return bad_args("doctor");
     }
     let mut env = match StdEnv::from_process() {
         Ok(e) => e,
@@ -1615,66 +1803,229 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
             Err(e) => die(&format!("fatal: {e}"), e.exit_code() as u8),
         };
     }
-    // Path-valued keys that name nothing, keyed by (file, entry start): only
-    // the value git uses counts (the last one; for blame.ignoreRevsFile,
-    // which collects a list, every one after the last empty value).
+    // Path-valued keys that name nothing, per key (`http.<url>.sslCAInfo`
+    // apart from `http.sslCAInfo`): only the value git uses counts (the
+    // last one; for blame.ignoreRevsFile, which collects a list, every one
+    // after the last empty value).
     let mut path_notes: Vec<(Vec<u8>, usize, String)> = Vec::new();
     {
-        let mut last: Vec<(&'static lint::PathKey, include::Located<'_>)> = Vec::new();
+        use std::collections::{BTreeMap, BTreeSet};
+        type Locs<'a> = Vec<include::Located<'a>>;
+        let mut last: BTreeMap<Vec<u8>, (&'static lint::PathKey, Locs<'_>)> = BTreeMap::new();
+        // http.sslVerify, the URLs with a client certificate (for the
+        // server, `sslcert`, or the proxy, `proxysslcert`) or a key, and
+        // http.sslBackend; `None` is `http.*` (every URL).
+        let mut verify: BTreeMap<Option<&[u8]>, bool> = BTreeMap::new();
+        let mut cert: BTreeSet<(&[u8], Option<&[u8]>)> = BTreeSet::new();
+        let mut keyed: BTreeSet<(&[u8], Option<&[u8]>)> = BTreeSet::new();
+        let mut backend: BTreeMap<Vec<u8>, include::Located<'_>> = BTreeMap::new();
+        // An HTTPS proxy anywhere: the proxy's files matter only then.
+        let https = |v: &[u8]| v.len() >= 8 && v[..8].eq_ignore_ascii_case(b"https://");
+        let mut https_proxy = ["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"]
+            .iter()
+            .any(|v| std::env::var_os(v).is_some_and(|v| https(v.as_encoded_bytes())));
         for loc in loaded.entries() {
-            let Some(k) = lint::path_key(loc.entry.key()) else {
+            let e = &loc.entry;
+            if matches!(e.section(), b"http" | b"remote") && e.name() == b"proxy" {
+                https_proxy |= e.value().is_some_and(https);
+            }
+            if e.section() == b"http" {
+                // git ignores a section whose URL it cannot parse.
+                if e.subsection()
+                    .is_some_and(|u| gitconfig::urlmatch::Url::parse_pattern(u).is_err())
+                {
+                    continue;
+                }
+                match e.name() {
+                    b"sslverify" => {
+                        if let Ok(b) = value::boolean(e.value()) {
+                            verify.insert(e.subsection(), b);
+                        }
+                    }
+                    b"sslcert" | b"proxysslcert" => {
+                        cert.insert((e.name(), e.subsection()));
+                    }
+                    b"sslkey" | b"proxysslkey" => {
+                        keyed.insert((e.name(), e.subsection()));
+                    }
+                    b"sslbackend" => {
+                        backend.insert(e.key().to_vec(), loc);
+                    }
+                    _ => {}
+                }
+            }
+            let Some(k) = lint::path_key(e.key()) else {
                 continue;
             };
             let list = k.name == "blame.ignoreRevsFile";
-            if !list || loc.entry.value() == Some(b"".as_slice()) {
-                last.retain(|(o, _)| o.name != k.name);
+            let slot = last.entry(e.key().to_vec()).or_insert((k, Vec::new()));
+            if !list || e.value() == Some(b"".as_slice()) {
+                slot.1.clear();
             }
-            last.push((k, loc));
+            slot.1.push(loc);
         }
-        for (k, loc) in last {
-            let Some(value) = loc.entry.value().filter(|v| !v.is_empty()) else {
-                continue;
-            };
-            let optional = value.starts_with(b":(optional)");
-            let bare = value.strip_prefix(b":(optional)").unwrap_or(value);
-            let shown_value = String::from_utf8_lossy(value);
-            let note = match env.config_path(bare) {
-                None => Some(format!(
-                    "MissingPath: git cannot expand '{shown_value}': every command that reads \
-                     {} dies",
-                    k.name
-                )),
-                // git 2.52 skips a missing `:(optional)` path; lint reports
-                // the prefix itself.
-                Some(_) if optional => None,
-                Some(p) => {
-                    let problem = match std::fs::metadata(&p) {
-                        Ok(m) if k.directory && !m.is_dir() => Some("is not a directory"),
-                        Ok(_) => None,
-                        Err(e) => matches!(
-                            e.kind(),
-                            std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
-                        )
-                        .then_some("does not exist"),
-                    };
-                    problem.map(|what| {
-                        let kind = if k.dies { "MissingPath" } else { "IgnoredPath" };
-                        let hint = if k.dies && !k.optional_crashes {
-                            format!(" (git 2.52 and later skip ':(optional){shown_value}')")
-                        } else {
-                            String::new()
-                        };
-                        format!(
-                            "{kind}: {} names {}, which {what}: {}{hint}",
-                            k.name,
-                            p.display(),
-                            k.effect
-                        )
-                    })
+        let env_set = |name: &str| std::env::var_os(name).is_some();
+        // Whether a client certificate goes with a key at this URL; a
+        // `None` key only where no http.<url> key replaces it.
+        let with_cert = |name: &'static [u8], key: &'static [u8], url: Option<&[u8]>| match url {
+            Some(_) => cert.contains(&(name, url)) || cert.contains(&(name, None)),
+            None => cert
+                .iter()
+                .any(|&(n, u)| n == name && (u.is_none() || !keyed.contains(&(key, u)))),
+        };
+        for (k, locs) in last.values() {
+            let url = locs[0].entry.subsection();
+            // The environment wins over the files; http.<url>.* over http.*.
+            let skip = match k.name {
+                "http.sslCAInfo" => {
+                    let off = |u| verify.get(&u) == Some(&false);
+                    env_set("GIT_SSL_CAINFO")
+                        || env_set("GIT_SSL_NO_VERIFY")
+                        || match url {
+                            Some(_) => off(url) || (!verify.contains_key(&url) && off(None)),
+                            None => off(None) && verify.values().all(|&v| !v),
+                        }
                 }
+                "http.sslCert" => env_set("GIT_SSL_CERT"),
+                // A key without a certificate is never read.
+                "http.sslKey" => {
+                    env_set("GIT_SSL_KEY")
+                        || !(env_set("GIT_SSL_CERT") || with_cert(b"sslcert", b"sslkey", url))
+                }
+                // The proxy's files (sslVerify does not reach them).
+                "http.proxySSLCAInfo" => !https_proxy || env_set("GIT_PROXY_SSL_CAINFO"),
+                "http.proxySSLCert" => !https_proxy || env_set("GIT_PROXY_SSL_CERT"),
+                "http.proxySSLKey" => {
+                    !https_proxy
+                        || env_set("GIT_PROXY_SSL_KEY")
+                        || !(env_set("GIT_PROXY_SSL_CERT")
+                            || with_cert(b"proxysslcert", b"proxysslkey", url))
+                }
+                _ => false,
             };
-            if let Some(note) = note {
-                path_notes.push((loc.path.to_vec(), loc.entry.span().start, note));
+            if skip {
+                continue;
+            }
+            for loc in locs {
+                let shown_key = http_key(loc.entry, k.name);
+                let Some(value) = loc.entry.value() else {
+                    continue;
+                };
+                // lint reports an empty http.sslCAInfo and http.sslCert
+                // (BadValue); an empty http.sslKey matters only with a
+                // certificate.
+                if value.is_empty() {
+                    if matches!(k.name, "http.sslKey" | "http.proxySSLKey") {
+                        path_notes.push((
+                            loc.path.to_vec(),
+                            loc.entry.span().start,
+                            format!("MissingPath: {shown_key} is empty: {}", k.effect),
+                        ));
+                    }
+                    continue;
+                }
+                // Not a file: hashes of the key, and "-" (git reads no
+                // cookies then); a path git does not expand is lint's
+                // LiteralPath.
+                if (k.name == "http.pinnedPubkey" && value.starts_with(b"sha256//"))
+                    || (k.name == "http.cookieFile" && value == b"-")
+                    || (k.literal
+                        && [b"~".as_slice(), b"%(prefix)/", b":(optional)"]
+                            .iter()
+                            .any(|p| value.starts_with(p)))
+                {
+                    continue;
+                }
+                let optional = value.starts_with(b":(optional)");
+                let bare = value.strip_prefix(b":(optional)").unwrap_or(value);
+                let shown_value = String::from_utf8_lossy(value);
+                let note = match env.config_path(bare) {
+                    None => Some(format!(
+                        "MissingPath: git cannot expand '{shown_value}': every command that reads \
+                         {shown_key} dies"
+                    )),
+                    // git 2.52 skips a missing `:(optional)` path; lint reports
+                    // the prefix itself.
+                    Some(_) if optional => None,
+                    Some(p) => {
+                        let problem = match std::fs::metadata(&p) {
+                            Ok(m) if k.directory && !m.is_dir() => Some("is not a directory"),
+                            Ok(m) if !k.directory && m.is_dir() && k.name.starts_with("http.") => {
+                                Some("is a directory")
+                            }
+                            Ok(_) => None,
+                            Err(e) => matches!(
+                                e.kind(),
+                                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                            )
+                            .then_some("does not exist"),
+                        };
+                        problem.map(|what| {
+                            let kind = if k.dies { "MissingPath" } else { "IgnoredPath" };
+                            let hint = if k.dies
+                                && !k.optional_crashes
+                                && !k.literal
+                                && what == "does not exist"
+                            {
+                                format!(" (git 2.52 and later skip ':(optional){shown_value}')")
+                            } else {
+                                String::new()
+                            };
+                            format!(
+                                "{kind}: {shown_key} names {}, which {what}: {}{hint}",
+                                p.display(),
+                                k.effect
+                            )
+                        })
+                    }
+                };
+                if let Some(note) = note {
+                    path_notes.push((loc.path.to_vec(), loc.entry.span().start, note));
+                }
+            }
+        }
+        // http.sslBackend naming a TLS library this machine's git does not
+        // have (lint reports an empty value and names no libcurl knows).
+        if !backend.is_empty() {
+            let gnutls = gnutls_only_curl();
+            for loc in backend.values() {
+                let Some(v) = loc.entry.value().map(gitconfig_cstr) else {
+                    continue;
+                };
+                if !lint::SSL_BACKENDS
+                    .iter()
+                    .any(|b| b.as_bytes().eq_ignore_ascii_case(v))
+                {
+                    continue;
+                }
+                let is = |name: &str| v.eq_ignore_ascii_case(name.as_bytes());
+                let why = match &gnutls {
+                    Some(_) if is("gnutls") => continue,
+                    Some(prog) => format!(
+                        "this machine's git has libcurl with GnuTLS alone ({} links \
+                         libcurl-gnutls), so only gnutls works",
+                        prog.display()
+                    ),
+                    None if !cfg!(windows) && is("schannel") => {
+                        "schannel is Windows' own TLS library, which no libcurl here has".into()
+                    }
+                    None if !cfg!(target_os = "macos") && is("secure-transport") => {
+                        "secure-transport is macOS's own TLS library, which no libcurl here has"
+                            .into()
+                    }
+                    None => continue,
+                };
+                let shown = String::from_utf8_lossy(v);
+                path_notes.push((
+                    loc.path.to_vec(),
+                    loc.entry.span().start,
+                    format!(
+                        "UnsupportedBackend: {} = {shown}, but {why}: every http and https fetch, \
+                         pull, push and clone dies (\"Unsupported SSL backend '{shown}'\"), though \
+                         git's documentation says the setting is then ignored",
+                        http_key(loc.entry, "http.sslBackend")
+                    ),
+                ));
             }
         }
     }
