@@ -531,9 +531,9 @@ fn cmd_compare(o: Opts) -> bool {
     all
 }
 
-fn main() {
+pub fn main() {
     cli::std_flags(USAGE);
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = cli::args().skip(1).collect();
     if args.is_empty() {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing command");
