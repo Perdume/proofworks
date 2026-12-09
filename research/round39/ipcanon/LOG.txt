@@ -1,0 +1,62 @@
+Round 39 — crates/ipcanon (RFC 5952 IPv6/IPv4 canonicalization) — LOG
+=====================================================================
+Date: 2026-12-09
+
+Target
+------
+Strict IPv4/IPv6 text parser + RFC 5952 canonical-text generator. One IPv6
+address has many spellings; RFC 5952 fixes exactly one canonical text:
+lowercase hex, no leading zeros, longest zero-group run (leftmost on a tie)
+collapsed to "::", and the IPv4-mapped block ::ffff:0:0/96 as a dotted quad.
+Used for dedup, logging and allow-list normalization (two spellings of one
+address otherwise read as two -> allow-list bypass). Zero external deps,
+no_std + alloc, forbid(unsafe_code), wasm32.
+
+Oracle (two faithful references agree)
+--------------------------------------
+Python ipaddress .compressed implements RFC 5952; Go net/netip .String() agrees.
+Probed and confirmed identical on:
+  2001:0db8::0001 -> 2001:db8::1
+  1:0:0:4:0:0:0:8 -> 1:0:0:4::8        (longest run wins, not leftmost)
+  ::ffff:192.168.0.1 -> ::ffff:192.168.0.1
+  ::ffff:0:0 -> ::ffff:0.0.0.0         (mapped block always dotted quad)
+  ::1.2.3.4 -> ::102:304               (NOT ::ffff -> no dotted quad)
+IPv4-mapped dotted-quad rule: groups[0..=4]==0 && groups[5]==0xffff.
+
+Strictness (matches CPython ipaddress):
+  - IPv4 octet: decimal 0..255, no leading zeros ("01.2.3.4" rejected).
+  - IPv6: at most one "::", no empty groups, <=4 hex digits/group, embedded
+    IPv4 only in the low 32 bits.
+  - zone id (%zone, RFC 4007): IPv6 only, exactly one '%', non-empty, no further
+    '%'; preserved verbatim (case and spaces kept). IPv4+zone rejected.
+    (ip_address accepts and round-trips the zone; discovered via the corpus.)
+
+Oracle corpus (gen.py -> crates/ipcanon/tests/corpus.rs)
+--------------------------------------------------------
+28285 cases (input, Some(canonical) | None). Per random address, several
+spellings: exploded, random leading-zero width + random case, a randomly placed
+"::" over a real zero run. Plus IPv4-mapped (dotted + hex + uppercase ffff),
+IPv4 (valid + octet>255 + leading zeros), random junk and targeted invalids.
+7726 rejected by ipaddress, 13634 accepted-but-non-canonical.
+
+Gate (make verify.ipcanon)
+--------------------------
+ipcanon: no_std, forbid(unsafe_code), no unsafe blocks
+ipcanon: wasm32-unknown-unknown no_std build ok
+documented: RFC 5952 compression, mapped dotted-quad, strict parse rules hold
+oracle: 28285/28285 CPython ipaddress cases agree (7726 rejected, 13634 accepted-but-non-canonical flagged), 0 mismatch
+robustness: 2000000 random texts, parser no panic, canonicalization idempotent (1128 accepted)
+robustness: 1000000 random 16-byte addresses canonicalize and parse back exactly
+==> verify ipcanon: PASS
+
+CLI check
+---------
+printf '2001:0DB8::0001\n1:0:0:4:0:0:0:8\n::ffff:192.168.0.1\nfe80::1%eth0\n1.2.3.04\n' | ipcanon
+-> 2001:db8::1 / 1:0:0:4::8 / ::ffff:192.168.0.1 / fe80::1%eth0 / invalid
+
+Iteration note
+--------------
+First build matched everything except three zone-id inputs: ip_address accepts
+%zone and keeps it in .compressed. Added zone handling (IPv6 only, verbatim
+suffix) -> 28285/28285, 0 mismatch. Oracle is CPython itself (no network);
+verify-full re-runs gen.py.
