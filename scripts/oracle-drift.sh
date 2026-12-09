@@ -33,7 +33,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/oracle-pins.env"
 
 CRATES=(
-  base32 base85 cbor checksum codeowners ecfg floatparse fnv ghaflow globdiff
+  base32 base85 cbor checksum codeowners datefmt ecfg floatparse fnv ghaflow globdiff
   hexguard httpdate
   imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
   punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx textmeasure uriref
@@ -126,6 +126,27 @@ need_cc() {
   local libc
   libc="$(getconf GNU_LIBC_VERSION 2>/dev/null || echo 'libc unknown')"
   ORACLES+=("gcc $(gcc -dumpversion) -std=$ORACLE_CSTD / $libc")
+}
+need_java() {
+  command -v java >/dev/null && command -v javac >/dev/null || unverified "java/javac not found (pinned JDK $ORACLE_JAVA)"
+  local v
+  v="$(javac -version 2>&1 | grep -v '^Picked up' | awk '{print $2}')"
+  pin_check java "$v" "$ORACLE_JAVA"
+  ORACLES+=("JDK $v")
+}
+need_ruby() {
+  command -v ruby >/dev/null || unverified "ruby not found (pinned Ruby $ORACLE_RUBY)"
+  local v
+  v="$(ruby -e 'print RUBY_VERSION')"
+  pin_check ruby "$v" "$ORACLE_RUBY"
+  ORACLES+=("Ruby $v")
+}
+need_php() {
+  command -v php >/dev/null || unverified "php not found (pinned PHP $ORACLE_PHP)"
+  local v
+  v="$(php -n -r 'echo PHP_VERSION;')"
+  pin_check php "$v" "$ORACLE_PHP"
+  ORACLES+=("PHP $v")
 }
 need_net() { # host...
   command -v curl >/dev/null || unverified "curl not found"
@@ -521,6 +542,33 @@ recipe() {
     py_venv research/verdiff/specifiers/requirements.txt
     run research/verdiff/specifiers python3 -I gen.py
     gomod research/round25/ver
+    ;;
+
+  datefmt)
+    # Eight formatters over the committed contexts x patterns
+    # (research/datefmt/record.sh): java.time and SimpleDateFormat (JDK),
+    # ICU4J 78.3 (Maven Central, sha256-checked), date-fns 4.4.0 (npm ci),
+    # glibc strftime (gcc), CPython, Ruby and PHP strftime. zonenames.tsv
+    # also carries TZif footers of the system tz database, so a tzdata
+    # release that changes a rule shows up here; src/zonenames.rs is
+    # generated from it.
+    need_python
+    need_npm
+    need_cc
+    need_java
+    need_ruby
+    need_php
+    need_net registry.npmjs.org repo1.maven.org
+    stage research/datefmt crates/datefmt/tests/data
+    local d=crates/datefmt/tests/data f
+    for f in java java-sdf icu date-fns glibc python ruby php; do
+      expect "$d/$f.tsv" "$d/sweep-$f.tsv"
+    done
+    expect "$d/zonenames.tsv" crates/datefmt/src/zonenames.rs
+    npm_ci research/datefmt/oracles/datefns
+    run research/datefmt env DATEFMT_ORACLE_BUILD="$CACHE/datefmt-oracles" ./record.sh "$TMP/$d"
+    run research/datefmt python3 -I gen_zonenames.py
+    ORACLES+=("ICU4J 78.3" "tzdata $(sed -n 's/^# version //p;q' "${TZDIR:-/usr/share/zoneinfo}/tzdata.zi" 2>/dev/null || echo unknown)")
     ;;
 
   numguard) probes research/round19/intparse numguard c ;;

@@ -168,6 +168,11 @@ JSON_CASES = [
     ("unorm", ["compare", "--json", NASTY, "a"]), ("unorm", ["explain", "-f", "nfd", "--json", NASTY + "\u00e9"]),
     ("emailguard", ["check", "--json", NASTY + "@x.example", "a@b.example"]),
     ("emailguard", ["desync", "--json", NASTY + "@x.example", "INFO@localhost.COM", "a@b.example"]),
+    ("datefmt", ["tokens", "-d", "java", "--json", "yyyy'" + NASTY.replace("'", "") + "'", "q{"]),
+    ("datefmt", ["render", "-d", "python", "--json", "%Y " + NASTY, "%c"]),
+    ("datefmt", ["translate", "--from", "c", "--to", "java", "--json", "%G " + NASTY, "%F"]),
+    ("datefmt", ["lint", "-d", "java", "--json", "YYYY-MM-dd'" + NASTY.replace("'", "") + "'", "yyyy"]),
+    ("datefmt", ["compare", "--json", "%s " + NASTY, "YYYY-ww"]),
 ]
 
 
