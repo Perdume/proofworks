@@ -106,6 +106,9 @@
 #               2.52.0 list for git mergetool and git difftool, with the
 #               programs each looks for (research/gitconfig/tools); doctor
 #               reports unknown tools and missing programs in git's words
+#             - default branch: lint's BadValue at init.defaultBranch is
+#               exactly the 19 of 29 names git 2.43 and 2.52.0 refused in
+#               git init (and 2.43 in git clone) (research/gitconfig/defaultbranch)
 #             - secrets: passwords in URLs (remote, proxy) and tokens in
 #               http.extraHeader, smtpPass, imap.pass and tools' keys are
 #               reported, and no output format prints them
@@ -176,7 +179,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|valueless dies|scoped keys|url rewriting|url rewriting lint|credential helpers|alias values|signing|merge tools|report formats|fix|tls files|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|valueless dies|scoped keys|url rewriting|url rewriting lint|credential helpers|alias values|signing|merge tools|report formats|fix|tls files|default branch|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh doctor
 
