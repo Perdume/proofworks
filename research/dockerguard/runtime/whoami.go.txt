@@ -1,0 +1,18 @@
+// Static helper for the runtime check: prints the uid/gid the container
+// process really runs with. Built as both /whoami and a stand-in /bin/sh
+// (which ignores its script and exits 0) so `FROM dg-base` needs no network.
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"syscall"
+)
+
+func main() {
+	if filepath.Base(os.Args[0]) == "sh" {
+		os.Exit(0)
+	}
+	fmt.Printf("uid=%d gid=%d args=%q\n", syscall.Getuid(), syscall.Getgid(), os.Args[1:])
+}
