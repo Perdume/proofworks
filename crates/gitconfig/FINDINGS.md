@@ -1519,3 +1519,54 @@ the file system tells case apart, and `core.autocrlf = true` off Windows.
 It tests the file system by looking for the working directory's name in
 the other case. `lint::INIT_KEYS` holds the table. `tests/initkeys.rs`
 holds both records to it.
+
+## 32. A global `author.email` beats the repository's `user.email`; `author.email` alone leaves the committer's email empty
+
+A common setup keeps a personal `user.email` in `~/.gitconfig` and a work
+one in each work repository's config. git has six identity keys, though,
+and `author.name`, `author.email`, `committer.name` and `committer.email`
+win over `user.name` and `user.email` whatever file each comes from.
+`research/gitconfig/identity/probe.py` wrote a global and a repository
+config (and a few environment variables) for 59 cases and made a commit;
+git 2.43 and 2.52.0 wrote the same thing in every case.
+
+- **A global `author.email` beats the repository's `user.email`.** With
+  `author.email = old@home.example` in `~/.gitconfig` and `user.email =
+  ann@work.example` in the repository, every commit there has the author
+  `old@home.example` and the committer `ann@work.example`. `git config
+  user.email` in that repository still answers `ann@work.example`. An
+  empty `author.email =` in the repository gives control back to
+  `user.email`.
+- **`author.email` without `user.email` leaves the committer's email
+  empty.** Once any of the three email keys is set, git stops guessing
+  from `EMAIL` or the account, and the committer's email comes from
+  `committer.email` or `user.email` only: commits get `Ann <>` as
+  committer, with no warning, even with `EMAIL` set or
+  `user.useConfigOnly` on. `author.name` without `user.name` is worse:
+  `git commit` dies (`empty ident name (for <ann@home.example>) not
+  allowed`). The same holds the other way round for `committer.*`.
+- **Empty values.** An empty `user.email` (or one of only `<>`) puts `<>`
+  on every commit; it does not fall back to anything. An empty
+  `user.name`, and a name of only whitespace, quotes and `<>,:;\`, stop
+  every commit (`name consists only of disallowed characters: <>`).
+- **Values git changes.** git drops `<`, `>` and newlines inside a name
+  or email and the punctuation around it: `user.email = Ann Lee
+  <ann@example.com>` puts `Ann Lee ann@example.com` on every commit, which
+  no forge links to an account. Quotes around a name (`name = 'Ann
+  Lee'`) are dropped harmlessly; a dot, a dash and a comma inside a name
+  are kept.
+- `user.useConfigOnly` makes `git commit` die when no file sets an email
+  (`no email was given and auto-detection is disabled`), also when
+  `EMAIL` is set; an empty `user.email` counts as set.
+
+`lint` reports a name `git commit` dies on as `BadValue` and a name or
+email git writes otherwise (or as `<>`) as `IdentValue` (silent).
+`doctor` works out the identity from every file git reads and the
+environment (`GIT_AUTHOR_*`, `GIT_COMMITTER_*`, `EMAIL`), and reports an
+`author.*` or `committer.*` that beats a `user.*` set in a file git reads
+later (`ShadowedIdent`), an email the gap leaves empty (`EmptyEmail`), and
+a commit that dies for want of a name, or of an email under
+`user.useConfigOnly` inside a repository (`IdentDies`).
+`gitconfig::ident::Identity` is the model: `tests/identity.rs` holds it to
+both records, the author and committer of every commit or git's fatal
+message, apart from the 3 cases where git guessed from the account.
