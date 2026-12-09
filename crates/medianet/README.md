@@ -83,7 +83,7 @@ How close to optimal: `sel3x3` (12) and `sort3` (6) are proven minimal by DRAT-c
 exact synthesis (`research/medianet/exact/certs/SEL3x3_lb12.cert`, `SORT3_lb6.cert`), so 18
 ops per pixel is the minimum for a 3x3 filter that sorts each column once and selects from
 the sorted columns. For 5x5 and 7x7 only weak bounds are proven: `sel5x5` >= 30 and
-`sel7x7` >= 54 (`research/medianet/RESULTS.md` section 3.1).
+`sel7x7` >= 59 (`research/medianet/RESULTS.md` section 3.1).
 
 ## Throughput
 

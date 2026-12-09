@@ -3,7 +3,9 @@
 #   make verify       quick gate (<= 60 s warm on 4 vCPU): safety audit, no_std and wasm32
 #                     builds, exhaustive 0-1 proof of every kernel, differential filter tests
 #   make verify-full  verify + throughput gate + DRAT lower-bound certificates (needs the
-#                     SAT tool chain from research/medianet/tools/build_solvers.sh)
+#                     SAT tool chain from research/medianet/tools/build_solvers.sh): MAJ3/MAJ5
+#                     re-proved, every other record (THR table, MAJ_7 bounds, cube runs) rebuilt
+#                     CNF by CNF and hash-compared, short steps and sample cubes re-solved
 SHELL := /bin/bash
 CARGO ?= cargo
 RESEARCH := ../../research/medianet
@@ -43,7 +45,8 @@ perf:
 # Lower-bound certificates: regenerate CNFs, re-solve with DRAT output, check with drat-trim,
 # and compare the CNF hashes with the committed certificate files. SEL3x3_lb12 (sel3x3 needs
 # 12 ops) also re-runs the restriction-lemma check (research/medianet/exact/sel_reduction.py);
-# SORT3_lb6: min, median and max of 3 values together need 6 ops.
+# SORT3_lb6: min, median and max of 3 values together need 6 ops. sel5x5 >= 30 and sel7x7 >= 59
+# are the same lemma on MAJ5_lb10 and MAJ7_lb17 (both re-checked here).
 certs:
 	@test -x $(KISSAT) -a -x $(DRATTRIM) || { echo "build solvers: $(RESEARCH)/tools/build_solvers.sh"; exit 1; }
 	@tmp=$$(mktemp -d); \
@@ -55,6 +58,10 @@ certs:
 	    echo "certs: $$c re-proved, DRAT checked, CNF hashes match"; \
 	  done; \
 	  python3 $(RESEARCH)/exact/sel_reduction.py > /dev/null || { echo "SEL3x3_lb12: restriction lemma check failed"; exit 1; }; \
+	  python3 $(RESEARCH)/exact/sel_reduction.py 5 2:2,2:2,2:2,2:2,2:2 10 > /dev/null \
+	    && python3 $(RESEARCH)/exact/sel_reduction.py 7 3:3,3:3,3:3,3:3,3:3,3:3,3:3 17 > /dev/null \
+	    || { echo "sel5x5 >= 30 / sel7x7 >= 59: restriction lemma check failed"; exit 1; }; \
+	  echo "certs: restriction lemma side conditions hold for sel5x5 >= 10 + 20 and sel7x7 >= 17 + 42"; \
 	  ENC_ARGS="--heights 2,2,3" CERT=SEL3x3_lb12 TITLE="median of 7 on sorted columns 2,2,3 lower bound 10" \
 	    KISSAT=$(KISSAT) DRATTRIM=$(DRATTRIM) $(RESEARCH)/exact/prove_lower_bound.sh 7 10 $$tmp/SEL3x3_lb12 > /dev/null || exit 1; \
 	  diff <(awk '$$2=="UNSAT"{print $$1,$$5}' $(RESEARCH)/exact/certs/SEL3x3_lb12.cert) \
@@ -66,3 +73,5 @@ certs:
 	       <(awk '$$2=="UNSAT"{print $$1,$$5}' $$tmp/SORT3_lb6/SORT3_lb6.cert) || { echo "SORT3_lb6: CNF hash mismatch"; exit 1; }; \
 	  echo "certs: SORT3_lb6 re-proved, DRAT checked, CNF hashes match"; \
 	  rm -rf $$tmp
+	@set -o pipefail; python3 $(RESEARCH)/exact/check_certs.py --solve 10 --cubes 3 | sed 's/^/certs: /'
+	@echo "certs: every record in exact/certs/MANIFEST.txt matches the committed encoder; steps <= 10 s re-solved"

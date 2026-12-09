@@ -29,20 +29,52 @@ What is already known, so that nothing below is claimed twice:
 |---:|---:|---:|---|---|
 | 3 | 4 | 4 | **exact** | `exact/certs/MAJ3_lb4.cert`: h = 1..3 UNSAT, DRAT VERIFIED |
 | 5 | 10 | 10 | **exact** | `exact/certs/MAJ5_lb10.cert`: h = 1..9 UNSAT, DRAT VERIFIED (h = 9: 5.6 s solve, 5.9 s check, 7.6 MB proof); 10-op program `crates/medianet/kernels/median5_exact.mm` |
-| 7 | 20 | open | not settled on this machine (see below) | Dobbelaere 13-CE network, cost 20 |
+| 7 | 20 | **17** | open (17..20) | `exact/certs/MAJ7_lb17.cert`: h = 1..16 UNSAT, DRAT VERIFIED; upper bound: Dobbelaere 13-CE network, cost 20 |
 
-**MAJ_7 is not settled here.** The instances use the weight-slice principle (only the
-70 inputs of weight 3 and 4 constrain the circuit) and the same symmetry breaking as MAJ_5.
-kissat 4.0.4 with DRAT logging ran "exactly 19 gates" and "exactly 18 gates" for
-1 h 25 min each and the first step of the lower-bound chain ("exactly 17 gates", which
-`prove_lower_bound.sh 7 18` must refute) for 45 min, all without an answer (proof files
-at 2.2, 2.0 and 1.5 GB). Whether the median of 7 needs 20 min/max ops stays open; no
-claim is made for n = 7, and `sel7x7`/`median7` do not depend on it.
+**MAJ_7 >= 17 (2026-12-09, OP-01).** No min/max program with 16 or fewer operations returns the
+median of 7. The plain encoding did not get there: kissat ran "exactly 17/18/19 gates" for
+45 min to 1 h 25 min each without an answer. Three additions made the difference:
+
+1. *Restriction counting* (`exact/LEMMAS.md` L5). Fixing inputs of a circuit for THR_k^n leaves
+   a circuit for a smaller threshold function, so on the matching care rows at least s(k', n')
+   gates must stay "new" (not constant, not a copy of a free input or of an earlier gate), where
+   s is the proven size of the smaller function. Implied by correctness, so no circuit is lost.
+   MAJ_5, h = 9: 3.9 s -> 0.28 s.
+2. *Selector-level form* (`--structural`): gates that read a fixed input, or an AND/OR chain that
+   absorbs it, cannot be new. Hardest THR_3^6 cube at h = 13: 59 s -> 8 s; MAJ_7 h = 16:
+   14 s -> 0.85 s.
+3. *Exact sizes of the smaller threshold functions*, proved the same way (table below and
+   `exact/certs/THR_table.md`), and cube-and-conquer (`exact/cube_prove.py`, kissat --unsat per
+   cube, drat-trim per proof, one cover proof per split) where a single proof would be too large.
+
+The MAJ_7 step uses s(3,6) = s(4,6) >= 14 for one fixed input and s(k,5) = 10 for two. The
+gap to 20 rests on s(3,6) (the next lower-bound step needs s(3,6) = 15; 13-gate refutation:
+280 cubes, 105 s solve in total) and on the h = 17..19 MAJ_7 instances.
+
+### 2.1 Exact sizes of small threshold functions (k-th largest of n)
+
+| n \\ k | 1 | 2 | 3 | 4 | 5 |
+|---:|---:|---:|---:|---:|---:|
+| 3 | 2 | **4** | 2 | | |
+| 4 | 3 | **7** | **7** | 3 | |
+| 5 | 4 | **10** | **10** | **10** | 4 |
+| 6 | 5 | 12..13 | 14..15 | 14..15 | 12..13 |
+
+Bold: exact (DRAT-checked refutations of every smaller h plus a circuit checked on all 2^n
+inputs, `exact/circuits/`). Asymptotics are known (Sergeev, Diskretnaya Matematika 32(1), 2020:
+2n + Theta(sqrt n) for k = 2, 3n + O(log n) for k = 3); these small exact values were not found
+in the literature (checked 2026-12-09). s(2,4) = 7 and s(3,4) = 7 are also refuted at 6 by
+`exact/naive_cnf.py`, an independent encoder without symmetry breaking.
 
 Encoding improvements over the phase-0 probe (MAJ_5, same machine): separate operand
 selectors with operand-value auxiliaries cut clauses 47,527 -> 13,462 (g = 10); SAT time
 63.8 s -> 5.8 s; UNSAT g = 9 22.7 s -> 5.3 s with first-use input ordering. MAJ_7 g = 20:
 1,173,323 -> 163,548 clauses.
+
+### 2.2 Upper-bound search for MAJ_7
+
+`search/resynth.py` on the 20-op Dobbelaere program, windows up to 14 ops (14 inputs), 30 min,
+590 windows: no smaller program (it also accepts equal-size moves, so it walked the plateau).
 
 ## 3. Kernels shipped in `crates/medianet/kernels/`
 
@@ -106,7 +138,7 @@ optimal. Summary (min/max ops = AND/OR gates on 0-1 inputs):
 | sel3x3 | 12 | 12 | **12 (exact)** | `exact/certs/SEL3x3_lb12.cert` = restriction lemma + DRAT refutations |
 | sort3 (min, median and max together) | 6 | 6 | **6 (exact)** | `exact/certs/SORT3_lb6.cert` |
 | sel5x5 | 86 | 86 | 30 | restriction lemma + `MAJ5_lb10.cert` |
-| sel7x7 | 250 | 240 | 54 | restriction lemma + `MAJ5_lb10.cert` |
+| sel7x7 | 250 | 240 | 59 | restriction lemma + `MAJ7_lb17.cert` (OP-01) |
 
 ### The restriction lemma
 
@@ -157,8 +189,12 @@ note in `crates/medianet/README.md`.
 middle entries with no order between them, MAJ_5, which needs 10 (`MAJ5_lb10.cert`). So
 sel5x5 >= 30. For 7x7, `sel_reduction.py 7 0:7,7:0,3:3,3:3,3:3,3:3,3:3 10` fixes one column to
 +inf, one to -inf and three at each end of the other five (44 inputs), again leaving MAJ_5:
-sel7x7 >= 54. The bound is 25 + s or 49 + s, s = L - n of the restricted problem; s = 5 for
-MAJ_5 is the largest found. Other restricted problems tried (kissat, 120 s per h): T(5,2) 10
+sel7x7 >= 54. With OP-01's MAJ_7 >= 17 (`MAJ7_lb17.cert`) this improves:
+`sel_reduction.py 7 3:3,3:3,3:3,3:3,3:3,3:3,3:3 17` fixes three entries at each end of every
+column (42 inputs) and leaves the median of the 7 middle entries, MAJ_7, so sel7x7 >= 59. The
+bound is 25 + s or 49 + s, s = L - n of the restricted problem; s = 5 for MAJ_5 is the largest
+found for 5x5 and s = 10 for MAJ_7 for 7x7 (5x5 has only 5 columns, so no restriction leaves
+7 unordered inputs). Other restricted problems tried (kissat, 120 s per h): T(5,2) 10
 (s = 5), T(4,2) 7 (s = 3), columns 2,1,1,1,1 with threshold 3 or 4 >= 10 (s >= 4), T(6,3)
 >= 11 (s >= 5). A restricted problem with s = 6 would need a refutation near h = 12 on 7 or
 more inputs, where these encodings stop finishing.
