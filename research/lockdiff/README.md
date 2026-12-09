@@ -1,9 +1,12 @@
 # lockdiff oracles
 
-Everything lockdiff is tested against comes from npm itself: npm 12.2.3
+Everything lockdiff is tested against comes from the package managers
+themselves. The npm reading is tested against npm 12.2.3
 (pinned in `package.json` + `package-lock.json` here, installed with
 `npm ci --ignore-scripts`), its `@npmcli/arborist` and its bundled
-node-semver 7.8.6. Node 22 (scripts/oracle-pins.env).
+node-semver 7.8.6. Node 22 (scripts/oracle-pins.env). The Cargo, Python and
+Go readings are tested against cargo, uv, Poetry, PDM, pip and go; see
+[Cargo, Python and Go](#cargo-python-and-go) below.
 
 | file | what it does |
 |---|---|
@@ -26,13 +29,51 @@ python3 -I gen.py                      # rewrites crates/lockdiff/tests/data/{or
 
 `make oracle-drift.lockdiff` (or `scripts/oracle-drift.sh lockdiff`) does the
 same in a scratch directory and fails on any byte difference with the
-committed files: 40 files on 2026-12-09.
+committed files (178 files on 2026-12-09, with the Cargo, Python and Go
+data below).
 
 The fixture lockfiles themselves are inputs, not oracle output, because the
 registry moves. `fixtures/generate.sh OUT_DIR` reproduced all 13 byte for byte
 on 2026-12-09. npm 12 refuses git and remote tarball dependencies unless
 `--allow-git=all --allow-remote=all` is given (its new `allow-git=none` and
 `allow-remote=none` defaults), so the `sources` fixture needs them.
+
+## Cargo, Python and Go
+
+| file | what it does |
+|---|---|
+| `gen_formats.py` | runs everything below and writes the committed data: `tests/data/oracle/{cargo,python,go,edge,tampered}`, `tests/data/{pep440,goversions}.tsv`, the older Cargo encodings and the derived `tampered/` and `edge/` files |
+| `cargo/old`, `cargo/new` | one workspace (a `util` member as a path dependency, crates.io dependencies, a dev-dependency, a renamed second `cfg-if` on the old side, a git dependency on the new side); `cargo generate-lockfile` wrote `cargo-old-v3.lock` (`rust-version = "1.70"`) and `cargo-new-v4.lock` |
+| `cargo/encodings.py` | the same resolves in the encodings older cargo wrote: v1 (`[metadata]` checksums), v2 (no `version` line) and v3 (unencoded git URLs) |
+| `cargo/inventory.py` | cargo's reading: `cargo metadata --locked --format-version 1` on a scratch copy of the project with that Cargo.lock. Cargo checks each checksum against the crates.io index while reading, so a tampered Cargo.lock has no cargo reading to compare with |
+| `python/old`, `python/new` | one project as `pyproject.toml` + `requirements.in` (a dev group, an extra, environment markers, a git dependency on the new side) |
+| `python/generate.sh` | writes `uv-*.lock`, `poetry-*.lock`, `pdm-*.lock` and a hash-pinned `pip-*.txt` (`uv pip compile --generate-hashes --universal`, pip-compile's format) for both sides |
+| `python/inventory.py` | each tool's own reading: `uv export --frozen --format pylock.toml --all-packages` plus `uv tree --frozen --universal --depth 1 --all-groups` for the direct dependencies; Poetry's `Locker.locked_repository()`; PDM's `get_locked_repository()` and `lockfile.compatibility()`; pip's `parse_requirements` with its `PackageFinder` |
+| `python/pep440.py`, `pep440-versions.txt` | `packaging` 26.4 ordering and release levels, and poetry-core 2.4.0's caret, on 5,184 version pairs (4,624 of them valid) |
+| `python/requirements.txt` | uv 0.11.32, Poetry 2.4.3, PDM 2.29.8, pip 26.3, packaging 26.4, poetry-core 2.4.0 and everything they import, hash-pinned |
+| `go/fixtures/old`, `go/fixtures/new` | a module whose `go mod tidy` wrote `gomod-*.mod` and `gosum-*.sum` (the new side adds a `replace` to a local directory and one to another module) |
+| `go/inventory.go` | `go mod edit -json` for go.mod and a copy of cmd/go's `readGoSum` for go.sum (Go 1.24) |
+| `go/versions.go`, `versions.txt` | `golang.org/x/mod/semver` v0.22.0 and `go/version` on 2,809 version pairs |
+| `tamper.py` | the 21 tampered and 37 edge-case files under `tests/data/{tampered,edge}`, each a small text edit of a tool-written fixture, with a `cases.tsv` per directory: the signals each tampered file must raise, and what each edge case probes |
+
+The oracle files share one TSV shape (`crates/lockdiff/tests/common/inventory.rs`):
+`name version source hosts hashes flags`, one sorted line per package, flags
+from `dev`, `optional`, `install` (sdist or build step) and `metadata` (a
+go.sum line with only a `/go.mod` hash), then `!direct name version` for
+every dependency the project declares, or one `!error` line when the tool
+refuses the file. `go mod graph` output for each go.mod fixture is kept as
+`oracle/go/gomod-*.graph`.
+
+```
+pip install --no-deps --only-binary=:all: -r python/requirements.txt   # in a Python 3.13 venv
+python3 -I gen_formats.py              # needs cargo, go 1.24, crates.io, pypi.org, proxy.golang.org, github.com
+```
+
+The fixture lockfiles are inputs, not oracle output. On 2026-12-09
+`python/generate.sh OUT_DIR` (uv and `uv pip compile` with
+`--exclude-newer 2026-12-01`), `cargo generate-lockfile` in `cargo/{old,new}`
+and `go mod tidy` in `go/fixtures/{old,new}` rewrote all 14 byte for byte. `make oracle-drift.lockdiff` checks all 178
+committed oracle and derived files, npm's included.
 
 ## Real lockfile history
 

@@ -1,0 +1,22 @@
+[package]
+name = "httpcache"
+version = "0.1.0"
+description = "RFC 9111 HTTP cache verdicts from headers alone: storable in a shared or private cache, freshness lifetime, age, reuse or revalidation with the conditional headers, each with its RFC clause; plus exact models of http-cache-semantics and Chromium"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/httpcache"
+publish = false
+keywords = ["http", "cache", "rfc9111", "cache-control", "no_std"]
+categories = ["web-programming", "development-tools::debugging", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "httpcache"
+required-features = ["std"]

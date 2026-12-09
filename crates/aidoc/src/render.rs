@@ -185,6 +185,13 @@ fn blocks_html(o: &mut String, blocks: &[Block], look: Look, h: &mut Headings, d
             }
             Block::Rule => o.push_str("<hr>"),
             Block::PageBreak => o.push_str(r#"<hr class="pb">"#),
+            // not made by aidoc's readers
+            Block::Aligned { content, .. } => {
+                o.push_str("<p>");
+                inlines_html(o, content, look);
+                o.push_str("</p>");
+            }
+            Block::Image(_) => {}
         }
     }
 }
@@ -318,7 +325,9 @@ fn blocks_text(
                 }
                 push_lines(lines, &inline_text(content, look), &first, indent);
             }
-            Block::Paragraph(p) => push_lines(lines, &inline_text(p, look), indent, indent),
+            Block::Paragraph(p) | Block::Aligned { content: p, .. } => {
+                push_lines(lines, &inline_text(p, look), indent, indent)
+            }
             Block::List(l) => {
                 for (k, it) in l.items.iter().enumerate() {
                     let mark = if l.ordered {
@@ -384,7 +393,7 @@ fn blocks_text(
                     lines.push(String::from(s.trim_end()));
                 }
             }
-            Block::Rule | Block::PageBreak => {
+            Block::Rule | Block::PageBreak | Block::Image(_) => {
                 if lines.last().is_some_and(|l| !l.is_empty()) {
                     lines.push(String::new());
                 }

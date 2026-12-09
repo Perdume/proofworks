@@ -7,7 +7,12 @@
 #   make verify-full  verify + tables regenerated from the pinned Unicode 17.0 files and diffed
 #                     + live differential: 3 x 200,000 fresh strings through Node Intl.Segmenter
 #                     (ICU 78) and Python wcwidth 0.8.3 (PyPI)
+#                     + platforms-live: 2 x 20,000 fresh strings through twitter-text 3.1.0, two
+#                     SMS calculators (npm, package-lock) and CPython's cp949/euc_kr codecs
 #   make tables       regenerate src/tables.rs and tests/data/GraphemeBreakTest.txt
+#   make x-tables     regenerate src/x_tables.rs from twitter-text (npm ci, package-lock)
+#   make db-oracle    tests/data/db_*.txt: insert every case into MySQL, PostgreSQL, SQL Server and
+#                     Oracle (Docker, images pinned by digest in research/textmeasure/platforms/db)
 #   make survey       FINDINGS.md numbers: glibc wcwidth(3) against wcwidth 0.8.3, every code point
 #
 # The recorded oracle corpora in tests/data are re-derived by `make oracle-drift.textmeasure`
@@ -19,7 +24,7 @@ RESEARCH := ../../research/textmeasure
 DATA ?= /tmp/textmeasure-data
 
 .PHONY: verify verify-full build unsafe-audit nostd wasm tests conformance selftest perf \
-        tables tables-check live survey
+        tables tables-check live survey platforms-live x-tables db-oracle
 
 verify: unsafe-audit nostd wasm tests conformance selftest perf
 
@@ -51,10 +56,20 @@ selftest: build
 perf: build
 	$(BIN) bench --quick --min-rate 20
 
-verify-full: verify tables-check live
+verify-full: verify tables-check live platforms-live
 
 live: build
 	$(RESEARCH)/oracle/live.sh $(BIN) 200000 101 202 303
+
+platforms-live:
+	$(RESEARCH)/platforms/live.sh 20000 131 232
+
+x-tables:
+	cd $(RESEARCH)/platforms && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
+	cd $(RESEARCH)/platforms && node gen_x_tables.js $(CURDIR)/src/x_tables.rs
+
+db-oracle:
+	$(RESEARCH)/platforms/db/run.sh $(CURDIR)/tests/data
 
 tables:
 	$(RESEARCH)/fetch.sh $(DATA)

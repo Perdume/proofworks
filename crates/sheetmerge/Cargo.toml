@@ -23,6 +23,7 @@ crate-type = ["cdylib", "rlib"]
 hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
 ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
 tablediff = { version = "=0.1.0", path = "../tablediff", default-features = false }
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }
 zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
 
 [dev-dependencies]

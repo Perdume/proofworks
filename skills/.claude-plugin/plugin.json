@@ -32,12 +32,22 @@
     "codeowners",
     "date-format",
     "strftime",
-    "datetimeformatter"
+    "datetimeformatter",
+    "shell",
+    "quoting",
+    "ssh",
+    "command-injection"
   ],
   "skills": "./",
   "mcpServers": {
     "devfacts": {
       "command": "devfacts",
+      "args": [
+        "mcp"
+      ]
+    },
+    "proofkit": {
+      "command": "proofkit",
       "args": [
         "mcp"
       ]
