@@ -39,7 +39,7 @@ LOG := $(ROOT)/target/jsonguard-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p jsonguard -- --nocapture > $(LOG) 2>&1 || { tail -50 $(LOG); exit 1; }
-	@grep -oE '(detector|strict parser|lossless):.*' $(LOG)
+	@grep -oE '(detector|strict parser|lossless|robustness):.*' $(LOG)
 
 verify-full: verify oracle-drift
 

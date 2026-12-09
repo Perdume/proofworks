@@ -40,7 +40,7 @@ LOG := $(ROOT)/target/qsguard-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p qsguard -- --nocapture > $(LOG) 2>&1 || { tail -40 $(LOG); exit 1; }
-	@grep -oE '(presets|detector|hazard classes):.*' $(LOG)
+	@grep -oE '(presets|detector|hazard classes|robustness):.*' $(LOG)
 
 verify-full: verify oracle-drift
 
