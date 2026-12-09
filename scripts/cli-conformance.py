@@ -221,6 +221,9 @@ JSON_CASES = [
         {"lockfileVersion": 3, "packages": {"": {}, "node_modules/" + NASTY: {"version": "1.0.0" + NASTY}}}) + "}"]),
     ("wdiff", ["--json", "{f:계약금 1,000,000원 " + NASTY + "\n}", "{f:계약금 2,000,000원 " + NASTY + "\n}"]),
     ("wdiff", ["--json", "{f:" + NASTY + "}", "{f:" + NASTY + "}"]),
+    ("saenggibu", ["--json", "--area", "behavior", "{f:" + NASTY + " 토익 900점\n}"]),
+    ("saenggibu", ["--batch", "{r:apps/saenggibu/tests/fixtures/class-high.xlsx}", "--json"]),
+    ("saenggibu", ["--batch", "{f:이름,세특\n" + NASTY.replace('"', "'") + ",\"" + NASTY.replace('"', '""') + "\"\n}", "--json"]),
     ("sheetdiff", ["--json", "{r:apps/sheetdiff/tests/fixtures/stock-old.xlsx}",
                    "{r:apps/sheetdiff/tests/fixtures/stock-new.xlsx}", "--key", "품번"]),
     ("sheetdiff", ["--json", "{f:이름,값\n" + NASTY.replace(",", "") + ",1\n}", "{f:이름,값\n" + NASTY.replace(",", "") + ",1\n}"]),
@@ -230,6 +233,13 @@ JSON_CASES = [
     ("stampcut", ["{r:apps/stampcut/tests/fixtures/seal-round-scan.png}", "--json", "-o", "{f:}"]),
     ("stampcut", ["{f:" + NASTY + "}", "--json", "-o", "{f:}"]),
     ("stampcut", ["inspect", "{r:apps/stampcut/tests/fixtures/seal-square-photo.jpg}"]),
+    ("inkmask", ["{f:P5\n4 4\n255\n" + "\x7f" * 5 + "\x05\x05\x7f\x7f\x05\x05" + "\x7f" * 5 + "}", "{f:}", "--json"]),
+    ("inkmask", ["{f:" + NASTY + "}", "{f:}", "--json"]),
+    ("sheetform", ["convert", "{r:crates/sheetform/tests/data/sources/b-legacy.csv}",
+                   "{r:crates/sheetform/tests/data/recipes/b-upload.json}", "-o", "{f:}", "--json"]),
+    ("sheetform", ["convert", "{r:crates/sheetform/tests/data/sources/b-legacy.csv}", "{f:" + NASTY + "}", "--json"]),
+    ("sheetform", ["inspect", "--json", "{f:이름," + NASTY.replace(",", "") + "\n1,2\n}"]),
+    ("sheetform", ["form", "--json", "{r:crates/sheetform/tests/data/forms/invoice-form.xlsx}"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
 ]
 
@@ -242,8 +252,6 @@ JSON_OWN = {
     "hwp5read": "--json is the document read from the .hwp file, an output format, not a report",
     "xlsxread": "--json is the workbook's sheets and cells, an output format, not a report",
     "devfacts": "tools --json is the MCP tools/list catalog; there is no input",
-    # Joined after the second round; their reports still have their own shape.
-    "inkmask": "pending", "sheetform": "pending",
 }
 
 

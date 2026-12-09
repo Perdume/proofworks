@@ -6,8 +6,9 @@
 //! sortnet search prefix <spec> [--beam B] [--keep K] [--asym] [--threads T] [--out DIR]
 //!     spec: green<d> | vv16 | vv16x2 | file:<path> | stack:<specA>+<specB>
 //! sortnet search encode <prefix.txt> --depth D [--asym] [--noend] [--both] [--fix c=1,..]
-//!     [--merge-last] [--sym-layers K] [--idle c,..] --out <base>
-//!     writes <base>.lits (raw i32 clauses), <base>.map, and with --dimacs <base>.cnf
+//!     [--merge-last] [--sym-layers K] [--idle c,..] [--groups] --out <base>
+//!     writes <base>.lits (raw i32 clauses), <base>.map, with --dimacs <base>.cnf, and with
+//!     --groups <base>.groups (first clause index and vector of each encoded vector)
 //! sortnet search decode <prefix.txt> <base.map> <model.txt> --out <net.txt>
 //!     model: whitespace-separated signed literals (DIMACS "v" lines accepted)
 //! ```
@@ -458,6 +459,16 @@ pub fn run(args: &[String]) -> ExitCode {
                 std::fs::write(format!("{base}.cnf"), cnf.dimacs())
                     .unwrap_or_else(|e| die(&e.to_string()));
             }
+            if flag(rest, "--groups") {
+                // one line per encoded vector: first clause index and the vector (suffix channel
+                // order, hex); a last "end" line gives the clause count
+                let mut g = String::with_capacity(cnf.groups.len() * 24);
+                for &(v, start) in &cnf.groups {
+                    let _ = writeln!(g, "{start} {v:x}");
+                }
+                let _ = writeln!(g, "end {}", cnf.clauses);
+                std::fs::write(format!("{base}.groups"), g).unwrap_or_else(|e| die(&e.to_string()));
+            }
             let mut m = String::new();
             let _ = writeln!(m, "n {n}\ndepth {depth}");
             if merge_last {
@@ -542,6 +553,7 @@ pub fn run(args: &[String]) -> ExitCode {
                 gmap,
                 vectors: 0,
                 window_total: 0,
+                groups: Vec::new(),
             };
             let suffix = cnf.decode(depth, n, &truth);
             let mut full = if merge_last {

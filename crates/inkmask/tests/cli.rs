@@ -31,6 +31,8 @@ fn formats_report_and_options() {
     let r = bin().args([input.to_str().unwrap(), out.to_str().unwrap(), "--json"]).output().unwrap();
     assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
     let json = String::from_utf8(r.stdout).unwrap();
+    let head = format!("{{\"input\":{:?},\"ok\":true,\"findings\":[],", input.to_str().unwrap());
+    assert!(json.starts_with(&head), "{json}");
     let (x, y, w, h) = o.bbox.unwrap();
     assert!(json.contains(&format!("\"bbox\":[{x},{y},{w},{h}]")), "{json}");
     assert!(json.contains(&format!("\"ink_pixels\":{}", o.ink_pixels)), "{json}");

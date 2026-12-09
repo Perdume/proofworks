@@ -1,0 +1,10 @@
+{
+  "name": "date-format-strings-probe",
+  "private": true,
+  "description": "Oracles for skills/date-format-strings/reference/other-dialects.md",
+  "dependencies": {
+    "dayjs": "1.11.23",
+    "luxon": "3.7.2",
+    "moment": "2.31.0"
+  }
+}

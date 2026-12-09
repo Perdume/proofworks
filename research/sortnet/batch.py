@@ -3,8 +3,10 @@
 
     python3 research/sortnet/batch.py JOBS.tsv --jobs 2 --log results/runs2.jsonl [--found DIR]
 
-Each non-comment line of JOBS.tsv is `prefix<TAB>suffix depth[<TAB>encode flags[<TAB>timeout s]]`,
-for example `results/prefixes/x.txt<TAB>8<TAB>--merge-last<TAB>7200`. Every run appends one JSON
+Each non-comment line of JOBS.tsv is
+`prefix<TAB>suffix depth[<TAB>encode flags[<TAB>timeout s[<TAB>CaDiCaL options]]]`, for example
+`results/prefixes/x.txt<TAB>8<TAB>--merge-last<TAB>7200<TAB>stabilizeonly=1,seed=3`. Runtimes are
+heavy-tailed (RESULTS.md 8.9), so a list of seeds with a moderate timeout is a restart portfolio. Every run appends one JSON
 line to --log (see solve.py). A SAT answer is decoded and checked over all inputs by
 `sortnet search decode` before the network is written to --found.
 """
@@ -19,15 +21,18 @@ def run(line, a):
     prefix, depth = f[0], f[1]
     flags = f[2] if len(f) > 2 else ""
     timeout = f[3] if len(f) > 3 and f[3] else "1800"
-    h = hashlib.sha1((prefix + depth + flags).encode()).hexdigest()[:8]
+    config = f[4] if len(f) > 4 else ""
+    h = hashlib.sha1((prefix + depth + flags + ("\t" + config if config else "")).encode()).hexdigest()[:8]
     out = os.path.join(a.found, h + "_" + os.path.basename(prefix))
     cmd = [sys.executable, os.path.join(HERE, "solve.py"), prefix, depth, "--timeout", timeout,
            "--log", a.log, "--out", out, "--work", os.path.join(a.work, h)]
     if flags:
         cmd.append("--enc-flags=" + flags)
+    if config:
+        cmd += ["--config", config]
     p = subprocess.run(cmd, capture_output=True, text=True)
     lines = p.stdout.strip().splitlines()
-    return prefix, flags, lines[-1] if lines else "ERROR " + p.stderr[-300:]
+    return prefix, (flags + " " + config).strip(), lines[-1] if lines else "ERROR " + p.stderr[-300:]
 
 
 def main():
