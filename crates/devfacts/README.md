@@ -699,6 +699,7 @@ k8s_quantity              What Kubernetes stores for a quantity
 test_matrix               Pairwise / t-wise test table (generate or check)
 lockfile_diff             What a lockfile change adds, upgrades and hides
 cors_check                Why a cross-origin fetch() is blocked by CORS, and the fix
+csp_check                 Whether a Content-Security-Policy lets the page load or run something, and the fix
 http_cache_check          Is this response cached, for how long, and when is it revalidated
 date_format               What a date format pattern prints, and its traps
 url_resolve               What a relative URL resolves to in browsers, RFC 3986, Python and Go
