@@ -8,7 +8,7 @@ BIN := ../../target/release/unitdist
 RES := ../../research/hadwiger-nelson
 WORK ?= /tmp/unitdist-g449
 
-.PHONY: verify verify-full build unsafe-audit fixtures g449
+.PHONY: verify verify-full build unsafe-audit wasm fixtures g449 certificates
 
 build:
 	$(CARGO) build -q --release -p unitdist
@@ -39,9 +39,18 @@ g449: build
 	$(BIN) star $(RES)/data/G449.k21 --colors 4 --step 6 --ring-start 9 --cubes $(RES)/results/g449-cubes.txt > $(WORK)-star.txt
 	grep -v '^cube ' $(WORK)-star.txt
 
-verify: unsafe-audit
+# 3. Certificates written by research/hadwiger-nelson (each re-derived exactly here):
+#    P35 and P50 of the greedy closure are 5-colorable.
+certificates: build
+	$(BIN) graph $(RES)/results/P35-5col.k21
+	$(BIN) graph $(RES)/results/P50-5col.k21
+
+wasm:
+	$(CARGO) build -q --release -p unitdist --lib --target wasm32-unknown-unknown
+
+verify: unsafe-audit wasm
 	$(CARGO) test -q --release -p unitdist
-	$(MAKE) --no-print-directory fixtures g449
+	$(MAKE) --no-print-directory fixtures g449 certificates
 
 verify-full: verify
 	python3 $(RES)/g449_solve.py $(RES)/data/G449.k21 $(WORK)
