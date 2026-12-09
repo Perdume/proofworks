@@ -1616,6 +1616,8 @@ mod commands;
 mod keys;
 mod known;
 mod refspec;
+mod tools;
+pub use tools::{TOOLS, Tool, merge_tool, suggest_tool};
 mod valueless;
 
 /// A key whose value git checks against a list of words

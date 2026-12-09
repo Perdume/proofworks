@@ -1290,3 +1290,52 @@ So it no longer reports a missing program that a later key overrides.
 `tests/signing.rs` holds lint and doctor's quoted messages to the
 records.
 
+## 27. `merge.tool = vimdif`: git says so, then picks a tool of its own
+
+`merge.tool` and `diff.tool` travel in dotfiles to machines without the
+tool. `research/gitconfig/tools/probe.py` lists the tools `git mergetool
+--tool-help` and `git difftool --tool-help` know, then runs each listed
+name, and names git does not know, on a conflict and on a change, with
+PATH holding only git and the utilities its scripts use. Then it installs
+each program git looked for alone, as a stub. It ran on git 2.43 and
+2.52.0.
+
+- **35 tools, each with its own programs.** git 2.52.0 knows 34 names
+  for merges and 25 for diffs; 2.43 knows one fewer of each, because
+  `vscode` (which runs `code`) came in 2.47. `kompare` works only for
+  diffs, `tortoisemerge` and the numbered vimdiff variants
+  (`vimdiff1`..`3`, also `gvimdiff`, `nvimdiff`) only for merges. Some
+  tools take one of several programs: `bc`, `bc3` and `bc4` run `bcomp` or
+  `bcompare`, `kdiff3` runs `kdiff3` or `kdiff3.exe`, `tortoisemerge` runs
+  `tortoisegitmerge` or `tortoisemerge`. `codecompare` runs `CodeMerge`
+  for merges and `CodeCompare` for diffs. Names compare exactly: `Meld`
+  and `VIMDIFF` are unknown.
+- **An unknown configured tool:** `git mergetool` says "git config
+  option merge.tool set to unknown tool: vimdif", then "Resetting to
+  default...", and uses the first tool it finds on PATH (vimdiff, emerge,
+  ...) or stops with exit 1 when there is none. `git difftool` does the
+  same with `merge.tool` when `diff.tool` is unset, and names
+  `diff.tool` in its message even then. `git mergetool` never reads
+  `diff.tool`.
+- **A known tool whose program is missing:** git dies: "The merge tool
+  meld is not available as 'meld'" (exit 1), "The diff tool meld is not
+  available as 'meld'" (exit 128). Where a tool takes several programs,
+  git names the last one it tried (`bcompare`, `kdiff3.exe`).
+- **A tool of one's own:** `mergetool.<tool>.cmd` serves both commands,
+  `difftool.<tool>.cmd` only `git difftool`. `mergetool.<tool>.path`
+  replaces the program in both, `difftool.<tool>.path` only in `git
+  difftool`. With `-t NAME`, git 2.52.0 says "mergetool.NAME.cmd not set
+  for tool 'NAME'" for a name it does not know; 2.43's `git mergetool -t
+  vimdif` exits 1 without a word.
+
+`doctor` reports, on the `merge.tool` or `diff.tool` line that names the
+tool, with the commands it breaks and git's own message:
+- `UnknownTool` for a name git does not know and no `cmd` defines, with
+  the tool it most likely means (`vimdif` gives `vimdiff`), for a tool
+  the other command can use only (`merge.tool = kompare`), and for
+  `vscode`, which git before 2.47 does not know;
+- `MissingCommand` when none of the tool's programs (or its `path`) is
+  installed.
+
+`tests/tools.rs` holds `lint::TOOLS` to both releases' `--tool-help`
+lists, the program each names when missing, and every stub that ran.
