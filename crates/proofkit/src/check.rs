@@ -581,11 +581,11 @@ mod tests {
     #[test]
     fn json_nested_deeper_than_the_engine_reads_is_not_checked() {
         let nested = |levels: usize, inside: &str| format!("{}{inside}{}", "[".repeat(levels), "]".repeat(levels));
-        // The engine reads a value 128 levels down, and an empty array one further.
+        // The engine reads 128 arrays and objects open at once, with or without a value inside.
         assert_eq!(run("json", &nested(128, "1")).verdict, Verdict::Consistent);
-        assert_eq!(run("json", &nested(129, "")).verdict, Verdict::Consistent);
+        assert_eq!(run("json", &nested(128, "")).verdict, Verdict::Consistent);
         assert_eq!(run("json", &nested(128, "9007199254740993")).verdict, Verdict::Divergent);
-        for document in [nested(129, "1"), nested(130, ""), nested(1_000, "1"), nested(3_000_000, ""), "{\"a\":".repeat(200) + "1" + &"}".repeat(200), nested(200, "NaN"), format!("[NaN,{}]", nested(200, "1")), "[".repeat(3_000_000)] {
+        for document in [nested(129, "1"), nested(129, ""), nested(130, ""), "[".repeat(129), nested(1_000, "1"), nested(3_000_000, ""), "{\"a\":".repeat(200) + "1" + &"}".repeat(200), nested(200, "NaN"), format!("[NaN,{}]", nested(200, "1")), "[".repeat(3_000_000)] {
             let report = run("json", &document);
             assert_eq!(report.verdict, Verdict::NotChecked, "{:.40}: {}", document, report.summary);
             assert_eq!(rules_of(&report), ["json/not-checked"]);
@@ -597,7 +597,17 @@ mod tests {
             }
         }
         // Never closed and not that deep: nobody reads it.
-        assert_eq!(run("json", &"[".repeat(129)).verdict, Verdict::Rejected);
+        assert_eq!(run("json", &"[".repeat(128)).verdict, Verdict::Rejected);
+        // A literal only Python reads, as deep as the engine goes, is compared
+        // like any other value there: taking it for a value adds no level.
+        for literal in ["NaN", "Infinity", "-Infinity"] {
+            let report = run("json", &nested(128, literal));
+            assert_eq!((report.verdict, rules_of(&report)), (Verdict::Divergent, vec!["json/nan-infinity-literal"]), "{literal}");
+            assert_eq!(run("json", &nested(129, literal)).verdict, Verdict::NotChecked, "{literal}");
+        }
+        for nobody_reads in ["-NaN", "1NaN", "NaN1", "NaN NaN", "+Infinity"] {
+            assert_eq!(run("json", &nested(128, nobody_reads)).verdict, Verdict::Rejected, "{nobody_reads}");
+        }
     }
 
     #[test]

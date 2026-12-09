@@ -3,15 +3,20 @@
 //! Numbers keep their exact source token (never pre-rounded to `f64`). Strings
 //! decode to UTF-16 code units so that `\uXXXX` escapes — including unpaired
 //! surrogates — round-trip losslessly; [`crate::hazards`] is what warns about
-//! them. `NaN`/`Infinity` are rejected (they are not JSON). Recursion depth is
-//! capped to keep adversarial nesting from overflowing the stack.
+//! them. `NaN`/`Infinity` are rejected (they are not JSON). At most
+//! [`MAX_DEPTH`] arrays and objects may be open at once, which keeps
+//! adversarial nesting from overflowing the stack.
 
 use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::{classify_number, NumberKind};
 
-const MAX_DEPTH: usize = 128;
+/// How many arrays and objects may be open at once for [`parse`] to read a
+/// document. The bracket that would open one more is
+/// [`ErrorKind::DepthLimit`], whatever follows it. RFC 8259 (section 9) lets
+/// an implementation set such a limit; [`crate::hazards`] has none.
+pub const MAX_DEPTH: usize = 128;
 
 /// A parsed JSON value. Objects preserve key order and duplicates.
 #[derive(Clone, Debug, PartialEq)]
@@ -85,12 +90,11 @@ impl<'a> Parser<'a> {
         self.d.get(self.i).copied().ok_or(self.err(ErrorKind::UnexpectedEnd))
     }
 
+    /// `depth`: how many arrays and objects are open around this value.
     fn value(&mut self, depth: usize) -> Result<Value, Error> {
-        if depth > MAX_DEPTH {
-            return Err(self.err(ErrorKind::DepthLimit));
-        }
         self.skip_ws();
         match self.peek()? {
+            b'{' | b'[' if depth == MAX_DEPTH => Err(self.err(ErrorKind::DepthLimit)),
             b'{' => self.object(depth),
             b'[' => self.array(depth),
             b'"' => Ok(Value::String(self.string()?)),

@@ -526,10 +526,9 @@ fn values_built_to_exhaust_the_stack_end_in_a_verdict() {
         // Never closed: nobody reads it, and past its limit the engine cannot tell.
         for value in [nest("[", "", "", depth), nest("{\"a\":", "", "", depth), nest("[", "NaN", "", depth)] {
             let (verdict, canonical, parsed) = on_a_small_stack(value);
-            // At 129 the engine stops where a value would start, whether or not one does.
+            // The engine stops at the 129th bracket, whatever follows it.
             match depth {
                 0..=128 => assert_eq!(verdict, Verdict::Rejected, "{depth} levels, never closed"),
-                129 => assert!(matches!(verdict, Verdict::Rejected | Verdict::NotChecked)),
                 _ => assert_eq!(verdict, Verdict::NotChecked, "{depth} levels, never closed"),
             }
             assert!(canonical.is_err() && !parsed);

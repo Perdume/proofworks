@@ -42,3 +42,22 @@ D. LONE SURROGATE (lone_surrogate "\ud800"):
 E. NEGATIVE ZERO (neg_zero -0): Go -> -0.0 (preserved float64); Python & Node -> 0. Low impact, real.
 
 Convergent (all 3 agree -> no divergence): dup_key (last-wins all), dup_key_types, surrogate_pair, leading_zero, plus_number, trailing_comma, trailing_data, bom_prefix, frac_precision, deep_frac, empty_doc, bare_value.
+
+=== Nesting (added 2026-12-09) ===
+Probes: nesting_py.py, nesting_go.go, nesting_node.js -> n_py.tsv, n_go.tsv, n_node.tsv; compare.py puts them
+side by side in crates/jsonguard/tests/data/nesting-record.tsv. Five shapes (arrays around 1, arrays around
+nothing, objects, the two in turn starting with either) at depths 1, 129, 1000, 5000 and 9997..10002, then a
+search for the first depth refused, up to 1,048,576.
+
+                 first depth refused (the same for all five shapes)
+Go 1.24.7        10001   "exceeded max depth" (maxNestingDepth = 10000 in encoding/json/scanner.go)
+CPython 3.13.18   9999   RecursionError (Py_C_RECURSION_LIMIT = 10000 on Linux and macOS; 3000 on Windows)
+Node 22.23.5      none   every depth read; by hand once, 16,777,216 levels of arrays, of objects and of both
+
+=> a document 9,999 or 10,000 levels deep is read by Go and Node and not by Python; from 10,001 only Node reads it.
+   jsonguard: Hazard::DeepNesting past NESTING_ALL_READ = 9998.
+
+Not pinned, run once with the distribution's interpreters (python3.x -I nesting_py.py /tmp/out.tsv):
+CPython 3.12.3    9998   (reads 9,997)
+CPython 3.11.18    996   (reads 995: up to 3.11 the limit is the interpreter's recursion limit, 1000, less the
+                         depth of the caller; called two functions down the same probe read 993)
