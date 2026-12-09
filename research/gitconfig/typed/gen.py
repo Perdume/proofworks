@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Turn the measurements into lint's key table and its test data.
 
-usage: gen.py KEYS.tsv PROBED.tsv RUST_OUT TESTDATA_OUT
+usage: gen.py KEYS.tsv RUST_OUT VERSION=PROBED.tsv=TESTDATA_OUT...
 KEYS.tsv:   extract.py over git 2.52's sources (key, type, accepted words)
-PROBED.tsv: probe.py against git 2.43 (does git reject KEY=VALUE?)
+PROBED.tsv: probe.py against git VERSION (does git reject KEY=VALUE?)
 
 Only keys that some everyday command reads (battery.sh) are probed. A key
 goes into the table when the model below (type + words) predicts every
 probe; the others are listed and left out."""
 import sys
 
-keys_tsv, probed_tsv, rust_out, data_out = sys.argv[1:5]
+keys_tsv, rust_out = sys.argv[1:3]
+runs = [a.split("=") for a in sys.argv[3:]]
 
 # Where git's code does more than the extracted type says.
 OVERRIDES = {
@@ -115,7 +116,16 @@ ABORTS = {
     "core.maxtreedepth": (0, HIGHEST),
 }
 
-def predict(key, kind, words, v):
+# What later releases changed. lint keeps the older, stricter reading: a
+# config that breaks an older git is worth a finding.
+SINCE = {
+    "2.52": {
+        "ranges": {"core.abbrev": (4, HIGHEST)},           # no upper bound any more
+        "aborts": {"core.maxtreedepth": (LOWEST, HIGHEST)},  # fails cleanly
+    },
+}
+
+def predict(key, kind, words, v, version="2.43"):
     """1: git's parser rejects the value; 2: git aborts; 3: git parses it
     and then refuses it (a range check); 0: fine."""
     if not accepts(kind, words, v):
@@ -123,10 +133,11 @@ def predict(key, kind, words, v):
     n = signed_value(v, I64)
     if n is None or btext(v) or any(cstr(v).lower() == w.split(":")[-1].lower().encode() for w in words):
         return 0
-    lo, hi = ABORTS.get(key, (LOWEST, HIGHEST))
+    later = SINCE.get(version, {})
+    lo, hi = later.get("aborts", {}).get(key, ABORTS.get(key, (LOWEST, HIGHEST)))
     if not lo <= n <= hi:
         return 2
-    lo, hi = RANGES.get(key, (LOWEST, HIGHEST))
+    lo, hi = later.get("ranges", {}).get(key, RANGES.get(key, (LOWEST, HIGHEST)))
     if not lo <= n <= hi:
         return 3
     return 0
@@ -136,42 +147,48 @@ for line in open(keys_tsv):
     k, t, w, _flags, _files = line.rstrip("\n").split("\t")
     model[k] = OVERRIDES.get(k, (t, [] if w == "-" else w.split(" ")))
 
-probes, cmds, header = {}, {}, []
-for line in open(probed_tsv):
-    if line.startswith("#"):
-        header.append(line)
-        continue
-    k, c, v, bad = line.rstrip("\n").split("\t")
-    probes.setdefault(k, []).append((v, int(bad)))
-    cmds[k] = c
+def load(path):
+    probes, cmds = {}, {}
+    for line in open(path):
+        if line.startswith("#"):
+            continue
+        k, c, v, bad = line.rstrip("\n").split("\t")
+        probes.setdefault(k, []).append((v, int(bad)))
+        cmds[k] = c
+    return probes, cmds
 
+def parse_value(v):
+    return None if v == "-" else (b"" if v == '""' else bytes.fromhex(v))
+
+measured = {version: load(path) for version, path, _ in runs}
+keys = sorted({k for probes, _ in measured.values() for k in probes})
 table, left_out = [], []
-for k in sorted(probes):
+for k in keys:
     kind, words = model[k]
-    wrong = []
-    for v, bad in probes[k]:
-        val = None if v == "-" else (b"" if v == '""' else bytes.fromhex(v))
-        if predict(k, kind, words, val) != bad:
-            wrong.append((val, bad))
+    wrong = [(version, parse_value(v), bad)
+             for version, (probes, _) in measured.items()
+             for v, bad in probes.get(k, [])
+             if predict(k, kind, words, parse_value(v), version) != bad]
     (left_out if wrong else table).append((k, kind, words, wrong))
 
-values = [v for v, _ in probes[table[0][0]]][:43]
-longest = max((p for p in probes.values()), key=len)
-numbers = [v for v, _ in longest][43:]
-with open(data_out, "w") as f:
-    f.write("# research/gitconfig/typed: git 2.43 on KEY=VALUE for each typed key that an\n"
-            "# everyday command reads. `values` lists the probes (hex; - is a variable\n"
-            "# without '=', \"\" the empty string), `numbers` the extra probes of the\n"
-            "# keys read as numbers; each key line has one digit per probe: 1 where\n"
-            "# git's parser rejected the value (an error naming the key), 2 where git\n"
-            "# was killed by a signal (an assertion), 3 where git parsed the number and\n"
-            "# then refused it (a range check), 0 otherwise.\n")
-    f.write("values " + " ".join(values) + "\n")
-    f.write("numbers " + " ".join(numbers) + "\n")
-    for k in sorted(probes):
-        got = [v for v, _ in probes[k]]
-        assert got == values or got == values + numbers, k
-        f.write(f"{k} {cmds[k]} {''.join(str(b) for _, b in probes[k])}\n")
+for version, _, data_out in runs:
+    probes, cmds = measured[version]
+    values = [v for v, _ in min(probes.values(), key=len)]
+    numbers = [v for v, _ in max(probes.values(), key=len)][len(values):]
+    with open(data_out, "w") as f:
+        f.write(f"# research/gitconfig/typed: git {version} on KEY=VALUE for each typed key that\n"
+                "# an everyday command reads. `values` lists the probes (hex; - is a variable\n"
+                "# without '=', \"\" the empty string), `numbers` the extra probes of the\n"
+                "# keys read as numbers; each key line has one digit per probe: 1 where\n"
+                "# git's parser rejected the value (an error naming the key), 2 where git\n"
+                "# was killed by a signal (an assertion), 3 where git parsed the number and\n"
+                "# then refused it (a range check), 0 otherwise.\n")
+        f.write("values " + " ".join(values) + "\n")
+        f.write("numbers " + " ".join(numbers) + "\n")
+        for k in sorted(probes):
+            got = [v for v, _ in probes[k]]
+            assert got == values or got == values + numbers, k
+            f.write(f"{k} {cmds[k]} {''.join(str(b) for _, b in probes[k])}\n")
 
 # (no measured key is an int64; lint.rs's Kind would need the variant)
 KIND = {"bool": "Bool", "bool_or_int": "BoolOrInt", "int": "Int", "int64": "Int64",
@@ -199,7 +216,8 @@ with open(rust_out, "w") as f:
                 f"no_abort: ({bound(abort[0])}, {bound(abort[1])}) }},\n")
     f.write("];\n")
 
-print(f"{len(probes)} keys probed, {len(table)} in the table, {len(left_out)} left out")
+print(f"{len(keys)} keys probed, {len(table)} in the table, {len(left_out)} left out")
 for k, kind, words, wrong in left_out:
     print(f"  left out {k} ({kind} {words}): " +
-          ", ".join(f"{v!r} {['accepted', 'rejected', 'aborted', 'out of range'][b]}" for v, b in wrong[:6]))
+          ", ".join(f"{ver} {v!r} {['accepted', 'rejected', 'aborted', 'out of range'][b]}"
+                    for ver, v, b in wrong[:6]))

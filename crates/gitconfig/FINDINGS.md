@@ -461,6 +461,16 @@ values the parser rejects (`BadValue`), 181 numbers refused after parsing
 (`OutOfRange`), 47 aborts (`MergeAbort`, below), and no finding on any
 value git takes.
 
+The same run on a git 2.52.0 built from source reaches 156 keys (7 that no
+battery command reads on 2.43, such as `fetch.all`, `pull.autoStash` and
+`stash.index`; `help.autocorrect` is left out, see `run.sh`) and 8,072
+verdicts, and `lint` predicts them too, with two differences that it
+resolves toward the older git. 2.52 has no upper bound for `core.abbrev`,
+while 2.43 refuses anything above 40, so `core.abbrev = 64` (the SHA-256
+length) in a shared `~/.gitconfig` stops every command on the older git.
+And a negative `core.maxTreeDepth` no longer aborts `cherry-pick` in 2.52;
+every tree walk still fails.
+
 The probes also found git aborting on its own assertions. The
 documentation of `merge.verbosity` says "Level 5 and above outputs
 debugging information", but merge-ort.c reads the value without a range

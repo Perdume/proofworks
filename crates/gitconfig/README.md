@@ -128,7 +128,7 @@ command), a number git parses and then refuses (`OutOfRange`:
 `core.compression = 10`, `core.abbrev = 3`), and values that make
 `git merge` abort on an assertion and leave `.git/index.lock` behind
 (`MergeAbort`: `merge.verbosity = 6`, `merge.renameLimit = -2`), all
-measured on git 2.43 (FINDINGS.md §10).
+measured on git 2.43 and on a git 2.52.0 build (FINDINGS.md §10).
 
 `lint` also reports every `url`/`pushurl` value with a plaintext password,
 whether or not the URL is otherwise well formed, and `http.<url>.*` sections git ignores

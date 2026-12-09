@@ -5,7 +5,7 @@
 
 use super::{Kind, Known};
 
-pub(super) const KNOWN: [Known; 149] = [
+pub(super) const KNOWN: [Known; 156] = [
     Known {
         key: b"add.ignore-errors",
         kind: Kind::Bool,
@@ -447,7 +447,23 @@ pub(super) const KNOWN: [Known; 149] = [
         no_abort: (i64::MIN, i64::MAX),
     },
     Known {
+        key: b"diff.trustexitcode",
+        kind: Kind::Bool,
+        words: &[],
+        words_icase: &[],
+        range: (i64::MIN, i64::MAX),
+        no_abort: (i64::MIN, i64::MAX),
+    },
+    Known {
         key: b"feature.experimental",
+        kind: Kind::Bool,
+        words: &[],
+        words_icase: &[],
+        range: (i64::MIN, i64::MAX),
+        no_abort: (i64::MIN, i64::MAX),
+    },
+    Known {
+        key: b"fetch.all",
         kind: Kind::Bool,
         words: &[],
         words_icase: &[],
@@ -735,6 +751,14 @@ pub(super) const KNOWN: [Known; 149] = [
         no_abort: (i64::MIN, i64::MAX),
     },
     Known {
+        key: b"maintenance.autodetach",
+        kind: Kind::Bool,
+        words: &[],
+        words_icase: &[],
+        range: (i64::MIN, i64::MAX),
+        no_abort: (i64::MIN, i64::MAX),
+    },
+    Known {
         key: b"merge.autostash",
         kind: Kind::Bool,
         words: &[],
@@ -911,6 +935,14 @@ pub(super) const KNOWN: [Known; 149] = [
         no_abort: (i64::MIN, i64::MAX),
     },
     Known {
+        key: b"pull.autostash",
+        kind: Kind::Bool,
+        words: &[],
+        words_icase: &[],
+        range: (i64::MIN, i64::MAX),
+        no_abort: (i64::MIN, i64::MAX),
+    },
+    Known {
         key: b"push.autosetupremote",
         kind: Kind::Bool,
         words: &[],
@@ -999,6 +1031,14 @@ pub(super) const KNOWN: [Known; 149] = [
         no_abort: (i64::MIN, i64::MAX),
     },
     Known {
+        key: b"repack.midxmustcontaincruft",
+        kind: Kind::Bool,
+        words: &[],
+        words_icase: &[],
+        range: (i64::MIN, i64::MAX),
+        no_abort: (i64::MIN, i64::MAX),
+    },
+    Known {
         key: b"repack.packkeptobjects",
         kind: Kind::Bool,
         words: &[],
@@ -1032,6 +1072,14 @@ pub(super) const KNOWN: [Known; 149] = [
     },
     Known {
         key: b"sparse.expectfilesoutsideofpatterns",
+        kind: Kind::Bool,
+        words: &[],
+        words_icase: &[],
+        range: (i64::MIN, i64::MAX),
+        no_abort: (i64::MIN, i64::MAX),
+    },
+    Known {
+        key: b"stash.index",
         kind: Kind::Bool,
         words: &[],
         words_icase: &[],
@@ -1192,6 +1240,14 @@ pub(super) const KNOWN: [Known; 149] = [
     },
     Known {
         key: b"worktree.guessremote",
+        kind: Kind::Bool,
+        words: &[],
+        words_icase: &[],
+        range: (i64::MIN, i64::MAX),
+        no_abort: (i64::MIN, i64::MAX),
+    },
+    Known {
+        key: b"worktree.userelativepaths",
         kind: Kind::Bool,
         words: &[],
         words_icase: &[],
