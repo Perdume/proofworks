@@ -1,0 +1,235 @@
+//! `proctor`: exam proctoring timetables from the command line (the same engine as the
+//! offline web page).
+use std::process::ExitCode;
+
+use proctor::json::{self, Json};
+
+#[path = "cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "proctor - 시험 감독 배정: exam proctoring timetables that keep every rule
+
+usage:
+  proctor solve PROBLEM.json [--seed N] [--effort N] [--polls N] [--json]
+                             [--xlsx OUT.xlsx] [--ics OUT.zip] [--title T]
+  proctor check PROBLEM.json DUTIES.json
+  proctor read FILE [--kind timetable|teachers|rooms]
+  proctor template OUT.xlsx
+
+PROBLEM.json is the exam (crates/proctor/README.md):
+  {\"exams\": [{\"day\": \"2026-12-15\", \"period\": 1, \"grade\": 1, \"subject\": \"국어\"}, ...],
+   \"rooms\": [{\"name\": \"1-1\", \"grade\": 1, \"chief\": 1, \"assistant\": 0}, ...],
+   \"halls\": [{\"name\": \"1층 복도\", \"grades\": [1], \"count\": 1}],
+   \"teachers\": [{\"name\": \"김하늘\", \"subjects\": [\"국어\"], \"homeroom\": \"1-1\",
+                 \"reduce\": 50, \"off\": [\"12/16\", \"12/15 3교시\"]}, ...],
+   \"rules\": {\"own_subject\": \"slot\", \"homeroom\": true, \"max_per_day\": 2, \"max_consecutive\": 2}}
+solve prints each teacher's duties and every rule checked, or the rules that cannot hold
+together (exit 0 assigned, 1 clash, 3 out of time). DUTIES.json is solve --json output
+(or any {\"duties\": [{\"slot\": 0, \"place\": 3, \"role\": \"chief\", \"teacher\": 5}, ...]});
+check exits 0 when every rule holds. read prints what a workbook, CSV or pasted table holds;
+template writes the blank workbook to fill in.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: solve 0 assigned, 1 the rules clash, 3 out of time; check 0 every rule
+holds, 1 not; 2 usage or input error";
+
+/// Long options any command accepts; anything else starting with `--` is a usage error.
+const KNOWN: &[&str] = &["--seed", "--effort", "--polls", "--json", "--xlsx", "--ics", "--title", "--kind"];
+
+fn read(path: &str) -> Result<Vec<u8>, String> {
+    if path == "-" {
+        use std::io::Read;
+        let mut v = Vec::new();
+        std::io::stdin().read_to_end(&mut v).map_err(|e| e.to_string())?;
+        return Ok(v);
+    }
+    std::fs::read(path).map_err(|e| format!("{path}: {e}"))
+}
+
+fn meta(o: &proctor::Output) -> Result<Json, String> {
+    let j = json::parse(&o.meta)?;
+    if let Some(e) = j.get("error").and_then(Json::as_str) {
+        return Err(e.to_string());
+    }
+    Ok(j)
+}
+
+fn set(j: &mut Json, k: &str, v: Json) {
+    if let Json::Obj(o) = j {
+        o.retain(|(a, _)| a != k);
+        o.push((k.to_string(), v));
+    }
+}
+
+fn report(res: &Json) -> String {
+    let mut out = String::new();
+    let ok = res.get("ok").and_then(Json::as_bool) == Some(true);
+    if ok {
+        out.push_str("  ✓ 모든 규칙을 지켜요(독립 검사기)\n");
+    }
+    for v in res.get("violations").and_then(Json::as_arr).unwrap_or(&[]) {
+        out.push_str(&format!("  ✗ {}\n", v.get("text").and_then(Json::as_str).unwrap_or("")));
+    }
+    out
+}
+
+fn table(problem: &Json, res: &Json) -> Result<String, String> {
+    let mut text = String::new();
+    json::write(&mut text, problem);
+    let p = proctor::problem::from_json(problem)?;
+    let duties = proctor::duties_from(res.get("duties").unwrap_or(&Json::Arr(Vec::new())), &p)?;
+    let r = proctor::check::check(&p, &duties);
+    let mut out = String::new();
+    let width = p.teachers.iter().map(|t| t.name.chars().count()).max().unwrap_or(2);
+    for (t, x) in p.teachers.iter().enumerate() {
+        let mine: Vec<String> = duties.iter().filter(|d| d.teacher == t).map(|d| format!("{} {}", p.slot_label(d.slot), proctor::duty_cell(&p, d))).collect();
+        let pad = " ".repeat(width.saturating_sub(x.name.chars().count()));
+        out.push_str(&format!("{}{pad} {:>2}번  {}\n", x.name, r.tally[t].count, mine.join(" · ")));
+    }
+    Ok(out)
+}
+
+fn run() -> Result<u8, String> {
+    let (flags, pos) = cli::flags_and_operands(KNOWN);
+    let flag = |k: &str| flags.iter().position(|a| a == k).and_then(|i| flags.get(i + 1)).cloned();
+    let has = |k: &str| flags.iter().any(|a| a == k);
+    let Some(cmd) = pos.first().cloned() else { cli::usage_error("a command is needed (solve, check, read, template)") };
+    let pos = &pos[1..];
+    match cmd.as_str() {
+        "solve" => {
+            let path = pos.first().ok_or("solve needs PROBLEM.json")?;
+            let text = String::from_utf8(read(path)?).map_err(|_| "PROBLEM.json is not UTF-8")?;
+            let mut problem = json::parse(&text)?;
+            for (k, f) in [("seed", "--seed"), ("effort", "--effort"), ("polls", "--polls")] {
+                if let Some(s) = flag(f) {
+                    set(&mut problem, k, Json::Num(s.parse::<f64>().map_err(|_| format!("{f}: a number"))?));
+                }
+            }
+            let mut ptext = String::new();
+            json::write(&mut ptext, &problem);
+            let out = proctor::run("solve", ptext.as_bytes(), b"");
+            let res = meta(&out)?;
+            let status = res.get("status").and_then(Json::as_str).unwrap_or("");
+            if has("--json") {
+                let mut found = Vec::new();
+                if status == "conflict" {
+                    let c = res.get("conflict").cloned().unwrap_or(Json::Null);
+                    let labels: Vec<&str> = c.get("rules").and_then(Json::as_arr).unwrap_or(&[]).iter().filter_map(|r| r.get("label").and_then(Json::as_str)).collect();
+                    let mut msg = format!("이 조건들은 함께 지킬 수 없어요: {}", labels.join(", "));
+                    if let Some(r) = c.get("reason").and_then(Json::as_str) {
+                        msg = format!("{msg} ({r})");
+                    }
+                    found.push(cli::finding_json("proctor/rules-clash", "high", &msg));
+                } else if status == "unknown" {
+                    found.push(cli::finding_json("proctor/out-of-time", "medium", "정한 작업량 안에 배정을 찾지 못했어요"));
+                }
+                println!("{}", cli::json_line(path, status == "assigned", &found, &out.meta));
+            }
+            for w in res.get("warnings").and_then(Json::as_arr).unwrap_or(&[]) {
+                eprintln!("note: {}", w.as_str().unwrap_or(""));
+            }
+            match status {
+                "assigned" => {
+                    if !has("--json") {
+                        print!("{}", table(&problem, &res)?);
+                        print!("{}", report(&res));
+                        if res.get("optimal").and_then(Json::as_bool) == Some(false) {
+                            println!("  · 정한 작업량 안에서 찾은 가장 고른 배정이에요(--polls를 늘리면 더 찾아요)");
+                        }
+                    }
+                    let title = flag("--title").or_else(|| problem.get("title").and_then(Json::as_str).map(str::to_string)).unwrap_or_default();
+                    let mut body = format!("{{\"problem\":{ptext},\"duties\":");
+                    json::write(&mut body, res.get("duties").unwrap_or(&Json::Arr(Vec::new())));
+                    body.push_str(",\"title\":");
+                    json::push_str(&mut body, &title);
+                    body.push('}');
+                    if let Some(out) = flag("--xlsx") {
+                        let o = proctor::run("xlsx", body.as_bytes(), b"");
+                        meta(&o)?;
+                        std::fs::write(&out, &o.data).map_err(|e| format!("{out}: {e}"))?;
+                        eprintln!("wrote {out} ({} bytes)", o.data.len());
+                    }
+                    if let Some(out) = flag("--ics") {
+                        let o = proctor::run("ics", body.as_bytes(), b"");
+                        meta(&o)?;
+                        std::fs::write(&out, &o.data).map_err(|e| format!("{out}: {e}"))?;
+                        eprintln!("wrote {out} ({} bytes)", o.data.len());
+                    }
+                    Ok(0)
+                }
+                "conflict" => {
+                    if !has("--json") {
+                        let c = res.get("conflict").cloned().unwrap_or(Json::Null);
+                        println!("이 조건들은 함께 지킬 수 없어요:");
+                        if let Some(r) = c.get("reason").and_then(Json::as_str) {
+                            println!("  {r}");
+                        }
+                        for r in c.get("rules").and_then(Json::as_arr).unwrap_or(&[]) {
+                            println!("  - {}", r.get("label").and_then(Json::as_str).unwrap_or(""));
+                        }
+                        if let Some(p) = c.get("proof").filter(|p| !matches!(p, Json::Null)) {
+                            println!(
+                                "  (DRAT 증명 {}개 단계, 검사 {})",
+                                p.get("lemmas").and_then(Json::as_usize).unwrap_or(0),
+                                if p.get("verified").and_then(Json::as_bool) == Some(true) { "통과" } else { "실패" }
+                            );
+                        }
+                    }
+                    Ok(1)
+                }
+                "unknown" => {
+                    if !has("--json") {
+                        println!("정한 작업량 안에 배정을 찾지 못했어요(--effort를 늘려 보세요)");
+                    }
+                    Ok(3)
+                }
+                _ => Err(res.get("error").and_then(Json::as_str).unwrap_or("unexpected answer").to_string()),
+            }
+        }
+        "check" => {
+            let (Some(pp), Some(dp)) = (pos.first(), pos.get(1)) else { return Err("check needs PROBLEM.json DUTIES.json".into()) };
+            let p = String::from_utf8(read(pp)?).map_err(|_| "not UTF-8")?;
+            let d = String::from_utf8(read(dp)?).map_err(|_| "not UTF-8")?;
+            let dj = json::parse(&d)?;
+            let mut duties = String::new();
+            json::write(&mut duties, dj.get("duties").unwrap_or(&dj));
+            let body = format!("{{\"problem\":{p},\"duties\":{duties}}}");
+            let res = meta(&proctor::run("check", body.as_bytes(), b""))?;
+            print!("{}", report(&res));
+            Ok(if res.get("ok").and_then(Json::as_bool) == Some(true) { 0 } else { 1 })
+        }
+        "read" => {
+            let path = pos.first().ok_or("read needs FILE")?;
+            let opts = match flag("--kind") {
+                Some(k) => format!("{{\"kind\":\"{}\"}}", k.replace('"', "")),
+                None => String::from("{}"),
+            };
+            let o = proctor::run("read", &read(path)?, opts.as_bytes());
+            meta(&o)?;
+            println!("{}", o.meta);
+            Ok(0)
+        }
+        "template" => {
+            let path = pos.first().ok_or("template needs OUT.xlsx")?;
+            let o = proctor::run("template", b"", b"");
+            std::fs::write(path, &o.data).map_err(|e| format!("{path}: {e}"))?;
+            eprintln!("wrote {path} ({} bytes)", o.data.len());
+            Ok(0)
+        }
+        c => cli::usage_error(format_args!("unknown command '{c}'")),
+    }
+}
+
+fn main() -> ExitCode {
+    cli::std_flags(USAGE);
+    match run() {
+        Ok(c) => ExitCode::from(c),
+        Err(e) => {
+            eprintln!("proctor: {e}");
+            ExitCode::from(2)
+        }
+    }
+}

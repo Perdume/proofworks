@@ -1,0 +1,546 @@
+//! The proctor gate.
+//!
+//! - tiny schools (5,000; `PROCTOR_TINY` for more) against enumeration of every timetable:
+//!   assigned iff one exists, every answer passes the independent checker, "optimal"
+//!   answers have the least cost computed from the timetable alone (and the solver's cost is
+//!   that cost), every clash is a set of rules that cannot hold together, and (when minimal)
+//!   each rule in it is needed; every SAT clash carries a DRAT proof that replays;
+//! - random schools of 6 to 60 teachers (300; `PROCTOR_RANDOM`): every answer checked,
+//!   every proof verified, the same seed gives the same JSON;
+//! - the three fixture schools (여유, 빠듯, 불가능), locks kept on a re-run, locks that break
+//!   a rule reported, 3,000 mutated inputs through every operation without a panic.
+
+use std::collections::BTreeSet;
+use std::time::Instant;
+
+use proctor::check;
+use proctor::json::{self, Json};
+use proctor::model::{self, Origin};
+use proctor::problem::{self, Duty, Place, Problem, Role};
+use proctor::solve::{self, Answer};
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn below(&mut self, n: u64) -> u64 {
+        if n == 0 { 0 } else { self.next() % n }
+    }
+    fn chance(&mut self, pct: u64) -> bool {
+        self.below(100) < pct
+    }
+}
+
+fn env(name: &str, d: usize) -> usize {
+    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(d)
+}
+
+const SUBJECTS: [&str; 4] = ["국어", "수학", "영어", "과학"];
+
+/// A random school as problem JSON.
+fn random_school(rng: &mut Rng, teachers: usize, days: usize, periods: usize, grades: usize, rooms_per_grade: usize, tiny: bool) -> String {
+    let mut exams = Vec::new();
+    for d in 0..days {
+        for p in 1..=periods {
+            for g in 1..=grades {
+                if rng.chance(80) {
+                    let s = SUBJECTS[rng.below(SUBJECTS.len() as u64) as usize];
+                    exams.push(format!("{{\"day\":\"2026-12-{}\",\"period\":{p},\"grade\":{g},\"subject\":\"{s}\"}}", 14 + d));
+                }
+            }
+        }
+    }
+    if exams.is_empty() {
+        exams.push("{\"day\":\"2026-12-14\",\"period\":1,\"grade\":1,\"subject\":\"국어\"}".to_string());
+    }
+    let mut rooms = Vec::new();
+    let mut names = Vec::new();
+    for g in 1..=grades {
+        for c in 1..=rooms_per_grade {
+            let asst = if tiny { u64::from(rng.chance(15)) } else { u64::from(g == 1 && rng.chance(50)) };
+            rooms.push(format!("{{\"name\":\"{g}-{c}\",\"grade\":{g},\"chief\":1,\"assistant\":{asst}}}"));
+            names.push(format!("{g}-{c}"));
+        }
+    }
+    let mut halls = Vec::new();
+    if rng.chance(if tiny { 30 } else { 60 }) {
+        halls.push(format!("{{\"name\":\"복도\",\"grades\":[{}],\"count\":1}}", 1 + rng.below(grades as u64)));
+    }
+    let mut ts = Vec::new();
+    let slots = days * periods;
+    for t in 0..teachers {
+        let mut fields = vec![format!("\"name\":\"T{t}\""), format!("\"subjects\":[\"{}\"]", SUBJECTS[rng.below(4) as usize])];
+        if rng.chance(40) {
+            fields.push(format!("\"homeroom\":\"{}\"", names[rng.below(names.len() as u64) as usize]));
+        }
+        if rng.chance(12) {
+            fields.push(format!("\"reduce\":{}", [50, 100, 30][rng.below(3) as usize]));
+        }
+        if rng.chance(25) {
+            let s = rng.below(slots as u64) as usize;
+            let (d, p) = (s / periods, s % periods + 1);
+            if rng.chance(50) {
+                fields.push(format!("\"off\":[\"12/{}\"]", 14 + d));
+            } else {
+                fields.push(format!("\"off\":[\"12/{} {p}교시\"]", 14 + d));
+            }
+        }
+        ts.push(format!("{{{}}}", fields.join(",")));
+    }
+    let own = ["slot", "grade", "off"][rng.below(3) as usize];
+    let homeroom = rng.chance(70);
+    let max_day = [0, 1, 2, 2][rng.below(4) as usize];
+    let max_run = [0, 0, 1, 2][rng.below(4) as usize];
+    let mut locks = Vec::new();
+    if rng.chance(if tiny { 15 } else { 10 }) {
+        // a lock somewhere; the slot index refers to the sorted slots of the parsed problem
+        locks.push(format!(
+            "{{\"teacher\":{},\"slot\":0,\"place\":{},\"role\":\"chief\"}}",
+            rng.below(teachers as u64),
+            rng.below((names.len() + halls.len()) as u64)
+        ));
+    }
+    format!(
+        "{{\"exams\":[{}],\"rooms\":[{}],\"halls\":[{}],\"teachers\":[{}],\"rules\":{{\"own_subject\":\"{own}\",\"homeroom\":{homeroom},\"max_per_day\":{max_day},\"max_consecutive\":{max_run}}},\"locks\":[{}],\"seed\":{}}}",
+        exams.join(","),
+        rooms.join(","),
+        halls.join(","),
+        ts.join(","),
+        locks.join(","),
+        rng.below(1000)
+    )
+}
+
+fn parse(text: &str) -> Option<Problem> {
+    problem::from_json(&json::parse(text).ok()?).ok()
+}
+
+/// Posts of slot `s`: `(place, role)`.
+fn posts_of(p: &Problem, s: usize) -> Vec<(Place, Role)> {
+    let mut v = Vec::new();
+    for r in 0..p.rooms.len() {
+        if p.room_active(s, r) {
+            for _ in 0..p.rooms[r].chief {
+                v.push((Place::Room(r), Role::Chief));
+            }
+            for _ in 0..p.rooms[r].assistant {
+                v.push((Place::Room(r), Role::Assistant));
+            }
+        }
+    }
+    for h in 0..p.halls.len() {
+        for _ in 0..p.hall_need(s, h) {
+            v.push((Place::Hall(h), Role::Hall));
+        }
+    }
+    v
+}
+
+/// The rules a list of duties breaks, as origins (`None`: broken structurally).
+fn broken(p: &Problem, duties: &[Duty]) -> Option<BTreeSet<Origin>> {
+    let r = check::check(p, duties);
+    let mut set = BTreeSet::new();
+    for v in &r.violations {
+        let o = match v.rule {
+            "posts" => Origin::Need(v.slot?),
+            "away" => Origin::Teacher(v.teacher?),
+            "subject" => Origin::Subject(v.slot?),
+            "homeroom" => Origin::Homeroom(v.slot?),
+            "daily" => Origin::Daily(v.day?),
+            "run" => Origin::Run(v.day?),
+            "lock" => Origin::Lock(v.lock?),
+            _ => return None,
+        };
+        set.insert(o);
+    }
+    Some(set)
+}
+
+/// Cost of a timetable computed from it alone (the soft clauses of the model, in words:
+/// the n-th duty over or under the fair share weighs n, 1st/last periods and corridors
+/// over their shares likewise).
+fn cost_of(p: &Problem, duties: &[Duty]) -> u64 {
+    let r = check::check(p, duties);
+    let cap = model::caps(p);
+    let tau = model::targets(p, &cap);
+    let ns = p.slots.len();
+    let total: f64 = (0..ns).map(|s| p.posts(s) as f64).sum();
+    if total == 0.0 {
+        return 0;
+    }
+    let first: f64 = (0..ns).filter(|&s| p.is_first(s)).map(|s| p.posts(s) as f64).sum();
+    let last: f64 = (0..ns).filter(|&s| p.is_last(s)).map(|s| p.posts(s) as f64).sum();
+    let halls: f64 = (0..ns).map(|s| (0..p.halls.len()).map(|h| p.hall_need(s, h)).sum::<usize>() as f64).sum();
+    let w = p.weights;
+    let over = |x: usize, share: f64, weight: u64, n: usize| -> u64 {
+        if weight == 0 || n == 0 {
+            return 0;
+        }
+        let hi = (share - 1e-9).ceil().max(0.0) as usize;
+        if hi >= n {
+            return 0;
+        }
+        (hi + 1..=x).map(|k| weight * (k - hi) as u64).sum()
+    };
+    let mut cost = 0;
+    for t in 0..p.teachers.len() {
+        if p.teachers[t].reduce >= 100 {
+            continue;
+        }
+        let x = &r.tally[t];
+        let n = (0..ns).filter(|&s| !p.away(t, s) && p.posts(s) > 0).count();
+        let hi = (tau[t] - 1e-9).ceil().max(0.0) as usize;
+        let lo = (tau[t] + 1e-9).floor().max(0.0) as usize;
+        if w.fair > 0 && n > 0 {
+            cost += (hi + 1..=x.count.min(n)).map(|k| w.fair * (k - hi) as u64).sum::<u64>();
+            cost += (x.count + 1..=lo.min(n)).map(|k| w.fair * (lo - k + 1) as u64).sum::<u64>();
+        }
+        let nf = (0..ns).filter(|&s| p.is_first(s) && !p.away(t, s) && p.posts(s) > 0).count();
+        cost += over(x.first, tau[t] * first / total, w.edge, nf);
+        let nl = (0..ns).filter(|&s| p.is_last(s) && !p.away(t, s) && p.posts(s) > 0).count();
+        cost += over(x.last, tau[t] * last / total, w.edge, nl);
+        let nh = (0..ns).map(|s| (0..p.halls.len()).filter(|&h| p.hall_need(s, h) > 0).count()).sum();
+        cost += over(x.hall, tau[t] * halls / total, w.hall, nh);
+    }
+    cost
+}
+
+/// Every timetable of a tiny school: the distinct sets of broken rules, and the least cost
+/// of a timetable breaking none.
+fn enumerate(p: &Problem) -> (Vec<BTreeSet<Origin>>, Option<u64>) {
+    let ns = p.slots.len();
+    let nt = p.teachers.len();
+    let posts: Vec<Vec<(Place, Role)>> = (0..ns).map(|s| posts_of(p, s)).collect();
+    let flat: Vec<(usize, Place, Role)> = (0..ns).flat_map(|s| posts[s].iter().map(move |&(pl, r)| (s, pl, r))).collect();
+    let mut sigs: BTreeSet<BTreeSet<Origin>> = BTreeSet::new();
+    let mut best: Option<u64> = None;
+    let mut choice: Vec<Option<usize>> = vec![None; flat.len()];
+    fn rec(
+        i: usize,
+        p: &Problem,
+        nt: usize,
+        flat: &[(usize, Place, Role)],
+        choice: &mut Vec<Option<usize>>,
+        sigs: &mut BTreeSet<BTreeSet<Origin>>,
+        best: &mut Option<u64>,
+    ) {
+        if i == flat.len() {
+            let duties: Vec<Duty> = flat.iter().zip(choice.iter()).filter_map(|(&(s, pl, r), c)| c.map(|t| Duty { slot: s, place: pl, role: r, teacher: t })).collect();
+            if let Some(sig) = broken(p, &duties) {
+                if sig.is_empty() {
+                    let c = cost_of(p, &duties);
+                    *best = Some(best.map_or(c, |b| b.min(c)));
+                }
+                sigs.insert(sig);
+            }
+            return;
+        }
+        let s = flat[i].0;
+        // symmetric posts of the same room and role: keep teacher order increasing
+        let prev_same = i > 0 && flat[i - 1] == flat[i];
+        for c in std::iter::once(None).chain((0..nt).map(Some)) {
+            if let Some(t) = c {
+                if (0..i).any(|j| flat[j].0 == s && choice[j] == Some(t)) {
+                    continue;
+                }
+                if prev_same {
+                    if let Some(Some(q)) = choice.get(i - 1) {
+                        if t < *q {
+                            continue;
+                        }
+                    }
+                }
+            }
+            choice[i] = c;
+            rec(i + 1, p, nt, flat, choice, sigs, best);
+        }
+        choice[i] = None;
+    }
+    rec(0, p, nt, &flat, &mut choice, &mut sigs, &mut best);
+    (sigs.into_iter().collect(), best)
+}
+
+fn feasible(sigs: &[BTreeSet<Origin>], rules: &BTreeSet<Origin>) -> bool {
+    sigs.iter().any(|s| s.is_disjoint(rules))
+}
+
+/// `o` is one of the problem's rules.
+fn is_rule(p: &Problem, o: Origin) -> bool {
+    use proctor::problem::SubjectRule;
+    match o {
+        Origin::Need(s) => s < p.slots.len() && p.posts(s) > 0,
+        Origin::Teacher(t) => t < p.teachers.len() && (0..p.slots.len()).any(|s| p.away(t, s)),
+        Origin::Subject(s) => s < p.slots.len() && p.own_subject != SubjectRule::Off,
+        Origin::Homeroom(s) => s < p.slots.len() && p.homeroom,
+        Origin::Daily(d) => d < p.days.len() && p.max_day > 0,
+        Origin::Run(d) => d < p.days.len() && p.max_run > 0,
+        Origin::Lock(i) => i < p.locks.len(),
+    }
+}
+
+#[test]
+fn tiny_schools_against_enumeration() {
+    let n = env("PROCTOR_TINY", 5_000);
+    let mut rng = Rng(0x5EED_0001);
+    let t0 = Instant::now();
+    let (mut assigned, mut optimal, mut clash, mut minimal, mut proofs, mut precheck) = (0, 0, 0, 0, 0, 0);
+    let mut not_proven = 0;
+    let mut done = 0;
+    while done < n {
+        let teachers = 2 + rng.below(3) as usize;
+        let days = 1 + rng.below(2) as usize;
+        let periods = 1 + rng.below(2) as usize;
+        let grades = 1 + rng.below(2) as usize;
+        let text = random_school(&mut rng, teachers, days, periods, grades, 1, true);
+        let Some(p) = parse(&text) else { continue };
+        let total_posts: usize = (0..p.slots.len()).map(|s| p.posts(s)).sum();
+        if total_posts > 6 || total_posts == 0 {
+            continue;
+        }
+        done += 1;
+        let (sigs, best) = enumerate(&p);
+        let exists = sigs.iter().any(BTreeSet::is_empty);
+        let (answer, _) = solve::solve(&p);
+        match answer {
+            Answer::Assigned { duties, optimal: opt, cost, .. } => {
+                assigned += 1;
+                let r = check::check(&p, &duties);
+                assert!(r.ok(), "case {done}: checker refuses the answer: {:?}\n{text}", r.violations);
+                assert!(exists, "case {done}: assigned but enumeration finds no timetable\n{text}");
+                let own = cost_of(&p, &duties);
+                assert_eq!(cost, own, "case {done}: solver cost {cost} but the timetable costs {own}\n{text}");
+                if opt == Some(false) {
+                    not_proven += 1;
+                }
+                if opt == Some(true) {
+                    optimal += 1;
+                    assert_eq!(Some(own), best, "case {done}: 'optimal' cost {own}, enumeration finds {best:?}\n{text}");
+                }
+            }
+            Answer::Conflict { rules, minimal: min, proof, reason } => {
+                clash += 1;
+                assert!(!exists, "case {done}: clash reported but a timetable exists\n{text}");
+                let set: BTreeSet<Origin> = rules.iter().copied().collect();
+                assert!(set.iter().all(|&o| is_rule(&p, o)), "case {done}: clash names rules the problem lacks: {rules:?}\n{text}");
+                assert!(!feasible(&sigs, &set), "case {done}: the rules {rules:?} can hold together\n{text}");
+                if reason.is_some() {
+                    precheck += 1;
+                }
+                if min {
+                    minimal += 1;
+                    for o in &set {
+                        let mut less = set.clone();
+                        less.remove(o);
+                        assert!(feasible(&sigs, &less), "case {done}: {o:?} is not needed in {rules:?}\n{text}");
+                    }
+                }
+                if let Some(pr) = proof {
+                    proofs += 1;
+                    assert!(pr.verified, "case {done}: DRAT proof does not replay\n{text}");
+                } else {
+                    assert!(reason.is_some(), "case {done}: SAT clash without a proof\n{text}");
+                }
+            }
+            Answer::Unknown => panic!("case {done}: no answer within the budget\n{text}"),
+        }
+    }
+    println!(
+        "tiny: {n} schools against enumeration in {:.1} s: {assigned} assigned ({optimal} proven optimal, cost = enumeration; {not_proven} not proven in budget), {clash} clashes ({precheck} counted in words, {minimal} minimal, {proofs} DRAT proofs replayed)",
+        t0.elapsed().as_secs_f64()
+    );
+    assert!(not_proven * 100 <= assigned, "{not_proven} of {assigned} tiny answers not proven optimal");
+}
+
+#[test]
+fn random_schools_checked() {
+    let n = env("PROCTOR_RANDOM", 300);
+    let mut rng = Rng(0x5EED_0002);
+    let t0 = Instant::now();
+    let (mut assigned, mut clash, mut proofs, mut unknown, mut cuts) = (0, 0, 0, 0, 0);
+    let mut slowest = 0f64;
+    for k in 0..n {
+        let teachers = 6 + rng.below(55) as usize;
+        let days = 1 + rng.below(4) as usize;
+        let periods = 1 + rng.below(3) as usize;
+        let grades = 1 + rng.below(3) as usize;
+        let rpg = 1 + rng.below(((teachers / grades) / 2).clamp(1, 8) as u64) as usize;
+        let text = random_school(&mut rng, teachers, days, periods, grades, rpg, false);
+        let Some(p) = parse(&text) else { continue };
+        let t = Instant::now();
+        let (answer, stats) = solve::solve(&p);
+        slowest = slowest.max(t.elapsed().as_secs_f64());
+        cuts += stats.late_cuts;
+        match answer {
+            Answer::Assigned { duties, cost, .. } => {
+                assigned += 1;
+                let r = check::check(&p, &duties);
+                assert!(r.ok(), "random {k}: checker refuses: {:?}\n{text}", r.violations);
+                assert_eq!(cost, cost_of(&p, &duties), "random {k}: cost differs\n{text}");
+            }
+            Answer::Conflict { proof, reason, rules, .. } => {
+                clash += 1;
+                assert!(!rules.is_empty() || reason.is_some());
+                if let Some(pr) = proof {
+                    proofs += 1;
+                    assert!(pr.verified, "random {k}: DRAT proof does not replay\n{text}");
+                }
+            }
+            Answer::Unknown => unknown += 1,
+        }
+        if k % 25 == 0 {
+            // same seed, same JSON
+            assert_eq!(proctor::solve_json(&p), proctor::solve_json(&p), "random {k}: not deterministic");
+        }
+    }
+    assert!(unknown * 50 <= n, "{unknown} of {n} random schools without an answer");
+    println!(
+        "random: {n} schools of 6 to 60 teachers in {:.1} s (slowest {:.2} s): {assigned} assigned and checked, {clash} clashes ({proofs} DRAT proofs replayed), {unknown} out of budget, {cuts} late Hall cuts",
+        t0.elapsed().as_secs_f64(),
+        slowest
+    );
+}
+
+fn fixture(name: &str) -> String {
+    std::fs::read_to_string(format!("{}/tests/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"))).unwrap()
+}
+
+fn solve_text(text: &str) -> Json {
+    json::parse(&proctor::run("solve", text.as_bytes(), b"").meta).unwrap()
+}
+
+#[test]
+fn fixture_schools() {
+    for (name, want) in [("easy", "assigned"), ("tight", "assigned"), ("impossible", "conflict")] {
+        let text = fixture(name);
+        let t = Instant::now();
+        let r = solve_text(&text);
+        let ms = t.elapsed().as_millis();
+        assert_eq!(r.get("status").and_then(Json::as_str), Some(want), "{name}: {}", proctor::run("solve", text.as_bytes(), b"").meta);
+        let p = parse(&text).unwrap();
+        let line = if want == "assigned" {
+            let duties = proctor::duties_from(r.get("duties").unwrap(), &p).unwrap();
+            let rep = check::check(&p, &duties);
+            assert!(rep.ok());
+            let counts: Vec<usize> = (0..p.teachers.len()).filter(|&t| p.teachers[t].reduce == 0 && !p.teachers[t].off.iter().any(|b| *b)).map(|t| rep.tally[t].count).collect();
+            let (lo, hi) = (counts.iter().min().unwrap(), counts.iter().max().unwrap());
+            assert!(hi - lo <= 1, "{name}: full-time teachers' counts spread {lo}..{hi}");
+            format!(
+                "{} teachers, {} duties, full-time {lo}-{hi} each, optimal {}",
+                p.teachers.len(),
+                duties.len(),
+                r.get("optimal").and_then(Json::as_bool).map_or("-", |b| if b { "yes" } else { "no" })
+            )
+        } else {
+            let c = r.get("conflict").unwrap();
+            let reason = c.get("reason").and_then(Json::as_str).unwrap_or("");
+            assert!(reason.contains("12/16"), "{name}: {reason}");
+            reason.to_string()
+        };
+        println!("fixture {name}: {want} in {ms} ms: {line}");
+    }
+}
+
+#[test]
+fn locks_are_kept_and_checked() {
+    let text = fixture("easy");
+    let r = solve_text(&text);
+    let duties = r.get("duties").and_then(Json::as_arr).unwrap().to_vec();
+    // lock every 7th duty, re-run with another seed: the locks stay, every rule holds
+    let locks: Vec<Json> = duties.iter().step_by(7).cloned().collect();
+    let mut j = json::parse(&text).unwrap();
+    if let Json::Obj(o) = &mut j {
+        o.push(("locks".into(), Json::Arr(locks.clone())));
+        o.push(("seed".into(), Json::Num(99.0)));
+    }
+    let mut t2 = String::new();
+    json::write(&mut t2, &j);
+    let r2 = solve_text(&t2);
+    assert_eq!(r2.get("status").and_then(Json::as_str), Some("assigned"));
+    let got = r2.get("duties").and_then(Json::as_arr).unwrap();
+    for l in &locks {
+        assert!(got.contains(l), "lock {l:?} lost");
+    }
+    // a homeroom teacher locked into their own room
+    let p = parse(&text).unwrap();
+    let t = (0..p.teachers.len()).find(|&t| p.teachers[t].homeroom.is_some()).unwrap();
+    let r_ = p.teachers[t].homeroom.unwrap();
+    let s = (0..p.slots.len()).find(|&s| p.room_active(s, r_) && p.can_work(t, s)).unwrap();
+    if let Json::Obj(o) = &mut j {
+        o.retain(|(k, _)| k != "locks");
+        o.push(("locks".into(), json::parse(&format!("[{{\"teacher\":{t},\"slot\":{s},\"place\":{r_},\"role\":\"chief\"}}]")).unwrap()));
+    }
+    let mut t3 = String::new();
+    json::write(&mut t3, &j);
+    let r3 = solve_text(&t3);
+    assert_eq!(r3.get("status").and_then(Json::as_str), Some("conflict"));
+    let kinds: Vec<&str> = r3.get("conflict").unwrap().get("rules").and_then(Json::as_arr).unwrap().iter().filter_map(|x| x.get("kind").and_then(Json::as_str)).collect();
+    assert_eq!(kinds, vec!["homeroom", "lock"]);
+}
+
+#[test]
+fn hand_edits_are_checked() {
+    let text = fixture("easy");
+    let p = parse(&text).unwrap();
+    let r = solve_text(&text);
+    let mut duties = proctor::duties_from(r.get("duties").unwrap(), &p).unwrap();
+    // move a duty to a teacher who is away then: the checker names it
+    let away = (0..p.teachers.len()).find_map(|t| (0..p.slots.len()).find(|&s| p.teachers[t].off[s] && p.posts(s) > 0).map(|s| (t, s))).unwrap();
+    let i = duties.iter().position(|d| d.slot == away.1).unwrap();
+    duties[i].teacher = away.0;
+    let rep = check::check(&p, &duties);
+    assert!(rep.violations.iter().any(|v| v.rule == "away"));
+    // the same through the JSON operation
+    let mut body = format!("{{\"problem\":{text},\"duties\":[");
+    for (k, d) in duties.iter().enumerate() {
+        if k > 0 {
+            body.push(',');
+        }
+        problem::duty_json(&mut body, &p, d);
+    }
+    body.push_str("]}");
+    let o = json::parse(&proctor::run("check", body.as_bytes(), b"").meta).unwrap();
+    assert_eq!(o.get("ok").and_then(Json::as_bool), Some(false));
+}
+
+#[test]
+fn mutated_inputs_never_panic() {
+    let mut rng = Rng(0x5EED_0003);
+    let base = [fixture("easy"), fixture("tight")];
+    let ops = ["prepare", "solve", "check", "xlsx", "ics", "read"];
+    let mut n = 0;
+    for k in 0..3_000 {
+        let mut b = base[k % 2].clone().into_bytes();
+        for _ in 0..1 + rng.below(6) {
+            if b.is_empty() {
+                b.push(b'{');
+            }
+            let i = rng.below(b.len() as u64) as usize;
+            match rng.below(4) {
+                0 => b[i] = rng.below(256) as u8,
+                1 => {
+                    b.remove(i);
+                }
+                2 => b.insert(i, b"0123456789-,[]{}\":"[rng.below(18) as usize]),
+                _ => b.truncate(i),
+            }
+        }
+        let op = ops[k % ops.len()];
+        let input = if op == "check" || op == "xlsx" || op == "ics" {
+            let mut v = b"{\"problem\":".to_vec();
+            v.extend_from_slice(&b);
+            v.extend_from_slice(b",\"duties\":[{\"slot\":0,\"place\":0,\"role\":\"chief\",\"teacher\":0}]}");
+            v
+        } else {
+            b
+        };
+        // small budgets: this is about not panicking
+        let o = proctor::run(op, &input, b"{}");
+        assert!(o.meta.starts_with('{'));
+        n += 1;
+    }
+    println!("mutated: {n} inputs through every operation, no panic");
+}
