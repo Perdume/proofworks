@@ -1,0 +1,183 @@
+# git version 2.52.0: mode, name, how it is chosen, listed by --tool-help, exit status, first message, control ran
+merge	araxis	-t	yes	1	The merge tool araxis is not available as 'compare'	-
+merge	vimdiff	-t	yes	1	The merge tool vimdiff is not available as 'vim'	-
+merge	vimdiff1	-t	yes	1	The merge tool vimdiff1 is not available as 'vim'	-
+merge	vimdiff2	-t	yes	1	The merge tool vimdiff2 is not available as 'vim'	-
+merge	vimdiff3	-t	yes	1	The merge tool vimdiff3 is not available as 'vim'	-
+merge	bc	-t	yes	1	The merge tool bc is not available as 'bcompare'	-
+merge	bc3	-t	yes	1	The merge tool bc3 is not available as 'bcompare'	-
+merge	bc4	-t	yes	1	The merge tool bc4 is not available as 'bcompare'	-
+merge	codecompare	-t	yes	1	The merge tool codecompare is not available as 'CodeMerge'	-
+merge	deltawalker	-t	yes	1	The merge tool deltawalker is not available as 'DeltaWalker'	-
+merge	diffmerge	-t	yes	1	The merge tool diffmerge is not available as 'diffmerge'	-
+merge	diffuse	-t	yes	1	The merge tool diffuse is not available as 'diffuse'	-
+merge	ecmerge	-t	yes	1	The merge tool ecmerge is not available as 'ecmerge'	-
+merge	emerge	-t	yes	1	The merge tool emerge is not available as 'emacs'	-
+merge	examdiff	-t	yes	1	The merge tool examdiff is not available as 'ExamDiff.com'	-
+merge	guiffy	-t	yes	1	The merge tool guiffy is not available as 'guiffy'	-
+merge	gvimdiff	-t	yes	1	The merge tool gvimdiff is not available as 'gvim'	-
+merge	gvimdiff1	-t	yes	1	The merge tool gvimdiff1 is not available as 'gvim'	-
+merge	gvimdiff2	-t	yes	1	The merge tool gvimdiff2 is not available as 'gvim'	-
+merge	gvimdiff3	-t	yes	1	The merge tool gvimdiff3 is not available as 'gvim'	-
+merge	kdiff3	-t	yes	1	The merge tool kdiff3 is not available as 'kdiff3.exe'	-
+merge	meld	-t	yes	1	The merge tool meld is not available as 'meld'	-
+merge	nvimdiff	-t	yes	1	The merge tool nvimdiff is not available as 'nvim'	-
+merge	nvimdiff1	-t	yes	1	The merge tool nvimdiff1 is not available as 'nvim'	-
+merge	nvimdiff2	-t	yes	1	The merge tool nvimdiff2 is not available as 'nvim'	-
+merge	nvimdiff3	-t	yes	1	The merge tool nvimdiff3 is not available as 'nvim'	-
+merge	opendiff	-t	yes	1	The merge tool opendiff is not available as 'opendiff'	-
+merge	p4merge	-t	yes	1	The merge tool p4merge is not available as 'p4merge'	-
+merge	smerge	-t	yes	1	The merge tool smerge is not available as 'smerge'	-
+merge	tkdiff	-t	yes	1	The merge tool tkdiff is not available as 'tkdiff'	-
+merge	tortoisemerge	-t	yes	1	The merge tool tortoisemerge is not available as 'tortoisemerge'	-
+merge	vscode	-t	yes	1	The merge tool vscode is not available as 'code'	-
+merge	winmerge	-t	yes	1	The merge tool winmerge is not available as 'WinMergeU.exe'	-
+merge	xxdiff	-t	yes	1	The merge tool xxdiff is not available as 'xxdiff'	-
+merge	code	-t	no	1	error: mergetool.code.cmd not set for tool 'code'	-
+merge	VIMDIFF	-t	no	1	error: mergetool.VIMDIFF.cmd not set for tool 'VIMDIFF'	-
+merge	Meld	-t	no	1	error: mergetool.Meld.cmd not set for tool 'Meld'	-
+merge	vimdif	-t	no	1	error: mergetool.vimdif.cmd not set for tool 'vimdif'	-
+merge	kdiff	-t	no	1	error: mergetool.kdiff.cmd not set for tool 'kdiff'	-
+merge	bc5	-t	no	1	error: unknown tool variant 'bc5'	-
+merge	vimdiff4	-t	no	1	error: unknown tool variant 'vimdiff4'	-
+merge	beyondcompare	-t	no	1	error: mergetool.beyondcompare.cmd not set for tool 'beyondcompare'	-
+merge	intellij	-t	no	1	error: mergetool.intellij.cmd not set for tool 'intellij'	-
+merge	nvim	-t	no	1	error: mergetool.nvim.cmd not set for tool 'nvim'	-
+merge	vim	-t	no	1	error: mergetool.vim.cmd not set for tool 'vim'	-
+merge	kompare	-t	no	1	error: 'kompare' can not be used to resolve merges	-
+merge	code	-t mergetool.code.cmd=ctl-tool $MERGED	-	0		ran
+merge	code	-t difftool.code.cmd=ctl-tool $LOCAL $REMOTE	-	1	error: mergetool.code.cmd not set for tool 'code'	-
+merge	meld	-t mergetool.meld.cmd=ctl-tool $MERGED	-	0		ran
+merge	meld	-t mergetool.meld.path=/no/such/meld	-	1	The merge tool meld is not available as '/no/such/meld'	-
+merge	meld	-t difftool.meld.path=/no/such/meld	-	1	The merge tool meld is not available as 'meld'	-
+merge	meld	-t mergetool.meld.path=ctl-tool	-	1	merge of f failed	ran
+merge	vimdif	merge.tool	-	1	git config option merge.tool set to unknown tool: vimdif	-
+merge	vimdif	diff.tool	-	1	This message is displayed because 'merge.tool' is not configured.	-
+merge	meld	merge.tool	-	1	The merge tool meld is not available as 'meld'	-
+merge	code	merge.tool	-	0		ran
+merge	-	nothing	-	1	This message is displayed because 'merge.tool' is not configured.	-
+merge	vimdif	merge.tool, vim and vimdiff installed	-	0	git config option merge.tool set to unknown tool: vimdif	ran
+merge	vimdif	diff.tool, vim and vimdiff installed	-	0	This message is displayed because 'merge.tool' is not configured.	ran
+merge	-	nothing, vim and vimdiff installed	-	0	This message is displayed because 'merge.tool' is not configured.	ran
+merge	meld	merge.tool, vim and vimdiff installed	-	1	The merge tool meld is not available as 'meld'	-
+diff	araxis	-t	yes	128	The diff tool araxis is not available as 'compare'	-
+diff	vimdiff	-t	yes	128	The diff tool vimdiff is not available as 'vim'	-
+diff	bc	-t	yes	128	The diff tool bc is not available as 'bcompare'	-
+diff	bc3	-t	yes	128	The diff tool bc3 is not available as 'bcompare'	-
+diff	bc4	-t	yes	128	The diff tool bc4 is not available as 'bcompare'	-
+diff	codecompare	-t	yes	128	The diff tool codecompare is not available as 'CodeCompare'	-
+diff	deltawalker	-t	yes	128	The diff tool deltawalker is not available as 'DeltaWalker'	-
+diff	diffmerge	-t	yes	128	The diff tool diffmerge is not available as 'diffmerge'	-
+diff	diffuse	-t	yes	128	The diff tool diffuse is not available as 'diffuse'	-
+diff	ecmerge	-t	yes	128	The diff tool ecmerge is not available as 'ecmerge'	-
+diff	emerge	-t	yes	128	The diff tool emerge is not available as 'emacs'	-
+diff	examdiff	-t	yes	128	The diff tool examdiff is not available as 'ExamDiff.com'	-
+diff	guiffy	-t	yes	128	The diff tool guiffy is not available as 'guiffy'	-
+diff	gvimdiff	-t	yes	128	The diff tool gvimdiff is not available as 'gvim'	-
+diff	kdiff3	-t	yes	128	The diff tool kdiff3 is not available as 'kdiff3.exe'	-
+diff	kompare	-t	yes	128	The diff tool kompare is not available as 'kompare'	-
+diff	meld	-t	yes	128	The diff tool meld is not available as 'meld'	-
+diff	nvimdiff	-t	yes	128	The diff tool nvimdiff is not available as 'nvim'	-
+diff	opendiff	-t	yes	128	The diff tool opendiff is not available as 'opendiff'	-
+diff	p4merge	-t	yes	128	The diff tool p4merge is not available as 'p4merge'	-
+diff	smerge	-t	yes	128	The diff tool smerge is not available as 'smerge'	-
+diff	tkdiff	-t	yes	128	The diff tool tkdiff is not available as 'tkdiff'	-
+diff	vscode	-t	yes	128	The diff tool vscode is not available as 'code'	-
+diff	winmerge	-t	yes	128	The diff tool winmerge is not available as 'WinMergeU.exe'	-
+diff	xxdiff	-t	yes	128	The diff tool xxdiff is not available as 'xxdiff'	-
+diff	code	-t	no	128	error: difftool.code.cmd not set for tool 'code'	-
+diff	VIMDIFF	-t	no	128	error: difftool.VIMDIFF.cmd not set for tool 'VIMDIFF'	-
+diff	Meld	-t	no	128	error: difftool.Meld.cmd not set for tool 'Meld'	-
+diff	vimdif	-t	no	128	error: difftool.vimdif.cmd not set for tool 'vimdif'	-
+diff	kdiff	-t	no	128	error: difftool.kdiff.cmd not set for tool 'kdiff'	-
+diff	bc5	-t	no	128	error: unknown tool variant 'bc5'	-
+diff	vimdiff4	-t	no	128	error: unknown tool variant 'vimdiff4'	-
+diff	beyondcompare	-t	no	128	error: difftool.beyondcompare.cmd not set for tool 'beyondcompare'	-
+diff	intellij	-t	no	128	error: difftool.intellij.cmd not set for tool 'intellij'	-
+diff	nvim	-t	no	128	error: difftool.nvim.cmd not set for tool 'nvim'	-
+diff	vim	-t	no	128	error: difftool.vim.cmd not set for tool 'vim'	-
+diff	vimdiff1	-t	no	128	error: unknown tool variant 'vimdiff1'	-
+diff	tortoisemerge	-t	no	128	error: 'tortoisemerge' can only be used to resolve merges	-
+diff	code	-t mergetool.code.cmd=ctl-tool $MERGED	-	0		ran
+diff	code	-t difftool.code.cmd=ctl-tool $LOCAL $REMOTE	-	0		ran
+diff	meld	-t mergetool.meld.cmd=ctl-tool $MERGED	-	0		ran
+diff	meld	-t mergetool.meld.path=/no/such/meld	-	128	The diff tool meld is not available as '/no/such/meld'	-
+diff	meld	-t difftool.meld.path=/no/such/meld	-	128	The diff tool meld is not available as '/no/such/meld'	-
+diff	meld	-t mergetool.meld.path=ctl-tool	-	0		ran
+diff	vimdif	merge.tool	-	128	git config option diff.tool set to unknown tool: vimdif	-
+diff	vimdif	diff.tool	-	128	git config option diff.tool set to unknown tool: vimdif	-
+diff	meld	merge.tool	-	128	The diff tool meld is not available as 'meld'	-
+diff	code	merge.tool	-	0		ran
+diff	-	nothing	-	128	This message is displayed because 'diff.tool' is not configured.	-
+diff	vimdif	merge.tool, vim and vimdiff installed	-	0	git config option diff.tool set to unknown tool: vimdif	ran
+diff	vimdif	diff.tool, vim and vimdiff installed	-	0	git config option diff.tool set to unknown tool: vimdif	ran
+diff	-	nothing, vim and vimdiff installed	-	0	This message is displayed because 'diff.tool' is not configured.	ran
+diff	meld	merge.tool, vim and vimdiff installed	-	128	The diff tool meld is not available as 'meld'	-
+merge	araxis	program compare	-	-	-	ran
+merge	vimdiff	program vim	-	-	-	ran
+merge	vimdiff1	program vim	-	-	-	ran
+merge	vimdiff2	program vim	-	-	-	ran
+merge	vimdiff3	program vim	-	-	-	ran
+merge	bc	program bcomp	-	-	-	ran
+merge	bc	program bcompare	-	-	-	ran
+merge	bc3	program bcomp	-	-	-	ran
+merge	bc3	program bcompare	-	-	-	ran
+merge	bc4	program bcomp	-	-	-	ran
+merge	bc4	program bcompare	-	-	-	ran
+merge	codecompare	program CodeMerge	-	-	-	ran
+merge	deltawalker	program DeltaWalker	-	-	-	ran
+merge	diffmerge	program diffmerge	-	-	-	ran
+merge	diffuse	program diffuse	-	-	-	ran
+merge	ecmerge	program ecmerge	-	-	-	ran
+merge	emerge	program emacs	-	-	-	ran
+merge	examdiff	program ExamDiff.com	-	-	-	ran
+merge	guiffy	program guiffy	-	-	-	ran
+merge	gvimdiff	program gvim	-	-	-	ran
+merge	gvimdiff1	program gvim	-	-	-	ran
+merge	gvimdiff2	program gvim	-	-	-	ran
+merge	gvimdiff3	program gvim	-	-	-	ran
+merge	kdiff3	program kdiff3	-	-	-	ran
+merge	kdiff3	program kdiff3.exe	-	-	-	ran
+merge	meld	program meld	-	-	-	ran
+merge	nvimdiff	program nvim	-	-	-	ran
+merge	nvimdiff1	program nvim	-	-	-	ran
+merge	nvimdiff2	program nvim	-	-	-	ran
+merge	nvimdiff3	program nvim	-	-	-	ran
+merge	opendiff	program opendiff	-	-	-	ran
+merge	p4merge	program p4merge	-	-	-	ran
+merge	smerge	program smerge	-	-	-	ran
+merge	tkdiff	program tkdiff	-	-	-	ran
+merge	tortoisemerge	program tortoisegitmerge	-	-	-	ran
+merge	tortoisemerge	program tortoisemerge	-	-	-	ran
+merge	vscode	program code	-	-	-	ran
+merge	winmerge	program WinMergeU.exe	-	-	-	ran
+merge	xxdiff	program xxdiff	-	-	-	ran
+diff	araxis	program compare	-	-	-	ran
+diff	vimdiff	program vim	-	-	-	ran
+diff	bc	program bcomp	-	-	-	ran
+diff	bc	program bcompare	-	-	-	ran
+diff	bc3	program bcomp	-	-	-	ran
+diff	bc3	program bcompare	-	-	-	ran
+diff	bc4	program bcomp	-	-	-	ran
+diff	bc4	program bcompare	-	-	-	ran
+diff	codecompare	program CodeCompare	-	-	-	ran
+diff	deltawalker	program DeltaWalker	-	-	-	ran
+diff	diffmerge	program diffmerge	-	-	-	ran
+diff	diffuse	program diffuse	-	-	-	ran
+diff	ecmerge	program ecmerge	-	-	-	ran
+diff	emerge	program emacs	-	-	-	ran
+diff	examdiff	program ExamDiff.com	-	-	-	ran
+diff	guiffy	program guiffy	-	-	-	ran
+diff	gvimdiff	program gvim	-	-	-	ran
+diff	kdiff3	program kdiff3	-	-	-	ran
+diff	kdiff3	program kdiff3.exe	-	-	-	ran
+diff	kompare	program kompare	-	-	-	ran
+diff	meld	program meld	-	-	-	ran
+diff	nvimdiff	program nvim	-	-	-	ran
+diff	opendiff	program opendiff	-	-	-	ran
+diff	p4merge	program p4merge	-	-	-	ran
+diff	smerge	program smerge	-	-	-	ran
+diff	tkdiff	program tkdiff	-	-	-	ran
+diff	vscode	program code	-	-	-	ran
+diff	winmerge	program WinMergeU.exe	-	-	-	ran
+diff	xxdiff	program xxdiff	-	-	-	ran

@@ -7,6 +7,8 @@
 #   test      cargo test --release:
 #             - oracle: valid_range + satisfies == node-semver on 9274 cases
 #               (1509 satisfied) across npm's full range grammar (research/round27)
+#             - desugar: Range/Version Display, Version Ord and maxSatisfying ==
+#               node-semver (tests/data/desugar.tsv, research/round27/ver/desugar.js)
 #             - robustness: 200k random (version, range) pairs never panic and
 #               are deterministic; an invalid range is never satisfied
 #
