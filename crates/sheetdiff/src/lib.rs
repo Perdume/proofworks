@@ -16,20 +16,19 @@
 //!
 //! Engines: `xlsxread` (cells as Excel shows them), `tablediff` (keyed and
 //! row-order comparison), `ooxml` (the report), `zipkit`, `hanenc`,
-//! `csvguard`. Until xlsxread and tablediff are merged, [`fake`] holds
-//! stand-ins with their announced API.
+//! `csvguard`. All are crates of this workspace with no dependencies of
+//! their own.
 #![deny(unsafe_code)]
 
-pub mod fake;
 pub mod json;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 
-use fake::tablediff::{self as td, DiffOptions, KeyOptions, Table};
-use fake::xlsxread::{self, SheetState, Workbook};
 use json::{Json, push_str};
 use ooxml::{Fill, Look, SheetOptions, Value as XValue, WorkbookWriter};
 use std::fmt::Write as _;
+use tablediff::{self as td, AlignOptions, DiffOptions, KOREAN_SYNONYMS, KeyOptions, Normalize, Table};
+use xlsxread::{SheetState, Workbook};
 
 /// An operation's result: metadata (a JSON object) and the bytes it produced.
 pub struct Output {
@@ -168,10 +167,17 @@ fn read_xlsx(input: &[u8]) -> Result<Book, Problem> {
     if get("xl/workbook.xml").is_none() && get("_rels/.rels").is_none() {
         return Err(problem("not_xlsx", "엑셀 통합 문서(.xlsx)가 아닌 압축 파일이에요."));
     }
-    let wb = Workbook::open(&get).map_err(|_| problem("not_xlsx", "엑셀 통합 문서의 내용을 읽지 못했어요."))?;
+    let too_big = || problem("too_big", "엑셀 파일 안의 칸이 너무 많아요.");
+    let wb = Workbook::open(&get).map_err(|e| match e {
+        xlsxread::Error::Limit(_) => too_big(),
+        _ => problem("not_xlsx", "엑셀 통합 문서의 내용을 읽지 못했어요."),
+    })?;
     let mut sheets = Vec::new();
     for info in wb.sheets() {
-        let t = wb.read(info.index).map_err(|_| problem("sheet", format!("'{}' 시트를 읽지 못했어요.", info.name)))?;
+        let t = wb.read(info.index).map_err(|e| match e {
+            xlsxread::Error::Limit(_) => too_big(),
+            _ => problem("sheet", format!("'{}' 시트를 읽지 못했어요.", info.name)),
+        })?;
         let grid = t.rows.into_iter().map(|r| r.into_iter().map(|c| c.display).collect()).collect();
         sheets.push(Sheet { name: info.name.clone(), hidden: info.state != SheetState::Visible, grid: trim_grid(grid) });
     }
@@ -312,26 +318,46 @@ pub struct KeySuggestion {
     pub blank: f64,
     /// The name sounds like an identifier (사번, 주문번호, ...).
     pub hint: bool,
+    /// The column counts 1, 2, 3, ... (순번): unique, but a deleted row
+    /// renumbers everything below it, so it is never recommended.
+    pub row_number: bool,
+    /// Keys present in both versions / keys in either (1.0: the same keys).
+    pub overlap: Option<f64>,
+}
+
+/// An identifier name that is not just a running number: `사번` counting
+/// 1, 2, 3 in a small list is still a key, `순번` or `번호` is not.
+fn strong_id(name: &str) -> bool {
+    let k = td::header_key(name);
+    key_hint(name) && !["번호", "no", "순번", "연번", "순서", "일련번호", "번", "#"].contains(&k.as_str())
+}
+
+fn phone_like(name: &str) -> bool {
+    let k = td::header_key(name);
+    ["전화", "휴대", "핸드폰", "연락", "팩스", "phone", "tel", "fax", "mobile"].iter().any(|w| k.contains(w))
 }
 
 /// Key column suggestions for two versions, best first; the first is
 /// recommended when it is unique and never blank in both.
-pub fn suggest_keys(a: &Table, b: &Table, o: &DiffOptions) -> Vec<KeySuggestion> {
-    let cands = td::suggest_diff_keys(a, b, &KeyOptions { diff: *o, pairs: true });
+pub fn suggest_keys(a: &Table, b: &Table, f: &Flags) -> Vec<KeySuggestion> {
+    let cands = td::suggest_diff_keys(a, b, &KeyOptions { normalize: f.normalize(), pairs: true });
     let mut out: Vec<KeySuggestion> = cands
         .into_iter()
-        .filter(|k| k.unique_ratio > 0.5)
+        .filter(|k| k.unique_ratio > 0.5 && k.blank_ratio < 0.5)
         .map(|k| {
             let names: Vec<String> = k.cols.iter().map(|&c| col_label(&a.header, c)).collect();
-            let hint = names.iter().any(|n| key_hint(n));
-            KeySuggestion { cols: k.cols, names, unique: k.unique_ratio, blank: k.blank_ratio, hint }
+            let hint = !names.iter().any(|n| phone_like(n)) && (k.name_hint || names.iter().any(|n| key_hint(n)));
+            let row_number = k.row_number && !names.iter().any(|n| strong_id(n));
+            KeySuggestion { cols: k.cols, names, unique: k.unique_ratio, blank: k.blank_ratio, hint, row_number, overlap: k.overlap }
         })
         .collect();
-    // fully unique first, then identifier-like names, then single columns
+    // fully unique first, row numbers last among those, then identifier-like
+    // names, then single columns
     out.sort_by(|x, y| {
         let full = |k: &KeySuggestion| k.unique >= 1.0 && k.blank == 0.0;
         full(y)
             .cmp(&full(x))
+            .then(x.row_number.cmp(&y.row_number))
             .then(y.hint.cmp(&x.hint))
             .then(y.unique.partial_cmp(&x.unique).unwrap_or(std::cmp::Ordering::Equal))
             .then(x.cols.len().cmp(&y.cols.len()))
@@ -341,8 +367,14 @@ pub fn suggest_keys(a: &Table, b: &Table, o: &DiffOptions) -> Vec<KeySuggestion>
     out
 }
 
+/// The first suggestion when it is a safe key: unique and never blank in both
+/// versions, not a row number, and either named like an identifier or a single
+/// column whose keys mostly stay between versions (a column unique by chance,
+/// such as an amount, does not).
 fn recommended(keys: &[KeySuggestion]) -> Option<&KeySuggestion> {
-    keys.first().filter(|k| k.unique >= 1.0 && k.blank == 0.0 && (k.hint || k.cols.len() == 1))
+    keys.first().filter(|k| {
+        k.unique >= 1.0 && k.blank == 0.0 && !k.row_number && (k.hint || (k.cols.len() == 1 && k.overlap.is_none_or(|o| o >= 0.5)))
+    })
 }
 
 fn col_label(header: &[String], c: usize) -> String {
@@ -375,6 +407,44 @@ pub enum KeyChoice {
     Names(Vec<String>),
 }
 
+/// When two cells count as the same: the page's check boxes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Flags {
+    /// Spaces before, after and repeated inside a cell do not count.
+    pub trim: bool,
+    /// `ABC` = `abc`.
+    pub ignore_case: bool,
+    /// `1,000` = `1000` = `1000.0` (codes such as `007` stay as they are).
+    pub number_commas: bool,
+    /// Without a key: equal rows pair wherever they are. With a key: no moved
+    /// rows.
+    pub ignore_row_order: bool,
+}
+
+impl Default for Flags {
+    fn default() -> Self {
+        Flags { trim: true, ignore_case: false, number_commas: true, ignore_row_order: false }
+    }
+}
+
+impl Flags {
+    /// The engine's cell comparison for these flags.
+    pub fn normalize(&self) -> Normalize {
+        Normalize { spaces: self.trim, ignore_case: self.ignore_case, numbers: self.number_commas, width: false }
+    }
+
+    /// The engine's options: columns paired by header, with the usual Korean
+    /// synonyms (연락처 = 전화번호, 이름 = 성명) reported as renamed columns.
+    pub fn diff_options(&self) -> DiffOptions {
+        DiffOptions {
+            normalize: self.normalize(),
+            ignore_order: self.ignore_row_order,
+            align: AlignOptions::with_synonyms(KOREAN_SYNONYMS),
+            ..DiffOptions::default()
+        }
+    }
+}
+
 /// Comparison options.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Options {
@@ -385,7 +455,7 @@ pub struct Options {
     /// Key choice.
     pub key: KeyChoice,
     /// Cell comparison.
-    pub diff: DiffOptions,
+    pub diff: Flags,
     /// Most result rows in the metadata (the report and CSV have all).
     pub limit: usize,
     /// File names for the report.
@@ -400,7 +470,7 @@ impl Default for Options {
             a: Pick::default(),
             b: Pick::default(),
             key: KeyChoice::Auto,
-            diff: DiffOptions { trim: true, ignore_case: false, number_commas: true, ignore_row_order: false },
+            diff: Flags::default(),
             limit: 2000,
             name_a: "옛 판".into(),
             name_b: "새 판".into(),
@@ -427,7 +497,7 @@ pub fn options(o: &Json) -> Options {
         a: pick("sheet_a", "header_a"),
         b: pick("sheet_b", "header_b"),
         key,
-        diff: DiffOptions {
+        diff: Flags {
             trim: flag("trim", d.diff.trim),
             ignore_case: flag("case", d.diff.ignore_case),
             number_commas: flag("commas", d.diff.number_commas),
@@ -553,11 +623,12 @@ pub fn compare(old: &[u8], new: &[u8], o: &Options) -> Result<Comparison, Proble
             cols
         }
     };
+    let opts = o.diff.diff_options();
     let diff = if key.is_empty() {
-        td::diff_unkeyed(&a.table, &b.table, &o.diff)
+        td::diff_unkeyed(&a.table, &b.table, &opts)
     } else {
-        td::diff_keyed(&a.table, &b.table, &key, &o.diff).map_err(|e| match e {
-            td::Error::KeyMissing(c) => problem("key", format!("새 판에 '{}' 열이 없어요.", col_label(&a.table.header, c))),
+        td::diff_keyed(&a.table, &b.table, &key, &opts).map_err(|e| match e {
+            td::Error::KeyColumnNotInB { col, .. } => problem("key", format!("새 판에 '{}' 열이 없어요.", col_label(&a.table.header, col))),
             _ => problem("key", "고른 키 열로 비교할 수 없어요."),
         })?
     };
@@ -705,13 +776,13 @@ impl Comparison {
         let d = &self.options.diff;
         let mut v = Vec::new();
         if d.trim {
-            v.push("앞뒤 공백 무시");
+            v.push("앞뒤·겹친 공백 무시");
         }
         if d.ignore_case {
             v.push("대소문자 무시");
         }
         if d.number_commas {
-            v.push("천 단위 쉼표 무시");
+            v.push("숫자 표기 차이 무시(1,000 = 1000)");
         }
         if d.ignore_row_order && self.key.is_empty() {
             v.push("줄 순서 무시");
@@ -807,7 +878,7 @@ fn push_keys(m: &mut String, keys: &[KeySuggestion]) {
         push_ratio(m, k.unique);
         m.push_str(",\"blank\":");
         push_ratio(m, k.blank);
-        let _ = write!(m, ",\"hint\":{}}}", k.hint);
+        let _ = write!(m, ",\"hint\":{},\"row_number\":{}}}", k.hint, k.row_number);
     }
     m.push(']');
 }
@@ -855,7 +926,7 @@ pub fn comparison_json(c: &Comparison) -> String {
         if i > 0 {
             m.push(',');
         }
-        push_strs(&mut m, &[col_label(&c.a.table.header, f.a), col_label(&c.b.table.header, f.b)]);
+        push_strs(&mut m, &[col_label(&c.a.table.header, f.union), col_label(&c.b.table.header, f.col)]);
     }
     m.push(']');
     let s = c.summary();
@@ -984,9 +1055,12 @@ pub fn report_xlsx(c: &Comparison) -> Vec<u8> {
         notes.push(("없어진 열".into(), cols.removed.iter().map(|&i| col_label(&c.a.table.header, i)).collect::<Vec<_>>().join(", ")));
     }
     if !cols.fuzzy.is_empty() {
-        let v: Vec<String> =
-            cols.fuzzy.iter().map(|f| format!("{} → {}", col_label(&c.a.table.header, f.a), col_label(&c.b.table.header, f.b))).collect();
-        notes.push(("이름이 조금 달라 맞춘 열".into(), v.join(", ")));
+        let v: Vec<String> = cols
+            .fuzzy
+            .iter()
+            .map(|f| format!("{} → {}", col_label(&c.a.table.header, f.union), col_label(&c.b.table.header, f.col)))
+            .collect();
+        notes.push(("이름이 달라도 같은 열로 본 열".into(), v.join(", ")));
     }
     for (side, list) in [("옛 판", &c.diff.dup_keys_a), ("새 판", &c.diff.dup_keys_b)] {
         for dk in list.iter().take(50) {
@@ -998,7 +1072,7 @@ pub fn report_xlsx(c: &Comparison) -> Vec<u8> {
         }
     }
     if s.blank_keys > 0 {
-        notes.push(("키가 빈 줄".into(), format!("{}줄 (짝을 찾지 않고 추가·삭제로 셌어요)", s.blank_keys)));
+        notes.push(("키가 빈 줄".into(), format!("{}줄 (키가 비어 있어, 다른 칸이 모두 같은 줄끼리만 짝지었어요)", s.blank_keys)));
     }
     if !notes.is_empty() {
         w.push_row(&[]);
@@ -1159,7 +1233,7 @@ pub fn inspect(input: &[u8], o: &Json) -> Result<String, Problem> {
         push_strs(&mut m, &cells);
     }
     m.push_str("],\"keys\":");
-    push_keys(&mut m, &suggest_keys(&s.table, &s.table, &DiffOptions::default()));
+    push_keys(&mut m, &suggest_keys(&s.table, &s.table, &Flags::default()));
     m.push('}');
     Ok(m)
 }

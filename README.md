@@ -4,7 +4,7 @@
 실제 레퍼런스 구현(브라우저, git, Go/Python/Node 표준 라이브러리, 공식 적합성 스위트)과
 바이트 단위로 대조한 기록을 저장소에 함께 두고, `make verify`가 그 기록을 다시 확인한다.
 
-- 58개 크레이트(엔진 56개, 이를 묶는 proofkit, MCP 서버 층 mcpserve), 외부 의존성 0. 엔진은 전부 `cargo tree -e normal` 한 줄이고, 대부분 `no_std` + `wasm32` 빌드.
+- 59개 크레이트(엔진 57개, 이를 묶는 proofkit, MCP 서버 층 mcpserve), 외부 의존성 0. 엔진은 전부 `cargo tree -e normal` 한 줄이고, 대부분 `no_std` + `wasm32` 빌드.
 - 크레이트마다 CLI 하나와 `README.md`, `Makefile`(`verify` / `verify-full` 게이트).
 - 모든 바이너리가 같은 명령줄 규칙(`--help`, `--version`, 종료 코드 0/1/2, `--json` JSON Lines)을 따른다: [CLI.md](CLI.md).
 - 아직 알려진 빈틈과 후속 작업은 [GAPS.md](GAPS.md), 발굴 라운드별 기록은 [PROGRESS.md](PROGRESS.md).
@@ -12,7 +12,20 @@
 ## proofkit: 한 바이너리로 쓰기
 
 [proofkit](crates/proofkit)은 아래 엔진들을 하나의 명령줄 도구로 묶은 제품이다. 값 하나를 넣으면
-어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 준다.
+어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 주고,
+`proofkit scan`은 저장소의 파일을 같은 방식으로 검사해 파일과 줄 번호로 알려 준다.
+
+```console
+$ proofkit scan demo
+demo/.env:3  high  env/unquoted-hash
+    DB_PASS: python, godotenv, compose, dotenvy read 9 characters; npm, node read 4
+    characters
+demo/Dockerfile:4  high  dockerfile/heredoc-phantom-instruction
+    `USER app` is heredoc text of the RUN at line 2 (shell, not an instruction); parsers
+    without heredoc support read it as USER
+  ...
+11 findings in 7 of 7 files checked: 8 high, 3 medium.
+```
 
 ```console
 $ proofkit check url 'http://127.0.0.1:80\@example.com/'
@@ -33,26 +46,60 @@ cargo install --git https://github.com/Perdume/proofworks proofkit
 proofkit --help
 ```
 
+- `scan`: 저장소의 Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정 파일을 git이 보는 대로 훑어, 프로그램마다 다르게 읽는 줄을 보고 (7종). 값은 보고서에 나오지 않고, CI용 출력(`--format github`, `--format sarif`)이 있다
 - `check`: URL, 호스트·IP, 도메인(IDNA), 쿼리 문자열, 쿠키, Content-Type, data: URL, base64, hex, percent, 정수, 실수, JSON, 컨테이너 이미지, 버전 문자열을 실제 파서들이 어떻게 읽는지 비교 (15종)
 - `canon`: 모두가 똑같이 읽는 정규 표기(JSON, URL, IP, CIDR, 이미지 참조)
 - `encode` / `decode` / `hash` / `sh`: 레퍼런스와 바이트 단위로 같은 코덱·체크섬·셸 단어 처리
+- `mcp`: 같은 검사를 MCP 서버로 제공한다. `claude mcp add proofkit -- proofkit mcp` 한 줄이면 Claude Code가 파서 동작을 추측하지 않고 물어본다. 도구는 전부 읽기 전용이고, 파일은 프로젝트 루트 아래만 읽는다
 - `--json`, `--lines`, `--fail-on`, 종료 코드 0/1/2로 스크립트와 CI에서 바로 쓴다
 
 proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존성은 여전히 0이다
 (`scripts/hygiene.sh`의 번들 규칙이 확인한다).
 
+## devfacts: AI 에이전트용 MCP 서버
+
+[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
+경로가 무시되는지와 결정한 규칙(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기,
+CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처,
+robots.txt가 크롤러의 URL 접근을 막는지(Googlebot과 Python `urllib.robotparser` 릴리스별 판정, 결정한 줄, 엇갈림)를 알려 준다.
+cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함),
+npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값도 답한다.
+lockfile 변경(npm·Cargo·uv·Poetry·PDM·requirements·go.mod·go.sum, git 기준 판과 작업 트리, 두 판, 두 파일)을 패키지 관리자가 읽는 그대로 요약해 추가·제거·semver 단계별 업그레이드·직접 의존성과
+같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트 같은 변조 신호를 알려 준다(`lockfile_diff`, 엔진 [lockdiff](crates/lockdiff)).
+각 도구는 실제 git·Python·node-semver·npm SPDX 패키지·apimachinery와 엔진의 기록 사례로 대조 검증된다.
+
+```sh
+cargo install --git https://github.com/Perdume/proofworks devfacts
+claude mcp add devfacts -- devfacts mcp
+```
+
+아래 skill 플러그인(`proofworks`)을 설치하면 devfacts MCP 서버도 함께 등록된다(바이너리는 위 `cargo install`로 설치).
+
 ## Claude Code skill: 추측 대신 도구 실행
 
 [skills/](skills/README.md)는 AI 에이전트가 cron, git, npm 같은 도구의 동작을 추측하지 않고 이 저장소의
 검증된 엔진을 실행해서 답하게 하는 skill 모음이다. skill 안의 `console` 예시는 `make skills`가 실제
-바이너리로 실행해 출력까지 대조한다. 첫 skill은 [cron-schedules](skills/cron-schedules/SKILL.md)
-(GitHub Actions·Kubernetes·crontab·Quartz·EventBridge의 방언 차이와 DST를 `cronspec`으로 확인).
-[parser-mismatch-review](skills/parser-mismatch-review/SKILL.md)는 SSRF 필터·리다이렉트 검사·쿠키·JSON 서명·업로드
-파일명·tar 압축 해제처럼 검사기와 사용처가 같은 입력을 따로 파싱하는 코드를 리뷰할 때, 두 파서가 실제로 다르게
-읽는 입력을 `proofkit`·`multiguard`·`tarsync`로 찾아 재현 입력과 함께 보고하게 한다.
-[dependency-update-review](skills/dependency-update-review/SKILL.md)는 Dependabot·Renovate 같은 의존성 업데이트
-PR을 리뷰할 때 수천 줄 lockfile diff를 읽지 않고 `lockdiff`로 요약한 뒤, 변조 신호(같은 버전의 해시 변경, 다른
-호스트의 URL, 새 설치 스크립트)·메이저 변경·새 전이 의존성만 깊게 보고 공식 changelog 링크와 병합 판단을 내게 한다.
+바이너리로 실행해 출력까지 대조한다.
+
+- [cron-schedules](skills/cron-schedules/SKILL.md): GitHub Actions·Kubernetes·crontab·Quartz·EventBridge의
+  방언 차이와 DST를 `cronspec`으로 확인
+- [gitignore-doctor](skills/gitignore-doctor/SKILL.md): 파일이 왜 무시되는지(안 되는지)를 결정한 파일·줄과 함께,
+  이미 추적 중인 파일, git이 적용하지 않는 `!` 규칙, `.gitignore` 수정 전 영향 미리보기를 `ignorespec`으로 확인
+- [glob-dialects](skills/glob-dialects/SKILL.md): `.gitignore`·`.dockerignore`·ESLint·tsconfig·Jest·GitHub Actions
+  `paths`·CODEOWNERS·npm `files`의 glob이 실제로 무엇을 고르는지를 그 도구의 규칙대로 `globdiff`로 확인
+- [parser-mismatch-review](skills/parser-mismatch-review/SKILL.md): SSRF 필터·리다이렉트 검사·쿠키·JSON 서명·업로드
+  파일명·tar 압축 해제처럼 검사기와 사용처가 같은 입력을 따로 파싱하는 코드를 리뷰할 때, 두 파서가 실제로 다르게
+  읽는 입력을 `proofkit`·`multiguard`·`tarsync`로 찾아 재현 입력과 함께 보고
+- [shell-quoting](skills/shell-quoting/SKILL.md): `subprocess(shell=True)`·`sh -c`·`ssh host "…"`·`sudo sh -c`·
+  CI `run:`·Makefile처럼 셸이 읽는 명령 문자열을 만들 때 손으로 이스케이프하지 않고, 셸을 빼거나 값을 위치
+  인자로 넘기거나 `proofkit sh quote`로 인용한 뒤 `sh split`과 `printf` 시험 실행으로 단계마다 단어를 확인(POSIX 셸 한정)
+- [dependency-update-review](skills/dependency-update-review/SKILL.md): Dependabot·Renovate 같은 의존성 업데이트
+  PR을 리뷰할 때 수천 줄 lockfile diff를 읽지 않고 `lockdiff`로 요약한 뒤, 변조 신호(같은 버전의 해시 변경, 다른
+  호스트의 URL, 새 설치 스크립트)·메이저 변경·새 전이 의존성만 깊게 보고 공식 changelog 링크와 병합 판단을 내게 함
+- [date-format-strings](skills/date-format-strings/SKILL.md): 날짜 형식 문자열(Java `DateTimeFormatter`·
+  `SimpleDateFormat`, ICU, date-fns, C·Python·Ruby·PHP strftime)을 쓰거나 바꾸거나 리뷰할 때 글자 뜻을 추측하지
+  않고 `datefmt`로 12월 말·ISO 53주·자정 같은 함정 시각에 렌더링해 확인. moment·Day.js·Luxon·Go·PHP `date()`·
+  PostgreSQL은 실제 라이브러리로 기록한 출력표를 씀
 
 ```sh
 claude plugin marketplace add Perdume/proofworks
@@ -89,8 +136,10 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [covarr](crates/covarr) | t-wise 커버링 어레이 생성기(PICT 호환 모델). 결과마다 수 초 안에 재검사 가능한 인증서 |
 | [sortnet](crates/sortnet) | 2^n 비트슬라이스 정렬망 검증기, SAT 깊이 탐색, SIMD 소형·배치 정렬과 top-k 커널 |
 | [medianet](crates/medianet) | 0-1 원리로 전수 검증한 min/max 커널로 만든 SIMD 메디안 필터(3x3, 5x5, 7x7) |
-| [fastdate](crates/fastdate) | Joffe 64비트 날짜 알고리즘의 전범위 증명 + 엄격한 RFC 3339/HTTP-date 커널 |
+| [ramsey](crates/ramsey) | 램지 그래프 검증기, RUP 증명을 남기는 한 정점 확장 탐색, 정규 표지, 대칭 램지 CNF 생성기, DRAT 검사기. R(5,5) 부분 결과의 인증서 |
+| [fastdate](crates/fastdate) | Joffe 64비트 날짜 알고리즘의 전범위 증명 + Joffe 날짜·시각 시리즈의 범위 주장 309개 판정(64비트는 증명서) + 엄격한 RFC 3339/HTTP-date 커널 |
 | [floatproof](crates/floatproof) | f16·bf16·FP8 최단 왕복 출력(전 비트 패턴 증명) + serde_json 실수 출력기 인증서(비트에서 텍스트까지, 실제 zmij 소스와 기계적 연결) |
+| [checkdigit](crates/checkdigit) | 검사 숫자 28종(Luhn·Verhoeff·Damm·GS1·ISBN·ISO 7064 전부·IBAN·사업자/법인/주민등록번호 등) 계산·검증 + 오류 종류별 미검출률 정확 계산. Verhoeff(1969) 미해결 질문의 답: 한 자리·자리바꿈·쌍둥이 오류를 모두 잡는 4자리 10진 코드(`q10-l4`, SAT 발견) |
 
 ### 파서 불일치 보안 도구 (같은 입력을 레이어마다 다르게 읽는 문제)
 
@@ -125,6 +174,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [globdiff](crates/globdiff) | 이 글롭이 이 경로에 맞는가: minimatch 9/10/11·picomatch 2/4·bash·gitignore·EditorConfig 각각의 답(실제 프로그램 47.5만 답과 일치) + 불일치 표 |
 | [dotenv-canon](crates/dotenv-canon) | 6개 .env 로더가 같게 읽는 문법: 엄격 파서, 정규 포매터, 런타임별 린트 |
 | [tomlguard](crates/tomlguard) | TOML 1.0/1.1 버전 고정 파서 + 1.1→1.0 다운그레이드 + 이식성 린트 |
+| [yamlguard](crates/yamlguard) | yaml-test-suite 402개 사례를 전부 맞히는 YAML 1.2 파서(이벤트·노드 트리·core schema JSON) + 별칭 폭탄·깊이 한도, 참조 파서·libfyaml·eemeli/yaml과 차분 검증 |
 | [cronspec](crates/cronspec) | cronie·Kubernetes·Quartz·GitHub Actions·EventBridge 방언별 cron 엔진·린트 |
 | [datefmt](crates/datefmt) | 날짜 형식 문자열을 java.time·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP가 읽는 그대로 풀이·렌더링(실제 라이브러리 출력 33만 건과 바이트 일치)·방언 간 번역·함정 린트(`YYYY`, `DD`, `mm`, `%G`, `%s`) |
 | [dockerguard](crates/dockerguard) | buildkit과 바이트 단위로 같은 Dockerfile 파서 + 스캐너 오독 린터 |
@@ -146,7 +196,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 |---|---|
 | [verdiff](crates/verdiff) | SemVer·PEP 440·Go semver가 다르게 수용·정렬하는 버전 문자열 탐지, PEP 440 지정자(`~=`, `==1.*`, `!=`, `===`, 프리릴리스·로컬 버전 규칙) 판정과 버전 순서(pip 26.3이 쓰는 packaging 26.3과 대조) |
 | [semverreq](crates/semverreq) | node-semver와 같은 npm 범위 매처(`satisfies`) |
-| [lockdiff](crates/lockdiff) | lockfile 변경 요약(추가·제거·semver 등급·직접/전이) + 줄 diff가 숨기는 변조 신호, npm 12와 같게 읽음 |
+| [lockdiff](crates/lockdiff) | lockfile 변경 요약(추가·제거·버전 등급·직접/전이) + 줄 diff가 숨기는 변조 신호. package-lock.json은 npm 12와, Cargo.lock·uv.lock·poetry.lock·pdm.lock·requirements.txt·go.sum·go.mod는 cargo·uv·Poetry·PDM·pip·go와 같게 읽음 |
 | [purl](crates/purl) | packageurl-go와 바이트 단위로 같은 Package URL 파서·정규화기 |
 | [spdx](crates/spdx) | npm과 같은 SPDX 라이선스 표현식 파서 + 라이선스 만족 판정 |
 | [imgref](crates/imgref) | 컨테이너 이미지 레퍼런스 정규화 + distribution/containerd/ggcr 불일치 탐지 |
@@ -166,6 +216,8 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [punycode](crates/punycode) | RFC 3492 Punycode(IDN `xn--`) 변환, 오버플로 검사 |
 | [textmeasure](crates/textmeasure) | 글자 수를 단위마다 정확히: UTF-8 바이트·UTF-16(JS `.length`, HTML `maxlength`)·코드 포인트(Python `len`)·자소 클러스터(UAX #29, Unicode 17, GraphemeBreakTest 766건·`Intl.Segmenter` 61만 건 일치)·터미널 폭(Python wcwidth와 전 코드 포인트 일치), 숨은·방향 제어·태그 문자 탐지, 자소 경계에서 자르기, 플랫폼 길이: X 가중 길이(twitter-text 3.1.0 공식 44건·4.8만 건 일치, URL을 끊지 않는 자르기)·SMS 분할(GSM-7/UCS-2, Twilio 계산기 4.8만 건 일치)·CP949/EUC-KR 바이트(EUC-KR 폼 전송 Chromium 일치)·DB `VARCHAR(n)`(MySQL·PostgreSQL·SQL Server·Oracle 실서버 6,592건 일치) |
 | [unorm](crates/unorm) | 유니코드 정규화 NFC/NFD/NFKC/NFKD(18.0, NormalizationTest 전 줄 통과) + "같은 글자인가" 판정 + macOS NFD 파일 이름 탐지 |
+| [corsguard](crates/corsguard) | 요청과 응답 헤더만으로 Chromium과 같게 CORS 판정(preflight·리다이렉트·읽을 수 있는 헤더): 막힌 단계, Chromium 콘솔 메시지, 고칠 응답 헤더 |
+| [httpcache](crates/httpcache) | 요청·응답 헤더만으로 RFC 9111 캐시 판정(공유·개인 캐시 저장 여부, 신선도 수명, 나이, 재사용·재검증과 조건부 헤더, 304 갱신), 조항 근거와 헤더 린트. npm `http-cache-semantics` 4.3.0을 quirk 30개로 정확 재현(6,036건 일치), Chromium 158 대표 사례 59건 대조 |
 
 ### 코덱·해시·이메일
 
@@ -195,17 +247,29 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [csvfix](crates/csvfix) | **CSV 엑셀 깨짐 고치기**: CSV를 엑셀에서 열면 깨지는 한글, 사라지는 0, 15자리 넘는 번호, 날짜로 바뀌는 값을 칸마다 미리 보여 주고, 값이 그대로 남는 .xlsx나 엑셀용·옛 프로그램용(CP949)·웹용 CSV로 바꾸는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/csvfix/dist/csvfix.html)) + CLI |
 | [docxwrite](crates/docxwrite) | 워드(.docx) 작성기: 제목은 Word 내장 "제목 1~6"(탐색 창·목차), 9단계 목록은 `numbering.xml`(1. 가. 1)), 표·인용·코드·링크, 한글 글꼴(맑은 고딕, eastAsia) 기본, 보고서·공문 양식. 무작위 문서 2,000개를 LibreOffice가 같은 구조로 읽고 ECMA-376 스키마 통과. `hwpxwrite`와 같은 문서 모델·JSON |
 | [hwpxwrite](crates/hwpxwrite) | 한글(.hwpx) 작성기: 제목은 한글 "개요 1~6"(개요 보기·차례), 10단계 문단 번호(1. 가. 1) 가) (1) (가) ① ㉮), 표(머리 행 반복)·인용·코드·링크, 함초롬바탕·함초롬돋움 기본, 보고서·공문(휴먼명조, 공문 여백) 양식. 무작위 문서 1,000개를 python-hwpx 7.3.1이 OWPML 스키마·열기 안전 검사 통과로 같게 읽음. `docxwrite`와 같은 문서 모델·JSON |
+| [aidoc](crates/aidoc) | **AI 답변을 한글·워드 문서로**: ChatGPT·Claude·Gemini 답변(마크다운이나 웹 화면 복사)을 붙여넣으면 `**`·`#`·`|---|` 없이 제목·목록·표·코드가 살아 있는 .hwpx와 .docx로. 기본·보고서(1. 가. 1) 제목 번호)·공문(항목 기호, 붙임, 끝., 날짜·금액 표기) 양식, 기호 없는 깨끗한 글 복사. 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/aidoc/dist/aidoc.html)) + CLI. `mdparse`·`docxwrite`·`hwpxwrite`·`gongmun`·`zipkit` 묶음 |
+| [doctext](crates/doctext) | 문서 본문 추출 엔진: 워드(.docx)·한글(.hwpx)·ODT·TXT에서 문단과 제목 수준, 보이는 그대로의 목록 번호(`제1조`, `1.`, `가.`, `①`), 표(병합 칸 격자 유지), 각주·미주, 머리말·꼬리말을 따로, 변경 내용 추적은 반영·거부·둘 다 표시로, 숨은 글은 표시해 꺼냄. 옛 .hwp·.doc는 알아보고 HWPX·DOCX로 저장하라고 안내. LibreOffice가 저장한 무작위 문서 500개와 python-hwpx 문서 500개에서 원본 모델과 차이 0 |
 | [secretmask](crates/secretmask) | **비밀 키 가리개**: 로그·설정을 AI·이슈·메신저에 붙이기 전 API 키·토큰·비밀번호·개인 키를 가리고 받은 답을 되돌리는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/secretmask/dist/secretmask.html)) + CLI(`--check`로 pre-commit·CI). 검증 숫자·구조로 진짜형과 문서 예시를 가름 |
+| [kakaolog](crates/kakaolog) | 카카오톡 대화 내보내기 판독 엔진: PC·안드로이드·아이폰 `.txt`(한국어·영어)와 PC·맥 `.csv`를 메시지 표(시각·보낸 사람·종류·글·원래 줄 번호)로 읽는다. 형식은 출처 달린 데이터 표([SPEC.md](crates/kakaolog/SPEC.md)), 메시지 안에 붙여 넣은 대화 줄은 고르지 않고 의심 표시(재현율: 한 줄 인용 99%, 묶음 99%) |
 | [sheetmerge](crates/sheetmerge) | **엑셀 합치기**: 지점·반·월별 엑셀·CSV 수십 개(압축파일도)를 한 표로. 제목 줄 밑 머리글 찾기, 순서·이름이 다른 열 맞추기(`금액(원)`=`금액`, `연락처`↔`전화번호`는 물어봄), 합계·빈 줄·중복 빼기, 출처 열, 0과 긴 번호를 지키는 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetmerge/dist/sheetmerge.html)) + CLI |
 | [seatplan](crates/seatplan) | **자리 배치·모둠 편성**: 떨어뜨리기·짝으로·앞쪽 줄·자리 고정·지난번 짝 피하기를 모두 지키고 남녀·수준을 고르게 맞춘 배치를 [satkit](crates/satkit)으로 찾고, 안 되면 부딪치는 조건만 골라(DRAT 증명 검사) 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/seatplan/dist/seatplan.html)) + CLI. 다시 섞기, 손으로 바꾸기, 인쇄·엑셀·기록 파일 |
+| [fairdraw](crates/fairdraw) | **공정한 추첨기**: 경품·주차·동호수·발표 순서·조 편성 추첨을 아무도 미리 정할 수 없고 누구나 다시 확인하게. 약속 번호를 먼저 공지하고, 추첨일 로또 번호와 주최자의 비밀을 섞어 뽑고, 검증 기록을 이 파일 하나에 붙이면 같은 결과인지·약속과 같은지 확인하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/fairdraw/dist/fairdraw.html)) + CLI. 엑셀 명단, 전화번호 뒤 4자리, 등수별·대기 순번. [drawproof](crates/drawproof) 엔진 |
 | [img2pdf](crates/img2pdf) | **사진을 PDF로**: 서류 사진·스캔·캡처 여러 장을 PDF 하나로. JPEG은 그림 데이터를 한 바이트도 바꾸지 않고 넣고(화질 손실 0), 휴대폰 EXIF 방향대로 바로 세우고, 위치정보·촬영 정보는 빼고, 용량 상한을 주면 그 안으로 줄이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/img2pdf/dist/img2pdf.html)) + CLI. 자르기·비스듬한 문서 펴기, pypdf·poppler로 검증 |
 | [gongmun](crates/gongmun) | 공문서 표기 점검·자동 수정 엔진: 날짜 `2026. 12. 9.`·틀린 요일, 24시각제 시각, 금액 `금113,560원(금일십일만삼천오백육십원)`과 한글 불일치, 항목 기호 1.→가.→1)→가)→(1)→(가)→①→㉮, `끝.`·붙임, 쌍점·쉼표·괄호와 괄호 뒤 조사, 맞춤법·띄어쓰기·다듬은 말·극존칭. 규칙마다 2025 행정업무운영 편람 쪽수 |
 | [gongmunapp](crates/gongmunapp) | **공문서 점검기**: 공문 본문을 붙여 넣으면 편람 표기 위반마다 밑줄과 이유·근거 쪽수를 보여 주고, 하나씩·종류별·전부 고쳐 처음 글과 비교한 뒤 복사하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/gongmun/dist/gongmun.html)) + CLI. 금액 한글 변환, 날짜·시각 변환, 민원 문서 모드 |
 | [neiscount](crates/neiscount) | 학교생활기록부 글자수 엔진: 나이스 바이트(기재요령 각주대로 한글 3·영문·숫자 1·엔터 1), 학교급·학년도별 영역 한도(2024 고, 2025·2026 초·중·고), 한도에 맞춰 문장 끝에서 자르기, 기재요령이 금지한 표현 16개 범주(공인어학시험·교외대회·대학명·부모 직업 등)를 근거 쪽수와 함께 찾음. 규칙은 학년도별 데이터 파일 |
+| [saenggibu](crates/saenggibu) | **생기부 점검기**: 학교생활기록부 문장의 나이스 바이트를 영역 한도와 비교하고 기재요령이 금지한 표현에 밑줄과 근거 쪽수를 다는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/saenggibu/dist/saenggibu.html)) + CLI. 한도에 맞춰 문장 끝에서 자르기, 반 전체 엑셀·CSV를 점검해 문제 칸을 칠하고 메모를 단 결과 엑셀. 규칙은 학년도마다 바뀌므로 화면의 학년도를 확인 |
+| [fname](crates/fname) | 파일 이름 규칙 엔진: 윈도우·맥·리눅스·OneDrive가 받지 않는 이름(예약어 `CON.txt`, 끝의 `.`, 금지 문자, 길이)을 출처 단 표로 검사, 찾아 바꾸기(`*`·`?`)·번호·날짜·복사 흔적 지우기·명단 틀 `{학번}_{이름}` 규칙 줄, 한국어 이름 명단 짝짓기(가장 긴 일치, 경계, 동명이인은 "확인 필요"), 겹치지 않고 순환(a→b, b→a)도 임시 이름으로 푸는 바꾸기 계획과 정확한 되돌리기. 이름을 직접 바꾸지는 않음 |
 | [sheetmap](crates/sheetmap) | **양식 변환 규칙** 엔진: 주문서를 택배·마켓 업로드 양식으로 바꾸는 레시피(버전 있는 JSON: 출력 열마다 단계, 취소 줄 빼기·한 칸 여러 상품 펼치기·중복 빼기·정렬). 전화(+82·빠진 0·전각)·우편번호 5자리·날짜(오전/오후·엑셀 일련번호)·숫자 정리, 못 고친 값은 그대로 두고 알림, 레시피를 한국어로 설명. 파이썬 2차 구현과 400만 입력 일치 |
 | [stampcut](crates/stampcut) | **도장·서명 배경 제거**: 스캔·휴대폰 사진의 도장·서명에서 종이와 그림자를 지우고 잉크만 남겨, 정한 mm·DPI(PNG `pHYs` 기록)의 투명 PNG로 만드는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/stampcut/dist/stampcut.html)) + CLI. 잉크 색 고르기·통일, 회전·자르기, 여러 장 ZIP. 받은 파일이 엔진 결과와 바이트 단위로 같음 |
 | [wdiff](crates/wdiff) | 한국어 문서 비교 엔진: 계약서·규정 두 판에서 바뀐 곳을 어절·글자 단위로 짚고(`30일 → 60일`, `9,400,000원 → 9,900,000원`) 금액·날짜·기간·비율·조항 번호 변경을 따로 표시. 문단 patience 정렬 → 어절 Myers → 글자 차이, 옮긴 문단(번호 바뀐 조항 포함), 띄어쓰기·숫자 표기만 바뀐 곳 거르기. 100쪽 25 ms |
 | [sheetdiff](crates/sheetdiff) | **엑셀 비교**: 명단·재고·정산 파일의 옛 판과 새 판에서 추가된 줄, 삭제된 줄, 바뀐 칸을 찾아 색칠한 .xlsx 보고서로 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetdiff/dist/sheetdiff.html)) + CLI. 키 열 추천, 머리글 행·열 순서 맞추기, CSV(CP949)와 엑셀 섞어 비교 |
+| [doccompare](crates/doccompare) | **문서 비교**: 계약서·규정·보도자료의 옛 판과 새 판(워드 .docx, 한글 .hwp·.hwpx, ODT, TXT, 붙여넣은 글을 섞어도 됨)에서 바뀐 곳을 낱말·글자 단위로 짚고, 금액·날짜·기간·비율·조항 번호 변경을 맨 위에 모아 "제5조(대금 지급) · 표 1 · 2행 3열"처럼 위치와 함께 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/doccompare/dist/doccompare.html)) + CLI. 나란히·한 줄 보기, 옮긴 문단, 변경 추적 수락·거부, 인쇄용 보고서·CSV. `wdiff`·`doctext`·`hwp5read`·`zipkit`·`hanenc` 묶음 |
+| [hwp5read](crates/hwp5read) | 한글 **.hwp(HWP 5.0) 본문 읽기** 엔진: 문단(개요 번호 1.·가.·글머리표 재구성), 표(합친 칸·캡션·표 안의 표), 머리말·꼬리말, 각주·미주, 글상자, 그림 참조를 doctext와 같은 블록 모형으로, 굵게·기울임·크기·정렬까지. 암호·배포용·DRM 문서는 판별해 안내만. 옛한글 PUA는 그대로 두고 경고. pyhwp 샘플과 옛한글 자리 뺀 일치 1.0000, 보도자료 23건 pdftotext 대조 가중 평균 0.992 |
+| [mp4kit](crates/mp4kit) | 동영상 그릇(MP4·MOV) 엔진: 프레임·소리 조각마다 위치·크기·시각·키프레임을 표에서 읽고(B 프레임, 회전, 편집 목록, 조각 MP4·크롬 녹화 파일, HEVC .mov), 재생 시각을 ffprobe와 패킷 단위로 똑같이 계산. 브라우저가 다시 부호화한 H.264와 원본 AAC를 목차(moov)가 앞에 오는 MP4로 담는다(4GB 넘으면 co64). 압축을 풀거나 부호화하지는 않음 |
+| [chatlog](crates/chatlog) | **카톡 대화 정리**: 카카오톡 대화 내보내기 파일(PC·안드로이드·아이폰 .txt, .csv, 휴대폰 .zip)을 사람·기간·낱말·종류로 찾고 참여도를 보며, 원래 줄 번호와 원본 SHA-256·만든 시각이 붙은 증거용 문서(인쇄용 HTML, 엑셀)로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/chatlog/dist/chatlog.html)) + CLI. 붙여 넣은 대화일 수 있는 메시지는 지우지 않고 "원본 N번째 줄 확인"으로 표시, 이름·전화번호 가리기 |
+| [pdfpages](crates/pdfpages) | PDF 페이지 엔진: 페이지를 그리지 않고 객체 그대로 합치기·나누기·고르기·순서 바꾸기·돌리기(글자는 글자로, 글꼴·그림은 바이트 그대로, 400쪽 5 ms), 사진(JPEG 무손실 통과, Adobe CMYK, PNG)을 PDF로, 그림 목록·교체, 객체·내용 스트림 읽기(Flate·LZW·A85·AHx·RL), 증분 저장 판 목록, 암호 훅. 손상 파일 복구 스캔, 퍼징·메모리 상한, pypdf·poppler(pdfunite·pdfseparate·pdfimages)로 검증. `no_std`·wasm |
+| [photosort](crates/photosort) | **사진 정리**: 휴대폰·카메라·카톡·캡처에서 모인 사진과 동영상을 찍은 시각(EXIF·HEIC·아이폰 MOV·MP4·파일 이름·수정 시각, 근거 표시)으로 `2026-03-02_143015.jpg`처럼 이름 짓고 연/월 폴더로 나누고, 똑같은 파일(SHA-256)과 비슷한 사진(돌려도 찾는 dHash)을 골라 남길 것을 고른 뒤 정리된 사본을 ZIP으로(크롬은 폴더에 바로) 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/photosort/dist/photosort.html)) + CLI. 원본은 건드리지 않음, Pillow·ffprobe로 검증 |
 
 #### 보내기 전 30초 점검
 
@@ -223,13 +287,37 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 
 서류 사진이나 스캔을 제출할 때 [`apps/img2pdf/dist/img2pdf.html`](apps/img2pdf/dist/img2pdf.html)을 내려받아 더블클릭하고 사진을 끌어다 놓는다(여러 장, 붙여넣기도 된다). 인터넷이 없어도 되고 사진은 그 컴퓨터 밖으로 나가지 않는다. 카드를 끌어 순서를 바꾸고 ⟲⟳로 돌리고 ✂로 문서 부분만 자른다(비스듬히 찍은 문서는 네 귀퉁이를 따로 맞추면 반듯하게 펴진다). 용지(A4·레터·사진 크기 그대로)와 여백, 컬러·흑백, "2 MB 이하" 같은 용량 상한을 고르고 **PDF 만들기**를 누른다. 상한이 없으면 사진을 다시 저장하지 않아 화질이 그대로이고, 휴대폰 사진에 든 위치정보와 촬영 정보는 PDF에 들어가지 않는다. 명령줄에서는 `img2pdf 사진1.jpg 사진2.jpg -o 제출.pdf`.
 
+#### AI 답변을 한글·워드 문서로
+
+AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`](apps/aidoc/dist/aidoc.html)을 내려받아 더블클릭하고, 답변 아래 "복사" 단추로 복사한 글(또는 답변을 끌어 선택해 복사한 화면)을 위 칸에 붙여넣는다. 미리보기에서 기본·보고서·공문 양식을 고르고 **한글 문서 받기**(.hwpx)나 **워드 문서 받기**(.docx)를 누른다. 표는 표로, 목록은 목록으로, 코드는 고정폭 글꼴로 들어가고 `**`, `#`, `|---|` 같은 기호는 남지 않는다. 공문 양식은 제목을 1. 가. 1) 항목으로 바꾸고 끝에 "끝."을 붙이며 날짜·시각·금액 표기를 고친다. 메일이나 메신저에는 **깨끗한 글로 복사**. 명령줄에서는 `aidoc hwpx 답변.md --form gongmun`.
+
+#### 사진 정리
+
+흩어진 사진 폴더를 정리할 때 [`apps/photosort/dist/photosort.html`](apps/photosort/dist/photosort.html)을 내려받아 더블클릭하고 사진 폴더를 끌어다 놓는다(파일 여러 개도 된다). 인터넷이 없어도 되고 사진은 그 컴퓨터 밖으로 나가지 않는다. 표에서 파일마다 새 이름(`2026/03/2026-03-02_143015.jpg`)과 찍은 시각의 근거(사진 정보, 동영상 정보, 파일 이름, 수정한 시각)를 확인하고, 폴더 나누기와 비슷한 사진 기준을 고른다. 똑같은 파일은 하나만 넣고, 비슷한 사진 묶음은 미리보기를 보며 남길 것을 고르거나 "추천만 넣기"를 누른다. **zip 받기**를 누르면 정리된 사본과 `정리 목록.csv`가 든 ZIP이 내려받아지고 원본은 그대로다(크롬·엣지는 폴더에 바로 쓸 수도 있다). 명령줄에서는 `photosort zip 사진폴더 -o 정리.zip`.
+
 #### 엑셀 여러 개를 한 표로
 
 지점·반·월별 파일을 합칠 때 [`apps/sheetmerge/dist/sheetmerge.html`](apps/sheetmerge/dist/sheetmerge.html)을 내려받아 더블클릭하고 엑셀·CSV 파일(또는 압축파일)을 한꺼번에 끌어다 놓는다. 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 표마다 찾은 머리글 줄(제목 줄이 위에 있으면 그 아래)과 열 맞춤을 보여 주고, `연락처`와 `전화번호`처럼 뜻이 같아 보이는 열은 합칠지 묻는다. 열은 끌어서 겹치면 합쳐지고, 빼거나 이름을 바꿀 수 있다. **합쳐서 받기**를 누르면 출처 열이 붙은 엑셀 파일이 저장되고, 뺀 줄(빈 줄, 합계 줄, 중복)은 둘째 시트에 남는다. 명령줄에서는 `sheetmerge plan *.xlsx`, `sheetmerge merge --join 연락처=전화번호 *.xlsx *.csv`.
 
+#### 엑셀 두 판 비교
+
+명단·재고·정산 파일이 고쳐져 돌아왔을 때 [`apps/sheetdiff/dist/sheetdiff.html`](apps/sheetdiff/dist/sheetdiff.html)을 내려받아 더블클릭하고 옛 판과 새 판을 끌어다 놓는다. 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 사번·학번·주문번호처럼 줄마다 다른 열을 찾아 짝지을 열로 추천하고(없으면 줄 순서로 비교), 열 순서가 다르거나 `연락처`가 `전화번호`로 바뀌어도 같은 열로 맞춘다. 화면에는 추가(초록)·삭제(빨강)·바뀐 칸(노랑, 이전 값 함께)이 개수와 함께 나오고, **비교 보고서 받기**를 누르면 새 판에 바뀐 곳을 칠한 엑셀 파일이 저장된다. 한쪽이 옛 한글 CSV(CP949)여도 된다. 명령줄에서는 `sheetdiff 옛판.xlsx 새판.xlsx --xlsx 보고서.xlsx`.
+
+#### 계약서 두 판 비교
+
+수정된 계약서·규정을 받았을 때 [`apps/doccompare/dist/doccompare.html`](apps/doccompare/dist/doccompare.html)을 내려받아 더블클릭하고 옛 판과 새 판 파일을 끌어다 놓는다(워드와 한글을 섞어도 되고, PDF의 글은 복사해 붙여넣는다). 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 "바뀐 곳 16곳, 그중 꼭 확인할 곳 12곳"처럼 결론부터 보여 주고, `9,400,000원 → 9,900,000원`, `30일 → 14일` 같은 금액·날짜·기간·비율·조항 번호 변경을 따로 모은다. 문서는 나란히 또는 한 줄로 보고 **다음**으로 바뀐 곳을 차례로 짚으며, 표 안의 변경은 "표 1 · 2행 3열"로, 옮긴 문단은 "이동"으로 나온다. 인쇄용 보고서(HTML)와 엑셀용 목록(CSV)으로 받는다. 명령줄에서는 `doccompare 계약서_1차.docx 계약서_수정.hwp`, `doccompare report 옛.hwpx 새.docx -o 보고서.html`.
+
+#### 생기부 글자수와 기재 금지 사항 점검
+
+[`apps/saenggibu/dist/saenggibu.html`](apps/saenggibu/dist/saenggibu.html)을 내려받아 더블클릭하고 학교급과 학년도를 고른 뒤 세특·행특 글을 붙여 넣는다. 인터넷이 없어도 되고 학생 기록은 그 컴퓨터 밖으로 나가지 않는다. 기재요령 각주대로 센 나이스 바이트가 영역 한도까지 얼마 남았는지, 넘으면 문장 끝 어디서 자르면 되는지 보여 주고, 공인어학시험·교외상·대학명·부모 직업처럼 적지 말라는 표현에 밑줄과 기재요령 쪽수를 단다. 반 전체 엑셀·CSV를 넣으면 학생마다 점검해 넘은 칸은 빨강, 금지 의심 칸은 노랑으로 칠하고 메모를 단 결과 엑셀을 준다. 규칙은 학년도마다 바뀌므로 화면의 학년도를 확인한다. 명령줄에서는 `saenggibu --batch 3반.xlsx -o 결과.xlsx`.
+
 #### 자리 바꾸기·모둠 나누기
 
 [`apps/seatplan/dist/seatplan.html`](apps/seatplan/dist/seatplan.html)을 내려받아 더블클릭하고 명단(엑셀·CSV·붙여넣기)을 놓는다. 줄·칸·짝 단위(또는 모둠 수)를 정하고 "김민준·박지호 떨어뜨리기", "정도윤 앞쪽 2줄 안", "이서연·최유나 짝으로" 같은 조건을 더한 뒤 **자리 배치하기**를 누르면 조건을 모두 지킨 교실 그림이 나오고 조건마다 ✓가 붙는다. **다시 섞기**는 같은 조건에서 다른 배치를 찾는다. 조건끼리 부딪치면 "이 조건들은 함께 지킬 수 없어요"와 함께 부딪치는 조건만 보여 주고, 그중 어느 하나만 빼도 배치가 된다. **기록 파일로 받기**로 저장해 두었다가 다음에 넣으면 같은 명단·조건으로 시작하고 이번 짝(모둠원)과 다시 만나지 않게 한다. 명령줄에서는 `seatplan solve 2반.json`.
+
+#### 조작 시비 없는 추첨
+
+[`apps/fairdraw/dist/fairdraw.html`](apps/fairdraw/dist/fairdraw.html)을 내려받아 더블클릭하고 **추첨 준비**에서 추첨 이름, 명단(엑셀·CSV·붙여넣기), 방법(당첨자 몇 명, 등수별, 순서, 조 나누기, 자리·호수 배정)과 공개 값(추첨일 로또 당첨번호)을 정한 뒤 **약속 카드 만들기**를 누른다. 카드의 약속 번호(`b97d 2b00 1efd c899` 같은 16자리)와 공지문을 명단과 함께 미리 공지하고, **보관 파일**은 결과 공개 전까지 혼자 갖고 있는다. 추첨 날 **추첨하기**에 로또 번호를 넣으면 결과와 결과 공지문(끝에 검증 기록)이 나온다. 참가자는 같은 파일의 **결과 확인**에 결과 공지문을 붙이고 공지됐던 약속 번호를 넣으면, 명단 한 글자·결과 순서 하나만 바뀌어도 어디가 다른지 보여 준다. 명령줄에서는 `fairdraw verify 기록.txt --published b97d2b001efdc899`.
 
 ## 검증 게이트
 

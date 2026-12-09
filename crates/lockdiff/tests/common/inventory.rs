@@ -26,6 +26,7 @@ pub fn npm_comparable(oracle: &str) -> String {
     s
 }
 
+#[allow(dead_code)]
 pub fn tsv(lock: &lockdiff::Lockfile) -> String {
     let mut rows: Vec<String> = lock
         .packages
@@ -81,6 +82,86 @@ pub fn tsv(lock: &lockdiff::Lockfile) -> String {
         .collect();
     edges.sort();
     rows.extend(edges);
+    let mut s = rows.join("\n");
+    if !s.is_empty() {
+        s.push('\n');
+    }
+    s
+}
+
+/// lockdiff's reading of a Cargo, Python or Go lockfile in the TSV form the
+/// other oracles write (research/lockdiff/{cargo,python,go}): one sorted line
+/// per package (name, version, source, the URL hosts it may come from, its
+/// hashes, flags), then one `!direct` line per direct dependency.
+#[allow(dead_code)]
+pub fn pkg_tsv(lock: &lockdiff::Lockfile) -> String {
+    let python = lock.format.versioning() == lockdiff::Versioning::Pep440;
+    let mut rows: Vec<String> = lock
+        .packages
+        .iter()
+        .filter(|p| p.link.is_none())
+        .map(|p| {
+            let mut hosts: Vec<String> = p.urls().filter_map(lockdiff::host).collect();
+            hosts.sort();
+            hosts.dedup();
+            let mut hashes: Vec<String> = p
+                .integrity
+                .iter()
+                .flat_map(|i| i.split_whitespace().map(String::from))
+                .chain(
+                    p.files
+                        .iter()
+                        .filter_map(|f| Some(format!("{}={}", f.name, f.hash.as_deref()?))),
+                )
+                .collect();
+            hashes.sort();
+            let mut f = Vec::new();
+            if p.dev {
+                f.push("dev");
+            }
+            if p.optional {
+                f.push("optional");
+            }
+            if p.install_script {
+                f.push("install");
+            }
+            if p.metadata_only {
+                f.push("metadata");
+            }
+            let name = if python {
+                lockdiff::format::canonical_name(&p.name)
+            } else {
+                p.name.clone()
+            };
+            [
+                name.as_str(),
+                p.version.as_str(),
+                p.source().name(),
+                &hosts.join(" "),
+                &hashes.join(" "),
+                &f.join(","),
+            ]
+            .join("\t")
+        })
+        .collect();
+    rows.sort();
+    let mut direct: Vec<String> = lock
+        .declared
+        .iter()
+        .filter_map(|d| {
+            let id = d.resolved_id.as_deref()?;
+            let p = lock.packages.iter().find(|p| p.id == id)?;
+            let name = if python {
+                lockdiff::format::canonical_name(&p.name)
+            } else {
+                p.name.clone()
+            };
+            Some(format!("!direct\t{name}\t{}", p.version))
+        })
+        .collect();
+    direct.sort();
+    direct.dedup();
+    rows.extend(direct);
     let mut s = rows.join("\n");
     if !s.is_empty() {
         s.push('\n');

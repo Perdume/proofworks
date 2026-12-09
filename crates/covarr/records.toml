@@ -12,12 +12,14 @@
 #   source = "where the previous bound is published"
 #   certificate = "catalog/records/CA_74_3_20_3.ca"
 #
-# Status (2026-12-09): 13 entries, all strength 2, every one below the best
+# Status (2026-12-09): 23 entries, all strength 2, every one below the best
 # known size in the living covering array table (chrispbsmolen/ca-tools,
 # table/ca_frame.csv and ca_table.csv fetched 2026-12-09; its baseline is
 # Colbourn's table of November 2024). Each was built from a published best
-# array by examples/extend2.rs (add a column chosen by tabu search, cover what
-# is left with extra rows, let the reducer delete rows; repeat), see
+# array by adding columns one at a time (examples/extend2.rs, or the
+# `covarr extend` command: choose the new column by tabu search, cover what
+# is left with extra rows, let the reducer delete rows; repeat), some then
+# shortened by a long run of the reducer alone (examples/postopt_hunt.rs), see
 # research/covarr/records/README.md section 8. Only the strongest entry per
 # size is listed: a CA(N; t, k, v) also gives every k' < k. For strength 3
 # and 4 nothing covarr produced is smaller (sections 1-7 of that README).
@@ -27,6 +29,51 @@
 #   CA(45;3,14,3)  CAN = 45             (cited in arXiv:2510.17596)
 #   CA(32;4,13,2)  CAN = 32             (arXiv:1711.10040; plain `covarr ca`)
 #   CA(46;4,24,2), CA(50;4,25,2), CA(56;4,29,2)  best known (bounds.tsv)
+
+[[record]]
+t = 2
+k = 228
+v = 3
+n = 25
+previous = 26
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Profile product of the table's CA(18; 2, 52, 3) with the table's own CA(11; 2, 5, 3), CA(2 (table entry k=296)"
+certificate = "catalog/records/CA_25_2_228_3.ca"
+
+[[record]]
+t = 2
+k = 297
+v = 3
+n = 26
+previous = 27
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Profile product of this project's CA(15; 2, 20, 3) with itself, CA(27; 2, 375, 3), then co (table entry k=436)"
+certificate = "catalog/records/CA_26_2_297_3.ca"
+
+[[record]]
+t = 2
+k = 446
+v = 3
+n = 27
+previous = 28
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): CA Extender (TJ-AJ-AG) (table entry k=449)"
+certificate = "catalog/records/CA_27_2_446_3.ca"
+
+[[record]]
+t = 2
+k = 489
+v = 3
+n = 28
+previous = 29
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): CA Extender (TJ-AJ-AG) (table entry k=610)"
+certificate = "catalog/records/CA_28_2_489_3.ca"
+
+[[record]]
+t = 2
+k = 1260
+v = 3
+n = 31
+previous = 32
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Profile product of this project's CA(15; 2, 20, 3) and CA(20; 2, 61, 3), then one column a (table entry k=1447)"
+certificate = "catalog/records/CA_31_2_1260_3.ca"
 
 [[record]]
 t = 2
@@ -93,12 +140,12 @@ certificate = "catalog/records/CA_73_2_324_5.ca"
 
 [[record]]
 t = 2
-k = 330
+k = 334
 v = 5
 n = 74
 previous = 75
 source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): PCAxPCA (table entry k=440)"
-certificate = "catalog/records/CA_74_2_330_5.ca"
+certificate = "catalog/records/CA_74_2_334_5.ca"
 
 [[record]]
 t = 2
@@ -122,26 +169,70 @@ certificate = "catalog/records/CA_120_2_113_7.ca"
 t = 2
 k = 20
 v = 14
-n = 261
+n = 258
 previous = 272
 source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): projection (C) postop TJ-SA (table entry k=20)"
-certificate = "catalog/records/CA_261_2_20_14.ca"
+certificate = "catalog/records/CA_258_2_20_14.ca"
+
+[[record]]
+t = 2
+k = 22
+v = 17
+n = 356
+previous = 357
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): projection (C) postop TJ-SA (table entry k=22)"
+certificate = "catalog/records/CA_356_2_22_17.ca"
+
+[[record]]
+t = 2
+k = 23
+v = 17
+n = 389
+previous = 442
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Add a symbol (binary) (table entry k=23)"
+certificate = "catalog/records/CA_389_2_23_17.ca"
+
+[[record]]
+t = 2
+k = 24
+v = 17
+n = 419
+previous = 467
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): projection (C) postop NCK (table entry k=24)"
+certificate = "catalog/records/CA_419_2_24_17.ca"
+
+[[record]]
+t = 2
+k = 25
+v = 17
+n = 446
+previous = 469
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): projection (C) postop NCK (table entry k=25)"
+certificate = "catalog/records/CA_446_2_25_17.ca"
+
+[[record]]
+t = 2
+k = 26
+v = 17
+n = 467
+previous = 471
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): projection (C) postop NCK (table entry k=26)"
+certificate = "catalog/records/CA_467_2_26_17.ca"
 
 [[record]]
 t = 2
 k = 22
 v = 18
-n = 426
+n = 412
 previous = 442
 source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): simulated annealing (Torres-Jimenez) (table entry k=22)"
-certificate = "catalog/records/CA_426_2_22_18.ca"
+certificate = "catalog/records/CA_412_2_22_18.ca"
 
 [[record]]
 t = 2
 k = 23
 v = 18
-n = 464
+n = 457
 previous = 482
 source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): projection (C) postop NCK (table entry k=23)"
-certificate = "catalog/records/CA_464_2_23_18.ca"
-
+certificate = "catalog/records/CA_457_2_23_18.ca"

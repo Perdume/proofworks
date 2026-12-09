@@ -579,3 +579,11 @@ in xjb's layout, for all 2^32 f32 bit patterns, every value the certificates
 name (both signs), the boundary corpus and 1,250,000 seeded random inputs.
 Rendering is tested, not proved; for f64 `ftoa.cpp`'s layout is Python's
 `repr`, and Python itself is used as a second oracle.
+
+## 10. Go's printing and parsing
+
+The certificates for Go 1.27's `strconv` (fast unrounded scaling) use a
+different decomposition: a lemma about Go's own `uscale` that holds off two
+windows of width `2^-64`, a count of the calls that land in those windows,
+and two short lemmas for the steps after scaling. See
+[GOUSCALE.md](GOUSCALE.md).

@@ -1,0 +1,9 @@
+{
+  "name": "corsguard-oracle",
+  "private": true,
+  "description": "Chromium oracle for crates/corsguard: run.mjs drives Playwright's Chromium (playwright 1.63.0 = Chromium 158.0.8127.88).",
+  "type": "module",
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

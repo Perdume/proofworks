@@ -1,0 +1,68 @@
+
+## Python: list, no shell (argv as given)
+$ python3 -c 'import subprocess; subprocess.run(["printf", "[%s]\n", "a b", "it'\''s"])'
+[a b]
+[it's]
+
+## Python: list with shell=True: only the first item is the script, the rest become $0, $1 of sh
+$ python3 -c 'import subprocess; subprocess.run(["printf \"[%s]\\n\" x", "a b"], shell=True)'
+[x]
+
+## Python: shlex.join, then shell=True
+$ python3 -c 'import shlex, subprocess; c = shlex.join(["printf", "[%s]\n", "a b", "it'\''s"]); print(c); subprocess.run(c, shell=True)'
+printf '[%s]
+' 'a b' 'it'"'"'s'
+[a b]
+[it's]
+
+## Node: spawn with shell:true joins args with spaces, unquoted
+$ node -e 'require("child_process").spawnSync("printf", ["[%s]\\n", "a b", "it'\''s"], {shell: true, stdio: "inherit"})'
+/bin/sh: 1: Syntax error: Unterminated quoted string
+
+## Node: execFile/spawn without shell (argv as given)
+$ node -e 'require("child_process").spawnSync("printf", ["[%s]\\n", "a b", "it'\''s"], {stdio: "inherit"})'
+[a b]
+[it's]
+
+## Node version
+$ node --version
+v22.23.5
+
+## Java: Runtime.exec(String[]) vs Runtime.exec(String) (splits on whitespace, quotes are not special)
+$ env -u JAVA_TOOL_OPTIONS -u _JAVA_OPTIONS java Exec.java
+[a b]
+-- Runtime.exec(String):
+['a]
+[b']
+
+## Ruby: system with several arguments (no shell) vs one string (shell)
+$ ruby -e 'system("printf", "[%s]\n", "a b"); system("printf \"[%s]\\n\" a b")'
+[a b]
+[a]
+[b]
+
+## PHP: escapeshellarg on POSIX
+$ php -r 'echo escapeshellarg("it\x27s"), "\n";'
+'it'\''s'
+
+## Perl: system LIST (no shell) vs system STRING (shell)
+$ perl -e 'system("printf", "[%s]\n", "a b"); system(q{printf "[%s]\n" a b})'
+[a b]
+[a]
+[b]
+
+## Go: exec.Command (no shell)
+$ go run main.go
+[a b]
+[it's]
+
+## ssh-style joining: ssh host ls 'my file' sends the text `ls my file` (args joined with spaces) to the remote shell; simulated with sh -c "$*"
+$ set -- printf '[%s]\n' 'my file'; sh -c "$*"
+[my]n[file]n
+## make: $ in a recipe is make's; $$ reaches the shell
+$ printf 'all:\n\t@printf "[%%s]\\n" "$$HOME" "$HOME" '"'"'$$1'"'"'\n' > Makefile; cat Makefile; HOME=/home/u make -s
+all:
+	@printf "[%s]\n" "$$HOME" "$HOME" '$$1'
+[/home/u]
+[OME]
+[$1]

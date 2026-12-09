@@ -78,6 +78,7 @@ const WHY = {
   'not-pdf': 'PDF 파일이 아니에요.',
   damaged: '파일이 손상돼서 쪽을 찾지 못했어요. 처음 받은 곳에서 다시 받아 보세요.',
   'too-large': '너무 크거나 복잡한 파일이라 열지 못했어요.',
+  unsupported: '이 파일은 아직 다루지 못하는 압축 방식을 써서 열지 못했어요. 다른 프로그램에서 PDF로 다시 저장한 뒤 놓아 주세요.',
 };
 function rangeWhy(m) {
   if (m.code === 'range-past') return `${m.page > 1e9 ? '그런' : m.page + '번'} 카드는 없어요. 지금 카드는 ${m.count}장이에요.`;

@@ -20,6 +20,9 @@
 #                - conformance: the models return what the real readers returned on
 #                  conformance/cases.jsonl
 #                - cli, robustness (no panic), linear time
+#                - lint_summary equals lint (random inputs, every 16th corpus document)
+#                  and peaks at under a quarter of lint's memory, under 64 B per input
+#                  byte, on 4 MiB of one-byte fields (counting allocator)
 #
 # verify-full (needs go, node v22 + npm, python 3 + pandas 3.0, ruby, php, cargo, and
 # network for the first oracle build):
@@ -55,7 +58,7 @@ wasm:
 	@echo 'csvguard: wasm32-unknown-unknown no_std build ok'
 
 LOG := $(ROOT)/target/csvguard-test.log
-SUMMARY := (oracle record|verbatim|writer|rfc4180|exhaustive|oracle corpus|rules|field limit|format|conformance|robustness|linear time)
+SUMMARY := (oracle record|verbatim|writer|rfc4180|exhaustive|oracle corpus|rules|field limit|format|conformance|robustness|linear time|lint summary|memory)
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p csvguard -- --nocapture --test-threads 4 > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }

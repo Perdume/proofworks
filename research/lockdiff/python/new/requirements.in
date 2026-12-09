@@ -1,0 +1,7 @@
+requests>=2.32
+attrs==23.2.0
+idna
+typing_extensions; python_version < '3.11'
+six @ git+https://github.com/benjaminp/six@1.16.0
+pyyaml==6.0.2
+docopt==0.6.2

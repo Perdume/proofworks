@@ -1,6 +1,6 @@
 # floatproof gates (CANDIDATES-3.md §1). Run from crates/floatproof (the root Makefile does).
 #
-#   make verify       quick gate, about 40 s of checks on 4 vCPU after the build;
+#   make verify       quick gate, about 60 s of checks on 4 vCPU after the build;
 #                     the link gate reads the pinned zmij 1.0.23 source from the
 #                     cargo cache or static.crates.io (no network: it fails)
 #   make verify-full  verify + the real zmij/half/std/numpy oracles, the f64 corpus
@@ -24,11 +24,13 @@ CXX ?= g++
 	render render-mutate render-py link-tokens link \
 	corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
 	link-all langs \
-	cert-xjb mutate-xjb pycheck-xjb harness-xjb
+	cert-xjb mutate-xjb pycheck-xjb harness-xjb \
+	cert-gouscale mutate-gouscale pycheck-gouscale harness-gouscale
 
 verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 \
 	render render-mutate render-py link-tokens link \
-	cert-xjb mutate-xjb pycheck-xjb
+	cert-xjb mutate-xjb pycheck-xjb \
+	cert-gouscale mutate-gouscale pycheck-gouscale
 	@echo "floatproof: all quick gates passed"
 
 build:
@@ -79,6 +81,23 @@ mutate-xjb: build
 pycheck-xjb:
 	@$(PY) tools/check_xjb_cert.py proofs
 
+# Gate 6g (Go uscale, GOUSCALE.md): re-derive the four Go certificates
+# (shortest output and parsing, f64 and f32) byte for byte, lemma U
+# exhaustively at word sizes 2..8, Go's shortFloat on f16/bf16/e5m2 against
+# the coarsest-grid rule, and parseFloat against big-integer rounding. The
+# table file is pinned by hash (re-extracted from Go in harness-gouscale).
+cert-gouscale: build
+	@echo "461466e5d5cb58d65d0eec93834b9259003234e700a1d02106bf09c22c6b17fa  data/go_pow10tab.txt" | sha256sum -c --quiet
+	@$(BIN) gouscale-cert check proofs
+
+# Gate 6h: each of the 8 injected defects in the Go model must be rejected.
+mutate-gouscale: build
+	@$(BIN) gouscale-cert mutate proofs
+
+# Gate 6i: independent Python re-derivation of the four Go certificates.
+pycheck-gouscale:
+	@$(PY) -I tools/check_gouscale.py proofs
+
 # Gate 7: the f32 boundary-hard corpus is reproducible.
 corpus32: build
 	@mkdir -p $(TMP)/corpus
@@ -114,7 +133,7 @@ link:
 	@$(RESEARCH)/link/run.sh proofs sse2
 
 verify-full: verify corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
-	link-all langs harness-xjb
+	link-all langs harness-xjb harness-gouscale
 	@echo "floatproof: all full gates passed"
 
 # Gate 8: the f64 corpus is reproducible (compared with the committed .gz).
@@ -170,6 +189,12 @@ harness-xjb:
 	  target/release/floatproof-xjb-harness ecma 1000000 $(CURDIR)/corpus && \
 	  target/release/floatproof-xjb-harness f32 ftoa_sse2 ftoa_avx512 ftoa_arm json_sse2 ssr_ssse3; \
 	else echo "harness-xjb: UNVERIFIED (no C++ compiler $(CXX))"; fi
+
+# Gate 17: real Go (go1.27.5 via GOTOOLCHAIN; source files pinned by hash)
+# prints and parses every certificate value, 6,000,000 random lines and all
+# positive finite f32 as the model does (UNVERIFIED without go; ~5 min).
+harness-gouscale: build
+	@sh $(RESEARCH)/gouscale/run_go.sh $(abspath $(BIN)) $(CURDIR)/proofs full
 
 bench: $(HBIN)/floatproof-harness
 	@cd $(HARNESS) && target/release/floatproof-harness bench

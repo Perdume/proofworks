@@ -43,7 +43,7 @@ CSP = (
     'img-src data: blob:; worker-src blob:">'
 )
 ENGINE = ("crates/sheetdiff",)
-SUPPORT = ("crates/ooxml", "crates/zipkit", "crates/hanenc", "crates/csvguard")
+SUPPORT = ("crates/xlsxread", "crates/tablediff", "crates/ooxml", "crates/zipkit", "crates/hanenc", "crates/csvguard")
 STAMP = re.compile(
     r"<!-- sheetdiff build: engine (?P<engine>[0-9a-f]{64}) deps (?P<deps>[0-9a-f]{64}) "
     r"rustc (?P<rustc>[^ ]+) -->"

@@ -221,6 +221,24 @@ fn item_json(
     out.push('}');
 }
 
+/// One item as a `--json` finding (CLI.md): severity from the verdict, then
+/// the item's own fields (no secret: the preview is masked).
+fn finding(text: &str, it: &Item, line: usize, col: usize, masked: Option<bool>) -> String {
+    let severity = match it.verdict {
+        Some(Verdict::Valid) => "high",
+        Some(Verdict::Unverifiable) => "medium",
+        _ => "low",
+    };
+    let base = cli::finding_json(
+        &format!("secretmask/{}", it.kind.id()),
+        severity,
+        &format!("{}: {}", it.kind.label(), it.why),
+    );
+    let mut fields = String::new();
+    item_json(&mut fields, text, it, line, col, masked);
+    format!("{},{}", &base[..base.len() - 1], &fields[1..])
+}
+
 fn fails(fail_on: &str, v: Option<Verdict>) -> bool {
     match v {
         None => false,
@@ -271,8 +289,6 @@ fn check(a: &Args) -> Result<bool, String> {
     let mut counts = [0usize; 3]; // valid, unverifiable, invalid
     let mut failed = false;
     let mut skipped = 0;
-    let mut js = String::from("{\"files\":[");
-    let mut first_file = true;
     let stdout = std::io::stdout();
     let mut w = std::io::BufWriter::new(stdout.lock());
     for (name, path) in &paths {
@@ -292,26 +308,18 @@ fn check(a: &Args) -> Result<bool, String> {
             &s.text,
             &s.items.iter().map(|i| i.span.start).collect::<Vec<_>>(),
         );
-        if !first_file {
-            js.push(',');
-        }
-        first_file = false;
-        js.push_str("\n {\"path\":");
-        push_str(&mut js, name);
-        js.push_str(",\"findings\":[");
-        for (k, (it, &(line, col))) in s.items.iter().zip(&pos).enumerate() {
+        // --json: one line per file with secrets (CLI.md).
+        let mut found = Vec::new();
+        let mut file_failed = false;
+        for (it, &(line, col)) in s.items.iter().zip(&pos) {
             match it.verdict {
                 Some(Verdict::Valid) => counts[0] += 1,
                 Some(Verdict::Unverifiable) => counts[1] += 1,
                 _ => counts[2] += 1,
             }
-            failed |= fails(a.fail_on, it.verdict);
+            file_failed |= fails(a.fail_on, it.verdict);
             if a.json {
-                if k > 0 {
-                    js.push(',');
-                }
-                js.push_str("\n  ");
-                item_json(&mut js, &s.text, it, line, col, None);
+                found.push(finding(&s.text, it, line, col, None));
             } else {
                 let r = writeln!(
                     w,
@@ -322,18 +330,14 @@ fn check(a: &Args) -> Result<bool, String> {
                     it.why
                 );
                 if r.is_err() {
-                    return Ok(failed);
+                    return Ok(failed || file_failed);
                 }
             }
         }
-        js.push_str("]}");
-    }
-    if a.json {
-        js.push_str(&format!(
-            "],\n\"counts\":{{\"valid\":{},\"unverifiable\":{},\"invalid\":{}}},\"fail_on\":\"{}\",\"failed\":{failed}}}\n",
-            counts[0], counts[1], counts[2], a.fail_on
-        ));
-        let _ = w.write_all(js.as_bytes());
+        failed |= file_failed;
+        if a.json && writeln!(w, "{}", cli::json_line(name, !file_failed, &found, "{}")).is_err() {
+            return Ok(failed);
+        }
     }
     let _ = w.flush();
     let total = counts.iter().sum::<usize>();
@@ -405,29 +409,21 @@ fn mask(a: &Args) -> Result<(), String> {
             &s.text,
             &s.items.iter().map(|i| i.span.start).collect::<Vec<_>>(),
         );
-        let mut js = String::from("{\"text\":");
-        push_str(&mut js, &m.text);
-        js.push_str(",\"findings\":[");
-        for (k, (it, &(line, col))) in s.items.iter().zip(&pos).enumerate() {
-            if k > 0 {
-                js.push(',');
-            }
-            js.push_str("\n ");
-            item_json(
-                &mut js,
-                &s.text,
-                it,
-                line,
-                col,
-                Some(a.mask_invalid || it.masked_by_default()),
-            );
-        }
-        js.push_str(&format!(
-            "],\n\"masked\":{},\"mode\":\"{}\"}}\n",
-            chosen.len(),
-            mode.id()
-        ));
-        write_output(a.out.as_ref(), js.as_bytes())?;
+        // One line (CLI.md): the shared fields, then the masked text.
+        let found: Vec<String> = s
+            .items
+            .iter()
+            .zip(&pos)
+            .map(|(it, &(line, col))| {
+                finding(&s.text, it, line, col, Some(a.mask_invalid || it.masked_by_default()))
+            })
+            .collect();
+        let mut report = String::from("{\"text\":");
+        push_str(&mut report, &m.text);
+        report.push_str(&format!(",\"masked\":{},\"mode\":\"{}\"}}", chosen.len(), mode.id()));
+        let input = a.files.first().map_or("-", String::as_str);
+        let line = cli::json_line(input, true, &found, &report) + "\n";
+        write_output(a.out.as_ref(), line.as_bytes())?;
     } else {
         write_output(a.out.as_ref(), &body)?;
     }

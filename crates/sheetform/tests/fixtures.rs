@@ -260,7 +260,7 @@ fn robustness() {
             }
         }
         let get = |n: &str| p.iter().find(|(x, _)| x == n).map(|(_, d)| d.as_slice());
-        if let Ok(wb) = sheetform::standin::xlsxread::Workbook::open(&get) {
+        if let Ok(wb) = xlsxread::Workbook::open(&get) {
             for i in 0..wb.sheets().len() {
                 let _ = wb.read(i);
             }
