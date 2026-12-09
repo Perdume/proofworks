@@ -1,0 +1,37 @@
+CSV (RFC 4180) parser divergence probe — round 12
+===================================================
+Reference-grade parsers: python csv (stdlib), go encoding/csv (stdlib).
+(papaparse tested too but its error-reporting is lenient/non-fatal and unreliable
+as a pass/fail oracle here, so the clean comparison is python vs go.)
+Ground truth: RFC 4180 — a quoted field's content is LITERAL (line breaks and all
+inner bytes preserved verbatim).
+
+Corpus: 24 edge cases. python vs go diverge on:
+
+  CLEAR RFC VIOLATION (data corruption):
+  * embedded CRLF in a quoted field  "line1\r\nline2"
+      python -> "line1\r\nline2" (verbatim, correct)
+      go     -> "line1\nline2"   (silently drops \r -> alters quoted content)
+    Go encoding/csv strips \r before \n even INSIDE quotes; round-trip-unsafe.
+
+  ROW MISALIGNMENT:
+  * blank line in the middle  a,b\n\n c,d
+      python -> [[a,b],[],[ c,d]]  (emits an empty row)
+      go     -> [[a,b],[ c,d]]     (skips the blank line) -> different row count/index
+
+  STRICT vs LENIENT on malformed quoting (RFC undefined; behavior differs):
+  * unterminated quote           python accepts  / go errors
+  * text after close quote a,"b"c python "bc"     / go errors
+  * space before quote  a, "b"    python ' "b"'   / go errors (bare quote)
+  * space after close   a,"b" ,c  python 'b '     / go errors
+
+Impact: the same CSV yields different field VALUES (Go corrupts quoted CRLF),
+different ROW counts (blank-line handling), and different accept/reject on
+malformed quoting across the two most-used stdlib parsers -> silent data
+corruption and column misalignment in ETL/ingest pipelines.
+
+Tool: a verbatim-preserving, RFC-4180-strict CSV reader (no quoted-field CRLF
+normalization) + a cross-parser divergence linter that flags rows which py/go/
+papaparse would parse differently. SURVIVES (modest): the CRLF-in-quoted-field
+corruption has a crisp RFC ground truth; the rest is strict-vs-lenient without a
+hard oracle. Pure data-integrity dev tool, not security.
