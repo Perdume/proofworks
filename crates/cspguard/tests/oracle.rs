@@ -1,6 +1,6 @@
 //! The engine against Chromium on the recorded oracle corpus.
 //!
-//! `tests/data/cases.jsonl` (research/cspguard/gen.py) holds 6,070 cases: a
+//! `tests/data/cases.jsonl` (research/cspguard/gen.py) holds 6,670 cases: a
 //! document URL, its policies and one thing to try. `tests/data/chromium.jsonl`
 //! (research/cspguard/oracle.js) is what Chromium did with each. For every case
 //! the engine must give
@@ -18,7 +18,8 @@
 use std::collections::BTreeMap;
 
 use cspguard::{
-    Destination, Disposition, EvalKind, Inline, InlineKind, Page, Reason, Request, Url, Verdict, is_nonceable,
+    Destination, Disposition, EvalKind, Inline, InlineKind, Page, PolicyVerdict, Reason, Request, Url, Verdict,
+    is_nonceable,
     policy::{Diagnostic, DiagnosticKind},
 };
 use jcs::Json;
@@ -132,14 +133,14 @@ struct Outcome {
     warn: Vec<String>,
 }
 
-/// Add the violations of `v` as Chromium reports them. `report_twice`: the
-/// load went ahead and Chromium checks it a second time on the way, which
-/// reports each report-only violation again (fetch(): FetchManager, then the
-/// resource fetcher; frames: at request start and at response).
-fn record(page: &Page, v: &Verdict, eval: bool, report_twice: bool, out: &mut Outcome) {
+/// Add the violations of `v` as Chromium reports them. `twice`: Chromium
+/// makes this check a second time on the way and reports the report-only
+/// violation again (fetch(): FetchManager, then the resource fetcher; frames:
+/// at request start and at response; media elements load twice).
+fn record(page: &Page, v: &Verdict, eval: bool, twice: &dyn Fn(&PolicyVerdict) -> bool, out: &mut Outcome) {
     for pv in v.violations() {
         let pol = &page.policies[pv.policy];
-        let n = if report_twice && pv.disposition == Disposition::Report { 2 } else { 1 };
+        let n = if pv.disposition == Disposition::Report && twice(pv) { 2 } else { 1 };
         for _ in 0..n {
             out.events.push((disp(pv.disposition).into(), pv.effective.as_str().into(), pol.text.clone()));
             // A blocked eval() logs nothing (the EvalError carries the
@@ -150,6 +151,27 @@ fn record(page: &Page, v: &Verdict, eval: bool, report_twice: bool, out: &mut Ou
             }
         }
     }
+}
+
+const ONCE: &dyn Fn(&PolicyVerdict) -> bool = &|_| false;
+
+/// Whether an `<object>`/`<embed>` case shows a document in a nested frame
+/// (research/cspguard/oracle.js: the `type` attribute and the Content-Type
+/// are `mime`, default `image/png`, `""` for no type attribute): HTML, SVG or
+/// text. A `data:` URL whose type attribute agrees with it (or is absent) is
+/// a document unless it is a raster image; under the default
+/// `type="image/png"` an `<object>` still shows a non-image `data:` URL as a
+/// document and an `<embed>` does not.
+fn object_document(load: &Json) -> bool {
+    let url = s(load, "url");
+    if let Some(rest) = url.strip_prefix("data:") {
+        let mime = rest.split([',', ';']).next().unwrap_or("");
+        return match get(load, "mime") {
+            Some(_) => !mime.starts_with("image/") || mime == "image/svg+xml",
+            None => s(load, "tag") != "embed" && !mime.starts_with("image/"),
+        };
+    }
+    matches!(s(load, "mime"), "text/html" | "image/svg+xml" | "text/plain")
 }
 
 fn destination(kind: &str) -> Option<Destination> {
@@ -224,21 +246,50 @@ fn engine(case: &Json) -> Outcome {
             parser_inserted,
             redirected: false,
         };
-        let v = page.check_request(&req);
-        let twice = |v: &Verdict, u: &str| {
-            v.allowed
-                && ((dest == Destination::Connect && (u.starts_with("http:") || u.starts_with("https:")))
-                    || (dest == Destination::Frame && network(u)))
+        // fetch() and sendBeacon() (the oracle's default for http(s)
+        // connect) are checked before and after the upgrade;
+        // XMLHttpRequest, EventSource and WebSocket like any subresource.
+        let via = s(load, "via");
+        let fetch = dest == Destination::Connect
+            && matches!(url.scheme(), "http" | "https")
+            && matches!(via, "" | "fetch" | "beacon");
+        let document = dest == Destination::Object && object_document(load);
+        let redirect = get(load, "redirect").map(|_| s(load, "redirect"));
+        let check = |r: &Request| {
+            if fetch {
+                page.check_fetch(r)
+            } else if document {
+                page.check_object_document(r)
+            } else {
+                page.check_request(r)
+            }
         };
-        record(&page, &v, false, twice(&v, raw), &mut out);
+        let v = check(&req);
+        let frame_like = |pv: &PolicyVerdict| {
+            dest == Destination::Frame || (document && pv.effective == cspguard::DirectiveName::FrameSrc)
+        };
+        let twice = |pv: &PolicyVerdict| {
+            if fetch {
+                // FetchManager's check of the URL as written, then the
+                // resource fetcher's report-only check of the same URL.
+                !v.policies.iter().any(|p| !p.upgraded && p.blocks())
+            } else if frame_like(pv) {
+                // At request start and when the response arrives, unless
+                // the URL changed in between (upgrade, redirect).
+                v.allowed && v.upgraded_url.is_none() && redirect.is_none() && (document || network(raw))
+            } else {
+                dest == Destination::Media && v.allowed
+            }
+        };
+        record(&page, &v, false, &twice, &mut out);
         let checked = v.upgraded_url.clone().unwrap_or_else(|| url.clone());
         if v.allowed && network(raw) && dest != Destination::BaseUri {
             out.net.push(checked.to_string());
-            if let Some(target) = get(load, "redirect").map(|_| s(load, "redirect")) {
+            if let Some(target) = redirect {
                 let turl = Url::parse(target).expect("redirect URL");
                 let req2 = Request { url: &turl, redirected: true, ..req.clone() };
-                let v2 = page.check_request(&req2);
-                record(&page, &v2, false, twice(&v2, target), &mut out);
+                let v2 = check(&req2);
+                record(&page, &v2, false, ONCE, &mut out);
                 if v2.allowed {
                     out.net.push(v2.upgraded_url.unwrap_or(turl).to_string());
                 }
@@ -250,11 +301,11 @@ fn engine(case: &Json) -> Outcome {
     } else if kind == "framed" {
         let parent = Url::parse(s(load, "parent")).expect("parent URL");
         let v = page.check_frame_ancestors(&[parent]);
-        record(&page, &v, false, false, &mut out);
+        record(&page, &v, false, ONCE, &mut out);
         out.ran = Some(v.allowed);
     } else if kind == "eval" || kind == "wasm" {
         let v = page.check_eval(if kind == "eval" { EvalKind::Eval } else { EvalKind::Wasm });
-        record(&page, &v, true, false, &mut out);
+        record(&page, &v, true, ONCE, &mut out);
         out.ran = Some(v.allowed);
     } else {
         let ik = InlineKind::parse(kind).expect("inline kind");
@@ -276,7 +327,7 @@ fn engine(case: &Json) -> Outcome {
         }
         let inline = Inline { kind: ik, content: text, nonce: nonce_eff, parser_inserted: !dynamic };
         let v = page.check_inline(&inline);
-        record(&page, &v, false, false, &mut out);
+        record(&page, &v, false, ONCE, &mut out);
         out.ran = Some(v.allowed);
     }
     out.events.sort();
