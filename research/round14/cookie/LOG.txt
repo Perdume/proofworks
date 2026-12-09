@@ -1,0 +1,37 @@
+Cookie parsing (RFC 6265bis) divergence probe — round 14
+=========================================================
+Ground truth: RFC 6265bis — §5.4 (Cookie request-header parsing: split on ';',
+skip pieces without '=', trim OWS), §5.5/§5.2 (Set-Cookie), §5.6 (cookie name
+prefixes __Host- / __Secure-). Under test:
+  go   net/http  (Request.Cookies / Response.Cookies)
+  py   http.cookies.SimpleCookie
+
+Cookie: request header (name=value split):
+  'a=b; ; c=d'   py {a:b}              go {a:b, c:d}   <-- Python STOPS at the empty
+     pair and DROPS c=d. RFC §5.4 says skip the empty piece and continue (Go correct).
+     -> cookie-hiding: inject "; ;" and a later cookie vanishes for a Python backend.
+  'a="b; c"'     py {a:'b; c'}         go {}           <-- Python honors DQUOTE (not in
+     the §5.4 algorithm); Go drops the whole cookie. Both differ from spec, differently.
+  'a'            py {}                 go {a:''}        <-- bare token: Go invents empty value.
+  'a= b '        py {a:'b'}            go {a:' b'}      <-- Go keeps a LEADING space in value.
+  'a=b c=d' (Set-Cookie) py 2 cookies  go 1 cookie      <-- Set-Cookie split desync.
+
+Set-Cookie prefixes (§5.6) — SHARED SECURITY GAP:
+  '__Host-a=b; Path=/; Domain=x.com; Secure'
+     py keeps Domain=x.com ; go keeps Domain=x.com
+     -> NEITHER stdlib enforces the __Host- rule (no Domain, Path=/, Secure).
+        Browsers REJECT this cookie; backends accept it -> prefix guarantee broken.
+  '__Secure-a=b' (no Secure): both accept; browsers require Secure.
+
+Max-Age: 'Max-Age=abc' -> py keeps the string "abc" (no validation); go ignores it.
+
+Impact: the same Cookie/Set-Cookie header yields different cookie SETS (empty-pair
+drop, quoted-value drop), different VALUES (leading space), and NEITHER backend
+enforces __Host-/__Secure- prefix invariants that browsers rely on -> session
+fixation / cookie-injection / prefix-bypass class.
+
+Tool: a zero-dep RFC-6265bis-exact cookie parser (Cookie + Set-Cookie algorithms)
+that ENFORCES __Host-/__Secure- prefix invariants and a cross-parser desync
+detector (flags headers Go/Python would split differently). SURVIVES (moderate,
+security). NOTE: the Rust `cookie` crate exists; differentiator is spec-exact
+request-side algorithm + prefix enforcement + desync detection + no_std.
