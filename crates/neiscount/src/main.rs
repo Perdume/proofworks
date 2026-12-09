@@ -6,6 +6,9 @@ use std::process::ExitCode;
 
 use neiscount::{ByteRules, Level, RuleSet, check_area, count, json, trim_to};
 
+#[path = "cli_std.rs"]
+mod cli;
+
 const HELP: &str = "neiscount - 학교생활기록부 글자수(나이스 바이트)와 기재 금지 사항 점검
 
 사용법:
@@ -19,6 +22,8 @@ const HELP: &str = "neiscount - 학교생활기록부 글자수(나이스 바이
   --year 2024|2025|2026   기재요령 학년도 (기본: 가장 최근)
   --level high|middle|elementary   학교급 (기본: high, 고·중·초도 됨)
   --rules 파일.toml       내장 규칙 대신 규칙 파일 사용 (형식은 README)
+  -h, --help              이 도움말
+  -V, --version           버전
 
 파일을 주지 않거나 '-'이면 표준 입력을 읽습니다. 입력은 UTF-8.
 
@@ -110,6 +115,7 @@ fn read_input(file: &Option<String>) -> Result<String, String> {
     let mut buf = Vec::new();
     match file.as_deref() {
         None | Some("-") => {
+            cli::stdin_or_usage(HELP);
             std::io::stdin().read_to_end(&mut buf).map_err(|e| format!("표준 입력: {e}"))?;
         }
         Some(path) => {
@@ -295,6 +301,7 @@ fn run(o: Opts) -> Result<u8, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(HELP);
     match parse_args().and_then(run) {
         Ok(code) => ExitCode::from(code),
         Err(msg) => {

@@ -2,6 +2,9 @@
 use std::io::{Read, Write};
 use std::process::ExitCode;
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 use tablediff::{
     AlignOptions, Columns, Dedupe, DiffOptions, KOREAN_SYNONYMS, KeyOptions, MergeOptions, Normalize, Table,
     align_headers, apply, diff_keyed, diff_unkeyed, json, merge, suggest_diff_keys, suggest_keys,
@@ -41,6 +44,8 @@ options:
   --delimiter C      field delimiter (default: tab for .tsv files, comma otherwise)
   --json             machine-readable output
   --summary          diff: counts only
+  -h, --help         print this help
+  -V, --version      print the version
 
 exit status: diff 0 = same, 1 = different; 2 = trouble
 ";
@@ -487,6 +492,7 @@ fn run() -> Result<u8, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     match run() {
         Ok(code) => ExitCode::from(code),
         Err(e) => {

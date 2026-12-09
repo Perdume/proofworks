@@ -5,6 +5,9 @@ use std::process::ExitCode;
 
 use rostermodel::{Model, Roster, capacity, check, decode, encode};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
 rostermodel: shift-roster rules as weighted MaxSAT, and a rule checker
 
@@ -24,6 +27,11 @@ usage:
       Encoding size as JSON (variables, hard and soft clauses, literals).
 
 A file name of `-` reads standard input.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
 exit status: 0 ok (check: no violations; capacity: enough people), 1 violations
 or not enough people, 2 usage or input error";
 
@@ -195,6 +203,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
         eprintln!("{USAGE}");

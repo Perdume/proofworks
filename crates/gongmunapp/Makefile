@@ -17,8 +17,7 @@
 #                two settings clear exactly their rule
 #              - amounts in digits, Korean and mixed forms, 20,000 readings
 #                against the engine; weekdays; the comparison rebuilds both
-#                texts (3,000 random pairs); the findings JSON equals the
-#                engine's on 3,000 random texts; the CLI
+#                texts (3,000 random pairs); the CLI
 #   wasm       crates/gongmunapp builds for wasm32-unknown-unknown
 #   dist       apps/gongmun/build.py --check: both committed pages are what the
 #              app sources build, the product sources did not change since,
