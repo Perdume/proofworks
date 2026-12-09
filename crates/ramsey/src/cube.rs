@@ -85,67 +85,26 @@ fn parse_lits(toks: &[&str], what: &str) -> Result<Vec<i32>, CheckError> {
     Err(CheckError::Parse(format!("{what}: missing 0")))
 }
 
-/// Check a cube-and-conquer certificate (text DRAT with `c cube` headers) for `cnf`.
-pub fn check_cubes<R: Read>(cnf: &Cnf, r: R) -> Result<CubeReport, String> {
-    let br = std::io::BufReader::with_capacity(1 << 20, r);
-    let mut rep = CubeReport::default();
-    let mut cubes: Vec<Vec<i32>> = Vec::new();
-    let mut cur: Option<Checker> = None;
+/// Check one section (the proof of one cube) with a fresh checker.
+fn check_section(cnf: &Cnf, cube: &[i32], body: &[u8]) -> Result<crate::drat::Report, String> {
+    let units: Vec<Vec<i32>> = cube.iter().map(|&l| vec![l]).collect();
+    let mut chk = Checker::with_extra(cnf, &units).keep_reasons(true);
     let mut pending: Vec<i32> = Vec::new();
     let mut del = false;
-    let finish = |c: Checker, cube: &[i32], rep: &mut CubeReport| -> Result<(), String> {
-        match c.finish() {
-            Ok(r) => {
-                rep.lemmas += r.lemmas;
-                rep.rat_lemmas += r.rat_lemmas;
-                rep.deletions += r.deletions;
-                rep.missing_deletions += r.missing_deletions;
-                rep.reason_deletions += r.reason_deletions;
-                Ok(())
-            }
-            Err(e) => {
-                let c: Vec<String> = cube.iter().map(|l| l.to_string()).collect();
-                Err(format!("cube {} [{}]: {e}", rep.cubes, c.join(" ")))
-            }
-        }
-    };
-    for (lineno, line) in br.lines().enumerate() {
-        let line = line.map_err(|e| e.to_string())?;
-        let t = line.trim();
-        if let Some(rest) = t.strip_prefix("c cube") {
-            if !pending.is_empty() || del {
-                return Err(format!("line {}: header inside a clause", lineno + 1));
-            }
-            if let Some(c) = cur.take() {
-                finish(c, cubes.last().unwrap(), &mut rep)?;
-            }
-            let toks: Vec<&str> = rest.split_whitespace().collect();
-            let cube = parse_lits(&toks, &format!("line {}", lineno + 1)).map_err(|e| e.to_string())?;
-            if let Some(l) = cube.iter().find(|l| l.unsigned_abs() as usize > cnf.nvars as usize) {
-                return Err(format!("line {}: cube literal {l} is not a formula variable", lineno + 1));
-            }
-            let units: Vec<Vec<i32>> = cube.iter().map(|&l| vec![l]).collect();
-            cur = Some(Checker::with_extra(cnf, &units).keep_reasons(true));
-            rep.cubes += 1;
-            rep.max_depth = rep.max_depth.max(cube.len());
-            cubes.push(cube);
-            continue;
-        }
+    for line in body.split(|&b| b == b'\n') {
+        let t = std::str::from_utf8(line).map_err(|_| "proof is not text".to_string())?.trim();
         if t.is_empty() || t.starts_with('c') {
             continue;
         }
-        let Some(chk) = cur.as_mut() else {
-            return Err(format!("line {}: proof step before the first `c cube` header", lineno + 1));
-        };
         for tok in t.split_whitespace() {
             if tok == "d" {
                 if !pending.is_empty() {
-                    return Err(format!("line {}: 'd' inside a clause", lineno + 1));
+                    return Err("'d' inside a clause".into());
                 }
                 del = true;
                 continue;
             }
-            let l: i32 = tok.parse().map_err(|_| format!("line {}: bad token {tok:?}", lineno + 1))?;
+            let l: i32 = tok.parse().map_err(|_| format!("bad token {tok:?}"))?;
             if l == 0 {
                 let c = std::mem::take(&mut pending);
                 chk.step(&if del { Step::Delete(c) } else { Step::Add(c) });
@@ -158,9 +117,95 @@ pub fn check_cubes<R: Read>(cnf: &Cnf, r: R) -> Result<CubeReport, String> {
     if !pending.is_empty() || del {
         return Err("unterminated last step".into());
     }
-    match cur.take() {
-        Some(c) => finish(c, cubes.last().unwrap(), &mut rep)?,
-        None => return Err("no `c cube` header".into()),
+    chk.finish().map_err(|e| e.to_string())
+}
+
+/// Check a cube-and-conquer certificate (text DRAT with `c cube` headers) for `cnf`,
+/// sections in parallel on `threads` threads.
+pub fn check_cubes<R: Read>(cnf: &Cnf, r: R, threads: usize) -> Result<CubeReport, String> {
+    use std::sync::mpsc::sync_channel;
+    use std::sync::{Arc, Mutex};
+    let threads = threads.max(1);
+    let mut br = std::io::BufReader::with_capacity(1 << 20, r);
+    let mut cubes: Vec<Vec<i32>> = Vec::new();
+    let results: Mutex<Vec<(usize, Result<crate::drat::Report, String>)>> = Mutex::new(Vec::new());
+    let (tx, rx) = sync_channel::<(usize, Vec<u8>)>(threads);
+    let rx = Arc::new(Mutex::new(rx));
+    let cube_list: Mutex<Vec<Vec<i32>>> = Mutex::new(Vec::new());
+    let read_err = std::thread::scope(|sc| -> Result<(), String> {
+        for _ in 0..threads {
+            let rx = Arc::clone(&rx);
+            let results = &results;
+            let cube_list = &cube_list;
+            sc.spawn(move || {
+                loop {
+                    let msg = rx.lock().unwrap().recv();
+                    let Ok((i, body)) = msg else { break };
+                    let cube = cube_list.lock().unwrap()[i].clone();
+                    let r = check_section(cnf, &cube, &body);
+                    results.lock().unwrap().push((i, r));
+                }
+            });
+        }
+        let mut body: Vec<u8> = Vec::new();
+        let mut line: Vec<u8> = Vec::new();
+        let mut lineno = 0u64;
+        let send = |i: usize, b: Vec<u8>| tx.send((i, b)).map_err(|e| e.to_string());
+        loop {
+            line.clear();
+            let n = br.read_until(b'\n', &mut line).map_err(|e| e.to_string())?;
+            if n == 0 {
+                break;
+            }
+            lineno += 1;
+            let t = std::str::from_utf8(&line).map_err(|_| format!("line {lineno}: not text"))?.trim();
+            if let Some(rest) = t.strip_prefix("c cube") {
+                let toks: Vec<&str> = rest.split_whitespace().collect();
+                let cube = parse_lits(&toks, &format!("line {lineno}")).map_err(|e| e.to_string())?;
+                if let Some(l) = cube.iter().find(|l| l.unsigned_abs() as usize > cnf.nvars as usize) {
+                    return Err(format!("line {lineno}: cube literal {l} is not a formula variable"));
+                }
+                if !cubes.is_empty() {
+                    send(cubes.len() - 1, std::mem::take(&mut body))?;
+                }
+                cube_list.lock().unwrap().push(cube.clone());
+                cubes.push(cube);
+                continue;
+            }
+            if cubes.is_empty() {
+                if t.is_empty() || t.starts_with('c') {
+                    continue;
+                }
+                return Err(format!("line {lineno}: proof step before the first `c cube` header"));
+            }
+            body.extend_from_slice(&line);
+        }
+        if cubes.is_empty() {
+            return Err("no `c cube` header".into());
+        }
+        send(cubes.len() - 1, body)?;
+        drop(tx);
+        Ok(())
+    });
+    read_err?;
+    let mut res = results.into_inner().unwrap();
+    res.sort_by_key(|(i, _)| *i);
+    let mut rep = CubeReport { cubes: cubes.len() as u64, ..CubeReport::default() };
+    rep.max_depth = cubes.iter().map(|c| c.len()).max().unwrap_or(0);
+    for (i, r) in res {
+        match r {
+            Ok(r) => {
+                rep.lemmas += r.lemmas;
+                rep.rat_lemmas += r.rat_lemmas;
+                rep.deletions += r.deletions;
+                rep.missing_deletions += r.missing_deletions;
+                rep.reason_deletions += r.reason_deletions;
+            }
+            Err(e) => {
+                let c: Vec<String> = cubes[i].iter().map(|l| l.to_string()).collect();
+                return Err(format!("cube {} [{}]: {e}", i + 1, c.join(" ")));
+            }
+        }
     }
     check_cover(&cubes)?;
     Ok(rep)
@@ -223,9 +268,8 @@ mod tests {
                 let i = rnd(leaves.len() as u64) as usize;
                 leaves.swap_remove(i);
             }
-            let covers = (0..16u32).all(|m| {
-                leaves.iter().any(|c| c.iter().all(|&l| ((m >> (l.abs() - 1)) & 1 == 1) == (l > 0)))
-            });
+            let covers = (0..16u32)
+                .all(|m| leaves.iter().any(|c| c.iter().all(|&l| ((m >> (l.abs() - 1)) & 1 == 1) == (l > 0))));
             if check_cover(&leaves).is_ok() {
                 assert!(covers, "accepted a tree that misses an assignment: {leaves:?}");
             }
@@ -240,19 +284,19 @@ mod tests {
         // F = (x1 | x2) & (x1 | -x2) & (-x1 | x2) & (-x1 | -x2): unsatisfiable.
         let f = Cnf { nvars: 2, clauses: vec![vec![1, 2], vec![1, -2], vec![-1, 2], vec![-1, -2]] };
         let ok = "c cube 1 0\n0\nc cube -1 0\n0\n";
-        let r = check_cubes(&f, ok.as_bytes()).unwrap();
+        let r = check_cubes(&f, ok.as_bytes(), 2).unwrap();
         assert_eq!((r.cubes, r.max_depth), (2, 1));
         // Missing branch.
-        assert!(check_cubes(&f, "c cube 1 0\n0\n".as_bytes()).unwrap_err().contains("has no cube"));
+        assert!(check_cubes(&f, "c cube 1 0\n0\n".as_bytes(), 1).unwrap_err().contains("has no cube"));
         // A section that does not refute its cube.
         let g = Cnf { nvars: 2, clauses: vec![vec![1, 2]] };
-        assert!(check_cubes(&g, ok.as_bytes()).is_err());
+        assert!(check_cubes(&g, ok.as_bytes(), 3).is_err());
         // Steps before any header.
-        assert!(check_cubes(&f, "0\nc cube 0\n0\n".as_bytes()).is_err());
+        assert!(check_cubes(&f, "0\nc cube 0\n0\n".as_bytes(), 1).is_err());
         // Literal outside the formula.
-        assert!(check_cubes(&f, "c cube 3 0\n0\nc cube -3 0\n0\n".as_bytes()).is_err());
+        assert!(check_cubes(&f, "c cube 3 0\n0\nc cube -3 0\n0\n".as_bytes(), 1).is_err());
         // Root cube with a real refutation.
-        let r = check_cubes(&f, "c cube 0\n1 0\n0\n".as_bytes()).unwrap();
+        let r = check_cubes(&f, "c cube 0\n1 0\n0\n".as_bytes(), 1).unwrap();
         assert_eq!((r.cubes, r.lemmas), (1, 2));
     }
 }

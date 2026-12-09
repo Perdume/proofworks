@@ -2,9 +2,11 @@
 """Cube-and-conquer for the symmetric Ramsey formulas of sym_campaign.py, with
 a certificate that `ramsey cube-check` verifies.
 
-    python3 research/ramsey/cube.py solve  --n 43 --p 3 --k 10 --degree --sb2 --dir D --budget 570
+    python3 research/ramsey/cube.py solve  --n 43 --p 3 --k 10 --degree --sb2 --min-leaves 16 --dir D --budget 570
     python3 research/ramsey/cube.py status --dir D
-    python3 research/ramsey/cube.py pack   --dir D --out cert.cubes && xz -9 cert.cubes
+    python3 research/ramsey/cube.py pack   --dir D --out cert.cubes
+    python3 research/ramsey/cube.py recipe --dir D --out case.tree
+    python3 research/ramsey/cube.py rebuild --recipe case.tree --dir W --out cert.cubes [--jobs 4]
 
 `solve` keeps a decision tree over the orbit variables in D/tree.json. A leaf
 is either refuted by unit propagation from the formula, refuted by CaDiCaL on
@@ -58,12 +60,12 @@ def init(a):
     os.makedirs(os.path.join(a.dir, "leaves"), exist_ok=True)
     if os.path.exists(os.path.join(a.dir, "tree.json")):
         return load(a.dir)
-    opts = sym_campaign.options(a.degree, 2 if a.sb2 else a.sb)
+    sb = 3 if a.sb3 else (2 if a.sb2 else a.sb)
+    opts = sym_campaign.options(a.degree, sb)
     dimacs = subprocess.run([BIN, "sym-cnf", str(a.n), str(a.s), str(a.t), str(a.p), str(a.k)] + opts,
                             check=True, capture_output=True, text=True).stdout
     nv, cls = sym_campaign.parse_dimacs(dimacs)
-    ne, nv2, cls2 = sym_cnf_ref.build(a.n, a.p, a.k, (18, 24) if a.degree else None, s=a.s, t=a.t,
-                                      sb=2 if a.sb2 else a.sb)
+    ne, nv2, cls2 = sym_cnf_ref.build(a.n, a.p, a.k, (18, 24) if a.degree else None, s=a.s, t=a.t, sb=sb)
     norm = lambda cs: sorted(tuple(sorted(c)) for c in cs)  # noqa: E731
     if nv != nv2 or norm(cls) != norm(cls2):
         sys.exit("generators disagree")
@@ -152,31 +154,36 @@ def solve(a):
         log.flush()
 
     def split(nid):
-        nd = nodes[nid]
-        v, why = prop.split_var(nd["cube"], st["orbit_vars"])
-        if v is None:
-            nd["state"] = "up"
-            return
-        kids = []
-        for lit in (v, -v):
-            cid = str(st["next_id"])
-            st["next_id"] += 1
-            ok, _ = prop.up(nd["cube"] + [lit])
-            nodes[cid] = {"cube": nd["cube"] + [lit], "state": "open" if ok else "up", "tries": 0}
-            kids.append(cid)
-        nd["state"] = "split"
-        nd["children"] = kids
-        event(ev="split", id=nid, var=v, why=why, kids=[nodes[c]["state"] for c in kids])
-
-    # Pre-split to the requested depth.
-    changed = True
-    while changed:
-        changed = False
-        for nid in list(nodes):
+        """Split a leaf. A failed literal gives one refuted child; then the other child is
+        split again, so every call ends with two open leaves (or none)."""
+        while True:
             nd = nodes[nid]
-            if nd["state"] == "open" and len(nd["cube"]) < a.depth:
-                split(nid)
-                changed = True
+            v, why = prop.split_var(nd["cube"], st["orbit_vars"])
+            if v is None:
+                nd["state"] = "up"
+                return
+            kids = []
+            for lit in (v, -v):
+                cid = str(st["next_id"])
+                st["next_id"] += 1
+                ok, _ = prop.up(nd["cube"] + [lit])
+                nodes[cid] = {"cube": nd["cube"] + [lit], "state": "open" if ok else "up", "tries": 0,
+                              "splits": nd.get("splits", 0) + (why != "failed-literal")}
+                kids.append(cid)
+            nd["state"] = "split"
+            nd["children"] = kids
+            event(ev="split", id=nid, var=v, why=why, kids=[nodes[c]["state"] for c in kids])
+            open_kids = [c for c in kids if nodes[c]["state"] == "open"]
+            if why != "failed-literal" or not open_kids:
+                return
+            nid = open_kids[0]
+
+    # Pre-split the shallowest leaves until there are enough to keep the workers busy.
+    while True:
+        leaves = [nid for nid, nd in nodes.items() if nd["state"] == "open"]
+        if not leaves or len(leaves) >= a.min_leaves:
+            break
+        split(min(leaves, key=lambda x: (nodes[x].get("splits", 0), int(x))))
     save(d, st)
 
     while True:
@@ -293,13 +300,92 @@ def pack(a):
     print(json.dumps(stats), flush=True)
 
 
+# ---------------------------------------------------------------- recipes
+
+def leaves_dfs(nodes):
+    stack = ["0"]
+    while stack:
+        nid = stack.pop()
+        nd = nodes[nid]
+        if nd["state"] == "split":
+            stack.extend(reversed(nd["children"]))
+        else:
+            yield nid, nd
+
+
+def recipe(a):
+    """Write the tree as a recipe: one line per leaf, `L1 .. Lm 0 SEED` or `L1 .. Lm 0 up`.
+
+    CaDiCaL is deterministic for a given clause order, so `rebuild` turns the recipe
+    back into the certificate byte for byte; `ramsey cube-cover` checks that the
+    cubes of a recipe form a complete decision tree."""
+    st = load(a.dir)
+    nodes = st["nodes"]
+    bad = [nid for nid, nd in nodes.items() if nd["state"] not in ("split", "up", "unsat")]
+    if bad:
+        sys.exit(f"tree not complete: {len(bad)} nodes open")
+    with open(a.out, "w") as out:
+        out.write(f"c ramsey cube recipe: n {st['n']} s {st['s']} t {st['t']} p {st['p']} k {st['k']} "
+                  f"options {' '.join(st['opts'])}\n")
+        out.write("c each line: cube literals, 0, then the shuffle seed of its CaDiCaL run or `up`\n")
+        for nid, nd in leaves_dfs(nodes):
+            tail = "up" if nd["state"] == "up" else str(nd["tries"] + 1)
+            out.write(" ".join(map(str, nd["cube"] + [0])) + " " + tail + "\n")
+
+
+def rebuild(a):
+    """Re-solve every leaf of a recipe with its seed and write the certificate."""
+    head = open(a.recipe).readline().split()
+    kv = dict(zip(head[4:14:2], head[5:14:2]))
+    opts = head[head.index("options") + 1:]
+    n, s_, t_, p, k = (int(kv[x]) for x in ("n", "s", "t", "p", "k"))
+    work = a.dir
+    os.makedirs(work, exist_ok=True)
+    cnf = os.path.join(work, "formula.cnf")
+    with open(cnf, "w") as fh:
+        fh.write(subprocess.run([BIN, "sym-cnf", str(n), str(s_), str(t_), str(p), str(k)] + opts,
+                                check=True, capture_output=True, text=True).stdout)
+    leaves = []
+    for line in open(a.recipe):
+        if line.startswith("c") or not line.strip():
+            continue
+        toks = line.split()
+        lits = [int(x) for x in toks[:-1]]
+        assert lits[-1] == 0
+        leaves.append((lits[:-1], toks[-1]))
+    todo = [(i, c, sd) for i, (c, sd) in enumerate(leaves) if sd != "up"
+            and not os.path.exists(os.path.join(work, f"{i}.drat"))]
+    running = []
+    t0 = time.time()
+    while todo or running:
+        while todo and len(running) < a.jobs:
+            i, c, sd = todo.pop(0)
+            running.append(subprocess.Popen([sys.executable, os.path.abspath(__file__), "--worker", cnf, json.dumps(c),
+                                             sd, os.path.join(work, f"{i}.drat")], stdout=subprocess.DEVNULL))
+        time.sleep(0.5)
+        for pr in [pr for pr in running if pr.poll() is not None]:
+            running.remove(pr)
+    with open(a.out, "w") as out:
+        for i, (c, sd) in enumerate(leaves):
+            out.write("c cube " + " ".join(map(str, c + [0])) + "\n")
+            if sd == "up":
+                out.write("0\n")
+                continue
+            with open(os.path.join(work, f"{i}.drat")) as fh:
+                for line in fh:
+                    out.write(line)
+    print(json.dumps({"leaves": len(leaves), "solved": sum(1 for _, sd in leaves if sd != "up"),
+                      "wall_s": round(time.time() - t0)}), flush=True)
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "--worker":
         worker(sys.argv[2], json.loads(sys.argv[3]), int(sys.argv[4]), sys.argv[5])
         return
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["solve", "status", "pack"])
+    ap.add_argument("cmd", choices=["solve", "status", "pack", "recipe", "rebuild"])
     ap.add_argument("--dir", required=True)
+    ap.add_argument("--recipe")
     ap.add_argument("--n", type=int, default=43)
     ap.add_argument("--s", type=int, default=5)
     ap.add_argument("--t", type=int, default=5)
@@ -308,7 +394,8 @@ def main():
     ap.add_argument("--degree", action="store_true")
     ap.add_argument("--sb", action="store_true")
     ap.add_argument("--sb2", action="store_true")
-    ap.add_argument("--depth", type=int, default=0, help="split every cube to this depth before solving")
+    ap.add_argument("--sb3", action="store_true")
+    ap.add_argument("--min-leaves", type=int, default=1, help="split before solving until there are this many open leaves")
     ap.add_argument("--leaf-limit", type=float, default=60.0, help="solver limit per leaf attempt (doubles per retry)")
     ap.add_argument("--tries", type=int, default=1, help="attempts per leaf before it is split")
     ap.add_argument("--jobs", type=int, default=4)
@@ -319,8 +406,12 @@ def main():
         solve(a)
     elif a.cmd == "status":
         status(a)
-    else:
+    elif a.cmd == "pack":
         pack(a)
+    elif a.cmd == "recipe":
+        recipe(a)
+    else:
+        rebuild(a)
 
 
 if __name__ == "__main__":
