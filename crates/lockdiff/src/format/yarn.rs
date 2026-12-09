@@ -711,7 +711,6 @@ fn v1(raw: &str, berry_unsupported: Option<ParseError>) -> Result<Lockfile, Pars
         declared: Vec::new(),
         records_direct: false,
         records_install_scripts: false,
-        records_integrity: true,
         hazards: Vec::new(),
         notes: Vec::new(),
     };
@@ -1614,7 +1613,6 @@ fn berry(doc: &yaml::Doc) -> Result<Lockfile, ParseError> {
         declared: Vec::new(),
         records_direct: true,
         records_install_scripts: false,
-        records_integrity: true,
         hazards: Vec::new(),
         notes: Vec::new(),
     };

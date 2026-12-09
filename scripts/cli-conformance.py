@@ -92,6 +92,10 @@ def check(binary, crate, version, crate_dir, bindir):
     expect(EXIT_STATUS.search(help_out), "--help does not describe the exit status")
     expect(err == "", "--help writes to stderr")
 
+    if "--json" in help_out:
+        expect(binary in {b for b, _ in JSON_CASES} or binary in JSON_OWN,
+               "--help offers --json but make cli does not check it: add a JSON_CASES entry")
+
     rc, out, _ = run(path, ["-h"], "block")
     expect(rc == 0 and out == help_out, "-h differs from --help")
     rc, out, _ = run(path, ["no-such-command", "--help"], "block")
@@ -131,9 +135,10 @@ def check(binary, crate, version, crate_dir, bindir):
 
 # --json invocations checked for valid JSON Lines. Every value carries quotes,
 # a backslash, control characters, DEL and non-ASCII text, the bytes most
-# likely to break a hand-written JSON writer. {f} is a temporary file holding
-# NASTY (or the named content); {d} a temporary directory.
+# likely to break a hand-written JSON writer. {f:TEXT} is a temporary file
+# holding TEXT; {r:PATH} a file of this repository.
 NASTY = 'a"b\\c\x01\x1f\x7f\t\u00e9\u2028z'
+PRINTABLE = 'a"b\\c \u00e9\u2028z'
 JSON_CASES = [
     ("proofkit", ["check", "url", "--json", "http://" + NASTY + "@x/"]),
     ("proofkit", ["check", "int", "--json", "010", NASTY]),
@@ -153,6 +158,15 @@ JSON_CASES = [
     ("globdiff", ["--json", NASTY, NASTY, "a"]), ("globdiff", ["match", "-d", "picomatch4", "--json", "*", NASTY]),
     ("globdiff", ["list", "-d", "minimatch10", "--json", "-p", NASTY, "-p", "a", NASTY, "a"]),
     ("dataurlguard", ["--json", "data:," + NASTY, "data:text/plain;base64,aGk="]),
+    ("corsguard", ["--json", "--origin", "https://app.example", "--url", "https://api.example/" + NASTY,
+                   "-R", "Access-Control-Allow-Origin: *", "-R", "X-N: " + NASTY, "--read", "X-N"]),
+    ("corsguard", ["--json", "--session", "--scenario", "{f:" + "\n".join(json.dumps(x) for x in [
+        {"origin": "https://app.example", "url": "https://api.example/x", "method": "PUT",
+         "headers": [["X-A", NASTY]],
+         "preflight": {"headers": {"Access-Control-Allow-Origin": NASTY}}},
+        {"origin": "null", "url": "https://api.example/y",
+         "response": {"headers": {"Access-Control-Allow-Origin": "null", "Access-Control-Expose-Headers": "X-N", "X-N": NASTY}}},
+        {"origin": "https://app.example", "url": "https://api.example/z", "headers": {"X-Z": NASTY}}]) + "}"]),
     ("dockerguard", ["lint", "--json", "{f:FROM a\nUSER root\nRUN echo " + NASTY + "\n}"]),
     ("hclguard", ["lint", "--json", "{f:a = 1e5\nb = \"" + NASTY + "\"\n}"]),
     ("ipresolve", ["--json", NASTY, "127.1"]),
@@ -160,19 +174,151 @@ JSON_CASES = [
     ("multiguard", ["verify", "--json", "-b", "x", "{f:" + NASTY + "}"]),
     ("tarsync", ["verify", "--json", "{f:" + NASTY + "}"]),
     ("urlguard", ["diff", "--json", "http://a/" + NASTY]), ("urlguard", ["check", "--json", "http://a\\b/"]),
+    ("yamlguard", ["check", "--json", "{f:k: [v, &a w, *a]\n}", "{f:k: '" + NASTY.replace("'", "''") + "'\n" + NASTY + ": x\n}", "{f:" + NASTY + "}"]),
+    ("yamlguard", ["readers", "--json", "{f:on: push\nmode: 0755\nk: '" + NASTY.replace("'", "''") + "'\n" + NASTY + ": no\n}", "{f:" + NASTY + "}"]),
+    ("yamlguard", ["scalar", "--json", "--", "no", NASTY, "010"]),
     ("urlguard", ["parse", "--json", "http://a/" + NASTY, NASTY]),
     ("unorm", ["check", "--json", NASTY, "\u1112\u1161\u11ab"]), ("unorm", ["nfkc", "--json", NASTY]),
+    ("textmeasure", ["--json", NASTY, "a\u200d\U0001F600"]), ("textmeasure", ["--json", "--unit", "js", "--max", "3", NASTY]),
+    ("textmeasure", ["scan", "--json", NASTY + "\u200b\U000E0041", "ok"]), ("textmeasure", ["graphemes", "--json", NASTY]),
+    ("textmeasure", ["fit", "--json", "--unit", "width", "--max", "2", NASTY, "a"]),
+    ("textmeasure", ["platforms", "--json", NASTY, "a\uFFFE\U0001F600 https://x.co"]),
+    ("textmeasure", ["--json", "--unit", "x", NASTY]), ("textmeasure", ["--json", "--unit", "euc_kr", "--max", "9", NASTY]),
+    ("textmeasure", ["fit", "--json", "--unit", "mysql_utf8mb3", "--max", "4", NASTY]),
     ("unorm", ["compare", "--json", NASTY, "a"]), ("unorm", ["explain", "-f", "nfd", "--json", NASTY + "\u00e9"]),
     ("emailguard", ["check", "--json", NASTY + "@x.example", "a@b.example"]),
     ("emailguard", ["desync", "--json", NASTY + "@x.example", "INFO@localhost.COM", "a@b.example"]),
+    ("datefmt", ["tokens", "-d", "java", "--json", "yyyy'" + NASTY.replace("'", "") + "'", "q{"]),
+    ("datefmt", ["render", "-d", "python", "--json", "%Y " + NASTY, "%c"]),
+    ("datefmt", ["translate", "--from", "c", "--to", "java", "--json", "%G " + NASTY, "%F"]),
+    ("datefmt", ["lint", "-d", "java", "--json", "YYYY-MM-dd'" + NASTY.replace("'", "") + "'", "yyyy"]),
+    ("datefmt", ["compare", "--json", "%s " + NASTY, "YYYY-ww"]),
+    ("fname", ["check", "--json", "--target", "windows", NASTY, "CON.txt", "보고서.hwp"]),
+    ("fname", ["match", "--json", "--roster", "{f:학번,이름\n10201,이민\n10202,이민수\n}", NASTY, "10201_이민.hwp"]),
+    # Tools that joined after the first round; they keep their report fields
+    # after input, ok and findings.
+    ("csvfix", ["check", "--json", "{f:id,name\n007," + NASTY + "\n}"]),
+    ("ghaflow", ["check", "--json", "{f:on: push\njobs:\n  t:\n    runs-on: x\n    strategy:\n      matrix:\n"
+                 "        py: [3.10, \"" + NASTY.replace("\\", "\\\\").replace('"', '\\"') + "\"]\n    steps: []\n}"]),
+    ("ghaflow", ["matrix", "--json", "--matrix", json.dumps({"k": [NASTY, 1]})]),
+    ("gongmun", ["check", "--json", "{f:2026. 1. 1.:" + NASTY + "\n}"]),
+    ("jpegmeta", ["inspect", "--json", "{r:crates/jpegmeta/tests/data/fixtures/cmyk-adobe-iptc.jpg}"]),
+    ("jpegmeta", ["inspect", "--json", "{f:" + NASTY + "}"]),
+    ("kmask", ["scan", "--json", "{f:" + NASTY + " 010-1234-5678\n}"]),
+    ("neiscount", ["count", "--json", "--limit", "3", "{f:" + NASTY + "}"]),
+    ("neiscount", ["check", "--json", "{f:" + NASTY + " 토익 900점\n}"]),
+    ("neiscount", ["trim", "--json", "--limit", "4", "{f:" + NASTY + "}"]),
+    ("ooxmlscan", ["scan", "--json", "{r:crates/ooxmlscan/tests/fixtures/comments}"]),
+    ("robotsguard", ["check", "--json", "{f:User-agent: *\nDisallow: /a\n}", "http://x/a" + NASTY, "http://x/b"]),
+    ("robotsguard", ["lint", "--json", "{f:User-agent: *\nDisallow: a" + NASTY + "\n}"]),
+    ("rostermodel", ["capacity", "--json", "{r:crates/rostermodel/tests/data/p13-understaffed.json}"]),
+    ("seatplan", ["solve", "--json", "{f:" + json.dumps({"mode": "seats", "students": [{"name": NASTY}, {"name": "b"}],
+                                                         "layout": {"rows": 1, "cols": 2, "pair": 1}, "rules": []}) + "}"]),
+    ("proctor", ["solve", "--json", "{f:" + json.dumps({"exams": [{"day": "2026-12-15", "period": 1, "grade": 1, "subject": NASTY}],
+                                                        "rooms": [{"name": "1-1" + NASTY, "grade": 1}],
+                                                        "teachers": [{"name": NASTY, "subjects": ["국어"]}, {"name": "b"}]}) + "}"]),
+    ("proctor", ["solve", "--json", "{r:crates/proctor/tests/fixtures/impossible.json}"]),
+    ("panelassign", ["panel", "--json", "-r", "2", "{f:번호,소속,분야\n" + NASTY.replace("\t", " ") + ",가람고,국어\nA2,나래고,수학\n}",
+                     "{f:이름,소속,분야1,정원\n" + NASTY.replace("\t", " ") + ",다솜고,국어,\n김,가람고,수학,\n}"]),
+    ("panelassign", ["slots", "--json", "{f:이름,가능한 시간\n" + NASTY.replace("\t", " ") + ",\"9시, 10시\"\nb,9시\n}", "{f:시간,정원\n9시,1\n10시,1\n}"]),
+    ("secretmask", ["--json", "{f:key=AKIA" + "Z" * 16 + " " + NASTY + "\n}"]),
+    ("secretmask", ["--check", "--json", "{f:token=ghp_" + "a" * 36 + "\n" + NASTY + "}"]),
+    ("sendcheck", ["check", "--json", "{r:research/sendcheck/cases/applicants-hidden-columns.xlsx}"]),
+    ("sheetmerge", ["plan", "--json", "{r:crates/sheetmerge/tests/data/many/in/지점01.xlsx}", "{f:a,b\n1," + NASTY + "\n}"]),
+    ("tablediff", ["diff", "--json", "{f:id,v\n1," + NASTY + "\n}", "{f:id,v\n1,x\n2,y\n}", "--key", "id"]),
+    ("tablediff", ["align", "--json", "{f:연락처," + NASTY + "\n1,2\n}", "{f:전화번호\n1\n}"]),
+    ("zipfix", ["check", "--json", "{r:crates/zipfix/tests/data/mac-finder.zip}"]),
+    ("zipfix", ["check", "--json", "{f:" + NASTY + "}"]),
+    ("lockdiff", ["--json", "{r:crates/lockdiff/tests/data/npm/basic-old-v3.json}",
+                  "{r:crates/lockdiff/tests/data/npm/basic-v3.json}"]),
+    ("lockdiff", ["list", "--json", "--format", "npm", "{f:" + json.dumps(
+        {"lockfileVersion": 3, "packages": {"": {}, "node_modules/" + NASTY: {"version": "1.0.0" + NASTY}}}) + "}"]),
+    ("wdiff", ["--json", "{f:계약금 1,000,000원 " + NASTY + "\n}", "{f:계약금 2,000,000원 " + NASTY + "\n}"]),
+    ("wdiff", ["--json", "{f:" + NASTY + "}", "{f:" + NASTY + "}"]),
+    ("saenggibu", ["--json", "--area", "behavior", "{f:" + NASTY + " 토익 900점\n}"]),
+    ("saenggibu", ["--batch", "{r:apps/saenggibu/tests/fixtures/class-high.xlsx}", "--json"]),
+    ("saenggibu", ["--batch", "{f:이름,세특\n" + NASTY.replace('"', "'") + ",\"" + NASTY.replace('"', '""') + "\"\n}", "--json"]),
+    ("sheetdiff", ["--json", "{r:apps/sheetdiff/tests/fixtures/stock-old.xlsx}",
+                   "{r:apps/sheetdiff/tests/fixtures/stock-new.xlsx}", "--key", "품번"]),
+    ("sheetdiff", ["--json", "{f:이름,값\n" + NASTY.replace(",", "") + ",1\n}", "{f:이름,값\n" + NASTY.replace(",", "") + ",1\n}"]),
+    ("doccompare", ["--json", "{r:crates/doccompare/tests/data/contract-v1.docx}", "{r:crates/doccompare/tests/data/contract-v2.hwp}"]),
+    ("doccompare", ["--json", "{f:계약금 1,000,000원 " + NASTY + "\n}", "{f:계약금 2,000,000원 " + NASTY + "\n}"]),
+    ("doccompare", ["--json", "{f:" + NASTY + "}", "{f:" + NASTY + "}"]),
+    ("img2pdf", ["inspect", "{r:apps/img2pdf/tests/fixtures/phone-samsung.jpg}", "{f:" + NASTY + "}"]),
+    ("img2pdf", ["--json", "{r:apps/img2pdf/tests/fixtures/phone-samsung.jpg}", "-o", "{f:}"]),
+    ("img2pdf", ["--json", "{r:apps/img2pdf/tests/fixtures/lossy.webp}", "-o", "{f:}"]),
+    ("stampcut", ["{r:apps/stampcut/tests/fixtures/seal-round-scan.png}", "--json", "-o", "{f:}"]),
+    ("stampcut", ["{f:" + NASTY + "}", "--json", "-o", "{f:}"]),
+    ("stampcut", ["inspect", "{r:apps/stampcut/tests/fixtures/seal-square-photo.jpg}"]),
+    ("inkmask", ["{f:P5\n4 4\n255\n" + "\x7f" * 5 + "\x05\x05\x7f\x7f\x05\x05" + "\x7f" * 5 + "}", "{f:}", "--json"]),
+    ("inkmask", ["{f:" + NASTY + "}", "{f:}", "--json"]),
+    ("sheetform", ["convert", "{r:crates/sheetform/tests/data/sources/b-legacy.csv}",
+                   "{r:crates/sheetform/tests/data/recipes/b-upload.json}", "-o", "{f:}", "--json"]),
+    ("sheetform", ["convert", "{r:crates/sheetform/tests/data/sources/b-legacy.csv}", "{f:" + NASTY + "}", "--json"]),
+    ("sheetform", ["inspect", "--json", "{f:이름," + NASTY.replace(",", "") + "\n1,2\n}"]),
+    ("sheetform", ["form", "--json", "{r:crates/sheetform/tests/data/forms/invoice-form.xlsx}"]),
+    # Rosters and titles refuse control characters (exit 2), so these carry the rest.
+    ("drawproof", ["roster", "--json", "{f:김민준\n" + PRINTABLE + "\n김민준\n}"]),
+    ("drawproof", ["verify", "--json", "{f:" + NASTY + "}"]),
+    ("drawproof", ["announce", "--json", "--title", PRINTABLE, "--roster", "{f:a\nb\n}",
+                   "--secret", "00112233445566778899aabbccddeeff", "--order"]),
+    ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
+    ("pdfpages", ["info", "--json", "{r:crates/pdfpages/tests/data/bad-offsets.pdf}"]),
+    ("pdfpages", ["info", "--json", "{f:" + NASTY + "}"]),
+    ("pdfpages", ["images", "--json", "{r:crates/pdfpages/tests/data/reportlab.pdf}"]),
+    ("pdfpages", ["revisions", "--json", "{r:crates/pdfpages/tests/data/incremental3-xs.pdf}"]),
+    ("pdfpages", ["revisions", "--json", "{f:" + NASTY + "}"]),
+    ("kakaolog", ["--json", "{r:crates/kakaolog/tests/data/android-ko-pasted.txt}"]),
+    ("kakaolog", ["--json", "{f:[" + NASTY + "] [오후 3:04] " + NASTY + "\n[x] [오후 3:05] " + NASTY + "\n}"]),
+    ("kakaolog", ["--json", "{f:" + NASTY + "}"]),
+    ("chatlog", ["--json", "{r:apps/chatlog/tests/fixtures/pc-ko.txt}"]),
+    ("chatlog", ["--json", "--hide", NASTY, "--find", NASTY, "{f:[" + NASTY + "] [오후 3:04] " + NASTY + "\n[x] [오후 3:05] " + NASTY + "\n}"]),
+    ("chatlog", ["--json", "{f:" + NASTY + "}"]),
+    ("doctext", ["--json", "--revisions", "show", "{r:crates/doctext/tests/data/hand-word.docx}",
+                 "{r:crates/doctext/tests/data/old-word.doc}"]),
+    ("doctext", ["--json", "{f:" + NASTY + "\n" + NASTY + "}"]),
+    ("doctext", ["--sniff", "--json", "{f:" + NASTY + "}", "{r:crates/doctext/tests/data/hand-hangul.hwpx}"]),
+    ("maskcheck", ["image", "--json", "{r:crates/maskcheck/tests/data/mosaic-8.pgm}"]),
+    ("maskcheck", ["image", "--json", "--box", "12,12,204,38", "{r:crates/maskcheck/tests/data/opaque-q85.pgm}"]),
+    ("maskcheck", ["image", "--json", "{f:" + NASTY + "}"]),
+    ("maskcheck", ["thumb", "--json", "--box", "239,117,102,19", "{r:crates/maskcheck/tests/data/thumb-main.pgm}",
+                   "{r:crates/maskcheck/tests/data/thumb-old.pgm}"]),
+    ("maskcheck", ["pdflog", "--json", "{r:crates/maskcheck/tests/data/trap-ocr-layer.json}"]),
+    ("maskcheck", ["pdflog", "--json", "{f:" + NASTY + "}"]),
+    ("maskcheck", ["revdiff", "--json", "{f:" + NASTY + "}", "{f:a}"]),
+    ("photosort", ["plan", "--json", "{r:apps/photosort/tests/fixtures/album}"]),
+    ("photosort", ["plan", "--json", "--folders", "flat", "{f:" + NASTY + "}", "{r:apps/photosort/tests/fixtures/album/phone/IMG_0001.JPG}"]),
+    ("checkdigit", ["check", "-s", "luhn", "--json", NASTY, "79927398713", "7992739871" + NASTY]),
+    ("checkdigit", ["gen", "-s", "iban", "--json", "GBWEST12345698765432", NASTY]),
+    ("checkdigit", ["profile", "-s", "luhn", "-n", "4..5", "--json"]),
+    ("checkdigit", ["code", "--json", "{r:research/checkdigit/codes/q10_L3_all.txt}"]),
+    ("httpcache", ["--json", "--compare", "-R", "Cache-Control: max-age=60, " + NASTY, "-R", "Set-Cookie: " + NASTY, "--after", "90"]),
+    ("httpcache", ["--json", "{f:HTTP/1.1 200 OK\r\nCache-Control: no-cache=\"" + NASTY.replace('"', "") + "\"\r\nExpires: " + NASTY + "\r\n\r\n}"]),
+    ("httpcache", ["--json", "--scenario", "{f:" + json.dumps({"id": NASTY, "response": {"headers": [["Vary", NASTY], ["Cache-Control", "max-age=9"]]},
+                                                               "next": {"headers": [[NASTY, NASTY]]}, "after": 1}) + "\n{\"response\": 7}\n}"]),
+    ("pseudocheck", ["--json", "--qi", "나이:age,주소:region", "--sensitive", "비고", "{f:나이,주소,비고\n34,서울 종로구," + NASTY.replace(",", "") + "\n35," + NASTY.replace(",", "") + ",x\n}"]),
 ]
+
+# Binaries whose --json keeps its own shape (CLI.md says why). Any other binary
+# whose --help offers --json must have a JSON_CASES entry.
+JSON_OWN = {
+    "ignorespec": "why --json follows git check-ignore: no ok, one judgment per path",
+    "patchguard": "apply --json is all or nothing: one object for the run",
+    "mdparse": "--json is the parsed document tree, an output format, not a report",
+    "hwp5read": "--json is the document read from the .hwp file, an output format, not a report",
+    "xlsxread": "--json is the workbook's sheets and cells, an output format, not a report",
+    "devfacts": "tools --json is the MCP tools/list catalog; there is no input",
+    "aidoc": "show --json is what the page shows (preview, clean text, summary, 공문 check), the WASM's own object",
+}
 
 
 def check_json(binary, args, bindir, tmp):
     import tempfile
     argv = []
     for a in args:
-        if a.startswith("{f:") and a.endswith("}"):
+        if a.startswith("{r:") and a.endswith("}"):
+            argv.append(os.path.join(ROOT, a[3:-1]))
+        elif a.startswith("{f:") and a.endswith("}"):
             fd, path = tempfile.mkstemp(dir=tmp)
             os.write(fd, a[3:-1].encode())
             os.close(fd)

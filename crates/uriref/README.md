@@ -26,6 +26,29 @@ percent-escapes, lowercases the scheme/host, or validates the authority. It is
 `http:g`), the behaviour RFC 3986 recommends and that Go `net/url` uses.
 `parse` exposes the component split; `remove_dot_segments` the §5.2.4 step.
 
+## Python `urljoin` and Go `net/url`
+
+RFC 3986 is not what most programs run. Two modules reproduce the two other
+resolvers people meet most, byte for byte:
+
+```rust
+use uriref::{python, go};
+let base = "http://a/b/c/d;p?q";
+// CPython 3.13 urllib.parse.urljoin
+assert_eq!(python::urljoin(base, "//h/x/../y").unwrap(), "http://h/x/../y"); // dots kept
+assert_eq!(python::urljoin(base, "g//../h").unwrap(), "http://a/b/c/h");    // `//` dropped first
+assert_eq!(python::urljoin("s3://bucket/a/b", "c").unwrap(), "c");          // not in uses_relative
+// Go 1.24 url.Parse + ResolveReference + String
+assert_eq!(go::resolve_reference(base, "a b").unwrap(), "http://a/b/c/a%20b");
+assert_eq!(go::resolve_reference(base, "%zz").unwrap_err().to_string(),
+           "url.Parse (reference): invalid URL escape");
+```
+
+`python::urljoin_step` also says which branch of `urljoin` produced the
+answer (unchanged reference, network path, merged path with empty segments
+dropped, ...), and `go::parse` exposes `net/url`'s `URL` fields. Both
+modules are `no_std` like the rest of the crate.
+
 ## CLI (`std` feature, on by default)
 
 ```
@@ -47,4 +70,13 @@ printf 'g\n../../g\n?y\n' | uriref 'http://a/b/c/d;p?q'
   identity, and `remove_dot_segments` is an idempotent, dot-segment-free
   projection; absolute references resolve to themselves (dot-normalized).
 
-Oracle and generator: `research/round41/uriref/`.
+- **join models**: `python::urljoin` and `go::resolve_reference` equal
+  CPython 3.13.18 and go1.24.7 on 10,421 recorded pairs each
+  (`tests/join_corpus.rs`: hand-picked traps plus random pairs from a grammar
+  of bases and references, errors included), and never panic on 300k random
+  pairs. `make -C crates/uriref live` resolves fresh random pairs (seed = the
+  current hour) with the `python3` and `go` on `PATH` and compares again;
+  the last run was 200,000 pairs, 0 mismatches.
+
+Oracle and generator: `research/round41/uriref/` (§5.2 corpus) and
+`research/uriref/join/` (join models).

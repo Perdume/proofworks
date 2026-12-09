@@ -40,6 +40,10 @@ pub enum ErrorKind {
     /// extensible table (a string, an inline table, a static array, or a table
     /// defined elsewhere).
     NotExtensible,
+    /// Tables, arrays and dotted-key parts nested deeper than
+    /// [`MAX_NESTING`](crate::MAX_NESTING) levels. The spec sets no limit;
+    /// this one keeps adversarial input from exhausting the stack.
+    TooDeep,
     /// The construct exists only in a later TOML version than the one the
     /// parse was pinned to.
     RequiresVersion(Feature),
@@ -94,6 +98,7 @@ impl fmt::Display for ErrorKind {
             ErrorKind::DuplicateKey => f.write_str("key defined twice"),
             ErrorKind::TableRedefined => f.write_str("table defined twice"),
             ErrorKind::NotExtensible => f.write_str("cannot add keys to this value or table here"),
+            ErrorKind::TooDeep => write!(f, "nested deeper than {} levels (tables, arrays and dotted-key parts)", crate::MAX_NESTING),
             ErrorKind::RequiresVersion(feat) => {
                 write!(f, "{} requires TOML {}", feat.describe(), feat.since())
             }

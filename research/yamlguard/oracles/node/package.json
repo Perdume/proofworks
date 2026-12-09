@@ -1,0 +1,9 @@
+{
+  "name": "yamlguard-oracles",
+  "private": true,
+  "description": "Pinned JavaScript YAML parsers for research/yamlguard: eemeli/yaml, and ingy-prelude for the YAML reference parser",
+  "dependencies": {
+    "ingy-prelude": "0.0.4",
+    "yaml": "2.9.1"
+  }
+}

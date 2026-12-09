@@ -3,6 +3,7 @@
 //! last guard.
 
 use crate::Part;
+use crate::image::Format;
 use crate::package::MIMETYPE;
 use crate::xml::{Element, parse};
 use alloc::collections::BTreeSet;
@@ -44,8 +45,8 @@ pub fn check(parts: &[Part]) -> Vec<String> {
         if !names.insert(p.name.as_str()) {
             bad.push(format!("part {} appears twice", p.name));
         }
-        if p.name != "mimetype" && !p.compress {
-            bad.push(format!("{} marked stored; only mimetype must be", p.name));
+        if p.name != "mimetype" && !p.name.starts_with("BinData/") && !p.compress {
+            bad.push(format!("{} marked stored; only mimetype and pictures may be", p.name));
         }
     }
     for r in REQUIRED {
@@ -84,6 +85,8 @@ pub fn check(parts: &[Part]) -> Vec<String> {
         }
     }
     let mut sections = 0u64;
+    let mut pictures: BTreeSet<String> = BTreeSet::new();
+    let mut listed: BTreeSet<String> = BTreeSet::new();
     if let Some(hpf) = xml.get("Contents/content.hpf") {
         let all = hpf.descendants();
         let items: Vec<(&str, &str)> = all
@@ -95,6 +98,31 @@ pub fn check(parts: &[Part]) -> Vec<String> {
             if !names.contains(href) {
                 bad.push(format!("content.hpf manifest names a missing part {href}"));
             }
+        }
+        for e in all.iter().filter(|e| e.name == "opf:item") {
+            let href = e.get("href").unwrap_or("");
+            if !href.starts_with("BinData/") {
+                continue;
+            }
+            let Some(p) = parts.iter().find(|p| p.name == href) else { continue };
+            match Format::sniff(&p.data) {
+                None => bad.push(format!("{href} is not a picture")),
+                Some(f) => {
+                    if e.get("media-type") != Some(f.mime()) {
+                        bad.push(format!("{href}: media-type {:?}, the data is {}", e.get("media-type"), f.mime()));
+                    }
+                    if !href.ends_with(&format!(".{}", f.ext())) {
+                        bad.push(format!("{href}: name does not end in .{}", f.ext()));
+                    }
+                }
+            }
+            if e.get("isEmbeded") != Some("1") {
+                bad.push(format!("{href}: manifest item without isEmbeded=\"1\""));
+            }
+        }
+        for (id, href) in items.iter().filter(|(_, h)| h.starts_with("BinData/")) {
+            pictures.insert(id.to_string());
+            listed.insert(href.to_string());
         }
         let spine: Vec<&str> = all.iter().filter(|e| e.name == "opf:itemref").filter_map(|e| e.get("idref")).collect();
         for id in &spine {
@@ -115,7 +143,12 @@ pub fn check(parts: &[Part]) -> Vec<String> {
         }
     }
     if let (Some(h), Some(s)) = (head, sec) {
-        refs(h, s, &mut bad);
+        refs(h, s, &pictures, &mut bad);
+    }
+    for p in parts.iter().filter(|p| p.name.starts_with("BinData/")) {
+        if !listed.contains(&p.name) {
+            bad.push(format!("{} is not in the manifest", p.name));
+        }
     }
     bad
 }
@@ -129,7 +162,7 @@ struct Counts {
     bullets: u64,
 }
 
-fn refs(h: &Element, s: &Element, bad: &mut Vec<String>) {
+fn refs(h: &Element, s: &Element, pictures: &BTreeSet<String>, bad: &mut Vec<String>) {
     let mut c = Counts { chars: 0, paras: 0, styles: 0, fills: 0, numberings: 0, bullets: 0 };
     if let Some(rl) = h.child("hh:refList") {
         for list in rl.elements() {
@@ -234,6 +267,11 @@ fn refs(h: &Element, s: &Element, bad: &mut Vec<String>) {
                 }
             }
             "hp:tbl" => table(e, &c, bad),
+            "hc:img" => {
+                if !e.get("binaryItemIDRef").is_some_and(|id| pictures.contains(id)) {
+                    bad.push(format!("picture {:?} is not a picture in the manifest", e.get("binaryItemIDRef")));
+                }
+            }
             "hp:secPr" if !std_secpr_ok(e) => bad.push("hp:secPr page size or margins missing".to_string()),
             _ => {}
         }
@@ -254,19 +292,53 @@ fn table(t: &Element, c: &Counts, bad: &mut Vec<String>) {
     if n(t, "rowCnt") != Some(rows.len() as u64) {
         bad.push("table rowCnt does not match its rows".to_string());
     }
-    for tr in rows {
-        let cells: Vec<&Element> = tr.elements().filter(|e| e.name == "hp:tc").collect();
-        if n(t, "colCnt") != Some(cells.len() as u64) {
-            bad.push("table colCnt does not match a row".to_string());
-        }
-        let sum: u64 = cells.iter().filter_map(|tc| tc.child("hp:cellSz").and_then(|s| n(s, "width"))).sum();
-        if Some(sum) != width {
-            bad.push(format!("cell widths sum to {sum}, table width {width:?}"));
-        }
-        for tc in cells {
+    let nc = n(t, "colCnt").unwrap_or(0) as usize;
+    let nr = rows.len();
+    if nc == 0 || nr * nc > 1 << 24 {
+        bad.push(format!("table of {nr} x {nc}"));
+        return;
+    }
+    // every place of the grid covered by exactly one cell; every row's cells
+    // (those reaching down into it included) as wide as the table
+    let mut taken = alloc::vec![alloc::vec![false; nc]; nr];
+    let mut row_width = alloc::vec![0u64; nr];
+    for (r, tr) in rows.iter().enumerate() {
+        for tc in tr.elements().filter(|e| e.name == "hp:tc") {
             if !n(tc, "borderFillIDRef").is_some_and(|x| x >= 1 && x <= c.fills) {
                 bad.push("cell borderFillIDRef out of range".to_string());
             }
+            let addr = tc.child("hp:cellAddr");
+            let (ar, ac) = (addr.and_then(|a| n(a, "rowAddr")), addr.and_then(|a| n(a, "colAddr")));
+            if ar != Some(r as u64) {
+                bad.push(format!("cell in row {r} has rowAddr {ar:?}"));
+                continue;
+            }
+            let span = tc.child("hp:cellSpan");
+            let sr = span.and_then(|s| n(s, "rowSpan")).unwrap_or(1) as usize;
+            let sc = span.and_then(|s| n(s, "colSpan")).unwrap_or(1) as usize;
+            let col = ac.unwrap_or(u64::MAX) as usize;
+            if sr == 0 || sc == 0 || col >= nc || r + sr > nr || col + sc > nc {
+                bad.push(format!("cell {r},{col} spans {sr} x {sc} out of the table"));
+                continue;
+            }
+            let w = tc.child("hp:cellSz").and_then(|s| n(s, "width")).unwrap_or(0);
+            for (i, row) in taken[r..r + sr].iter_mut().enumerate() {
+                row_width[r + i] += w;
+                for x in &mut row[col..col + sc] {
+                    if *x {
+                        bad.push(format!("cell {r},{col} overlaps another cell"));
+                    }
+                    *x = true;
+                }
+            }
+        }
+    }
+    if taken.iter().any(|row| row.iter().any(|x| !x)) {
+        bad.push("table colCnt does not match a row (a place no cell covers)".to_string());
+    }
+    for (r, sum) in row_width.iter().enumerate() {
+        if Some(*sum) != width {
+            bad.push(format!("cell widths of row {r} sum to {sum}, table width {width:?}"));
         }
     }
 }

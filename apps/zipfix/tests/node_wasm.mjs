@@ -36,7 +36,10 @@ for (const f of fs.readdirSync(fixtures).filter((f) => f.endsWith('.zip')).sort(
   let cliJson;
   try { cliJson = execFileSync(cli, ['check', '--json', path.join(fixtures, f)], { stdio: 'pipe' }).toString(); }
   catch (e) { cliJson = e.stdout.toString(); }
-  if (JSON.stringify(meta) !== JSON.stringify(JSON.parse(cliJson))) throw new Error(`${f}: WASM report differs from the CLI`);
+  // The command line puts input, ok and findings (CLI.md) before the report.
+  const { input, ok, findings, ...report } = JSON.parse(cliJson);
+  if (input !== path.join(fixtures, f) || ok !== meta.clean || !Array.isArray(findings)) throw new Error(`${f}: CLI line without input, ok, findings`);
+  if (JSON.stringify(meta) !== JSON.stringify(report)) throw new Error(`${f}: WASM report differs from the CLI`);
 }
 // make: a folder as a browser drop gives it
 const dir = path.join(tmp, 'make', '보낼 자료');

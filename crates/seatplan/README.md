@@ -59,9 +59,9 @@
 ## 명령줄
 
 ```console
-$ seatplan solve 2반.json                    # 교실 그림과 조건별 ✓/✗ (0 배치, 1 충돌, 2 시간 초과)
+$ seatplan solve 2반.json                    # 교실 그림과 조건별 ✓/✗ (0 배치, 1 충돌, 3 시간 초과)
 $ seatplan solve 2반.json --seed 7 --xlsx 자리.xlsx --record 자리.seatplan.json --title "2학기 자리"
-$ seatplan solve 2반.json --json             # 화면이 받는 것과 같은 JSON
+$ seatplan solve 2반.json --json             # input·ok·findings 뒤에 화면이 받는 것과 같은 JSON
 $ seatplan check 2반.json 고친배치.json      # 손으로 고친 배치 검사 (0 모두 지킴)
 $ seatplan roster 명단.xlsx                  # 명단을 어떻게 읽었나
 $ seatplan load 자리.seatplan.json           # 기록 파일의 함께였던 쌍

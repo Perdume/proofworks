@@ -1,0 +1,17 @@
+cfg-if	1.0.0	registry	crates.io	sha256:baf1de4339761588bc0619e3cbc0120ee582ebb74b53b4efbf79117bd2da40fd	
+either	1.13.0	registry	crates.io	sha256:60b1af1c220855b6ceac025d3f6ecdd2b7c4894bfe9cd9bda4fbb4bc7c0d4cf0	
+fx	0.1.0	local			
+fx-util	0.1.0	local			
+itoa	1.0.11	registry	crates.io	sha256:49f1f14873335454500d59611f1cf4a4b0f786f9ac11f4312a78e4cf2566695b	
+memchr	2.7.4	registry	crates.io	sha256:78ca9ab1a0babb1e7d5695e3530886289c18cf2f87ec19a575a0abdce112e3a3	
+ryu	1.0.18	registry	crates.io	sha256:f3cb5ba0dc43242ce17de99c180e96db90b235b8a9fdc9543c96d2209116bd9f	
+semver	1.0.23	registry	crates.io	sha256:61697e0a1c7e512e84a621326239844a24d8207b4669b41bc18b32ea5cbf988b	
+smallvec	1.13.2	git	github.com		
+!direct	cfg-if	1.0.0
+!direct	either	1.13.0
+!direct	fx-util	0.1.0
+!direct	itoa	1.0.11
+!direct	memchr	2.7.4
+!direct	ryu	1.0.18
+!direct	semver	1.0.23
+!direct	smallvec	1.13.2

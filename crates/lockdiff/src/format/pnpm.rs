@@ -629,7 +629,6 @@ fn build(m: Model) -> Result<Lockfile, ParseError> {
         declared,
         records_direct: true,
         records_install_scripts: false,
-        records_integrity: true,
         hazards: Vec::new(),
         notes: Vec::new(),
     })

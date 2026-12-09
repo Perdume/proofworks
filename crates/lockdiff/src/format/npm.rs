@@ -632,6 +632,10 @@ fn build(
                 install_script: t.install,
                 link: Some(target.clone()),
                 conditional: false,
+                origin: None,
+                files: Vec::new(),
+                alternates: Vec::new(),
+                metadata_only: false,
             });
             continue;
         }
@@ -649,6 +653,10 @@ fn build(
             install_script: meta.install,
             link: None,
             conditional: false,
+            origin: None,
+            files: Vec::new(),
+            alternates: Vec::new(),
+            metadata_only: false,
         });
     }
 
@@ -682,7 +690,6 @@ fn build(
         declared,
         records_direct,
         records_install_scripts: false,
-        records_integrity: schema >= 2,
         hazards: Vec::new(),
         notes,
     })

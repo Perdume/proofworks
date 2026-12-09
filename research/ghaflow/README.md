@@ -51,29 +51,39 @@ whole; bisecting (one probe group per file, then one scalar per file) found
 `12345678901234567890` were all accepted (their workflows were queued, not
 refused).
 
-### Still queued (to be recorded in a follow-up)
+### Literal-YAML cases (31 cases, 77 matrix jobs, all equal in ghaflow)
 
-On 2026-12-09 GitHub Actions started no job in this repository from about
-12:36 to past 12:55 UTC (120+ runs queued across all branches), so the
-accepted workflows above had not run when the crate was merged. Until they
-are recorded, these rules in `src/matrix.rs` follow the documentation or a
-best reading of it rather than an observation:
+Recorded from runs that finished between 13:40 and 14:50 UTC. Each row is a
+rule ghaflow now implements; `observed.json` holds every job.
+
+| Rule | Evidence |
+|---|---|
+| Product order: first key outermost, `toJSON(matrix)` keys in matrix order | s01, s03 |
+| The documentation's include/exclude examples give exactly the documented jobs, in that order | s02-s08 |
+| Keys added by `include` go after the vector keys, in the order they were added | s02, s04, s11 |
+| An include key spelled `os` matches the vector `OS`; the job keeps `OS` | s14 |
+| **Default names show only the job's vector values**, not values an `include` added (`s04 (windows-latest, 16)` although `npm: 6` was added; `s14 (a)`); a job an `include` created shows all its values (`s02 (banana, cat)`, `s06 (production, site-a)`) | s02, s04, s06, s08, s11, s14 |
+| Object and array values are flattened into their leaf values in names (`s07 (ubuntu-latest, 20, NODE_OPTIONS=...)`, `s10d (1, 2)`) | s07, s09*, s10c, s10d |
+| null and empty-string parts are left out; with nothing left there are no parentheses (`s10b`, `s09a6`) | s09a6, s09e, s10a, s10b |
+| Names longer than 100 characters become the first 97 plus `...` | s15 |
+| A custom `name:` without `matrix` gets the values appended (`Build (a)`); with `${{ matrix.os }}` it is evaluated (`Build a`) | s12, s13 |
+| Plain scalars: YAML 1.2 core. `3.10` -> 3.1, `1.0` -> 1, `1e3` -> 1000, `.5` -> 0.5, `1.` -> 1, `0o17` -> 15, `010` -> 10, `+5` -> 5, `-0` -> 0, `0x1A` -> 26, `0x7FFFFFFF` -> 2147483647, `0xFFFFFFFF` -> -1 (32-bit), `true`/`True`/`TRUE` booleans, `tRUE`/`yes`/`on`/`off`/`y`/`3.10.1`/`1_000`/`2001-12-14`/`1:30` strings, `~`/`Null`/`NULL`/empty null | s09a1-s09d |
+| Numbers are rounded to 15 significant digits and printed with .NET `G15` in names and in `toJSON` (`1.23456789012346E+19` for 12345678901234567890) | s09b |
+| `strategy.job-total` equals the job count, `job-index` follows the order above | all |
+
+### Still queued
+
+The `fromJSON` workflow (one generator job, then 45 case jobs) was still
+queued at 14:50 UTC. Until it is recorded these rules follow a best reading
+of the documentation:
 
 | Rule | ghaflow now | Cases that will decide it |
 |---|---|---|
 | string comparison in include/exclude | ASCII case-insensitive | d01, d08 |
 | number vs string, bool vs string | never equal | d02, d03, d09 |
 | object values | equal key sets, values recursively, key order ignored; no partial match inside an object | d05, d06, d42 |
-| include key spelled in another case | same key, matrix keeps the vector's spelling | d29, s14 |
-| key order of `toJSON(matrix)` | vectors in order, then keys added by include in order | d17, d50 |
 | an include of `{}` / include-only `{}` | merges into every job / one empty job | d15, d16 |
 | everything excluded, no include | rejected (`NoJobs`) | d18, d40 |
-| the 256 limit | counted after exclude and include | d26 |
-| default name of null / object / array values | empty / `Object` / `Array` | s10a-d |
-| a custom `name:` without `matrix` | values appended like the default name | s12 |
-| number formatting in names | .NET `G15` (`3.1`, `1E+21`) | s09*, s10a, d34 |
-
-The workflows for all of these are in `oracle/workflows/` and their runs
-are queued on the `claude/ghaflow-matrix-oracle` branch; the follow-up
-fetches them with `collect.py`, fixes any rule that disagrees, and deletes
-the branch.
+| the 256 limit | counted after exclude and include | d25, d26 |
+| non-array vector, non-array include/exclude, `{}` matrix | rejected | d20-d24, d38 |
+| integral numbers of 16+ digits in `toJSON` | integer text | d34 |

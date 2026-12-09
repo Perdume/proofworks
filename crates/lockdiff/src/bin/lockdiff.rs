@@ -24,12 +24,21 @@ options:
   --top N           list at most N changes, most significant first (default 20; 0 = all)
   --fail-on LEVEL   exit 1 when a signal at LEVEL or above is found:
                     high (default), medium, low, never
-  --format NAME     read both files as NAME instead of detecting it (npm, pnpm, yarn)
+  --format NAME     read both files as NAME instead of detecting it:
+                    npm, yarn, pnpm, cargo, poetry, uv, pdm, pip, gomod, gosum
   --name FILE       file name to detect the format from when reading stdin
 
-formats: npm package-lock.json, npm-shrinkwrap.json, node_modules/.package-lock.json
-(lockfileVersion 1-4); yarn yarn.lock (Yarn 1 and Yarn 2+); pnpm pnpm-lock.yaml
-(lockfileVersion 5.4, 6.0, 9.0)
+formats (detected by file name, else by content):
+  npm     package-lock.json, npm-shrinkwrap.json, node_modules/.package-lock.json (v1-4)
+  yarn    yarn.lock (Yarn 1; Yarn 2+, which writes __metadata)
+  pnpm    pnpm-lock.yaml (lockfileVersion 5.4, 6.0, 9.0)
+  cargo   Cargo.lock (v1-4)
+  poetry  poetry.lock (lock-version 1.x, 2.x)
+  uv      uv.lock (version 1)
+  pdm     pdm.lock (lock_version 4.x)
+  pip     requirements*.txt, constraints*.txt (pip-compile / uv pip compile --generate-hashes)
+  gomod   go.mod
+  gosum   go.sum, go.work.sum
 
 exit status: 0 no signal at the --fail-on level, 1 such a signal, 2 usage or input error";
 
@@ -112,11 +121,7 @@ fn parse_opts(args: &[String]) -> Result<Opts, Fail> {
                 o.format = Some(Format::from_name(&v).ok_or_else(|| {
                     Fail(format!(
                         "--format: unknown format {v:?} (known: {})",
-                        lockdiff::format::FORMATS
-                            .iter()
-                            .map(|f| f.name)
-                            .collect::<Vec<_>>()
-                            .join(", ")
+                        Format::names()
                     ))
                 })?);
             }
@@ -205,7 +210,6 @@ fn empty_like(other: &Lockfile) -> Lockfile {
         declared: Vec::new(),
         records_direct: other.records_direct,
         records_install_scripts: other.records_install_scripts,
-        records_integrity: other.records_integrity,
         hazards: Vec::new(),
         notes: Vec::new(),
     }
@@ -322,6 +326,7 @@ fn cmd_list(args: &[String]) -> Result<bool, Fail> {
             (p.peer, "peer"),
             (p.bundled, "bundled"),
             (p.install_script, "install-script"),
+            (p.metadata_only, "metadata-only"),
         ]
         .into_iter()
         .filter_map(|(on, f)| on.then_some(f))
@@ -334,7 +339,7 @@ fn cmd_list(args: &[String]) -> Result<bool, Fail> {
             .iter()
             .map(|p| {
                 format!(
-                    "{{\"id\":{},\"name\":{},\"version\":{},\"source\":{},\"resolved\":{},\"integrity\":{},\"link\":{},\"flags\":[{}]}}",
+                    "{{\"id\":{},\"name\":{},\"version\":{},\"source\":{},\"resolved\":{},\"integrity\":{},\"link\":{},\"flags\":[{}],\"files\":[{}]}}",
                     render::js(&p.id),
                     render::js(&p.name),
                     render::js(&p.version),
@@ -342,7 +347,17 @@ fn cmd_list(args: &[String]) -> Result<bool, Fail> {
                     opt(p.resolved.as_deref()),
                     opt(p.integrity.as_deref()),
                     opt(p.link.as_deref()),
-                    flags(p).iter().map(|f| render::js(f)).collect::<Vec<_>>().join(",")
+                    flags(p).iter().map(|f| render::js(f)).collect::<Vec<_>>().join(","),
+                    p.files
+                        .iter()
+                        .map(|f| format!(
+                            "{{\"name\":{},\"url\":{},\"hash\":{}}}",
+                            render::js(&f.name),
+                            opt(f.url.as_deref()),
+                            opt(f.hash.as_deref())
+                        ))
+                        .collect::<Vec<_>>()
+                        .join(",")
                 )
             })
             .collect();

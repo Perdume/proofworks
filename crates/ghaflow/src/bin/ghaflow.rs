@@ -8,6 +8,9 @@ use ghaflow::value::write_json_string as jstr;
 use ghaflow::workflow::{self, Inputs, JobReport, Outcome};
 use ghaflow::{parse_json, Value};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const HELP: &str = "\
 ghaflow - the jobs a GitHub Actions strategy.matrix really produces
 
@@ -33,7 +36,8 @@ Options:
   --set KEY=JSON    Value for one vector, include or exclude written as
                     ${{ ... }} (applies to --job, or to every job).
   --name NAME       Job name for --matrix without a workflow (default: job).
-  --json            One JSON object per job on stdout.
+  --json            One JSON line per job on stdout: input, ok, findings,
+                    then the job's matrix report.
   -h, --help        Show this help.
   -V, --version     Show the version.
 
@@ -343,7 +347,17 @@ fn print_report(file: Option<&str>, r: &JobReport, json: bool, check: bool) -> (
             s.push('}');
         }
         s.push_str("]}");
-        println!("{}", s);
+        // The shared fields first (CLI.md): rejected matrices and warning
+        // notes are findings; a line is ok when it would not fail the run.
+        let mut found: Vec<String> = Vec::new();
+        if let Some(e) = &error {
+            found.push(cli::finding_json("ghaflow/rejected", "high", e));
+        }
+        for (k, w, m) in &notes {
+            found.push(cli::finding_json(&format!("ghaflow/{}", k), if *w { "medium" } else { "low" }, m));
+        }
+        let ok = !(rejected || (check && findings));
+        println!("{}", cli::json_line(file.unwrap_or("--matrix"), ok, &found, &s));
         return (rejected, findings);
     }
 

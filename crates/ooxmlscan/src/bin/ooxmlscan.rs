@@ -94,7 +94,24 @@ fn main() -> ExitCode {
             let pkg = load(Path::new(pos[1]))?;
             let r = scan(&pkg);
             if flag("--json") {
-                println!("{}", json::report(&r, flag("--texts")));
+                // One line (CLI.md): the shared fields, then the report, whose
+                // own list of places is renamed "places" to make room.
+                let found: Vec<String> = r
+                    .findings
+                    .iter()
+                    .map(|f| {
+                        let severity = if f.place.is_hidden() { "high" } else { "low" };
+                        let base = cli::finding_json(&format!("ooxmlscan/{}", f.place.id()), severity, &f.summary);
+                        format!(
+                            "{},\"part\":{},\"count\":{}}}",
+                            &base[..base.len() - 1],
+                            cli::json_str(&f.part),
+                            f.count
+                        )
+                    })
+                    .collect();
+                let report = json::report(&r, flag("--texts")).replacen("],\"findings\":[", "],\"places\":[", 1);
+                println!("{}", cli::json_line(pos[1], r.hidden_findings().next().is_none(), &found, &report));
             } else {
                 println!("{} ({} parts, {} text items)", r.kind.id(), pkg.len(), r.texts.len());
                 for f in &r.findings {

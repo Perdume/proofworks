@@ -234,3 +234,314 @@ The batch RFC 3339 formatter (`src/simd.rs`) restricts itself to years 0000..999
 
 Date and time of day are computed independently from the split, so this covers
 every input of the kernel.
+
+---
+
+# Part II. The rest of Joffe's date and time series
+
+Ben Joffe's articles after the 64-bit date algorithm each state a range for their
+functions: [fast-day-of-week](https://www.benjoffe.com/fast-day-of-week) (280
+functions for 8- to 64-bit inputs), [safe-date](https://www.benjoffe.com/safe-date),
+[fast-leap-year](https://www.benjoffe.com/fast-leap-year),
+[fast-time-of-day](https://www.benjoffe.com/fast-time-of-day) and the draft
+[fast-ordinal-date](https://www.benjoffe.com/fast-ordinal-date). The code is
+transcribed from the articles' repositories at pinned commits
+([`research/fastdate/joffe-series/SOURCES.md`](../../research/fastdate/joffe-series/SOURCES.md)).
+Sections 6 to 10 settle every stated range: each one is either proved and shown to be
+exactly maximal (the inputs just outside it are wrong), or refuted with its smallest
+counterexample. Functions without a stated range get their exact range too.
+
+| what | how | result |
+|---|---|---|
+| 280 day-of-week functions (8/16/32/64-bit) | section 6 (all affine ones), exhaustive for 8/16/32-bit | every stated range exact; the 56 64-bit ones were only sampled before |
+| leap year: Drepper-Neri-Schneider v3, Joffe fuzzy century 32-bit and `u32` | section 6 and exhaustive | exact (whole type) |
+| leap year: 64-bit fuzzy century (`isleap64`, no stated range) | section 9 | right for every `i64` |
+| leap year: Hüffner `u32`, `i16`, `u64` | exhaustive | exact: `0..=102,499`, all `i16`, `0..=5,965,232,499` |
+| safe-date `to_date` (4 variants), `to_rata_die` | exhaustive | exact (every `i32`) |
+| time of day V1 to V4, leap-second, ds/cs/ms, Consroe, Neri (32-bit) | exhaustive | every stated range exact |
+| time of day, nanosecond versions (64-bit, no stated ranges) | section 10 | exact ranges, all at least 26 days; `ns2` every `u64` |
+| ordinal date 32-bit | exhaustive | exact: `-869,850,215..=869,848,022` |
+| ordinal date 64-bit (no stated range) | section 8 | exact: 1,381,054,434,006,886 days |
+| month and day from ordinal | exhaustive (731 inputs) | repository code right; the article's text wrong on 2 inputs (section 7) |
+
+The whole table is [`proofs/series.tsv`](proofs/series.tsv) (329 rows: 307 stated
+ranges exact, 2 refuted, 20 without a stated range). The 64-bit rows are in the
+certificate [`proofs/series64.cert`](proofs/series64.cert).
+
+Reproduce:
+
+```sh
+cargo run --release -p fastdate --bin fastdate -- check-series crates/fastdate/proofs/series64.cert     # 0.2 s
+python3 research/fastdate/joffe-series/check_series64.py crates/fastdate/proofs/series64.cert           # 1.2 s
+cargo run --release -p fastdate --bin fastdate -- series-verify crates/fastdate/proofs/series.tsv       # every scan, ~11 min on 4 vCPU
+```
+
+## 6. Multiply-add-shift functions by residue classes
+
+Every day-of-week function of the `Affine` shape and the fuzzy-century leap tests
+compute, with `x` the input (sign-extended for signed types),
+
+```text
+v(x) = x*M + Z + sum_i floor(x / 2^s_i)   (mod 2^w)
+```
+
+and are right iff `v` lies in an interval `[a, b)` that depends only on `x mod P`.
+For the day of week the result is the top three bits of `v`, so `[a, b) =
+[r*2^(w-3), (r+1)*2^(w-3))` with `r` the right weekday code of `x mod 7`, and
+`P = 7*2^max(s_i)`. For the leap tests `P = 400` (section 9).
+
+**Lemma 6.1 (classes are affine).** Write `x = P*t + s` with `0 <= s < P`. Since every
+`2^s_i` divides `P`, `floor(x / 2^s_i) = (P / 2^s_i)*t + floor(s / 2^s_i)` for every
+integer `t`, negative too (arithmetic shifts are floors). So
+
+```text
+v = c_s + d*t  (mod 2^w),   c_s = s*M + Z + sum floor(s / 2^s_i),   d = P*M + sum P / 2^s_i.
+```
+
+Lift `v` to the integer `U(t) = c_s + d*t`, with `d` taken in `(-2^(w-1), 2^(w-1)]`.
+The input is right iff `U(t)` is in `[a + k*2^w, b + k*2^w)` for some integer `k`.
+
+**Lemma 6.2 (runs).** Let `t0` be the class element nearest above `x0` and suppose it is
+right, with `U(t0)` in the lifted interval `I_k`. The `t >= t0` that keep `U(t)` in `I_k`
+form a run `t0..=t_hi`, and `t_hi` is a division: `(b + k*2^w - 1 - c_s) div d` for
+`d > 0` (symmetrically for `d < 0`, and every `t` for `d = 0`). If moreover
+`|d| <= 2^w - (b - a)` (the side condition), the step that leaves `I_k` lands in the
+gap `[b + k*2^w, a + (k+1)*2^w)`, so `t_hi + 1` is wrong: the run is exactly the right
+inputs of the class near `x0`, and its two neighbours are counterexamples. The same
+holds below `t0`.
+
+**Theorem 6.3.** The largest interval around `x0` on which the function is right runs
+from one past the largest class counterexample below `x0` to one before the smallest
+counterexample above it, clipped to the input type. Its two neighbours are the first
+counterexamples.
+
+For every function, `x0` is 0 (or the bottom of an unsigned type), `t` ranges over the
+class inside the input type, and a class whose interval is the whole circle (`b - a =
+2^w`, every leap class with nothing to decide) is right everywhere. The prover
+(`src/series/affine.rs`) computes all of this in closed form, without evaluating the
+function. The certificate stores, per function, the hash of all `P` class records
+`(s, c, d, a, b, t_lo, t_hi)`, the proved range and the counterexamples.
+
+**The check.** `fastdate check-series` re-derives every certificate field with the
+production code (`dow_value`, `fuzzy_value`) instead of the closed form: at both ends
+of every run it evaluates the real function and requires `v = c_s + d*t` and the same
+lifted interval, it requires the slope `v(t+1) - v(t) = d` from the real function, and
+it evaluates every counterexample. `check_series64.py` does the same with its own
+arithmetic and asserts the side condition. For the 8-, 16- and 32-bit functions the
+same prover runs and an exhaustive scan of all `2^w` inputs agrees with it; the
+32-bit `Hilo`, `Mulsub` and `Muladd` shapes are not affine and are only scanned.
+
+**Results.** All 280 stated ranges are exact, including the 56 64-bit ones, which
+the article's repository sampled (four chunks of 10^9 days and random dates). For
+example `get_weekday_64e3_narrow` is right on exactly
+`-230,584,300,921,369,397..=230,584,300,921,369,397` and wrong on both neighbours, and
+`get_weekday_64e3`, which `Weekday::from_days` now runs, is right on every `i64`
+(`M = floor((2^64-1)/7)`, shifts 2 and 5, `P = 224`, `d = -1`).
+
+Single-unit mutants of `M` and `Z` (`fastdate series-mutants`, 236 of them) show which
+constants are tight: 127 break the stated range, 109 keep it (mostly `Z +- 1` of
+whole-type functions); prover and checker agree on every one.
+
+## 7. Exhaustive results (32-bit and smaller)
+
+Every function with at most 2^32 inputs is scanned on all of them against an
+independent reference (Hinnant's algorithm in `i128` for dates, `%` and `/` for times),
+in parallel, recording the largest right interval around the bottom of the range, its
+neighbours and the number of wrong inputs in the type. Results:
+
+* **safe-date.** `article_2`, `article_2_l1`, `fast32_v1_wide` (x86 and ARM variants)
+  `to_date`, and `to_rata_die` on the date of every `i32` day: right on every `i32`,
+  as stated.
+* **Time of day.** V1 right on every `u32`; V1 with fixed point, V3, V3 64-bit:
+  `0..=2,257,198`; V2 and V2 64-bit: `0..=2,255,818`; V4: `0..=115,199`; leap-second
+  versions 0 to 2: `0..=86,400`; `ms2`: every `u32`; Consroe 1 and 2:
+  `0..=1,198,378` and `0..=41,288,398`; Neri: `0..=97,612,918`. Every stated range is
+  exact. Without a stated range: V3b `0..=2,255,818`, V3c and V3 64-bit b
+  `0..=2,257,198`, `ds1` `0..=1,187,998`, `cs1` `0..=13,055,998`, `cs2`
+  `0..=225,581,899`, `ms1` `0..=2,257,198,999`, Neri fixed point `0..=97,612,918`.
+* **Leap year.** Drepper-Neri-Schneider v3, Joffe's fuzzy century (`i32` and `u32`)
+  and the 16-bit fuzzy century: whole type. Hüffner `u32`: exactly `0..=102,499` as
+  stated (102,500 is a century year it calls leap); Hüffner `i16` with bias 32,800:
+  every `i16`; Hüffner `u64`: scanned on `0..=` its stated bound `+ 2^24`, right on
+  exactly `0..=5,965,232,499` as stated, wrong on 5,965,232,500. So these Hüffner
+  constants cannot be widened to more of `u64` or to `i64`; section 9's test covers all
+  of `i64`.
+* **Ordinal date, 32-bit.** Right on exactly `-869,850,215..=869,848,022`, the stated
+  range, and wrong on both neighbours. The repository's 64-bit version with its
+  `int32_t` input is right on every `i32`.
+* **Month and day from an ordinal.** The repository code
+  (`ordinal <= 59 + leap`) is right on all 731 inputs (365 common, 366 leap), for both
+  `SCALE = 1` and `SCALE = 2`. The article's pseudo-code has `ordinal < 59 + leap`
+  instead and returns February 30 for ordinal 59 of a common year and ordinal 60 of a
+  leap year (`FINDINGS.md` section 6). `fastdate::month_day_from_ordinal` is the
+  repository version.
+
+`make verify` does not repeat the 2^32 scans (about 10 minutes on 4 vCPU). It recomputes
+the cheap rows (every proof, every small domain) and checks every other committed row:
+its recorded counterexample is wrong, and the first and last 2^16 inputs of its range
+and 2^16 inputs spread over it are right. `make verify-full` reruns every scan and
+requires the table to come out byte for byte.
+
+## 8. The 64-bit ordinal algorithm
+
+`ordinal_benjoffe_fast64.hpp` takes an `int32_t` day number. With an `i64` input
+(`src/ordinal.rs`, `ordinal64_with`), all arithmetic on `u64`, wrapping:
+
+```text
+C1 = floor(2^66/146097) = 505054698555331     146097*C1 = 2^66 - r1,  r1 = 13357
+C2 = ceil(2^66/1461)    = 50504432782230121   1461*C2   = 2^66 + e2,  e2 = 317
+CUT = floor(2^64*365/36525)
+day  = days + 146097*ERAS + 719528            (days from 0000-01-01, plus ERAS eras)
+cen  = floor(day*C1 / 2^64);   cpt = day*C1 mod 2^64
+ijy  = (cen mod 4 == 0) or cpt > CUT
+jul  = day + cen - floor(cen/4)
+yrs  = floor(jul*C2 / 2^64);   ypt = jul*C2 mod 2^64
+year = yrs - 400*ERAS;  ordinal = floor(ypt*1461 / 2^66) + ijy;  leap = (yrs mod 4 == 0) and ijy
+```
+
+### 8.1 Pieces
+
+Write `day = 146097*q + p` with `0 <= p < 146097`. Then `day*C1 = 4q*2^64 + p*C1 -
+q*r1`, so
+
+```text
+cen = 4q + A,     A = floor((p*C1 - q*r1) / 2^64),     cpt = p*C1 - q*r1 - A*2^64
+jul = 146100q + J,     J = p + A - floor(A/4)
+yrs = 400q + B,   B = floor((J*C2 + 100*e2*q) / 2^64),   ypt = J*C2 + 100*e2*q - B*2^64
+O = floor(ypt*1461 / 2^66)
+```
+
+and the outputs are `year = 400(q - ERAS) + B`, `ordinal = O + ijy`, `leap = (B mod 4
+== 0) and ijy`. The calendar gives `400(q - ERAS) + Y[p]`, `ord[p]`, `leap[p]` for the
+date `p` days after 0000-01-01 (one walked era). So for fixed `p` the output is right
+iff `(B, O + ijy, leap)` matches the era table, and `q` enters only through the
+invariants `(A, ijy, B, O)`.
+
+**Lemma 8.1 (monotone invariants).** For fixed `p`, as `q` grows: `A` is
+non-increasing; while `A` is fixed, `cpt` decreases, so `ijy` is constant (if `A mod 4
+= 0`) or true then false; `J` is fixed, so `B` is non-decreasing; while `A` and `B` are
+fixed, `ypt` increases, so `O` is non-decreasing. A **piece** is a maximal run of `q`
+with all four constant. On a piece the output is right for every `q` iff it is right
+for one, and equal invariants at both ends of a run of `q` imply equal invariants in
+between.
+
+**Lemma 8.2 (no overflow).** For `0 <= day < 2^64 / 2` the products fit in 128 bits and
+`jul < 2^64`, so the formulas above are exact. Below `day = 0` the addition wraps.
+
+### 8.2 The check
+
+`fastdate series-cert` lists the pieces of every `p` in closed form for `0 <= day`, up
+to the first wrong piece. `check-series` evaluates the production function at both
+ends of every piece, requires the four invariants (read back from the trace) to be the
+closed form's, compares the output with the walked era, and evaluates the first wrong
+day above and the day below `day = 0`. `check_series64.py` repeats this with its own
+era walk and arithmetic.
+
+### 8.3 Result
+
+The algorithm is right for every `day` in `0..L`, `L = 1,381,054,434,006,886`
+(146,098 pieces: `q` runs from 0 to 9,452,996,529, and one `p` has two pieces), and
+wrong on both neighbours:
+
+* `day = L` is January 1 of a year `= 300 (mod 400)` (`q = 9,452,996,529`, `p =
+  109,573`). By then `q*r1` has moved `cpt` past `CUT`, `ijy` is true, and the
+  algorithm calls a century year a leap year.
+* `day = -1` wraps to `2^64 - 1` and gives an unrelated date.
+
+The interval does not depend on `ERAS`, which only translates it:
+
+| constants | proved days | dates |
+|---|---|---|
+| published, `ERAS = 5,000,000,000` | `-730,485,000,719,528..=650,569,433,287,357` | -2,000,000,000,000-01-01 to 1,781,198,611,899-12-31 |
+| fastdate, `ERAS = 4,726,498,260` | `-690,527,217,010,748..=690,527,216,996,137` | about ±1.89e12 years around 1970 |
+
+For the published constants the first wrong day is 1,781,198,611,900-01-01 (reported as
+day 1 of a leap year; it is a common year), and one day before the start the year comes
+out as -962,926,697,012. The range has the same length as `civil_from_days`' in
+section 2.
+
+### 8.4 Balanced range
+
+The repository's comment asks for a range balanced around zero. Since `ERAS` only
+translates `0..L`, the best choice puts 1970 in the middle: `ERAS = 4,726,498,260`
+puts the centre of the range 7,306 days (20 years) before 1970, the closest a whole
+number of eras can get. `fastdate::ordinal_from_days` uses it;
+its range contains every `i64` count of Unix seconds. `fastdate ord64-range` prints the
+range for the published and the balanced constants.
+
+## 9. Leap years for every `i64`
+
+`isleap64_benjoffe` in the repository's `leap_tests.cpp` (credited there to reddit user
+`sporule`; no range is stated) is the fuzzy-century test with 64-bit constants:
+
+```text
+v   = (y + bias) * 1106804644422573097  (mod 2^64),   bias = floor(2^63/100)*100
+cen = v < 737869762948382065
+leap = (y & (cen ? 15 : 3)) == 0
+```
+
+Over-reporting `cen` near centuries is harmless as long as it never decides. Per class
+`s = y mod 400` the test needs:
+
+* `s` not a multiple of 4, or `s` a multiple of 400, or `s` a multiple of 16: nothing
+  (both masks give the right answer);
+* `s` a multiple of 4 but not of 100 or 16: `cen` false, `v >= cut`;
+* `s` a multiple of 100 but not of 400: `cen` true, `v < cut`.
+
+That is section 6's shape with `M = 1106804644422573097`, `Z = bias*M mod 2^64`, no
+shifts, `P = 400`, and slope `d = 400*M mod 2^64 = 16`. The side condition holds, and in
+every class the run around 0 covers the whole class inside `i64`: the test is right for
+every `i64` year (certificate section `isleap64_benjoffe (sporule)`, re-derived by both
+checkers, and the 32- and 16-bit fuzzy tests agree with an exhaustive scan).
+`fastdate::is_leap_year` now runs it; the unit tests also compare it with the textbook
+rule on every year within 10^6 of zero, of `i64::MIN` and of `i64::MAX`.
+
+## 10. Nanosecond time of day
+
+The `ns1` to `ns6` functions of the time-of-day repository split a `u64` count of
+nanoseconds since midnight into hour, minute, second and nanosecond. Their ranges are
+not stated. They are too large to scan, but each of them computes quotients of `t`
+(`time` ~ `t/10^9`, and for `ns2` and `ns3` also `tmin` ~ `t/(6*10^10)` and `hour` ~
+`t/(3.6*10^12)`) and derives everything else from those quotients and from `t - C`.
+
+**Lemma 10.1.** On second `k`, `t` in `[k*10^9, (k+1)*10^9)`, the reference is `(h(k),
+m(k), s(k), t - k*10^9)`. Each quotient is a floor of a non-decreasing function of `t`
+(computed exactly in `u128` by `quot_ns*` in `src/series/transcribed.rs`), and every
+`u64` product that could wrap is non-decreasing in `t`. If at both ends of the second
+the quotients equal `(k, floor(k/60), floor(k/3600))` and nothing wraps at the upper
+end, then the quotients are constant on the second, the function's own `u64` and `u32`
+intermediates are constant, and the output is `(h, m, s, (t - C) mod 2^32)` for
+constants `h, m, s, C`. It is then right on the whole second iff it is right at one end.
+
+`fastdate series` checks both ends of every second in order (about 2 * 1.8e10
+evaluations for the whole `u64`, in parallel) and scans the first second that fails
+exhaustively for the first wrong `t`:
+
+| function | right on exactly | first wrong `t` | limited by |
+|---|---|---|---|
+| `ns1`, `ns4` | `0..=2,255,818,999,999,999` (26.1 days) | 2,255,819,000,000,000 | the seconds-to-h:m:s step |
+| `ns2` | every `u64` | none | |
+| `ns3` | `0..=2,167,199,999,991,807` (25.1 days) | 2,167,199,999,991,808 | `hour` (multiply-high) is one too large |
+| `ns5` | `0..=94,559,031,295,487` (26.3 hours) | 94,559,031,295,488 | `(t>>9)*99881871` wraps `u64` exactly there |
+| `ns6` | `0..=233,500,999,999,487` (64.9 hours) | 233,500,999,999,488 | `time` (multiply-high) is one too large |
+
+Every one covers at least one day plus a leap second (86,401 s).
+
+## 11. What part II trusts, and the gates
+
+* Lemmas 6.1-6.2, 8.1-8.2 and 10.1 (paper);
+* the references: Hinnant's algorithm in `i128` (tested against the walked era), the
+  walked era (Rust; the Python checker walks its own), `/` and `%` for times;
+* the transcriptions in `src/series/transcribed.rs` and `src/series/dow_table.rs`
+  (generated from the C++ header by `gen_dow.py`). `research/fastdate/joffe-series/`
+  has a script that compiles the original C++ at the pinned commits and compares
+  digests with `fastdate series-digest`;
+* `u128` arithmetic in Rust, integers in Python, SHA-256.
+
+`make verify` (section `series` of the Makefile, about 6 s) re-derives the certificate
+with the Rust and Python checkers, regenerates it byte for byte, rejects two tampered
+copies, checks the table as in section 7, runs the mutants and the speed gates (Joffe
+weekday <= 1.10x the previous `rem_euclid` version, fuzzy64 leap <= 1.25x
+Neri-Schneider, ordinal64 <= 1.10x civil date plus a cumulative-days table, each
+timed in the same process in rotating order, median of per-round ratios).
+`make verify-full` reruns every scan (`fastdate series-verify proofs/series.tsv`).

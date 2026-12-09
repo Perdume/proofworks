@@ -71,14 +71,18 @@ fn trim_right_str(s: &str, f: impl Fn(char) -> bool) -> &str {
     s.trim_end_matches(f)
 }
 
-fn get_statement_start(src: &[u8]) -> Option<&[u8]> {
-    let pos = index_func(src, |r| !go_is_space(r))?;
-    let src = &src[pos..];
-    if src[0] != b'#' {
-        return Some(src);
+/// godotenv's `getStatementStart`. Go recurses once per comment line; this loops, so a file
+/// of millions of comment lines cannot exhaust the stack.
+fn get_statement_start(mut src: &[u8]) -> Option<&[u8]> {
+    loop {
+        let pos = index_func(src, |r| !go_is_space(r))?;
+        let rest = &src[pos..];
+        if rest[0] != b'#' {
+            return Some(rest);
+        }
+        let nl = rest.iter().position(|&b| b == b'\n')?;
+        src = &rest[nl..];
     }
-    let nl = src.iter().position(|&b| b == b'\n')?;
-    get_statement_start(&src[nl..])
 }
 
 fn latin1_letter_or_number(b: u8) -> bool {

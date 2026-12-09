@@ -41,6 +41,23 @@ fn cli() {
     check(&["match", "-d", "bash", "@(a|b)", "a"], None, 2, "n/a", "");
     check(&["match", "-d", "gitignore", "--stdin", "*.js"], Some("a.js\nb.js\n"), 0, "yes\tb.js", "");
     check(&["list", "-d", "gitignore", "-p", "*.js", "-p", "!b/*.js", "a.js", "b/c.js"], None, 1, "line 2: !b/*.js", "");
+    // An excluded parent directory decides: git never looks inside it, so
+    // the `!` line cannot re-include the file (this used to panic).
+    check(
+        &["list", "-d", "gitignore", "-p", "build/", "-p", "!build/keep.js", "build/keep.js"],
+        None,
+        0,
+        "yes\tbuild/keep.js\tparent directory build/ excluded by line 1: build/",
+        "",
+    );
+    check(
+        &["list", "-d", "gitignore", "--json", "-p", "build/", "-p", "!build/keep.js", "build/keep.js"],
+        None,
+        0,
+        "\"line\":1,\"pattern\":\"build/\",\"excluded_parent\":\"build\",\"excluded_parent_line\":1}",
+        "",
+    );
+    check(&["list", "-d", "gitignore", "-p", "build/*", "-p", "!build/keep.js", "build/keep.js"], None, 1, "no\tbuild/keep.js\tline 2: !build/keep.js", "");
     check(&["*.js"], Some("a.js\nb.js\r\n\n"), 0, "b.js", "");
     check(&["*.js"], Some(""), 2, "", "missing PATH");
     check(&["match", "-d", "gitignore", "--json", "*.js", "a.js"], None, 0, "{\"input\":\"a.js\",\"ok\":true,", "");

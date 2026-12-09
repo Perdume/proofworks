@@ -14,7 +14,10 @@ fn show(lines: &[Line]) -> String {
 pub fn roundtrip(doc: &Doc, opts: &Options) -> Result<(), String> {
     let parts = write(doc, opts);
     let names: Vec<&str> = parts.iter().map(|p| p.name.as_str()).collect();
-    if names != PART_NAMES {
+    if names.len() < PART_NAMES.len()
+        || names[..PART_NAMES.len()] != PART_NAMES
+        || !names[PART_NAMES.len()..].iter().enumerate().all(|(i, n)| n.starts_with(&format!("word/media/image{}.", i + 1)))
+    {
         return Err(format!("part names {names:?}"));
     }
     let bad = check::check(&parts);
@@ -53,7 +56,8 @@ fn random_documents_round_trip() {
     let t = Instant::now();
     let n = 1000u64;
     let mut lines = 0usize;
-    let mut kinds = [0usize; 8];
+    let mut kinds = [0usize; 10];
+    let mut spans = 0usize;
     let mut deepest = 0u8;
     let mut page_breaks = 0usize;
     for seed in 0..n {
@@ -76,20 +80,27 @@ fn random_documents_round_trip() {
                 Kind::Code => 4,
                 Kind::Rule => 5,
                 Kind::Table { .. } => 6,
-                Kind::Cell { .. } => 7,
+                Kind::Cell { rows, cols, .. } => {
+                    spans += usize::from(rows > 1 || cols > 1);
+                    7
+                }
+                Kind::Aligned(_) => 8,
+                Kind::Image { .. } => 9,
             }] += 1;
         }
     }
     assert_eq!(deepest, 8, "the generator reaches Word's ninth list level");
     println!(
-        "roundtrip: {n} random documents, {lines} lines (heading {}, para {}, quote {}, item {} to level {}, code {}, rule {}, table {}, cell {}, {page_breaks} page breaks): package rules hold and read back equal, {:.1} s",
+        "roundtrip: {n} random documents, {lines} lines (heading {}, para {}, aligned {}, quote {}, item {} to level {}, code {}, rule {}, picture {}, table {}, cell {} ({spans} merged), {page_breaks} page breaks): package rules hold and read back equal, {:.1} s",
         kinds[0],
         kinds[1],
+        kinds[8],
         kinds[2],
         kinds[3],
         deepest + 1,
         kinds[4],
         kinds[5],
+        kinds[9],
         kinds[6],
         kinds[7],
         t.elapsed().as_secs_f64()
@@ -117,7 +128,7 @@ fn edge_documents() {
         Doc { title: String::new(), blocks: vec![Block::Table(Table::default())] },
         Doc {
             title: String::new(),
-            blocks: vec![Block::Table(Table { align: vec![], header: None, rows: vec![vec![], vec![]] })],
+            blocks: vec![Block::Table(Table { align: vec![], header: None, rows: vec![vec![], vec![]], ..Table::default() })],
         },
         Doc {
             title: String::new(),
@@ -149,6 +160,62 @@ fn edge_documents() {
     };
     let n = String::from_utf8(write(&d, &o)[5].data.clone()).unwrap();
     assert!(n.contains(r#"<w:start w:val="32767"/>"#) && n.contains(r#"<w:start w:val="0"/>"#));
+}
+
+/// Written levels by definition: a heading's parent is the nearest earlier
+/// heading with a smaller model level, and its level is its parent's plus 1.
+fn outline_levels(model: &[u8]) -> Vec<u8> {
+    let m: Vec<u8> = model.iter().map(|l| (*l).clamp(1, 6)).collect();
+    let mut out: Vec<u8> = Vec::new();
+    for i in 0..m.len() {
+        let parent = (0..i).rev().find(|&j| m[j] < m[i]);
+        out.push(parent.map_or(1, |j| out[j] + 1));
+    }
+    out
+}
+
+fn heading_levels(doc: &Doc, opts: &Options) -> Vec<u8> {
+    outline(doc, opts)
+        .iter()
+        .filter_map(|l| match l.kind {
+            Kind::Heading(n) => Some(n),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn numbered_headings_follow_the_outline() {
+    let heads = |levels: &[u8]| Doc {
+        title: String::new(),
+        blocks: levels.iter().enumerate().map(|(i, l)| Block::heading(*l, &format!("h{i}"))).collect(),
+    };
+    // "### A / ### B / ### C / #### D / ## E": siblings stay siblings
+    let d = heads(&[3, 3, 3, 4, 2]);
+    for name in ["report", "gongmun"] {
+        let o = Options::preset(name).unwrap();
+        assert_eq!(heading_levels(&d, &o), [1, 1, 1, 2, 1], "{name}");
+        roundtrip(&d, &o).unwrap();
+        let x = String::from_utf8(write(&d, &o)[2].data.clone()).unwrap();
+        let styles: Vec<&str> = x.match_indices("w:pStyle w:val=\"").map(|(i, _)| &x[i + 16..i + 24]).collect();
+        assert_eq!(styles, ["Heading1", "Heading1", "Heading1", "Heading2", "Heading1"]);
+    }
+    // unnumbered headings keep their (clamped) levels
+    assert_eq!(heading_levels(&heads(&[3, 3, 0, 9, 2]), &Options::basic()), [3, 3, 1, 6, 2]);
+    // clean outlines are unchanged
+    let clean = [1, 2, 3, 2, 3, 4, 5, 6, 1, 2, 1];
+    assert_eq!(heading_levels(&heads(&clean), &Options::report()), clean);
+    // random level sequences against the definition
+    let mut r = common::Rng(0x5eed_1e7e1);
+    let o = Options::report();
+    for _ in 0..20_000 {
+        let n = r.below(14) as usize;
+        let m: Vec<u8> = (0..n).map(|_| r.below(9) as u8).collect();
+        let want = outline_levels(&m);
+        assert_eq!(heading_levels(&heads(&m), &o), want, "model levels {m:?}");
+        assert!(want.first().is_none_or(|l| *l == 1));
+        assert!(want.windows(2).all(|w| w[1] <= w[0] + 1));
+    }
 }
 
 #[test]

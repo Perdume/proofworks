@@ -3,7 +3,7 @@
 //! grid of cell strings with a guessed header row.
 
 use crate::csv;
-use crate::standin::xlsxread::{SheetState, Value, Workbook};
+use xlsxread::{SheetState, Value, Workbook};
 
 /// Largest input file (and largest archive) accepted.
 pub const MAX_INPUT: usize = 200 << 20;
@@ -416,8 +416,11 @@ pub fn trim_grid(grid: &mut Vec<Vec<String>>) {
 
 /// The string a merged table carries for an Excel cell.
 ///
-/// Text, dates, times, truth values and error values are taken as Excel shows them. A
-/// number is taken as Excel shows it too, except when what Excel shows is only the number
+/// A date is taken as an ISO date (`2019-04-01`, or `2019-04-01 09:30:00` with a time of
+/// day) whatever its format shows (`2019년 4월 1일`, `4/1/19`), so that one column of dates
+/// from files formatted differently reads the same and sorts; a time of day alone (`09:30`),
+/// text, truth values and error values are taken as Excel shows them. A number is taken as
+/// Excel shows it too, except when what Excel shows is only the number
 /// with thousands separators or a currency sign around it (`1,000`, `₩12,500`, `3.50`): then
 /// the number itself (`1000`, `12500`, `3.5`, at most 15 significant digits) so that it stays
 /// a number in the merged workbook. Zero-padded codes (`00123`), percentages and anything
@@ -443,6 +446,7 @@ pub fn cell_text(value: &Value, display: &str) -> String {
                 _ => String::from(display),
             }
         }
+        Value::Date { serial, iso } if *serial >= 1.0 => iso.replacen('T', " ", 1),
         Value::Empty => String::new(),
         _ => String::from(display),
     }
@@ -572,6 +576,15 @@ mod tests {
         assert_eq!(cell_text(&num(-0.0), "0"), "0");
         assert_eq!(canonical_number(0.30000000000000004), "0.3");
         assert_eq!(canonical_number(-12.25), "-12.25");
+    }
+
+    #[test]
+    fn dates_from_excel() {
+        let date = |serial: f64, iso: &str| Value::Date { serial, iso: String::from(iso) };
+        assert_eq!(cell_text(&date(43556.0, "2019-04-01"), "2019년 4월 1일"), "2019-04-01");
+        assert_eq!(cell_text(&date(43556.0, "2019-04-01"), "4/1/19"), "2019-04-01");
+        assert_eq!(cell_text(&date(43556.5, "2019-04-01T12:00:00"), "2019-04-01 12:00"), "2019-04-01 12:00:00");
+        assert_eq!(cell_text(&date(0.375, "1900-01-00T09:00:00"), "09:00"), "09:00");
     }
 
     #[test]
