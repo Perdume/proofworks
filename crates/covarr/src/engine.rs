@@ -54,6 +54,11 @@ pub struct Options {
     /// uniform-strength, unconstrained problems with a prime number of
     /// symbols (0 disables the coset-union stage).
     pub coset_work: u64,
+    /// Work budget of each covering-perfect-hash-family search
+    /// ([`crate::cphf::construct`]) on uniform-strength, unconstrained
+    /// problems of strength 3 or more with a prime-power number of symbols
+    /// (0 disables the stage).
+    pub cphf_work: u64,
 }
 
 impl Default for Options {
@@ -67,6 +72,7 @@ impl Default for Options {
             params: Params::default(),
             structured_moves: 4_000_000,
             coset_work: 1_000_000_000,
+            cphf_work: 30_000_000,
         }
     }
 }
@@ -206,6 +212,10 @@ impl Prepared {
     pub fn start(&self, p: &Problem, o: &Options, rng: &mut Rng, stop: &mut dyn Stop) -> Result<(Array, String), Error> {
         let (mut best, how) = self.start_basic(p, o, rng)?;
         let mut how = how;
+        if let Some((a, h)) = self.cphf_start(p, o, best.rows(), stop) {
+            best = a;
+            how = h;
+        }
         if let Some((t, k, v)) = self.coset_target(p, o) {
             let known = best.rows();
             let jobs = coset::portfolio(t, k, v, known);
@@ -233,6 +243,25 @@ impl Prepared {
             }
         }
         Ok((best, how))
+    }
+
+    /// A covering-perfect-hash-family array smaller than `known_rows` (see
+    /// [`crate::cphf::construct`]), verified and fused to the column
+    /// alphabets: uniform strength 3 or more, no constraints or seed rows,
+    /// a prime-power number of symbols. Its random stream is its own, so the
+    /// stage leaves the others unchanged.
+    pub fn cphf_start(&self, p: &Problem, o: &Options, known_rows: usize, stop: &mut dyn Stop) -> Option<(Array, String)> {
+        let t = self.uniform_t?;
+        if !o.constructions || o.cphf_work == 0 || !self.cons.is_empty() || !p.seeds.is_empty() || t < 3 {
+            return None;
+        }
+        let v = *p.levels.iter().max()? as usize;
+        let mut rng = Rng::new(o.seed ^ 0xC9F7_AB1E_5EED);
+        let (a, _, how) = crate::cphf::construct(t, p.levels.len(), v, known_rows, o.cphf_work, &mut rng, stop)?;
+        if !verify_uniform(&a, t).ok() || a.rows() >= known_rows {
+            return None;
+        }
+        Some((a.fuse(&p.levels), how))
     }
 
     /// `(t, k, v_max)` when the coset-union stage applies: uniform strength
