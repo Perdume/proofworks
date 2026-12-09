@@ -118,6 +118,29 @@ CRAFTED = [
     ("not-a-license", ["MIT"]),       # invalid expr -> throw
     ("MIT", ["not-a-license"]),       # invalid approved -> throw
     ("", ["MIT"]),                    # empty expr -> throw
+    # spdx-satisfies parses with spdx-expression-parse 3.0.1: operators are
+    # case-sensitive there (5.0.0 accepts `or`), and LicenseRef takes no WITH
+    ("MIT or ISC", ["MIT"]),
+    ("MIT and ISC", ["MIT", "ISC"]),
+    ("MIT Or ISC", ["MIT"]),
+    ("GPL-2.0 with Classpath-exception-2.0", ["GPL-2.0 WITH Classpath-exception-2.0"]),
+    ("MIT", ["GPL-2.0 with Classpath-exception-2.0"]),
+    ("(MIT OR ISC) and Apache-2.0", ["MIT", "Apache-2.0"]),
+    ("LicenseRef-x WITH Classpath-exception-2.0", ["LicenseRef-x"]),
+    ("LicenseRef-x", ["LicenseRef-x"]),
+    ("MIT OR LicenseRef-x WITH LLVM-exception", ["MIT"]),
+    # the -or-later/-only rewrite can leave a non-id (GFDL-1.2-invariants);
+    # spdx-compare then throws, but only if that comparison is reached
+    ("GFDL-1.2-invariants-or-later", ["MIT"]),
+    ("GFDL-1.2-invariants-or-later", ["GFDL-1.2-invariants-or-later"]),
+    ("GFDL-1.2-invariants-or-later", ["GFDL-1.2-or-later"]),
+    ("GFDL-1.3-no-invariants-only", ["GPL-2.0-or-later"]),
+    ("GFDL-1.3-no-invariants-only", ["GFDL-1.3-no-invariants-only"]),
+    ("MIT OR GFDL-1.2-invariants-or-later", ["MIT"]),
+    ("GFDL-1.2-invariants-or-later OR MIT", ["MIT"]),
+    ("GFDL-1.2-invariants-or-later AND MIT", ["ISC"]),
+    ("MIT AND GFDL-1.2-invariants-or-later", ["ISC"]),
+    ("Apache-2.0 AND GFDL-1.1-invariants-or-later", ["MIT", "GFDL-1.1-or-later"]),
 ]
 for e, l in CRAFTED:
     add(e, l)

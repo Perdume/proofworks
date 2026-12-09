@@ -186,7 +186,10 @@ rules! {
     /// every other reader applies them.
     ExtensionMagic = "H10", "extension-magic";
 
-    /// The resolved member name is empty.
+    /// The resolved member name is empty, or an extension header (`x`, `g`,
+    /// `L`, `K`) has an empty name field. node-tar 7 drops any header without
+    /// a name as invalid, losing the path an extension header carries, and
+    /// reads its data blocks as headers.
     EmptyName = "M01", "empty-name";
     /// A name or link target is not valid UTF-8. node-tar decodes it lossily
     /// (U+FFFD), byte-oriented readers keep the bytes.
@@ -199,7 +202,8 @@ rules! {
     /// parsed as headers by one side only.
     SizeOnNonFile = "M04", "size-on-non-file";
     /// A non-link member carries a link target (linkname, pax `linkpath` or
-    /// GNU `K`). node-tar 7 rejects the header and resynchronizes.
+    /// GNU `K`), or a GNU `L`/`K` header has a link name field. node-tar 7
+    /// rejects the header and resynchronizes.
     LinkOnNonLink = "M05", "link-on-non-link";
     /// A hard or symbolic link has an empty target.
     EmptyLinkTarget = "M06", "empty-link-target";

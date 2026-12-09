@@ -1,0 +1,33 @@
+[package]
+name = "seatplan"
+version = "0.1.0"
+description = "자리 배치·모둠 편성: seat a class or split it into groups under the teacher's rules (keep apart, together, front rows, fixed seats, not last time's partners, balanced groups), reporting the rules that clash with a checked proof. CLI and a WebAssembly module for the offline single-file web app (engines: satkit, ooxml, zipkit, hanenc)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/seatplan"
+publish = false
+keywords = ["seating", "groups", "classroom", "sat", "wasm"]
+categories = ["command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` is also a name on crates.io (see crates/csvfix/Cargo.toml)
+satkit = { version = "=0.1.0", path = "../satkit", default-features = false }
+ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+
+[dev-dependencies]
+zipkit = { path = "../zipkit" }
+ooxml = { path = "../ooxml" }
+
+[[bin]]
+name = "seatplan"
+path = "src/main.rs"
