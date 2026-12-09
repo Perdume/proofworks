@@ -17,7 +17,7 @@
 //!   keep their zeros) or CSV (UTF-8 with BOM, or CP949 for older upload pages).
 //!
 //! Engines: `zipkit` (ZIP), `hanenc` (CP949, encodings), `csvguard` (CSV), `ooxml` (.xlsx
-//! writer), and `xlsxread`, `sheetmap` (stand-ins in [`standin`] until they merge).
+//! writer), `sheetmap` (recipes), and `xlsxread` (a stand-in in [`standin`] until it merges).
 #![deny(unsafe_code)]
 
 pub mod json;
@@ -25,7 +25,7 @@ pub mod standin;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 
-pub use standin::sheetmap;
+pub use sheetmap;
 use standin::xlsxread;
 
 use json::Json;
@@ -421,7 +421,7 @@ impl Plan {
         }
         let src = v.get("source");
         let tgt = v.get("target").ok_or_else(|| bad("target 없음"))?;
-        let map = Recipe::from_value(v.get("map").ok_or_else(|| bad("map 없음"))?)?;
+        let map = Recipe::from_json(&v.get("map").ok_or_else(|| bad("map 없음"))?.to_string())?;
         let opt_str = |x: Option<&Json>| x.and_then(Json::as_str).map(String::from);
         Ok(Plan {
             title: v.str_or("title", "").into(),
@@ -477,7 +477,7 @@ impl Plan {
                     ("required", json::strs(&self.required)),
                 ]),
             ),
-            ("map", self.map.to_value()),
+            ("map", json::parse(&self.map.to_json()).unwrap_or(Json::Null)),
         ])
     }
 

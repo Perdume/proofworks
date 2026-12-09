@@ -5,7 +5,8 @@ sheet into a courier's invoice upload form, a staff list into another system's f
 and an offline single-file web app (안올림 · 양식 변환기) built from the same Rust code. No
 dependency outside this workspace: [`zipkit`](../zipkit) (ZIP), [`hanenc`](../hanenc) (CP949
 and encoding detection), [`csvguard`](../csvguard) (CSV), [`ooxml`](../ooxml) (.xlsx writer),
-and for now stand-ins for two engines that have not merged yet (see [Stand-ins](#stand-ins)).
+[`sheetmap`](../sheetmap) (recipes), and for now a stand-in for `xlsxread`, which has not merged
+yet (see [Stand-ins](#stand-ins)).
 
 ## 사용법
 
@@ -42,7 +43,7 @@ and for now stand-ins for two engines that have not merged yet (see [Stand-ins](
   address, product, option, quantity, memo, order number, amount, date, e-mail, invoice), and the
   steps that kind needs: `phone` for phone numbers, `zip5` for postal codes, `number` for
   quantities, and an address joined with its detail column when the form has no detail column.
-- **Running** (`convert`): the recipe ([`sheetmap`](#stand-ins)) runs row steps (filter, explode,
+- **Running** (`convert`): the recipe ([`sheetmap`](../sheetmap)) runs row steps (filter, explode,
   dedupe, sort) and then each output column's steps. Findings: required output columns left empty;
   values `phone`, `zip5`, `date` or `number` could not normalize (kept as they were); characters
   CP949 lacks when writing CP949.
@@ -112,18 +113,16 @@ as `--json`. Only `src/wasm.rs` has `unsafe`.
 
 ## Stand-ins
 
-Two engines this product bundles have not merged yet. `src/standin/` holds stand-ins with the
-API of each one's contract, so the product, its gate and the app work now; when an engine
-merges, its module goes away and `lib.rs` imports the crate.
+One engine this product bundles has not merged yet. `src/standin/` holds a stand-in with the
+API of its contract, so the product, its gate and the app work now; when it merges, the module
+goes away and `lib.rs` imports the crate.
 
 | Module | Engine | Contract |
 |---|---|---|
 | `standin::xlsxread` | `xlsxread` (brief R2-01) | `Workbook::open(parts)`, `sheets()`, `read(i) -> Table { rows: Vec<Vec<Cell>>, merged, max_col }`, `Cell { value, display, formula }` |
-| `standin::sheetmap` | `sheetmap` (brief R2-05) | recipe JSON with a version, `run(recipe, table) -> (Table, Vec<Warning { row, col, why }>)`, `validate`, `explain` |
 
-The stand-ins read and do what this product needs and are tested only through it; the engines'
-own gates (thousands of generated workbooks against openpyxl and LibreOffice, exhaustive phone and
-postal-code generators) are theirs.
+The stand-in reads what this product needs and is tested only through it; the engine's
+own gate (thousands of generated workbooks against openpyxl and LibreOffice) is its own.
 
 ## How it is checked
 
