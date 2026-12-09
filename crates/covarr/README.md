@@ -30,7 +30,10 @@ result is a certificate that anyone can re-check in seconds.
   and CA(363;4,30,3) (see [`catalog/anchors/README.md`](catalog/anchors/README.md)).
   Every certificate in `catalog/` is also proved in Lean 4 to be the covering array its
   header names, by the kernel evaluating a checker that is itself proved sound
-  ([`lean/Covarr/README.md`](../../lean/Covarr/README.md)).
+  ([`lean/Covarr/README.md`](../../lean/Covarr/README.md)). `catalog/exact/` holds 16
+  arrays whose size is proved optimal in Lean (e.g. CAN(3,k,2) = 12 for 6 <= k <= 11,
+  CAN(4,k,2) = 24 for 7 <= k <= 12), the lower bound by a SAT refutation that Lean's
+  verified LRAT checker accepts.
 - **Real models.** PICT model files: aliases, negative values, weights,
   parameter references, sub-models with their own strength, and constraints
   (`IF/THEN/ELSE`, `AND/OR/NOT`, `=, <>, <, <=, >, >=`, `IN {..}`, `LIKE`,
