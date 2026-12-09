@@ -326,6 +326,7 @@ pub fn prepare(cx: &mut Ctx<'_>, o: &Options) -> Result<Prepared, Error> {
                 }));
             }
         };
+        goyaml::check_line_separators(&text)?;
         files.push(abs);
         contents.push(text);
     }
@@ -368,7 +369,7 @@ fn first_doc_name(text: &str) -> Result<Option<String>, String> {
     let docs = goyaml::doc_names(text)?;
     match docs.into_iter().next() {
         None => Ok(None),
-        Some(r) => r.map_err(|e| format!("yaml: unmarshal errors:\n  {e}")),
+        Some(r) => r,
     }
 }
 
@@ -498,11 +499,16 @@ pub fn load(cx: &mut Ctx<'_>, prep: &Prepared) -> Result<Loaded, Error> {
 /// and the reset paths of the last document (its `PostProcessor`). `base`: an extended
 /// file (no validation, no extends).
 fn load_yaml_file(cx: &mut Ctx<'_>, mc: &mut ModelCx, filename: &str, text: &str, base: bool, mut dict: Map) -> Result<(Map, Vec<Path>), Error> {
-    let docs = goyaml::load_documents(text).map_err(|e| err(format!("failed to parse {filename}: {e}")))?;
+    let stream = goyaml::parse_stream_prefix(text);
     let mut processor: Vec<Path> = Vec::new();
-    for d in &docs {
+    for raw in &stream.docs {
+        // decoder.Decode(reset): the reset pass and go-yaml's decode, then loadDocument
+        let d = goyaml::reset_pass(raw).map_err(|e| err(format!("failed to parse {filename}: {e}")))?;
         processor = d.reset_paths.clone();
-        dict = load_document(cx, mc, filename, d, base, dict)?;
+        dict = load_document(cx, mc, filename, &d, base, dict)?;
+    }
+    if let Some(e) = stream.error {
+        return Err(err(format!("failed to parse {filename}: {e}")));
     }
     Ok((dict, processor))
 }
@@ -514,6 +520,7 @@ fn load_document(cx: &mut Ctx<'_>, mc: &mut ModelCx, filename: &str, d: &YDoc, b
             let loc = if prefix.is_empty() { String::from("at top level") } else { format!("in {prefix}") };
             err(format!("non-string key {loc}: {key}"))
         }
+        DecodeError::GoYaml(m) => err(format!("failed to parse {filename}: yaml: construct errors: line {}: {m}", goyaml::root_line(d))),
         DecodeError::Other(m) => err(m),
     })?;
     let Value::Map(cfg) = raw else { return Err(err("top-level object must be a mapping")) };
@@ -788,6 +795,7 @@ fn load_extends_base(cx: &mut Ctx<'_>, mc: &mut ModelCx, section: &str, name: &s
             return Err(err(format!("open {local}: no such file or directory")));
         }
     };
+    goyaml::check_line_separators(&text)?;
     let (mut source, processor) = load_yaml_file(cx, mc, local, &text, true, Map::new())?;
     let Some(m) = source.get(section) else {
         return Err(err(format!("cannot extend {} {} in {local}: no {section} section", kind_of(section), gostd::go_quote(name))));

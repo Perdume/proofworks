@@ -587,6 +587,9 @@ pub struct EnvResolver<'a> {
     pub fs: &'a dyn Fs,
     pub it: &'a mut Interpolator,
     pub env: &'a Env,
+    /// compose's template substitution logs every unset variable an env or label file
+    /// interpolates.
+    pub warnings: &'a mut Vec<String>,
 }
 
 fn dotenv_err(path: &str, e: &DotenvError) -> String {
@@ -608,6 +611,12 @@ impl EnvResolver<'_> {
                 Ok(String::from_utf8_lossy(&b).into_owned())
             }
             None => Err(format!("open {p}: no such file or directory")),
+        }
+    }
+
+    fn warn_unset(&mut self, unset: Vec<String>) {
+        for u in unset {
+            self.warnings.push(format!("The {} variable is not set. Defaulting to a blank string.", crate::gostd::go_quote(&u)));
         }
     }
 
@@ -650,7 +659,8 @@ impl EnvResolver<'_> {
                 }
                 envref.get(k).and_then(|v| v.as_str()).map(String::from)
             };
-            let (r, _) = self.it.parse_dotenv_into(&text, mapping.clone(), &lookup, false);
+            let (r, unset) = self.it.parse_dotenv_into(&text, mapping.clone(), &lookup, false);
+            self.warn_unset(unset);
             mapping = r.map_err(|e| dotenv_err(&path, &e))?;
         }
         let mut out: Map = mapping.into_iter().map(|(k, v)| (k, Value::Str(v))).collect();
@@ -675,7 +685,8 @@ impl EnvResolver<'_> {
             let text = self.read(&path)?;
             let snapshot = labels.clone();
             let lookup = |k: &str| snapshot.get(k).cloned();
-            let (r, _) = self.it.parse_dotenv_into(&text, alloc::collections::BTreeMap::new(), &lookup, false);
+            let (r, unset) = self.it.parse_dotenv_into(&text, alloc::collections::BTreeMap::new(), &lookup, false);
+            self.warn_unset(unset);
             let vars = r.map_err(|e| dotenv_err(&path, &e))?;
             labels.extend(vars);
         }

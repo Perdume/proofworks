@@ -7,6 +7,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use alloc::borrow::Cow;
 use yamlguard::{Document, NodeKind, ScalarStyle};
 
 
@@ -35,6 +36,8 @@ struct YNode {
     tag: Option<String>,
     /// 1-based line
     line: usize,
+    /// 1-based column (characters)
+    col: usize,
 }
 
 /// One YAML document after the reset pass.
@@ -66,40 +69,192 @@ impl YDoc {
                 },
                 tag: n.tag.as_deref().map(go_tag),
                 line: n.start.line + 1,
+                col: n.start.column + 1,
             })
             .collect();
         YDoc { nodes, root: d.root, reset_paths: Vec::new() }
     }
 }
 
-/// Parse a compose file into its documents, each through the reset pass. An error is the
-/// message compose-go would wrap as `failed to parse <file>: ...` (YAML syntax) or return
-/// as is (reset pass).
-pub fn load_documents(text: &str) -> Result<Vec<YDoc>, String> {
-    let limits = yamlguard::Limits { max_depth: 512, max_alias_expansion: u64::MAX };
-    let docs = yamlguard::load_with_limits(text, &limits).map_err(|e| format!("yaml: line {}: {}", e.mark.line + 1, e.message))?;
-    let mut out = Vec::new();
-    for d in &docs {
-        let mut y = YDoc::from_document(d);
-        let mut rp = ResetPass::new(&y);
-        let root = y.root;
-        let resolved = rp.resolve(&mut y, root, &Path::root())?;
-        if resolved.is_none() {
-            return Err(String::from("!reset cannot be set on the whole document"));
+/// libyaml (and so go-yaml) reads U+0085 NEXT LINE as a line break where YAML 1.2 reads
+/// it as content; its reader turns it into `\n` in every context. Feeding yamlguard the
+/// same text with each NEL replaced by `\n` gives libyaml's reading (`\r` + NEL is two
+/// breaks there, so it becomes `\r\n\n`).
+fn libyaml_breaks(text: &str) -> Cow<'_, str> {
+    if !text.contains('\u{85}') {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut prev = '\0';
+    for c in text.chars() {
+        if c == '\u{85}' {
+            out.push_str(if prev == '\r' { "\n\n" } else { "\n" });
+        } else {
+            out.push(c);
         }
-        let mut paths = rp.paths;
-        // addAliasPaths
-        let n = paths.len();
-        for i in 0..n {
-            let r = resolve_alias_path(&paths[i]);
-            if r != paths[i] {
-                paths.push(r);
+        prev = c;
+    }
+    Cow::Owned(out)
+}
+
+/// libyaml also breaks lines at U+2028 / U+2029 but keeps the character in the scalar
+/// where a `\n` would fold to a space; yamlguard has no such mode, so a compose file
+/// holding one raw is reported as unsupported rather than read differently.
+pub fn check_line_separators(text: &str) -> Result<(), crate::Error> {
+    if text.contains(['\u{2028}', '\u{2029}']) {
+        return Err(crate::Error::unsupported("a raw U+2028/U+2029 line separator in a compose file (go-yaml reads it as a line break)"));
+    }
+    Ok(())
+}
+
+/// Parse a compose file into its YAML documents. An error is a YAML syntax error as
+/// go-yaml words it (`yaml: line N: ...`), which compose-go wraps as
+/// `failed to parse <file>: ...`.
+pub fn parse_stream(text: &str) -> Result<Vec<Document>, String> {
+    let s = parse_stream_prefix(text);
+    match s.error {
+        Some(e) => Err(e),
+        None => Ok(s.docs),
+    }
+}
+
+/// The documents of a stream that go-yaml's decoder yields before it meets a syntax
+/// error, and that error: go-yaml parses document by document, so a compose file whose
+/// second document is malformed still loads (or fails on) its first.
+pub struct Stream {
+    pub docs: Vec<Document>,
+    pub error: Option<String>,
+}
+
+pub fn parse_stream_prefix(text: &str) -> Stream {
+    let text = libyaml_breaks(text);
+    let limits = yamlguard::Limits { max_depth: 512, max_alias_expansion: u64::MAX, libyaml_indentation: true };
+    match yamlguard::load_with_limits(&text, &limits) {
+        Ok(docs) => Stream { docs, error: None },
+        Err(e) => {
+            let line = e.mark.line + 1;
+            let error = syntax_error(&text, line, &e.message);
+            // the last document boundary (`---` / `...` at column 0) before the error line
+            let mut start = 0;
+            let mut boundary = None;
+            for (i, l) in text.split('\n').enumerate() {
+                if i + 1 >= line {
+                    break;
+                }
+                let marker = (l.starts_with("---") || l.starts_with("...")) && l[3..].chars().next().is_none_or(|c| c == ' ' || c == '\t' || c == '\r');
+                if marker && i > 0 {
+                    boundary = Some(start);
+                }
+                start += l.len() + 1;
+            }
+            match boundary {
+                Some(b) => {
+                    let prefix = parse_stream_prefix(&text[..b]);
+                    match prefix.error {
+                        Some(_) => prefix,
+                        None => Stream { docs: prefix.docs, error: Some(error) },
+                    }
+                }
+                None => Stream { docs: Vec::new(), error: Some(error) },
             }
         }
-        y.reset_paths = paths;
-        out.push(y);
     }
-    Ok(out)
+}
+
+/// A yamlguard syntax error in go-yaml's words: libyaml's base message (yamlguard adds
+/// what it found and where), at the line go-yaml reports.
+fn syntax_error(text: &str, line: usize, msg: &str) -> String {
+    let eof_line = text.matches('\n').count() + 1;
+    let strip = |m: &str, tail: &str| m.find(tail).map(|i| String::from(&m[..i]));
+    let (line, m) = if let Some(m) = strip(msg, " in a flow sequence (found ") {
+        (line, m)
+    } else if let Some(m) = strip(msg, " in a flow mapping (found ") {
+        (line, m)
+    } else if let Some(m) = strip(msg, " in a block mapping (found ") {
+        (line, m)
+    } else if msg.starts_with("did not find expected '-' in a block sequence") {
+        (line, String::from("did not find expected '-' indicator"))
+    } else if let Some(m) = strip(msg, " (found ") {
+        (line, m)
+    } else if msg == "could not find expected ':' after this implicit key" {
+        (line, String::from("could not find expected ':'"))
+    } else if msg == "found end of stream inside a quoted scalar" {
+        (eof_line, String::from("found unexpected end of stream"))
+    } else if msg == "found a document marker inside a quoted scalar" {
+        (line, String::from("found unexpected document indicator"))
+    } else if msg.starts_with("tab character used as indentation") {
+        (line, String::from("found a tab character that violates indentation"))
+    } else if let Some(rest) = msg.strip_prefix("alias *") {
+        let name = rest.split(' ').next().unwrap_or("");
+        (line, format!("unknown anchor '{name}' referenced"))
+    } else if msg.starts_with("unknown escape sequence") {
+        (line, String::from("found unknown escape character"))
+    } else if msg.starts_with("escape '") && msg.contains("hex digits") {
+        (line, String::from("did not find expected hexdecimal number"))
+    } else if msg.contains("which is not a Unicode scalar value") {
+        (line, String::from("found invalid Unicode character escape code"))
+    } else if msg.starts_with("found '") && msg.ends_with("' outside a flow collection") {
+        // go-yaml's parser reports the token where it wanted a key (a compose file's
+        // usual context; in a block sequence it would say `did not find expected '-'`)
+        (line, String::from("did not find expected key"))
+    } else if msg.starts_with("found reserved indicator") {
+        (line, String::from("found character that cannot start any token"))
+    } else if msg.starts_with("did not find the expected '>'") {
+        (line, String::from("did not find the expected '>'"))
+    } else if msg == "found a second %YAML directive in one document" {
+        (line, String::from("found duplicate %YAML directive"))
+    } else if msg == "alias name is empty" || msg == "anchor name is empty" {
+        (line, String::from("did not find expected alphabetic or numeric character"))
+    } else if msg.starts_with("a directive must follow the document end marker") {
+        (line, String::from("did not find expected <document end> before directive"))
+    } else if msg.starts_with("did not find expected '---'") {
+        (line, String::from("did not find expected <document start>"))
+    } else if msg.starts_with("did not find expected comment or line break") {
+        (line, String::from("did not find expected comment or line break"))
+    } else if msg == "block scalar indentation indicator must be 1-9" {
+        (line, String::from("found an indentation indicator equal to 0"))
+    } else if msg.starts_with("found '") && msg.ends_with("after a tag (expected whitespace)") {
+        (line, String::from("did not find expected whitespace or line break"))
+    } else {
+        (line, String::from(msg))
+    };
+    format!("yaml: line {line}: {m}")
+}
+
+/// compose-go's `ResetProcessor.UnmarshalYAML` on one document. go-yaml reports an error
+/// returned by an unmarshaler as `yaml: construct errors: line <document line>: <error>`.
+pub fn reset_pass(d: &Document) -> Result<YDoc, String> {
+    let mut y = YDoc::from_document(d);
+    let root = y.root;
+    let line = y.nodes[root].line;
+    let wrap = |e: &str| format!("yaml: construct errors: line {line}: {e}");
+    let mut rp = ResetPass::new(&y);
+    let resolved = rp.resolve(&mut y, root, &Path::root()).map_err(|e| wrap(&e))?;
+    if resolved.is_none() {
+        return Err(wrap("!reset cannot be set on the whole document"));
+    }
+    let mut paths = rp.paths;
+    // addAliasPaths
+    let n = paths.len();
+    for i in 0..n {
+        let r = resolve_alias_path(&paths[i]);
+        if r != paths[i] {
+            paths.push(r);
+        }
+    }
+    y.reset_paths = paths;
+    Ok(y)
+}
+
+/// Every document of a compose file through the reset pass (tests and tools; the loader
+/// interleaves the reset pass with loading, as compose-go does).
+pub fn load_documents(text: &str) -> Result<Vec<YDoc>, String> {
+    parse_stream(text)?.iter().map(reset_pass).collect()
+}
+
+/// The 1-based line of a document's root node.
+pub fn root_line(y: &YDoc) -> usize {
+    y.nodes[y.root].line
 }
 
 /// The top-level `name` of each document, as go-yaml decodes a document into
@@ -107,9 +262,14 @@ pub fn load_documents(text: &str) -> Result<Vec<YDoc>, String> {
 /// scalar's text when present (null gives `""`), `Err` when the document cannot decode into
 /// that struct. The outer `Err` is a YAML syntax error.
 pub fn doc_names(text: &str) -> Result<Vec<Result<Option<String>, String>>, String> {
-    let limits = yamlguard::Limits { max_depth: 512, max_alias_expansion: u64::MAX };
-    let docs = yamlguard::load_with_limits(text, &limits).map_err(|e| format!("yaml: line {}: {}", e.mark.line + 1, e.message))?;
-    Ok(docs.iter().map(doc_name).collect())
+    // yaml.Unmarshal reads the first document only
+    let s = parse_stream_prefix(text);
+    if s.docs.is_empty() {
+        if let Some(e) = s.error {
+            return Err(e);
+        }
+    }
+    Ok(s.docs.iter().map(doc_name).collect())
 }
 
 fn deref(d: &Document, mut n: usize) -> usize {
@@ -124,33 +284,119 @@ fn deref(d: &Document, mut n: usize) -> usize {
     n
 }
 
-fn kind_tag(d: &Document, n: usize) -> &'static str {
-    match d.nodes[n].kind {
-        NodeKind::Mapping { .. } => "!!map",
-        NodeKind::Sequence { .. } => "!!seq",
-        _ => "!!str",
+/// go-yaml v4's `yaml.Unmarshal(document, &cli.named{})` (a struct with one field,
+/// `Name string `yaml:"name"``): `Ok(None)` when absent, the name when present (null gives
+/// `""`), `Err` with go-yaml's whole message otherwise.
+fn doc_name(d: &Document) -> Result<Option<String>, String> {
+    let root = d.root;
+    let node = &d.nodes[root];
+    let line = node.start.line + 1;
+    match &node.kind {
+        NodeKind::Mapping { .. } => {}
+        NodeKind::Scalar { value, style } => {
+            let tag = node.tag.as_deref().map(go_tag);
+            let shown = match scalar(tag.as_deref(), value, *style) {
+                Ok(Value::Null) => return Ok(None),
+                Err(ScalarError::Resolve(m)) => return Err(format!("yaml: {m}")),
+                _ => tag.unwrap_or_else(|| String::from(if *style == ScalarStyle::Plain { resolve_tag(value) } else { "!!str" })),
+            };
+            return Err(format!("yaml: construct errors: line {line}: cannot construct {shown} `{}` into cli.named", short_value(value)));
+        }
+        NodeKind::Sequence { .. } => return Err(format!("yaml: construct errors: line {line}: cannot construct !!seq into cli.named")),
+        NodeKind::Alias { .. } => return Ok(None),
+    }
+    // checkMappingKeys: every pair of equal keys
+    let NodeKind::Mapping { entries, .. } = &node.kind else { return Ok(None) };
+    let mut errs: Vec<String> = Vec::new();
+    for (i, (ki, _)) in entries.iter().enumerate() {
+        for (kj, _) in &entries[i + 1..] {
+            if key_identity(d, *ki) == key_identity(d, *kj) {
+                let (a, b) = (&d.nodes[*ki], &d.nodes[*kj]);
+                let shown = match &a.kind {
+                    NodeKind::Scalar { value, .. } => value.clone(),
+                    _ => String::new(),
+                };
+                errs.push(format!("line {}: mapping key {} already defined at line {}", b.start.line + 1, go_quote(&shown), a.start.line + 1));
+            }
+        }
+    }
+    if !errs.is_empty() {
+        return Err(format!("yaml: construct errors: {}", errs.join("; ")));
+    }
+    let name = name_in(d, root, 0, &mut errs)?;
+    if !errs.is_empty() {
+        return Err(format!("yaml: construct errors: {}", errs.join("; ")));
+    }
+    Ok(name)
+}
+
+/// go-yaml compares keys by kind and text (`ni.Kind == nj.Kind && ni.Value == nj.Value`).
+fn key_identity(d: &Document, k: usize) -> (u8, String) {
+    match &d.nodes[k].kind {
+        NodeKind::Scalar { value, .. } => (0, value.clone()),
+        NodeKind::Sequence { .. } => (1, String::new()),
+        NodeKind::Mapping { .. } => (2, String::new()),
+        NodeKind::Alias { target } => (3, format!("{target}")),
     }
 }
 
-fn doc_name(d: &Document) -> Result<Option<String>, String> {
-    let root = deref(d, d.root);
-    match &d.nodes[root].kind {
-        NodeKind::Mapping { .. } => {}
-        NodeKind::Scalar { value, style } => {
-            let tag = d.nodes[root].tag.as_deref().map(go_tag);
-            if matches!(scalar(tag.as_deref(), value, *style), Ok(Value::Null)) {
-                return Ok(None);
-            }
-            return Err(format!("line {}: cannot unmarshal !!str into struct", d.nodes[root].start.line + 1));
-        }
-        _ => return Err(format!("line {}: cannot unmarshal !!seq into struct", d.nodes[root].start.line + 1)),
+/// go-yaml's `tagError` excerpt: more than 10 bytes are cut to 7 and `...` (bytes, so a
+/// cut character shows as U+FFFD per byte, as Go's JSON and terminal output do).
+fn short_value(v: &str) -> String {
+    if v.len() <= 10 {
+        return String::from(v);
     }
-    name_in(d, root, 0)
+    let b = &v.as_bytes()[..7];
+    let mut out = String::new();
+    let mut i = 0;
+    while i < b.len() {
+        match core::str::from_utf8(&b[i..]) {
+            Ok(s) => {
+                out.push_str(s);
+                break;
+            }
+            Err(e) => {
+                let ok = e.valid_up_to();
+                out.push_str(core::str::from_utf8(&b[i..i + ok]).unwrap_or(""));
+                i += ok;
+                let bad = e.error_len().unwrap_or(b.len() - i);
+                for _ in 0..bad {
+                    out.push('\u{FFFD}');
+                }
+                i += bad;
+            }
+        }
+    }
+    out.push_str("...");
+    out
+}
+
+/// A scalar decoded into a Go string: the text (a `!!binary` value decoded), `""` for null.
+fn string_field(d: &Document, n: usize) -> Result<Result<String, String>, String> {
+    let n = deref(d, n);
+    let node = &d.nodes[n];
+    let line = node.start.line + 1;
+    match &node.kind {
+        NodeKind::Scalar { value, style } => {
+            let tag = node.tag.as_deref().map(go_tag);
+            match scalar(tag.as_deref(), value, *style) {
+                Ok(Value::Null) => Ok(Ok(String::new())),
+                Ok(Value::Str(s)) if tag.as_deref() == Some("!!binary") => Ok(Ok(s)),
+                Ok(_) => Ok(Ok(value.clone())),
+                Err(ScalarError::Resolve(m)) => Err(format!("yaml: {m}")),
+                Err(ScalarError::Construct(m)) => Err(format!("yaml: line {line}: {m}")),
+            }
+        }
+        NodeKind::Sequence { .. } => Ok(Err(format!("line {line}: cannot construct !!seq into string"))),
+        NodeKind::Mapping { .. } => Ok(Err(format!("line {line}: cannot construct !!map into string"))),
+        NodeKind::Alias { .. } => Ok(Ok(String::new())),
+    }
 }
 
 /// The `name` field of a mapping decoded into the struct: explicit keys first, then `<<`
-/// merged mappings.
-fn name_in(d: &Document, map: usize, depth: usize) -> Result<Option<String>, String> {
+/// merged mappings. Type errors are collected in `errs`; the outer `Err` is a failure that
+/// stops go-yaml at once.
+fn name_in(d: &Document, map: usize, depth: usize, errs: &mut Vec<String>) -> Result<Option<String>, String> {
     if depth > 64 {
         return Ok(None);
     }
@@ -158,28 +404,26 @@ fn name_in(d: &Document, map: usize, depth: usize) -> Result<Option<String>, Str
     let mut found: Option<String> = None;
     let mut merges = Vec::new();
     for (k, v) in entries {
-        let k = deref(d, *k);
-        let NodeKind::Scalar { value: key, style } = &d.nodes[k].kind else { continue };
-        if key == "<<" && *style == ScalarStyle::Plain && d.nodes[k].tag.is_none() {
-            merges.push(*v);
-            continue;
+        let kd = deref(d, *k);
+        if let NodeKind::Scalar { value: key, style } = &d.nodes[kd].kind {
+            if key == "<<" && *style == ScalarStyle::Plain && d.nodes[kd].tag.is_none() {
+                merges.push(*v);
+                continue;
+            }
         }
+        let key = match string_field(d, *k)? {
+            Ok(key) => key,
+            Err(e) => {
+                errs.push(e);
+                continue;
+            }
+        };
         if key != "name" {
             continue;
         }
-        let v = deref(d, *v);
-        match &d.nodes[v].kind {
-            NodeKind::Scalar { value, style } => {
-                let tag = d.nodes[v].tag.as_deref().map(go_tag);
-                if matches!(scalar(tag.as_deref(), value, *style), Ok(Value::Null)) {
-                    found = Some(String::new());
-                } else {
-                    found = Some(value.clone());
-                }
-            }
-            _ => {
-                return Err(format!("line {}: cannot unmarshal {} into string", d.nodes[v].start.line + 1, kind_tag(d, v)));
-            }
+        match string_field(d, *v)? {
+            Ok(n) => found = Some(n),
+            Err(e) => errs.push(e),
         }
     }
     if found.is_some() {
@@ -189,14 +433,14 @@ fn name_in(d: &Document, map: usize, depth: usize) -> Result<Option<String>, Str
         let m = deref(d, m);
         match &d.nodes[m].kind {
             NodeKind::Mapping { .. } => {
-                if let Some(n) = name_in(d, m, depth + 1)? {
+                if let Some(n) = name_in(d, m, depth + 1, errs)? {
                     return Ok(Some(n));
                 }
             }
             NodeKind::Sequence { items, .. } => {
                 for it in items {
                     let it = deref(d, *it);
-                    if let Some(n) = name_in(d, it, depth + 1)? {
+                    if let Some(n) = name_in(d, it, depth + 1, errs)? {
                         return Ok(Some(n));
                     }
                 }
@@ -455,19 +699,72 @@ pub fn go_quote(s: &str) -> String {
 #[derive(Debug)]
 pub enum DecodeError {
     NonStringKey { prefix: String, key: String },
+    /// go-yaml's decode failed (`go-yaml load error in ...`): the reset processor wraps it
+    /// as `yaml: construct errors: line <document line>: ...`.
+    GoYaml(String),
     Other(String),
 }
 
 struct Decoder<'d> {
     d: &'d YDoc,
     count: usize,
+    /// compose-go converts keys after go-yaml has decoded the whole document, so a go-yaml
+    /// failure anywhere wins over a non-string key.
+    non_string: Option<DecodeError>,
+}
+
+/// Why go-yaml cannot construct a scalar.
+pub enum ScalarError {
+    /// The tag does not match the resolved value (`!!int x`): a resolver failure.
+    Resolve(String),
+    /// A constructor failure at the node (`!!binary` that is not base64).
+    Construct(String),
+}
+
+impl ScalarError {
+    pub fn message(&self) -> &str {
+        match self {
+            ScalarError::Resolve(m) | ScalarError::Construct(m) => m,
+        }
+    }
+}
+
+fn constructor_error(n: &YNode, msg: &str) -> DecodeError {
+    DecodeError::GoYaml(format!("go-yaml load error in constructor at L{}.C{}: {msg}", n.line, n.col))
+}
+
+fn scalar_error(n: &YNode, e: ScalarError) -> DecodeError {
+    match e {
+        ScalarError::Resolve(m) => DecodeError::GoYaml(format!("go-yaml load error in resolver at <unknown position>: {m}")),
+        ScalarError::Construct(m) => constructor_error(n, &m),
+    }
+}
+
+/// Go `%#v` of a value decoded into `interface{}`.
+fn go_sharp_v_any(v: &Value, top: bool) -> String {
+    match v {
+        Value::Null if !top => String::from("interface {}(nil)"),
+        Value::Seq(items) => {
+            let inner: Vec<String> = items.iter().map(|i| go_sharp_v_any(i, false)).collect();
+            format!("[]interface {{}}{{{}}}", inner.join(", "))
+        }
+        Value::Map(m) => {
+            let inner: Vec<String> = m.iter().map(|(k, i)| format!("{}:{}", go_quote(k), go_sharp_v_any(i, false))).collect();
+            format!("map[string]interface {{}}{{{}}}", inner.join(", "))
+        }
+        other => go_sharp_v(other),
+    }
 }
 
 /// Decode the document root into an `any` value. Mappings whose keys are not all strings
 /// are reported the way compose-go's `convertToStringKeysRecursive` reports them.
 pub fn decode(d: &YDoc) -> Result<Value, DecodeError> {
-    let mut dec = Decoder { d, count: 0 };
-    dec.node(d.root, "")
+    let mut dec = Decoder { d, count: 0, non_string: None };
+    let v = dec.node(d.root, "")?;
+    match dec.non_string {
+        Some(e) => Err(e),
+        None => Ok(v),
+    }
 }
 
 /// What go-yaml decodes a key to (only scalars can be keys of a string map).
@@ -490,7 +787,7 @@ impl<'d> Decoder<'d> {
         let node = &self.d.nodes[n];
         match &node.kind {
             YKind::Alias(t) => self.node(*t, prefix),
-            YKind::Scalar { value, style } => scalar(node.tag.as_deref(), value, *style).map_err(DecodeError::Other),
+            YKind::Scalar { value, style } => scalar(node.tag.as_deref(), value, *style).map_err(|e| scalar_error(node, e)),
             YKind::Seq(items) => {
                 let items = items.clone();
                 let mut out = Vec::with_capacity(items.len());
@@ -507,7 +804,12 @@ impl<'d> Decoder<'d> {
                     let key = match key {
                         Key::Str(s) => s,
                         Key::Other(shown) => {
-                            return Err(DecodeError::NonStringKey { prefix: String::from(prefix), key: shown });
+                            // go-yaml decodes the value too, then compose-go rejects the key
+                            self.node(v, prefix)?;
+                            if self.non_string.is_none() {
+                                self.non_string = Some(DecodeError::NonStringKey { prefix: String::from(prefix), key: shown });
+                            }
+                            continue;
                         }
                     };
                     let p = if prefix.is_empty() { key.clone() } else { format!("{prefix}.{key}") };
@@ -520,19 +822,30 @@ impl<'d> Decoder<'d> {
     }
 
     fn key(&mut self, k: usize) -> Result<Key, DecodeError> {
-        let node = &self.d.nodes[k];
+        // an alias key is reported at the alias
+        let at = &self.d.nodes[k];
+        let mut t = k;
+        let mut guard = 0;
+        while let YKind::Alias(next) = self.d.nodes[t].kind {
+            t = next;
+            guard += 1;
+            if guard > 1000 {
+                break;
+            }
+        }
+        let node = &self.d.nodes[t];
         match &node.kind {
-            YKind::Alias(t) => self.key(*t),
             YKind::Scalar { value, style } => {
-                let v = scalar(node.tag.as_deref(), value, *style).map_err(DecodeError::Other)?;
+                let v = scalar(node.tag.as_deref(), value, *style).map_err(|e| scalar_error(node, e))?;
                 Ok(match v {
                     Value::Str(s) => Key::Str(s),
                     other => Key::Other(go_sharp_v(&other)),
                 })
             }
             _ => {
-                let v = self.node(k, "")?;
-                Ok(Key::Other(go_sharp_v(&v)))
+                // a sequence or mapping cannot be a Go map key
+                let v = self.node(t, "")?;
+                Err(constructor_error(at, &format!("cannot use '{}' as a map key; try decoding into yaml.Node", go_sharp_v_any(&v, true))))
             }
         }
     }
@@ -545,20 +858,14 @@ impl<'d> Decoder<'d> {
         let n = match node.kind {
             YKind::Alias(t) => {
                 if !matches!(self.d.nodes[t].kind, YKind::Map(_)) {
-                    return Err(DecodeError::Other(format!(
-                        "yaml: line {}: map merge requires map or sequence of maps as the value",
-                        node.line
-                    )));
+                    return Err(constructor_error(node, "map merge requires map or sequence of maps as the value"));
                 }
                 t
             }
             _ => n,
         };
         let YKind::Map(content) = &self.d.nodes[n].kind else {
-            return Err(DecodeError::Other(format!(
-                "yaml: line {}: map merge requires map or sequence of maps as the value",
-                self.d.nodes[n].line
-            )));
+            return Err(constructor_error(&self.d.nodes[n], "map merge requires map or sequence of maps as the value"));
         };
         let content = content.clone();
         let mut target = Vec::new();
@@ -637,7 +944,7 @@ fn go_sharp_v(v: &Value) -> String {
 }
 
 /// go-yaml v4 `resolve` + constructor for a scalar decoded into `any`.
-pub fn scalar(tag: Option<&str>, value: &str, style: ScalarStyle) -> Result<Value, String> {
+pub fn scalar(tag: Option<&str>, value: &str, style: ScalarStyle) -> Result<Value, ScalarError> {
     let quoted = style != ScalarStyle::Plain;
     // indicatedString: !!str, or no tag / "!" with a quoted or block style
     if tag == Some("!!str") || ((tag.is_none() || tag == Some("!")) && quoted) {
@@ -647,7 +954,7 @@ pub fn scalar(tag: Option<&str>, value: &str, style: ScalarStyle) -> Result<Valu
     let resolvable = matches!(t, "" | "!!str" | "!!bool" | "!!int" | "!!float" | "!!null" | "!!timestamp");
     if !resolvable {
         if t == "!!binary" {
-            return base64_decode(value).ok_or_else(|| String::from("!!binary value contains invalid base64 data"));
+            return base64_decode(value).ok_or_else(|| ScalarError::Construct(String::from("!!binary value contains invalid base64 data")));
         }
         return Ok(Value::Str(String::from(value)));
     }
@@ -662,12 +969,12 @@ pub fn scalar(tag: Option<&str>, value: &str, style: ScalarStyle) -> Result<Valu
             o => o,
         });
     }
-    Err(format!("cannot construct {rtag} `{value}` as a {t}"))
+    Err(ScalarError::Resolve(format!("cannot construct {rtag} `{value}` as a {t}")))
 }
 
 /// A plain scalar as go-yaml decodes it into an `interface{}`.
 pub fn scalar_plain(value: &str) -> Result<Value, String> {
-    scalar(None, value, ScalarStyle::Plain)
+    scalar(None, value, ScalarStyle::Plain).map_err(|e| String::from(e.message()))
 }
 
 /// The tag go-yaml resolves a plain scalar to (`!!str`, `!!int`, `!!null`, …).

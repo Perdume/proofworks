@@ -283,7 +283,7 @@ fn run(cx: &mut loader::Ctx<'_>, o: &Options, fs: &dyn Fs, warnings: &mut Vec<St
     p.with_profiles(&prep.profiles);
     p.check_consistency().map_err(Error::config)?;
     {
-        let mut er = project::EnvResolver { fs, it: &mut cx.it, env: &cx.env };
+        let mut er = project::EnvResolver { fs, it: &mut cx.it, env: &cx.env, warnings };
         er.services_environment(&mut p, true).map_err(Error::config)?;
         er.services_labels(&mut p).map_err(Error::config)?;
         // docker compose: postProcessProject + runConfigInterpolate
