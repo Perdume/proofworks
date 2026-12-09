@@ -1,5 +1,6 @@
 //! The document model as JSON, for the command line tool and for callers in
-//! other languages.
+//! other languages. The same JSON as `docxwrite` reads, so one model file
+//! makes both a Hangul and a Word document.
 //!
 //! ```json
 //! {"title": "보고서",
@@ -17,10 +18,20 @@
 //! ```
 //!
 //! Inline flags: `bold`, `italic`, `underline`, `strike`, `code`, `sup`, `sub`,
-//! `link`. Anywhere inline content is expected a plain string is accepted.
+//! `link`, and `size` (hundredths of a point) and `font`. Anywhere inline
+//! content is expected a plain string is accepted.
+//!
+//! A paragraph with `"align"` (`left`, `center`, `right`, `justify`,
+//! `distribute`) is an aligned paragraph. A picture is
+//! `{"type": "image", "data": "<base64>", "width": 7200, "height": 3600, "alt": "…"}`
+//! (sizes in hundredths of a point, 0 or absent for the picture's own size).
+//! A table may have `"spans": [{"row": 0, "col": 0, "rows": 2, "cols": 1}]`
+//! (rows counted with the header first) and
+//! `"cells": [{"row": 1, "col": 0, "blocks": [...]}]` (cells holding blocks).
+//!
 //! Unknown keys are ignored; unknown block or inline types are errors.
 
-use crate::model::{Align, Block, Doc, Inline, List, ListItem, Style, Table};
+use crate::model::{Align, Block, BlockCell, Doc, Image, Inline, List, ListItem, ParaAlign, Span, Style, Table};
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -251,6 +262,8 @@ fn inline(v: &Value) -> Result<Inline, String> {
         superscript: v.truthy("sup"),
         subscript: v.truthy("sub"),
         link: v.get("link").and_then(Value::as_str).map(String::from),
+        size: num(v.get("size"), 0),
+        font: v.get("font").and_then(Value::as_str).unwrap_or("").to_string(),
     };
     Ok(Inline::styled(text, style))
 }
@@ -279,7 +292,23 @@ fn block(v: &Value) -> Result<Block, String> {
         "heading" => {
             Block::Heading { level: num(v.get("level"), 1).min(255) as u8, content: inlines(v.get("content"))? }
         }
-        "paragraph" => Block::Paragraph(inlines(v.get("content"))?),
+        "paragraph" => match v.get("align").and_then(Value::as_str) {
+            None => Block::Paragraph(inlines(v.get("content"))?),
+            Some(a) => Block::Aligned {
+                align: ParaAlign::from_name(a).ok_or_else(|| format!("unknown paragraph alignment {a:?}"))?,
+                content: inlines(v.get("content"))?,
+            },
+        },
+        "image" => Block::Image(Image {
+            data: match v.get("data") {
+                None | Some(Value::Null) => Vec::new(),
+                Some(Value::String(b)) => base64_decode(b).ok_or("image data is not base64")?,
+                Some(_) => return Err("image data must be a base64 string".to_string()),
+            },
+            width: num(v.get("width"), 0),
+            height: num(v.get("height"), 0),
+            alt: v.get("alt").and_then(Value::as_str).unwrap_or("").to_string(),
+        }),
         "list" => {
             let items = array(v.get("items"), "items")?
                 .iter()
@@ -313,7 +342,20 @@ fn block(v: &Value) -> Result<Block, String> {
                 Some(h) => Some(row(h)?),
             };
             let rows = array(v.get("rows"), "rows")?.iter().map(row).collect::<Result<_, _>>()?;
-            Block::Table(Table { align, header, rows })
+            let spans = array(v.get("spans"), "spans")?
+                .iter()
+                .map(|s| Span {
+                    row: num(s.get("row"), 0),
+                    col: num(s.get("col"), 0),
+                    rows: num(s.get("rows"), 1),
+                    cols: num(s.get("cols"), 1),
+                })
+                .collect();
+            let cells = array(v.get("cells"), "cells")?
+                .iter()
+                .map(|c| Ok(BlockCell { row: num(c.get("row"), 0), col: num(c.get("col"), 0), blocks: blocks(c.get("blocks"))? }))
+                .collect::<Result<Vec<_>, String>>()?;
+            Block::Table(Table { align, header, rows, spans, cells })
         }
         "quote" => Block::Quote(blocks(v.get("blocks"))?),
         "code" => Block::Code {
@@ -388,6 +430,13 @@ fn push_inlines(o: &mut String, inl: &[Inline]) {
                     o.push_str(r#","link":"#);
                     push_str(o, l);
                 }
+                if style.size > 0 {
+                    let _ = core::fmt::Write::write_fmt(o, format_args!(r#","size":{}"#, style.size));
+                }
+                if !style.font.is_empty() {
+                    o.push_str(r#","font":"#);
+                    push_str(o, &style.font);
+                }
                 o.push('}');
             }
         }
@@ -411,6 +460,24 @@ fn push_blocks(o: &mut String, bs: &[Block]) {
             Block::Paragraph(c) => {
                 o.push_str(r#"{"type":"paragraph","content":"#);
                 push_inlines(o, c);
+                o.push('}');
+            }
+            Block::Aligned { align, content } => {
+                let _ = core::fmt::Write::write_fmt(
+                    o,
+                    format_args!(r#"{{"type":"paragraph","align":"{}","content":"#, align.name()),
+                );
+                push_inlines(o, content);
+                o.push('}');
+            }
+            Block::Image(im) => {
+                o.push_str(r#"{"type":"image","data":""#);
+                base64_encode(o, &im.data);
+                let _ = core::fmt::Write::write_fmt(
+                    o,
+                    format_args!(r#"","width":{},"height":{},"alt":"#, im.width, im.height),
+                );
+                push_str(o, &im.alt);
                 o.push('}');
             }
             Block::List(l) => {
@@ -467,7 +534,33 @@ fn push_blocks(o: &mut String, bs: &[Block]) {
                     }
                     row(o, r);
                 }
-                o.push_str("]}");
+                o.push(']');
+                if !t.spans.is_empty() {
+                    o.push_str(r#","spans":["#);
+                    for (j, s) in t.spans.iter().enumerate() {
+                        if j > 0 {
+                            o.push(',');
+                        }
+                        let _ = core::fmt::Write::write_fmt(
+                            o,
+                            format_args!(r#"{{"row":{},"col":{},"rows":{},"cols":{}}}"#, s.row, s.col, s.rows, s.cols),
+                        );
+                    }
+                    o.push(']');
+                }
+                if !t.cells.is_empty() {
+                    o.push_str(r#","cells":["#);
+                    for (j, c) in t.cells.iter().enumerate() {
+                        if j > 0 {
+                            o.push(',');
+                        }
+                        let _ = core::fmt::Write::write_fmt(o, format_args!(r#"{{"row":{},"col":{},"blocks":"#, c.row, c.col));
+                        push_blocks(o, &c.blocks);
+                        o.push('}');
+                    }
+                    o.push(']');
+                }
+                o.push('}');
             }
             Block::Quote(inner) => {
                 o.push_str(r#"{"type":"quote","blocks":"#);
@@ -496,4 +589,53 @@ pub fn to_json(doc: &Doc) -> String {
     push_blocks(&mut o, &doc.blocks);
     o.push('}');
     o
+}
+
+const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/// Standard base64 with padding.
+pub fn base64_encode(o: &mut String, data: &[u8]) {
+    for c in data.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for k in 0..4 {
+            if k <= c.len() {
+                o.push(B64[(n >> (18 - 6 * k) & 63) as usize] as char);
+            } else {
+                o.push('=');
+            }
+        }
+    }
+}
+
+/// Standard or URL-safe base64, padding optional, white space ignored.
+pub fn base64_decode(s: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(s.len() / 4 * 3);
+    let (mut acc, mut bits) = (0u32, 0u32);
+    let mut pad = false;
+    for b in s.bytes() {
+        let v = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            b'=' => {
+                pad = true;
+                continue;
+            }
+            b' ' | b'\t' | b'\n' | b'\r' => continue,
+            _ => return None,
+        };
+        if pad {
+            return None;
+        }
+        acc = acc << 6 | v as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
 }

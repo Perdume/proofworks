@@ -4,8 +4,9 @@
 //! fields. Used by the gate; also a quick way to see what a file holds.
 
 use crate::Part;
-use crate::model::Align;
-use crate::outline::{Kind, Line, Mark, Run, normalize_runs};
+use crate::image::Format;
+use crate::model::{Align, ParaAlign};
+use crate::outline::{Kind, Line, Mark, Run, fold_cell, normalize_runs};
 use crate::xml::{Element, Node, parse};
 use alloc::collections::BTreeMap;
 use alloc::format;
@@ -168,6 +169,10 @@ struct Reader<'a> {
     h: &'a Header,
     lines: Vec<Line>,
     list_ids: Vec<u32>,
+    /// Manifest item id -> the picture part's format.
+    pictures: BTreeMap<String, Format>,
+    /// Tables open around the current paragraph.
+    depth: u32,
 }
 
 /// Command string of a hyperlink back to the target (`#name` for bookmarks).
@@ -278,10 +283,18 @@ impl Reader<'_> {
         let sref: usize = num(p, "styleIDRef")?;
         let shape = self.h.paras.get(pref).ok_or_else(|| format!("paraPrIDRef {pref} out of range"))?;
         let style = self.h.styles.get(sref).ok_or_else(|| format!("styleIDRef {sref} out of range"))?;
+        if pb && self.depth > 0 {
+            return Err("page break inside a cell".to_string());
+        }
         if let Some(tbl) =
             p.elements().filter(|e| e.name == "hp:run").flat_map(|r| r.elements()).find(|e| e.name == "hp:tbl")
         {
             return self.table(tbl, pb);
+        }
+        if let Some(pic) =
+            p.elements().filter(|e| e.name == "hp:run").flat_map(|r| r.elements()).find(|e| e.name == "hp:pic")
+        {
+            return self.picture(pic, pb);
         }
         let runs = self.runs(p)?;
         let (htype, hid, hlevel) = &shape.head;
@@ -314,12 +327,35 @@ impl Reader<'_> {
         {
             Kind::Rule
         } else {
-            Kind::Para
+            match shape.align.as_str() {
+                "LEFT" => Kind::Aligned(ParaAlign::Left),
+                "CENTER" => Kind::Aligned(ParaAlign::Center),
+                "RIGHT" => Kind::Aligned(ParaAlign::Right),
+                "DISTRIBUTE" => Kind::Aligned(ParaAlign::Distribute),
+                _ => Kind::Para,
+            }
         };
         if !matches!(kind, Kind::Code) && style == "코드" {
             return Err("code style on a list paragraph".to_string());
         }
         self.lines.push(Line { kind, page_break: pb, runs });
+        Ok(())
+    }
+
+    /// A picture: its printed size, and its data must be a manifest item
+    /// with a part in a picture format.
+    fn picture(&mut self, pic: &Element, pb: bool) -> Result<(), String> {
+        let img = pic.child("hc:img").ok_or("picture without hc:img")?;
+        let id = img.get("binaryItemIDRef").ok_or("hc:img without binaryItemIDRef")?;
+        if !self.pictures.contains_key(id) {
+            return Err(format!("picture {id:?} is not a picture in the manifest"));
+        }
+        let sz = pic.child("hp:sz").ok_or("picture without hp:sz")?;
+        let (width, height) = (num(sz, "width")?, num(sz, "height")?);
+        if width == 0 || height == 0 {
+            return Err("picture of size 0".to_string());
+        }
+        self.lines.push(Line { kind: Kind::Image { width, height }, page_break: pb, runs: Vec::new() });
         Ok(())
     }
 
@@ -330,42 +366,73 @@ impl Reader<'_> {
         if trs.len() as u32 != rows {
             return Err(format!("rowCnt {rows} but {} rows", trs.len()));
         }
+        if rows == 0 || cols == 0 || rows as usize * cols as usize > 1 << 24 {
+            return Err(format!("table of {rows} x {cols}"));
+        }
         let head_row = trs.first().is_some_and(|tr| tr.elements().all(|tc| tc.get("header") == Some("1")));
         let header = tbl.get("repeatHeader") == Some("1") && head_row;
         self.lines.push(Line { kind: Kind::Table { rows, cols, header }, page_break: pb, runs: Vec::new() });
+        let (nr, nc) = (rows as usize, cols as usize);
+        // places taken by the cells read so far
+        let mut taken = alloc::vec![alloc::vec![false; nc]; nr];
+        self.depth += 1;
         for (r, tr) in trs.iter().enumerate() {
-            let tcs: Vec<&Element> = tr.elements().filter(|e| e.name == "hp:tc").collect();
-            if tcs.len() as u32 != cols {
-                return Err(format!("row {r} has {} cells, colCnt {cols}", tcs.len()));
-            }
-            for (c, tc) in tcs.iter().enumerate() {
+            let mut c = 0;
+            for tc in tr.elements().filter(|e| e.name == "hp:tc") {
+                while c < nc && taken[r][c] {
+                    c += 1;
+                }
+                if c == nc {
+                    return Err(format!("row {r} has more cells than colCnt {cols}"));
+                }
                 let addr = tc.child("hp:cellAddr").ok_or("cell without cellAddr")?;
                 if num::<usize>(addr, "rowAddr")? != r || num::<usize>(addr, "colAddr")? != c {
                     return Err(format!("cell {r},{c} has a wrong address"));
                 }
+                let (span_rows, span_cols): (u32, u32) = match tc.child("hp:cellSpan") {
+                    Some(sp) => (num(sp, "rowSpan")?, num(sp, "colSpan")?),
+                    None => (1, 1),
+                };
+                let (sr, sc) = (span_rows as usize, span_cols as usize);
+                if sr == 0 || sc == 0 || r + sr > nr || c + sc > nc {
+                    return Err(format!("cell {r},{c} spans {span_rows} x {span_cols} out of the table"));
+                }
+                for row in &mut taken[r..r + sr] {
+                    for x in &mut row[c..c + sc] {
+                        if *x {
+                            return Err(format!("cell {r},{c} overlaps another cell"));
+                        }
+                        *x = true;
+                    }
+                }
                 let sub = tc.child("hp:subList").ok_or("cell without subList")?;
                 let ps: Vec<&Element> = sub.elements().filter(|e| e.name == "hp:p").collect();
-                if ps.len() != 1 {
-                    return Err(format!("cell {r},{c} has {} paragraphs", ps.len()));
+                if ps.is_empty() {
+                    return Err(format!("cell {r},{c} has no paragraph"));
                 }
-                let pref: usize = num(ps[0], "paraPrIDRef")?;
-                let align = match self.h.paras.get(pref).map(|s| s.align.as_str()) {
-                    Some("CENTER") => Align::Center,
-                    Some("RIGHT") => Align::Right,
-                    Some("LEFT") => Align::Left,
-                    other => return Err(format!("cell alignment {other:?}")),
-                };
-                if ps[0].get("pageBreak") != Some("0") {
-                    return Err("page break inside a cell".to_string());
+                let at = self.lines.len();
+                for p in ps {
+                    if p.get("pageBreak") != Some("0") {
+                        return Err("page break inside a cell".to_string());
+                    }
+                    self.para(p)?;
                 }
-                let runs = self.runs(ps[0])?;
                 let head = tc.get("header") == Some("1");
-                self.lines.push(Line {
-                    kind: Kind::Cell { row: r as u32, col: c as u32, header: head, align },
-                    page_break: false,
-                    runs,
-                });
+                let cell = Kind::Cell {
+                    row: r as u32,
+                    col: c as u32,
+                    header: head,
+                    align: Align::None,
+                    rows: span_rows,
+                    cols: span_cols,
+                };
+                fold_cell(&mut self.lines, at, cell);
+                c += sc;
             }
+        }
+        self.depth -= 1;
+        if let Some(r) = taken.iter().position(|row| row.iter().any(|x| !x)) {
+            return Err(format!("row {r} has fewer cells than colCnt {cols}"));
         }
         Ok(())
     }
@@ -375,13 +442,33 @@ fn part<'a>(parts: &'a [Part], name: &str) -> Result<&'a [u8], String> {
     parts.iter().find(|p| p.name == name).map(|p| p.data.as_slice()).ok_or_else(|| format!("missing {name}"))
 }
 
+/// The pictures of the manifest (`Contents/content.hpf` items whose part is
+/// under `BinData/`), each checked: the part exists and is in a picture format.
+pub fn pictures(parts: &[Part]) -> Result<BTreeMap<String, Format>, String> {
+    let mut out = BTreeMap::new();
+    let Some(hpf) = parts.iter().find(|p| p.name == "Contents/content.hpf") else { return Ok(out) };
+    let x = parse(&hpf.data).map_err(|e| format!("content.hpf: {} at {}", e.what, e.at))?;
+    let Some(manifest) = x.child("opf:manifest") else { return Ok(out) };
+    for item in manifest.elements().filter(|e| e.name == "opf:item") {
+        let href = item.get("href").unwrap_or("");
+        if !href.starts_with("BinData/") {
+            continue;
+        }
+        let id = item.get("id").ok_or("manifest item without id")?;
+        let data = part(parts, href)?;
+        let f = Format::sniff(data).ok_or_else(|| format!("{href} is not a picture"))?;
+        out.insert(id.to_string(), f);
+    }
+    Ok(out)
+}
+
 /// Read the outline of a written package.
 pub fn read(parts: &[Part]) -> Result<Vec<Line>, String> {
     let hx = parse(part(parts, "Contents/header.xml")?).map_err(|e| format!("header.xml: {} at {}", e.what, e.at))?;
     let sx =
         parse(part(parts, "Contents/section0.xml")?).map_err(|e| format!("section0.xml: {} at {}", e.what, e.at))?;
     let h = header(&hx)?;
-    let mut r = Reader { h: &h, lines: Vec::new(), list_ids: Vec::new() };
+    let mut r = Reader { h: &h, lines: Vec::new(), list_ids: Vec::new(), pictures: pictures(parts)?, depth: 0 };
     for p in sx.elements() {
         if p.name != "hp:p" {
             return Err(format!("unexpected {} in the section", p.name));
