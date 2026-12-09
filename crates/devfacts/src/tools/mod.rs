@@ -4,10 +4,12 @@
 use mcpserve::Tool;
 
 pub mod repo;
+pub mod robots;
 
 /// Every tool, in registration order (the order of `tools/list`).
 pub fn all() -> Vec<Tool> {
     let mut tools = Vec::new();
     tools.extend(repo::tools());
+    tools.extend(robots::tools());
     tools
 }
