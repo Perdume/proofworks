@@ -15,3 +15,7 @@ node_modules/
 /research/dotenv-canon/oracles/bin/
 /research/dotenv-canon/oracles/python/lib/
 /research/dotenv-canon/oracles/rust/target/
+# csvguard oracle builds (research/csvguard/oracles/build.sh)
+/research/csvguard/oracles/bin/
+/research/csvguard/oracles/rust/target/
+/research/csvguard/oracles/rust/Cargo.lock
