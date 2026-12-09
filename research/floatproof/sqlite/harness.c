@@ -1,5 +1,5 @@
 /*
-** Real-SQLite oracle for crates/floatproof/src/sqlite.rs (SQLITE.md §7).
+** Real-SQLite oracle for crates/floatproof/src/sqlite.rs (SQLITE.md §8).
 ** Compiled together with the pinned amalgamation (run.sh):
 **
 **   cc -O2 -DSQLITE_AMALGAMATION_PATH='"…/sqlite3.c"' harness.c -lm

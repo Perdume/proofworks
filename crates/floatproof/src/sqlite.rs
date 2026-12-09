@@ -22,7 +22,7 @@
 //! read from `data/sqlite_pow10.txt`, extracted from the source by
 //! `research/floatproof/sqlite/extract_tables.py` and pinned by hash.
 //!
-//! [`fp10_convert2_w`] is the decimal -> binary scaling for a word of `w1`
+//! [`uscale_sq`] is the decimal -> binary scaling for a word of `w1`
 //! bits with `w2`-bit middle words (`w1 = 64, w2 = 32` is SQLite's); SQLITE.md
 //! proves the window lemma about it for every word size and the gate checks it
 //! exhaustively at small sizes.

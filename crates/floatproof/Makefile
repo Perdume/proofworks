@@ -25,12 +25,14 @@ CXX ?= g++
 	corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
 	link-all langs \
 	cert-xjb mutate-xjb pycheck-xjb harness-xjb \
-	cert-gouscale mutate-gouscale pycheck-gouscale harness-gouscale
+	cert-gouscale mutate-gouscale pycheck-gouscale harness-gouscale \
+	cert-sqlite mutate-sqlite pycheck-sqlite harness-sqlite
 
 verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 \
 	render render-mutate render-py link-tokens link \
 	cert-xjb mutate-xjb pycheck-xjb \
-	cert-gouscale mutate-gouscale pycheck-gouscale
+	cert-gouscale mutate-gouscale pycheck-gouscale \
+	cert-sqlite mutate-sqlite pycheck-sqlite
 	@echo "floatproof: all quick gates passed"
 
 build:
@@ -98,6 +100,24 @@ mutate-gouscale: build
 pycheck-gouscale:
 	@$(PY) -I tools/check_gouscale.py proofs
 
+# Gate 6j (SQLite 3.55.0, SQLITE.md): re-derive the REAL <-> TEXT certificate
+# byte for byte (table facts, lemma W's premises per power, every printing
+# section's 17-digit error bound and shortening cases, round trip of every
+# finite double), lemma W exhaustively at small word sizes, and the
+# cross-checks (random round trips, std on random and midpoint inputs). The
+# table file is pinned by hash (re-extracted from SQLite in harness-sqlite).
+cert-sqlite: build
+	@echo "e32b9e26e5fe19e7927702335080cdbe585d18de2f7603d709f2b71d8356fcfb  data/sqlite_pow10.txt" | sha256sum -c --quiet
+	@$(BIN) sqlite-cert check proofs
+
+# Gate 6k: each of the 8 injected defects in the SQLite model must be rejected.
+mutate-sqlite: build
+	@$(BIN) sqlite-cert mutate proofs
+
+# Gate 6l: independent Python re-derivation of the SQLite certificate.
+pycheck-sqlite:
+	@$(PY) -I tools/check_sqlite.py proofs
+
 # Gate 7: the f32 boundary-hard corpus is reproducible.
 corpus32: build
 	@mkdir -p $(TMP)/corpus
@@ -133,7 +153,7 @@ link:
 	@$(RESEARCH)/link/run.sh proofs sse2
 
 verify-full: verify corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
-	link-all langs harness-xjb harness-gouscale
+	link-all langs harness-xjb harness-gouscale harness-sqlite
 	@echo "floatproof: all full gates passed"
 
 # Gate 8: the f64 corpus is reproducible (compared with the committed .gz).
@@ -215,3 +235,10 @@ findings:
 	gzip -dc corpus/f64_hard.tsv.gz > $(TMP)-f64.tsv && cd $(HARNESS) && target/release/lexical_corpus $(TMP)-f64.tsv
 	cd $(HARNESS) && target/release/lexical_f32
 	cd $(HARNESS) && target/release/teju_f32
+
+# Gate 18: real SQLite 3.55.0 (amalgamation pinned by SHA3, built twice: default
+# and SQLITE_DISABLE_INTRINSIC) prints and reads every certificate value, the
+# f64 corpus, 10,000,000 random values and 100,000,000 random decimal strings
+# as the model does (UNVERIFIED without a C compiler or the download; ~50 s).
+harness-sqlite: build
+	@sh $(RESEARCH)/sqlite/run.sh $(abspath $(BIN)) $(CURDIR)/proofs

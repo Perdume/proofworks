@@ -373,7 +373,7 @@ def table_part(fails):
     )
     if r >= 5:
         fails.append("rmax")
-    for p in list(range(0, 27)) + [-1]:
+    for p in range(-4, 28):
         if not ok[p]:
             fails.append(f"exact/ceiling {p}")
     return lines

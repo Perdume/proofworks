@@ -5,7 +5,8 @@ pattern, checked certificates that two production f64/f32 printers, the
 one inside serde_json (`zmij` 1.0.23) and the one inside ssrJSON (`xjb`),
 print the shortest round-trip decimal for every finite input, and
 certificates that Go 1.27's float printing and parsing (`strconv`, fast
-unrounded scaling) are exact.
+unrounded scaling) are exact, and a certificate that SQLite 3.55's
+`CAST(CAST(x AS TEXT) AS REAL)` returns every finite double.
 No dependencies, `no_std` + `alloc`, `#![forbid(unsafe_code)]`, builds for
 wasm32.
 
@@ -157,7 +158,29 @@ independently; eight injected defects are each rejected. Real go1.27.5
 agrees with the model on every positive finite f32, every certificate value
 and 6,000,000 random lines (`make verify-full`). No defect found.
 
-## 5. A corpus for anyone who writes a float printer
+## 5. SQLite's REAL <-> TEXT conversions
+
+SQLite 3.52 rewrote its float conversions in 64-bit integer arithmetic and
+made `CAST(x AS TEXT)` round-trip (17 digits from an 18-digit decode, shortened
+when SQLite's own re-parse allows). [SQLITE.md](SQLITE.md) checks the 3.55.0
+code: lemma W says its decimal -> binary scaling (96-bit power, 32-bit middle
+words) is exact up to `(2 + |pm - P|) 2^-32` of the product's last bit, and
+the certificate bounds the 17-digit output per binade.
+
+| question | result |
+|---|---|
+| `CAST(CAST(x AS TEXT) AS REAL) == x` | certified for every finite double (`-0.0` comes back as `+0.0`) |
+| `sqlite3Fp10Convert2(d, p)` correctly rounded | certified for every `d < 2^64` and `p`, on exact ties and outside a `2^-38` ulp window around each rounding boundary |
+| inputs inside that window, n-digit `printf` digits | outside the certificate (counted by `sqlite-cert counts`; results kept in private notes) |
+
+`floatproof sqlite-cert check` re-derives the certificate in 0.2 s, checks
+lemma W exhaustively at small word sizes and runs the cross-checks; the
+Python checker reproduces it byte for byte; eight injected defects are each
+rejected. Real SQLite 3.55.0 (both product branches) agrees with the model on
+every certificate value, the f64 corpus, 10,000,000 random values printed and
+read back and 100,000,000 random decimal strings (`make verify-full`).
+
+## 6. A corpus for anyone who writes a float printer
 
 `corpus/f64_hard.tsv.gz` (48,587 values) and `corpus/f32_hard.tsv` (5,837)
 hold, for every binade, the significands whose exact decimal expansion sits
@@ -190,6 +213,9 @@ floatproof zmij-render gen|check|mutate [DIR] rendering certificate: derive, re-
 floatproof xjb-cert gen|check|mutate [DIR]   the same for xjb
 floatproof gouscale-cert gen|check|mutate [DIR]   the same for Go's uscale (GOUSCALE.md)
 floatproof gouscale-cert f32-all             Go model vs certified zmij model, all f32
+floatproof sqlite-cert gen|check|mutate|counts [DIR]   SQLite 3.55 REAL <-> TEXT (SQLITE.md)
+floatproof sqlite-cert values|lines          certificate values; model answers to harness lines
+floatproof sqlite-cert render-digest|parse-digest N SEED   model side of the random harness runs
 floatproof corpus [DIR] [f32|f64]            rebuild the boundary-hard corpus
 ```
 
@@ -204,9 +230,11 @@ mutations rejected, the token alignment, the real zmij 1.0.23 source
 linked in the default configuration (needs the cargo cache or
 static.crates.io; without them it fails as UNVERIFIED), and the four Go
 certificates with lemma U, cross-checks, 8/8 mutations and their Python
-checker. `make verify-full`
+checker, and the SQLite certificate with lemma W, cross-checks, 8/8
+mutations and its Python checker. `make verify-full`
 adds the real-crate harness (zmij, half), nightly std `f16`,
 numpy/ml_dtypes, the f64 corpus rebuild, the printer differential, the link
 in the other five build configurations, other languages' printers on the
 corpus (research/floatproof/oracles/langs), the xjb C++ harness and the
-real-Go oracle for the uscale certificates (go1.27.5).
+real-Go oracle for the uscale certificates (go1.27.5) and the real SQLite
+3.55.0 harness (amalgamation pinned by SHA3, built twice).

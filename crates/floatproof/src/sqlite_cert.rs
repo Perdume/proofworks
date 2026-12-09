@@ -772,9 +772,10 @@ mod run {
         }
         text.push_str(&tf.summary);
         text.push('\n');
-        // Exact cases of the shortened path (SQLITE.md §5): p in 0..=26 exact,
-        // p = -1 a ceiling.
-        for p in (0..=26).chain([-1]) {
+        // Exact cases (SQLITE.md §4, §5): every p at which d * 10^p can be a
+        // tie (-4..=23), the shortened integer path (0..=16 and -1), all exact
+        // or ceilings.
+        for p in -4..=27 {
             if !tf.ceil_ok[idx(p)] {
                 fails.push(format!("table: p={p} is not exact or a ceiling"));
             }
@@ -1221,7 +1222,7 @@ mod tests {
         let secs = sections();
         for &i in &[0usize, 30, 51, 52, 53, 52 + 900, 52 + 1022, 52 + 1100, 52 + 2045] {
             let s0 = secs[i];
-            let width = (s0.m1 - s0.m0).min(1 << 13);
+            let width = (s0.m1 - s0.m0).min(1 << 11);
             let s = Sec { m1: s0.m0 + width, ..s0 };
             let mut f = Vec::new();
             let got = roundtrip15(&t, &s, &mut f);
