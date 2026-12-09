@@ -11,10 +11,12 @@ H07-x7298.tar	H07	witness	p+o+r+7+8 | g+i
 H08-r5620.tar	H08	witness	g+p+o+r+i | 7+8
 H09-r398.tar	H09	witness	g+p+o+r+i | 7+8
 H10-L-old.tar	H10	witness	g+p+o+7+8+i | r
+M01-pax-header-empty-name.tar	M01	witness	g+p+o+r+8+i | 7
 M01-r175.tar	M01	witness	g+p+o+r+i | 7+8
 M02-r15843.tar	M02	witness	g+p+o+r+i | 7+8
 M03-r7990.tar	M03	witness	g+7+8+i | p+o+r
 M04-x7377.tar	M04	witness	g+p+o+7+8+i | r
+M05-longname-with-linkname.tar	M05	witness	g+p+o+r+8+i | 7
 M05-r794.tar	M05	witness	g+8+i | p+o+r | 7
 M06-r15525.tar	M06	witness	p+o+r | g+i | 7+8
 M07-r3120.tar	M07	witness	g+p+o+r+7+8 ; error: i

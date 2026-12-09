@@ -1,0 +1,23 @@
+[package]
+name = "robotsguard"
+version = "0.1.0"
+description = "robots.txt without dependencies: Google's parser and matcher (google/robotstxt) ported byte for byte, verified models of CPython's urllib.robotparser across the releases that changed it, and a lint for the lines they read differently"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/robotsguard"
+publish = false
+keywords = ["robots", "robotstxt", "rfc9309", "crawler", "no_std"]
+categories = ["web-programming", "parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "robotsguard"
+path = "src/bin/robotsguard.rs"
+required-features = ["std"]
