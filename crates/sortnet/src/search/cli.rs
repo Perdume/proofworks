@@ -2,6 +2,7 @@
 //!
 //! ```text
 //! sortnet search outputs <net.txt>
+//! sortnet search dump <spec> --out <file> [--fix c=1,..]   (outputs as raw little-endian u64)
 //! sortnet search prefix <spec> [--beam B] [--keep K] [--asym] [--threads T] [--out DIR]
 //!     spec: green<d> | vv16 | vv16x2 | file:<path> | stack:<specA>+<specB>
 //! sortnet search encode <prefix.txt> --depth D [--asym] [--noend] [--both] [--fix c=1,..]
@@ -186,6 +187,20 @@ pub fn run(args: &[String]) -> ExitCode {
                 uns,
                 t.elapsed().as_secs_f64()
             );
+            ExitCode::SUCCESS
+        }
+        "dump" => {
+            // sortnet search dump <spec> --out <file> [--fix ..]: outputs as raw little-endian u64
+            let spec = pos
+                .first()
+                .unwrap_or_else(|| die("dump <spec> --out <file>"));
+            let net = prefix_spec(spec);
+            let fixed = fixed_opt(rest, net.channels());
+            let o = outputs_fixed(&net, &fixed);
+            let out = opt(rest, "--out").unwrap_or_else(|| die("--out"));
+            let bytes: Vec<u8> = o.iter().flat_map(|v| v.to_le_bytes()).collect();
+            std::fs::write(&out, bytes).unwrap_or_else(|e| die(&e.to_string()));
+            println!("n={} outputs={} -> {out}", net.channels(), o.len());
             ExitCode::SUCCESS
         }
         "prefix" => {
