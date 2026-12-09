@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/jsonpatch"
 publish = false
 keywords = ["json-patch", "rfc6902", "merge-patch", "rfc7386", "no_std"]
 categories = ["parser-implementations", "no-std", "data-structures"]

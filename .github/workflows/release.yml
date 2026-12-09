@@ -1,0 +1,125 @@
+# Prebuilt binaries for every proofworks tool (GAPS.md §G4, RELEASING.md).
+#
+# - Tag push `v*`: build all binaries for 5 targets, smoke-run them, and create a DRAFT
+#   GitHub release with one archive per target and SHA256SUMS. A maintainer reviews the
+#   draft and presses Publish; nothing becomes public before that.
+# - Pull requests that touch manifests, licenses or this release tooling, and manual runs:
+#   the same build and `make publish-check`, artifacts only, no release.
+# - crates.io is never touched here. Every crate keeps `publish = false` until the naming
+#   decision in GAPS.md §G4/§G9 is made.
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/release.py
+      - Cargo.toml
+      - 'crates/*/Cargo.toml'
+      - 'LICENSE-*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+      - name: make publish-check (manifest lint + cargo publish --dry-run of every crate)
+        run: make publish-check
+      - name: crates.io name report (information only)
+        continue-on-error: true
+        run: python3 scripts/release.py names >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl,  os: ubuntu-latest,    smoke: true }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm, smoke: true }
+          - { target: aarch64-apple-darwin,       os: macos-latest,     smoke: true }
+          - { target: x86_64-apple-darwin,        os: macos-latest,     smoke: false } # cross build on Apple silicon
+          - { target: x86_64-pc-windows-msvc,     os: windows-latest,   smoke: true }
+    env:
+      CARGO_PROFILE_RELEASE_STRIP: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Rust stable + ${{ matrix.target }}
+        run: |
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+          rustup default stable
+          rustc --version
+      - name: cargo build --release (every binary)
+        run: cargo build --release --workspace --bins --target ${{ matrix.target }}
+      - name: smoke (each binary starts and exits)
+        if: matrix.smoke
+        run: python scripts/release.py smoke ${{ matrix.target }}
+      - name: bundle
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="$GITHUB_REF_NAME"; else version="dev-${GITHUB_SHA::7}"; fi
+          python scripts/release.py bundle ${{ matrix.target }} "$version" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proofworks-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/v') && 90 || 7 }}
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [publish-check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: proofworks-*
+          merge-multiple: true
+      - name: SHA256SUMS
+        working-directory: dist
+        run: |
+          cat *.sha256 > SHA256SUMS
+          rm *.sha256
+          cat SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -eq 5
+      - name: release notes
+        run: python3 scripts/release.py notes "$GITHUB_REF_NAME" > notes.md
+      - name: draft release (a maintainer publishes it)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag \
+            --title "proofworks $GITHUB_REF_NAME" --notes-file notes.md

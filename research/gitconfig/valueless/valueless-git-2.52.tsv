@@ -27,12 +27,14 @@ color.interactive.prompt	add -i with color	11
 core.alternateRefsCommand	rev-list --alternate-refs	11	
 core.alternateRefsCommand	fetch	11	error: rev-list died of signal 11
 core.alternateRefsCommand	pull	11	error: fetch died of signal 11
+core.alternateRefsCommand	push	11	error: failed to push some refs to '../upstream.git'
 core.alternateRefsCommand	fetch (remote group)	11	error: could not fetch origin
 core.alternateRefsCommand	fetch --all	11	error: rev-list died of signal 11
 core.alternateRefsCommand	pull --rebase	11	error: fetch died of signal 11
 core.alternateRefsPrefixes	rev-list --alternate-refs	11	
 core.alternateRefsPrefixes	fetch	11	error: rev-list died of signal 11
 core.alternateRefsPrefixes	pull	11	error: fetch died of signal 11
+core.alternateRefsPrefixes	push	11	error: failed to push some refs to '../upstream.git'
 core.alternateRefsPrefixes	fetch (remote group)	11	error: could not fetch origin
 core.alternateRefsPrefixes	fetch --all	11	error: rev-list died of signal 11
 core.alternateRefsPrefixes	pull --rebase	11	error: fetch died of signal 11

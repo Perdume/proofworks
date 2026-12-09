@@ -11,12 +11,14 @@
 //! with no value and only then, and lint::valueless_crash must name every
 //! recorded command for its release.
 
-use gitconfig::lint::{Hazard, lint, valueless_crash};
+use gitconfig::lint::{Hazard, lint, valueless_crash, valueless_dies};
 use std::collections::{BTreeMap, BTreeSet};
 
 const OLD: &str = include_str!("../../../research/gitconfig/valueless/valueless-git-2.43.tsv");
 const NEW: &str = include_str!("../../../research/gitconfig/valueless/valueless-git-2.52.tsv");
 const FIXED: &str = include_str!("../../../research/gitconfig/valueless/fixed-git-2.52.tsv");
+const DIES_OLD: &str = include_str!("../../../research/gitconfig/valueless/dies-git-2.43.tsv");
+const DIES_NEW: &str = include_str!("../../../research/gitconfig/valueless/dies-git-2.52.tsv");
 
 /// `[section "sub"]` and the name, for a key as the probe wrote it.
 fn config(key: &str, value: Option<&str>) -> String {
@@ -149,4 +151,61 @@ fn examples() {
     for key in ["core.bare", "user.useConfigOnly", "color.ui", "fetch.prune"] {
         assert!(!reported(key, None), "{key}");
     }
+}
+
+/// The rows of a dies.py record where git's message names the key: the
+/// key died on its missing value, not on what it does when true.
+fn dies(record: &str) -> BTreeMap<String, BTreeSet<String>> {
+    let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for line in record.lines().filter(|l| !l.starts_with('#')) {
+        let f: Vec<&str> = line.split('\t').collect();
+        let (key, cmd, msg) = (f[0], f[1], f.get(3).copied().unwrap_or(""));
+        let looks_like_key = key.split_once('.').is_some_and(|(s, _)| {
+            s.starts_with(|c: char| c.is_ascii_alphabetic())
+                && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        });
+        if looks_like_key && msg.to_lowercase().contains(&key.to_lowercase()) {
+            out.entry(key.to_string())
+                .or_default()
+                .insert(cmd.to_string());
+        }
+    }
+    out
+}
+
+#[test]
+fn dies_records() {
+    let (old, new) = (dies(DIES_OLD), dies(DIES_NEW));
+    let mut both = 0;
+    for (release, recs, is_old) in [("2.43", &old, true), ("2.52.0", &new, false)] {
+        for (key, cmds) in recs {
+            let text = config(key, None);
+            let found = lint(text.as_bytes()).unwrap();
+            assert!(
+                found
+                    .iter()
+                    .any(|f| matches!(f.hazard, Hazard::BadValue | Hazard::ValuelessCrash)),
+                "git {release}: {key} with no value"
+            );
+            let d = valueless_dies(canonical(key).as_bytes()).unwrap();
+            let (listed, all) = if is_old {
+                (d.git_2_43, d.every_2_43)
+            } else {
+                (d.git_2_52, d.every_2_52)
+            };
+            if !all {
+                let listed: BTreeSet<String> = listed.iter().map(|s| s.to_string()).collect();
+                assert_eq!(&listed, cmds, "git {release}: {key}");
+            }
+        }
+    }
+    for key in old.keys() {
+        both += usize::from(new.contains_key(key));
+    }
+    eprintln!(
+        "valueless dies: {} keys stop git 2.43 with no value, {} stop git 2.52.0 ({both} both), \
+         each reported (BadValue, or ValuelessCrash where some release crashes)",
+        old.len(),
+        new.len()
+    );
 }

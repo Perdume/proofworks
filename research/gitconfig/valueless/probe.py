@@ -118,7 +118,10 @@ def setup():
     open(f"{r}/g", "w").write("side\n")
     run("add", "g", cwd=r); run("commit", "-qm", "side", cwd=r)
     run("switch", "-q", "main", cwd=r)
-    open(f"{r}/.git/objects/info/alternates", "w").write(f"{W}/upstream.git/objects\n")
+    open(f"{r}/.git/objects/info/alternates", "w").write("../../../upstream.git/objects\n")
+    # Relative paths, so that each copy of the fixture fetches from and
+    # pushes to its own upstream.git.
+    run("remote", "set-url", "origin", "../upstream.git", cwd=r)
     run("config", "remotes.grp", "origin", cwd=r)
     open(f"{W}/patch", "wb").write(subprocess.run(
         [GIT, "diff", "HEAD~1", "HEAD"], cwd=r, env=env, capture_output=True).stdout)

@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/sfield"
 publish = false
 keywords = ["http", "rfc8941", "structured-fields", "header", "no_std"]
 categories = ["parser-implementations", "no-std", "web-programming"]
