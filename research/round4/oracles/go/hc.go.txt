@@ -1,0 +1,66 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"sort"
+
+	"github.com/hashicorp/hcl/v2"
+	"github.com/hashicorp/hcl/v2/hclsyntax"
+	ctyjson "github.com/zclconf/go-cty/cty/json"
+)
+
+func main() {
+	in, outp := "/tmp/probe_r4/hcl/docs.json", "/tmp/probe_r4/hcl/o_go.json"
+	if len(os.Args) > 2 {
+		in, outp = os.Args[1], os.Args[2]
+	}
+	b, _ := os.ReadFile(in)
+	var docs []string
+	json.Unmarshal(b, &docs)
+	out := []any{}
+	for _, d := range docs {
+		f, diags := hclsyntax.ParseConfig([]byte(d), "x.tf", hcl.InitialPos)
+		if diags.HasErrors() {
+			out = append(out, "ERR")
+			continue
+		}
+		attrs, diags := f.Body.JustAttributes()
+		if diags.HasErrors() {
+			out = append(out, "ERR")
+			continue
+		}
+		m := map[string]any{}
+		keys := []string{}
+		for k := range attrs {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		bad := false
+		for _, k := range keys {
+			v, dg := attrs[k].Expr.Value(nil)
+			if dg.HasErrors() {
+				bad = true
+				break
+			}
+			js, err := ctyjson.Marshal(v, v.Type())
+			if err != nil {
+				bad = true
+				break
+			}
+			var x any
+			dec := json.NewDecoder(bytes.NewReader(js))
+			dec.UseNumber()
+			dec.Decode(&x)
+			m[k] = x
+		}
+		if bad {
+			out = append(out, "ERR")
+		} else {
+			out = append(out, m)
+		}
+	}
+	o, _ := json.Marshal(map[string]any{"go hashicorp/hcl v2 (terraform, oracle)": out})
+	os.WriteFile(outp, o, 0644)
+}

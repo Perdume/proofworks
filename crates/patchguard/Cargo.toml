@@ -1,0 +1,19 @@
+[package]
+name = "patchguard"
+version = "0.1.0"
+description = "Unified diff applier that refuses ambiguous hunks, and a diff generator whose hunks match exactly one place"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "patchguard"
+required-features = ["std"]

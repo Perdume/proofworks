@@ -1,0 +1,26 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+
+	"k8s.io/apimachinery/pkg/api/resource"
+)
+
+func main() {
+	b, _ := os.ReadFile("/tmp/probe_r4/quantity/qs.json")
+	var qs []string
+	json.Unmarshal(b, &qs)
+	val, canon := []string{}, []string{}
+	for _, s := range qs {
+		q, err := resource.ParseQuantity(s)
+		if err != nil {
+			val, canon = append(val, "ERR"), append(canon, "ERR")
+			continue
+		}
+		val = append(val, q.AsDec().String())
+		canon = append(canon, q.String())
+	}
+	o, _ := json.Marshal(map[string][]string{"go apimachinery v0.37.3 (oracle)": val, "canon": canon})
+	os.WriteFile("/tmp/probe_r4/quantity/o_go.json", o, 0644)
+}

@@ -1,0 +1,52 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+
+	"github.com/distribution/reference"
+	"github.com/google/go-containerregistry/pkg/name"
+)
+
+func main() {
+	b, _ := os.ReadFile("/tmp/probe_r3/imgref/refs.json")
+	var refs []string
+	json.Unmarshal(b, &refs)
+	out := map[string][]any{}
+	for _, s := range refs {
+		if r, err := reference.ParseNormalizedNamed(s); err != nil {
+			out["go distribution/reference v0.6.0 (oracle: docker, containerd)"] = append(out["go distribution/reference v0.6.0 (oracle: docker, containerd)"], "ERR")
+		} else {
+			t, d := "", ""
+			if x, ok := r.(reference.Tagged); ok {
+				t = x.Tag()
+			}
+			if x, ok := r.(reference.Digested); ok {
+				d = x.Digest().String()
+			}
+			out["go distribution/reference v0.6.0 (oracle: docker, containerd)"] = append(out["go distribution/reference v0.6.0 (oracle: docker, containerd)"], []string{reference.Domain(r), reference.Path(r), t, d})
+		}
+		for _, mode := range []string{"strict", "weak"} {
+			opts := []name.Option{}
+			if mode == "strict" {
+				opts = append(opts, name.StrictValidation)
+			}
+			k := "go go-containerregistry name (" + mode + ")"
+			r, err := name.ParseReference(s, opts...)
+			if err != nil {
+				out[k] = append(out[k], "ERR")
+				continue
+			}
+			t, d := "", ""
+			if x, ok := r.(name.Tag); ok {
+				t = x.TagStr()
+			}
+			if x, ok := r.(name.Digest); ok {
+				d = x.DigestStr()
+			}
+			out[k] = append(out[k], []string{r.Context().RegistryStr(), r.Context().RepositoryStr(), t, d})
+		}
+	}
+	o, _ := json.Marshal(out)
+	os.WriteFile("/tmp/probe_r3/imgref/o_go.json", o, 0644)
+}

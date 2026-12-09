@@ -1,0 +1,23 @@
+# floatproof probe (2026-12-09T00:14:58Z): zmij 1.0.23 (serde_json 1.0.157's float formatter) vs ryu 1.0.23, rustc 1.97 --release
+# boundary set = every binary exponent x lowest/highest 512 mantissas; decimal-neighbour = k*10^p (k<1000) +-3 ulp; random = xorshift bit patterns
+boundary set: 2096128 values, mismatches 0, 0.2s
+decimal-neighbour set: 4378997 values, cumulative mismatches 0, 0.7s
+random: 1000000000 values, cumulative mismatches 0, total 123.7s
+
+# half 2.7.1 Display vs shortest round-trip digits, all 2^16 bit patterns
+f16: 63488 finite values; Display not round-tripping: 0; Display longer than shortest: 51338 (80.9%)
+    0x0001: half prints 0.000000059604645 (8 sig digits), shortest needs 1
+    0x0002: half prints 0.00000011920929 (8 sig digits), shortest needs 1
+    0x0003: half prints 0.00000017881393 (8 sig digits), shortest needs 1
+    0x0004: half prints 0.00000023841858 (8 sig digits), shortest needs 2
+bf16: 65280 finite values; Display not round-tripping: 0; Display longer than shortest: 63696 (97.6%)
+    0x0001: half prints 0.000000000000000000000000000000000000000091835 (5 sig digits), shortest needs 1
+    0x0002: half prints 0.000000000000000000000000000000000000000183671 (6 sig digits), shortest needs 1
+    0x0003: half prints 0.000000000000000000000000000000000000000275506 (6 sig digits), shortest needs 1
+    0x0004: half prints 0.000000000000000000000000000000000000000367342 (6 sig digits), shortest needs 1
+
+# earlier run in the same session (same binary before narrowing the check to zmij vs ryu), 2e8 random doubles:
+# Rust std `format!("{:e}")` picked a different last digit than ryu/zmij in 50,144 values (0.025%), e.g.
+#   bits=0x3e60000000000000 (= 2^-25 = 2.98023223876953125e-8 exactly): zmij/ryu 2.9802322387695312e-8, std 2.9802322387695313e-8
+# Both strings round-trip; the exact value sits halfway between the two 17-digit candidates, and ryu/zmij break the tie
+# to even while std rounds half up. serde_json output and format!("{}") can therefore differ in the last digit.

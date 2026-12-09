@@ -1,0 +1,28 @@
+K8s resource.Quantity cross-client probe — round 4
+===================================================
+Oracle: go k8s.io/apimachinery v0.37.3 resource.Quantity (parse -> canonical
+String()). This is the exact arithmetic the API server/kubelet use.
+Under test:
+  python kubernetes client  parse_quantity
+  js @kubernetes/client-node quantityToScalar
+  rust kube_quantity 0.9     (Display)
+
+Realistic corpus (qs.json, 1336 valid quantities apimachinery accepts all):
+  python k8s client   : accepts-invalid    0  rejects-valid    0  diff-value   0
+  js client-node      : accepts-invalid    0  rejects-valid  320  diff-value   7
+  rust kube_quantity  : accepts-invalid    0  rejects-valid    0  diff-value   0
+  JS rejects VALID decimal-SI quantities: '0.05G'(=50M), '0.05Gi'(=53687091200m)...
+  JS float error on millis: '1.05m' -> 0.0010500000000000002 (k8s exact 0.00105),
+    '13.1m' -> 0.013099999999999999, '15.05m' -> 0.015050000000000001 (7 cases).
+
+Random/fuzz corpus (qs_random.json, 2081 strings, apimachinery accepts 1571):
+  python k8s client   : accepts-invalid 122  rejects-valid  27
+  js client-node      : accepts-invalid  30  rejects-valid 612
+  rust kube_quantity  : accepts-invalid  19  rejects-valid 155
+  => NO non-Go client matches apimachinery. All three diverge in both directions.
+
+Conclusion: a zero-dep Rust+WASM Quantity engine (parse/canonicalize/compare/
+suffix) with exact apimachinery inf.Dec arithmetic is an indispensable primitive
+for the large non-Go K8s tooling ecosystem; verifiable in seconds against the
+apimachinery oracle. SURVIVES (earlier round-4 reject overturned by the
+random-corpus re-examination).

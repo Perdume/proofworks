@@ -1,0 +1,22 @@
+YAML cross-engine divergence probe — round 4
+=============================================
+Engines: pyyaml 6.0.3 safe_load | go yaml.v2 2.4.0 | go yaml.v3 3.0.1
+Corpus: 33 docs — duplicate keys, merge keys, anchors, tag/type coercions.
+
+3-way differing docs: 23 / 33. Classes:
+  dup-key 7, norway-bool 5, octal 2, date-ts 1, merge 3, anchor 2, inf/nan 3
+
+Headline divergences (silent, config-affecting):
+  DUPLICATE KEYS: `a: 1 / a: 2`  pyyaml & v2 = last-wins {a:2}; v3 = ERROR.
+    (incl. flow {a:1,a:2}, nested, quoted-vs-plain, explicit `? a`) — 7 forms.
+  NORWAY: on/off/yes/no  pyyaml & v2 coerce key to bool true/false (YAML 1.1);
+    v3 keeps string "on"/"off" (YAML 1.2). `v: y` -> v2 true, py/v3 "y".
+  OCTAL: `0o17` -> pyyaml keeps string "0o17"; v2/v3 = int 15. `012` -> all 10.
+  DATE: `2026-12-09` -> v3 coerces to RFC3339 timestamp; py/v2 keep string.
+  MERGE `<<`: repeated merge keys -> py last-wins; v3 ERROR. seq merge -> all err.
+  ANCHOR redefine `&x..&x`: pyyaml ComposerError; v2/v3 accept (last def).
+  inf/nan: pyyaml -> float inf/nan; go -> keeps as the typed float (JSON-unsafe).
+
+Impact: the same K8s/Ansible/CI YAML yields different data depending on engine;
+dup-key last-wins + Norway coercion are known policy-bypass / footgun vectors
+that remain live across the three dominant engines in 2026.

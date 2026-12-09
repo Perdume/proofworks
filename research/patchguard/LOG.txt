@@ -1,0 +1,93 @@
+# patchguard implementation runs (2026-12-09T00:47Z), 4 vCPU Xeon, rustc 1.97.0
+
+## make verify.patchguard (test summaries)
+drift bench: git model matches git apply on 6900 runs; refinement holds on 3206 patchguard applications
+drift bench gate (2,000 cases): silent misapplies patchguard -U3 0 / -U1 0, git apply on plain diffs 158; probe family correct: patchguard 242 >= git 241
+robustness: 100000 mutated patches, 41220 parsed, no panics
+fuzz: 100000 random edits round-trip; insert-only drift 88099 runs, 0 misapplies (git model on plain patches: 2913); one-join drift 74776 runs, 0 misapplies (git model on plain: 3414); refinement on 50226 applications; 10198 half-anchored hunks
+theorems T1: 19138 (file, edit) pairs, 19138 hunks: every unique patch applies to its base; anchors minimal on the left; 1965 hunks have no possible right anchor (the file's tail repeats)
+theorems T4 survival (two joins): 98886 runs; patchguard on unique -U1: 98598 correct, 288 refused, 0 wrong | patchguard on plain -U1: 97524 / 1362 / 0 | git apply model on plain -U1: 98832 / 0 / 54
+theorems T2 insert-only: 742074 runs; patchguard on unique -U1: 316101 correct, 425973 refused, 0 wrong | patchguard on plain -U1: 418014 / 313947 / 10113 | git apply model on plain -U1: 442773 / 278862 / 20439
+theorems T5 two joins (census): 1122858 runs; patchguard on unique -U1: 184203 correct, 916020 refused, 22635 wrong | patchguard on plain -U1: 325740 / 709953 / 87165 | git apply model on plain -U1: 344853 / 668412 / 109593
+theorems T3 one join: 1675548 runs (1965 half-anchored edits excluded); patchguard on unique -U1: 311886 correct, 1363662 refused, 0 wrong | patchguard on plain -U1: 528021 / 1088850 / 58677 | git apply model on plain -U1: 538518 / 1073232 / 63798
+
+## oracles.py over the exported bench (set kind applier)
+probe    plain    git      correct   241 refused   175 wrong    84
+probe    plain    gnu      correct   351 refused     3 wrong   146
+probe    plain    gnuF0    correct   264 refused   236 wrong     0
+probe    plain    jsdiff0  correct   241 refused   175 wrong    84
+probe    plain    jsdiff2  correct   314 refused     5 wrong   181
+probe    plain    diffy    correct   241 refused   175 wrong    84
+probe    plain    patchng  correct    73 refused   424 wrong     3
+probe    unique   git      correct   242 refused   258 wrong     0
+probe    unique   gnu      correct   341 refused    18 wrong   141
+probe    unique   gnuF0    correct   235 refused   265 wrong     0
+probe    unique   jsdiff0  correct   244 refused   256 wrong     0
+probe    unique   jsdiff2  correct   346 refused    60 wrong    94
+probe    unique   diffy    correct   244 refused   256 wrong     0
+probe    unique   patchng  correct    67 refused   433 wrong     0
+probe    unique1  git      correct   242 refused   258 wrong     0
+probe    unique1  gnu      correct   341 refused    18 wrong   141
+probe    unique1  gnuF0    correct   235 refused   265 wrong     0
+probe    unique1  jsdiff0  correct   244 refused   256 wrong     0
+probe    unique1  jsdiff2  correct   346 refused    60 wrong    94
+probe    unique1  diffy    correct   244 refused   256 wrong     0
+probe    unique1  patchng  correct    67 refused   433 wrong     0
+mixed    plain    git      correct   808 refused   618 wrong    74
+mixed    plain    gnu      correct  1064 refused   175 wrong   261
+mixed    plain    gnuF0    correct   805 refused   627 wrong    68
+mixed    plain    jsdiff0  correct   810 refused   612 wrong    78
+mixed    plain    jsdiff2  correct  1050 refused   170 wrong   280
+mixed    plain    diffy    correct   807 refused   612 wrong    81
+mixed    plain    patchng  correct   494 refused   987 wrong    19
+mixed    unique   git      correct   683 refused   817 wrong     0
+mixed    unique   gnu      correct   879 refused   481 wrong   140
+mixed    unique   gnuF0    correct   666 refused   834 wrong     0
+mixed    unique   jsdiff0  correct   687 refused   813 wrong     0
+mixed    unique   jsdiff2  correct  1007 refused   270 wrong   223
+mixed    unique   diffy    correct   688 refused   812 wrong     0
+mixed    unique   patchng  correct   432 refused  1068 wrong     0
+mixed    unique1  git      correct   744 refused   756 wrong     0
+mixed    unique1  gnu      correct   931 refused   420 wrong   149
+mixed    unique1  gnuF0    correct   728 refused   772 wrong     0
+mixed    unique1  jsdiff0  correct   748 refused   752 wrong     0
+mixed    unique1  jsdiff2  correct  1017 refused   247 wrong   236
+mixed    unique1  diffy    correct   749 refused   751 wrong     0
+mixed    unique1  patchng  correct   450 refused  1050 wrong     0
+hostile  plain    git      correct    34 refused   136 wrong   130
+hostile  plain    gnu      correct    83 refused    11 wrong   206
+hostile  plain    gnuF0    correct    34 refused   141 wrong   125
+hostile  plain    jsdiff0  correct    34 refused   132 wrong   134
+hostile  plain    jsdiff2  correct    91 refused     9 wrong   200
+hostile  plain    diffy    correct    32 refused   132 wrong   136
+hostile  plain    patchng  correct     7 refused   241 wrong    52
+hostile  unique   git      correct     6 refused   230 wrong    64
+hostile  unique   gnu      correct    34 refused    90 wrong   176
+hostile  unique   gnuF0    correct     6 refused   233 wrong    61
+hostile  unique   jsdiff0  correct     6 refused   222 wrong    72
+hostile  unique   jsdiff2  correct    93 refused    24 wrong   183
+hostile  unique   diffy    correct     5 refused   222 wrong    73
+hostile  unique   patchng  correct     3 refused   284 wrong    13
+hostile  unique1  git      correct    17 refused   214 wrong    69
+hostile  unique1  gnu      correct    40 refused    68 wrong   192
+hostile  unique1  gnuF0    correct    17 refused   215 wrong    68
+hostile  unique1  jsdiff0  correct    17 refused   206 wrong    77
+hostile  unique1  jsdiff2  correct    96 refused    20 wrong   184
+hostile  unique1  diffy    correct    15 refused   206 wrong    79
+hostile  unique1  patchng  correct    11 refused   275 wrong    14
+
+## history.py over 300 recent commits of six public repositories (heads: ripgrep 3e85c6c 2026-11-24, serde 0233d41 2026-12-08, requests 76dfda3 2026-12-03, express 43fca52 2026-11-02, cobra adbc881 2026-07-10, flask 49943b5 2026-10-30) and this repository
+ripgrep: 300 commits, 629 file diffs, 1349 git diff hunks; ambiguous at birth (3-line context matches >1 place in its own file): 10 (0.74%) in 5 files
+  patchguard diff: 1329 hunks, 158 widened beyond 3 lines (+532 context lines), 14 anchored on one side only; applied exactly by patchguard 629, git 629, GNU -F0 629, GNU 629 of 629; reanchor 629/629
+serde: 300 commits, 730 file diffs, 1664 git diff hunks; ambiguous at birth (3-line context matches >1 place in its own file): 33 (1.98%) in 13 files
+  patchguard diff: 1615 hunks, 384 widened beyond 3 lines (+2295 context lines), 5 anchored on one side only; applied exactly by patchguard 730, git 730, GNU -F0 730, GNU 730 of 730; reanchor 730/730
+requests: 300 commits, 534 file diffs, 1015 git diff hunks; ambiguous at birth (3-line context matches >1 place in its own file): 46 (4.53%) in 22 files
+  patchguard diff: 1006 hunks, 63 widened beyond 3 lines (+393 context lines), 1 anchored on one side only; applied exactly by patchguard 534, git 534, GNU -F0 534, GNU 534 of 534; reanchor 534/534
+express: 300 commits, 637 file diffs, 1131 git diff hunks; ambiguous at birth (3-line context matches >1 place in its own file): 6 (0.53%) in 4 files
+  patchguard diff: 1114 hunks, 85 widened beyond 3 lines (+311 context lines), 0 anchored on one side only; applied exactly by patchguard 637, git 637, GNU -F0 637, GNU 637 of 637; reanchor 637/637
+cobra: 300 commits, 602 file diffs, 1128 git diff hunks; ambiguous at birth (3-line context matches >1 place in its own file): 8 (0.71%) in 4 files
+  patchguard diff: 1109 hunks, 110 widened beyond 3 lines (+553 context lines), 6 anchored on one side only; applied exactly by patchguard 602, git 602, GNU -F0 602, GNU 602 of 602; reanchor 602/602
+flask: 300 commits, 905 file diffs, 1715 git diff hunks; ambiguous at birth (3-line context matches >1 place in its own file): 6 (0.35%) in 3 files
+  patchguard diff: 1701 hunks, 62 widened beyond 3 lines (+178 context lines), 0 anchored on one side only; applied exactly by patchguard 905, git 905, GNU -F0 905, GNU 905 of 905; reanchor 905/905
+proofworks: 22 commits, 68 file diffs, 218 git diff hunks; ambiguous at birth (3-line context matches >1 place in its own file): 0 (0.00%) in 0 files
+  patchguard diff: 217 hunks, 5 widened beyond 3 lines (+15 context lines), 2 anchored on one side only; applied exactly by patchguard 68, git 68, GNU -F0 68, GNU 68 of 68; reanchor 68/68

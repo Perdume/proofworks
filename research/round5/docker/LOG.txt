@@ -1,0 +1,37 @@
+Dockerfile parser-desync probe — round 5
+=========================================
+Oracle: moby/buildkit v0.35.1 frontend/dockerfile/parser (the real docker build parser).
+Under test:
+  python dockerfile-parse 2.0.1 (atomic-reactor / OpenShift; also checkov's lib)
+  js     docker-file-parser
+
+Corpus: 65 Dockerfiles (continuations, comments, parser directives, heredocs, CRLF, JSON/shell forms).
+
+Structure divergence vs buildkit:
+  python dockerfile-parse: 27/65 differ
+  js docker-file-parser  : 19/65 differ
+
+Headline class — HEREDOCS (standard Dockerfile syntax since BuildKit 1.4 / Docker 23):
+  `RUN <<EOF\necho a\necho b\nEOF`
+     buildkit: [FROM, RUN]              (one RUN with a heredoc body)
+     python  : [FROM, RUN, ECHO, ECHO, EOF]   (body lines become phantom instructions)
+     node    : [FROM, RUN, ECHO, ECHO, EOF]
+  `COPY <<EOF /x\nhello\nEOF`
+     buildkit: [FROM, COPY];  python/node: [FROM, COPY, HELLO, EOF]
+  14/65 heredoc docs mis-structured by both.
+
+REAL-WORLD IMPACT — Checkov 3.4.14 Dockerfile scan (uses dockerfile_parse):
+  Checkov added a HARDCODED preprocessor `convert_multiline_commands` that only
+  rewrites lines matching exactly `RUN <<EOF ... EOF`. Everything else leaks the
+  heredoc body to dockerfile_parse as phantom instructions.
+
+  Container that RUNS AS ROOT (no USER) -> CKV_DOCKER_3 must FAIL.
+  Hide a phantom `USER 1000` inside a RUN heredoc body:
+    delimiter <<EOF (default) : preprocessor fires  -> CKV_DOCKER_3 FAILS (correct)
+    delimiter <<END (custom)  : preprocessor misses  -> phantom USER seen -> CKV_DOCKER_3 PASSES (BYPASS)
+    delimiter <<-EOF (dash)   : preprocessor misses  -> phantom USER seen -> CKV_DOCKER_3 PASSES (BYPASS)
+  => failed checks drop 2 -> 1; the root-user finding is silently suppressed,
+     parsing_errors=0. buildkit treats USER as shell text (still root).
+  Trivially attacker/mistake-triggerable (heredoc delimiters are arbitrary).
+  Demonstrates why a hardcoded string-replace is no substitute for a real
+  buildkit-matching parser.
