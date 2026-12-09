@@ -222,15 +222,15 @@ fn parse_cmd(urls: &[String], base: Option<&str>, json: bool, out: &mut impl Wri
     Ok(failed)
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let mut args = std::env::args().skip(1);
+    let mut args = cli::args().skip(1);
     let Some(cmd) = args.next() else {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing command");
     };
     if cmd == "help" {
-        print!("{USAGE}");
+        print!("{}", cli::usage_text(USAGE));
         return ExitCode::SUCCESS;
     }
     if !matches!(cmd.as_str(), "diff" | "check" | "parse") {

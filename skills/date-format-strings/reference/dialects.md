@@ -30,7 +30,7 @@ pattern whose output is parsed by a program should have no names at all.
 ## java.time `DateTimeFormatter` (`-d java`)
 
 ```console
-$ datefmt tokens -d java 'G uuuu yyyy yy YYYY ww MM MMM MMMM dd D DDD EEE e a B hh HH kk KK mm ss SSS n VV z zzzz O XXX xx Z' | grep -v literal
+$ proofkit datefmt tokens -d java 'G uuuu yyyy yy YYYY ww MM MMM MMMM dd D DDD EEE e a B hh HH kk KK mm ss SSS n VV z zzzz O XXX xx Z' | grep -v literal
     0  G     abbreviated era
     2  uuuu  year (proleptic, signed), at least 4 digits, '+' when longer
     7  yyyy  year of era, at least 4 digits, '+' when longer
@@ -74,14 +74,14 @@ number, `S` is the millisecond *count* (so `SSSSSS` is zero-padded milliseconds)
 rejected, and `''` inside a quoted section is a quote in java.time only:
 
 ```console
-$ datefmt compare "u|SSSSSS|''''" -t 2025-12-29T13:05:09.123456Z; echo "exit=$?"
+$ proofkit datefmt compare "u|SSSSSS|''''" -t 2025-12-29T13:05:09.123456Z; echo "exit=$?"
 u|SSSSSS|''''
   2025-12-29T13:05:09.123456Z
     "2025|123456|'"   java
     "1|000123|''"     java-sdf
     "2025|123000|''"  icu date-fns
 exit=1
-$ datefmt lint -d java-sdf 'yyyy-MM-dd u'; echo "exit=$?"
+$ proofkit datefmt lint -d java-sdf 'yyyy-MM-dd u'; echo "exit=$?"
 yyyy-MM-dd u:12: high: SimpleDateFormat u is the day-of-week number (1 = Monday): 1 on 2025-12-29; java.time and ICU read u as the year [datefmt/sdf-u-weekday]
 exit=1
 ```
@@ -96,7 +96,7 @@ week) and `i` (ISO weekday), and throws on `YYYY`, `YY`, `D` and `DD` unless the
 differ between all four:
 
 ```console
-$ datefmt compare 'h:mm a|h:mm B|h:mm b' -t 2025-12-29T00:00:00Z; echo "exit=$?"
+$ proofkit datefmt compare 'h:mm a|h:mm B|h:mm b' -t 2025-12-29T00:00:00Z; echo "exit=$?"
 h:mm a|h:mm B|h:mm b
   java: java rejects the pattern at byte 19: unknown pattern letter: b
   java-sdf: java-sdf rejects the pattern at byte 12: illegal pattern character 'B'
@@ -104,7 +104,7 @@ h:mm a|h:mm B|h:mm b
     "12:00 AM|12:00 in the morning|12:00 AM"  icu
     "12:00 AM|12:00 at night|12:00 midnight"  date-fns
 exit=1
-$ datefmt compare 'yyyy-MM-dd zzzz' -t 2025-07-04T09:08:07Z -z Asia/Seoul; echo "exit=$?"
+$ proofkit datefmt compare 'yyyy-MM-dd zzzz' -t 2025-07-04T09:08:07Z -z Asia/Seoul; echo "exit=$?"
 yyyy-MM-dd zzzz
   2025-07-04T09:08:07Z
     "2025-07-04 Korean Standard Time"  java java-sdf icu
@@ -115,7 +115,7 @@ exit=1
 ## The strftime family (`-d c`, `python`, `ruby`, `php`)
 
 ```console
-$ datefmt tokens -d python '%Y %G %V %U %W %j %m %d %e %H %I %M %S %f %p %z %:z %Z %s %F %T' | grep -v literal
+$ proofkit datefmt tokens -d python '%Y %G %V %U %W %j %m %d %e %H %I %M %S %f %p %z %:z %Z %s %F %T' | grep -v literal
     0  %Y    year (proleptic, signed), at least 4 digits
     3  %G    ISO week-based year, at least 4 digits
     6  %V    ISO week number, at least 2 digits
@@ -143,7 +143,7 @@ The extensions are not portable. Outside the C99 set each library adds its own, 
 print a conversion they do not know as text instead of failing:
 
 ```console
-$ datefmt compare '%-d|%e|%:z|%f|%L|%N|%P|%k|%l|%s' -t 2025-07-04T09:08:07.5Z -z Asia/Seoul; echo "exit=$?"
+$ proofkit datefmt compare '%-d|%e|%:z|%f|%L|%N|%P|%k|%l|%s' -t 2025-07-04T09:08:07.5Z -z Asia/Seoul; echo "exit=$?"
 %-d|%e|%:z|%f|%L|%N|%P|%k|%l|%s
   2025-07-04T09:08:07.5Z
     "4| 4|%:z|%f|%L|%N|pm|18| 6|1751620087"             c

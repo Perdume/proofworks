@@ -27,9 +27,9 @@ options:
 exit status: 0 success, 2 usage error (including a BASE without a scheme) or I/O error
 ";
 
-fn main() {
+pub fn main() {
     cli::std_flags(USAGE);
-    let args = cli::operands(std::env::args().skip(1).collect());
+    let args = cli::operands(cli::args().skip(1).collect());
     let Some(base) = args.first() else {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing BASE")

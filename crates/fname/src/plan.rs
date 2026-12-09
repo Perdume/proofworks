@@ -80,23 +80,36 @@ pub struct Plan {
     pub order_key: Os,
 }
 
-/// Placeholder names a template understands without a roster.
-const BUILTIN: &[&str] = &[
-    "원래이름",
-    "original",
-    "현재이름",
-    "current",
-    "번호",
-    "n",
-    "날짜",
-    "date",
-    "찍은날짜",
-    "taken",
-    "수정날짜",
-    "modified",
-    "확장자",
-    "ext",
+/// Placeholder names a template understands without a roster, by meaning: every spelling of
+/// one placeholder, and what it fills (for the message when a roster column takes a spelling).
+const BUILTIN: &[(&[&str], &str)] = &[
+    (&["원래이름", "original"], "원래 이름"),
+    (&["현재이름", "current"], "앞 규칙까지 바뀐 이름"),
+    (&["번호", "순번", "n", "seq"], "파일 순서 번호"),
+    (&["날짜", "date"], "파일 날짜"),
+    (&["찍은날짜", "taken"], "찍은 날짜"),
+    (&["수정날짜", "modified"], "수정한 날짜"),
+    (&["확장자", "ext"], "확장자"),
 ];
+
+fn builtin(name: &str) -> Option<(&'static [&'static str], &'static str)> {
+    BUILTIN.iter().find(|(names, _)| names.contains(&name)).copied()
+}
+
+/// Built-in placeholder names that a user variable or a roster column defines too; the
+/// variable or column fills them (a class list's `번호` is the attendance number, not the
+/// file's place in the folder).
+fn shadowed(rules: &Rules) -> BTreeSet<&'static str> {
+    let mut out = BTreeSet::new();
+    for name in BUILTIN.iter().flat_map(|(names, _)| names.iter().copied()) {
+        let column =
+            || rules.roster.as_ref().is_some_and(|r| r.people.iter().any(|p| p.fields.iter().any(|(k, _)| k == name)));
+        if rules.vars.iter().any(|(k, _)| k == name) || column() {
+            out.insert(name);
+        }
+    }
+    out
+}
 const ROSTER_BUILTIN: &[&str] = &["학번", "id", "이름", "name", "별칭", "alias", "성명", "별명", "번호표"];
 
 /// Splits a template into literal text and placeholder names.
@@ -150,6 +163,8 @@ struct Ctx<'a> {
     name_rank: Vec<usize>,
     matches: Option<&'a Report>,
     valid: Vec<bool>,
+    /// See [`shadowed`].
+    own: BTreeSet<&'static str>,
 }
 
 fn date_of(meta: &rules::Meta, from: DateFrom) -> Option<DateTime> {
@@ -264,14 +279,15 @@ fn apply(ctx: &Ctx, ri: usize, f: usize, stem: &mut String, ext: &mut String) ->
                 }
                 let n = ctx.files.len() as u64;
                 let meta = &ctx.files[f].meta;
+                let own = ctx.own.contains(text.as_str());
                 let v: String = match text.as_str() {
-                    "원래이름" | "original" => os::split_ext(&ctx.names[f]).0.to_string(),
-                    "현재이름" | "current" => stem.clone(),
-                    "번호" | "n" => {
+                    "원래이름" | "original" if !own => os::split_ext(&ctx.names[f]).0.to_string(),
+                    "현재이름" | "current" if !own => stem.clone(),
+                    "번호" | "순번" | "n" | "seq" if !own => {
                         let w = digits(n.max(1));
                         format!("{:0w$}", ctx.name_rank[f] + 1)
                     }
-                    "날짜" | "date" | "찍은날짜" | "taken" | "수정날짜" | "modified" => {
+                    "날짜" | "date" | "찍은날짜" | "taken" | "수정날짜" | "modified" if !own => {
                         let from = match text.as_str() {
                             "날짜" | "date" => DateFrom::TakenOrModified,
                             "찍은날짜" | "taken" => DateFrom::Taken,
@@ -284,7 +300,7 @@ fn apply(ctx: &Ctx, ri: usize, f: usize, stem: &mut String, ext: &mut String) ->
                             }
                         }
                     }
-                    "확장자" | "ext" => ext.strip_prefix('.').unwrap_or("").to_string(),
+                    "확장자" | "ext" if !own => ext.strip_prefix('.').unwrap_or("").to_string(),
                     other => {
                         if let Some((_, v)) = ctx.rules.vars.iter().find(|(k, _)| k == other) {
                             v.clone()
@@ -329,7 +345,7 @@ fn validate(rule: &Rule, rules: &Rules) -> Result<(), String> {
                 if !is_ph {
                     continue;
                 }
-                let known = BUILTIN.contains(&name.as_str())
+                let known = builtin(&name).is_some()
                     || rules.vars.iter().any(|(k, _)| *k == name)
                     || rules.roster.as_ref().is_some_and(|r| {
                         ROSTER_BUILTIN.contains(&name.as_str())
@@ -398,6 +414,32 @@ pub fn plan(files: &[FileIn], rules: &Rules, target: Os) -> Plan {
             issues.push(Issue::new(Code::BadRule, Level::Error, format!("{}번째 규칙({}): {why}", ri + 1, r.label())));
         }
     }
+    // A built-in placeholder that a roster column or a variable fills instead is said once.
+    let own = shadowed(rules);
+    let mut told: BTreeSet<String> = BTreeSet::new();
+    for (ri, r) in rules.rules.iter().enumerate() {
+        let Rule::Template { pattern } = r else { continue };
+        if !valid[ri] {
+            continue;
+        }
+        for (is_ph, name) in template_parts(pattern).unwrap_or_default() {
+            if !is_ph || !own.contains(name.as_str()) || !told.insert(name.clone()) {
+                continue;
+            }
+            let what = if rules.vars.iter().any(|(k, _)| *k == name) {
+                format!("직접 정한 '{name}' 값")
+            } else {
+                format!("명단의 '{name}' 열 값")
+            };
+            let mut message = format!("'{{{name}}}'에는 {what}을 넣었어요");
+            if let Some((names, meaning)) = builtin(&name) {
+                if let Some(alt) = names.iter().find(|a| !own.contains(**a)) {
+                    message.push_str(&format!(". {meaning}{} '{{{alt}}}'{} 쓰세요", ko::eun(meaning), ko::ro(alt)));
+                }
+            }
+            issues.push(Issue::new(Code::Shadowed, Level::Info, message));
+        }
+    }
     let rank_list: Vec<Option<Vec<usize>>> = rules
         .rules
         .iter()
@@ -408,7 +450,8 @@ pub fn plan(files: &[FileIn], rules: &Rules, target: Os) -> Plan {
         .collect();
     let name_rank = ranks(&names, files, SortBy::Name, false);
     let report = rules.roster.as_ref().map(|r| roster::report(files.iter().map(|f| f.name.as_str()), r));
-    let ctx = Ctx { files, names: names.clone(), rules, ranks: rank_list, name_rank, matches: report.as_ref(), valid };
+    let ctx =
+        Ctx { files, names: names.clone(), rules, ranks: rank_list, name_rank, matches: report.as_ref(), valid, own };
 
     // 1. Desired names.
     let mut desired: Vec<String> = Vec::with_capacity(n);

@@ -10,9 +10,12 @@
 //! * [`cnf`]: DIMACS I/O and the Ramsey formula restricted to graphs with a
 //!   prescribed automorphism of prime order.
 //! * [`drat`]: a streaming DRAT proof checker.
+//! * [`cube`]: cube-and-conquer certificates (one DRAT refutation per cube of a
+//!   complete decision tree).
 #![forbid(unsafe_code)]
 
 pub mod cnf;
+pub mod cube;
 pub mod drat;
 pub mod extend;
 pub mod graph;

@@ -48,13 +48,13 @@ enum Mode {
     Decode,
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
     let mut mode = Mode::Check;
     let mut json = false;
     let mut fail_on = Severity::Medium;
     let mut urls: Vec<String> = Vec::new();
-    let mut args = std::env::args().skip(1);
+    let mut args = cli::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--json" => json = true,
