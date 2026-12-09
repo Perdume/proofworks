@@ -1,0 +1,20 @@
+=== Round 18: path normalization (filepath.Clean) 3-way differential ===
+Date: 2026-12-09
+Oracles: Go path.Clean (1.24) | Python posixpath.normpath (3.13) | Node path.posix.normalize (v22)
+19 cases. RESULT: REJECT (survivor 0) — the three stdlibs converge on every security-critical case.
+
+Only 2 divergences, both documented/benign:
+  //a//b  -> Python '//a/b' (keeps leading '//', POSIX implementation-defined); Go & Node '/a/b'
+  a/b/    -> Node 'a/b/' (keeps trailing slash); Go & Python 'a/b'
+
+CONVERGENT (all 3 identical), including the dangerous '..'-above-root family:
+  a/../../b -> ../b ; /a/../.. -> / ; a/b/c/../../../../d -> ../d ; foo/bar/../../../baz -> ../baz
+  a/b/../c -> a/c ; /../a -> /a ; a/.. -> . ; a/b/../../.. -> ..  (all three agree)
+
+Red-team verdict: no exploitable parser-confusion gap. The leading-// and trailing-/
+differences are not security-critical (and are POSIX-sanctioned). A pathguard tool
+would duplicate what the three stdlibs already agree on. No survivor.
+
+Conclusion: the crisp 3-way stdlib-oracle discovery vein (rounds 6-17) is exhausted.
+Remaining HTTP seeds (Range, Accept q-value, chunked) have only one independent stdlib
+oracle, so differential strength is weak. Shift weight to implementation + httpguard.
