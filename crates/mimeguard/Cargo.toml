@@ -1,0 +1,19 @@
+[package]
+name = "mimeguard"
+version = "0.1.0"
+description = "WHATWG-conformant Content-Type parser, and a detector for Content-Type values that browsers and backend parsers read differently"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "mimeguard"
+required-features = ["std"]

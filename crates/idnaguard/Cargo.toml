@@ -1,0 +1,23 @@
+[package]
+name = "idnaguard"
+version = "0.1.0"
+description = "Zero-dependency no_std IDNA: UTS #46 processing that matches browsers (100% of IdnaTestV2, Unicode 18), plus IDNA2003 and IDNA2008 engines and a detector for domains that different standards resolve differently"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["idna", "uts46", "punycode", "domain", "homoglyph"]
+categories = ["no-std", "encoding", "internationalization", "network-programming"]
+
+[features]
+default = ["std"]
+# `std` adds std::error::Error impls and the command line tool.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "idnaguard"
+path = "src/bin/idnaguard/main.rs"
+required-features = ["std"]
