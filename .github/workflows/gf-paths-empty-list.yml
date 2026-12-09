@@ -1,0 +1,12 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case paths-empty-list
+name: gf-paths-empty-list
+on:
+  push:
+    branches: ["oracle/gha-filters-check"]
+    paths: []
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"

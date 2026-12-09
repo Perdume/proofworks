@@ -1,0 +1,13 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case dot-star
+name: gf-dot-star
+on:
+  push:
+    branches: ["oracle/gha-filters-check"]
+    paths:
+      - ".*"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"

@@ -1,0 +1,15 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case list-reinclude
+name: gf-list-reinclude
+on:
+  push:
+    branches: ["oracle/gha-filters-check"]
+    paths:
+      - "**.md"
+      - "!docs/**"
+      - "docs/hello.md"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"

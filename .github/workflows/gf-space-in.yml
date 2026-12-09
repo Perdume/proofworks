@@ -1,0 +1,13 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case space-in
+name: gf-space-in
+on:
+  push:
+    branches: ["oracle/gha-filters-check"]
+    paths:
+      - "a b"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
