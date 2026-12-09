@@ -1,14 +1,19 @@
-//! `verdiff` CLI: report how SemVer / PEP 440 / Go read a version string.
+//! `verdiff` CLI: report how SemVer / PEP 440 / Go read a version string;
+//! `verdiff pep440 ...` checks PEP 440 specifiers and ordering.
 use verdiff::{accepts, hazards, Ecosystem, Hazard};
 
 #[path = "../cli_std.rs"]
 mod cli;
+
+#[path = "../cli_pep440.rs"]
+mod cli_pep440;
 
 const USAGE: &str = "\
 verdiff - how SemVer 2.0.0, PEP 440 and Go module semver read a version string
 
 usage:
   verdiff [--json] [VERSION]
+  verdiff pep440 match|filter|range|compare ...   (verdiff pep440 --help)
 
 Prints which of the three accept VERSION, PEP 440's normalized form and
 whether it sorts before, at or after its release, then 'portable' or one
@@ -39,6 +44,10 @@ fn message(h: Hazard) -> &'static str {
 }
 
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "pep440") {
+        cli_pep440::main(&args[1..]);
+    }
     cli::std_flags(USAGE);
     let (flags, ops) = cli::flags_and_operands(&["--json"]);
     let json = !flags.is_empty();

@@ -1,0 +1,51 @@
+encoding utf-8 (detected utf-8, High, bom false, errors 0, first error line None)
+delimiter ',' header true rows 7 line ends LineEnds { crlf: 0, lf: 7, cr: 0 }
+irregular Irregular { quote_in_unquoted: 0, text_after_quote: 0, unterminated_quote: 0, bare_cr: 0 }
+
+[xlsx]
+excel_open garbled harmful 24 width 6 ragged []
+headline 엑셀에서 바로 열면 한글이 깨지고, 24칸의 값이 바뀌어요
+bad garbled: 요즘 방식(UTF-8)으로 저장됐지만 엑셀이 알아보는 표시가 없어서, 엑셀에서 바로 열면 한글이 깨져 보여요
+    e.g. ₩1,000 → ��1,000
+bad date: 11칸: 날짜로 바뀌어요 ('gene' 열, 'date-like' 열)
+    e.g. SEP1 → (날짜)
+bad number: 7칸: 다른 모양의 숫자로 바뀌어요 ('number-like' 열, 'money' 열)
+    e.g. 1E5 → (지수 표기 숫자)
+warn time: 3칸: 시각으로 바뀌어요 ('time-like' 열)
+    e.g. 1:2 → (시각)
+warn rounded: 1칸: 자릿수가 많아 반올림된 모습으로 보여요 ('money' 열)
+    e.g. 3.14159265358979
+warn bool: 2칸: TRUE/FALSE로 바뀌어요 ('bool' 열)
+    e.g. true → TRUE
+col A "gene": text=false (numbers) date=6
+col B "date-like": text=false (numbers) date=5 typed=1
+col C "time-like": text=false (numbers) time=3 typed=3
+col D "bool": text=false (numbers) bool=2 typed=2 none=2
+col E "number-like": text=false (numbers) number=6
+col F "money": text=false (numbers) number=1 rounded=1 typed=4
+preview A2:date, B2:date, D2:bool, E2:number, F2:garbled
+preview A3:date, B3:date, C3:time, E3:number
+preview A4:date, B4:date, D4:bool, E4:number
+preview A5:date, C5:time, E5:number, F5:number
+
+[legacy-csv]
+excel_open garbled harmful 24 width 6 ragged []
+headline 엑셀에서 바로 열면 한글이 깨지고, 24칸의 값이 바뀌어요
+bad garbled: 요즘 방식(UTF-8)으로 저장됐지만 엑셀이 알아보는 표시가 없어서, 엑셀에서 바로 열면 한글이 깨져 보여요
+    e.g. ₩1,000 → ��1,000
+bad date: 11칸: 날짜로 바뀌어요 ('gene' 열, 'date-like' 열)
+    e.g. SEP1 → (날짜)
+bad number: 7칸: 다른 모양의 숫자로 바뀌어요 ('number-like' 열, 'money' 열)
+    e.g. 1E5 → (지수 표기 숫자)
+warn time: 3칸: 시각으로 바뀌어요 ('time-like' 열)
+    e.g. 1:2 → (시각)
+warn rounded: 1칸: 자릿수가 많아 반올림된 모습으로 보여요 ('money' 열)
+    e.g. 3.14159265358979
+warn bool: 2칸: TRUE/FALSE로 바뀌어요 ('bool' 열)
+    e.g. true → TRUE
+warn unmappable: 옛 방식에 없는 글자가 1칸에 1개 있어요(₩). 옛 프로그램용 CSV에서는 비슷한 글자(없으면 ?)로 바꿔요
+    e.g. ₩ → ￦
+preview A2:date, B2:date, D2:bool, E2:number, F2:garbled after "￦1,000"
+preview A3:date, B3:date, C3:time, E3:number
+preview A4:date, B4:date, D4:bool, E4:number
+preview A5:date, C5:time, E5:number, F5:number

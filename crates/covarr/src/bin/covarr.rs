@@ -22,8 +22,12 @@ usage:
   covarr ca <t> <k> <v> [opts] [-o out.ca]   pure covering array CA(N;t,k,v) as a certificate
   covarr ca <t> --levels 3,3,2,2 [opts]      mixed-level covering array
   covarr construct <t> <k> <v> [-o out.ca]   algebraic construction only (no search)
+  covarr cphf <t> <k> <q> [n] [opts]         CA from a covering perfect hash family CPHF(n;k,q,t)
+                                             (q prime power; n omitted: the fewest rows found;
+                                             --cphf-work per attempt, default 300000000)
   covarr coset <t> <k> <v> <d> <m> [opts]    CA(m*v^d;t,k,v) as m cosets of a d-dim. linear code
-                                             (v prime; --threads P runs seeds S..S+P-1, first wins)
+                                             (v prime): tabu over the leaders of balanced codes, then
+                                             annealing over code and leaders (--threads P races seeds)
   covarr verify <file.ca>... [-t N]          recount coverage of certificates
   covarr check <model.txt> <tests.tsv> [-t N]  check a test table (any tool's) against a model
 
@@ -35,6 +39,12 @@ options:
                      results then depend on machine speed)
   --group-moves M    move budget of the symbol-group search for uniform unconstrained
                      problems (default 4000000, unlimited within 40% of --time; 0 = off)
+  --coset-work W     work budget of each coset-union job for uniform unconstrained problems
+                     of strength >= 3 with a prime number of symbols (default 1000000000,
+                     about a second; deterministic; 0 = off)
+  --cphf-work W      work budget of each covering-perfect-hash-family search for uniform
+                     unconstrained problems of strength >= 3 with a prime-power number of
+                     symbols (default 30000000, well under a second; deterministic; 0 = off)
   --threads P        worker threads (default 1; deterministic for a fixed P and --moves)
   --seeds FILE       PICT seeding file (tab-separated; rows that must appear)
   --format F         gen output: tsv (default), csv, json, ca
@@ -53,6 +63,8 @@ struct Opts {
     seed: u64,
     moves: Option<u64>,
     group_moves: Option<u64>,
+    coset_work: Option<u64>,
+    cphf_work: Option<u64>,
     time: Option<f64>,
     threads: usize,
     seeds: Option<String>,
@@ -73,6 +85,8 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
         seed: 1,
         moves: None,
         group_moves: None,
+        coset_work: None,
+        cphf_work: None,
         time: None,
         threads: 1,
         seeds: None,
@@ -106,6 +120,14 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
             }
             "--group-moves" => {
                 o.group_moves = Some(need(i)?.parse().map_err(|_| "bad group move budget")?);
+                i += 1;
+            }
+            "--coset-work" => {
+                o.coset_work = Some(need(i)?.parse().map_err(|_| "bad coset work budget")?);
+                i += 1;
+            }
+            "--cphf-work" => {
+                o.cphf_work = Some(need(i)?.parse().map_err(|_| "bad cphf work budget")?);
                 i += 1;
             }
             "--time" => {
@@ -168,6 +190,8 @@ fn options(o: &Opts) -> (Options, ParOptions) {
         (None, Some(_)) => u64::MAX / 4,
         (None, None) => 4_000_000,
     };
+    opt.coset_work = o.coset_work.unwrap_or(opt.coset_work);
+    opt.cphf_work = o.cphf_work.unwrap_or(opt.cphf_work);
     let po = ParOptions { threads: o.threads.max(1), time_limit: o.time.map(Duration::from_secs_f64), epoch_moves: 1_000_000 };
     (opt, po)
 }
@@ -291,6 +315,53 @@ fn cmd_construct(o: &Opts) -> Result<(), String> {
     emit(o, &b.array.to_certificate(t, &[format!("covarr construct: {}", b.how)]))
 }
 
+fn cmd_cphf(o: &Opts) -> Result<bool, String> {
+    if o.pos.len() != 3 && o.pos.len() != 4 {
+        return Err("usage: covarr cphf <t> <k> <q> [n]".into());
+    }
+    let t: usize = o.pos[0].parse().map_err(|_| "bad t")?;
+    let k: usize = o.pos[1].parse().map_err(|_| "bad k")?;
+    let q: usize = o.pos[2].parse().map_err(|_| "bad q")?;
+    if covarr::gf::prime_power(q).is_none() {
+        return Err(format!("q = {q} is not a prime power"));
+    }
+    let work = o.cphf_work.unwrap_or(300_000_000);
+    let mut rng = covarr::rng::Rng::new(o.seed);
+    let mut stop = Race(o.time.map(|s| Instant::now() + Duration::from_secs_f64(s)), &std::sync::atomic::AtomicBool::new(false));
+    let found = match o.pos.get(3) {
+        Some(n) => {
+            let n: usize = n.parse().map_err(|_| "bad n")?;
+            // Affine form first (fewer rows), then the linear one.
+            let f = covarr::cphf::search(t, k, q, n, true, work, &mut rng, &mut stop)
+                .or_else(|| covarr::cphf::search(t, k, q, n, false, work, &mut rng, &mut stop));
+            f.map(|f| {
+                let a = f.expand();
+                let how = format!(
+                    "covering perfect hash family CPHF({n}; {k}, {q}, {t}){}, {} rows",
+                    if f.affine { " in Sherwood's affine form" } else { "" },
+                    a.rows()
+                );
+                (a, f, how)
+            })
+        }
+        None => covarr::cphf::construct(t, k, q, usize::MAX, work, &mut rng, &mut stop),
+    };
+    let Some((a, f, how)) = found else {
+        eprintln!("covarr: no family found within the work budget (--cphf-work, --time)");
+        return Ok(false);
+    };
+    if !verify_uniform(&a, t).ok() {
+        return Err("internal error: the expanded array does not verify".into());
+    }
+    if !o.quiet {
+        eprintln!("covarr: CA({};{t},{k},{q}) from {how}", a.rows());
+    }
+    let mut comments = vec![format!("covarr cphf: {how}; family rows (vectors over GF({q})^{t}, first coordinate first):")];
+    comments.extend(f.to_lines());
+    emit(o, &a.to_certificate(t, &comments))?;
+    Ok(true)
+}
+
 /// Stops at a deadline or once another worker has succeeded.
 struct Race<'a>(Option<Instant>, &'a std::sync::atomic::AtomicBool);
 
@@ -311,6 +382,29 @@ fn cmd_coset(o: &Opts) -> Result<bool, String> {
     let deadline = o.time.map(|s| t0 + Duration::from_secs_f64(s));
     let moves = o.moves.unwrap_or(if o.time.is_some() { u64::MAX } else { 50_000_000 });
     let done = std::sync::atomic::AtomicBool::new(false);
+    // First the balanced generators with the quotient tabu over the leaders
+    // (deterministic: seed and work budget), then the annealer over generator
+    // and leaders, racing seeds S..S+P-1.
+    let work = o.coset_work.unwrap_or(1_000_000_000);
+    for z in covarr::coset::zero_options(k, v, d) {
+        let gens = covarr::coset::balanced_generator(k, v, d, z);
+        let mut rng = covarr::rng::Rng::new(o.seed);
+        let r = covarr::coset::leaders_tabu_run(t, k, v, &gens, m, u64::MAX, work, 8, &mut rng, &mut Race(deadline, &done));
+        if let Some(a) = r.array {
+            if !verify_uniform(&a, t).ok() {
+                return Err("internal error: result failed verification".into());
+            }
+            if !o.quiet {
+                eprintln!(
+                    "covarr: CA({rows};{t},{k},{v}) as {m} cosets of a balanced {d}-dim. code with {z} zero columns, leader tabu, {} steps ({:.2}s)",
+                    r.steps,
+                    t0.elapsed().as_secs_f64()
+                );
+            }
+            let how = format!("covarr {} coset t={t} k={k} v={v} d={d} m={m} balanced zeros={z} leader-tabu seed={}", env!("CARGO_PKG_VERSION"), o.seed);
+            return emit(o, &a.to_certificate(t, &[how])).map(|_| true);
+        }
+    }
     let found: std::sync::Mutex<Option<(u64, Array)>> = std::sync::Mutex::new(None);
     std::thread::scope(|s| {
         for i in 0..o.threads.max(1) as u64 {
@@ -417,7 +511,7 @@ fn main() -> ExitCode {
         cli::usage_error("missing command");
     }
     let (cmd, rest) = match args[0].as_str() {
-        "gen" | "ca" | "construct" | "coset" | "verify" | "check" => (args[0].clone(), &args[1..]),
+        "gen" | "ca" | "construct" | "cphf" | "coset" | "verify" | "check" => (args[0].clone(), &args[1..]),
         _ => ("pict".to_string(), &args[..]),
     };
     let o = match parse_args(rest) {
@@ -431,6 +525,7 @@ fn main() -> ExitCode {
         },
         "ca" => cmd_ca(&o).map(|_| true),
         "construct" => cmd_construct(&o).map(|_| true),
+        "cphf" => cmd_cphf(&o),
         "coset" => cmd_coset(&o),
         "verify" => cmd_verify(&o),
         "check" => cmd_check(&o),
