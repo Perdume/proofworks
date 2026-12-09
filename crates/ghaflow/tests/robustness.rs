@@ -22,21 +22,43 @@ impl Rng {
 }
 
 fn scalar(r: &mut Rng) -> Value {
-    match r.below(9) {
-        0 => Value::String("a".into()),
-        1 => Value::String("A".into()),
-        2 => Value::String("b".into()),
+    let s = |x: &str| Value::String(x.into());
+    match r.below(17) {
+        0 => s("a"),
+        1 => s("A"),
+        2 => s("b"),
         3 => Value::Number(1.0),
         4 => Value::Number(2.0),
-        5 => Value::String("1".into()),
+        5 => s("1"),
         6 => Value::Bool(true),
         7 => Value::Null,
-        _ => Value::Object(vec![("v".into(), Value::Number(r.below(2) as f64))]),
+        8 => Value::Number(0.0),
+        9 => s(""),
+        10 => s(" 1.0 "),
+        11 => s("0x2"),
+        12 => s("true"),
+        13 => Value::Bool(false),
+        14 => Value::Array(vec![Value::Number(r.below(2) as f64)]),
+        15 => Value::Object(vec![("v".into(), Value::Number(r.below(2) as f64)), ("w".into(), s("x"))]),
+        _ => Value::Object(vec![("V".into(), Value::Number(r.below(2) as f64))]),
     }
 }
 
 const VEC_KEYS: [&str; 3] = ["os", "node", "py"];
 const NEW_KEYS: [&str; 3] = ["extra", "color", "npm"];
+
+/// An include or exclude entry: one or two keys, rarely none.
+fn entry(r: &mut Rng, keys: &mut dyn FnMut(&mut Rng) -> String) -> Value {
+    let mut e: Vec<(String, Value)> = Vec::new();
+    let n = if r.below(15) == 0 { 0 } else { 1 + r.below(2) };
+    for _ in 0..n {
+        let k = keys(r);
+        if !e.iter().any(|(x, _)| eq_ignore_case(x, &k)) {
+            e.push((k, scalar(r)));
+        }
+    }
+    Value::Object(e)
+}
 
 fn random_matrix(r: &mut Rng) -> Value {
     let mut m = Vec::new();
@@ -45,47 +67,91 @@ fn random_matrix(r: &mut Rng) -> Value {
         let n = 1 + r.below(4) as usize;
         m.push((k.to_string(), Value::Array((0..n).map(|_| scalar(r)).collect())));
     }
+    if r.below(12) == 0 {
+        // a key that differs from another only in case (possible in fromJSON)
+        m.push(("OS".into(), Value::Array(vec![scalar(r)])));
+    }
     if r.below(2) == 0 {
         let n = r.below(4) as usize;
-        let mut inc = Vec::new();
-        for _ in 0..n {
-            let mut e = Vec::new();
-            for _ in 0..r.below(3) {
-                let k = if r.below(2) == 0 && nvec > 0 { VEC_KEYS[r.below(nvec as u64) as usize].to_string() } else { r.pick(&NEW_KEYS).to_string() };
-                let k = if r.below(6) == 0 { k.to_uppercase() } else { k };
-                if !e.iter().any(|(x, _): &(String, Value)| eq_ignore_case(x, &k)) {
-                    e.push((k, scalar(r)));
-                }
-            }
-            inc.push(Value::Object(e));
-        }
+        let inc = (0..n)
+            .map(|_| {
+                entry(r, &mut |r: &mut Rng| {
+                    let k = if r.below(2) == 0 && nvec > 0 { VEC_KEYS[r.below(nvec as u64) as usize].to_string() } else { r.pick(&NEW_KEYS).to_string() };
+                    if r.below(6) == 0 { k.to_uppercase() } else { k }
+                })
+            })
+            .collect();
         m.push(("include".into(), Value::Array(inc)));
     }
     if r.below(2) == 0 && nvec > 0 {
         let n = r.below(3) as usize;
-        let mut exc = Vec::new();
-        for _ in 0..n {
-            let mut e = Vec::new();
-            for _ in 0..1 + r.below(2) {
-                let k = if r.below(12) == 0 { "nope".to_string() } else { VEC_KEYS[r.below(nvec as u64) as usize].to_string() };
-                if !e.iter().any(|(x, _): &(String, Value)| eq_ignore_case(x, &k)) {
-                    e.push((k, scalar(r)));
-                }
-            }
-            exc.push(Value::Object(e));
-        }
+        let exc = (0..n)
+            .map(|_| entry(r, &mut |r: &mut Rng| if r.below(12) == 0 { "nope".to_string() } else { VEC_KEYS[r.below(nvec as u64) as usize].to_string() }))
+            .collect();
         m.push(("exclude".into(), Value::Array(exc)));
     }
     Value::Object(m)
 }
 
-/// The documented rules, written plainly with full materialisation.
+/// A primitive as a number when GitHub compares different types: written
+/// from the documented conversion (null 0, booleans 1/0, strings parsed as
+/// numbers with "" as 0 and `0x` hex, anything else NaN).
+fn as_number(v: &Value) -> f64 {
+    match v {
+        Value::Null => 0.0,
+        Value::Bool(b) => {
+            if *b {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        Value::Number(n) => *n,
+        Value::String(s) => {
+            let t = s.trim();
+            if t.is_empty() {
+                0.0
+            } else if let Some(h) = t.strip_prefix("0x") {
+                i64::from_str_radix(h, 16).map(|n| n as f64).unwrap_or(f64::NAN)
+            } else if t.chars().all(|c| c.is_ascii_digit() || ".+-eE".contains(c)) {
+                t.parse().unwrap_or(f64::NAN)
+            } else {
+                f64::NAN
+            }
+        }
+        _ => f64::NAN,
+    }
+}
+
+/// Matrix value `a` against an include/exclude value `p`, from the rules
+/// observed on github.com: objects by subset of keys, arrays element-wise,
+/// primitives by GitHub's loose `==`.
+fn matches(a: &Value, p: &Value) -> bool {
+    match (a, p) {
+        (Value::Object(am), Value::Object(pm)) => pm.iter().all(|(k, pv)| am.iter().any(|(ak, av)| eq_ignore_case(ak, k) && matches(av, pv))),
+        (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(u, v)| matches(u, v)),
+        (Value::Object(_) | Value::Array(_), _) | (_, Value::Object(_) | Value::Array(_)) => false,
+        (Value::String(x), Value::String(y)) => x.to_lowercase() == y.to_lowercase(),
+        (Value::Null, Value::Null) => true,
+        (Value::Bool(x), Value::Bool(y)) => x == y,
+        _ => as_number(a) == as_number(p),
+    }
+}
+
+/// The documented and observed rules, written plainly with full
+/// materialisation.
 fn reference(m: &Value) -> Result<Vec<Vec<(String, Value)>>, &'static str> {
-    let Value::Object(entries) = m else { return Err("not a mapping") };
+    let Value::Object(all) = m else { return Err("not a mapping") };
+    let mut entries: Vec<(String, Value)> = Vec::new();
+    for (k, v) in all {
+        if !entries.iter().any(|(x, _)| x.to_lowercase() == k.to_lowercase()) {
+            entries.push((k.clone(), v.clone()));
+        }
+    }
     let mut vectors: Vec<(String, Vec<Value>)> = Vec::new();
     let mut include = Vec::new();
     let mut exclude = Vec::new();
-    for (k, v) in entries {
+    for (k, v) in &entries {
         match (k.to_ascii_lowercase().as_str(), v) {
             ("include", Value::Array(a)) => include = a.clone(),
             ("exclude", Value::Array(a)) => exclude = a.clone(),
@@ -93,9 +159,20 @@ fn reference(m: &Value) -> Result<Vec<Vec<(String, Value)>>, &'static str> {
             _ => return Err("bad vector"),
         }
     }
+    for e in include.iter().chain(&exclude) {
+        match e {
+            Value::Object(em) if em.is_empty() => return Err("empty entry"),
+            Value::Object(_) => {}
+            _ => return Err("bad entry"),
+        }
+    }
+    if vectors.is_empty() && include.is_empty() {
+        return Err("no jobs");
+    }
+    let is_vector = |k: &str| vectors.iter().any(|(vk, _)| eq_ignore_case(vk, k));
     for e in &exclude {
-        let Value::Object(em) = e else { return Err("bad exclude") };
-        if em.iter().any(|(k, _)| !vectors.iter().any(|(vk, _)| eq_ignore_case(vk, k))) {
+        let Value::Object(em) = e else { unreachable!() };
+        if em.iter().any(|(k, _)| !is_vector(k)) {
             return Err("exclude key");
         }
     }
@@ -114,23 +191,20 @@ fn reference(m: &Value) -> Result<Vec<Vec<(String, Value)>>, &'static str> {
     let get = |c: &[(String, Value)], k: &str| c.iter().find(|(x, _)| eq_ignore_case(x, k)).map(|(_, v)| v.clone());
     combos.retain(|c| {
         !exclude.iter().any(|e| match e {
-            Value::Object(em) => em.iter().all(|(k, v)| get(c, k).is_some_and(|cv| ghaflow::matrix::values_match(&cv, v))),
+            Value::Object(em) => em.iter().all(|(k, v)| get(c, k).is_some_and(|cv| matches(&cv, v))),
             _ => false,
         })
     });
     let n_orig = combos.len();
     let mut extra = Vec::new();
     for e in &include {
-        let Value::Object(em) = e else { return Err("bad include") };
+        let Value::Object(em) = e else { unreachable!() };
         let mut hit = false;
         for c in combos.iter_mut().take(n_orig) {
-            let ok = em.iter().all(|(k, v)| {
-                !vectors.iter().any(|(vk, _)| eq_ignore_case(vk, k)) || get(c, k).is_some_and(|cv| ghaflow::matrix::values_match(&cv, v))
-            });
-            if ok {
+            if em.iter().all(|(k, v)| !is_vector(k) || get(c, k).is_some_and(|cv| matches(&cv, v))) {
                 hit = true;
                 for (k, v) in em {
-                    if vectors.iter().any(|(vk, _)| eq_ignore_case(vk, k)) {
+                    if is_vector(k) {
                         continue;
                     }
                     match c.iter_mut().find(|(x, _)| eq_ignore_case(x, k)) {
@@ -146,7 +220,8 @@ fn reference(m: &Value) -> Result<Vec<Vec<(String, Value)>>, &'static str> {
     }
     combos.extend(extra);
     if combos.is_empty() {
-        return Err("no jobs");
+        // everything excluded: the job still runs once, matrix null
+        combos.push(vec![]);
     }
     if combos.len() > 256 {
         return Err("too many");
@@ -171,7 +246,10 @@ fn expansion_matches_reference() {
             (Err(e), Err(w)) => {
                 let same = matches!(
                     (e, *w),
-                    (MatrixError::ExcludeUnknownKey { .. }, "exclude key") | (MatrixError::NoJobs, "no jobs") | (MatrixError::TooManyJobs { .. }, "too many")
+                    (MatrixError::ExcludeUnknownKey { .. }, "exclude key")
+                        | (MatrixError::NoJobs, "no jobs")
+                        | (MatrixError::EmptyEntry { .. }, "empty entry")
+                        | (MatrixError::TooManyJobs { .. }, "too many")
                 );
                 assert!(same, "matrix {}: {:?} vs {}", m.to_json(), e, w);
                 err += 1;
