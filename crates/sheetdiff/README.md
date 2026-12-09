@@ -47,7 +47,7 @@ cargo run -q -p sheetdiff -- 옛판.xlsx 새판.xlsx --xlsx 보고서.xlsx
 ```
 
 선택: `--key 열이름[,열이름]`, `--order`(키 없이 줄 순서), `--sheet-a N`/`--sheet-b N`, `--header-a N`/`--header-b N`(1부터),
-`--exact`(공백·숫자 표기도 그대로), `--ignore-case`, `--any-order`, `--xlsx 파일`, `--csv 파일`, `--json`(비교 결과 객체 하나, 웹 페이지가 받는 모양),
+`--exact`(공백·숫자 표기도 그대로), `--ignore-case`, `--any-order`, `--xlsx 파일`, `--csv 파일`, `--json`(한 줄: `input`, `ok`, `findings`(바뀐 종류마다 하나) 뒤에 웹 페이지가 받는 비교 결과, [CLI.md](../../CLI.md)),
 `-h`/`--help`, `-V`/`--version`. 파일 하나는 `-`로 주면 표준입력에서 읽고, `-`로 시작하는 파일 이름은 `--` 뒤에 줍니다.
 종료 코드는 0 같음, 1 다름, 2 사용 오류 또는 읽을 수 없는 파일이라서 스크립트에서 "바뀐 게 있으면" 조건으로 쓸 수 있습니다.
 저장소 공통 [명령줄 규칙](../../CLI.md)을 따릅니다(`src/cli_std.rs`는 `scripts/cli_std.rs`의 복사본).
