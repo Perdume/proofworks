@@ -16,6 +16,14 @@
 //! | `chains` | every sequence of 0..=3 extension headers over a 13-letter alphabet x member (5) x tail (2) |
 //! | `ends` | last member (6) x end of archive (26) x one or two members |
 //! | `records` | archive length around the 20-block record (24 x 2) x end (4) |
+//! | `ext-fields` | extension header kind (`x` `g` `L` `K`) x one of 32 changes to that header's own fields (name, link name, mode, owner, times, size encodings, prefix, magic, checksum form) x member (3) x position (2) |
+//! | `pax-pairs` | two records in one `x` header: key (12) x value (8) x key (12) x value (8) x member type (4) |
+//! | `devices` | typeflag (char, block, FIFO) x magic (4) x devmajor (8 encodings) x devminor (8) |
+//! | `modes` | mode (16, every file-type bit pattern) x typeflag (9) x magic (3) |
+//! | `multi` | two members: type (6) x type (6) x path/link relation (5) x what sits between them (3) |
+//! | `long-names` | GNU `L` or pax `path` of length 99..1000 (8) x shape (3) x header name (4) x member type (4) |
+//! | `ustar-split` | POSIX prefix length (5) x trailing slash x name length (4) x leading slash x type (2) x magic (2) |
+//! | `meta-sizes` | extension kind (4) x data length around 512 and 1024 (8) x member (3) |
 //!
 //! Every archive is checked by `tests/bounded.rs`: if tarsync accepts it,
 //! all six reader models must list exactly tarsync's members.
@@ -901,6 +909,338 @@ fn records(i: u64) -> Vec<u8> {
     out
 }
 
+// --------------------------------------------------------------- ext-fields
+
+pub const EXT_PERTURBATIONS: usize = 32;
+
+/// The extension header block itself with one field changed.
+fn ext_fields(i: u64) -> Vec<u8> {
+    let mut m = Mix(i);
+    let t = b"xgLK"[m.take(4)];
+    let p = m.take(EXT_PERTURBATIONS);
+    let kind = m.take(3);
+    let first = m.take(2) == 1;
+    let dir = kind == 1;
+    let data: Vec<u8> = match t {
+        b'x' => pax_record(b"path", if dir { b"m2/" } else { b"m2" }),
+        b'g' => pax_record(b"comment", b"c"),
+        b'L' => if dir { b"m2/\0".to_vec() } else { b"m2\0".to_vec() },
+        _ => b"pre\0".to_vec(),
+    };
+    let mut mg = if matches!(t, b'x' | b'g') { POSIX } else { GNU };
+    if p == 26 {
+        mg = OLDUSTAR;
+    } else if p == 27 {
+        mg = V7;
+    } else if p == 28 {
+        mg = if mg == POSIX { GNU } else { POSIX };
+    }
+    let name: &[u8] = match t {
+        b'g' => b"pax_global_header",
+        b'L' | b'K' => b"././@LongLink",
+        _ => b"PaxHeaders/m",
+    };
+    let mut h = Hb::new(name, t, data.len() as u64, mg);
+    let b256 = |v: u64, w: usize| encode(11, v, w);
+    match p {
+        1 => put(&mut h.b[0..100], b""),
+        2 => put(&mut h.b[0..100], b"\xff"),
+        3 => h.b[0..100].fill(b'n'),
+        4 => put(&mut h.b[0..100], b"x/"),
+        5 => put(&mut h.b[0..100], b"/abs"),
+        6 => put(&mut h.b[0..100], b"../up"),
+        7 => put(&mut h.b[157..257], b"l"),
+        8 => put(&mut h.b[100..108], b"0000000\0"),
+        9 => put(&mut h.b[100..108], b"0040755\0"),
+        10 => put(&mut h.b[100..108], b"0100644\0"),
+        11 => h.b[100..108].fill(0),
+        12 => h.b[108..116].copy_from_slice(&b256(1 << 32, 8)),
+        13 => h.b[108..116].copy_from_slice(&b256(1 << 53, 8)),
+        14 => put(&mut h.b[116..124], b"7777777\0"),
+        15 => h.b[136..148].copy_from_slice(&b256((1 << 53) - 1, 12)),
+        16 => h.b[136..148].copy_from_slice(&b256(1 << 53, 12)),
+        17 => h.b[136..148].fill(0),
+        18 => h.b[124..136].copy_from_slice(&b256(data.len() as u64, 12)),
+        19 => h.b[124..136].copy_from_slice(&encode(5, data.len() as u64, 12)),
+        20 => h.b[124..136].copy_from_slice(&encode(2, data.len() as u64, 12)),
+        21 => put(&mut h.b[265..297], b"root"),
+        22 => put(&mut h.b[297..329], b"\xff"),
+        23 => put(&mut h.b[329..337], b"0000001\0"),
+        24 => put(&mut h.b[345..500], b"p"),
+        25 => h.b[345..500].fill(b'p'),
+        29 => h.cs = Cs::Seven,
+        30 => h.cs = Cs::LeadSpace,
+        31 => put(&mut h.b[0..100], if dir { b"m/" } else { b"m" }),
+        _ => {}
+    }
+    let mut out = Vec::new();
+    if !first {
+        file(&mut out, b"pre", b"pre!");
+    }
+    member(&mut out, &h, &data);
+    match kind {
+        0 => member(&mut out, &Hb::new(b"m", b'0', 4, POSIX), b"evil"),
+        1 => member(&mut out, &Hb::new(b"m/", b'5', 0, POSIX), b""),
+        _ => member(&mut out, &Hb::new(b"m", b'2', 0, POSIX).link(b"pre"), b""),
+    }
+    file(&mut out, b"post", b"post");
+    end(&mut out);
+    out
+}
+
+// --------------------------------------------------------------- pax-pairs
+
+const PAIR_KEYS: [&[u8]; 12] = [
+    b"path",
+    b"linkpath",
+    b"size",
+    b"uid",
+    b"gid",
+    b"mtime",
+    b"uname",
+    b"gname",
+    b"atime",
+    b"comment",
+    b"SCHILY.xattr.user.k",
+    b"foo",
+];
+const PAIR_VALUES: [&[u8]; 8] = [b"0", b"4", b"m2", b"m2/", b"pre", b"4294967295", b"1.5", b"\xc3\xa9"];
+
+/// Two records in one `x` header.
+fn pax_pairs(i: u64) -> Vec<u8> {
+    let mut m = Mix(i);
+    let k1 = PAIR_KEYS[m.take(12)];
+    let v1 = PAIR_VALUES[m.take(8)];
+    let k2 = PAIR_KEYS[m.take(12)];
+    let v2 = PAIR_VALUES[m.take(8)];
+    let t = b"0521"[m.take(4)];
+    let mut out = Vec::new();
+    file(&mut out, b"pre", b"pre!");
+    meta(&mut out, b'x', &[pax_record(k1, v1), pax_record(k2, v2)].concat(), POSIX);
+    let data: &[u8] = if t == b'0' { b"evil" } else { b"" };
+    let link: &[u8] = if matches!(t, b'1' | b'2') { b"pre" } else { b"" };
+    member(&mut out, &Hb::new(if t == b'5' { b"m/" } else { b"m" }, t, data.len() as u64, POSIX).link(link), data);
+    file(&mut out, b"post", b"post");
+    end(&mut out);
+    out
+}
+
+// --------------------------------------------------------------- devices
+
+const DEV_FIELDS: [&[u8; 8]; 8] = [
+    b"0000000\0",
+    b"0000001\0",
+    b"\0\0\0\0\0\0\0\0",
+    b"7777777\0",
+    b"00000010",
+    b"      1\0",
+    b"\x80\0\0\0\0\0\0\x01",
+    b"0000010 ",
+];
+
+/// Device and FIFO members: both device number fields together.
+fn devices(i: u64) -> Vec<u8> {
+    let mut m = Mix(i);
+    let t = b"346"[m.take(3)];
+    let mg = [POSIX, GNU, OLDUSTAR, V7][m.take(4)];
+    let major = DEV_FIELDS[m.take(8)];
+    let minor = DEV_FIELDS[m.take(8)];
+    let mut out = Vec::new();
+    file(&mut out, b"pre", b"pre!");
+    let mut h = Hb::new(b"m", t, 0, mg);
+    h.b[329..337].copy_from_slice(major);
+    h.b[337..345].copy_from_slice(minor);
+    member(&mut out, &h, b"");
+    file(&mut out, b"post", b"post");
+    end(&mut out);
+    out
+}
+
+// --------------------------------------------------------------- modes
+
+const MODES: [u64; 16] = [
+    0, 0o644, 0o4755, 0o2755, 0o1777, 0o7777, 0o10644, 0o20644, 0o40755, 0o60644, 0o100644, 0o120777, 0o140755,
+    0o170644, 0o200644, 0o7777777,
+];
+
+/// Every mode against every member typeflag.
+fn modes(i: u64) -> Vec<u8> {
+    let mut m = Mix(i);
+    let mode = MODES[m.take(16)];
+    let t = b"0\x0012345 6"[m.take(9)];
+    let t = if t == b' ' { b'7' } else { t };
+    let mg = [POSIX, GNU, V7][m.take(3)];
+    let mut out = Vec::new();
+    file(&mut out, b"pre", b"pre!");
+    let data: &[u8] = if matches!(t, b'0' | 0 | b'7') { b"evil" } else { b"" };
+    let link: &[u8] = if matches!(t, b'1' | b'2') { b"pre" } else { b"" };
+    let mut h = Hb::new(if t == b'5' { b"m/" } else { b"m" }, t, data.len() as u64, mg).link(link);
+    put(&mut h.b[100..108], format!("{mode:07o}\0").as_bytes());
+    member(&mut out, &h, data);
+    file(&mut out, b"post", b"post");
+    end(&mut out);
+    out
+}
+
+// --------------------------------------------------------------- multi
+
+/// Two members whose paths and link targets relate.
+fn multi(i: u64) -> Vec<u8> {
+    let mut m = Mix(i);
+    let ta = b"052136"[m.take(6)];
+    let tb = b"052136"[m.take(6)];
+    let rel = m.take(5);
+    let sep = m.take(3);
+    let mut out = Vec::new();
+    file(&mut out, b"pre", b"pre!");
+    let one = |out: &mut Vec<u8>, t: u8, path: &[u8], link: &[u8]| {
+        let data: &[u8] = if t == b'0' { b"evil" } else { b"" };
+        let mut p = path.to_vec();
+        if t == b'5' && !p.ends_with(b"/") {
+            p.push(b'/');
+        }
+        let l: &[u8] = if matches!(t, b'1' | b'2') { link } else { b"" };
+        member(out, &Hb::new(&p, t, data.len() as u64, POSIX).link(l), data);
+    };
+    one(&mut out, ta, b"a", if rel == 4 { b"b" } else { b"pre" });
+    match sep {
+        1 => meta(&mut out, b'g', &pax_record(b"comment", b"c"), POSIX),
+        2 => meta(&mut out, b'x', &pax_record(b"comment", b"c"), POSIX),
+        _ => {}
+    }
+    let (pb, lb): (&[u8], &[u8]) = match rel {
+        0 => (b"a", b"pre"),
+        1 => (b"a/b", b"pre"),
+        2 => (b"b", b"a"),
+        3 => (b"./a", b"./a"),
+        _ => (b"b", b"pre"),
+    };
+    one(&mut out, tb, pb, lb);
+    end(&mut out);
+    out
+}
+
+// --------------------------------------------------------------- long-names
+
+/// GNU `L` names and pax paths around the field and block boundaries.
+fn long_names(i: u64) -> Vec<u8> {
+    let mut m = Mix(i);
+    let len = [99, 100, 101, 155, 256, 511, 512, 1000][m.take(8)];
+    let shape = m.take(3);
+    let hname = m.take(4);
+    let t = b"0521"[m.take(4)];
+    let pax = m.take(2) == 1;
+    let mut long: Vec<u8> = match shape {
+        0 => vec![b'n'; len],
+        1 => {
+            let mut v = vec![b'n'; len];
+            v[len - 1] = b'/';
+            v
+        }
+        _ => b"a/".iter().copied().cycle().take(len).collect(),
+    };
+    if t == b'5' && !long.ends_with(b"/") {
+        long.push(b'/');
+    }
+    let mut out = Vec::new();
+    file(&mut out, b"pre", b"pre!");
+    if pax {
+        meta(&mut out, b'x', &pax_record(b"path", &long), POSIX);
+    } else {
+        meta(&mut out, b'L', &[&long[..], b"\0"].concat(), GNU);
+    }
+    let mg = if pax { POSIX } else { GNU };
+    let data: &[u8] = if t == b'0' { b"evil" } else { b"" };
+    let link: &[u8] = if matches!(t, b'1' | b'2') { b"pre" } else { b"" };
+    let mut h = Hb::new(b"m", t, data.len() as u64, mg).link(link);
+    match hname {
+        0 => put(&mut h.b[0..100], b""),
+        1 => {}
+        2 => put(&mut h.b[0..100], &long[..long.len().min(100)]),
+        _ => put(&mut h.b[0..100], b"././@LongLink"),
+    }
+    member(&mut out, &h, data);
+    file(&mut out, b"post", b"post");
+    end(&mut out);
+    out
+}
+
+// --------------------------------------------------------------- ustar-split
+
+/// POSIX prefix and name at their exact lengths.
+fn ustar_split(i: u64) -> Vec<u8> {
+    let mut m = Mix(i);
+    let plen = [0, 1, 100, 154, 155][m.take(5)];
+    let pslash = m.take(2) == 1;
+    let nlen = [1, 50, 99, 100][m.take(4)];
+    let nslash = m.take(2) == 1;
+    let t = b"05"[m.take(2)];
+    let mg = [POSIX, OLDUSTAR][m.take(2)];
+    let mut prefix = vec![b'p'; plen];
+    if pslash && plen > 0 {
+        prefix[plen - 1] = b'/';
+    }
+    let mut name = vec![b'n'; nlen];
+    if nslash {
+        name[0] = b'/';
+    }
+    if t == b'5' && nlen > 1 {
+        name[nlen - 1] = b'/';
+    }
+    let mut out = Vec::new();
+    file(&mut out, b"pre", b"pre!");
+    let data: &[u8] = if t == b'0' { b"evil" } else { b"" };
+    let mut h = Hb::new(b"", t, data.len() as u64, mg);
+    h.b[0..100].fill(0);
+    h.b[..nlen].copy_from_slice(&name);
+    h.b[345..345 + plen].copy_from_slice(&prefix);
+    member(&mut out, &h, data);
+    file(&mut out, b"post", b"post");
+    end(&mut out);
+    out
+}
+
+// --------------------------------------------------------------- meta-sizes
+
+/// Extension data of exact lengths around the block boundary.
+fn meta_sizes(i: u64) -> Vec<u8> {
+    let mut m = Mix(i);
+    let t = b"xgLK"[m.take(4)];
+    let n = [24, 100, 511, 512, 513, 1023, 1024, 1025][m.take(8)];
+    let kind = m.take(3);
+    let data: Vec<u8> = match t {
+        b'x' | b'g' => {
+            // a comment record sized so that the data is n bytes long
+            let tail = if t == b'x' { pax_record(b"path", b"m2") } else { Vec::new() };
+            let want = n - tail.len();
+            let mut k = want.saturating_sub(12);
+            let mut r = pax_record(b"comment", &vec![b'c'; k]);
+            while r.len() < want {
+                k += 1;
+                r = pax_record(b"comment", &vec![b'c'; k]);
+            }
+            while r.len() > want {
+                k -= 1;
+                r = pax_record(b"comment", &vec![b'c'; k]);
+            }
+            [r, tail].concat()
+        }
+        b'L' => [vec![b'n'; n - 1], vec![0]].concat(),
+        _ => [vec![b'l'; n - 1], vec![0]].concat(),
+    };
+    let mut out = Vec::new();
+    file(&mut out, b"pre", b"pre!");
+    meta(&mut out, t, &data, if matches!(t, b'x' | b'g') { POSIX } else { GNU });
+    match kind {
+        0 => member(&mut out, &Hb::new(b"m", b'0', 4, POSIX), b"evil"),
+        1 => member(&mut out, &Hb::new(b"m/", b'5', 0, POSIX), b""),
+        _ => member(&mut out, &Hb::new(b"m", b'2', 0, POSIX).link(b"pre"), b""),
+    }
+    file(&mut out, b"post", b"post");
+    end(&mut out);
+    out
+}
+
 // --------------------------------------------------------------- the union
 
 pub struct Space {
@@ -909,7 +1249,7 @@ pub struct Space {
     pub make: fn(u64) -> Vec<u8>,
 }
 
-pub const SPACES: [Space; 9] = [
+pub const SPACES: [Space; 17] = [
     Space { name: "types", count: 256 * 8 * 3 * 2 * 2, make: types },
     Space { name: "numeric", count: 7 * NUM_ENCODINGS as u64 * 16 * 4 * 3, make: numeric },
     Space { name: "checksum", count: 12 * 2 * 4, make: checksum },
@@ -919,6 +1259,14 @@ pub const SPACES: [Space; 9] = [
     Space { name: "chains", count: CHAINS as u64 * 5 * 2, make: chains },
     Space { name: "ends", count: 6 * END_FORMS as u64 * 2, make: ends },
     Space { name: "records", count: 24 * 2 * 4, make: records },
+    Space { name: "ext-fields", count: 4 * EXT_PERTURBATIONS as u64 * 3 * 2, make: ext_fields },
+    Space { name: "pax-pairs", count: 12 * 8 * 12 * 8 * 4, make: pax_pairs },
+    Space { name: "devices", count: 3 * 4 * 8 * 8, make: devices },
+    Space { name: "modes", count: 16 * 9 * 3, make: modes },
+    Space { name: "multi", count: 6 * 6 * 5 * 3, make: multi },
+    Space { name: "long-names", count: 8 * 3 * 4 * 4 * 2, make: long_names },
+    Space { name: "ustar-split", count: 5 * 2 * 4 * 2 * 2 * 2, make: ustar_split },
+    Space { name: "meta-sizes", count: 4 * 8 * 3, make: meta_sizes },
 ];
 
 /// |B|
