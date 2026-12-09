@@ -26,10 +26,9 @@
 | 12 | csvguard | RFC 4180 축자 보존 CSV 리더 + 8개 리더 불일치 린터·이식성 검사·정규 포매터 | 실제 리더 8종(CPython csv·pandas·Go·Rust csv·papaparse·csv-parse·Ruby·PHP) 320,062건 기록 | **구현됨 (crates/csvguard, 모델 8종 0 불일치, 이식 문서 24만 건 실제 리더 0 불일치, FINDINGS 17건+, make verify 통과)** |
 | 13 | b64strict | RFC 4648 정규형 전용 base64 코덱(전단사 전수 검증) + 실제 디코더 25종 모델·lint·가변성 측정 | CPython·Go·Node·JDK·Ruby·PHP·Perl 실제 런타임 61만 문자열 기록 | **구현됨 (crates/b64strict, PR #42, FINDINGS 10건, make verify 통과)** |
 | 14 | cookieguard | RFC 6265bis 쿠키 파서 + 접두사 강제 + 불일치 탐지기 | Go net/http · Python http.cookies | 요청됨 |
-| 15 | multiguard | RFC 7578 멀티파트 파서 + 경계 desync·파일명 traversal 탐지기 | Go mime/multipart · python-multipart | 진행중 (claude/multiguard-core) |
+| 15 | multiguard | RFC 7578 멀티파트 검증기(11개 파서가 같게 읽는 바디만 수용) + 파일명 traversal 검사 | Go ×2 · Starlette · Werkzeug · Django · busboy · formidable · undici · multer · Rack · PHP 실제 파서 기록 32,272건 | **구현됨 (crates/multiguard, 타깃별 건전성 위반 0, 새 시드 15.6만 건 위반 0, FINDINGS 18건+보류 1, make verify 통과)** |
 | 16 | qsguard | x-www-form-urlencoded/쿼리스트링 파서 + HPP 불일치 탐지기 | Go url.ParseQuery · Python parse_qs · Node querystring | **구현됨 (crates/qsguard, 이 스레드 PR #41, make verify 통과)** |
 | 17 | jsonguard | 무손실 JSON 파서 + Go/Python/Node 상호운용 불일치 탐지기 | Go encoding/json · Python json.loads · Node JSON.parse | **구현됨 (crates/jsonguard, 이 스레드 PR #43, make verify 통과)** |
-| 15 | multiguard | RFC 7578 멀티파트 파서 + 경계 desync·파일명 traversal 탐지기 | Go mime/multipart · python-multipart | 진행중 (claude/multiguard-core) |
 | 19 | numguard | strict 정수 문자열 파서 + 4자 불일치(검증 우회) 탐지기 | Go strconv · Python int() · Node parseInt · C strtol | **구현됨 (crates/numguard, 이 스레드 PR #48, make verify 통과)** |
 | 20 | floatparse | strict float 문자열 파서 + 4자 불일치 탐지기 | Go ParseFloat · Python float() · Node Number · C strtod | **구현됨 (crates/floatparse, 이 스레드, make verify 통과)** |
 | 21 | hexguard | strict hex 디코더 + 3자 불일치 탐지기 | Go encoding/hex · Python bytes.fromhex · Node Buffer.from | **구현됨 (crates/hexguard, 이 스레드, make verify 통과)** |
@@ -78,7 +77,8 @@
 ## 구현 현황 요약 (2026-12-09)
 
 - **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·hclguard·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard·pctguard·imgref**(이 스레드).
-- **진행중(-core 브랜치)**: b64strict·multiguard.
+- **진행중(-core 브랜치)**: b64strict.
+- **multiguard**(15차): 구현됨 (crates/multiguard). 48개 규칙, 11개 실제 파서 차분에서 타깃별 위반 0. formidable 결함 3건(동명 파일 순서 뒤섞임, boundary 키워드로 파서 오선택) 등 FINDINGS 18건, 가용성 문제 1건은 메인테이너 통지 전까지 공개 보류.
 - **요청됨(스레드 대기)**: idnaguard, cookieguard.
 - **csvguard**(12차): 구현 완료 (claude/csvguard-core). 8개 CSV 리더 실행 모델 + 이식성 프로필 19규칙 + lint/fmt CLI.
 - qsguard(16차)·jsonguard(17차)·numguard(19차)·floatparse(20차)는 구현 스레드가 없던 미할당 후보라 이 발굴 스레드에서 직접 구현했다(모두 make verify 통과). 나머지 보안 스위트는 각 `-core` 스레드가 담당하며, 전원 착지 후 `httpguard` 통합이 다음 단계.

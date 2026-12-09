@@ -1,0 +1,19 @@
+[package]
+name = "multiguard"
+version = "0.1.0"
+description = "multipart/form-data verifier that accepts only bodies every major form parser reads the same way, plus a filename traversal checker"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "multiguard"
+required-features = ["std"]
