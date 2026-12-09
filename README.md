@@ -40,6 +40,22 @@ proofkit --help
 proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존성은 여전히 0이다
 (`scripts/hygiene.sh`의 번들 규칙이 확인한다).
 
+## devfacts: AI 에이전트용 MCP 서버
+
+[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig·cron·npm·Kubernetes의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
+경로가 무시되는지와 결정한 규칙(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기,
+CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처를 알려 준다.
+cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함),
+npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값도 답한다.
+각 도구는 실제 git·node-semver·npm SPDX 패키지·apimachinery와 엔진의 기록 사례로 대조 검증된다.
+
+```sh
+cargo install --git https://github.com/Perdume/proofworks devfacts
+claude mcp add devfacts -- devfacts mcp
+```
+
+아래 skill 플러그인(`proofworks`)을 설치하면 devfacts MCP 서버도 함께 등록된다(바이너리는 위 `cargo install`로 설치).
+
 ## Claude Code skill: 추측 대신 도구 실행
 
 [skills/](skills/README.md)는 AI 에이전트가 cron, git, npm 같은 도구의 동작을 추측하지 않고 이 저장소의

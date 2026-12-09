@@ -22,5 +22,13 @@
     "multipart",
     "tar"
   ],
-  "skills": "./"
+  "skills": "./",
+  "mcpServers": {
+    "devfacts": {
+      "command": "devfacts",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
 }

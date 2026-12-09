@@ -127,7 +127,7 @@ const CRON_OUTPUT: &str = r#"{
 }"#;
 
 fn cron_tool() -> Tool {
-    Tool::new("cron_schedule", "Cron schedule runs, per scheduler", CRON_DESCRIPTION, CRON_INPUT, cron_schedule)
+    Tool::new("cron_schedule", "When a cron line really runs, per scheduler", CRON_DESCRIPTION, CRON_INPUT, cron_schedule)
         .output_schema(CRON_OUTPUT)
         .read_only()
         .idempotent()
@@ -657,7 +657,7 @@ const SEMVER_OUTPUT: &str = r#"{
 }"#;
 
 fn semver_tool() -> Tool {
-    Tool::new("semver_check", "npm version range check (node-semver)", SEMVER_DESCRIPTION, SEMVER_INPUT, semver_check)
+    Tool::new("semver_check", "Which versions an npm range accepts", SEMVER_DESCRIPTION, SEMVER_INPUT, semver_check)
         .output_schema(SEMVER_OUTPUT)
         .read_only()
         .idempotent()
@@ -826,7 +826,7 @@ const LICENSE_OUTPUT: &str = r#"{
 }"#;
 
 fn license_tool() -> Tool {
-    Tool::new("license_check", "SPDX license expression check (npm)", LICENSE_DESCRIPTION, LICENSE_INPUT, license_check)
+    Tool::new("license_check", "Is this license expression valid and approved", LICENSE_DESCRIPTION, LICENSE_INPUT, license_check)
         .output_schema(LICENSE_OUTPUT)
         .read_only()
         .idempotent()
@@ -1255,7 +1255,7 @@ const K8S_OUTPUT: &str = r#"{
 }"#;
 
 fn k8s_tool() -> Tool {
-    Tool::new("k8s_quantity", "Kubernetes quantity check (apimachinery)", K8S_DESCRIPTION, K8S_INPUT, k8s_quantity)
+    Tool::new("k8s_quantity", "What Kubernetes stores for a quantity", K8S_DESCRIPTION, K8S_INPUT, k8s_quantity)
         .output_schema(K8S_OUTPUT)
         .read_only()
         .idempotent()

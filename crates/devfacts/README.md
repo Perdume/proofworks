@@ -1,62 +1,191 @@
 # devfacts
 
-STAND-IN README for the schedule/version/license tools until the devfacts
-skeleton (B2) lands; the section below moves after B2's sections on rebase.
+**An MCP server that tells an AI agent what git, GitHub, EditorConfig, cron, npm and Kubernetes actually do**, instead of letting it guess. One binary, no third-party code.
 
-## Schedule, version and license tools (engines: cronspec, semverreq, spdx, k8squantity)
+Ask a model whether a file is ignored, who has to review a path, or what indentation a file uses, and it answers from a mental model of the tool. The model is wrong in exactly the cases that matter:
 
-| tool | answers |
-|---|---|
-| `cron_schedule` | when a cron line really runs in cronie, Kubernetes, Quartz, GitHub Actions or AWS, in which time zone, across DST, and where the five schedulers disagree |
-| `semver_check` | which versions an npm range accepts, what the range desugars to, and which version npm would install |
-| `license_check` | whether a package.json `license` is a valid SPDX expression for npm, and whether it satisfies an approved list exactly as npm spdx-satisfies decides |
-| `k8s_quantity` | whether the Kubernetes API server accepts a quantity, what it is stored as, its exact value, and how quantities order |
+- a file that git already tracks is **not** affected by `.gitignore`;
+- `!build/keep.txt` after `build/` re-includes nothing, because git never looks inside an excluded directory;
+- in CODEOWNERS the **last** matching line wins, and on GitHub `/apps/*` owns only the direct children of `apps/`;
+- an `.editorconfig` that sets `indent_style = tab` for `Makefile` still takes `indent_size` from `[*]`;
+- the cron line `0 0 1 * MON` runs on the 1st **and** on every Monday, and a 02:30 job on a DST night runs at 03:00 under cronie but not at all in a Kubernetes CronJob;
+- npm's `^0.2.3` stops before 0.3.0 and never picks `0.2.4-beta.1`; `Apache 2.0` and `mit` are not SPDX ids; Kubernetes stores `0.5` as `500m`, and `1G` is less than `1Gi`.
 
-**What AI gets wrong.** These four formats look obvious and are not. A cron
-line with both day fields set runs on either day, not on days that match both;
-the same line runs, skips or doubles at a DST change depending on the
-scheduler. `^0.2.3` stops before 0.3.0 and never picks a prerelease unless the
-range names one on the same version. `Apache 2.0` and `mit` are not SPDX ids.
-`0.5` CPU is stored as `500m`, and `1G` is smaller than `1Gi`.
+Each devfacts tool answers from an engine of this workspace that is checked against the real program, and names the rule that decided.
+
+> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값을 알려 줍니다. 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
+
+## Install and register
+
+```sh
+cargo install --git https://github.com/Perdume/proofworks devfacts
+claude mcp add devfacts -- devfacts mcp          # Claude Code
+```
+
+Any other MCP client (stdio transport):
+
+```json
+{
+  "mcpServers": {
+    "devfacts": { "command": "devfacts", "args": ["mcp"] }
+  }
+}
+```
+
+Paths are relative to the project root: the tool's `root` argument, else `$CLAUDE_PROJECT_DIR` (Claude Code sets it), else the server's working directory. A path may not leave the root: `..`, absolute paths elsewhere and symbolic links that lead out are refused.
+
+## Tools
+
+| Tool | Answers | What a model usually gets wrong |
+|---|---|---|
+| `gitignore_check` | git's verdict for each path, the deciding `.gitignore` / `.git/info/exclude` / `core.excludesFile` line, whether git tracks it, rules that match but are never applied, a fix | "it's in .gitignore, so git ignores it" for a tracked file; "`!build/keep.txt` re-includes it" |
+| `gitignore_whatif` | the files a proposed `.gitignore` edit would ignore or un-ignore, tracked files it cannot affect, added rules that match nothing; nothing is written | adding `*.log` to stop committing a log that is already tracked |
+| `codeowners_lookup` | GitHub's owners of each path (search order `.github/`, root, `docs/`), the deciding line, earlier lines it overrides, lines GitHub skips, where gitignore-style readers disagree | "the first match wins"; "`/apps/*` covers `apps/web/index.ts`" |
+| `editorconfig_resolve` | the effective properties of each file and the file and `[section]` that set each one, up to `root = true` | taking indentation from a neighbouring file, or assuming `[Makefile]` tabs are 8 wide |
+| `cron_schedule` | the next (or previous) runs of a cron line in cronie, Kubernetes, Quartz, GitHub Actions or AWS, in UTC and local time, each field in words, the day-of-month/day-of-week rule, what happens at DST changes, and where the other schedulers would run it differently (with dates) | "`0 0 1 * MON` is the first Monday"; GitHub schedules in local time; a 02:30 job runs every night |
+| `semver_check` | for each version whether npm's range accepts it and why not (outside the range, or only npm's prerelease rule), the range desugared as node-semver prints it, the version npm would pick | `^0.2.3` allows 0.3.0; `>=1.0.0` matches `2.0.0-rc.1`; Cargo's reading of a bare `1.2` |
+| `license_check` | whether a package.json `license` is valid for npm, each problem with a suggested fix, the parsed tree, deprecated ids, and whether it satisfies an approved list exactly as npm spdx-satisfies decides, through which alternative | `Apache 2.0`, `mit`, `GPL-2.0 +`; treating `GPL-2.0` as a current id; "MIT OR GPL-3.0 needs GPL approved" |
+| `k8s_quantity` | whether the Kubernetes API server accepts each quantity, what it stores (`String()`), the exact value, `Value()`/`MilliValue()`, and the order of the quantities | `0.5` CPU is kept as written; `1G` equals `1Gi`; `1e3` and `1k` differ |
+
+Every result carries a one-sentence `summary` and a structured result that matches the tool's `outputSchema`; clients that do not read structured content get the same JSON as a second text block.
+
+## See it
+
+The examples below run in an empty directory; the README test replays them, so the output is real. `devfacts call` runs one tool from the command line, the same code path as `tools/call`; `--summary` prints the sentence the model sees first.
 
 ```console
-$ devfacts call --summary cron_schedule '{"expression":"0 0 1 * MON","dialect":"cronie","from":"2026-12-09T00:00:00Z","count":4}'
-`0 0 1 * MON` as cronie in UTC: next runs 2026-12-14T00:00:00+00:00, 2026-12-21T00:00:00+00:00, 2026-12-28T00:00:00+00:00 and more. Day rule: a day runs when EITHER its day of the month OR its weekday matches, not only days that match both. Warnings: github-undocumented (github: both day fields are restricted; GitHub does not document whether they combine with OR (crontab) or AND).
+$ git init -q
+$ printf 'build/\n!build/keep.txt\n*.log\n' > .gitignore
+$ mkdir build && touch build/keep.txt build/app.o debug.log && git add -f debug.log
+$ devfacts call --summary gitignore_check '{"paths":["build/keep.txt"]}'
+build/keep.txt is ignored because its directory build/ is excluded by .gitignore:1 `build/`, and git never looks inside an excluded directory; these matching rules are never applied: .gitignore:2 `!build/keep.txt`.
+$ devfacts call --summary gitignore_check '{"paths":["debug.log"]}'
+debug.log is tracked by git, so ignore rules do not apply to it; .gitignore:3 `*.log` would ignore it if it were not tracked.
+```
+
+The structured result of the first call also carries the fix: change `build/` to `build/*`. Before writing it, preview it:
+
+```console
+$ devfacts call --summary gitignore_whatif '{"edits":[{"file":".gitignore","replace":"build/*\n!build/keep.txt\n*.log\n"}]}'
+With the edit, 0 files would become ignored and 1 file would stop being ignored.
+$ devfacts call --summary gitignore_whatif '{"edits":[{"file":".gitignore","append":"!debug.log\n"}]}'
+With the edit, 0 files would become ignored and 0 files would stop being ignored; the verdict of 1 tracked file changes too, which has no effect while git tracks it.
+```
+
+CODEOWNERS: the last matching line wins, and `/apps/*` does not reach into `apps/api/`:
+
+```console
+$ mkdir -p .github && printf '*  @acme/everyone\n/apps/*  @acme/apps\n/apps/web/  @acme/web\n' > .github/CODEOWNERS
+$ devfacts call --summary codeowners_lookup '{"paths":["apps/web/index.ts"]}'
+apps/web/index.ts is owned by @acme/web (line 3 `/apps/web/`, the last matching line). It overrides 1 earlier matching line.
+$ devfacts call codeowners_lookup '{"paths":["apps/api/main.go"]}' | python3 -m json.tool
+{
+    "file": ".github/CODEOWNERS",
+    "ignored_files": [],
+    "rules": 3,
+    "errors": [],
+    "warnings": [],
+    "results": [
+        {
+            "path": "apps/api/main.go",
+            "owners": [
+                "@acme/everyone"
+            ],
+            "rule": {
+                "line": 1,
+                "pattern": "*",
+                "owners": [
+                    "@acme/everyone"
+                ]
+            },
+            "overridden": [],
+            "divergence": {
+                "kind": "different_owner",
+                "gitignore_owners": [
+                    "@acme/apps"
+                ],
+                "gitignore_rule": {
+                    "line": 2,
+                    "pattern": "/apps/*",
+                    "owners": [
+                        "@acme/apps"
+                    ]
+                },
+                "note": "GitHub and gitignore-style readers pick different lines, so they name different owners. On GitHub `/apps/*` covers only the direct children of /apps/; use `/apps/` to own everything below it."
+            },
+            "explanation": "apps/api/main.go is owned by @acme/everyone (line 1 `*`, the last matching line)."
+        }
+    ]
+}
+```
+
+EditorConfig: `[Makefile]` switches to tabs, and the indent size still comes from `[*]`:
+
+```console
+$ printf 'root = true\n\n[*]\nindent_style = space\nindent_size = 2\n\n[Makefile]\nindent_style = tab\n' > .editorconfig
+$ devfacts call --summary editorconfig_resolve '{"paths":["Makefile","src/app.py"]}'
+Makefile: indent_style=tab indent_size=2 tab_width=2; src/app.py: indent_style=space indent_size=2 tab_width=2
+```
+
+Schedules, versions, licenses and quantities need no files:
+
+```console
+$ devfacts call --summary cron_schedule '{"expression":"0 0 1 * MON","dialect":"cronie","from":"2026-12-26T00:00:00Z","count":3}'
+`0 0 1 * MON` as cronie in UTC: next runs 2026-12-28T00:00:00+00:00, 2027-01-01T00:00:00+00:00, 2027-01-04T00:00:00+00:00. Day rule: a day runs when EITHER its day of the month OR its weekday matches, not only days that match both. Warnings: github-undocumented (github: both day fields are restricted; GitHub does not document whether they combine with OR (crontab) or AND).
+$ devfacts call --summary cron_schedule '{"expression":"30 2 * * *","dialect":"k8s","timezone":"America/New_York","from":"2027-03-13T00:00:00Z","count":3}'
+`30 2 * * *` as k8s in America/New_York: next runs 2027-03-13T02:30:00-05:00, 2027-03-15T02:30:00-04:00, 2027-03-16T02:30:00-04:00. Warnings: dst-differs (America/New_York 2027-03-14: wall-clock 02:00-03:00 is skipped; cronie: 1 match runs once when the gap ends (fixed-time job) -> 2027-03-14T03:00:00-04:00; k8s: 1 match skipped; github: 1 match runs when the gap ends -> 2027-03-14T03:00:00-04:00); dst-differs (America/New_York 2028-03-12: wall-clock 02:00-03:00 is skipped; cronie: 1 match runs once when the gap ends (fixed-time job) -> 2028-03-12T03:00:00-04:00; k8s: 1 match skipped; github: 1 match runs when the gap ends -> 2028-03-12T03:00:00-04:00).
 $ devfacts call --summary semver_check '{"range":"^0.2.3","versions":["0.2.9","0.3.0","0.2.4-beta.1"]}'
 `^0.2.3` means `>=0.2.3 <0.3.0-0` in npm. 1 of 3 versions satisfies it; max satisfying: 0.2.9. 0.2.4-beta.1 excluded only by npm's prerelease rule.
 $ devfacts call --summary license_check '{"expression":"Apache 2.0 OR mit"}'
 `Apache 2.0 OR mit` is not a valid SPDX expression for npm: `Apache 2.0`: not a license id: SPDX ids contain no spaces (did you mean Apache-2.0?); `mit`: unknown license id (ids are case-sensitive) (did you mean MIT?).
+$ devfacts call --summary license_check '{"expression":"(MIT OR GPL-3.0-or-later) AND Apache-2.0","approved":["MIT","Apache-2.0"]}'
+`(MIT OR GPL-3.0-or-later) AND Apache-2.0` is valid; it parses as (and (or MIT GPL-3.0-or-later) Apache-2.0). It satisfies the approved list through MIT AND Apache-2.0.
 $ devfacts call --summary k8s_quantity '{"quantities":["500m","0.5","1Gi","1G","1e3","0.1m"],"compare":true}'
 500m = 0.5; 0.5 is stored as 500m (= 0.5); 1Gi = 1073741824; 1G = 1000000000; 1e3 = 1000; 0.1m is stored as 100u (= 0.0001). Order: 0.1m < 500m = 0.5 < 1e3 < 1G < 1Gi.
 ```
 
-A DST change is where schedulers part ways. On 2027-03-14 in New York the
-clock jumps from 02:00 to 03:00: cronie and GitHub run a 02:30 job at 03:00,
-Kubernetes skips it.
+The structured result says more than the sentence. For the DST case it names what each scheduler does on that night: cronie and GitHub run the 02:30 job at 03:00, Kubernetes skips it, so a CronJob that must run daily should avoid 02:00-03:00 in zones with DST.
+
+## Command line
 
 ```console
-$ devfacts call --summary cron_schedule '{"expression":"30 2 * * *","dialect":"k8s","timezone":"America/New_York","from":"2027-03-13T00:00:00Z","count":3}'
-`30 2 * * *` as k8s in America/New_York: next runs 2027-03-13T02:30:00-05:00, 2027-03-15T02:30:00-04:00, 2027-03-16T02:30:00-04:00. Warnings: dst-differs (America/New_York 2027-03-14: wall-clock 02:00-03:00 is skipped; cronie: 1 match runs once when the gap ends (fixed-time job) -> 2027-03-14T03:00:00-04:00; k8s: 1 match skipped; github: 1 match runs when the gap ends -> 2027-03-14T03:00:00-04:00); dst-differs (America/New_York 2028-03-12: wall-clock 02:00-03:00 is skipped; cronie: 1 match runs once when the gap ends (fixed-time job) -> 2028-03-12T03:00:00-04:00; k8s: 1 match skipped; github: 1 match runs when the gap ends -> 2028-03-12T03:00:00-04:00).
+$ devfacts tools
+gitignore_check       Is this path ignored by git, and why
+gitignore_whatif      Preview what a .gitignore edit changes
+codeowners_lookup     Who owns this path under CODEOWNERS
+editorconfig_resolve  Effective EditorConfig settings for a file
+cron_schedule         When a cron line really runs, per scheduler
+semver_check          Which versions an npm range accepts
+license_check         Is this license expression valid and approved
+k8s_quantity          What Kubernetes stores for a quantity
 ```
 
-Every answer comes from an engine in this workspace that is checked against
-the real program on each build, and `make verify.devfacts` replays those
-recordings through the tools:
+- `devfacts mcp`: serve MCP over stdin/stdout, one JSON-RPC message per line (protocol layer: [mcpserve](../mcpserve), the 2026-07-28 stateless protocol and the `initialize` handshake of 2024-11-05 to 2025-11-25).
+- `devfacts tools [--json]`: the tools, or their full definitions as `tools/list` returns them.
+- `devfacts call [--summary] <tool> [JSON|-]`: call one tool; prints the structured result as one JSON line. Exit status 0, 1 when the tool reports an error (printed as `{"error": ...}`), 2 for a usage error.
 
-| tool | checked against |
-|---|---|
-| `cron_schedule` | 11,052 runs recorded from cronie (3,824), robfig/cron v3.0.1 as used by Kubernetes CronJob (3,824) and Quartz 2.5.2 (3,404), including DST changes in five zones; GitHub Actions and AWS EventBridge readings follow their documentation |
-| `semver_check` | node-semver 7.8.6: 9,274 satisfies cases, 3,088 desugared ranges, 2,983 maxSatisfying pools |
-| `license_check` | npm spdx-expression-parse 5.0.0 on 11,471 expressions and spdx-satisfies 6.0.1 on 8,047 policy cases |
-| `k8s_quantity` | k8s.io/apimachinery v0.37.3 `resource.Quantity` on 40,713 strings (accepted or not, String(), Value(), MilliValue()) and `Cmp` on 7,183 pairs |
+## How it is verified
 
-Two live checks go beyond the recordings (`make verify-full.devfacts`):
-`research/devfacts/schedule/live.js` drives `devfacts mcp` over stdio with
-random ranges, expressions and policies and compares every answer with the
-real npm packages, and `research/devfacts/schedule/live-k8s.sh` labels fresh
-quantities and pairs with the pinned apimachinery oracle (Go) and replays them
-through `k8s_quantity`.
+`make verify` (from the repository root: `make verify.devfacts`) runs, with the git installed on the machine as the oracle:
 
-Known deliberate differences: Quartz's `W` next to a month end (cronspec
-FINDINGS F5) is reported with a `quartz-w` warning instead of copied, and
-cronie's `~` random field is not expanded.
+- **gitignore_check against git**: 60 random working trees (nested `.gitignore` files, `.git/info/exclude`, tracked files, names such as `#h`, `!b`, `d e`): for 1,342 files, directories and missing paths the deciding rule equals `git check-ignore -v -n --no-index`, and the tracked state equals `git ls-files`.
+- **gitignore_whatif against git**: 200 random edits (append or replace; root, nested and new `.gitignore`, `.git/info/exclude`): the predicted changes equal the difference of `git ls-files -o -i --exclude-standard` before and after the edit is written to a copy, and the tracked files whose verdict changes equal `git check-ignore --no-index` before and after.
+- **Recorded engine cases through the tools**: ignorespec's 2,629 conformance cases (answers recorded from git 2.56.1, and 2.43.0 for `legacy/`) laid out on disk, 48,125 paths; ecfg's 1,092 EditorConfig Python core cases (the 5 whose recorded answer depends on the names of the directories above the case are left out) written to disk and found by walking up from the target; codeowners' 5,352 recorded cases (hmarr/codeowners for GitHub, codeowners-utils for the gitignore reading) in 461 files.
+- **cron_schedule against the schedulers**: cronspec's 11,052 runs recorded from cronie (3,824), robfig/cron v3.0.1 as Kubernetes CronJob uses it (3,824) and Quartz 2.5.2 (3,404), with DST changes in New York, Berlin, Sydney, Santiago and Lord Howe, replayed through the tool. The 12 Quartz cases that hit its `W` defect (cronspec FINDINGS F5) are answered correctly and must carry a `quartz-w` warning. GitHub Actions and AWS readings follow their documentation.
+- **semver_check against node-semver 7.8.6**: 9,274 satisfies cases (7,577 ranges), 3,088 desugared ranges and 2,983 maxSatisfying pools recorded from node-semver.
+- **license_check against npm**: 11,471 expressions (validity and tree) recorded from spdx-expression-parse 5.0.0 and 8,047 policy cases from spdx-satisfies 6.0.1, including where spdx-satisfies throws (it parses with spdx-expression-parse 3.0.1, so lower-case `or` and `LicenseRef-x WITH y` throw there): the tool then gives no verdict and says why.
+- **k8s_quantity against apimachinery v0.37.3**: 40,713 strings (accepted or not, `String()`, `Value()`, `MilliValue()`, exact value) and 7,183 `Cmp` pairs recorded from `k8s.io/apimachinery/pkg/api/resource`.
+- **Live, beyond the recordings** (`make verify-full`, needs node, npm and Go): random ranges, versions, SPDX expressions and policies sent to `devfacts mcp` over stdio and compared with the real semver 7.8.6, spdx-expression-parse 5.0.0 and spdx-satisfies 6.0.1 (13,000 ranges and 13,000 expressions with policies over six seeds while building this, all equal), and fresh quantities and pairs labelled by the pinned apimachinery oracle (60,000 strings and 8,467 `Cmp` pairs over three seeds, all equal).
+- **Contract**: every structured result in every test matches the tool's `outputSchema`; every schema stays inside the subset `mcpserve::schema::validate` checks; arguments outside the schema are tool errors; `..`, outside absolute paths and escaping symbolic links are refused by every tool; `gitignore_whatif` writes nothing; the binary answers `initialize`, `tools/list` and `tools/call` over stdio; every console example in this README reproduces.
+
+## Limits
+
+- `gitignore_whatif` stops after 200,000 directory entries (`complete: false`); directories excluded before and after the edit are not entered, since nothing inside them can change.
+- At most 1,000 paths per call; files over 4 MiB are not read (CODEOWNERS: 3 MB, GitHub's own limit).
+- git's `includeIf` config sections are not evaluated when looking for `core.excludesFile` and `core.ignoreCase`.
+- `codeowners_lookup` checks owner syntax, not whether an owner exists or has write access (that needs the GitHub API).
+- The EditorConfig search continues above the root up to a `root = true` file, as editors do; files read there are marked `outside_root`.
+- `cron_schedule` lists at most 50 runs and compares the schedulers over the year after `from`; cronie's random `~` fields, `@reboot`, robfig's `@every` and Quartz's `0W` are refused with the reason rather than guessed. Without `timezone`, a `CRON_TZ=`/`TZ=` prefix or UTC is used; zone rules come from the system tzdata (or a POSIX TZ string).
+- `semver_check` follows npm only (node-semver with default options, no `includePrerelease` or `loose`); Cargo, pip and Go ranges read differently and the tool says where.
+- `license_check` uses the license list bundled with npm's packages (spdx-license-ids 3.0.24, spdx-exceptions 2.5.0); it does not read license files or decide compatibility between licenses.
+- `k8s_quantity` takes at most 100 quantities per call.

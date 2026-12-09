@@ -36,8 +36,14 @@ cargo install --git https://github.com/Perdume/proofworks multiguard
 cargo install --git https://github.com/Perdume/proofworks tarsync
 ```
 
-When the `devfacts` MCP server is available it will be the first choice, and the skills say
-so; until then they use the CLI.
+The plugin also registers the [devfacts](../crates/devfacts) MCP server (`devfacts mcp`), the
+first choice wherever a skill names one of its tools. Install its binary too:
+
+```sh
+cargo install --git https://github.com/Perdume/proofworks devfacts
+```
+
+Without it Claude Code shows the server as failed and the skills fall back to the CLI.
 
 ## How these differ from other skills
 
