@@ -10,6 +10,8 @@
 //!   floatproof zmij-render gen|check|mutate [DIR]   the writer's class certificate (proofs/zmij_render.cert)
 //!   floatproof gouscale-cert gen|check|mutate|f32-all|values [DIR]   Go's uscale printing/parsing (GOUSCALE.md)
 //!   floatproof sqlite-cert gen|check|mutate|counts|values [DIR]      SQLite 3.55 REAL <-> TEXT (SQLITE.md)
+//!   floatproof conv-cert gen|check|mutate|smt|smt-check|exhaustive|values [DIR]
+//!                                      compiler_builtins 0.1.160 integer <-> float conversions (PROOF.md section 11)
 //!   floatproof corpus [DIR] [f32|f64]  boundary-hard f32/f64 corpus with expected outputs (corpus/)
 //!
 //! FMT is one of f16, bf16, e4m3, e5m2.
@@ -51,6 +53,13 @@ usage:
                                           SQLite 3.55 REAL <-> TEXT round trip (proofs/sqlite_f64.cert)
   floatproof sqlite-cert render-digest|parse-digest [N] [SEED]
                                           model digests for the real-SQLite harness
+  floatproof conv-cert gen|check|mutate [DIR]
+                                          compiler_builtins 0.1.160 integer <-> float conversions,
+                                          case-split certificate (proofs/conv/intconv.cert)
+  floatproof conv-cert smt|smt-check [DIR] [MUTANT]
+                                          the z3 queries (proofs/conv/*.smt2)
+  floatproof conv-cert exhaustive [DIR] | values FUNC
+                                          every 32-bit argument / a function's boundary arguments
   floatproof corpus [DIR] [f32|f64]       boundary-hard f32/f64 corpus with expected outputs (corpus/)
 
 FMT is one of f16, bf16, e4m3, e5m2.
@@ -374,6 +383,15 @@ fn main() -> ExitCode {
                 cli::usage_error("xjb-cert needs gen, check or mutate");
             }
             if floatproof::xjb_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "conv-cert" => {
+            if !matches!(
+                args.get(1).map(String::as_str),
+                Some("gen" | "check" | "mutate" | "smt" | "smt-check" | "exhaustive" | "exhaustive-gen" | "values")
+            ) {
+                cli::usage_error("conv-cert needs gen, check, mutate, smt, smt-check, exhaustive, exhaustive-gen or values");
+            }
+            if floatproof::conv_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         "gouscale-cert" => {
             if !matches!(

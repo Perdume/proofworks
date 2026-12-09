@@ -8,6 +8,7 @@ pub mod dates;
 pub mod glob;
 pub mod lockfile;
 pub mod matrix;
+pub mod python;
 pub mod repo;
 pub mod robots;
 pub mod schedule;
@@ -26,6 +27,7 @@ pub fn all() -> Vec<Tool> {
     tools.extend(dates::tools());
     tools.extend(url::tools());
     tools.extend(text::tools());
+    tools.extend(python::tools());
     tools.extend(glob::tools());
     tools
 }

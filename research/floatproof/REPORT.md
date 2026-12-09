@@ -197,6 +197,92 @@ Go 1.27부터 `strconv`는 Russ Cox의 "빠른 비반올림 스케일링"으로 
 - aarch64는 스칼라 경로를 x86-64에서 컴파일해 돌렸다. NEON 자릿수 변환은 aarch64 기계가 없어 돌리지 않았다.
 - jsoniter-scala의 Scala 이식은 다루지 않았다.
 
+## Rust `compiler_builtins` 정수 <-> 실수 변환 (OP-15, 2026-12-09)
+
+대상: crates.io `compiler_builtins` 0.1.160(2026-12-09 기준 최신 릴리스, tarball sha256 `6376049c...83612895`)의
+`src/float/conv.rs`. rustc 1.97.0의 `library/compiler-builtins` 사본은 `use` 줄만 다르다(`run.sh`가 확인). 하드웨어 명령이
+없는 `as` 변환(x86-64에서 128비트 정수 <-> 실수 전부와 `f128` 전부, 32비트 타깃의 64비트 정수 변환)이 이 함수를 부른다.
+2022년 Mara Bos가 분기 없는 비트 연산으로 다시 쓴 코드이고, 업스트림 시험(`builtins-test/tests/conv.rs`)은 경계값과
+무작위 표본이다. 전 범위 증명은 공개된 것을 찾지 못했다.
+
+명세: 정수 -> 실수는 최근접 짝수 반올림(넘치면 무한대, 0은 +0.0), 실수 -> 정수는 0 방향 절삭 + Rust `as`의 포화
+(NaN -> 0, 범위 밖 -> MIN/MAX). 추가로 실행 경로의 `<<`, `>>`, `+`, `-`, 단항 `-`, `cast_from`이 넘치지 않음(디버그
+빌드에서도 패닉 없음)을 함께 보였다. 방법은 [PROOF.md 11절](../../crates/floatproof/PROOF.md).
+
+결과: **36개 함수 전부 증명됨, 반례 0.** 증명은 두 갈래다.
+
+1. **경우 분할 인증서** (`proofs/conv/intconv.cert`, 5,589 클래스): 정수 -> 실수는 크기의 최상위 1 위치(0..B-1)와 0,
+   실수 -> 정수는 부호와 지수(정수 범위 근처는 지수마다, 나머지는 정렬된 지수 블록)로 나눈다. 클래스 안에서는 모든
+   시프트 양이 상수라 전사본을 BDD 비트 벡터 위에서 근사 없이 실행할 수 있고, 정의에서 따로 만든 명세 BDD와 비트마다
+   노드가 같아야 한다(축약 순서 BDD는 정규형). Rust 검사기 0.2초, 독립 Python 검사기(자체 전사본·BDD·명세, 덮개는
+   구간 산술로 따로 확인)가 4초에 바이트 단위로 같은 인증서를 다시 낸다.
+2. **z3 비트벡터 증명** (`proofs/conv/*.smt2`): 같은 전사본을 SMT-LIB 항으로 실행해 만든 질의 36개를 SMT-LIB 부동소수점
+   이론(`to_fp`/`to_fp_unsigned` RNE, `fp.to_ubv`/`fp.to_sbv` RTZ + 포화)과 대조한다. 질의마다 결과 불일치, 오버플로
+   두 `check-sat`이 모두 `unsat`(z3 5.5.0, 4 vCPU 병렬 3분 39초).
+
+| 함수 | 변환 | 클래스 | 인자 공간 | z3 (초) | 32비트 전수 | 결과 |
+|---|---|---:|---|---:|---|---|
+| `__floatunsisf` | u32->f32 | 33 | 2^32 | 0.9 | 2^32 전수 일치 | 증명됨 |
+| `__floatunsidf` | u32->f64 | 33 | 2^32 | 1.1 | 2^32 전수 일치 | 증명됨 |
+| `__floatundisf` | u64->f32 | 65 | 2^64 | 5.5 | - | 증명됨 |
+| `__floatundidf` | u64->f64 | 65 | 2^64 | 6.9 | - | 증명됨 |
+| `__floatuntisf` | u128->f32 | 129 | 2^128 | 38.5 | - | 증명됨 |
+| `__floatuntidf` | u128->f64 | 129 | 2^128 | 57.6 | - | 증명됨 |
+| `__floatunsitf` | u32->f128 | 33 | 2^32 | 1.3 | 2^32 전수 일치 | 증명됨 |
+| `__floatunditf` | u64->f128 | 65 | 2^64 | 10.9 | - | 증명됨 |
+| `__floatuntitf` | u128->f128 | 129 | 2^128 | 104.9 | - | 증명됨 |
+| `__floatsisf` | i32->f32 | 64 | 2^32 | 1.2 | 2^32 전수 일치 | 증명됨 |
+| `__floatsidf` | i32->f64 | 64 | 2^32 | 1.3 | 2^32 전수 일치 | 증명됨 |
+| `__floatdisf` | i64->f32 | 128 | 2^64 | 8.6 | - | 증명됨 |
+| `__floatdidf` | i64->f64 | 128 | 2^64 | 11.9 | - | 증명됨 |
+| `__floattisf` | i128->f32 | 256 | 2^128 | 72.8 | - | 증명됨 |
+| `__floattidf` | i128->f64 | 256 | 2^128 | 108.2 | - | 증명됨 |
+| `__floatsitf` | i32->f128 | 64 | 2^32 | 1.8 | 2^32 전수 일치 | 증명됨 |
+| `__floatditf` | i64->f128 | 128 | 2^64 | 14.3 | - | 증명됨 |
+| `__floattitf` | i128->f128 | 256 | 2^128 | 167.5 | - | 증명됨 |
+| `__fixunssfsi` | f32->u32 | 96 | 2^32 | 0.1 | 2^32 전수 일치 | 증명됨 |
+| `__fixunssfdi` | f32->u64 | 158 | 2^32 | 0.3 | 2^32 전수 일치 | 증명됨 |
+| `__fixunssfti` | f32->u128 | 272 | 2^32 | 0.5 | 2^32 전수 일치 | 증명됨 |
+| `__fixunsdfsi` | f64->u32 | 114 | 2^64 | 0.1 | - | 증명됨 |
+| `__fixunsdfdi` | f64->u64 | 176 | 2^64 | 0.9 | - | 증명됨 |
+| `__fixunsdfti` | f64->u128 | 302 | 2^64 | 3.1 | - | 증명됨 |
+| `__fixunstfsi` | f128->u32 | 138 | 2^128 | 0.2 | - | 증명됨 |
+| `__fixunstfdi` | f128->u64 | 200 | 2^128 | 1.1 | - | 증명됨 |
+| `__fixunstfti` | f128->u128 | 326 | 2^128 | 9.8 | - | 증명됨 |
+| `__fixsfsi` | f32->i32 | 96 | 2^32 | 0.4 | 2^32 전수 일치 | 증명됨 |
+| `__fixsfdi` | f32->i64 | 158 | 2^32 | 1.0 | 2^32 전수 일치 | 증명됨 |
+| `__fixsfti` | f32->i128 | 272 | 2^32 | 1.4 | 2^32 전수 일치 | 증명됨 |
+| `__fixdfsi` | f64->i32 | 114 | 2^64 | 0.4 | - | 증명됨 |
+| `__fixdfdi` | f64->i64 | 176 | 2^64 | 2.6 | - | 증명됨 |
+| `__fixdfti` | f64->i128 | 302 | 2^64 | 5.8 | - | 증명됨 |
+| `__fixtfsi` | f128->i32 | 138 | 2^128 | 0.3 | - | 증명됨 |
+| `__fixtfdi` | f128->i64 | 200 | 2^128 | 3.0 | - | 증명됨 |
+| `__fixtfti` | f128->i128 | 326 | 2^128 | 26.7 | - | 증명됨 |
+
+보강 근거:
+
+- 변이 11개(동률 위로/아래로, 끈적 마스크 3종, 반올림 비트 위치, 지수 1 차이, 포화 경계, NaN 포화, 음수 포화 MAX,
+  부호 시프트)를 인증서가 모두 거부(2초), z3도 모두 `sat`으로 거부(약 6분).
+- 32비트 인자를 받는 12개 함수는 2^32 전수로 명세와 일치(불일치 0, 오버플로 0, 다이제스트 `proofs/conv/exhaustive32.txt`,
+  5분 38초). 빠른 게이트는 256개마다 하나씩 다시 돈다(1초).
+- 실제 코드: 고정 tarball을 컴파일한 crate, 실행 중인 툴체인(rustc 1.97.0)의 비맹글 심볼, `as` 캐스트(64비트 이하
+  정수와 f32/f64는 x86-64 명령) 세 구현을 모든 클래스 경계값과 함수당 무작위 1억 개에서 명세·모델과 대조, 불일치 0
+  (51초, [research/floatproof/intconv](intconv/README.md)).
+
+.NET: 블로그 글(2022-05-31 갱신)은 .NET `Int128`/`UInt128`도 "이 변환"을 쓴다고 하지만, dotnet/runtime main(커밋
+`361e9e92`, 2026-12-09)의 C#은 compiler-builtins가 아니라 `m-ou-se/floatconv`의 이식이다(`u128_to_f64_round`는 double
+두 개를 더해 한 번 반올림). 그래서 위 증명은 그대로 옮겨지지 않는다. 대신 double 변환 4개(UInt128 -> double,
+Int128 -> double, double -> UInt128, double -> Int128)를 C# 전사본 + SMT 부동소수점 이론으로 z3에 물어 모두 `unsat`을
+받았다(2분 45초, `intconv/dotnet/`). `float`·`Half` 변환은 이 결과에 넣지 않았다.
+
+범위 밖: ARM VFP 어셈블리 변형(`arm/*.S`), C `compiler-rt` 대체 경로, 다른 타깃의 코드 생성, `as`에서 libcall을
+감싸는 LLVM 포화 코드(하네스로 시험만). `conv.rs`에는 `f16` 변환이 없다.
+
+다음 단계 후보(브리프 7, 착수 안 함): compiler-builtins의 `f128` 덧셈·곱셈(`__addtf3`, `__multf3`, `src/float/add.rs`,
+`mul.rs`). 같은 전사 + 클래스 분할이 그대로 서지는 않는다: 두 피연산자의 지수 차이(최대 32,767)마다 정렬 시프트가
+달라 클래스가 지수 쌍이 되고, 곱셈은 113x113비트 곱이 BDD로 폭발한다. 덧셈은 지수 차이 0..115 + "멀다" 한 묶음으로
+z3 비트벡터 질의를 나누는 방법, 곱셈은 SMT 곱셈 + 반올림 단계만 분리해 증명하는 방법이 후보다.
+
 ## 재현 경로
 
 | 무엇 | 명령 | 시간(4 vCPU) |
@@ -215,6 +301,10 @@ Go 1.27부터 `strconv`는 Russ Cox의 "빠른 비반올림 스케일링"으로 
 | 실제 Go 대조 (go1.27.5) | `sh research/floatproof/gouscale/run_go.sh BIN proofs full` | 약 5분 |
 | SQLite 인증서 재생성 | `floatproof sqlite-cert gen proofs` | 0.2초 |
 | 실제 SQLite 대조 (3.55.0, 빌드 2개) | `make -C crates/floatproof harness-sqlite` | 약 50초 |
+| 정수 <-> 실수 변환 인증서 재유도 | `floatproof conv-cert check proofs/conv` | 0.2초 (Python 4초) |
+| 정수 <-> 실수 z3 질의 | `python3 -I crates/floatproof/tools/run_z3_conv.py crates/floatproof/proofs/conv` | 3분 39초 |
+| 32비트 변환 전수 | `floatproof conv-cert exhaustive proofs/conv` | 5분 38초 |
+| compiler-builtins 하네스 | `sh research/floatproof/intconv/run.sh` | 51초 + 빌드 |
 
 ## 남은 일
 
