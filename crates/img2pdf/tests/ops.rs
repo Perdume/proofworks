@@ -397,10 +397,30 @@ fn cli() {
         .arg(dir.join("x.pdf"))
         .output()
         .unwrap();
-    assert_eq!(r.status.code(), Some(2));
+    assert_eq!(r.status.code(), Some(1), "a picture that cannot go in as it is");
     assert!(String::from_utf8_lossy(&r.stderr).contains("convert it to JPEG"));
     let r = Command::new(exe).arg(f("rgb.png")).output().unwrap();
     assert_eq!(r.status.code(), Some(2), "no -o");
+    let r = Command::new(exe)
+        .arg(f("rgb.png"))
+        .args(["--no-such-option", "-o"])
+        .arg(dir.join("z.pdf"))
+        .output()
+        .unwrap();
+    assert_eq!(r.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&r.stderr).contains("Try 'img2pdf --help'."));
+    let r = Command::new(exe).arg("--version").output().unwrap();
+    assert_eq!(
+        String::from_utf8(r.stdout).unwrap(),
+        format!("img2pdf {}\n", env!("CARGO_PKG_VERSION"))
+    );
+    let r = Command::new(exe)
+        .arg(dir.join("missing.jpg"))
+        .arg("-o")
+        .arg(dir.join("m.pdf"))
+        .output()
+        .unwrap();
+    assert_eq!(r.status.code(), Some(2), "a file that cannot be read");
     let r = Command::new(exe)
         .arg(f("rgb.png"))
         .args(["--turn", "3=1", "-o"])

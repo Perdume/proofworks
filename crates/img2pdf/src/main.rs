@@ -3,8 +3,12 @@ use std::process::ExitCode;
 
 use img2pdf::json::Json;
 
-const USAGE: &str = "사진을 PDF로 (img2pdf)
+#[path = "cli_std.rs"]
+mod cli;
 
+const USAGE: &str = "img2pdf - 사진을 PDF로: photos and scans into one PDF, JPEG byte for byte
+
+usage:
   img2pdf IMAGE... -o OUT.pdf [--paper a4|letter|original] [--margin MM]
           [--fit contain|cover] [--orient auto|portrait|landscape]
           [--turn N=Q]... [--ignore-exif] [--json]
@@ -26,24 +30,43 @@ in the browser).
   --turn N=Q  turn picture N (1-based) Q quarter turns clockwise (Q may be negative)
   --ignore-exif  show every picture as stored, ignoring EXIF orientation
   --json      print what each page holds (metadata removed, orientation) as JSON
+  -h, --help     this text;  -V, --version  the version
 inspect prints one JSON object per file: format, size, orientation, location,
-and whether it goes in as it is.";
+and whether it goes in as it is.
 
-fn run() -> Result<(), String> {
+exit status: 0 the PDF was written (inspect: every file read); 1 a picture
+cannot go in as it is (WebP, HEIC, transparent PNG, damaged); 2 usage error
+or a file that cannot be read or written.";
+
+enum Fail {
+    Refused(String),
+    Io(String),
+    Usage(String),
+}
+
+fn run() -> Result<(), Fail> {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        println!("{USAGE}");
-        return Ok(());
+    if args.is_empty() {
+        return Err(Fail::Usage("give the pictures and -o OUT.pdf".into()));
     }
     if args[0] == "inspect" {
-        if args.len() < 2 {
-            return Err(USAGE.into());
+        let files = cli::operands(args[1..].to_vec());
+        if files.is_empty() {
+            return Err(Fail::Usage("inspect needs at least one picture".into()));
         }
-        for f in &args[1..] {
-            let d = std::fs::read(f).map_err(|e| format!("{f}: {e}"))?;
-            println!("{}", img2pdf::inspect(&d).to_json());
+        let mut refused = false;
+        for f in &files {
+            let d = std::fs::read(f).map_err(|e| Fail::Io(format!("{f}: {e}")))?;
+            let i = img2pdf::inspect(&d);
+            refused |= i.format == "unknown";
+            println!("{}", i.to_json());
         }
-        return Ok(());
+        return if refused {
+            Err(Fail::Refused("some files are not pictures".into()))
+        } else {
+            Ok(())
+        };
     }
     let mut files: Vec<String> = Vec::new();
     let mut out: Option<String> = None;
@@ -56,40 +79,53 @@ fn run() -> Result<(), String> {
     let mut turns: Vec<(usize, i64)> = Vec::new();
     let (mut use_exif, mut as_json) = (true, false);
     let mut i = 0;
+    let usage = |m: &str| Fail::Usage(m.to_string());
     while i < args.len() {
         let a = args[i].clone();
         let mut val = || {
             i += 1;
-            args.get(i).cloned().ok_or(format!("{a} needs a value"))
+            args.get(i)
+                .cloned()
+                .ok_or(Fail::Usage(format!("{a} needs a value")))
         };
         match a.as_str() {
             "-o" | "--out" => out = Some(val()?),
             "--paper" => paper = val()?,
-            "--margin" => margin = val()?.parse().map_err(|_| "--margin takes millimetres")?,
+            "--margin" => {
+                margin = val()?
+                    .parse()
+                    .map_err(|_| usage("--margin takes millimetres"))?
+            }
             "--fit" => fit = val()?,
             "--orient" => orient = val()?,
             "--turn" => {
                 let v = val()?;
-                let (n, q) = v.split_once('=').ok_or("--turn takes N=Q")?;
-                let n: usize = n.parse().map_err(|_| "--turn takes N=Q")?;
-                let q: i64 = q.parse().map_err(|_| "--turn takes N=Q")?;
+                let (n, q) = v.split_once('=').ok_or(usage("--turn takes N=Q"))?;
+                let n: usize = n.parse().map_err(|_| usage("--turn takes N=Q"))?;
+                let q: i64 = q.parse().map_err(|_| usage("--turn takes N=Q"))?;
                 turns.push((n, q));
             }
             "--ignore-exif" => use_exif = false,
             "--json" => as_json = true,
-            s if s.starts_with('-') => return Err(format!("unknown option {s}\n\n{USAGE}")),
+            "--" => {
+                files.extend(args[i + 1..].iter().cloned());
+                break;
+            }
+            s if s.starts_with('-') && s.len() > 1 => {
+                return Err(Fail::Usage(format!("unknown option '{s}'")));
+            }
             _ => files.push(a.clone()),
         }
         i += 1;
     }
-    let out = out.ok_or("give the output file with -o OUT.pdf")?;
+    let out = out.ok_or(usage("give the output file with -o OUT.pdf"))?;
     if files.is_empty() {
-        return Err(USAGE.into());
+        return Err(usage("give at least one picture"));
     }
     let mut input = Vec::new();
     let mut items = Vec::new();
     for (k, f) in files.iter().enumerate() {
-        let d = std::fs::read(f).map_err(|e| format!("{f}: {e}"))?;
+        let d = std::fs::read(f).map_err(|e| Fail::Io(format!("{f}: {e}")))?;
         let q: i64 = turns
             .iter()
             .filter(|(n, _)| *n == k + 1)
@@ -103,7 +139,10 @@ fn run() -> Result<(), String> {
         input.extend_from_slice(&d);
     }
     if let Some((n, _)) = turns.iter().find(|(n, _)| *n == 0 || *n > files.len()) {
-        return Err(format!("--turn {n}: there are {} pictures", files.len()));
+        return Err(Fail::Usage(format!(
+            "--turn {n}: there are {} pictures",
+            files.len()
+        )));
     }
     let opts = Json::Obj(vec![
         ("paper".into(), Json::Str(paper)),
@@ -112,12 +151,12 @@ fn run() -> Result<(), String> {
         ("orient".into(), Json::Str(orient)),
         ("images".into(), Json::Arr(items)),
     ]);
-    let (o, items) = img2pdf::parse_build(&opts).map_err(|e| e.message)?;
+    let (o, items) = img2pdf::parse_build(&opts).map_err(|e| Fail::Usage(e.message))?;
     let built = img2pdf::build(&input, &o, &items).map_err(|e| match e.index {
-        Some(k) => format!("{}: {}", files[k], img2pdf::reason_text(e.code)),
-        None => e.message,
+        Some(k) => Fail::Refused(format!("{}: {}", files[k], img2pdf::reason_text(e.code))),
+        None => Fail::Usage(e.message),
     })?;
-    std::fs::write(&out, &built.pdf).map_err(|e| format!("{out}: {e}"))?;
+    std::fs::write(&out, &built.pdf).map_err(|e| Fail::Io(format!("{out}: {e}")))?;
     if as_json {
         println!("{}", built.to_json());
     } else {
@@ -140,9 +179,11 @@ fn run() -> Result<(), String> {
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("img2pdf: {e}");
-            ExitCode::from(2)
+        Err(Fail::Usage(m)) => cli::usage_error(m),
+        Err(Fail::Io(m)) => cli::fatal(m),
+        Err(Fail::Refused(m)) => {
+            eprintln!("img2pdf: {m}");
+            ExitCode::from(1)
         }
     }
 }
