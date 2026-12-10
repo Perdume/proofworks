@@ -384,6 +384,7 @@ What a rule means: proofkit explain <rule>
 A file that readers may accept and an engine cannot take in is reported as medium `<kind>/not-checked`. It never passes as clean, so padding or nesting a file is not a way around the check:
 
 - nested deeper than the engine reads: JSON beyond 128 levels, a TOML key of more than 64 dotted parts, `${...}` in a `.env` value more than 32 deep, Terraform beyond hclguard's limits;
+- a `.env` file whose `$NAME` references fetch more than 1 MiB of values, or wrap a long text in so many `${NAME:-...}` that reading it level by level is more than that: a few hundred bytes can ask a loader for gigabytes, and the engine does not follow them there;
 - text that is not UTF-8 in a `.env`, TOML or JSON file that is otherwise read (some readers refuse such a file, others replace the bytes);
 - a Dockerfile, `.env`, Terraform or git config file over 4 MiB that is found in a directory.
 

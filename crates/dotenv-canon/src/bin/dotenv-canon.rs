@@ -156,14 +156,26 @@ fn cmd_check(o: Opts) -> Result<bool, String> {
     Ok(clean)
 }
 
+/// A load that did not end in variables: the loader's own failure, or a file beyond what
+/// the model follows, which says nothing about the loader.
+fn failure(d: Dialect, e: &str) -> String {
+    if dotenv_canon::dialect::is_model_limit(e) {
+        format!("{} is not modelled on this file: {e}", d.id())
+    } else {
+        format!("{} fails: {e}", d.id())
+    }
+}
+
 fn print_disagreement(path: &str, d: &Disagreement, among: &[Dialect]) {
     let names = |pick: &dyn Fn(usize) -> bool| -> String {
         Dialect::ALL.iter().enumerate().filter(|(i, _)| pick(*i)).map(|(_, d)| d.id()).collect::<Vec<_>>().join(", ")
     };
-    let used = |i: usize| among.is_empty() || among.contains(&Dialect::ALL[i]);
+    // a loader whose model stopped at a limit has no reading to show
+    let followed = |i: usize| !d.errors[i].is_some_and(dotenv_canon::dialect::is_model_limit);
+    let used = |i: usize| (among.is_empty() || among.contains(&Dialect::ALL[i])) && followed(i);
     for (i, e) in d.errors.iter().enumerate() {
         if let Some(e) = e {
-            println!("{path}: {} fails: {e}", Dialect::ALL[i].id());
+            println!("{path}: {}", failure(Dialect::ALL[i], e));
         }
     }
     for s in &d.keys {
@@ -236,6 +248,9 @@ fn cmd_fmt(o: Opts) -> Result<bool, String> {
                         print_disagreement(path, &d, &[]);
                         eprintln!("{path}: the loaders read this file differently; choose one with --from LOADER");
                     }
+                    FormatError::LoaderFails(d, e) if dotenv_canon::dialect::is_model_limit(e) => {
+                        eprintln!("{path}: {}", failure(d, e))
+                    }
                     FormatError::LoaderFails(d, e) => eprintln!("{path}: {} fails on this file: {e}", d.id()),
                     FormatError::BadKey(k) => {
                         eprintln!(
@@ -266,7 +281,7 @@ fn cmd_read(o: Opts) -> Result<bool, String> {
         }
         if let Some(e) = l.error {
             clean = false;
-            eprintln!("{path}: {} fails: {e}", d.id());
+            eprintln!("{path}: {}", failure(d, e));
         }
     }
     Ok(clean)
