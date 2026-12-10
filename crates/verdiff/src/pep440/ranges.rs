@@ -440,11 +440,12 @@ pub(crate) fn for_spec(op: Operator, text: &str, ver: Option<&Pep440>) -> Vec<In
 
 /// `intersect_specifier_bounds`: fold left, stop once empty.
 ///
-/// The fold is `packaging`'s. Once the accumulator is long it is kept as a
-/// map by upper bound, and each specifier's step ([`intersect_into`]) touches
-/// only the intervals it changes: rebuilding the whole list for every
-/// specifier cost the square of their number (every `!=V` adds an interval;
-/// 2,000 of them, `!=0,!=1,...` in 16 KB, took four seconds).
+/// The result is the left fold's. Once the accumulator is long it is kept as
+/// a map by upper bound, and each specifier's step ([`intersect_into`])
+/// touches only the intervals it changes. This crate's earlier version built
+/// a whole new list for every specifier, which cost the square of their
+/// number (every `!=V` adds an interval; 2,000 of them, `!=0,!=1,...` in
+/// 16 KB, took four seconds).
 pub(crate) fn intersect_all<I: IntoIterator<Item = Vec<Interval>>>(per_spec: I) -> Vec<Interval> {
     // Past this many intervals the map, below the other the list (cheaper
     // when short).
@@ -724,8 +725,8 @@ mod tests {
     use crate::pep440::Specifier;
     use alloc::format;
 
-    /// `intersect_specifier_bounds` as `packaging` writes it: a whole new
-    /// list for every specifier. `longest` is the longest list on the way.
+    /// The plain left fold (this crate's earlier version): a whole new list
+    /// for every specifier. `longest` is the longest list on the way.
     fn list_fold(per_spec: Vec<Vec<Interval>>, longest: &mut usize) -> Vec<Interval> {
         let mut acc: Option<Vec<Interval>> = None;
         for r in per_spec {
