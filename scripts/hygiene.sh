@@ -13,9 +13,14 @@
 set -euo pipefail
 crate="$1"
 root="$(cd "$(dirname "$0")/.." && pwd)"
-tree="$(cargo tree -q -e normal -p "$crate" --prefix none 2>&1)"
+# cargo prints the paths of path dependencies the way the OS spells them. On
+# Windows (Git Bash) that is C:\...\crates\x while $root is /c/.../, so compare
+# both with forward slashes and the drive spelled as cargo spells it.
+root_cargo="$root"
+if command -v cygpath >/dev/null 2>&1; then root_cargo="$(cygpath -m "$root")"; fi
+tree="$(cargo tree -q -e normal -p "$crate" --prefix none 2>&1 | tr '\\' '/')"
 if grep -A4 -F '[package.metadata.proofworks]' "$root/crates/$crate/Cargo.toml" 2>/dev/null | grep -qE '^[[:space:]]*bundle[[:space:]]*=[[:space:]]*true[[:space:]]*$'; then
-  outside="$(printf '%s\n' "$tree" | grep . | grep -vF "($root/crates/" || true)"
+  outside="$(printf '%s\n' "$tree" | grep . | grep -vF "($root_cargo/crates/" || true)"
   if [ -n "$outside" ]; then
     echo "hygiene: bundle $crate depends on code outside this workspace:" >&2
     printf '%s\n' "$outside" >&2
