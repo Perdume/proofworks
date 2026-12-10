@@ -19,7 +19,12 @@
 #                  canonical; refusals are justified
 #                - conformance: the models return what the real readers returned on
 #                  conformance/cases.jsonl
-#                - cli, robustness (no panic), linear time
+#                - cli, robustness (no panic), linear time (rows of quoted fields; and
+#                  three shapes of one line, where twice the input must cost under three
+#                  times the time: parse, check, the eight models, lint)
+#                - pandas model: a loop replayed from its record reads as the loop walked
+#                  byte by byte (3,000 random documents); the allowance for reading lines
+#                  again is counted by the row and ends in the error kind `runaway`
 #                - lint_summary equals lint (random inputs, every 16th corpus document)
 #                  and peaks at under a quarter of lint's memory, under 64 B per input
 #                  byte, on 4 MiB of one-byte fields (counting allocator)
@@ -58,7 +63,7 @@ wasm:
 	@echo 'csvguard: wasm32-unknown-unknown no_std build ok'
 
 LOG := $(ROOT)/target/csvguard-test.log
-SUMMARY := (oracle record|verbatim|writer|rfc4180|exhaustive|oracle corpus|rules|field limit|format|conformance|robustness|linear time|lint summary|memory)
+SUMMARY := (oracle record|verbatim|writer|rfc4180|exhaustive|oracle corpus|rules|field limit|format|conformance|robustness|linear time|lint summary|memory|pandas laps)
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p csvguard -- --nocapture --test-threads 4 > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
