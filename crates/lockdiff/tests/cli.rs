@@ -208,8 +208,10 @@ fn json_is_one_line() {
     assert_eq!(o.status.code(), Some(0));
     let s = out(&o);
     assert_eq!(s.matches('\n').count(), 1, "one JSON line per input");
+    // The path as a JSON string: a Windows path's backslashes are escaped.
+    let a_json = a.replace('\\', "\\\\");
     let head =
-        format!("{{\"input\":\"{a}\",\"ok\":true,\"format\":\"npm\",\"schema\":3,\"packages\":[{{");
+        format!("{{\"input\":\"{a_json}\",\"ok\":true,\"format\":\"npm\",\"schema\":3,\"packages\":[{{");
     assert!(s.starts_with(&head), "{s}");
     let o = run(
         &["list", "--json", &data("signals/duplicate-key.json")],

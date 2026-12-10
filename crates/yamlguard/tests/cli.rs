@@ -74,8 +74,10 @@ fn check_json_prints_one_line_per_file() {
     assert_eq!(code, 1);
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(lines.len(), 2);
-    assert_eq!(lines[0], format!("{{\"input\":\"{}\",\"ok\":true,\"findings\":[],\"documents\":1}}", good.display()));
-    assert!(lines[1].starts_with(&format!("{{\"input\":\"{}\",\"ok\":false,\"findings\":[],\"error\":\"", bad.display())), "{}", lines[1]);
+    // Paths as JSON strings: a Windows path's backslashes are escaped.
+    let json = |p: &std::path::Path| p.display().to_string().replace('\\', "\\\\");
+    assert_eq!(lines[0], format!("{{\"input\":\"{}\",\"ok\":true,\"findings\":[],\"documents\":1}}", json(&good)));
+    assert!(lines[1].starts_with(&format!("{{\"input\":\"{}\",\"ok\":false,\"findings\":[],\"error\":\"", json(&bad))), "{}", lines[1]);
     assert!(lines[1].contains("\"kind\":\"syntax\",\"line\":"), "{}", lines[1]);
     let (code, out, _) = run(&["check", "--json"], b"x: \x01\n");
     assert_eq!(code, 1);

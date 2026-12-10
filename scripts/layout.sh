@@ -5,7 +5,8 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-stray="$(find . \( -path ./.git -o -path ./target -o -path ./candidates \) -prune \
+# .claude/ holds local agent worktrees (whole checkouts with their own candidates/).
+stray="$(find . \( -path ./.git -o -path ./target -o -path ./candidates -o -path ./.claude \) -prune \
   -o -name 'CANDIDATES*.md' -print | sed 's|^\./||' | sort)"
 if [ -n "$stray" ]; then
   echo "layout: candidate reports belong in candidates/ (candidates/README.md). Move them with:" >&2

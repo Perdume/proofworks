@@ -124,7 +124,9 @@ fn files() {
     let ps = p.to_str().unwrap();
     let (code, out, _) = run(&["--json", "-f", ps], None);
     assert_eq!(code, 0);
-    assert!(out.starts_with(&format!("{{\"input\":\"{ps}\",\"ok\":true,\"utf8\":7,")), "{out}");
+    // The path as a JSON string: a Windows path's backslashes are escaped.
+    let ps_json = ps.replace('\\', "\\\\");
+    assert!(out.starts_with(&format!("{{\"input\":\"{ps_json}\",\"ok\":true,\"utf8\":7,")), "{out}");
     let (code, out, _) = run(&["fit", "--unit", "utf8", "--max", "4", "--lines", "-f", ps], None);
     assert_eq!((code, out.as_str()), (1, "한\n"));
     std::fs::remove_dir_all(&dir).unwrap();
