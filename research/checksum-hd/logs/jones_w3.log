@@ -1,0 +1,4 @@
+### 2026-12-09T17:04:52Z $ hdsearch tri 0xad93d23594c935a9 64 2000000000 4 2
+tri N=2000000000 passes=8 threads=4
+FOUND weight<=3 count=0 min_degree=-
+RESULT poly=0xad93d23594c935a9 width=64 w=3 N=2000000000 L_w>=2000000000 (none of degree < 2000000000) secs=114.5

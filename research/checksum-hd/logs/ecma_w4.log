@@ -1,0 +1,5 @@
+### 2026-12-09T16:45:12Z $ crtlog 0x42f0e1eba9ea3693 4 126800 4 1 64
+crtlog poly=0x42f0e1eba9ea3693 factors [deg1^2 deg15^1 deg15^1 deg15^1 deg17^1] w=4 N=126800 m=1 elements=1.268e5 passes=1 threads=4 (setup 0.2s)
+HIT w=4 D=126765 exps=0,28464,32767,126765
+FOUND weight=4 count=1 min_degree=126765
+RESULT poly=0x42f0e1eba9ea3693 width=64 w=4 N=126800 L_w=126765 (exact: every weight-4 multiple of degree < 126800 enumerated) secs=0.2 candidates=24

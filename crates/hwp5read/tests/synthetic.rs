@@ -367,3 +367,34 @@ fn compound_file_round_trip() {
     assert_eq!(doc.blocks.len(), 400);
     println!("cfb: version 3 and 4 containers, mini and regular streams");
 }
+
+#[test]
+fn underline_and_strike_shapes() {
+    // underline kind bits 2-3, shape 4-7; strikeout bits 18-20, shape 26-29.
+    let ul = |kind: u32, shape: u32| (kind << 2) | (shape << 4);
+    let st = |on: u32, shape: u32| (on << 18) | (shape << 26);
+    let cases: [(&str, u32, bool, bool); 7] = [
+        ("없음", 0, false, false),
+        ("한글이 쓰는 선 없음", ul(2, 15) | st(1, 15), false, false),
+        ("아래 밑줄", ul(1, 0), true, false),
+        ("위 밑줄", ul(3, 0), true, false),
+        ("취소선", st(1, 0), false, true),
+        ("둘 다", ul(1, 0) | st(1, 0), true, true),
+        ("모양 15 밑줄", ul(1, 15), false, false),
+    ];
+    let mut info = Info::default();
+    let base = info.char_shapes.len() as u32;
+    let mut items = Vec::new();
+    for (k, (t, prop, _, _)) in cases.iter().enumerate() {
+        info.char_shapes.push(char_shape(1000, *prop, 0));
+        items.push(T::Shape(base + k as u32));
+        items.push(T::S(t));
+    }
+    let mut w = W::default();
+    para(&mut w, 0, &items, P { last: true, ..P::default() });
+    let doc = read_map(&streams(&info, &[w.b], 0, false)).unwrap();
+    let Block::Para(p) = &doc.blocks[0] else { panic!("{:?}", doc.blocks[0]) };
+    let got: Vec<(&str, bool, bool)> = p.runs.iter().map(|r| (r.text.as_str(), r.underline, r.strike)).collect();
+    let want: Vec<(&str, bool, bool)> = cases.iter().map(|(t, _, u, s)| (*t, *u, *s)).collect();
+    assert_eq!(got, want);
+}

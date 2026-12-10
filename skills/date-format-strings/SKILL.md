@@ -20,16 +20,17 @@ break, then report what the tool printed.**
    `instant` (RFC 3339; default: a set of trap instants), `timezone`, `translate_to` (list of
    dialects). It returns the renderings, the token reading, the lint findings and the
    translations described below.
-2. **`datefmt` CLI** (same engine). If it is not on `PATH` and `cargo` is, install it (one
-   binary, no dependencies):
+2. **`proofkit datefmt`** (same engine, on the command line). If `proofkit` is not on `PATH`
+   and `cargo` is, install it (one binary with every tool of this workspace, no dependencies):
 
    ```sh
-   cargo install --git https://github.com/Perdume/proofworks datefmt
+   cargo install --git https://github.com/Perdume/proofworks proofkit
    ```
 
-   `datefmt render|lint|tokens -d DIALECT [-t INSTANT]... [-z ZONE] [-l LOCALE] PATTERN...`,
-   `datefmt translate --from D1 --to D2 PATTERN...`, `datefmt compare PATTERN...` (every
-   dialect of the pattern's family side by side), `datefmt dialects`. Its renderings were
+   `proofkit datefmt render|lint|tokens -d DIALECT [-t INSTANT]... [-z ZONE] [-l LOCALE]
+   PATTERN...`, `proofkit datefmt translate --from D1 --to D2 PATTERN...`,
+   `proofkit datefmt compare PATTERN...` (every dialect of the pattern's family side by side),
+   `proofkit datefmt dialects`. Its renderings were
    checked byte for byte against Java 21, ICU4J 78.3, date-fns 4.4.0, glibc 2.39, CPython
    3.13, Ruby 3.3 and PHP 8.3
    ([README](https://github.com/Perdume/proofworks/blob/main/crates/datefmt/README.md)).
@@ -72,7 +73,7 @@ $ grep -rnE 'yyyy|YYYY|uuuu|%Y|%G|2006|Y-m-d' . | sort -t: -k1,1 -k2,2n
 | moment, Day.js, Luxon, Go `Format`, PHP `date()` / `DateTime::format`, PostgreSQL `to_char`, .NET, MySQL | none yet | [reference/other-dialects.md](reference/other-dialects.md) |
 
 When the code does not settle the dialect (a pattern in a config file), render it in every
-candidate with `datefmt compare` and show the user where they differ. Week rules and names
+candidate with `proofkit datefmt compare` and show the user where they differ. Week rules and names
 depend on the locale: [reference/dialects.md](reference/dialects.md#locales-and-week-rules)
 says which `-l` matches which default locale (Korea and Japan behave like `-l en`).
 
@@ -83,7 +84,7 @@ Without `-t`, `render` uses four trap instants: 29 December 2025 (week 1 of 2026
 fields and half a second. Render the pattern you were given *and* the one you propose:
 
 ```console
-$ datefmt render -d java YYYY-MM-dd yyyy-MM-dd
+$ proofkit datefmt render -d java YYYY-MM-dd yyyy-MM-dd
 YYYY-MM-dd
   2025-12-29T13:05:09.123456789Z  2026-12-29
   2027-01-01T00:00:00Z            2027-01-01
@@ -101,9 +102,9 @@ with the dates the user is asking about. **Read every output line against what t
 expects.** Lint (step 3) knows the common traps, not every typo:
 
 ```console
-$ datefmt render -d python -t 2025-12-29T13:05:09Z 'backup-%Y-%m-%d_%H-%m-%S.tar.gz'
+$ proofkit datefmt render -d python -t 2025-12-29T13:05:09Z 'backup-%Y-%m-%d_%H-%m-%S.tar.gz'
 backup-2025-12-29_13-12-09.tar.gz
-$ datefmt lint -d python 'backup-%Y-%m-%d_%H-%m-%S.tar.gz'; echo "exit=$?"
+$ proofkit datefmt lint -d python 'backup-%Y-%m-%d_%H-%m-%S.tar.gz'; echo "exit=$?"
 backup-%Y-%m-%d_%H-%m-%S.tar.gz: no findings
 exit=0
 ```
@@ -114,7 +115,7 @@ The fix is `%H-%M-%S`.
 ### 3. Lint, also every pattern you propose
 
 ```console
-$ datefmt lint -d java-sdf "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'"; echo "exit=$?"
+$ proofkit datefmt lint -d java-sdf "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'"; echo "exit=$?"
 yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z':23: high: SimpleDateFormat SSSSSS is the millisecond count zero-padded to 6 digits, not a fraction: .123 prints 000123 (java.time prints 123456) [datefmt/sdf-millis]
 yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z':29: high: 'Z' is literal text: the output claims UTC whatever the zone is; print the offset instead (XXX prints Z for UTC and +09:00 elsewhere) [datefmt/literal-z]
 exit=1
@@ -131,10 +132,10 @@ source at 110 sample instants. Fix the source's traps first, or it faithfully ca
 across (or cannot, and says so):
 
 ```console
-$ datefmt translate --from python --to java '%Y-%m-%dT%H:%M:%S.%f%z'; echo "exit=$?"
+$ proofkit datefmt translate --from python --to java '%Y-%m-%dT%H:%M:%S.%f%z'; echo "exit=$?"
 yyyy-MM-dd'T'HH:mm:ss.SSSSSSxxxx
 exit=0
-$ datefmt translate --from java --to python "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"; echo "exit=$?"
+$ proofkit datefmt translate --from java --to python "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"; echo "exit=$?"
 %Y-%m-%dT%H:%M:%S.SSSXXX
 datefmt: "yyyy-MM-dd'T'HH:mm:ss.SSSXXX": cannot translate SSS (byte 22): no python token prints the fraction of second, 3 digits
 datefmt: "yyyy-MM-dd'T'HH:mm:ss.SSSXXX": cannot translate XXX (byte 25): no python token prints the UTC offset +HH:MM, 'Z' for zero
@@ -169,11 +170,11 @@ ISO weeks (`-l en-GB`: most of Europe) move 29-31 December 2025 into 2026 and 1-
 back into 2026:
 
 ```console
-$ datefmt render -d java -t 2025-12-28T12:00:00Z -t 2025-12-29T12:00:00Z -t 2027-01-01T12:00:00Z YYYY-MM-dd
+$ proofkit datefmt render -d java -t 2025-12-28T12:00:00Z -t 2025-12-29T12:00:00Z -t 2027-01-01T12:00:00Z YYYY-MM-dd
   2025-12-28T12:00:00Z  2026-12-28
   2025-12-29T12:00:00Z  2026-12-29
   2027-01-01T12:00:00Z  2027-01-01
-$ datefmt render -d java -l en-GB -t 2025-12-28T12:00:00Z -t 2025-12-29T12:00:00Z -t 2027-01-01T12:00:00Z YYYY-MM-dd
+$ proofkit datefmt render -d java -l en-GB -t 2025-12-28T12:00:00Z -t 2025-12-29T12:00:00Z -t 2027-01-01T12:00:00Z YYYY-MM-dd
   2025-12-28T12:00:00Z  2025-12-28
   2025-12-29T12:00:00Z  2026-12-29
   2027-01-01T12:00:00Z  2026-01-01
@@ -184,7 +185,7 @@ Fix: `yyyy` (java.time also has `uuuu`, the proleptic year, which differs only b
 explicit. date-fns refuses `YYYY` and `DD` unless the caller opts in:
 
 ```console
-$ datefmt tokens -d date-fns YYYY-MM-DD; echo "exit=$?"
+$ proofkit datefmt tokens -d date-fns YYYY-MM-DD; echo "exit=$?"
 YYYY-MM-DD: date-fns rejects the pattern at byte 0: use `yyyy` instead of `YYYY` (week-numbering year); date-fns throws unless useAdditionalWeekYearTokens is set
 exit=1
 ```
@@ -192,7 +193,7 @@ exit=1
 strftime's ISO week fields come as a pair: `%G` with `%V`, never `%Y` with `%V`:
 
 ```console
-$ datefmt render -d c '%Y-W%V' '%G-W%V'
+$ proofkit datefmt render -d c '%Y-W%V' '%G-W%V'
 %Y-W%V
   2025-12-29T13:05:09.123456789Z  2025-W01
   2027-01-01T00:00:00Z            2027-W53
@@ -208,13 +209,13 @@ $ datefmt render -d c '%Y-W%V' '%G-W%V'
 ### Day of year (`DD`) and minutes in the month (`mm`, `%M`)
 
 ```console
-$ datefmt lint -d java YYYY-MM-DD yyyy-mm-dd; echo "exit=$?"
+$ proofkit datefmt lint -d java YYYY-MM-DD yyyy-mm-dd; echo "exit=$?"
 YYYY-MM-DD:1: high: YYYY is the week-based year, not the calendar year: it prints 2026 on 2025-12-29 (en); use yyyy [datefmt/week-year]
 YYYY-MM-DD:1: low: output depends on the locale: YYYY use week rules (en and en-US: weeks start on Sunday, week 1 holds 1 January; en-GB: ISO weeks) [datefmt/locale-dependent]
 YYYY-MM-DD:9: high: DD is the day of the year (363 on 2025-12-29), not the day of the month; use dd [datefmt/day-of-year]
 yyyy-mm-dd:6: high: mm is the minute, in a pattern with only date fields; the month is MM [datefmt/minute-as-month]
 exit=1
-$ datefmt lint -d c '%Y-%m-%d %H:%m'; echo "exit=$?"
+$ proofkit datefmt lint -d c '%Y-%m-%d %H:%m'; echo "exit=$?"
 %Y-%m-%d %H:%m:13: high: %m is the month, in a time of day; minutes are %M [datefmt/month-as-minute]
 exit=1
 ```
@@ -226,7 +227,7 @@ directions: [reference/other-dialects.md](reference/other-dialects.md#the-same-f
 ### A 12-hour clock without AM/PM (`hh`, `%I`)
 
 ```console
-$ datefmt render -d java -t 2025-12-29T01:05:00Z -t 2025-12-29T13:05:00Z 'yyyy-MM-dd hh:mm' 'yyyy-MM-dd HH:mm'
+$ proofkit datefmt render -d java -t 2025-12-29T01:05:00Z -t 2025-12-29T13:05:00Z 'yyyy-MM-dd hh:mm' 'yyyy-MM-dd HH:mm'
 yyyy-MM-dd hh:mm
   2025-12-29T01:05:00Z  2025-12-29 01:05
   2025-12-29T13:05:00Z  2025-12-29 01:05
@@ -238,7 +239,7 @@ yyyy-MM-dd HH:mm
 `k` (1-24) prints `24` at midnight and `K` (0-11) prints `0` at noon:
 
 ```console
-$ datefmt render -d java -t 2025-12-29T00:00:00Z -t 2025-12-29T12:00:00Z 'kk:mm|KK:mm a'
+$ proofkit datefmt render -d java -t 2025-12-29T00:00:00Z -t 2025-12-29T12:00:00Z 'kk:mm|KK:mm a'
   2025-12-29T00:00:00Z  24:00|00:00 AM
   2025-12-29T12:00:00Z  12:00|00:00 PM
 ```
@@ -249,7 +250,7 @@ SimpleDateFormat has no fraction field: `S` is the millisecond count, so `SSSSSS
 digits. java.time prints the real fraction:
 
 ```console
-$ datefmt compare "yyyy-MM-dd'T'HH:mm:ss.SSSSSS" -t 2025-12-29T13:05:09.123456Z
+$ proofkit datefmt compare "yyyy-MM-dd'T'HH:mm:ss.SSSSSS" -t 2025-12-29T13:05:09.123456Z
 yyyy-MM-dd'T'HH:mm:ss.SSSSSS
   2025-12-29T13:05:09.123456Z
     "2025-12-29T13:05:09.123456"  java
@@ -262,7 +263,7 @@ Python `logging` formats `datefmt` with `time.strftime`, the C library's, which 
 so lint it as `-d c`:
 
 ```console
-$ datefmt lint -d c '%Y-%m-%d %H:%M:%S.%f'; echo "exit=$?"
+$ proofkit datefmt lint -d c '%Y-%m-%d %H:%M:%S.%f'; echo "exit=$?"
 %Y-%m-%d %H:%M:%S.%f:19: high: %f: unknown conversion: copied through as text (it is a conversion in python) [datefmt/unknown-conversion]
 exit=1
 ```
@@ -278,7 +279,7 @@ A quoted `'Z'` is text. Formatted in any other zone, the timestamp claims to be 
 by the offset:
 
 ```console
-$ datefmt render -d java -z Asia/Seoul -t 2025-12-29T13:05:09Z "yyyy-MM-dd'T'HH:mm:ss'Z'" "yyyy-MM-dd'T'HH:mm:ssXXX"
+$ proofkit datefmt render -d java -z Asia/Seoul -t 2025-12-29T13:05:09Z "yyyy-MM-dd'T'HH:mm:ss'Z'" "yyyy-MM-dd'T'HH:mm:ssXXX"
 2025-12-29T22:05:09Z
 2025-12-29T22:05:09+09:00
 ```
@@ -289,7 +290,7 @@ layout ending in `05Z`.
 ### Python and PHP `%s`
 
 ```console
-$ datefmt compare %s -t 2025-12-29T13:05:09Z -z Asia/Seoul; echo "exit=$?"
+$ proofkit datefmt compare %s -t 2025-12-29T13:05:09Z -z Asia/Seoul; echo "exit=$?"
 %s
   2025-12-29T13:05:09Z
     "1767013509"  c ruby
@@ -310,14 +311,14 @@ offset; file names drop `:` (not allowed on Windows) and keep the order year to 
 sort by name:
 
 ```console
-$ datefmt lint -d java "uuuu-MM-dd'T'HH:mm:ss.SSSXXX" "uuuuMMdd'T'HHmmssXX"; echo "exit=$?"
+$ proofkit datefmt lint -d java "uuuu-MM-dd'T'HH:mm:ss.SSSXXX" "uuuuMMdd'T'HHmmssXX"; echo "exit=$?"
 uuuu-MM-dd'T'HH:mm:ss.SSSXXX: no findings
 uuuuMMdd'T'HHmmssXX: no findings
 exit=0
-$ datefmt render -d java -z Asia/Seoul -t 2025-12-29T13:05:09.123Z "uuuu-MM-dd'T'HH:mm:ss.SSSXXX" "uuuuMMdd'T'HHmmssXX"
+$ proofkit datefmt render -d java -z Asia/Seoul -t 2025-12-29T13:05:09.123Z "uuuu-MM-dd'T'HH:mm:ss.SSSXXX" "uuuuMMdd'T'HHmmssXX"
 2025-12-29T22:05:09.123+09:00
 20251229T220509+0900
-$ datefmt render -d python -z Asia/Seoul -t 2025-12-29T13:05:09.123Z '%Y-%m-%dT%H:%M:%S.%f%:z' '%Y%m%dT%H%M%S%z'
+$ proofkit datefmt render -d python -z Asia/Seoul -t 2025-12-29T13:05:09.123Z '%Y-%m-%dT%H:%M:%S.%f%:z' '%Y%m%dT%H%M%S%z'
 2025-12-29T22:05:09.123000+09:00
 20251229T220509+0900
 ```

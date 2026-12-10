@@ -1,6 +1,6 @@
 ---
 name: text-length-limits
-description: Counts and cuts text with the textmeasure tool instead of estimating, and names the unit of every number - UTF-8 bytes, UTF-16 code units (JavaScript .length, HTML maxlength, Java, C#, SQL Server nvarchar), code points (Python len, PostgreSQL and MySQL VARCHAR), grapheme clusters (what a reader sees), terminal width, X weighted length, SMS parts, Korean SMS and CP949/EUC-KR bytes, and what each database column accepts. Use when writing or reviewing input length validation (maxlength, .length, len, max_length, VARCHAR(n), byte limits), truncating or previewing text that can hold emoji, Hangul, accents or combining marks, changing a text column's database or type, or when the user asks how many characters or bytes a text is, why the browser and the server disagree about a length, or whether a message fits a post or an SMS. Also for Korean requests such as 글자 수 세 줘, 몇 바이트야, 문자 90바이트, 단문 장문, 바이트 제한, 글자수 자르기, 생기부 바이트.
+description: Counts and cuts text with proofkit textmeasure instead of estimating, and names the unit of every number - UTF-8 bytes, UTF-16 code units (JavaScript .length, HTML maxlength, Java, C#, SQL Server nvarchar), code points (Python len, PostgreSQL and MySQL VARCHAR), grapheme clusters (what a reader sees), terminal width, X weighted length, SMS parts, Korean SMS and CP949/EUC-KR bytes, and what each database column accepts. Use when writing or reviewing input length validation (maxlength, .length, len, max_length, VARCHAR(n), byte limits), truncating or previewing text that can hold emoji, Hangul, accents or combining marks, changing a text column's database or type, or when the user asks how many characters or bytes a text is, why the browser and the server disagree about a length, or whether a message fits a post or an SMS. Also for Korean requests such as 글자 수 세 줘, 몇 바이트야, 문자 90바이트, 단문 장문, 바이트 제한, 글자수 자르기, 생기부 바이트.
 ---
 
 # Text length limits
@@ -13,7 +13,7 @@ reliably, and a confident guess is often off by several. So:
   picks one of them:
 
 ```console
-$ textmeasure '👨‍👩‍👧 가족'
+$ proofkit textmeasure '👨‍👩‍👧 가족'
 text         "👨‍👩‍👧 가족"
 utf8         25    bytes (Rust/Go len, MySQL LENGTH, Content-Length)
 utf16        11    code units (JavaScript .length, HTML maxlength, Java, C#)
@@ -39,30 +39,31 @@ A reader sees 4 characters, JavaScript says 11, Python 8, a UTF-8 byte limit see
    dropped trailing blanks), the cut as a byte, JavaScript and Python index, and the hidden
    characters. Names that do not say a unit (`characters`, `varchar`) are refused with the
    units they could mean: pick one, do not retry with a guess. Same engine as the CLI.
-2. **The `textmeasure` CLI.** One binary, no dependencies, Unicode 17.0 tables built in,
+2. **`proofkit textmeasure`.** One binary, no dependencies, Unicode 17.0 tables built in,
    checked against `Intl.Segmenter` (ICU 78), Python `wcwidth`, twitter-text, two SMS
    calculators, CPython's codecs, and inserts into MySQL, PostgreSQL, SQL Server and Oracle
    ([README](https://github.com/Perdume/proofworks/blob/main/crates/textmeasure/README.md)).
-   Two companions: `unorm` for Unicode normalization and `neiscount` for 나이스 생활기록부 bytes.
+   Two companions: `proofkit unorm` for Unicode normalization, and the separate `neiscount`
+   for 나이스 생활기록부 bytes.
 
    ```sh
-   cargo install --git https://github.com/Perdume/proofworks textmeasure
-   cargo install --git https://github.com/Perdume/proofworks unorm       # NFC / NFD
+   cargo install --git https://github.com/Perdume/proofworks proofkit
    cargo install --git https://github.com/Perdume/proofworks neiscount   # 생기부 (한글 3바이트)
    ```
 
-   `textmeasure [count] TEXT...` gives every unit; `--unit U --max N` checks a limit (exit 1
-   when over); `platforms` gives X, SMS, CP949, EUC-KR and every database column; `fit
-   --unit U --max N` prints the longest start that fits; `scan` lists invisible characters;
-   `--json` writes one JSON object per text. Each argument is one text, exactly as given. For
-   a file use `-f FILE` (the whole file, line breaks included) or `--lines` (one text per
-   line).
+   `proofkit textmeasure [count] TEXT...` gives every unit; `--unit U --max N` checks a
+   limit (exit 1 when over); `platforms` gives X, SMS, CP949, EUC-KR and every database
+   column; `fit --unit U --max N` prints the longest start that fits; `scan` lists invisible
+   characters; `--json` writes one JSON object per text. Each argument is one text, exactly
+   as given. For a file use `-f FILE` (the whole file, line breaks included) or `--lines`
+   (one text per line). A standalone `textmeasure` binary from an earlier install behaves
+   the same.
 3. **The program that enforces the limit**, when it is at hand: an `INSERT` into the real
    database, the real form in a browser. It has the last word.
 4. **The language's own calls, for the unit they count and nothing else**
    ([reference/languages.md](reference/languages.md)): `len` in Python is code points,
    `.length` in JavaScript and Java is UTF-16 units, `len` in Go and Rust is bytes. None of
-   them counts what a reader sees. Do not write a one-off script to count when textmeasure
+   them counts what a reader sees. Do not write a one-off script to count when proofkit
    is installed.
 
 ## Procedure
@@ -97,17 +98,17 @@ every candidate count and say which one is unconfirmed.
 `names.txt` holds four display names: `김민준`, `Zoë 🏳️‍🌈`, `이서연👩‍👩‍👧‍👦` and `Zoë Müller`.
 
 ```console
-$ textmeasure --lines -f names.txt --unit sqlserver_nvarchar --max 10 | grep '^limit'
+$ proofkit textmeasure --lines -f names.txt --unit sqlserver_nvarchar --max 10 | grep '^limit'
 limit        ok    sqlserver_nvarchar 3 <= 10
 limit        ok    sqlserver_nvarchar 10 <= 10
 limit        OVER  sqlserver_nvarchar 14 is over 10 by 4: SQL Server nvarchar(10) fails with Msg 2628: String or binary data would be truncated
 limit        OVER  sqlserver_nvarchar 12 is over 10 by 2: SQL Server nvarchar(10) fails with Msg 2628: String or binary data would be truncated
-$ textmeasure --lines -f names.txt --unit oracle_byte --max 10 | grep '^limit'
+$ proofkit textmeasure --lines -f names.txt --unit oracle_byte --max 10 | grep '^limit'
 limit        ok    oracle_byte 9 <= 10
 limit        OVER  oracle_byte 19 is over 10 by 9: Oracle VARCHAR2(10 BYTE) fails with ORA-12899: value too large for column
 limit        OVER  oracle_byte 34 is over 10 by 24: Oracle VARCHAR2(10 BYTE) fails with ORA-12899: value too large for column
 limit        OVER  oracle_byte 14 is over 10 by 4: Oracle VARCHAR2(10 BYTE) fails with ORA-12899: value too large for column
-$ textmeasure --lines -f names.txt --unit graphemes --max 10 | grep '^limit'
+$ proofkit textmeasure --lines -f names.txt --unit graphemes --max 10 | grep '^limit'
 limit        ok    graphemes 3 <= 10
 limit        ok    graphemes 5 <= 10
 limit        ok    graphemes 4 <= 10
@@ -132,26 +133,26 @@ The browser and the server disagree in two common ways:
   so the server sees 1 more per line:
 
 ```console
-$ textmeasure --unit utf16 --max 15 -f bio.txt | tail -2
+$ proofkit textmeasure --unit utf16 --max 15 -f bio.txt | tail -2
 line_breaks  1     (a browser form submits each as CRLF)
 limit        ok    utf16 15 <= 15
-$ textmeasure --unit utf16 --max 15 "$(printf '안녕하세요!\r\n반갑습니다 👋')" | tail -1
+$ proofkit textmeasure --unit utf16 --max 15 "$(printf '안녕하세요!\r\n반갑습니다 👋')" | tail -1
 limit        OVER  utf16 16 is over 15 by 1
 ```
 
 `bio.txt` is `안녕하세요!`, a line break and `반갑습니다 👋`. The browser accepts it; a
 Node.js server checking `.length <= 15` on what it receives (with CRLF) rejects it. Fix by choosing one unit for the limit, enforcing it on the server (the browser
 check is a convenience), normalizing `\r\n` to `\n` on the server before counting, and
-making the column wide enough in its own unit: `textmeasure platforms` shows what every
-column type counts for the longest allowed text.
+making the column wide enough in its own unit: `proofkit textmeasure platforms` shows what
+every column type counts for the longest allowed text.
 
 ### 4. Cut between grapheme clusters
 
 ```console
-$ textmeasure fit --unit utf16 --max 5 '가나다👍🏽라'; echo "exit=$?"
+$ proofkit textmeasure fit --unit utf16 --max 5 '가나다👍🏽라'; echo "exit=$?"
 가나다
 exit=1
-$ textmeasure fit --unit cp949 --max 90 -f sms.txt
+$ proofkit textmeasure fit --unit cp949 --max 90 -f sms.txt
 [예약확정] 홍길동님, 12월 24일(목) 오후 3시 예약이 확정되었습니다. 변경은 02-123-4567로 연
 ```
 
@@ -164,7 +165,7 @@ Go (`rivo/uniseg`), PHP (`grapheme_extract`) and Rust (`textmeasure::fit`) are i
 - An ellipsis takes room too: cut to `max - length("…")` in the same unit (`…` is 1 UTF-16
   unit, 3 UTF-8 bytes, 2 CP949 bytes; measure it like any text).
 - **X is not additive.** A URL weighs 23 once it is complete, so a longer start can weigh
-  less. Use `textmeasure fit --unit x --max 280`, which searches the cuts and never ends
+  less. Use `proofkit textmeasure fit --unit x --max 280`, which searches the cuts and never ends
   inside a URL; do not add up per character.
 - Cutting in the middle of a word is still a cut: for prose, prefer to step back to a space
   or sentence end that fits (`neiscount trim` does sentence > word > character for 생기부).
@@ -174,24 +175,24 @@ Go (`rivo/uniseg`), PHP (`grapheme_extract`) and Rust (`textmeasure::fit`) are i
 Invisible characters and decomposed text make a length larger than what is on screen:
 
 ```console
-$ textmeasure scan "$(printf '\ufeff주문번호\u00a012345\u200b')"; echo "exit=$?"
+$ proofkit textmeasure scan "$(printf '\ufeff주문번호\u00a012345\u200b')"; echo "exit=$?"
 invisible          U+FEFF ZERO WIDTH NO-BREAK SPACE: invisible character (index 0, utf16 0, byte 0)
 space              U+00A0 NO-BREAK SPACE: space other than U+0020 (index 5, utf16 5, byte 15)
 invisible          U+200B ZERO WIDTH SPACE: invisible character (index 11, utf16 11, byte 22)
 exit=1
-$ textmeasure "$(unorm nfd 한글.txt)" | sed -n '2,5p'
+$ proofkit textmeasure "$(proofkit unorm nfd 한글.txt)" | sed -n '2,5p'
 utf8         22    bytes (Rust/Go len, MySQL LENGTH, Content-Length)
 utf16        10    code units (JavaScript .length, HTML maxlength, Java, C#)
 code_points  10    (Python len, PostgreSQL char_length, MySQL CHAR_LENGTH)
 graphemes    6     characters as a reader sees them
-$ unorm nfd -u 한글.txt
+$ proofkit unorm nfd -u 한글.txt
 U+1112 U+1161 U+11AB U+1100 U+1173 U+11AF U+002E U+0074 U+0078 U+0074
 ```
 
 A Hangul syllable written as jamo (NFD, as macOS writes file names) is 3 code points and
-9 UTF-8 bytes instead of 1 and 3 (`unorm check TEXT` says which form a text is in). Pasted
+9 UTF-8 bytes instead of 1 and 3 (`proofkit unorm check TEXT` says which form a text is in). Pasted
 text can carry a BOM, zero width spaces or no-break spaces. Decide whether to strip or
-normalize (`unorm nfc`) before counting, and do the same on every side.
+normalize (`proofkit unorm nfc`) before counting, and do the same on every side.
 
 ### 6. Report
 
@@ -211,12 +212,12 @@ fail a message with an emoji they do not support; SENS cuts a message past the l
 sends the rest. Check both with `cp949`:
 
 ```console
-$ textmeasure --unit cp949 --max 90 -f sms.txt | tail -1; echo "exit=${PIPESTATUS[0]}"
+$ proofkit textmeasure --unit cp949 --max 90 -f sms.txt | tail -1; echo "exit=${PIPESTATUS[0]}"
 limit        FAIL  U+1F600: not in CP949
 exit=1
-$ textmeasure --unit cp949 --max 90 "$(sed 's/ 😀$//' sms.txt)" | tail -1
+$ proofkit textmeasure --unit cp949 --max 90 "$(sed 's/ 😀$//' sms.txt)" | tail -1
 limit        OVER  cp949 99 bytes is over 90 by 9
-$ textmeasure platforms '똠양꿍 할인 쿠폰 도착' | sed -n '4,5p'
+$ proofkit textmeasure platforms '똠양꿍 할인 쿠폰 도착' | sed -n '4,5p'
 cp949                  21 bytes
 euc_kr                 - lacks U+B620
 ```

@@ -999,9 +999,9 @@ fn bench(args: &[String]) -> i32 {
     0
 }
 
-fn main() {
+pub fn main() {
     cli::std_flags(USAGE);
-    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let argv: Vec<String> = cli::args().skip(1).collect();
     match argv.first().map(String::as_str) {
         Some("conformance") => match argv.get(1) {
             Some(p) => exit(conformance(p)),

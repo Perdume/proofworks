@@ -7,8 +7,10 @@
 `fetch` stores the REST API answers verbatim (one file per run and per job) so
 `build` can re-derive observed.json offline; scripts/oracle-drift.sh runs
 `build` and compares. A run whose workflow file GitHub rejected has no jobs;
-`fetch` records it under its workflow file name with `"rejected": true` (the
-API does not return the message, it is only on the run page).
+`build` records it under `rejected_files` (the API does not return the
+message, it is only on the run page). A `fromJSON` matrix that GitHub rejects
+gets no job at all, so `build` records every dynamic case without a job in a
+completed dynamic run as `{"error": []}`.
 """
 import base64
 import json
@@ -18,6 +20,7 @@ import subprocess
 import sys
 
 REPO = "Perdume/proofworks"
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def gh(path):
@@ -57,6 +60,7 @@ NOTICE = re.compile(r"^job=(\S+) idx=(\d+) total=(\d+) m=(\S*)$")
 
 def build(raw):
     cases = {}
+    dynamic_run = False
     for fn in sorted(os.listdir(raw)):
         if not fn.startswith("run-"):
             continue
@@ -66,6 +70,8 @@ def build(raw):
             group = os.path.basename(run["path"])[len("ghaflow-oracle-"):-len(".yml")]
             cases.setdefault("rejected_files", {})[group] = {"run": run["id"], "sha": run["head_sha"][:7]}
             continue
+        if os.path.basename(run["path"]) == "ghaflow-oracle-dynamic.yml" and run["status"] == "completed":
+            dynamic_run = True
         for j in run["jobs"]:
             rec = None
             errors = []
@@ -86,6 +92,11 @@ def build(raw):
             else:
                 # The job never ran a step: GitHub rejected its strategy.
                 cases[j["name"].split(" ")[0]] = {"error": errors}
+    if dynamic_run:
+        with open(os.path.join(HERE, "cases.json")) as f:
+            dynamic = json.load(f)["dynamic"]
+        for cid in dynamic:
+            cases.setdefault(cid, {"error": []})
     for c in cases.values():
         if "jobs" in c:
             c["jobs"].sort(key=lambda r: r["index"])

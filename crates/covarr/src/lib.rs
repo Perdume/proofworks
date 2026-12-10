@@ -21,5 +21,6 @@ pub mod model;
 pub mod par;
 pub mod rng;
 pub mod seeds;
+pub mod shrink;
 pub mod space;
 pub mod verify;

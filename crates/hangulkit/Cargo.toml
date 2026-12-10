@@ -1,0 +1,24 @@
+[package]
+name = "hangulkit"
+version = "0.1.0"
+description = "Zero-dependency no_std Hangul toolkit with es-hangul 2.4.0 behaviour: jamo disassembly and assembly, initial-consonant search, josa, numbers in Korean words (official-document amounts too), standard pronunciation, romanization, QWERTY/두벌식 conversion"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/hangulkit"
+publish = false
+keywords = ["hangul", "korean", "josa", "romanization", "jamo"]
+categories = ["text-processing", "internationalization", "no-std"]
+
+[features]
+default = ["std"]
+# `std` adds std::error::Error for Error and the command line tool.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "hangulkit"
+path = "src/bin/hangulkit.rs"
+required-features = ["std"]

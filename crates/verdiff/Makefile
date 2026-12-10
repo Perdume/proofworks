@@ -13,8 +13,12 @@
 #               contains() on 68343 pairs and filter() on 3609 lists x 3
 #               pre-release policies, PEP 440 ordering on 13600 pairs, all ==
 #               packaging 26.3; intersection == every specifier on 1.6M checks
-#             - robustness: 300k random strings and 200k random specifier
-#               sets never panic; accepts deterministic; orders antisymmetric
+#             - pep508 (research/verdiff/pep508): Requirement parse, name,
+#               extras, URL, str(specifier), str(marker) on 7977 strings and
+#               Marker parse, str() and evaluate() on 5972 markers x 16
+#               environments (55056 evaluations), all == packaging 26.3
+#             - robustness: 300k random strings, 200k random specifier
+#               sets and 200k requirement/marker strings never panic; accepts deterministic; orders antisymmetric
 #
 # verify-full also runs oracle-drift (scripts/oracle-drift.sh verdiff): the pinned
 # oracle re-derives the committed corpus in a scratch directory and any byte

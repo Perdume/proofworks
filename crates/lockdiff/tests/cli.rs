@@ -57,7 +57,7 @@ fn usage_errors_exit_2() {
         &["--top"],
         &["--top", "x", "a", "b"],
         &["--fail-on", "urgent", "a", "b"],
-        &["--format", "yarn", "a", "b"],
+        &["--format", "bun", "a", "b"],
         &["-", "-"],
         &["explain", "no-such-signal"],
         &["list"],
@@ -423,7 +423,7 @@ fn cargo_python_go_files() {
     let o = run(&["list", "--format", "nope", "x"], None);
     assert_eq!(o.status.code(), Some(2));
     assert!(
-        err(&o).contains("known: npm, cargo, poetry, uv, pdm, pip, gomod, gosum"),
+        err(&o).contains("known: npm, yarn, pnpm, cargo, poetry, uv, pdm, pip, gomod, gosum"),
         "{}",
         err(&o)
     );

@@ -1,12 +1,29 @@
 # 명령줄 규칙
 
-저장소의 바이너리 110개(크레이트별 도구 109개 + [proofkit](crates/proofkit))는 같은 규칙으로 움직인다.
+저장소의 바이너리 130개(크레이트별 도구 129개 + [proofkit](crates/proofkit))는 같은 규칙으로 움직인다.
 도구 하나를 익히면 나머지도 같은 방식으로 쓰고, 스크립트와 CI에서는 종료 코드와 JSON 모양을
 도구마다 따로 외우지 않아도 된다.
 
 ```sh
 make cli          # 바이너리 전부를 빌드하고 아래 규칙을 하나씩 확인 (scripts/cli-conformance.py)
 ```
+
+## 한 바이너리: `proofkit <도구>`
+
+개발자용 도구 65개(globdiff, lockdiff, cronspec, ignorespec, corsguard, httpcache, yamlguard, datefmt …)는
+proofkit 하나로 설치해 하위 명령으로 쓴다. 도구 이름 뒤의 인자는 그 도구의 것이고, 출력과 종료 코드도 그 도구의 것이다.
+
+```sh
+cargo install --git https://github.com/Perdume/proofworks proofkit
+proofkit list tools                       # 하위 명령으로 쓸 수 있는 도구
+proofkit globdiff --help                  # 도구의 도움말 (사용법 줄은 `proofkit globdiff ...`)
+proofkit lockdiff --git origin/main package-lock.json
+```
+
+- `globdiff ARGS`와 `proofkit globdiff ARGS`는 같은 코드다. 다른 점은 `--version`(`proofkit globdiff 0.1.0`)과
+  사용 오류의 `Try 'proofkit globdiff --help'.` 줄뿐이고, 오류 메시지의 앞머리는 그대로 도구 이름(`globdiff: ...`)이다.
+- proofkit 자신의 옵션(`--json` 등)을 도구 이름 앞에 쓰면 사용 오류다: 도구의 옵션은 이름 뒤에 쓴다.
+- 개별 바이너리는 그대로 남아 있어 기존 스크립트는 바꾸지 않아도 된다.
 
 ## 공통 옵션
 
@@ -37,7 +54,7 @@ make cli          # 바이너리 전부를 빌드하고 아래 규칙을 하나�
 예외는 git과 똑같이 동작하는 것이 목적인 두 도구다. [gitconfig](crates/gitconfig)는 git config의 결과 코드(0, 1, 3, 128)를,
 [ignorespec](crates/ignorespec)의 `check`/`why`는 git check-ignore의 결과 코드(0 무시됨, 1 하나도 무시 안 됨, 128 오류)를
 그대로 쓴다. 두 도구도 사용 오류만은 git의 129 대신 2로 통일했다. [satkit](crates/satkit)은 SAT 대회 관례(`solve` 10 sat,
-20 unsat, 0 unknown, `maxsat` 30 optimum)를 따르고 사용 오류만 2다. [seatplan](crates/seatplan) `solve`는 시간 안에 배치를 못 찾으면 3이다. [proctor](crates/proctor) `solve`도 같다(0 배정, 1 규칙 충돌, 3 작업량 초과; `check`는 0 모두 지킴, 1 어김). [hwp5read](crates/hwp5read)는 암호·배포용·보안(DRM) 문서를 3으로 따로 알린다(손상·한글 문서 아님은 1).
+20 unsat, 0 unknown, `maxsat` 30 optimum)를 따르고 사용 오류만 2다. [seatplan](crates/seatplan) `solve`는 시간 안에 배치를 못 찾으면 3이다. [locarr](crates/locarr) `gen --rows N`도 예산 안에 N행에 닿지 못하면 3이다. [proctor](crates/proctor) `solve`도 같다(0 배정, 1 규칙 충돌, 3 작업량 초과; `check`는 0 모두 지킴, 1 어김). [hwp5read](crates/hwp5read)는 암호·배포용·보안(DRM) 문서를 3으로 따로 알린다(손상·한글 문서 아님은 1). 이 문서를 바꾸는 [hwpconv](crates/hwpconv)도 같다(여러 파일 중 하나라도 손상이면 1, 그렇지 않고 잠긴 문서가 있으면 3).
 
 ## 오류 메시지
 
@@ -81,11 +98,12 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 - `fname plan --json`은 폴더 하나의 바꾸기 계획이므로 실행 전체에 계획 객체 하나(`files`, `steps`, `issues`, `roster`)를 쓴다.
 - `patchguard apply --json`은 여러 파일을 한 번에 적용하거나 전부 거부하므로 실행 전체에 객체 하나(`ok`, `files`, `hunks`, `refused`, `written`)를 쓴다.
 - `ignorespec why --json`은 git check-ignore 종료 코드를 따르므로 `ok` 없이 경로마다 판정 근거(`path`, `ignored`, `decided_by` 등)를 쓴다.
-- 목록을 보여 주는 명령(`gongmun rules`, `neiscount limits`·`rules`, `devfacts tools`)은 입력이 없으므로 각자의 JSON을 그대로 쓴다. `sheetmerge --opts`는 웹 페이지와 같은 입출력이 목적이라 페이지가 받는 JSON 그대로다.
+- 목록을 보여 주는 명령(`gongmun rules`, `neiscount limits`·`rules`, `devfacts tools`, `photofit specs`)은 입력이 없으므로 각자의 JSON을 그대로 쓴다. `sheetmerge --opts`는 웹 페이지와 같은 입출력이 목적이라 페이지가 받는 JSON 그대로다.
 - `tablediff merge --json`은 표를 표준출력에 쓰므로 `-o`가 없으면 JSON 줄을 표준오류에 쓴다.
 - `mdparse --json`과 `hwp5read --json`은 보고서가 아니라 읽은 문서 자체(출력 형식)다.
 - `aidoc show --json`은 보고서가 아니라 웹 페이지가 보여 주는 답변 설명(미리보기 HTML, 깨끗한 글, 요약, 공문 점검) 그대로이고, 페이지의 WASM이 주는 객체와 같다.
 - `xlsxread --json`도 보고서가 아니라 통합문서의 시트와 셀(출력 형식)이다. 실행 전체에 객체 하나(`date1904`, `sheets`)를 쓰고, 읽을 수 없는 통합문서는 종료 1과 표준오류 한 줄이다.
+- `xlslegacy --json`은 옛 `.xls`(BIFF, HTML, Excel 2003 XML)를 `xlsxread --json`과 같은 모양으로 쓰는 출력 형식이다. 객체 하나에 `kind`, `charset`, `date1904`, `sheets`가 있고, 읽을 수 없는 파일(암호 포함)은 종료 1과 표준오류 한 줄이다.
 
 `make cli`는 `--help`에 `--json`이 있는 바이너리마다 위 형식을 실제로 확인하는 사례가 있는지 본다. 사례가 없고
 위 예외 목록(`scripts/cli-conformance.py`의 `JSON_OWN`)에도 없으면 실패하므로, 새 도구는 처음부터 이 형식으로 들어온다.
@@ -102,6 +120,7 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 | [cronspec](crates/cronspec) `lint` | `warning` (`error`, `warning`, `never`) |
 | [datefmt](crates/datefmt) `lint` | `medium` (`low`, `medium`, `high`, `never`) |
 | [lockdiff](crates/lockdiff) | `high` (`low`, `medium`, `high`, `never`) |
+| [cspguard](crates/cspguard) `lint` | `medium` (`low`, `medium`, `high`, `never`) |
 
 ## 구현
 
@@ -109,8 +128,13 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
   외부 의존성 0 규칙 때문에 공용 크레이트로 묶지 않고, [scripts/cli-sync.sh](scripts/cli-sync.sh)가 이 파일을 쓰는 크레이트마다
   `src/cli_std.rs`로 복사한다. 복사본이 원본과 다르면 `make cli`가 실패한다. 고칠 때는 `scripts/cli_std.rs`를 고치고 `scripts/cli-sync.sh`를 돌린다.
 - proofkit은 자체 CLI 계층을 쓰지만 같은 검사(도움말, 버전, 사용 오류, 터미널, JSON)를 통과해야 한다.
+- 개발자용 도구 65개는 proofkit의 하위 명령이기도 하다(`proofkit globdiff ...`, [crates/proofkit/src/tools.rs](crates/proofkit/src/tools.rs)).
+  proofkit은 각 도구 바이너리의 소스를 그대로 컴파일해 넣으므로 옵션·출력·종료 코드가 같다. `cli_std.rs`는 라이브러리 안에
+  컴파일될 때(`CARGO_BIN_NAME`이 없을 때) 하위 명령 단어를 인자에서 빼고, 도움말·`--version`·사용 오류의 `Try` 줄에
+  `proofkit <도구>`를 쓴다. 그래서 도구는 인자를 `std::env::args()`가 아니라 `cli::args()`·`cli::args_os()`로 읽는다.
+  `make cli`는 proofkit을 확인할 때 이 도구마다 자기 바이너리와 도움말·사용 오류가 같은지도 본다.
 - [scripts/cli-conformance.py](scripts/cli-conformance.py)는 바이너리마다 표준입력을 열어 둔 파이프, 터미널(pty), `/dev/null` 세 가지로
-  위 규칙을 확인하고(각 5초 제한), `--json`을 받는 도구 62개와 proofkit에는 까다로운 값을 넣어 JSON Lines가 맞는지 본다. CI의 `cli` 잡이 PR마다 돌린다.
+  위 규칙을 확인하고(각 5초 제한), `--json`을 받는 도구 74개와 proofkit에는 까다로운 값을 넣어 JSON Lines가 맞는지 본다. CI의 `cli` 잡이 PR마다 돌린다.
 
 ## 이번 통일로 바뀐 동작
 

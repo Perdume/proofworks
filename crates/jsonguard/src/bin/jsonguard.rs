@@ -39,16 +39,17 @@ fn message(h: Hazard) -> &'static str {
         Hazard::NanInfinityLiteral => "a NaN or Infinity literal: Python accepts, Go and Node reject",
         Hazard::LoneSurrogate => "a lone UTF-16 surrogate in a string: Go substitutes U+FFFD, Python and Node keep it",
         Hazard::NegativeZero => "negative zero: Go keeps -0.0, Python and Node give 0",
+        Hazard::DeepNesting => "arrays and objects nested deeper than 9,998 levels: Python raises RecursionError, Go refuses past 10,000, Node reads any depth",
         #[allow(unreachable_patterns)]
         _ => "parsers disagree",
     }
 }
 
-fn main() {
+pub fn main() {
     cli::std_flags(USAGE);
     let mut json = false;
     let mut ops = Vec::new();
-    let mut it = std::env::args().skip(1);
+    let mut it = cli::args().skip(1);
     while let Some(a) = it.next() {
         match a.as_str() {
             "--" => ops.extend(it.by_ref()),

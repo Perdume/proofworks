@@ -7,12 +7,12 @@
 //! neighbour table), else 0.
 //!
 //! The policy, most important first: fewest empty seats → fewest score-0 assignments →
-//! largest score total → loads as even as they can be. [`crate::alloc`] solves it as one
+//! largest score total → loads as even as they can be. [`crate::flow`] solves it as one
 //! minimum-cost flow with those layers as digits, and returns the potentials that prove it.
 
 #![allow(clippy::needless_range_loop)] // parallel tables (applicants × reviewers) read clearer by index
 
-use crate::alloc::{self, Cost, Instance, Solution};
+use crate::flow::{self, Cost, Instance, Solution};
 use crate::json::{Json, push_str};
 use crate::table::{cell, count, heading, norm};
 
@@ -447,7 +447,7 @@ pub fn instance(p: &Problem) -> Result<Instance, String> {
     let bal: Cost = p.caps.iter().map(|&c| c as Cost * (c as Cost - 1).max(0) / 2).sum();
     let fit = p.fields_used && p.policy == Policy::FitFirst;
     let maxes = [units, if fit { units } else { 0 }, if p.fields_used { 3 * units } else { 0 }, bal];
-    let w = alloc::layer_weights(&maxes)?;
+    let w = flow::layer_weights(&maxes)?;
     let (w_miss, w_zero, w_def, w_bal) = (w[0], w[1], w[2], w[3]);
     let mut arcs = Vec::with_capacity(n);
     for i in 0..n {
@@ -530,7 +530,7 @@ pub struct Answer {
 /// Solve a problem.
 pub fn solve(p: &Problem) -> Result<Answer, String> {
     let inst = instance(p)?;
-    let sol = alloc::solve(&inst)?;
+    let sol = flow::solve(&inst)?;
     let stats = Stats::of(p, &sol.assign);
     let m = p.reviewers.len();
     let mut unfilled = Vec::new();

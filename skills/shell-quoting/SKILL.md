@@ -20,10 +20,9 @@ Shell strings break in ways that look right on the screen:
 pass the value as an argument, or build the string with a quoting function and split it back
 to prove that it gives the words you meant. Report the words, not your belief about them.
 
-Scope: POSIX shells (`sh`/dash, bash, ksh, busybox sh, and zsh with [one
-exception](#zsh-expands-a-word-that-starts-with-)). PowerShell, cmd.exe, fish and csh/tcsh
-quote differently and nothing below models them: there, pass an argument array and say that
-the quoting is not tool-checked.
+Scope: POSIX shells (`sh`/dash, bash, ksh, mksh, busybox sh, yash, zsh). PowerShell, cmd.exe,
+fish and csh/tcsh quote differently and nothing below models them: there, pass an argument
+array and say that the quoting is not tool-checked.
 
 ## Tools, in order of preference
 
@@ -34,30 +33,36 @@ the quoting is not tool-checked.
 
    ```sh
    cargo install --git https://github.com/Perdume/proofworks proofkit
-   cargo install --git https://github.com/Perdume/proofworks shlex   # optional, smaller
    ```
 
    `proofkit sh quote -- WORD...` prints one line that a POSIX shell splits back into exactly
-   those words. `proofkit sh split [--json] [-- LINE]` prints the words of a line, one per
-   line (`--json` for words that contain a newline); without `LINE` it reads standard input.
-   Both match Python's `shlex.quote`, `shlex.join` and `shlex.split` byte for byte (checked
-   against Python on 1,906 split and 767 quote cases). The workspace's smaller `shlex` binary
-   ([crate](https://github.com/Perdume/proofworks/tree/main/crates/shlex)) is the same engine:
-   `shlex join -- WORD...`, `shlex quote -- WORD`, `shlex split [LINE]`.
-   **Always write `--` after `quote`**: proofkit reads options anywhere on its command line,
-   so without it a word `--` or `--json` is taken as proofkit's own option and dropped:
+   those words, the first as the name of the command. `proofkit sh split [--json] [-- LINE]`
+   prints the words of a line, one per line (`--json` for words that contain a newline);
+   without `LINE` it reads standard input. `split` is Python's `shlex.split`, and `quote` is
+   Python's `shlex.quote` (the engine matches Python byte for byte on 1,906 split and 767
+   quote cases) plus single quotes around the few
+   [bare words that a shell reads as something else](#bare-words-that-a-shell-reads-as-something-else).
+   `proofkit shlex` runs the workspace's smaller
+   [shlex](https://github.com/Perdume/proofworks/tree/main/crates/shlex) command line, which
+   is Python's `shlex` and no more: `proofkit shlex join -- WORD...`,
+   `proofkit shlex quote -- WORD`, `proofkit shlex split [LINE]`.
+   **Write `--` after `quote` whenever the words come from a variable.** From the first word
+   on everything is a word, `--` and `--json` too, but what stands before the first word is
+   read as an option of proofkit's own:
 
    ```console
-   $ proofkit sh quote cp -- 'a b' c; proofkit sh quote ls --json x
-   cp 'a b' c
-   {"ok":true,"line":"ls x"}
-   $ proofkit sh quote -- cp -- 'a b' --json
+   $ proofkit sh quote cp -- 'a b' --json
    cp -- 'a b' --json
+   $ set -- --json x; proofkit sh quote "$@"; proofkit sh quote -- "$@"
+   {"ok":true,"line":"x"}
+   --json x
    ```
 
 3. **The quoting function of the language you are writing**, for one level: in Python
-   `shlex.quote(word)` and `shlex.join(words)` give the same text as proofkit. Other languages
-   are in [reference/contexts.md](reference/contexts.md#process-apis-with-and-without-a-shell).
+   `shlex.quote(word)` and `shlex.join(words)` give the same text as proofkit, except for the
+   [bare words](#bare-words-that-a-shell-reads-as-something-else) that only proofkit quotes.
+   Other languages are in
+   [reference/contexts.md](reference/contexts.md#process-apis-with-and-without-a-shell).
 
    ```console
    $ python3 -c 'import shlex, sys; print(shlex.join(sys.argv[1:]))' cp -- "it's here" '$(reboot)'
@@ -151,8 +156,8 @@ Operators and expansions you *mean* go outside the quoted words, after the quoti
 with `shlex.join(words) + " | tail -n 1"`.
 
 For lines built entirely from `quote` output, `split` is exact: 5,028 random and edge-case
-argument lists came back word for word from `split` and from dash, bash, `bash --posix` and
-`zsh --emulate sh`
+argument lists came back word for word from `split` and from dash, bash, zsh, ksh93, mksh,
+busybox sh and yash
 ([log](https://github.com/Perdume/proofworks/blob/main/research/shell-quoting/roundtrip.LOG.txt)).
 
 ### 4. One quote per shell, innermost first
@@ -239,8 +244,7 @@ More contexts (xargs, `docker exec`, `kubectl exec`, process APIs per language) 
 Give the final command or code, then the evidence: the words each level produces (`split`
 output or the `printf` dry run), which shells read it (local, remote login shell, `sh -c`),
 and any layer from step 5. Say so when the target is outside the scope above (PowerShell,
-cmd.exe, fish, csh, a zsh login shell with a word starting with `=`) and the result is not
-tool-checked.
+cmd.exe, fish, csh) and the result is not tool-checked.
 
 ## What `proofkit sh split` does not model
 
@@ -280,27 +284,38 @@ hand, or with expansions you intend, run the `printf` dry run in the shell that 
 
 ## Traps
 
-### zsh expands a word that starts with `=`
+### Bare words that a shell reads as something else
 
-`quote` leaves `=`, `@`, `%`, `+`, `:`, `,`, `.`, `/` and `-` unquoted, like `shlex.quote`.
-In zsh's native mode a word starting with `=` is replaced by the path of that command
-([zsh manual, "= expansion"](https://zsh.sourceforge.io/Doc/Release/Expansion.html)), so
-`=ls` arrives as `/usr/bin/ls` and `=x` fails with `zsh:1: x not found`. In the random
-comparison all 19 failures under `zsh -c` were such words; dash, bash and
-`zsh --emulate sh` had none. A zsh login shell is the macOS default, so this hits `ssh` to a
-Mac:
+No character in `=ls`, `PATH=/tmp`, `if` or `%1` needs quoting, so `shlex.quote` leaves them
+bare, and a shell still does not read them as those words:
+
+| Word | Where | What the shell does |
+|---|---|---|
+| starts with `=` (`=ls`) | anywhere, in zsh | puts the path of that command there ([zsh manual, "= expansion"](https://zsh.sourceforge.io/Doc/Release/Expansion.html)): `/usr/bin/ls`, or `zsh:1: x not found` |
+| `NAME=value`, `NAME+=value` (ksh93 also `a.b=c`, zsh also `1=x`) | first word | assigns a variable; the next word becomes the command |
+| `if`, `for`, `while`, `in`, `time`, `function`, `select` and other reserved words | first word | starts a statement: a syntax error, and in zsh `until x` is a loop that never ends |
+| starts with `%` (`%1`) | first word, in zsh | brings a job to the foreground |
+
+`proofkit sh quote` puts single quotes around exactly these words in these places. Which
+they are was measured on 9,729 bare words in dash, bash, zsh, ksh93, mksh, busybox sh and
+yash ([record](https://github.com/Perdume/proofworks/tree/main/research/proofkit/sh-bare-words)).
+Python's `shlex.join` and the `shlex` binary leave them as they are:
 
 ```console
-$ proofkit sh quote -- printf '[%s]\n' =ls
-printf '[%s]\n' =ls
-$ proofkit sh split "printf '[%s]\n' '=ls'"
-printf
-[%s]\n
-=ls
+$ proofkit sh quote -- PATH=/tmp printf '[%s]\n' =ls PATH=/tmp
+'PATH=/tmp' printf '[%s]\n' '=ls' PATH=/tmp
+$ python3 -c 'import shlex, sys; print(shlex.join(sys.argv[1:]))' PATH=/tmp printf '[%s]\n' =ls
+PATH=/tmp printf '[%s]\n' =ls
 ```
 
-When the reading shell may be zsh, wrap each word that starts with `=` in single quotes
-yourself (`'=ls'`) and `split` the result.
+A zsh login shell is the macOS default, so the first row hits `ssh` to a Mac. When a line
+comes from `shlex.join` or another language's quoting function, compare its words with the
+table, put single quotes around a match yourself (`'=ls'`) and `split` the result.
+
+Nothing quotes the name of an alias. A shell replaces a first word that is one of its
+aliases (mksh brings `r`, `type`, `local` and eight more along, an interactive shell has
+whatever its startup files define), and quotes would switch the alias off. Where an alias
+must not apply, quote the first word yourself: `'r' script.R`.
 
 ### Option-looking words are the program's problem, not the shell's
 

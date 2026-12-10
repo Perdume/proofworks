@@ -9,7 +9,7 @@
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 
-mod compose;
+pub(crate) mod compose;
 mod dotenvy;
 mod godotenv;
 mod node;
@@ -41,8 +41,73 @@ pub struct Loaded {
     /// The variables it set (for a failed load: what it set before failing, which is only
     /// ever non-empty for dotenvy).
     pub vars: BTreeMap<String, String>,
-    /// `Some(reason)` if the loader reported an error.
+    /// `Some(reason)` if the loader reported an error, or if the model stopped at one of
+    /// its own limits ([`Loaded::beyond_model`]).
     pub error: Option<&'static str>,
+}
+
+impl Loaded {
+    /// Did the model stop at one of its own limits ([`TOO_LARGE`], [`TOO_DEEP`])? Then
+    /// `error` is that text, `vars` is empty, and the load says nothing about the real
+    /// loader, which has no such limit: the file was not read, not refused.
+    pub fn beyond_model(&self) -> bool {
+        self.error.is_some_and(is_model_limit)
+    }
+}
+
+/// Is this error of a [`Loaded`] a limit of the model ([`TOO_LARGE`], [`TOO_DEEP`]), and not
+/// an error of the loader?
+pub fn is_model_limit(error: &str) -> bool {
+    matches!(error, TOO_LARGE | TOO_DEEP)
+}
+
+/// How many bytes of variable values the references of one file (`$NAME`, `${NAME}` and
+/// their kin) may fetch before a model gives up with [`TOO_LARGE`]. The text that the
+/// Docker Compose model reads again inside `${NAME:-...}`-style references counts towards
+/// the same allowance, and spending it there ends in [`TOO_DEEP`].
+///
+/// A value may refer to an earlier one any number of times, so each line can multiply the
+/// size of the last: seven lines of ten references each turn ten bytes into 100 MB, which
+/// python-dotenv, godotenv, compose-go and dotenvy were measured to build, and an eighth
+/// line asks for a gigabyte. A megabyte is past what an environment holds: Linux hands a
+/// new process at most 128 KiB in one variable and, by default, 2 MiB of arguments and
+/// variables together.
+pub const MAX_EXPANSION: usize = 1 << 20;
+
+/// The error of a load whose references fetch more than [`MAX_EXPANSION`] bytes.
+pub const TOO_LARGE: &str = "expansion too large to model: the $NAME references of the file fetch more than 1 MiB of variable values (each line can multiply the size of an earlier value)";
+
+pub use compose::TOO_DEEP;
+
+/// What is left of an expansion allowance.
+pub(crate) struct Budget {
+    left: usize,
+}
+
+impl Budget {
+    pub(crate) fn new(bytes: usize) -> Budget {
+        Budget { left: bytes }
+    }
+
+    /// Charge a value that a reference fetched: false when it is more than what is left,
+    /// and nothing is left from then on.
+    pub(crate) fn take(&mut self, bytes: usize) -> bool {
+        match self.left.checked_sub(bytes) {
+            Some(left) => {
+                self.left = left;
+                true
+            }
+            None => {
+                self.left = 0;
+                false
+            }
+        }
+    }
+
+    /// What is left.
+    pub(crate) fn left(&self) -> usize {
+        self.left
+    }
 }
 
 impl Dialect {

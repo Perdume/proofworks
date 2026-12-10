@@ -85,9 +85,9 @@ fn load(path: &str) -> Result<Vec<u8>, String> {
     }
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let raw: Vec<String> = std::env::args().skip(1).collect();
+    let raw: Vec<String> = cli::args().skip(1).collect();
     let Some((cmd, rest)) = raw.split_first() else {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing command");
@@ -104,7 +104,7 @@ fn main() -> ExitCode {
         "explain" => cmd_explain(&args),
         "readers" => cmd_readers(),
         "help" | "-h" | "--help" => {
-            print!("{USAGE}");
+            print!("{}", cli::usage_text(USAGE));
             Ok(true)
         }
         other => cli::usage_error(format_args!("unknown command '{other}'")),
@@ -279,6 +279,13 @@ fn cmd_read(args: &Args) -> Result<bool, String> {
                     }
                 }
                 o.push_str("]\n");
+            }
+            if reading.beyond_model() {
+                eprintln!(
+                    "{}: not followed to its end: the reader reads the same lines again and again, and the model stops there (runaway)",
+                    d.id()
+                );
+                return Ok(false);
             }
             if let Some(e) = &reading.error {
                 print!("{o}");

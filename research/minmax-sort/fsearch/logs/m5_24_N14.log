@@ -1,0 +1,20 @@
+# cmd: msearch3 5 14 -k 2,4 -t TABLE.txt -j 2 -v   (source: this commit; table: whole TABLE.txt rows except this one; 2 threads; stdout last)
+Q=32 R1=10 R2=40
+prefix 2/43 done (1983s)
+prefix 4/43 done (1983s)
+n=5 N=14 ranks=2,4, D=3 R=2 Q=32 prefixes=43 (ran 0..43) nodes=428902864 (3:4 4:83 5:1941 6:53522 7:1658543 8:52809594 9:257069756 10:90624003 11:26685368 12:50 ) prune use=24762612 Q=142264990 R2=5723380 R1=243966388 cover=0 exact=2072249  memo hit/miss=665414583/598196 subnodes=949370240 time=1983.20s
+FOUND 14
+88888888
+f000f000
+80008000
+eeeeeeee
+eeee0000
+eeee8000
+f888f888
+e8888000
+feeef888
+fff0fff0
+e8808000
+ffffeeee
+fff0eee0
+fffefee8

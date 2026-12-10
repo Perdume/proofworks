@@ -35,7 +35,8 @@ pub struct View {
     pub domain: Option<String>,
     /// For a parser that accepted: whether parsing the address it returned
     /// gives the same mailbox again (an application that stores the result and
-    /// parses it later must get the same mailbox).
+    /// parses it later must get the same mailbox). `None` for a validator, and
+    /// for a parser whose model does not cover the address it returned.
     pub stable: Option<bool>,
 }
 
@@ -89,10 +90,14 @@ pub fn analyze(s: &str) -> Analysis {
             let (local, domain, stable) = match reading.address() {
                 Some(a) => {
                     let (l, d) = mailbox(model, a);
-                    let stable = (model.kind() == Kind::Parser).then(|| match model.read(a).address() {
-                        Some(again) => mailbox(model, again) == (l.clone(), d.clone()),
-                        None => false,
-                    });
+                    let stable = match model.kind() {
+                        Kind::Validator => None,
+                        Kind::Parser => match model.read(a) {
+                            Reading::Accept(again) => Some(mailbox(model, &again) == (l.clone(), d.clone())),
+                            Reading::Reject => Some(false),
+                            Reading::Unmodeled => None,
+                        },
+                    };
                     (Some(l), d, stable)
                 }
                 None => (None, None, None),
@@ -139,6 +144,13 @@ impl Analysis {
     /// Parsers whose returned address reads differently when parsed again.
     pub fn unstable(&self) -> Vec<Model> {
         self.views.iter().filter(|v| v.stable == Some(false)).map(|v| v.model).collect()
+    }
+
+    /// Models that did not read the string because it is outside what they
+    /// cover ([`Model::scope`]). The verdict is that of the others: it says
+    /// nothing about what these libraries make of the string.
+    pub fn unmodeled(&self) -> Vec<Model> {
+        self.views.iter().filter(|v| v.reading == Reading::Unmodeled).map(|v| v.model).collect()
     }
 
     /// The overall verdict.

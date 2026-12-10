@@ -1,0 +1,10 @@
+hunt 2^22 t=2 rows=16: 32.0s, 42192041 moves (1.32 M/s), 1 restarts, best cost 0
+hunt 2^22 t=2 rows=15: 600.0s, 1120456704 moves (1.87 M/s), 1 restarts, best cost 10
+hunt 3^7 t=2 rows=21: 1.8s, 3350983 moves (1.82 M/s), 1 restarts, best cost 0
+hunt 3^7 t=2 rows=20: 600.0s, 2602000384 moves (4.34 M/s), 1 restarts, best cost 1
+hunt 3^8 t=2 rows=23: 0.3s, 384060 moves (1.34 M/s), 1 restarts, best cost 0
+hunt 3^8 t=2 rows=22: 600.0s, 741289984 moves (1.24 M/s), 1 restarts, best cost 1
+hunt 3^9 t=2 rows=24: 3.2s, 2345696 moves (0.73 M/s), 1 restarts, best cost 0
+hunt 3^9 t=2 rows=23: 600.0s, 872226816 moves (1.45 M/s), 1 restarts, best cost 2
+hunt 3^10 t=2 rows=25: 2.0s, 2404410 moves (1.22 M/s), 1 restarts, best cost 0
+hunt 3^10 t=2 rows=24: 600.0s, 682668032 moves (1.14 M/s), 1 restarts, best cost 2

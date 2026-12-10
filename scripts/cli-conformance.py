@@ -5,6 +5,10 @@
     scripts/cli-conformance.py --no-build   check binaries already in target/debug
     scripts/cli-conformance.py fnv jcs      check only these binaries
 
+When proofkit is checked, every tool it runs as a subcommand (`proofkit list
+tools`) is also checked against that tool's own binary: the same help, a
+`--version` that names `proofkit <tool>`, the same usage error.
+
 Every check runs with a 5 second limit. Standard input is a pipe that never
 delivers data, so a binary that reads its input before handling `--help`
 hangs and fails, and the no-argument check runs on a pseudo-terminal, the way
@@ -167,6 +171,19 @@ JSON_CASES = [
         {"origin": "null", "url": "https://api.example/y",
          "response": {"headers": {"Access-Control-Allow-Origin": "null", "Access-Control-Expose-Headers": "X-N", "X-N": NASTY}}},
         {"origin": "https://app.example", "url": "https://api.example/z", "headers": {"X-Z": NASTY}}]) + "}"]),
+    ("cspguard", ["check", "--json", "--page", "https://a.test/", "-p", "img-src 'self' " + NASTY, "-r", "img-src 'none'",
+                  "img", "/" + NASTY, "https://b.test/x", "http://[" + NASTY]),
+    ("cspguard", ["check", "--json", "--page", "https://a.test/", "-p", "script-src 'nonce-" + NASTY + "' 'strict-dynamic'",
+                  "--nonce", NASTY, "inline-script", NASTY]),
+    ("cspguard", ["check", "--json", "--page", "https://a.test/", "-m", "frame-ancestors 'none'; " + NASTY, "eval"]),
+    ("cspguard", ["check", "--json", "--page", "http://a.test/", "-p", "upgrade-insecure-requests; connect-src https://b.test",
+                  "-r", "connect-src " + NASTY, "fetch", "http://b.test/" + NASTY, "https://b.test/"]),
+    ("cspguard", ["check", "--json", "--page", "http://a.test/", "-p", "object-src data:; frame-src 'none'", "--document",
+                  "object", "data:text/html," + NASTY]),
+    ("cspguard", ["parse", "--json", "-p", "default-src 'self' https://x.test/" + NASTY + "; " + NASTY, "-p", "img-src *"]),
+    ("cspguard", ["lint", "--json", "-p", "script-src 'unsafe-inline' 'nonce-a' " + NASTY,
+                  "-r", "default-src 'self'; object-src 'none'; base-uri 'none'"]),
+    ("cspguard", ["hash", "--json", NASTY, ""]),
     ("dockerguard", ["lint", "--json", "{f:FROM a\nUSER root\nRUN echo " + NASTY + "\n}"]),
     ("hclguard", ["lint", "--json", "{f:a = 1e5\nb = \"" + NASTY + "\"\n}"]),
     ("ipresolve", ["--json", NASTY, "127.1"]),
@@ -197,6 +214,11 @@ JSON_CASES = [
     ("fname", ["match", "--json", "--roster", "{f:학번,이름\n10201,이민\n10202,이민수\n}", NASTY, "10201_이민.hwp"]),
     # Tools that joined after the first round; they keep their report fields
     # after input, ok and findings.
+    ("clubassign", ["solve", "--json", "{f:학번,이름,1지망,2지망\n10101," + NASTY.replace("\t", " ").replace(",", " ") + ",코딩반,댄스부\n10102,b,코딩반,"
+                    + NASTY.replace("\t", " ").replace(",", " ") + "\n}", "--cap", "{f:동아리,정원\n코딩반,1\n댄스부,1\n"
+                    + NASTY.replace("\t", " ").replace(",", " ") + ",1\n}", "--seed", NASTY]),
+    ("clubassign", ["inspect", "--json", "{f:학번,이름,1지망\n10101," + NASTY.replace("\t", " ").replace(",", " ") + ",코딩 반\n10102,b,코딩반\n}"]),
+    ("clubassign", ["verify", "--json", "{r:crates/clubassign/tests/data/small/결과-옮김.xlsx}"]),
     ("csvfix", ["check", "--json", "{f:id,name\n007," + NASTY + "\n}"]),
     ("ghaflow", ["check", "--json", "{f:on: push\njobs:\n  t:\n    runs-on: x\n    strategy:\n      matrix:\n"
                  "        py: [3.10, \"" + NASTY.replace("\\", "\\\\").replace('"', '\\"') + "\"]\n    steps: []\n}"]),
@@ -204,6 +226,10 @@ JSON_CASES = [
     ("gongmun", ["check", "--json", "{f:2026. 1. 1.:" + NASTY + "\n}"]),
     ("jpegmeta", ["inspect", "--json", "{r:crates/jpegmeta/tests/data/fixtures/cmyk-adobe-iptc.jpg}"]),
     ("jpegmeta", ["inspect", "--json", "{f:" + NASTY + "}"]),
+    ("photofit", ["inspect", "--json", "{r:apps/photofit/tests/fixtures/phone-iphone.jpg}", "{f:" + NASTY + "}",
+                  "{r:apps/photofit/tests/fixtures/header-only.heic}"]),
+    ("photofit", ["plan", "--json", "custom", "--cm", "3.5x4.5", "--dpi", "300", "--kb", "100"]),
+    ("photofit", ["plan", "--json", "--", NASTY]),
     ("kmask", ["scan", "--json", "{f:" + NASTY + " 010-1234-5678\n}"]),
     ("neiscount", ["count", "--json", "--limit", "3", "{f:" + NASTY + "}"]),
     ("neiscount", ["check", "--json", "{f:" + NASTY + " 토익 900점\n}"]),
@@ -236,6 +262,8 @@ JSON_CASES = [
         {"lockfileVersion": 3, "packages": {"": {}, "node_modules/" + NASTY: {"version": "1.0.0" + NASTY}}}) + "}"]),
     ("wdiff", ["--json", "{f:계약금 1,000,000원 " + NASTY + "\n}", "{f:계약금 2,000,000원 " + NASTY + "\n}"]),
     ("wdiff", ["--json", "{f:" + NASTY + "}", "{f:" + NASTY + "}"]),
+    ("locarr", ["verify", "--json", "{f:# " + NASTY + "\nla 2 2 1 2 bar\n0 1\n1 0\n}", "{r:crates/locarr/catalog/anchors/LA_12_2^12.la}"]),
+    ("locarr", ["locate", "--json", "{r:crates/locarr/catalog/anchors/LA_12_2^12.la}", "{f:" + "pass\n" * 11 + "fail # " + NASTY + "\n}"]),
     ("saenggibu", ["--json", "--area", "behavior", "{f:" + NASTY + " 토익 900점\n}"]),
     ("saenggibu", ["--batch", "{r:apps/saenggibu/tests/fixtures/class-high.xlsx}", "--json"]),
     ("saenggibu", ["--batch", "{f:이름,세특\n" + NASTY.replace('"', "'") + ",\"" + NASTY.replace('"', '""') + "\"\n}", "--json"]),
@@ -279,6 +307,10 @@ JSON_CASES = [
                  "{r:crates/doctext/tests/data/old-word.doc}"]),
     ("doctext", ["--json", "{f:" + NASTY + "\n" + NASTY + "}"]),
     ("doctext", ["--sniff", "--json", "{f:" + NASTY + "}", "{r:crates/doctext/tests/data/hand-hangul.hwpx}"]),
+    ("tplfill", ["fields", "--json", "{r:crates/tplfill/tests/data/word-merge.docx}"]),
+    ("tplfill", ["fields", "--json", "{f:" + NASTY + "}"]),
+    ("tplfill", ["preview", "--json", "{r:crates/tplfill/tests/data/hangul-click.hwpx}",
+                 "{f:이름,보호자,비고\n\"" + NASTY.replace('"', '""') + "\",,x\n}"]),
     ("maskcheck", ["image", "--json", "{r:crates/maskcheck/tests/data/mosaic-8.pgm}"]),
     ("maskcheck", ["image", "--json", "--box", "12,12,204,38", "{r:crates/maskcheck/tests/data/opaque-q85.pgm}"]),
     ("maskcheck", ["image", "--json", "{f:" + NASTY + "}"]),
@@ -287,17 +319,62 @@ JSON_CASES = [
     ("maskcheck", ["pdflog", "--json", "{r:crates/maskcheck/tests/data/trap-ocr-layer.json}"]),
     ("maskcheck", ["pdflog", "--json", "{f:" + NASTY + "}"]),
     ("maskcheck", ["revdiff", "--json", "{f:" + NASTY + "}", "{f:a}"]),
+    ("safecopy", ["check", "--json", "{r:crates/safecopy/tests/data/pdf/trap-libreoffice-shape.pdf}",
+                  "{r:crates/safecopy/tests/data/photo/card-photo.jpg}", "{r:crates/safecopy/tests/data/photo/ok-opaque.jpg}"]),
+    ("safecopy", ["check", "--json", "{f:" + NASTY + "}", "{f:%PDF-1.7\n" + NASTY + "}"]),
     ("photosort", ["plan", "--json", "{r:apps/photosort/tests/fixtures/album}"]),
     ("photosort", ["plan", "--json", "--folders", "flat", "{f:" + NASTY + "}", "{r:apps/photosort/tests/fixtures/album/phone/IMG_0001.JPG}"]),
     ("checkdigit", ["check", "-s", "luhn", "--json", NASTY, "79927398713", "7992739871" + NASTY]),
     ("checkdigit", ["gen", "-s", "iban", "--json", "GBWEST12345698765432", NASTY]),
     ("checkdigit", ["profile", "-s", "luhn", "-n", "4..5", "--json"]),
     ("checkdigit", ["code", "--json", "{r:research/checkdigit/codes/q10_L3_all.txt}"]),
+    ("checksum", ["hd", "--json", "-n", "8", "crc32", NASTY, "0x1edc6f41"]),
+    ("checksum", ["witness", "--json", "{f:poly=0x04c11db7 width=32 weight=3 degree=91639\nexps=0,41678,91639\n}", "{f:" + NASTY + "}"]),
     ("httpcache", ["--json", "--compare", "-R", "Cache-Control: max-age=60, " + NASTY, "-R", "Set-Cookie: " + NASTY, "--after", "90"]),
     ("httpcache", ["--json", "{f:HTTP/1.1 200 OK\r\nCache-Control: no-cache=\"" + NASTY.replace('"', "") + "\"\r\nExpires: " + NASTY + "\r\n\r\n}"]),
     ("httpcache", ["--json", "--scenario", "{f:" + json.dumps({"id": NASTY, "response": {"headers": [["Vary", NASTY], ["Cache-Control", "max-age=9"]]},
                                                                "next": {"headers": [[NASTY, NASTY]]}, "after": 1}) + "\n{\"response\": 7}\n}"]),
+    ("hwpconv", ["report", "--json", "{r:crates/hwpconv/tests/data/보도자료.hwp}", "{f:" + NASTY + "}"]),
+    ("surveystat", ["--json", "--by", "2", "{r:crates/surveystat/tests/data/form06.csv}", "{r:crates/surveystat/tests/data/google-shape.csv}"]),
+    ("surveystat", ["--json", "--options", "2=" + NASTY + "|b", "{f:" + NASTY + ",\"q, " + NASTY + "\"\n" + NASTY + ",\"" + NASTY + ", b\"\nx,b\n}"]),
+    ("surveystat", ["--json", "{f:a,\"" + NASTY + "}"]),
+    ("pdftext", ["info", "--json", "{r:crates/pdftext/tests/data/cmaps.dump}", "{f:" + NASTY + "}"]),
+    ("pdftext", ["lines", "--json", "{r:crates/pdftext/tests/data/rotated.dump}"]),
+    ("pdftext", ["tables", "--json", "{r:crates/pdftext/tests/data/lo_merged.dump}"]),
+    ("vidshrink", ["info", "--json", "{r:apps/vidshrink/tests/fixtures/portrait.mp4}", "{f:" + NASTY + "}"]),
+    ("vidshrink", ["plan", "--json", "--size", "0.02", "{r:apps/vidshrink/tests/fixtures/land.mp4}"]),
+    ("vidshrink", ["check", "--json", "{r:apps/vidshrink/tests/fixtures/land.mp4}", "{f:" + NASTY + "}"]),
     ("pseudocheck", ["--json", "--qi", "나이:age,주소:region", "--sensitive", "비고", "{f:나이,주소,비고\n34,서울 종로구," + NASTY.replace(",", "") + "\n35," + NASTY.replace(",", "") + ",x\n}"]),
+    ("surveyreport", ["--json", "--by", "학년", "{r:crates/surveyreport/tests/data/survey_utf8.csv}"]),
+    ("surveyreport", ["--json", "--title", NASTY, "--options", "2=" + NASTY + "|b", "{f:학년,\"q, " + NASTY + "\",말\n1학년,\"" + NASTY + ", b\",010-1234-5678 " + NASTY.replace(",", "") + "\n2학년,b,x\n}"]),
+    ("simdoc", ["--json", "{f:" + NASTY + " 기후 변화는 먼 미래의 일이 아니라 지금 우리 생활을 바꾸고 있는 현실이다}",
+                "{f:" + NASTY + "\n기후변화는 먼 미래의 일이 아니라, 지금 우리 생활을 바꾸고 있는 현실이다!}", "{f:" + NASTY + "}"]),
+    ("simdoc", ["--json", "--exclude", "{f:" + NASTY + "}", "{f:" + NASTY + "}", "{f:" + PRINTABLE + "}"]),
+    ("kanon", ["--json", "--qi", "나이:age,주소:region", "--sensitive", "비고", "--l", "2",
+               "{f:나이,주소,비고\n34,서울 종로구," + NASTY + "\n35," + NASTY + ",x\n" + NASTY + ",부산 중구,y\n}"]),
+    ("kanon", ["--json", "--qi", NASTY + ":keep", "{f:\"" + NASTY.replace('"', '""') + "\"\n\"" + NASTY.replace('"', '""') + "\n}"]),
+    ("kanon", ["--json", "--qi", "나이:age,성별:keep,주소:region,진료일:date", "--sensitive", "진단", "--id", "번호",
+               "--l", "2", "{r:crates/kanon/tests/data/people300.csv}"]),
+    ("composespec", ["config", "--json", "-f", "{f:services:\n  web:\n    image: " + json.dumps(NASTY) +
+                     "\n    environment: [" + json.dumps("X=${UNSET_" + "CLI}") + "]\n    deploy: {mode: global}\n}"]),
+    ("composespec", ["config", "--json", "-f", "{f:" + NASTY + "}"]),
+    ("wheeltags", ["check", "--json", "--python", "3.12", "--platform", "manylinux2014_x86_64", NASTY,
+                   "numpy-2.3.0-cp312-cp312-manylinux_2_28_x86_64.whl", "dist/" + NASTY + "-1.0-py3-none-any.whl"]),
+    ("wheeltags", ["parse", "--json", NASTY, "foo-01.0-py3-none-any.whl"]),
+    ("wheeltags", ["select", "--json", "--python", "3.12", "--platform", "win_amd64", "foo-1.0-py3-none-any.whl", NASTY,
+                   "foo-1.1-cp312-cp312-win_amd64.whl", "bar-1.0-cp312-cp312-macosx_11_0_arm64.whl"]),
+    ("wheeltags", ["tags", "--json", "--limit", "3", "--pip", "--python", "3.12", "--platform", "manylinux_2_28_x86_64"]),
+    ("seqcov", ["verify", "--json", "{r:crates/seqcov/catalog/t3/v10.sca}", "{f:" + NASTY + "}"]),
+    ("dutyroster", ["solve", "--json", "--polls", "100", "{f:" + json.dumps({"start": "2027-01-01", "days": 3, "shifts": [{"code": "D", "name": NASTY}],
+                                                                           "people": [{"name": NASTY}, {"name": "b"}], "cover": {"D": {"min": 1}}}) + "}"]),
+    ("dutyroster", ["check", "--json", "{f:" + json.dumps({"start": "2027-01-01", "days": 3, "shifts": [{"code": "D", "name": "낮"}],
+                                                          "people": [{"name": NASTY}, {"name": "b"}], "cover": {"D": {"min": 1}}}) + "}",
+                    "{f:" + json.dumps({"rows": [["D", "O", "D"], ["O", "O", "O"]]}) + "}"]),
+    ("seqcov", ["verify", "--json", "-t", "2", "{f:" + NASTY.replace("\t", " ") + " b\nb " + NASTY.replace("\t", " ") + "\n}"]),
+    ("protocanon", ["check", "--descriptor", "{r:crates/protocanon/tests/data/torture.pb}", "--type", "pc3.Small", "--json",
+                    "{f:\x08\x01}", "{f:" + NASTY + "}", "{f:\x08}"]),
+    ("protocanon", ["check", "--descriptor", "{r:crates/protocanon/tests/data/torture.pb}", "--type", "pc3.Small", "--hex", "--json",
+                    "{f:0801}", "{f:" + NASTY + "}", "{f:4a0410010801}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary
@@ -308,6 +385,7 @@ JSON_OWN = {
     "mdparse": "--json is the parsed document tree, an output format, not a report",
     "hwp5read": "--json is the document read from the .hwp file, an output format, not a report",
     "xlsxread": "--json is the workbook's sheets and cells, an output format, not a report",
+    "xlslegacy": "--json is the old .xls workbook's sheets and cells (xlsxread's shape), an output format, not a report",
     "devfacts": "tools --json is the MCP tools/list catalog; there is no input",
     "aidoc": "show --json is what the page shows (preview, clean text, summary, 공문 check), the WASM's own object",
 }
@@ -356,6 +434,41 @@ def check_json(binary, args, bindir, tmp):
     return fails
 
 
+def check_hosted(tool, bindir):
+    """`proofkit TOOL ARGS` must be `TOOL ARGS`: the same help (the command
+    named `proofkit TOOL`, columns aside), `--version` naming proofkit TOOL,
+    and the same usage error with a "Try 'proofkit TOOL --help'" line."""
+    proofkit = os.path.join(bindir, "proofkit")
+    alone = os.path.join(bindir, tool)
+    fails = []
+    hosted = f"proofkit {tool}"
+
+    def same(text):
+        return re.sub(r"[ \t]+", " ", text.replace(hosted, tool))
+
+    rc, out, err = run(proofkit, [tool, "--help"], "block")
+    rc2, out2, _ = run(alone, ["--help"], "block")
+    if rc != 0 or err != "":
+        fails.append(f"{hosted} --help exits {rc} (stderr {err[:80]!r})")
+    elif same(out) != same(out2):
+        fails.append(f"{hosted} --help is not {tool} --help")
+    elif hosted not in out:
+        fails.append(f"{hosted} --help does not name '{hosted}'")
+    rc, out_h, _ = run(proofkit, [tool, "-h"], "block")
+    if rc != 0 or out_h != out:
+        fails.append(f"{hosted} -h differs from --help")
+    rc, out, _ = run(proofkit, [tool, "--version"], "block")
+    if rc != 0 or not re.fullmatch(re.escape(hosted) + r" \S+\n", out):
+        fails.append(f"{hosted} --version prints {out!r} (exit {rc})")
+    rc, out, err = run(proofkit, [tool, "--no-such-option"], "block")
+    rc2, out2, err2 = run(alone, ["--no-such-option"], "block")
+    if (rc, out) != (rc2, out2) or err.replace(hosted, tool) != err2:
+        fails.append(f"{hosted} --no-such-option: exit {rc}, stderr {err[:120]!r}; {tool}: exit {rc2}, stderr {err2[:120]!r}")
+    elif f"Try '{hosted} --help'" not in err and f"Try '{tool} --help'" in err2:
+        fails.append(f"{hosted} --no-such-option does not say Try '{hosted} --help'")
+    return fails
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     build = "--no-build" not in sys.argv
@@ -369,6 +482,17 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
         results = list(ex.map(lambda b: check(*b, bindir), bins))
     import tempfile
+    # `proofkit <tool>` runs each developer tool's own command line.
+    if any(b[0] == "proofkit" for b in bins):
+        listed = subprocess.run([os.path.join(bindir, "proofkit"), "list", "--json", "tools"],
+                                capture_output=True, text=True, check=True).stdout
+        tools = [t["name"] for t in json.loads(listed)["tools"]]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+            hosted = [f for fs in ex.map(lambda t: check_hosted(t, bindir), tools) for f in fs]
+        for binary, crate, fails in results:
+            if binary == "proofkit":
+                fails.extend(hosted)
+        print(f"cli-conformance: proofkit runs {len(tools)} tools as subcommands, {len(tools) - len({f.split()[1] for f in hosted})} the same as their own binaries")
     with tempfile.TemporaryDirectory() as tmp:
         names = {b[0] for b in bins}
         for binary, crate, fails in results:

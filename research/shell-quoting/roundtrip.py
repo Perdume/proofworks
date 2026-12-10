@@ -2,15 +2,21 @@
 """Does `proofkit sh quote` output come back as the same words in real shells?
 
 For each argument list (fixed edge cases, then N random ones): quote it with
-`proofkit sh quote`, run `printf '%s\\0' <line>` in each shell, and compare the
-NUL-separated words with the originals. Also checks `proofkit sh split --json`.
+`proofkit sh quote`, run `env printf '%s\\0' <line>` in each shell, and compare
+the NUL-separated words with the originals. Also checks `proofkit sh split --json`.
 Usage: roundtrip.py [N]   (proofkit on PATH; missing shells are skipped)
+
+printf runs as a program (through env), so the words compared are the ones the
+shell hands to it: ksh93's own printf drops every second argument when the
+format has a `\\0` in it. The locale is UTF-8 because yash refuses a script
+that is not text in its locale.
 """
 import json, random, shutil, subprocess, sys
 
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 2000
 SHELLS = [s for s in (["dash", "-c"], ["bash", "-c"], ["bash", "--posix", "-c"], ["zsh", "-c"],
-                      ["zsh", "--emulate", "sh", "-c"], ["busybox", "sh", "-c"], ["ksh", "-c"])
+                      ["zsh", "--emulate", "sh", "-c"], ["busybox", "sh", "-c"], ["ksh", "-c"], ["mksh", "-c"],
+                      ["yash", "-c"])
           if shutil.which(s[0])]
 ALPHABET = [chr(c) for c in range(0x20, 0x7F)] + ["\n", "\t", "é", "한", "​", "'", '"', "\\", "$", "`"] * 3
 # Words that shlex leaves unquoted, or that a shell treats specially at the start of a word.
@@ -39,7 +45,7 @@ def main():
         if got.get("words") != words:
             split_fail.append((words, line))
         for sh in SHELLS:
-            out = run([*sh, "printf '%s\\0' " + line], stdin=subprocess.DEVNULL, env={"PATH": "/usr/bin:/bin"})
+            out = run([*sh, "env printf '%s\\0' " + line], stdin=subprocess.DEVNULL, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"})
             back = out.stdout.split("\0")[:-1]
             if back != words or out.returncode != 0:
                 fails[" ".join(sh)].append((words, line, back, out.stderr.strip()))

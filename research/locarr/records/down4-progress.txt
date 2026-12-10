@@ -1,0 +1,6 @@
+3^13 N=28 found 18:15:53
+3^13 N=27 not found in 600s 18:25:53
+3^12 N=27 found 18:25:55
+3^12 N=26 not found in 600s 18:35:55
+3^11 N=26 found 18:36:04
+3^11 N=25 not found in 600s 18:46:04

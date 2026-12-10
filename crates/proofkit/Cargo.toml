@@ -24,42 +24,46 @@ bundle = true
 # workspace name that is taken on crates.io to somebody else's newer 0.1.x.
 [dependencies]
 # value checks (who reads what)
-urlguard = { path = "../urlguard", version = "=0.1.0", default-features = false }
-b64strict = { path = "../b64strict", version = "=0.1.0", default-features = false, features = ["alloc"] }
-hexguard = { path = "../hexguard", version = "=0.1.0", default-features = false }
-numguard = { path = "../numguard", version = "=0.1.0", default-features = false }
-floatparse = { path = "../floatparse", version = "=0.1.0", default-features = false }
-pctguard = { path = "../pctguard", version = "=0.1.0", default-features = false }
-jsonguard = { path = "../jsonguard", version = "=0.1.0", default-features = false }
-qsguard = { path = "../qsguard", version = "=0.1.0", default-features = false }
-imgref = { path = "../imgref", version = "=0.1.0", default-features = false }
-verdiff = { path = "../verdiff", version = "=0.1.0", default-features = false }
-ipresolve = { path = "../ipresolve", version = "=0.1.0", default-features = false }
-idnaguard = { path = "../idnaguard", version = "=0.1.0", default-features = false }
-mimeguard = { path = "../mimeguard", version = "=0.1.0", default-features = false }
-dataurlguard = { path = "../dataurlguard", version = "=0.1.0", default-features = false }
-cookieguard = { path = "../cookieguard", version = "=0.1.0", default-features = false }
+urlguard = { path = "../urlguard", version = "=0.1.0", default-features = false, features = ["std"] }
+b64strict = { path = "../b64strict", version = "=0.1.0", default-features = false, features = ["std", "alloc"] }
+hexguard = { path = "../hexguard", version = "=0.1.0", default-features = false, features = ["std"] }
+numguard = { path = "../numguard", version = "=0.1.0", default-features = false, features = ["std"] }
+floatparse = { path = "../floatparse", version = "=0.1.0", default-features = false, features = ["std"] }
+pctguard = { path = "../pctguard", version = "=0.1.0", default-features = false, features = ["std"] }
+jsonguard = { path = "../jsonguard", version = "=0.1.0", default-features = false, features = ["std"] }
+qsguard = { path = "../qsguard", version = "=0.1.0", default-features = false, features = ["std"] }
+imgref = { path = "../imgref", version = "=0.1.0", default-features = false, features = ["std"] }
+verdiff = { path = "../verdiff", version = "=0.1.0", default-features = false, features = ["std"] }
+ipresolve = { path = "../ipresolve", version = "=0.1.0", default-features = false, features = ["std"] }
+idnaguard = { path = "../idnaguard", version = "=0.1.0", default-features = false, features = ["std"] }
+mimeguard = { path = "../mimeguard", version = "=0.1.0", default-features = false, features = ["std"] }
+dataurlguard = { path = "../dataurlguard", version = "=0.1.0", default-features = false, features = ["std"] }
+cookieguard = { path = "../cookieguard", version = "=0.1.0", default-features = false, features = ["std"] }
+emailguard = { path = "../emailguard", version = "=0.1.0", default-features = false, features = ["std"] }
 # codecs
-base32 = { path = "../base32", version = "=0.1.0", default-features = false }
-base85 = { path = "../base85", version = "=0.1.0", default-features = false }
-uucode = { path = "../uucode", version = "=0.1.0", default-features = false }
-qprint = { path = "../qprint", version = "=0.1.0", default-features = false }
-punycode = { path = "../punycode", version = "=0.1.0", default-features = false }
+base32 = { path = "../base32", version = "=0.1.0", default-features = false, features = ["std"] }
+base85 = { path = "../base85", version = "=0.1.0", default-features = false, features = ["std"] }
+uucode = { path = "../uucode", version = "=0.1.0", default-features = false, features = ["std"] }
+qprint = { path = "../qprint", version = "=0.1.0", default-features = false, features = ["std"] }
+punycode = { path = "../punycode", version = "=0.1.0", default-features = false, features = ["std"] }
 # hashes and checksums
-fnv = { path = "../fnv", version = "=0.1.0", default-features = false }
-checksum = { path = "../checksum", version = "=0.1.0", default-features = false }
+fnv = { path = "../fnv", version = "=0.1.0", default-features = false, features = ["std"] }
+checksum = { path = "../checksum", version = "=0.1.0", default-features = false, features = ["std"] }
 # canonical forms
-jcs = { path = "../jcs", version = "=0.1.0", default-features = false }
-ipcanon = { path = "../ipcanon", version = "=0.1.0", default-features = false }
+jcs = { path = "../jcs", version = "=0.1.0", default-features = false, features = ["std"] }
+ipcanon = { path = "../ipcanon", version = "=0.1.0", default-features = false, features = ["std"] }
 # shell words
-shlex = { path = "../shlex", version = "=0.1.0", default-features = false }
+shlex = { path = "../shlex", version = "=0.1.0", default-features = false, features = ["std"] }
 # file checks (scan)
-dockerguard = { path = "../dockerguard", version = "=0.1.0", default-features = false }
-dotenv-canon = { path = "../dotenv-canon", version = "=0.1.0", default-features = false }
-hclguard = { path = "../hclguard", version = "=0.1.0", default-features = false }
-tomlguard = { path = "../tomlguard", version = "=0.1.0", default-features = false }
-csvguard = { path = "../csvguard", version = "=0.1.0", default-features = false }
-gitconfig = { path = "../gitconfig", version = "=0.1.0", default-features = false }
+dockerguard = { path = "../dockerguard", version = "=0.1.0", default-features = false, features = ["std"] }
+composespec = { path = "../composespec", version = "=0.1.0", features = ["std"] }
+dotenv-canon = { path = "../dotenv-canon", version = "=0.1.0", default-features = false, features = ["std"] }
+hclguard = { path = "../hclguard", version = "=0.1.0", default-features = false, features = ["std"] }
+tomlguard = { path = "../tomlguard", version = "=0.1.0", default-features = false, features = ["std"] }
+csvguard = { path = "../csvguard", version = "=0.1.0", default-features = false, features = ["std"] }
+gitconfig = { path = "../gitconfig", version = "=0.1.0", default-features = false, features = ["std"] }
+# credentials in a text (the find_secrets and mask_secrets tools)
+secretscan = { path = "../secretscan", version = "=0.1.0", default-features = false }
 # the Model Context Protocol layer of `proofkit mcp`
 mcpserve = { path = "../mcpserve", version = "=0.1.0" }
 # the project tools that `proofkit mcp` serves next to its own (gitignore,
@@ -68,6 +72,39 @@ mcpserve = { path = "../mcpserve", version = "=0.1.0" }
 devfacts = { path = "../devfacts", version = "=0.1.0" }
 # the walk that honours .gitignore exactly as git does (std: reads the disk)
 ignorespec = { path = "../ignorespec", version = "=0.1.0", default-features = false, features = ["std"] }
+# the command lines of `proofkit <tool>` (src/tools.rs): the engines above with
+# their `std` feature, and these
+cbor = { path = "../cbor", version = "=0.1.0", features = ["std"] }
+checkdigit = { path = "../checkdigit", version = "=0.1.0", features = ["std"] }
+codeowners = { path = "../codeowners", version = "=0.1.0", features = ["std"] }
+corsguard = { path = "../corsguard", version = "=0.1.0", features = ["std"] }
+covarr = { path = "../covarr", version = "=0.1.0", features = ["std"] }
+cronspec = { path = "../cronspec", version = "=0.1.0", features = ["std"] }
+datefmt = { path = "../datefmt", version = "=0.1.0", features = ["std"] }
+ecfg = { path = "../ecfg", version = "=0.1.0", features = ["std"] }
+ghaflow = { path = "../ghaflow", version = "=0.1.0", features = ["std"] }
+globdiff = { path = "../globdiff", version = "=0.1.0", features = ["std"] }
+httpcache = { path = "../httpcache", version = "=0.1.0", features = ["std"] }
+httpdate = { path = "../httpdate", version = "=0.1.0", features = ["std"] }
+jsonpatch = { path = "../jsonpatch", version = "=0.1.0", features = ["std"] }
+k8squantity = { path = "../k8squantity", version = "=0.1.0", features = ["std"] }
+lockdiff = { path = "../lockdiff", version = "=0.1.0", features = ["std"] }
+maildate = { path = "../maildate", version = "=0.1.0", features = ["std"] }
+mimeword = { path = "../mimeword", version = "=0.1.0", features = ["std"] }
+multiguard = { path = "../multiguard", version = "=0.1.0", features = ["std"] }
+patchguard = { path = "../patchguard", version = "=0.1.0", features = ["std"] }
+purl = { path = "../purl", version = "=0.1.0", features = ["std"] }
+robotsguard = { path = "../robotsguard", version = "=0.1.0", features = ["std"] }
+semverreq = { path = "../semverreq", version = "=0.1.0", features = ["std"] }
+sfield = { path = "../sfield", version = "=0.1.0", features = ["std"] }
+spdx = { path = "../spdx", version = "=0.1.0", features = ["std"] }
+tarsync = { path = "../tarsync", version = "=0.1.0", features = ["std"] }
+textmeasure = { path = "../textmeasure", version = "=0.1.0", features = ["std"] }
+unorm = { path = "../unorm", version = "=0.1.0", features = ["std"] }
+uriref = { path = "../uriref", version = "=0.1.0", features = ["std"] }
+uritemplate = { path = "../uritemplate", version = "=0.1.0", features = ["std"] }
+yamlguard = { path = "../yamlguard", version = "=0.1.0", features = ["std"] }
+wheeltags = { path = "../wheeltags", version = "=0.1.0", features = ["std"] }
 
 [[bin]]
 name = "proofkit"

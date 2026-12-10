@@ -5,8 +5,8 @@
 //!   periods, ratios, words, inserted, deleted and moved paragraphs, table cells), written
 //!   as .docx, .hwpx, .odt, .hwp and text; every old-format × new-format pair gives the change
 //!   list that text against text gives, and the views and the report hold together.
-//! - refusals: .hwp 3.0, .doc, .xls, encrypted packages, PDF, images, spreadsheets, archives
-//!   and binary junk get the right reason.
+//! - refusals: .hwp 3.0, .doc, .xls, encrypted packages, scanned, locked, blank and broken
+//!   PDFs, images, spreadsheets, archives and binary junk get the right reason.
 //! - damage: 6,000 mutated packages and texts: no panic.
 //! - speed: 100 pages against an edited copy, views and report included.
 mod common;
@@ -343,7 +343,10 @@ fn refused_files_say_why() {
         ("old.doc", cfb("WordDocument"), "doc"),
         ("old.xls", cfb("Workbook"), "spreadsheet"),
         ("locked.docx", cfb("EncryptedPackage"), "encrypted"),
-        ("a.pdf", b"%PDF-1.7\n%\xe2\xe3\n1 0 obj".to_vec(), "pdf"),
+        ("scan.pdf", read("contract-scan.pdf"), "pdf-scanned"),
+        ("locked.pdf", read("contract-locked.pdf"), "pdf-locked"),
+        ("blank.pdf", blank_pdf(), "pdf-empty"),
+        ("a.pdf", b"%PDF-1.7\n%\xe2\xe3\n1 0 obj".to_vec(), "pdf-broken"),
         ("a.png", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec(), "image"),
         ("a.jpg", b"\xFF\xD8\xFF\xE0\0\x10JFIF".to_vec(), "image"),
         ("a.rtf", b"{\\rtf1\\ansi hello}".to_vec(), "rtf"),
@@ -362,7 +365,7 @@ fn refused_files_say_why() {
     let ok = b"text".to_vec();
     let e = compare(&Input::file("a.txt", &ok), &Input::file("b.pdf", &cases[4].1), &Options::default()).unwrap_err();
     assert_eq!(e.side, 'b');
-    assert!(e.message_ko().starts_with("새 판: PDF는"));
+    assert!(e.message_ko().starts_with("새 판: 글자가 없는 PDF"), "{}", e.message_ko());
     // text in other encodings and an empty file are documents
     for (bytes, enc) in [
         (hanenc::cp949::encode("계약 금액은 금 100원", hanenc::cp949::Fallback::Question).bytes, "cp949"),
@@ -383,7 +386,16 @@ fn damaged_files_do_not_panic() {
     let mut r = Rng(0x1234_5678_9ABC_DEF1);
     let v1 = document(&mut Rng(7), 6);
     let mut seeds: Vec<Vec<u8>> = formats(&v1).into_iter().map(|x| x.1).collect();
-    for f in ["contract-v1.docx", "contract-v2.hwpx", "contract-v1.odt", "contract-tracked.docx", "contract-v1.hwp"] {
+    for f in [
+        "contract-v1.docx",
+        "contract-v2.hwpx",
+        "contract-v1.odt",
+        "contract-tracked.docx",
+        "contract-v1.hwp",
+        "contract-v1.pdf",
+        "contract-v2-paged.pdf",
+        "contract-scan.pdf",
+    ] {
         seeds.push(read(f));
     }
     // the XML inside a package, damaged and zipped again (so the damage reaches the reader)
@@ -453,6 +465,71 @@ fn damaged_files_do_not_panic() {
         }
     }
     println!("damage: {n} mutated files and packages, no panic ({read_ok} still readable)");
+}
+
+/// A PDF of one page with nothing on it.
+fn blank_pdf() -> Vec<u8> {
+    mini_pdf(&[("", "<< >>")], &[])
+}
+
+/// A PDF with these pages (content stream, resources) and extra objects (numbered from
+/// `3 + 2 * pages`).
+fn mini_pdf(pages: &[(&str, &str)], extra: &[&[u8]]) -> Vec<u8> {
+    let first = 3;
+    let kids: Vec<String> = (0..pages.len()).map(|i| format!("{} 0 R", first + 2 * i)).collect();
+    let mut objs: Vec<Vec<u8>> = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), pages.len()).into_bytes(),
+    ];
+    for (i, (content, res)) in pages.iter().enumerate() {
+        objs.push(
+            format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents {} 0 R /Resources {res} >>",
+                first + 2 * i + 1
+            )
+            .into_bytes(),
+        );
+        objs.push(format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()).into_bytes());
+    }
+    objs.extend(extra.iter().map(|x| x.to_vec()));
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut at = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        at.push(out.len());
+        out.extend(format!("{} 0 obj\n", i + 1).bytes());
+        out.extend(o);
+        out.extend(b"\nendobj\n");
+    }
+    let xref = out.len();
+    out.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).bytes());
+    for a in at {
+        out.extend(format!("{a:010} 00000 n \n").bytes());
+    }
+    out.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).bytes());
+    out
+}
+
+#[test]
+fn pdf_pages_without_text_are_left_out_and_said() {
+    // page 1: text in Helvetica; page 2: a picture over the page (a scan)
+    let font = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+    let mut image = b"<< /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 64 >>\nstream\n".to_vec();
+    image.extend([0x80u8; 64]);
+    image.extend(b"\nendstream");
+    let pdf = mini_pdf(
+        &[
+            ("BT /F1 12 Tf 72 700 Td (Payment is due in 30 days.) Tj ET", "<< /Font << /F1 7 0 R >> >>"),
+            ("q 595 0 0 842 0 0 cm /Im1 Do Q", "<< /XObject << /Im1 8 0 R >> >>"),
+        ],
+        &[font, &image],
+    );
+    let s = doccompare::read_side(&Input::file("mixed.pdf", &pdf), &Options::default()).unwrap();
+    assert_eq!(s.format.id(), "pdf");
+    assert!(s.warnings.iter().any(|w| w.starts_with("2쪽 가운데 1쪽은")), "{:?}", s.warnings);
+    let text =
+        doccompare::read_side(&Input::file("t.txt", b"Payment is due in 30 days."), &Options::default()).unwrap();
+    let c = doccompare::compare_sides(text, s, &Options::default());
+    assert!(c.changes.is_empty(), "{:?}", canon(&c));
 }
 
 fn zipkit_extract(z: &[u8], name: &str) -> Vec<u8> {

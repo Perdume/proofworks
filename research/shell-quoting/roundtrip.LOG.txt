@@ -3,11 +3,9 @@ proofkit sh split --json gives the words back: 5028/5028
 dash -c                    same words: 5028/5028
 bash -c                    same words: 5028/5028
 bash --posix -c            same words: 5028/5028
-zsh -c                     same words: 5009/5028
-    failures with a word that starts with '=': 19/19
-    words=['=ls'] line='=ls' got=['/usr/bin/ls'] 
-    words=['=x', 'a'] line='=x a' got=[] zsh:1: x not found
-    words=['3T+\t\u200bN한$', '', '', '=F'] line="'3T+\t\u200bN한$' '' '' =F" got=[] zsh:1: F not found
-    words=['=SW', '.\'0\\é_"W'] line='=SW \'.\'"\'"\'0\\é_"W\'' got=[] zsh:1: SW not found
-    words=['=1', "\\\\Rk'K`\t"] line='=1 \'\\\\Rk\'"\'"\'K`\t\'' got=[] zsh:1: 1 not found
+zsh -c                     same words: 5028/5028
 zsh --emulate sh -c        same words: 5028/5028
+busybox sh -c              same words: 5028/5028
+ksh -c                     same words: 5028/5028
+mksh -c                    same words: 5028/5028
+yash -c                    same words: 5028/5028

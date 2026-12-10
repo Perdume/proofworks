@@ -1,0 +1,56 @@
+lockfileVersion: '6.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+dependencies:
+  abbrev:
+    specifier: github:isaacs/abbrev-js#v1.1.1
+    version: github.com/isaacs/abbrev-js/94a93fa696608f4fd66ab2e38c6262996054fce3
+  local-dir:
+    specifier: file:./local
+    version: file:local
+  lodash4:
+    specifier: npm:lodash@4.17.21
+    version: /lodash@4.17.21
+  ms-tarball:
+    specifier: https://registry.npmjs.org/ms/-/ms-2.1.2.tgz
+    version: /ms@2.1.2
+  vendored:
+    specifier: file:./vendor/vendored-1.0.0.tgz
+    version: file:vendor/vendored-1.0.0.tgz
+
+packages:
+
+  /is-number@7.0.0:
+    resolution: {integrity: sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==}
+    engines: {node: '>=0.12.0'}
+    dev: false
+
+  /lodash@4.17.21:
+    resolution: {integrity: sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg==}
+    dev: false
+
+  /ms@2.1.2:
+    resolution: {integrity: sha512-sGkPx+VjMtmA6MX27oA4FBFELFCZZ4S4XqeGOXCv68tT+jb3vk/RyaKWP0PTKyWtmLSM0b+adUTEvbs1PEaH2w==}
+    dev: false
+
+  file:local:
+    resolution: {directory: local, type: directory}
+    name: local-dir
+    dependencies:
+      is-number: 7.0.0
+    dev: false
+
+  file:vendor/vendored-1.0.0.tgz:
+    resolution: {integrity: sha512-SNqymnzhvF3oClMjgTX9Z8e2v9rd8QC2ZCn+GGm5qnbtqOGK+IcbsdWDFk+9FRKEp15b6lN3eU/u1GCLXx8EEw==, tarball: file:vendor/vendored-1.0.0.tgz}
+    name: vendored
+    version: 1.0.0
+    dev: false
+
+  github.com/isaacs/abbrev-js/94a93fa696608f4fd66ab2e38c6262996054fce3:
+    resolution: {commit: 94a93fa696608f4fd66ab2e38c6262996054fce3, repo: git+ssh://git@github.com/isaacs/abbrev-js.git, type: git}
+    name: abbrev
+    version: 1.1.1
+    dev: false
