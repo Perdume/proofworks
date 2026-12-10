@@ -1,8 +1,9 @@
 # floatproof gates (candidates/CANDIDATES-3.md §1). Run from crates/floatproof (the root Makefile does).
 #
-#   make verify       quick gate, about 60 s of checks on 4 vCPU after the build;
+#   make verify       quick gate, about 85 s on 4 vCPU (cert-yy about 14 s of it);
 #                     the link gate reads the pinned zmij 1.0.23 source from the
 #                     cargo cache or static.crates.io (no network: it fails)
+#   make cert-yy      the yyjson / yy_double.c certificates alone (part of verify)
 #   make verify-full  verify + the real zmij/half/std/numpy oracles, the f64 corpus
 #                     rebuild, the formatter differential, the zmij link in all six
 #                     build configurations, other languages' printers on the
@@ -12,13 +13,18 @@
 #                     z3 on the 36 queries and 11 mutants (z3 on PATH, else
 #                     UNVERIFIED) and the compiler_builtins harness, the float80
 #                     SwiftDtoa certificate and the real SwiftDtoa C/Swift link
-#                     (swiftc optional; about 31 min on 4 vCPU in all)
+#                     (swiftc optional), the harmless yy variants and the real
+#                     yyjson / yy_double.c C code (needs git access to github.com
+#                     and a C compiler, else UNVERIFIED; about 35 min on 4 vCPU in all)
+#   make harness-yy   the real yyjson / yy_double.c C code alone (part of verify-full)
 #   make findings     re-measure the third-party defects listed in research/floatproof/REPORT.md
 CARGO ?= cargo
 PY ?= python3
+CC ?= cc
 BIN := ../../target/release/floatproof
 RESEARCH := ../../research/floatproof
 HARNESS := $(RESEARCH)/harness
+HARNESS_C := $(RESEARCH)/harness-c
 HBIN := $(HARNESS)/target/release
 TMP := $(or $(TMPDIR),/tmp)/floatproof-gate
 XJB := $(RESEARCH)/xjb
@@ -32,7 +38,8 @@ CXX ?= g++
 	cert-gouscale mutate-gouscale pycheck-gouscale harness-gouscale \
 	cert-sqlite mutate-sqlite pycheck-sqlite harness-sqlite \
 	cert-conv mutate-conv pycheck-conv smt-conv sample-conv exhaustive-conv z3-conv z3-mutate-conv harness-intconv \
-	cert-swiftdtoa mutate-swiftdtoa pycheck-swiftdtoa cert-swiftdtoa-f80 harness-swiftdtoa
+	cert-swiftdtoa mutate-swiftdtoa pycheck-swiftdtoa cert-swiftdtoa-f80 harness-swiftdtoa \
+	cert-yy yy-certs yy-mutate yy-pycheck yy-variants harness-yy
 
 verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 \
 	render render-mutate render-py link-tokens link \
@@ -40,7 +47,8 @@ verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 \
 	cert-gouscale mutate-gouscale pycheck-gouscale \
 	cert-sqlite mutate-sqlite pycheck-sqlite \
 	cert-conv mutate-conv pycheck-conv smt-conv sample-conv \
-	cert-swiftdtoa mutate-swiftdtoa pycheck-swiftdtoa
+	cert-swiftdtoa mutate-swiftdtoa pycheck-swiftdtoa \
+	cert-yy
 	@echo "floatproof: all quick gates passed"
 
 build:
@@ -205,9 +213,25 @@ link-tokens:
 link:
 	@$(RESEARCH)/link/run.sh proofs sse2
 
+# yy gates (OP-05): the yy certificates, PROOF.md section 13. Re-derive
+# proofs/yyjson_f32.cert, yyjson_f64.cert (yyjson 0.13.0) and yy_f64.cert
+# (yy_double.c) byte for byte with 0 failures; each of the 8 injected yy defects
+# must be rejected; tools/check_cert_yy.py re-derives all three independently.
+cert-yy: yy-certs yy-mutate yy-pycheck
+yy-certs: build
+	@$(BIN) yy-cert check proofs
+yy-mutate: build
+	@$(BIN) yy-cert mutate
+yy-pycheck:
+	@$(PY) tools/check_cert_yy.py proofs
+
+# Three harmless-looking changes must still certify every yy target (verify-full).
+yy-variants: build
+	@$(BIN) yy-cert variants
+
 verify-full: verify corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
 	link-all langs harness-xjb harness-gouscale harness-sqlite exhaustive-conv z3-conv z3-mutate-conv harness-intconv \
-	cert-swiftdtoa-f80 harness-swiftdtoa
+	cert-swiftdtoa-f80 harness-swiftdtoa yy-variants harness-yy
 	@echo "floatproof: all full gates passed"
 
 # Gate 8: the f64 corpus is reproducible (compared with the committed .gz).
@@ -293,6 +317,14 @@ harness-swiftdtoa: build
 	    $(PY) -I $(RESEARCH)/swiftdtoa/link.py $(abspath $(BIN)) --cc $(TMP)/swiftdtoa/c; \
 	  fi; \
 	else echo "harness-swiftdtoa: UNVERIFIED (no C++ compiler $(CXX))"; fi
+# Gate 22 (OP-05): the real C code. Fetch the pinned yyjson 0.13.0 and
+# yy_double.c sources (SHA-256 checked), compile them unmodified, then: both C
+# pow10 tables == the model's; every value the yy certificates name (C == model,
+# C == certified digits, writer text parses back); 1,000,000 seeded random f64
+# through both C versions; all 2^31 positive finite f32 through yyjson's f32
+# path == model. Prints UNVERIFIED without network access or a C compiler.
+harness-yy: build
+	@CARGO=$(CARGO) CC=$(CC) $(HARNESS_C)/run.sh $(CURDIR)/proofs
 
 bench: $(HBIN)/floatproof-harness
 	@cd $(HARNESS) && target/release/floatproof-harness bench

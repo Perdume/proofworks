@@ -1,6 +1,6 @@
 {
   "name": "proofworks",
-  "description": "Skills that make Claude run a verified tool instead of guessing how git, cron, Kubernetes, npm lockfiles, glob patterns, date format strings, HTTP caches and CDNs, email addresses, URL and cookie parsers and friends behave, and how long a text is in the unit that matters, plus one MCP server (proofkit mcp) for the same answers. Every tool is in the one proofkit binary; each skill's examples are executed in CI against it.",
+  "description": "Skills that make Claude run a verified tool instead of guessing how git, cron, Kubernetes, npm lockfiles, glob patterns, date format strings, HTTP caches and CDNs, email addresses, URL and cookie parsers and friends behave, how long a text is in the unit that matters, and which test combinations cover all pairs, plus one MCP server (proofkit mcp) for the same answers. Every tool is in the one proofkit binary; each skill's examples are executed in CI against it.",
   "author": {
     "name": "Perdume",
     "url": "https://github.com/Perdume"
@@ -54,7 +54,13 @@
     "semver",
     "npm",
     "cargo",
-    "pip"
+    "pip",
+    "pairwise",
+    "combinatorial-testing",
+    "pict",
+    "patch",
+    "diff",
+    "git-apply"
   ],
   "skills": "./",
   "mcpServers": {

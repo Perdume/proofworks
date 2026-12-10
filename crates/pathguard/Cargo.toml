@@ -1,0 +1,22 @@
+[package]
+name = "pathguard"
+version = "0.1.0"
+description = "Zero-dependency models of Python, Node, Go, Java and Rust path APIs (join, normalize, resolve, \"inside base\" checks) and a bounded search for inputs that slip past path-traversal checks; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/pathguard"
+publish = false
+keywords = ["path-traversal", "zip-slip", "security", "filepath", "no_std"]
+categories = ["filesystem", "no-std", "development-tools"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "pathguard"
+required-features = ["std"]

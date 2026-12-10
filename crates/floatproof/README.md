@@ -1,13 +1,14 @@
 # floatproof
 
 Shortest round-trip printing for low-precision floats, proved over every bit
-pattern, checked certificates that two production f64/f32 printers, the
-one inside serde_json (`zmij` 1.0.23) and the one inside ssrJSON (`xjb`),
-print the shortest round-trip decimal for every finite input, and
-certificates that Go 1.27's float printing and parsing (`strconv`, fast
-unrounded scaling) are exact, a certificate that SQLite 3.55's
-`CAST(CAST(x AS TEXT) AS REAL)` returns every finite double, and a proof
-that all 36 integer <-> float conversions of Rust's `compiler_builtins`
+pattern, checked certificates that three production f64/f32 printers, the
+one inside serde_json (`zmij` 1.0.23), the one inside ssrJSON (`xjb`) and the
+one inside the C JSON library yyjson (the `yy` algorithm, yyjson 0.13.0, and
+its reference form yy_double.c), print the shortest round-trip decimal for
+every finite input, and certificates that Go 1.27's float printing and parsing
+(`strconv`, fast unrounded scaling) are exact, a certificate that SQLite
+3.55's `CAST(CAST(x AS TEXT) AS REAL)` returns every finite double, and a
+proof that all 36 integer <-> float conversions of Rust's `compiler_builtins`
 (what `u128 as f64`, `f64 as i128` and every `f128` cast call) are correct
 for every argument, and certificates that Swift's `Double` and `Float80`
 printer (SwiftDtoa v2) prints a shortest round-trip decimal for every finite
@@ -65,7 +66,9 @@ digits" (tested), but not for bf16: bf16 `0x0001` (about 9.18e-41) gives `1e-40`
 by the coarsest grid and `9e-41` by fewest digits then closest. floatproof uses
 the definition.
 
-## 2. A certificate for zmij 1.0.23 (serde_json's float printer)
+## 2. Certificates for zmij and yy (serde_json's and yyjson's float printers)
+
+### zmij 1.0.23 (serde_json)
 
 `proofs/zmij_f64.cert` and `proofs/zmij_f32.cert` record, for every binary
 exponent, why zmij's 128-bit truncated arithmetic decides exactly as the exact
@@ -115,6 +118,59 @@ The real crate also agrees with the model on all 2^32 f32 bit patterns and
 proof of its regular binary64 path in August 2026 (with `extra_shift = 9`);
 the Rust port keeps `extra_shift = 6` and also has f32, subnormal and
 power-of-two paths, which these certificates cover.
+
+The bits-to-decimal step is also a Lean 4 theorem: `zmij_f64_correct` and
+`zmij_f32_correct` in [`lean/Floatproof.lean`](../../lean/Floatproof.lean)
+state that for every positive finite bit pattern the decimal the model returns
+is the shortest one that round-trips and the correctly rounded one among
+those, checked by the Lean kernel alone (no Mathlib, no `native_decide`;
+`make lean`, about 95 s on 4 cores). [PROOF.md §14](PROOF.md) explains it.
+
+### yyjson 0.13.0 and yy_double.c (the yy algorithm)
+
+yy is ibireme's double-to-decimal algorithm, used by yyjson and described in
+"The fastest double-to-string algorithm you've never heard of" (2026-08). It
+has no paper and, before this, no proof. Three certificates cover it:
+`proofs/yyjson_f64.cert` and `proofs/yyjson_f32.cert` for yyjson 0.13.0's
+`f64_bin_to_dec` and `f32_bin_to_dec` (the yy fast path with a Schubfach
+fallback), and `proofs/yy_f64.cert` for `yy_double.c` from the author's
+benchmark repository (the same fast path with yy's own fallback, the version
+the blog post discusses). `floatproof yy-cert check` re-derives all three in
+about 4 s; [`tools/check_cert_yy.py`](tools/check_cert_yy.py) re-derives them
+independently in about 9 s.
+
+| | yyjson f64 | yyjson f32 | yy_double.c f64 |
+|---|---:|---:|---:|
+| sections (binades + subnormals) | 2,047 | 255 | 2,047 |
+| gap evaluations (x 2 parities) | 45,024 | 5,600 | 45,024 |
+| boundary significands checked one by one | 10,582 | 5,966 | 10,582 |
+| residue classes settled together | 659 (39,283,582,901,543,433 significands) | 215 (73,165,400) | 659 |
+| powers of two | 2,046 | 254 | 2,046 |
+| failures | 0 | 0 | 0 |
+
+Result: both yyjson paths and yy_double.c print the shortest round-trip
+decimal (closest, ties to even) for every finite f64 and f32. The method is
+the zmij one with the unit changed to yy's "last digit plus fraction" and the
+fallback regions windowed; [PROOF.md section 13](PROOF.md#13-the-yy-certificates-yyjson-0130-and-yy_doublec)
+has the details, including how Schubfach is settled for whole residue classes.
+
+Eight injected defects are each rejected (`floatproof yy-cert mutate`).
+yy's one-unit bias (the fast path gives up when `t0 - t1 <= 1`, not only at
+`t0 == t1`) is what keeps `2e2` from becoming `19e1` in the blog's 8-bit
+example. Without it, 258 f32 and 563 f64 significands the certificates check
+one by one come out one digit too long, for example f32 `0x55015792`
+(`8.888832e12` becomes `8.888319e12`) and f64 `0x46f0069efb362cda`
+(`5.20068999938048e33` becomes `5.200689999380479e33`). Three changes that
+look like defects turn out harmless, and the certificate proves it (`yy-cert
+variants`): a rounded-up power-of-ten table in the fast path, zmij's constant
+for the irregular exponent, and a looser Schubfach sticky bit.
+
+The models in [`src/yy.rs`](src/yy.rs) are tied to the real C code by
+[`research/floatproof/harness-c`](../../research/floatproof/harness-c), which
+compiles the pinned, SHA-256-checked sources unmodified: the power-of-ten
+tables match, every value the certificates name gives the same result in C
+and in the model (and the JSON writer's text parses back), as do 1,000,000
+random f64 and all 2,139,095,039 positive finite f32 (`make harness-yy`).
 
 ## 3. A certificate for xjb (ssrJSON's float printer)
 
@@ -304,12 +360,15 @@ floatproof conv-cert smt|smt-check [DIR]     the z3 queries
 floatproof conv-cert exhaustive [DIR] [STRIDE]  32-bit arguments vs the specification
 floatproof swiftdtoa-cert gen|check [DIR] [f64|f80|all]   Swift's SwiftDtoa v2 (SWIFTDTOA.md)
 floatproof swiftdtoa-cert mutate|points|model   mutation test; link-gate inputs and model text
+floatproof yy-cert gen|check [DIR]           the three yy certificates
+floatproof yy-cert mutate|variants|explain N mutation test, harmless variants, one defect's failures
+floatproof yy-dec yyjson_f64 3ff0000000000000 one value through a yy model
 floatproof corpus [DIR] [f32|f64]            rebuild the boundary-hard corpus
 ```
 
 ## Gates
 
-`make verify` (about 60 s on 4 vCPU, build included): build, `no_std` +
+`make verify` (about 85 s on 4 vCPU after the build, the yy gates about 14 s of it): build, `no_std` +
 `forbid(unsafe_code)`, wasm32 build, unit tests, exhaustive small formats,
 the zmij and xjb certificates re-derived byte for byte, 6/6 and 8/8
 mutations rejected, the Python checkers, the f32 corpus rebuilt, the
@@ -321,9 +380,10 @@ certificates with lemma U, cross-checks, 8/8 mutations and their Python
 checker, the SQLite certificate with lemma W, cross-checks, 8/8
 mutations and its Python checker, and the conversion certificate (Rust and
 Python), its 11/11 mutations, the z3 queries regenerated byte for byte and
-every 256th 32-bit argument, and the SwiftDtoa binary64 certificate (Rust
+every 256th 32-bit argument, the SwiftDtoa binary64 certificate (Rust
 and Python, tables re-extracted from the pinned sources) with 6/6
-mutations. `make verify-full`
+mutations, and `make cert-yy`: the three yy certificates re-derived, 8/8 yy
+mutations rejected, the Python yy checker. `make verify-full`
 adds the real-crate harness (zmij, half), nightly std `f16`,
 numpy/ml_dtypes, the f64 corpus rebuild, the printer differential, the link
 in the other five build configurations, other languages' printers on the
@@ -333,4 +393,6 @@ real-Go oracle for the uscale certificates (go1.27.5), the real SQLite
 arguments of the 32-bit conversions, z3 on the conversion queries and their
 mutants, the compiler-builtins harness, the SwiftDtoa float80 certificate
 and the real SwiftDtoa C file (and the Swift 6.4.3 port when `swiftc` is on
-PATH or in `SWIFTC`).
+PATH or in `SWIFTC`), the harmless yy variants and the real yyjson /
+yy_double.c C code (`make harness-yy`, needs git access to github.com and a
+C compiler, else UNVERIFIED).

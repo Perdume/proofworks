@@ -55,3 +55,4 @@ node_modules/
 /research/globdiff/github/model/ghamodel
 # lockkit wasm benchmark build (research/lockkit/wasmbench, make -C crates/lockkit wasm-speed)
 /research/lockkit/wasmbench/Cargo.lock
+/research/floatproof/harness-c/vendor/

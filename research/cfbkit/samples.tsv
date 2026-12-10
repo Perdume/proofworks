@@ -1,0 +1,8 @@
+# Public test files made by other software, fetched by fetch_samples.sh (not kept in the repository).
+# name	sha256	url	what it covers
+SampleSS.xls	53c9bd7337aa79fedf29cef8d81ec47fff39f80e25da9d74bc354cfdf1c43b73	https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/SampleSS.xls	Excel-made workbook (Apache POI test data, Apache-2.0)
+BlockSize512.zvi	4454d6470f6c6c750b9494094f239cf7e70be5c9cb13a0adfb42fcc3a395c49c	https://raw.githubusercontent.com/apache/poi/trunk/test-data/poifs/BlockSize512.zvi	storages five deep (Apache POI, Apache-2.0)
+BlockSize4096.zvi	bb3c9df7aadd500813f4510643fd5426f98908798b8c547f6ff0c24adda2a56c	https://raw.githubusercontent.com/apache/poi/trunk/test-data/poifs/BlockSize4096.zvi	the same with 4096-byte sectors (header says version 3); LibreOffice cannot read it, so it must list like BlockSize512.zvi
+ShortLastBlock.qwp	341ac3d956d87adc376f0da30c2b552cfe29b48b36a42aaa091107b8f88ec7df	https://raw.githubusercontent.com/apache/poi/trunk/test-data/poifs/ShortLastBlock.qwp	last sector cut short (Apache POI, Apache-2.0)
+example_password.docx	0605624697328060fdc75ca9929ea20b9d63ebed9387ff1a97aaf9979757234a	https://raw.githubusercontent.com/nolze/msoffcrypto-tool/master/tests/inputs/example_password.docx	Word-made encrypted document with \x06DataSpaces storages, password Password1234_ (msoffcrypto-tool, MIT)
+test-ole-file.doc	a9645cd22f59f2314d0d0cf7ded60a536fb8422ed6b26115d2faa5442fad3336	https://raw.githubusercontent.com/decalage2/olefile/master/tests/images/test-ole-file.doc	Word-made document (olefile, BSD-2-Clause)

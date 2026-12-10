@@ -1,0 +1,21 @@
+# Every kind of line covarr reads, in PICT's model syntax.
+# Comments are whole lines that start with #.
+
+# An alias (Disk is another name for Local) and an invalid value (~).
+Source:  Local | Disk, Network, ~Corrupt
+Target:  Local | Disk, Network, Cloud
+# All values are numbers, so <, <=, >, >= compare numbers.
+Size:    10, 100, 1000, 10000
+# (5) is a PICT weight; covarr accepts and ignores it.
+Codec:   gzip (5), zstd, none
+Level:   1, 3, 9
+# The same values as Target.
+Backup:  <Target>
+
+# Every 3-way combination of these three; everything else pairwise.
+{ Source, Target, Size } @ 3
+
+IF [Source] = [Target] THEN [Size] <= 1000;
+IF [Codec] = "none" THEN [Level] = 1 ELSE [Level] > 1;
+IF [Target] LIKE "C*" THEN NOT [Codec] = "none";
+[Backup] <> [Target];

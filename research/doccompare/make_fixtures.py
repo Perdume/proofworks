@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Fixture pairs for doccompare: one service contract in two versions, written as
 .txt (UTF-8 and CP949), .docx (python-docx, LibreOffice), .hwpx (python-hwpx), .odt
-(LibreOffice), plus documents with tracked changes (Word XML by hand, python-hwpx's
-tracking API) and with automatic article numbering.
+(LibreOffice), .pdf (LibreOffice: one plain, one on small pages with a running header and
+page numbers, so paragraphs and the table run over page breaks), plus documents with tracked
+changes (Word XML by hand, python-hwpx's tracking API) and with automatic article numbering,
+and PDFs that cannot be compared: a scan (a picture, no text) and one locked with a password.
 
 usage: make_fixtures.py OUT_DIR      (needs python-docx, python-hwpx, soffice)
 
@@ -92,9 +94,11 @@ def write_txt(blocks, path, encoding):
     open(path, 'wb').write(data.encode(encoding))
 
 
-def write_docx(blocks, path):
+def write_docx(blocks, path, setup=None):
     import docx
     d = docx.Document()
+    if setup:
+        setup(d)
     for b in blocks:
         if b[0] == 'h1':
             d.add_heading(b[1], 1)
@@ -149,6 +153,50 @@ def write_hwpx(blocks, path, tracked_edits=None):
                                    author='검토자', date='2026-01-08T09:00:00Z')
                 break
     d.save(path)
+
+
+def write_docx_paged(blocks, path):
+    """Small pages (A5) with a header and a page number footer: the PDF of it breaks paragraphs
+    and the table over pages."""
+    from docx.shared import Mm
+    from docx.oxml import parse_xml
+
+    def setup(d):
+        sec = d.sections[0]
+        sec.page_width, sec.page_height = Mm(148), Mm(210)
+        sec.left_margin = sec.right_margin = Mm(15)
+        sec.top_margin = sec.bottom_margin = Mm(20)
+        sec.header.paragraphs[0].text = '용역 계약서(수정안) — 대외비'
+        f = sec.footer.paragraphs[0]
+        f.add_run('- ')
+        f._p.append(parse_xml('<w:fldSimple xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+                              'w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple>'))
+        f.add_run(' -')
+    write_docx(blocks, path, setup)
+
+
+def write_scan_pdf(path):
+    """A one-page PDF holding only a picture (an 8 x 8 grey image), as a scanner makes."""
+    img = bytes([128]) * 64
+    content = b'q 400 0 0 560 97 141 cm /Im1 Do Q'
+    objs = [
+        b'<< /Type /Catalog /Pages 2 0 R >>',
+        b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im1 5 0 R >> >> /Contents 4 0 R >>',
+        b'<< /Length %d >>\nstream\n' % len(content) + content + b'\nendstream',
+        b'<< /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 64 >>\nstream\n' + img + b'\nendstream',
+    ]
+    out = bytearray(b'%PDF-1.4\n')
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b'%d 0 obj\n' % i + o + b'\nendobj\n'
+    x = len(out)
+    out += b'xref\n0 %d\n0000000000 65535 f \n' % (len(objs) + 1)
+    for o in offs:
+        out += b'%010d 00000 n \n' % o
+    out += b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, x)
+    open(path, 'wb').write(bytes(out))
 
 
 def soffice(src, fmt, outdir):
@@ -281,6 +329,19 @@ def main():
         shutil.copy(os.path.join(out, 'contract-v2.odt'), os.path.join(tmp, 'contract-v2-lo.odt'))
         soffice(os.path.join(tmp, 'contract-v2-lo.odt'), 'docx', tmp)
         shutil.copy(os.path.join(tmp, 'contract-v2-lo.docx'), os.path.join(out, 'contract-v2-lo.docx'))
+        # PDF: LibreOffice's export of the Word files, and of v2 on small pages
+        for v in ('v1', 'v2'):
+            soffice(os.path.join(out, f'contract-{v}.docx'), 'pdf', tmp)
+            shutil.copy(os.path.join(tmp, f'contract-{v}.pdf'), os.path.join(out, f'contract-{v}.pdf'))
+        write_docx_paged(v2, os.path.join(out, 'contract-v2-paged.docx'))
+        soffice(os.path.join(out, 'contract-v2-paged.docx'), 'pdf', tmp)
+        shutil.copy(os.path.join(tmp, 'contract-v2-paged.pdf'), os.path.join(out, 'contract-v2-paged.pdf'))
+        from pypdf import PdfReader, PdfWriter
+        w = PdfWriter(clone_from=PdfReader(os.path.join(out, 'contract-v1.pdf')))
+        w.encrypt(user_password='1234', owner_password='1234', algorithm='AES-128')
+        with open(os.path.join(out, 'contract-locked.pdf'), 'wb') as fh:
+            w.write(fh)
+        write_scan_pdf(os.path.join(out, 'contract-scan.pdf'))
         # tracked changes: Word by hand (accept = v2, reject = v1); ODT through LibreOffice
         write_word(tracked_body(), os.path.join(out, 'contract-tracked.docx'))
         soffice(os.path.join(out, 'contract-tracked.docx'), 'odt', tmp)

@@ -98,11 +98,12 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 - `fname plan --json`은 폴더 하나의 바꾸기 계획이므로 실행 전체에 계획 객체 하나(`files`, `steps`, `issues`, `roster`)를 쓴다.
 - `patchguard apply --json`은 여러 파일을 한 번에 적용하거나 전부 거부하므로 실행 전체에 객체 하나(`ok`, `files`, `hunks`, `refused`, `written`)를 쓴다.
 - `ignorespec why --json`은 git check-ignore 종료 코드를 따르므로 `ok` 없이 경로마다 판정 근거(`path`, `ignored`, `decided_by` 등)를 쓴다.
-- 목록을 보여 주는 명령(`gongmun rules`, `neiscount limits`·`rules`, `devfacts tools`)은 입력이 없으므로 각자의 JSON을 그대로 쓴다. `sheetmerge --opts`는 웹 페이지와 같은 입출력이 목적이라 페이지가 받는 JSON 그대로다.
+- 목록을 보여 주는 명령(`gongmun rules`, `neiscount limits`·`rules`, `devfacts tools`, `photofit specs`)은 입력이 없으므로 각자의 JSON을 그대로 쓴다. `sheetmerge --opts`는 웹 페이지와 같은 입출력이 목적이라 페이지가 받는 JSON 그대로다.
 - `tablediff merge --json`은 표를 표준출력에 쓰므로 `-o`가 없으면 JSON 줄을 표준오류에 쓴다.
 - `mdparse --json`과 `hwp5read --json`은 보고서가 아니라 읽은 문서 자체(출력 형식)다.
 - `aidoc show --json`은 보고서가 아니라 웹 페이지가 보여 주는 답변 설명(미리보기 HTML, 깨끗한 글, 요약, 공문 점검) 그대로이고, 페이지의 WASM이 주는 객체와 같다.
 - `xlsxread --json`도 보고서가 아니라 통합문서의 시트와 셀(출력 형식)이다. 실행 전체에 객체 하나(`date1904`, `sheets`)를 쓰고, 읽을 수 없는 통합문서는 종료 1과 표준오류 한 줄이다.
+- `xlslegacy --json`은 옛 `.xls`(BIFF, HTML, Excel 2003 XML)를 `xlsxread --json`과 같은 모양으로 쓰는 출력 형식이다. 객체 하나에 `kind`, `charset`, `date1904`, `sheets`가 있고, 읽을 수 없는 파일(암호 포함)은 종료 1과 표준오류 한 줄이다.
 
 `make cli`는 `--help`에 `--json`이 있는 바이너리마다 위 형식을 실제로 확인하는 사례가 있는지 본다. 사례가 없고
 위 예외 목록(`scripts/cli-conformance.py`의 `JSON_OWN`)에도 없으면 실패하므로, 새 도구는 처음부터 이 형식으로 들어온다.
