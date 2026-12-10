@@ -82,7 +82,8 @@ fn json_is_one_line_with_findings() {
     assert!(o.status.success());
     let s = String::from_utf8(o.stdout).unwrap();
     assert_eq!(s.lines().count(), 1, "{s}");
-    let input = format!("{{\"input\":\"{}\",\"ok\":true,\"findings\":[{{\"rule\":\"chatlog/possibly-pasted\"", f.display());
+    // The path as a JSON string: a Windows path's backslashes are escaped.
+    let input = format!("{{\"input\":\"{}\",\"ok\":true,\"findings\":[{{\"rule\":\"chatlog/possibly-pasted\"", f.display().to_string().replace('\\', "\\\\"));
     assert!(s.starts_with(&input), "{s}");
     assert!(s.contains("\"line\":22,\"reasons\":[\"order\"]") && s.contains("\"load\":{") && s.contains("\"query\":{"), "{s}");
     assert!(s.contains("[이름_1]"), "rows are masked: {s}");
