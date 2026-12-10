@@ -1,4 +1,4 @@
-//! Drift benchmark gate (CANDIDATES-2.md §2.4, gates 2-4).
+//! Drift benchmark gate (candidates/CANDIDATES-2.md §2.4, gates 2-4).
 //!
 //! Regenerates the 2,300 benchmark cases, applies all three patch kinds
 //! with patchguard and with the in-crate model of `git apply`, and checks

@@ -1,4 +1,4 @@
-# floatproof gates (CANDIDATES-3.md §1). Run from crates/floatproof (the root Makefile does).
+# floatproof gates (candidates/CANDIDATES-3.md §1). Run from crates/floatproof (the root Makefile does).
 #
 #   make verify       quick gate, about 60 s of checks on 4 vCPU after the build;
 #                     the link gate reads the pinned zmij 1.0.23 source from the

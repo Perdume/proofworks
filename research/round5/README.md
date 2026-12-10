@@ -1,4 +1,4 @@
-# Phase 0 5차 발굴 프로브 (CANDIDATES-5.md의 실측 근거)
+# Phase 0 5차 발굴 프로브 (candidates/CANDIDATES-5.md의 실측 근거)
 
 2026-12-09, 같은 컨테이너(rustc 1.97, Go 1.27, Node 22, Python 3.13). 외부 의존성 0 규칙에 따라 오라클 소스는 `*.go.txt`로만 둔다. 원문 수치는 각 폴더 `LOG.txt`.
 

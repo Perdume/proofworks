@@ -443,12 +443,16 @@ make cli              # 모든 바이너리의 명령줄 규칙 검사 (CLI.md)
 - `Makefile`: 루트 게이트. `make verify`는 각 `crates/<이름>/Makefile`의 `verify`를 이름 순으로 실행하고, 그 전에 `scripts/hygiene.sh`로 외부 의존성 0을 확인한다. `Cargo.toml`에 `[package.metadata.proofworks] bundle = true`를 둔 번들 크레이트(proofkit)만 워크스페이스 안의 크레이트에 의존할 수 있다.
 - `crates/<이름>/`: 크레이트별 라이브러리·바이너리. no_std, `forbid(unsafe_code)`, wasm32 빌드 같은 규칙은 각 크레이트의 `verify`가 검사한다.
 - `research/<이름>/`, `research/round<N>/`: 프로브, 탐색기, 퍼저, 오라클 생성 스크립트
-- `CANDIDATES*.md`: 발굴 라운드별 후보 보고서, `PROGRESS.md`: 종합 현황, `GAPS.md`: 남은 빈틈
+- `candidates/`: 발굴 라운드별 후보 보고서(`CANDIDATES*.md`). 새 후보 문서도 여기에 만든다([candidates/README.md](candidates/README.md))
+- `PROGRESS.md`: 종합 현황, `GAPS.md`: 남은 빈틈
 
 ## 기여 규칙
 
 작업 단위별 `claude/<크레이트>-<작업>` 브랜치에서 작업하고 `main`으로 PR을 연다. 새 크레이트는
 `crates/<이름>/Makefile`에 `verify`(4 vCPU 60초 이내)와 `verify-full` 타깃을 둬야 게이트에 참여한다.
+
+새 후보 보고서(`CANDIDATES-<N>.md`)는 루트가 아니라 `candidates/`에 만든다. `candidates/` 밖에
+`CANDIDATES*.md`가 있으면 `make layout`과 CI의 `layout` 잡이 실패한다.
 
 ## 라이선스
 

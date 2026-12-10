@@ -1,6 +1,6 @@
 # research/k8squantity
 
-Oracle and corpora for `crates/k8squantity` (CANDIDATES-4.md ②).
+Oracle and corpora for `crates/k8squantity` (candidates/CANDIDATES-4.md ②).
 
 | file | what |
 |---|---|

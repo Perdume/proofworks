@@ -1,6 +1,6 @@
 # ipresolve log (2026-12-09)
 
-Implementation of CANDIDATES-9.md ① on top of the round-9 probe
+Implementation of candidates/CANDIDATES-9.md ① on top of the round-9 probe
 (`research/round9/ip/`).
 
 ## 1. Sources and oracles

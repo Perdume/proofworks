@@ -5,7 +5,7 @@
 //! `k8s.io/apimachinery/pkg/api/resource`. Tools outside Go re-implement
 //! that logic and get it wrong in both directions: on the round-4 probe
 //! corpus the Python, JavaScript and Rust clients each accept strings the API
-//! server rejects and reject strings it accepts (see `CANDIDATES-4.md`).
+//! server rejects and reject strings it accepts (see `candidates/CANDIDATES-4.md`).
 //!
 //! This crate is a line-for-line port of apimachinery v0.37.3: the same
 //! accept/reject decisions, the same `String()` output (including the cases

@@ -6,7 +6,7 @@
   - Track B 형식 문법 파서 + 결함 헌팅: [PR #1](https://github.com/Perdume/proofworks/pull/1), `research/track-b/REPORT.md`
   - Track C 검증된 결정론적 코어: [PR #4](https://github.com/Perdume/proofworks/pull/4), `research/track-c/REPORT.md`
   - Track D 유한 조합론 + 생성기/검증기: [PR #2](https://github.com/Perdume/proofworks/pull/2), `research/track-d/REPORT.md`
-- 독립 감사: 취합 스레드가 핵심 프로브를 다시 빌드·실행하고 출처와 경쟁 구현을 따로 확인했다. 원문 로그는 [`research/phase0-redteam/AUDIT.md`](research/phase0-redteam/AUDIT.md).
+- 독립 감사: 취합 스레드가 핵심 프로브를 다시 빌드·실행하고 출처와 경쟁 구현을 따로 확인했다. 원문 로그는 [`research/phase0-redteam/AUDIT.md`](../research/phase0-redteam/AUDIT.md).
 - 환경: 4 vCPU Intel Xeon 2.3GHz (AVX2, AVX-512, BMI2), 15 GB, rustc 1.97, g++ 13.3, Python 3.13, z3 5.5와 python-sat(pip). Lean 4, Kani, CBMC는 없다. 형식 검증은 SAT/SMT(z3, CaDiCaL)와 전수·유계 전수 검사로 대신한다.
 
 ---

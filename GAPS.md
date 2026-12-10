@@ -1,7 +1,7 @@
 # GAPS.md: 기존 크레이트·난제 결과 감사 (2026-12-09)
 
 저장소의 55개 크레이트(감사 중에 병합된 cookieguard는 제외), 난제 결과(covarr·sortnet·medianet·tarsync·fastdate·floatproof),
-`research/`, `CANDIDATES*.md`, `PROGRESS.md`를 점검해 남은 빈틈을 영향 순으로 정리했다.
+`research/`, `candidates/CANDIDATES*.md`, `PROGRESS.md`를 점검해 남은 빈틈을 영향 순으로 정리했다.
 각 항목의 상태는 아래 셋 중 하나다.
 
 - **수정됨**: 이 감사 PR에서 고쳤다.
@@ -34,7 +34,7 @@
 | 12 | G12 | 루트 README가 "Phase 0 후보 발굴 중" 상태로 크레이트 목록·설치법이 없었다 | 저장소 첫 화면 | 수정됨 |
 | 13 | G13 | PROGRESS.md 상태가 낡음(idnaguard·b64strict가 미구현으로 표기) | 문서 정확성 | 수정됨 |
 | 14 | G14 | wasm32 타깃이 없으면 54개 게이트가 `can't find crate for core`로 불친절하게 실패 | 재현성 | 수정됨 (`make toolchain` 선행 검사) |
-| 15 | G15 | 루트에 CANDIDATES 보고서 50개가 흩어져 있다 | 저장소 탐색성 | 보류 (다른 스레드가 쓰는 중이라 이동 시 충돌) |
+| 15 | G15 | 루트에 CANDIDATES 보고서 50개가 흩어져 있다 | 저장소 탐색성 | 수정됨 (`candidates/`로 이동, `make layout`과 CI `layout` 잡이 다른 위치를 막음) |
 | 16 | G16 | verdiff: `1.2.3-post.1`, `-rev1`, `-r1`을 SemVer는 프리릴리스(<), PEP 440은 post(>)로 읽는데 `Pep440PostNotPre`가 `-숫자`만 잡았다 | 순서가 뒤집히는 버전을 놓침 | 수정됨 |
 | 17 | G17 | verdiff: Go 판정이 `v`를 뗀 문자열을 전제해 `v1.2.3`이 `AcceptanceDiverges` 오탐 | 가장 흔한 Go 태그 형식에서 오탐 | 수정됨 |
 | 18 | G18 | spdx: `canonical()`이 S-식만 내고, 사람이 쓰는 중위 표기 정규형이 없다 | proofkit `canon` 출력 | 수정됨 |

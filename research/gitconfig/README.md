@@ -1,6 +1,6 @@
 # research/gitconfig
 
-Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
+Evidence behind `crates/gitconfig` (candidates/CANDIDATES-5.md ②).
 
 - `gitbugs.sh` → `gitbugs.LOG.txt`: git's own section editor
   (`--rename-section`, `--remove-section`, and `git branch -m/-c/-d`,

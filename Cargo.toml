@@ -1,5 +1,5 @@
 # Root Cargo workspace. Every candidate lives in crates/<name>/ and joins automatically.
-# Rule (CANDIDATES.md §2): no external normal dependencies; `make hygiene` enforces it.
+# Rule (candidates/CANDIDATES.md §2): no external normal dependencies; `make hygiene` enforces it.
 [workspace]
 resolver = "3"
 members = ["crates/*"]

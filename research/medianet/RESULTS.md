@@ -3,7 +3,7 @@
 Machine: 4 vCPU Intel Xeon 2.3 GHz (AVX-512BW), 15 GB, rustc 1.97, kissat 4.0.4,
 CaDiCaL 3.1.0, drat-trim (commit 2e3b2dc). Date: 2026-12-08.
 
-## 1. Literature gate (CANDIDATES.md 2.3 "착수 전 문헌 게이트")
+## 1. Literature gate (candidates/CANDIDATES.md 2.3 "착수 전 문헌 게이트")
 
 What is already known, so that nothing below is claimed twice:
 

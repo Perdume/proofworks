@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""resynth: SAT window resynthesis of min/max programs (loop B of CANDIDATES.md 2.3).
+"""resynth: SAT window resynthesis of min/max programs (loop B of candidates/CANDIDATES.md 2.3).
 
 Repeatedly cut a small convex window (a few ops) out of the program, collect the 0-1
 patterns its inputs actually take on the admissible input set (care set), and ask a SAT

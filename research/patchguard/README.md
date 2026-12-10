@@ -1,6 +1,6 @@
 # patchguard research harness
 
-Scripts behind `crates/patchguard` (CANDIDATES-2.md §2.4). The round-2 probe
+Scripts behind `crates/patchguard` (candidates/CANDIDATES-2.md §2.4). The round-2 probe
 that selected the candidate is in `research/round2/patchguard/`; this folder
 holds what the implementation is measured with. Raw outputs: `LOG.txt`.
 

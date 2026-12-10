@@ -59,7 +59,7 @@ right-to-left labels.
 The round-10 probe reported 2,812 differences and 1,619 silent ones (and
 ZWNJ/ZWJ examples without a virama). It read the toASCII column without its
 status column, so it counted UTS #46 *error* outputs as browser results. The
-browser rejects `a‌b` (`[C1]`); see `CANDIDATES-10.md`, erratum.
+browser rejects `a‌b` (`[C1]`); see `candidates/CANDIDATES-10.md`, erratum.
 
 ## 2. CPython: `unicodedata.ucd_3_2_0` reorders with current combining classes
 
