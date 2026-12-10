@@ -1,0 +1,9 @@
+FOUND 8
+88888888
+80808080
+eeeeeeee
+80008000
+80000000
+fefefefe
+ffffff00
+fffffffe

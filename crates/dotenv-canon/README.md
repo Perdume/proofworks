@@ -85,6 +85,36 @@ The formatter's value quoting is checked to be sound (every spelling reads back)
 (every value that any file of up to 6 symbols can express, 78,565 of them, is one it can
 write); formatting is idempotent and never changes what the loaders read.
 
+Hostile input is safe to feed it: every model, `check`, `parse` and `format` run in time
+linear in the input without deep recursion. `tests/hostile.rs` runs 23 adversarial shapes,
+such as runs of comment or blank lines, values of unclosed `${` and words between lone
+carriage returns, at 200,000 repetitions each on a 1 MiB stack.
+
+The models have two limits of their own. A file beyond one is reported as not modelled,
+never as a loader's reading or as a loader's failure:
+
+- **Size.** A reference copies a value, and a value may refer to an earlier one, so each
+  line can multiply the size of the last. Ten bytes followed by seven lines of ten
+  references each, a file of 392 bytes, make python-dotenv, godotenv, compose-go and
+  dotenvy each build a value of 100 MB (measured on the pinned versions); an eighth line
+  asks for a gigabyte. A model follows the references of a file until they have fetched
+  1 MiB of values (`dialect::MAX_EXPANSION`, more than Linux passes to a process in one
+  variable) and stops there with "expansion too large to model". npm dotenv and Node
+  expand nothing and have no such limit.
+- **Depth.** The Docker Compose model follows compose-go's nested substitution level by
+  level, and every level reads the rest of the value again, so its time and memory grow
+  with the number of levels times the length of the text. It stops with "interpolation
+  too deep to model" at a value with 256 or more `${NAME:-…}`, `${NAME-…}`, `${NAME:+…}`,
+  `${NAME+…}`, `${NAME:?…}` or `${NAME?…}` references, and when the nested levels of a
+  file have read 1 MiB again: the text read again and the values fetched come out of the
+  same megabyte.
+
+`lint` says of such a loader that it "is not modelled on this file" and compares the
+others; for a caller of the library, `Loaded::beyond_model` tells the two kinds of error
+apart. [`interpolation::Interpolator`](src/interpolation.rs), the Compose model with a
+caller's environment, has the same limits for each call, and `with_allowance` puts all the
+calls of a whole document under one.
+
 The guarantee covers the pinned versions in [SPEC.md](SPEC.md). For another version, rebuild
 the oracles and run `make verify-full`.
 

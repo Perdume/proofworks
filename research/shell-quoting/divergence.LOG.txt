@@ -1,0 +1,23 @@
+line | proofkit sh split | dash | bash | split = dash
+'a \'b c\' "d e"' | ['a', 'b c', 'd e'] | ['a', 'b c', 'd e'] | ['a', 'b c', 'd e'] | yes
+'\'it\'"\'"\'s\'' | ["it's"] | ["it's"] | ["it's"] | yes
+'"a\\"b" \'a\\b\'' | ['a"b', 'a\\b'] | ['a"b', 'a\\b'] | ['a"b', 'a\\b'] | yes
+'"a\\$b"' | ['a\\$b'] | ['a$b'] | ['a$b'] | NO
+'"a\\`b"' | ['a\\`b'] | ['a`b'] | ['a`b'] | NO
+'"a\\nb"' | ['a\\nb'] | ['a\\nb'] | ['a\\nb'] | yes
+'a\\\nb' | ['a\nb'] | ['ab'] | ['ab'] | NO
+'$X' | ['$X'] | ['1', '2'] | ['1', '2'] | NO
+'"$X"' | ['$X'] | ['1 2'] | ['1 2'] | NO
+"'$X'" | ['$X'] | ['$X'] | ['$X'] | yes
+'$(echo hi)' | ['$(echo', 'hi)'] | ['hi'] | ['hi'] | NO
+'~/x' | ['~/x'] | ['/home/u/x'] | ['/home/u/x'] | NO
+'*.txt' | ['*.txt'] | ['a.txt', 'b.txt'] | ['a.txt', 'b.txt'] | NO
+"'*.txt'" | ['*.txt'] | ['*.txt'] | ['*.txt'] | yes
+'a;b' | ['a;b'] | ['a'] | ['a'] | NO
+'a|b' | ['a|b'] | 'error: dash: 1: b: not found' | 'error: bash: line 1: b: command not found' | NO
+'a&&b' | ['a&&b'] | ['a'] | ['a'] | NO
+'a>b' | ['a>b'] | [''] | [''] | NO
+'a # c' | ['a', '#', 'c'] | ['a'] | ['a'] | NO
+'a#b' | ['a#b'] | ['a#b'] | ['a#b'] | yes
+'{a,b}' | ['{a,b}'] | ['{a,b}'] | ['a', 'b'] | yes
+"''" | [''] | [''] | [''] | yes

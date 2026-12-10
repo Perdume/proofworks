@@ -1,0 +1,965 @@
+{"spec":"_internal/hangul.spec.ts","fn":"isHangulCharacter","args":["가"],"ok":true}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangulCharacter","args":["값"],"ok":true}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangulCharacter","args":["ㄱ"],"ok":false}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangulCharacter","args":["ㅏ"],"ok":false}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangulCharacter","args":["a"],"ok":false}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangulAlphabet","args":["가"],"ok":false}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangulAlphabet","args":["값"],"ok":false}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangulAlphabet","args":["ㄱ"],"ok":true}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangulAlphabet","args":["ㅏ"],"ok":true}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangulAlphabet","args":["a"],"ok":false}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangul","args":["값"],"ok":true}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangul","args":["ㄱ"],"ok":true}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangul","args":["ㅏ"],"ok":true}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangul","args":["저는 고양이를 좋아합니다"],"ok":true}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangul","args":["a"],"ok":false}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangul","args":[111],"ok":false}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangul","args":[[111,111]],"ok":false}
+{"spec":"_internal/hangul.spec.ts","fn":"isHangul","args":[{"a":111}],"ok":false}
+{"spec":"_internal/hangul.spec.ts","fn":"parseHangul","args":["값"],"ok":"값"}
+{"spec":"_internal/hangul.spec.ts","fn":"parseHangul","args":["ㄱ"],"ok":"ㄱ"}
+{"spec":"_internal/hangul.spec.ts","fn":"parseHangul","args":["ㅏ"],"ok":"ㅏ"}
+{"spec":"_internal/hangul.spec.ts","fn":"parseHangul","args":["저는 고양이를 좋아합니다"],"ok":"저는 고양이를 좋아합니다"}
+{"spec":"_internal/hangul.spec.ts","fn":"parseHangul","args":[111],"err":"111 is not a valid hangul string"}
+{"spec":"_internal/hangul.spec.ts","fn":"parseHangul","args":[[111,111]],"err":"[111,111] is not a valid hangul string"}
+{"spec":"_internal/hangul.spec.ts","fn":"parseHangul","args":[{"a":111}],"err":"{\"a\":111} is not a valid hangul string"}
+{"spec":"_internal/hangul.spec.ts","fn":"safeParseHangul","args":["값"],"ok":{"success":true,"data":"값"}}
+{"spec":"_internal/hangul.spec.ts","fn":"safeParseHangul","args":["ㄱ"],"ok":{"success":true,"data":"ㄱ"}}
+{"spec":"_internal/hangul.spec.ts","fn":"safeParseHangul","args":["ㅏ"],"ok":{"success":true,"data":"ㅏ"}}
+{"spec":"_internal/hangul.spec.ts","fn":"safeParseHangul","args":["저는 고양이를 좋아합니다"],"ok":{"success":true,"data":"저는 고양이를 좋아합니다"}}
+{"spec":"_internal/hangul.spec.ts","fn":"safeParseHangul","args":[111],"ok":{"success":false,"error":{}}}
+{"spec":"_internal/hangul.spec.ts","fn":"safeParseHangul","args":[[111,111]],"ok":{"success":false,"error":{}}}
+{"spec":"_internal/hangul.spec.ts","fn":"safeParseHangul","args":[{"a":111}],"ok":{"success":false,"error":{}}}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["ㄱ","ㅏ"],"ok":"가"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["가","ㅇ"],"ok":"강"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["갑","ㅅ"],"ok":"값"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["고","ㅏ"],"ok":"과"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["과","ㄱ"],"ok":"곽"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["완","ㅈ"],"ok":"왅"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["ㅗ","ㅏ"],"ok":"ㅘ"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["톳","ㅡ"],"ok":"토스"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["왅","ㅓ"],"ok":"완저"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["닭","ㅏ"],"ok":"달가"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["깎","ㅏ"],"ok":"까까"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["ㅏ","ㄱ"],"ok":"ㅏㄱ"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["까","ㅃ"],"ok":"까ㅃ"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["ㅘ","ㅏ"],"ok":"ㅘㅏ"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["뼈","ㅣ"],"ok":"뼈ㅣ"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["가나","ㄴ"],"err":"Invalid source character: 가나. Source must be one character."}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["ㄱㄴ","ㅏ"],"err":"Invalid source character: ㄱㄴ. Source must be one character."}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["ㄱ","a"],"err":"Invalid next character: a. Next character must be one of the choseong, jungseong, or jongseong."}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["ㄱ","a"],"err":"Invalid next character: a. Next character must be one of the choseong, jungseong, or jongseong."}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["ㄱ","ㅡㅏ"],"err":"Invalid next character: ㅡㅏ. Next character must be one of the choseong, jungseong, or jongseong."}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssembleCharacters","args":["ㄱ","ㅡㅏ"],"err":"Invalid next character: ㅡㅏ. Next character must be one of the choseong, jungseong, or jongseong."}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssemble","args":["저는 고양이를 좋아합닏","ㅏ"],"ok":"저는 고양이를 좋아합니다"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssemble","args":["저는 고양이를 좋아하","ㅂ"],"ok":"저는 고양이를 좋아합"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssemble","args":["저는 고양이를 좋아합","ㅅ"],"ok":"저는 고양이를 좋아핪"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssemble","args":["저는 고양이를 좋아합","ㄲ"],"ok":"저는 고양이를 좋아합ㄲ"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssemble","args":["저는 고양이를 좋아합","ㅂ"],"ok":"저는 고양이를 좋아합ㅂ"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssemble","args":["저는 고양이를 좋아하","ㅏ"],"ok":"저는 고양이를 좋아하ㅏ"}
+{"spec":"_internal/hangul.spec.ts","fn":"binaryAssemble","args":["저는 고양이를 좋아합니다","ㅜ"],"ok":"저는 고양이를 좋아합니다ㅜ"}
+{"spec":"_internal/hangul.spec.ts","fn":"assertHangul","args":["ㄱ"],"ok":{"$":"undefined"}}
+{"spec":"_internal/hangul.spec.ts","fn":"assertHangul","args":["고양이"],"ok":{"$":"undefined"}}
+{"spec":"_internal/hangul.spec.ts","fn":"assertHangul","args":["저는 고양이를 좋아합니다"],"ok":{"$":"undefined"}}
+{"spec":"_internal/hangul.spec.ts","fn":"assertHangul","args":["저는 고양이를 좋아합니ㄷ"],"ok":{"$":"undefined"}}
+{"spec":"_internal/hangul.spec.ts","fn":"assertHangul","args":["aaaaaa"],"err":"\"aaaaaa\" is not a valid hangul string"}
+{"spec":"_internal/hangul.spec.ts","fn":"assertHangul","args":[111],"err":"111 is not a valid hangul string"}
+{"spec":"_internal/hangul.spec.ts","fn":"assertHangul","args":[[111,111]],"err":"[111,111] is not a valid hangul string"}
+{"spec":"_internal/hangul.spec.ts","fn":"assertHangul","args":[{"a":111}],"err":"{\"a\":111} is not a valid hangul string"}
+{"spec":"_internal/index.spec.ts","fn":"excludeLastElement","args":[["apple","banana","cherry"]],"ok":[["apple","banana"],"cherry"]}
+{"spec":"_internal/index.spec.ts","fn":"excludeLastElement","args":[[]],"ok":[[],""]}
+{"spec":"_internal/index.spec.ts","fn":"excludeLastElement","args":[["apple"]],"ok":[[],"apple"]}
+{"spec":"_internal/index.spec.ts","fn":"joinString","args":["Hello"," ","World"],"ok":"Hello World"}
+{"spec":"_internal/index.spec.ts","fn":"joinString","args":[],"ok":""}
+{"spec":"_internal/index.spec.ts","fn":"isBlank","args":[" "],"ok":true}
+{"spec":"_internal/index.spec.ts","fn":"isBlank","args":["a"],"ok":false}
+{"spec":"_internal/index.spec.ts","fn":"assert","args":[true],"ok":{"$":"undefined"}}
+{"spec":"_internal/index.spec.ts","fn":"assert","args":[false],"err":"Invalid condition"}
+{"spec":"_internal/index.spec.ts","fn":"assert","args":[false,"Custom error message"],"err":"Custom error message"}
+{"spec":"_internal/index.spec.ts","fn":"hasValueInReadOnlyStringList","args":[["ㄱ","ㄴ","ㄷ"],"ㄱ"],"ok":true}
+{"spec":"_internal/index.spec.ts","fn":"hasValueInReadOnlyStringList","args":[["ㄱ","ㄴ","ㄷ"],"ㄹ"],"ok":false}
+{"spec":"_internal/index.spec.ts","fn":"hasValueInReadOnlyStringList","args":[["ㄱ","ㄴ","ㄷ"],"ㄱ"],"ok":true}
+{"spec":"_internal/index.spec.ts","fn":"hasProperty","args":[{"ㄱ":"ㄱ","ㄴ":"ㄴ","ㄷ":"ㄷ"},"ㄱ"],"ok":true}
+{"spec":"_internal/index.spec.ts","fn":"hasProperty","args":[{"ㄱ":"ㄱ","ㄴ":"ㄴ","ㄷ":"ㄷ"},"ㄹ"],"ok":false}
+{"spec":"_internal/index.spec.ts","fn":"hasProperty","args":[{"ㄱ":"ㄱ","ㄴ":"ㄴ","ㄷ":"ㄷ"},"ㄱ"],"ok":true}
+{"spec":"core/assemble/assemble.spec.ts","fn":"assemble","args":[["아버지가"," ","방ㅇ","ㅔ ","들ㅇ","ㅓ갑니다"]],"ok":"아버지가 방에 들어갑니다"}
+{"spec":"core/assemble/assemble.spec.ts","fn":"assemble","args":[["아버지가"," ","방에 ","들어갑니다"]],"ok":"아버지가 방에 들어갑니다"}
+{"spec":"core/assemble/assemble.spec.ts","fn":"assemble","args":[["ㅇ","ㅏ","ㅂ","ㅓ","ㅈ","ㅣ"]],"ok":"아버지"}
+{"spec":"core/assemble/assemble.spec.ts","fn":"assemble","args":[["1","2","3"]],"ok":"123"}
+{"spec":"core/assemble/assemble.spec.ts","fn":"assemble","args":[["아","ㅇ","ㅣ","123"]],"ok":"아이123"}
+{"spec":"core/assemble/assemble.spec.ts","fn":"assemble","args":[["ㄱ","ㅏ","!","ㄴ","ㅏ"]],"ok":"가!나"}
+{"spec":"core/assemble/assemble.spec.ts","fn":"assemble","args":[["ㅇ","ㅑ","1","ㅎ","ㅏ"]],"ok":"야1하"}
+{"spec":"core/canBeChoseong/canBeChoseong.spec.ts","fn":"canBeChoseong","args":["ㄱ"],"ok":true}
+{"spec":"core/canBeChoseong/canBeChoseong.spec.ts","fn":"canBeChoseong","args":["ㅃ"],"ok":true}
+{"spec":"core/canBeChoseong/canBeChoseong.spec.ts","fn":"canBeChoseong","args":["ㅏ"],"ok":false}
+{"spec":"core/canBeChoseong/canBeChoseong.spec.ts","fn":"canBeChoseong","args":["ㅘ"],"ok":false}
+{"spec":"core/canBeChoseong/canBeChoseong.spec.ts","fn":"canBeChoseong","args":["ㄱㅅ"],"ok":false}
+{"spec":"core/canBeChoseong/canBeChoseong.spec.ts","fn":"canBeChoseong","args":["가"],"ok":false}
+{"spec":"core/canBeJongseong/canBeJongseong.spec.ts","fn":"canBeJongseong","args":["ㄱ"],"ok":true}
+{"spec":"core/canBeJongseong/canBeJongseong.spec.ts","fn":"canBeJongseong","args":["ㄱㅅ"],"ok":true}
+{"spec":"core/canBeJongseong/canBeJongseong.spec.ts","fn":"canBeJongseong","args":["ㅂㅅ"],"ok":true}
+{"spec":"core/canBeJongseong/canBeJongseong.spec.ts","fn":"canBeJongseong","args":["ㅎㄹ"],"ok":false}
+{"spec":"core/canBeJongseong/canBeJongseong.spec.ts","fn":"canBeJongseong","args":["ㅗㅏ"],"ok":false}
+{"spec":"core/canBeJongseong/canBeJongseong.spec.ts","fn":"canBeJongseong","args":["ㅏ"],"ok":false}
+{"spec":"core/canBeJongseong/canBeJongseong.spec.ts","fn":"canBeJongseong","args":["ㅏ"],"ok":false}
+{"spec":"core/canBeJungseong/canBeJungseong.spec.ts","fn":"canBeJungseong","args":["ㅗㅏ"],"ok":true}
+{"spec":"core/canBeJungseong/canBeJungseong.spec.ts","fn":"canBeJungseong","args":["ㅘ"],"ok":true}
+{"spec":"core/canBeJungseong/canBeJungseong.spec.ts","fn":"canBeJungseong","args":["ㅏ"],"ok":true}
+{"spec":"core/canBeJungseong/canBeJungseong.spec.ts","fn":"canBeJungseong","args":["ㄱ"],"ok":false}
+{"spec":"core/canBeJungseong/canBeJungseong.spec.ts","fn":"canBeJungseong","args":["ㄱㅅ"],"ok":false}
+{"spec":"core/canBeJungseong/canBeJungseong.spec.ts","fn":"canBeJungseong","args":["가"],"ok":false}
+{"spec":"core/combineCharacter/combineCharacter.spec.ts","fn":"combineCharacter","args":["ㄱ","ㅏ","ㅂㅅ"],"ok":"값"}
+{"spec":"core/combineCharacter/combineCharacter.spec.ts","fn":"combineCharacter","args":["ㅌ","ㅗ"],"ok":"토"}
+{"spec":"core/combineCharacter/combineCharacter.spec.ts","fn":"combineCharacter","args":["ㅌ","ㅗ","ㅅ"],"ok":"톳"}
+{"spec":"core/combineCharacter/combineCharacter.spec.ts","fn":"combineCharacter","args":["ㅏ","ㅏ","ㄱ"],"err":"Invalid hangul Characters: ㅏ, ㅏ, ㄱ"}
+{"spec":"core/combineCharacter/combineCharacter.spec.ts","fn":"combineCharacter","args":["ㄱ","ㄴ","ㅃ"],"err":"Invalid hangul Characters: ㄱ, ㄴ, ㅃ"}
+{"spec":"core/combineCharacter/combineCharacter.spec.ts","fn":"combineCharacter","args":["ㄱ","ㅏ","ㅃ"],"err":"Invalid hangul Characters: ㄱ, ㅏ, ㅃ"}
+{"spec":"core/combineCharacter/combineCharacter.spec.ts","fn":"combineCharacter","args":["가","ㅏ","ㄱ"],"err":"Invalid hangul Characters: 가, ㅏ, ㄱ"}
+{"spec":"core/combineVowels/combineVowels.spec.ts","fn":"combineVowels","args":["ㅗ","ㅏ"],"ok":"ㅘ"}
+{"spec":"core/combineVowels/combineVowels.spec.ts","fn":"combineVowels","args":["ㅜ","ㅔ"],"ok":"ㅞ"}
+{"spec":"core/combineVowels/combineVowels.spec.ts","fn":"combineVowels","args":["ㅡ","ㅣ"],"ok":"ㅢ"}
+{"spec":"core/combineVowels/combineVowels.spec.ts","fn":"combineVowels","args":["ㅏ","ㅗ"],"ok":"ㅏㅗ"}
+{"spec":"core/combineVowels/combineVowels.spec.ts","fn":"combineVowels","args":["ㅣ","ㅡ"],"ok":"ㅣㅡ"}
+{"spec":"core/combineVowels/combineVowels.spec.ts","fn":"combineVowels","args":["ㅘ","ㅏ"],"ok":"ㅘㅏ"}
+{"spec":"core/combineVowels/combineVowels.spec.ts","fn":"combineVowels","args":["ㅝ","ㅣ"],"ok":"ㅝㅣ"}
+{"spec":"core/disassemble/disassemble.spec.ts","fn":"disassemble","args":["값"],"ok":"ㄱㅏㅂㅅ"}
+{"spec":"core/disassemble/disassemble.spec.ts","fn":"disassemble","args":["값이 비싸다"],"ok":"ㄱㅏㅂㅅㅇㅣ ㅂㅣㅆㅏㄷㅏ"}
+{"spec":"core/disassemble/disassemble.spec.ts","fn":"disassemble","args":["사과 짱"],"ok":"ㅅㅏㄱㅗㅏ ㅉㅏㅇ"}
+{"spec":"core/disassemble/disassemble.spec.ts","fn":"disassemble","args":["ㄵ"],"ok":"ㄴㅈ"}
+{"spec":"core/disassemble/disassemble.spec.ts","fn":"disassemble","args":["ㅘ"],"ok":"ㅗㅏ"}
+{"spec":"core/disassembleCompleteCharacter/disassembleCompleteCharacter.spec.ts","fn":"disassembleCompleteCharacter","args":["값"],"ok":{"choseong":"ㄱ","jungseong":"ㅏ","jongseong":"ㅂㅅ"}}
+{"spec":"core/disassembleCompleteCharacter/disassembleCompleteCharacter.spec.ts","fn":"disassembleCompleteCharacter","args":["리"],"ok":{"choseong":"ㄹ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"core/disassembleCompleteCharacter/disassembleCompleteCharacter.spec.ts","fn":"disassembleCompleteCharacter","args":["빚"],"ok":{"choseong":"ㅂ","jungseong":"ㅣ","jongseong":"ㅈ"}}
+{"spec":"core/disassembleCompleteCharacter/disassembleCompleteCharacter.spec.ts","fn":"disassembleCompleteCharacter","args":["박"],"ok":{"choseong":"ㅂ","jungseong":"ㅏ","jongseong":"ㄱ"}}
+{"spec":"core/disassembleCompleteCharacter/disassembleCompleteCharacter.spec.ts","fn":"disassembleCompleteCharacter","args":["ㄱ"],"ok":{"$":"undefined"}}
+{"spec":"core/disassembleCompleteCharacter/disassembleCompleteCharacter.spec.ts","fn":"disassembleCompleteCharacter","args":["ㅏ"],"ok":{"$":"undefined"}}
+{"spec":"core/disassembleToGroups/disassembleToGroups.spec.ts","fn":"disassembleToGroups","args":["값"],"ok":[["ㄱ","ㅏ","ㅂ","ㅅ"]]}
+{"spec":"core/disassembleToGroups/disassembleToGroups.spec.ts","fn":"disassembleToGroups","args":["값이 비싸다"],"ok":[["ㄱ","ㅏ","ㅂ","ㅅ"],["ㅇ","ㅣ"],[" "],["ㅂ","ㅣ"],["ㅆ","ㅏ"],["ㄷ","ㅏ"]]}
+{"spec":"core/disassembleToGroups/disassembleToGroups.spec.ts","fn":"disassembleToGroups","args":["사과 짱"],"ok":[["ㅅ","ㅏ"],["ㄱ","ㅗ","ㅏ"],[" "],["ㅉ","ㅏ","ㅇ"]]}
+{"spec":"core/disassembleToGroups/disassembleToGroups.spec.ts","fn":"disassembleToGroups","args":["ㄵ"],"ok":[["ㄴ","ㅈ"]]}
+{"spec":"core/disassembleToGroups/disassembleToGroups.spec.ts","fn":"disassembleToGroups","args":["ㅘ"],"ok":[["ㅗ","ㅏ"]]}
+{"spec":"core/getChoseong/getChoseong.spec.ts","fn":"getChoseong","args":["사과"],"ok":"ㅅㄱ"}
+{"spec":"core/getChoseong/getChoseong.spec.ts","fn":"getChoseong","args":["프론트엔드"],"ok":"ㅍㄹㅌㅇㄷ"}
+{"spec":"core/getChoseong/getChoseong.spec.ts","fn":"getChoseong","args":["ㄴㅈ"],"ok":"ㄴㅈ"}
+{"spec":"core/getChoseong/getChoseong.spec.ts","fn":"getChoseong","args":["리액트"],"ok":"ㄹㅇㅌ"}
+{"spec":"core/getChoseong/getChoseong.spec.ts","fn":"getChoseong","args":["띄어 쓰기"],"ok":"ㄸㅇ ㅆㄱ"}
+{"spec":"core/getChoseong/getChoseong.spec.ts","fn":"getChoseong","args":["네이버123"],"ok":"ㄴㅇㅂ"}
+{"spec":"core/getChoseong/getChoseong.spec.ts","fn":"getChoseong","args":["네이버123",{"keepNonHangul":true}],"ok":"ㄴㅇㅂ123"}
+{"spec":"core/getJongseong/getJongseong.spec.ts","fn":"getJongseong","args":["값"],"ok":"ㅄ"}
+{"spec":"core/getJongseong/getJongseong.spec.ts","fn":"getJongseong","args":["사람"],"ok":"ㅁ"}
+{"spec":"core/getJongseong/getJongseong.spec.ts","fn":"getJongseong","args":["사과"],"ok":""}
+{"spec":"core/getJongseong/getJongseong.spec.ts","fn":"getJongseong","args":["ㄴㅈ"],"ok":""}
+{"spec":"core/getJongseong/getJongseong.spec.ts","fn":"getJongseong","args":["리액트"],"ok":"ㄱ"}
+{"spec":"core/getJongseong/getJongseong.spec.ts","fn":"getJongseong","args":["띄어 쓰기"],"ok":" "}
+{"spec":"core/getJongseong/getJongseong.spec.ts","fn":"getJongseong","args":["파이팅"],"ok":"ㅇ"}
+{"spec":"core/getJungseong/getJungseong.spec.ts","fn":"getJungseong","args":["사과"],"ok":"ㅏㅘ"}
+{"spec":"core/getJungseong/getJungseong.spec.ts","fn":"getJungseong","args":["프론트엔드"],"ok":"ㅡㅗㅡㅔㅡ"}
+{"spec":"core/getJungseong/getJungseong.spec.ts","fn":"getJungseong","args":["ㅗㅏ"],"ok":"ㅗㅏ"}
+{"spec":"core/getJungseong/getJungseong.spec.ts","fn":"getJungseong","args":["리액트"],"ok":"ㅣㅐㅡ"}
+{"spec":"core/getJungseong/getJungseong.spec.ts","fn":"getJungseong","args":["띄어 쓰기"],"ok":"ㅢㅓ ㅡㅣ"}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["값"],"ok":true}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["공"],"ok":true}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["읊"],"ok":true}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["토"],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["서"],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":[""],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["ㄱ"],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["ㅏ"],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["cat"],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["!"],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["공",{"only":"single"}],"ok":true}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["핫",{"only":"single"}],"ok":true}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["양",{"only":"single"}],"ok":true}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["신",{"only":"single"}],"ok":true}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["확",{"only":"single"}],"ok":true}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["값",{"only":"single"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["읊",{"only":"single"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["웱",{"only":"single"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["토",{"only":"single"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["서",{"only":"single"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["와",{"only":"single"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["cat",{"only":"single"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["",{"only":"single"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["?",{"only":"single"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["값",{"only":"double"}],"ok":true}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["읊",{"only":"double"}],"ok":true}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["웱",{"only":"double"}],"ok":true}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["공",{"only":"double"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["핫",{"only":"double"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["양",{"only":"double"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["신",{"only":"double"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["확",{"only":"double"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["토",{"only":"double"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["서",{"only":"double"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["와",{"only":"double"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["cat",{"only":"double"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["",{"only":"double"}],"ok":false}
+{"spec":"core/hasBatchim/hasBatchim.spec.ts","fn":"hasBatchim","args":["?",{"only":"double"}],"ok":false}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["샴푸","이/가"],"ok":"샴푸가"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["칫솔","이/가"],"ok":"칫솔이"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["샴푸","을/를"],"ok":"샴푸를"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["칫솔","을/를"],"ok":"칫솔을"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["샴푸","은/는"],"ok":"샴푸는"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["칫솔","은/는"],"ok":"칫솔은"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["바깥","으로/로"],"ok":"바깥으로"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["내부","으로/로"],"ok":"내부로"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["지름길","으로/로"],"ok":"지름길로"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["샴푸","와/과"],"ok":"샴푸와"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["칫솔","와/과"],"ok":"칫솔과"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["샴푸","이나/나"],"ok":"샴푸나"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["칫솔","이나/나"],"ok":"칫솔이나"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["샴푸","이란/란"],"ok":"샴푸란"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["칫솔","이란/란"],"ok":"칫솔이란"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["철수","아/야"],"ok":"철수야"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["길동","아/야"],"ok":"길동아"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["고기","이랑/랑"],"ok":"고기랑"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["과일","이랑/랑"],"ok":"과일이랑"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["의사","이라/라"],"ok":"의사라"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["선생님","이라/라"],"ok":"선생님이라"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["사과","이에요/예요"],"ok":"사과예요"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["책","이에요/예요"],"ok":"책이에요"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["때밀이","이에요/예요"],"ok":"때밀이예요"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["학생","으로서/로서"],"ok":"학생으로서"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["부모","으로서/로서"],"ok":"부모로서"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["라이벌","으로서/로서"],"ok":"라이벌로서"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["토큰","으로써/로써"],"ok":"토큰으로써"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["함수","으로써/로써"],"ok":"함수로써"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["건물","으로써/로써"],"ok":"건물로써"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["역삼동","으로부터/로부터"],"ok":"역삼동으로부터"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["저기","으로부터/로부터"],"ok":"저기로부터"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["동굴","으로부터/로부터"],"ok":"동굴로부터"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["","이/가"],"ok":""}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["","이/가"],"ok":"이"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["샴푸","이/가"],"ok":"가"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["칫솔","이/가"],"ok":"이"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["샴푸","을/를"],"ok":"를"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["칫솔","을/를"],"ok":"을"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["샴푸","은/는"],"ok":"는"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["칫솔","은/는"],"ok":"은"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["바깥","으로/로"],"ok":"으로"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["내부","으로/로"],"ok":"로"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["지름길","으로/로"],"ok":"로"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["샴푸","와/과"],"ok":"와"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["칫솔","와/과"],"ok":"과"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["샴푸","이나/나"],"ok":"나"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["칫솔","이나/나"],"ok":"이나"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["샴푸","이란/란"],"ok":"란"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["칫솔","이란/란"],"ok":"이란"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["철수","아/야"],"ok":"야"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["길동","아/야"],"ok":"아"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["고기","이랑/랑"],"ok":"랑"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["과일","이랑/랑"],"ok":"이랑"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["사과","이에요/예요"],"ok":"예요"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["책","이에요/예요"],"ok":"이에요"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["때밀이","이에요/예요"],"ok":"예요"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["학생","으로서/로서"],"ok":"으로서"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["부모","으로서/로서"],"ok":"로서"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["라이벌","으로서/로서"],"ok":"로서"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["토큰","으로써/로써"],"ok":"으로써"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["함수","으로써/로써"],"ok":"로써"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["건물","으로써/로써"],"ok":"로써"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["역삼동","으로부터/로부터"],"ok":"으로부터"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["저기","으로부터/로부터"],"ok":"로부터"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa.pick","args":["동굴","으로부터/로부터"],"ok":"로부터"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["URL","을/를"],"ok":"URL을"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["CSS","을/를"],"ok":"CSS를"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["URL","은/는"],"ok":"URL은"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["CSS","은/는"],"ok":"CSS는"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["URL","이/가"],"ok":"URL이"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["CSS","이/가"],"ok":"CSS가"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["URL","와/과"],"ok":"URL과"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["CSS","와/과"],"ok":"CSS와"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["URL","으로/로"],"ok":"URL로"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["URL","이나/나"],"ok":"URL이나"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["CSS","이나/나"],"ok":"CSS나"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["URL","이란/란"],"ok":"URL이란"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["CSS","이란/란"],"ok":"CSS란"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["URL","아/야"],"ok":"URL아"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["CSS","아/야"],"ok":"CSS야"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["URL","이랑/랑"],"ok":"URL이랑"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["CSS","이랑/랑"],"ok":"CSS랑"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["URL","이에요/예요"],"ok":"URL이에요"}
+{"spec":"core/josa/josa.spec.ts","fn":"josa","args":["CSS","이에요/예요"],"ok":"CSS예요"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["안녕하세요 값"],"ok":"안녕하세요 갑"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["안녕하세요 값이"],"ok":"안녕하세요 값ㅇ"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["프론트엔드"],"ok":"프론트엔ㄷ"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["끓다"],"ok":"끓ㄷ"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["관사"],"ok":"관ㅅ"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["괴사"],"ok":"괴ㅅ"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["일요일"],"ok":"일요이"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["완전"],"ok":"완저"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["왅전"],"ok":"왅저"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["깎"],"ok":"까"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["전화"],"ok":"전호"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["예의"],"ok":"예으"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["신세계"],"ok":"신세ㄱ"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["수확"],"ok":"수화"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["끓"],"ok":"끌"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":["왅"],"ok":"완"}
+{"spec":"core/removeLastCharacter/removeLastCharacter.spec.ts","fn":"removeLastCharacter","args":[""],"ok":""}
+{"spec":"keyboard/convertHangulToQwerty/convertHangulToQwerty.spec.ts","fn":"convertHangulToQwerty","args":["뮻"],"ok":"abc"}
+{"spec":"keyboard/convertHangulToQwerty/convertHangulToQwerty.spec.ts","fn":"convertHangulToQwerty","args":["겨노"],"ok":"rush"}
+{"spec":"keyboard/convertHangulToQwerty/convertHangulToQwerty.spec.ts","fn":"convertHangulToQwerty","args":["님노"],"ok":"slash"}
+{"spec":"keyboard/convertHangulToQwerty/convertHangulToQwerty.spec.ts","fn":"convertHangulToQwerty","args":["ㅙㅜㅎ 햐ㅣ애ㅜㅎ"],"ok":"hong gildong"}
+{"spec":"keyboard/convertHangulToQwerty/convertHangulToQwerty.spec.ts","fn":"convertHangulToQwerty","args":["쨰ㅉ"],"ok":"WOW"}
+{"spec":"keyboard/convertHangulToQwerty/convertHangulToQwerty.spec.ts","fn":"convertHangulToQwerty","args":["빠짜따까싸"],"ok":"QkWkEkRkTk"}
+{"spec":"keyboard/convertHangulToQwerty/convertHangulToQwerty.spec.ts","fn":"convertHangulToQwerty","args":["과궈괴귀긔"],"ok":"rhkrnjrhlrnlrml"}
+{"spec":"keyboard/convertHangulToQwerty/convertHangulToQwerty.spec.ts","fn":"convertHangulToQwerty","args":["FE개발!"],"ok":"FEroqkf!"}
+{"spec":"keyboard/convertHangulToQwerty/convertHangulToQwerty.spec.ts","fn":"convertHangulToQwerty","args":["ㄴ대ㅕㅣ, ㅏㅐㄱㄷㅁ"],"ok":"seoul, korea"}
+{"spec":"keyboard/convertHangulToQwerty/convertHangulToQwerty.spec.ts","fn":"convertHangulToQwerty","args":["ㅍㅡㄹㅗㄴㅌㅡ"],"ok":"vmfhsxm"}
+{"spec":"keyboard/convertHangulToQwerty/convertHangulToQwerty.spec.ts","fn":"convertHangulToQwerty","args":["RㅏㄱEㅜrl"],"ok":"RkrEnrl"}
+{"spec":"keyboard/convertHangulToQwerty/convertHangulToQwerty.spec.ts","fn":"convertHangulToQwerty","args":["ㅇPdml"],"ok":"dPdml"}
+{"spec":"keyboard/convertHangulToQwerty/convertHangulToQwerty.spec.ts","fn":"convertHangulToQwerty","args":[""],"ok":""}
+{"spec":"keyboard/convertQwertyToAlphabet/convertQwertyToAlphabet.spec.ts","fn":"convertQwertyToAlphabet","args":["abc"],"ok":"ㅁㅠㅊ"}
+{"spec":"keyboard/convertQwertyToAlphabet/convertQwertyToAlphabet.spec.ts","fn":"convertQwertyToAlphabet","args":["ABC"],"ok":"ㅁㅠㅊ"}
+{"spec":"keyboard/convertQwertyToAlphabet/convertQwertyToAlphabet.spec.ts","fn":"convertQwertyToAlphabet","args":["vm론트"],"ok":"ㅍㅡ론트"}
+{"spec":"keyboard/convertQwertyToAlphabet/convertQwertyToAlphabet.spec.ts","fn":"convertQwertyToAlphabet","args":["ㅍㅡㄹㅗㄴㅌㅡ"],"ok":"ㅍㅡㄹㅗㄴㅌㅡ"}
+{"spec":"keyboard/convertQwertyToAlphabet/convertQwertyToAlphabet.spec.ts","fn":"convertQwertyToAlphabet","args":["4월/20dlf!"],"ok":"4월/20ㅇㅣㄹ!"}
+{"spec":"keyboard/convertQwertyToAlphabet/convertQwertyToAlphabet.spec.ts","fn":"convertQwertyToAlphabet","args":["RㅏㄱEㅜrl"],"ok":"ㄲㅏㄱㄸㅜㄱㅣ"}
+{"spec":"keyboard/convertQwertyToAlphabet/convertQwertyToAlphabet.spec.ts","fn":"convertQwertyToAlphabet","args":["ㅇPdml"],"ok":"ㅇㅖㅇㅡㅣ"}
+{"spec":"keyboard/convertQwertyToAlphabet/convertQwertyToAlphabet.spec.ts","fn":"convertQwertyToAlphabet","args":[""],"ok":""}
+{"spec":"keyboard/convertQwertyToHangul/convertQwertyToHangul.spec.ts","fn":"convertQwertyToHangul","args":["abc"],"ok":"뮻"}
+{"spec":"keyboard/convertQwertyToHangul/convertQwertyToHangul.spec.ts","fn":"convertQwertyToHangul","args":["vmfhsxmdpsem"],"ok":"프론트엔드"}
+{"spec":"keyboard/convertQwertyToHangul/convertQwertyToHangul.spec.ts","fn":"convertQwertyToHangul","args":["ABC"],"ok":"뮻"}
+{"spec":"keyboard/convertQwertyToHangul/convertQwertyToHangul.spec.ts","fn":"convertQwertyToHangul","args":["VMFHSXM"],"ok":"프론트"}
+{"spec":"keyboard/convertQwertyToHangul/convertQwertyToHangul.spec.ts","fn":"convertQwertyToHangul","args":["vm론트"],"ok":"프론트"}
+{"spec":"keyboard/convertQwertyToHangul/convertQwertyToHangul.spec.ts","fn":"convertQwertyToHangul","args":["ㅍㅡㄹㅗㄴㅌㅡ"],"ok":"프론트"}
+{"spec":"keyboard/convertQwertyToHangul/convertQwertyToHangul.spec.ts","fn":"convertQwertyToHangul","args":["RㅏㄱEㅜrl"],"ok":"깍뚜기"}
+{"spec":"keyboard/convertQwertyToHangul/convertQwertyToHangul.spec.ts","fn":"convertQwertyToHangul","args":["ㅇPdml"],"ok":"예의"}
+{"spec":"keyboard/convertQwertyToHangul/convertQwertyToHangul.spec.ts","fn":"convertQwertyToHangul","args":["slash123"],"ok":"님노123"}
+{"spec":"keyboard/convertQwertyToHangul/convertQwertyToHangul.spec.ts","fn":"convertQwertyToHangul","args":["dkdlvhs16"],"ok":"아이폰16"}
+{"spec":"keyboard/convertQwertyToHangul/convertQwertyToHangul.spec.ts","fn":"convertQwertyToHangul","args":["1qkr2dlf"],"ok":"1박2일"}
+{"spec":"keyboard/convertQwertyToHangul/convertQwertyToHangul.spec.ts","fn":"convertQwertyToHangul","args":[""],"ok":""}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":["15,201,100"],"ok":"일천오백이십만천백"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":["100000000"],"ok":"일억"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":["100000100"],"ok":"일억백"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":["0"],"ok":"영"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":[""],"ok":""}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":["111111111111111111111111111111111111111111111111111111111111111111111111111111111"],"err":"convert range exceeded : 111111111111111111111111111111111111111111111111111111111111111111111111111111111"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":["120,030원"],"ok":"일십이만삼십"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":["0.01020"],"ok":"영점영일영이"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":["0.0000"],"ok":"영"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":[".0000"],"ok":"영"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":["392.24"],"ok":"삼백구십이점이사"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":["12345.6789"],"ok":"일만이천삼백사십오점육칠팔구"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":[15201100],"ok":"일천오백이십만천백"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":[100000100],"ok":"일억백"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":[392.24],"ok":"삼백구십이점이사"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":["01023"],"ok":"일천이십삼"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":["001023"],"ok":"일천이십삼"}
+{"spec":"number/amountToHangul/amountToHangul.spec.ts","fn":"amountToHangul","args":["0001023"],"ok":"일천이십삼"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[1],"ok":"하루"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[2],"ok":"이틀"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[3],"ok":"사흘"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[4],"ok":"나흘"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[5],"ok":"닷새"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[6],"ok":"엿새"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[7],"ok":"이레"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[8],"ok":"여드레"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[9],"ok":"아흐레"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[10],"ok":"열흘"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[11],"ok":"열하루"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[20],"ok":"스무날"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[21],"ok":"스무하루"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[30],"ok":"서른날"}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[0],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[-1],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[31],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[1.1],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[-1.1],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[{"$":"Infinity"}],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[{"$":"-Infinity"}],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/days/days.spec.ts","fn":"days","args":[{"$":"NaN"}],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[210000],"ok":"이십일만"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[12345],"ok":"일만이천삼백사십오"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[123456780],"ok":"일억이천삼백사십오만육천칠백팔십"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[100000000],"ok":"일억"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[1000000000000],"ok":"일조"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[210000,{"spacing":true}],"ok":"이십일만"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[12345,{"spacing":true}],"ok":"일만 이천삼백사십오"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[123456780,{"spacing":true}],"ok":"일억 이천삼백사십오만 육천칠백팔십"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[0],"ok":"영"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[1],"ok":"일"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[2],"ok":"이"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[3],"ok":"삼"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[4],"ok":"사"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[5],"ok":"오"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[6],"ok":"육"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[7],"ok":"칠"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[8],"ok":"팔"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[9],"ok":"구"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[10],"ok":"십"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[11],"ok":"십일"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[20],"ok":"이십"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[30],"ok":"삼십"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[100],"ok":"백"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[101],"ok":"백일"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[110],"ok":"백십"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[200],"ok":"이백"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[300],"ok":"삼백"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[1000],"ok":"천"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[1001],"ok":"천일"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[1100],"ok":"천백"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[1200],"ok":"천이백"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[1234],"ok":"천이백삼십사"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[9999],"ok":"구천구백구십구"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[-210000],"ok":"마이너스이십일만"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[-12345],"ok":"마이너스일만이천삼백사십오"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[-123456780],"ok":"마이너스일억이천삼백사십오만육천칠백팔십"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[-210000,{"spacing":true}],"ok":"마이너스 이십일만"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[-12345,{"spacing":true}],"ok":"마이너스 일만 이천삼백사십오"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[-123456780,{"spacing":true}],"ok":"마이너스 일억 이천삼백사십오만 육천칠백팔십"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[{"$":"Infinity"}],"ok":"무한대"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[{"$":"-Infinity"}],"ok":"마이너스무한대"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[{"$":"-Infinity"},{"spacing":true}],"ok":"마이너스 무한대"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[0.1],"ok":"영점일"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[12345.678],"ok":"일만이천삼백사십오점육칠팔"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[-0.1],"ok":"마이너스영점일"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[-12345.678],"ok":"마이너스일만이천삼백사십오점육칠팔"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[0.0102],"ok":"영점영일영이"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[0.1,{"spacing":true}],"ok":"영점 일"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[12345.678,{"spacing":true}],"ok":"일만 이천삼백사십오점 육칠팔"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[-0.1,{"spacing":true}],"ok":"마이너스 영점 일"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[-12345.678,{"spacing":true}],"ok":"마이너스 일만 이천삼백사십오점 육칠팔"}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":[{"$":"NaN"}],"err":"유효한 숫자를 입력해주세요."}
+{"spec":"number/numberToHangul/numberToHangul.spec.ts","fn":"numberToHangul","args":["123"],"err":"유효한 숫자를 입력해주세요."}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[210000],"ok":"21만"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[12345],"ok":"1만2,345"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[123456780],"ok":"1억2,345만6,780"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[210000,{"spacing":true}],"ok":"21만"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[12345,{"spacing":true}],"ok":"1만 2,345"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[123456780,{"spacing":true}],"ok":"1억 2,345만 6,780"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[0],"ok":"0"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[1],"ok":"1"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[2],"ok":"2"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[3],"ok":"3"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[4],"ok":"4"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[5],"ok":"5"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[6],"ok":"6"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[7],"ok":"7"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[8],"ok":"8"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[9],"ok":"9"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[10],"ok":"10"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[11],"ok":"11"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[20],"ok":"20"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[30],"ok":"30"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[100],"ok":"100"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[101],"ok":"101"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[110],"ok":"110"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[200],"ok":"200"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[300],"ok":"300"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[1000],"ok":"1,000"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[1001],"ok":"1,001"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[1100],"ok":"1,100"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[1200],"ok":"1,200"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[1234],"ok":"1,234"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[9999],"ok":"9,999"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[-210000],"ok":"-21만"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[-12345],"ok":"-1만2,345"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[-123456780],"ok":"-1억2,345만6,780"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[-210000,{"spacing":true}],"ok":"-21만"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[-12345,{"spacing":true}],"ok":"-1만 2,345"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[-123456780,{"spacing":true}],"ok":"-1억 2,345만 6,780"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[{"$":"Infinity"}],"ok":"무한대"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[{"$":"-Infinity"}],"ok":"-무한대"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[{"$":"-Infinity"},{"spacing":true}],"ok":"-무한대"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[0.1],"ok":"0.1"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[12345.678],"ok":"1만2,345.678"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[-0.1],"ok":"-0.1"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[-12345.678],"ok":"-1만2,345.678"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[0.1,{"spacing":true}],"ok":"0.1"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[12345.678,{"spacing":true}],"ok":"1만 2,345.678"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[-0.1,{"spacing":true}],"ok":"-0.1"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[-12345.678,{"spacing":true}],"ok":"-1만 2,345.678"}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":[{"$":"NaN"}],"err":"유효한 숫자를 입력해주세요."}
+{"spec":"number/numberToHangulMixed/numberToHangulMixed.spec.ts","fn":"numberToHangulMixed","args":["123"],"err":"유효한 숫자를 입력해주세요."}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[1],"ok":"첫째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[2],"ok":"둘째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[3],"ok":"셋째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[4],"ok":"넷째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[5],"ok":"다섯째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[6],"ok":"여섯째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[7],"ok":"일곱째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[8],"ok":"여덟째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[9],"ok":"아홉째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[10],"ok":"열째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[11],"ok":"열한째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[12],"ok":"열두째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[13],"ok":"열셋째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[14],"ok":"열넷째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[15],"ok":"열다섯째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[20],"ok":"스무째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[21],"ok":"스물한째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[22],"ok":"스물두째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[30],"ok":"서른째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[40],"ok":"마흔째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[90],"ok":"아흔째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[99],"ok":"아흔아홉째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[100],"ok":"백째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[101],"ok":"백일째"}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[0],"err":"유효하지 않은 입력입니다. 1이상의 정수만 지원합니다."}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[-1],"err":"유효하지 않은 입력입니다. 1이상의 정수만 지원합니다."}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[1.1],"err":"유효하지 않은 입력입니다. 1이상의 정수만 지원합니다."}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[-1.1],"err":"유효하지 않은 입력입니다. 1이상의 정수만 지원합니다."}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[{"$":"Infinity"}],"err":"유효하지 않은 입력입니다. 1이상의 정수만 지원합니다."}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[{"$":"-Infinity"}],"err":"유효하지 않은 입력입니다. 1이상의 정수만 지원합니다."}
+{"spec":"number/seosusa/seosusa.spec.ts","fn":"seosusa","args":[{"$":"NaN"}],"err":"유효하지 않은 입력입니다. 1이상의 정수만 지원합니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[1,false],"ok":"하나"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[2,false],"ok":"둘"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[3,false],"ok":"셋"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[4,false],"ok":"넷"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[5,false],"ok":"다섯"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[6,false],"ok":"여섯"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[7,false],"ok":"일곱"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[8,false],"ok":"여덟"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[9,false],"ok":"아홉"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[10,false],"ok":"열"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[11,false],"ok":"열하나"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[12,false],"ok":"열둘"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[20,false],"ok":"스물"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[21,false],"ok":"스물하나"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[30,false],"ok":"서른"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[99,false],"ok":"아흔아홉"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[100,false],"ok":"백"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[1,true],"ok":"한"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[2,true],"ok":"두"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[3,true],"ok":"세"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[4,true],"ok":"네"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[5,true],"ok":"다섯"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[6,true],"ok":"여섯"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[7,true],"ok":"일곱"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[8,true],"ok":"여덟"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[9,true],"ok":"아홉"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[10,true],"ok":"열"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[11,true],"ok":"열한"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[12,true],"ok":"열두"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[20,true],"ok":"스무"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[21,true],"ok":"스물한"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[30,true],"ok":"서른"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[99,true],"ok":"아흔아홉"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[100,true],"ok":"백"}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[0,false],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[0,true],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[-1,false],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[-1,true],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[101,false],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[101,true],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[1.1,false],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[1.1,true],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[-1.1,false],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[-1.1,true],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[{"$":"Infinity"},false],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[{"$":"Infinity"},true],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[{"$":"-Infinity"},false],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[{"$":"-Infinity"},true],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[{"$":"NaN"},false],"err":"지원하지 않는 숫자입니다."}
+{"spec":"number/susa/susa.spec.ts","fn":"susa","args":[{"$":"NaN"},true],"err":"지원하지 않는 숫자입니다."}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["백마"],"ok":"baengma"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["종로"],"ok":"jongno"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["왕십리"],"ok":"wangsimni"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["별래"],"ok":"byeollae"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["신라"],"ok":"silla"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["학여울"],"ok":"hangnyeoul"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["알약"],"ok":"allyak"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["호랑이"],"ok":"horangi"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["빨간색이에요"],"ok":"ppalgansaegieyo"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["해돋이"],"ok":"haedoji"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["같이"],"ok":"gachi"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["굳히다"],"ok":"guchida"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["좋고"],"ok":"joko"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["놓다"],"ok":"nota"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["잡혀"],"ok":"japyeo"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["낳지"],"ok":"nachi"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["압구정"],"ok":"apgujeong"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["낙동강"],"ok":"nakdonggang"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["죽변"],"ok":"jukbyeon"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["낙성대"],"ok":"nakseongdae"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["합정"],"ok":"hapjeong"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["팔당"],"ok":"paldang"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["샛별"],"ok":"saetbyeol"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["울산"],"ok":"ulsan"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["구미"],"ok":"gumi"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["영동"],"ok":"yeongdong"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["백암"],"ok":"baegam"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["옥천"],"ok":"okcheon"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["합덕"],"ok":"hapdeok"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["호법"],"ok":"hobeop"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["월곶"],"ok":"wolgot"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["벚꽃"],"ok":"beotkkot"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["한밭"],"ok":"hanbat"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["구리"],"ok":"guri"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["설악"],"ok":"seorak"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["칠곡"],"ok":"chilgok"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["임실"],"ok":"imsil"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["울릉"],"ok":"ulleung"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["대관령"],"ok":"daegwallyeong"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["ㄱ"],"ok":"g"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["가나다라ㅁㅂㅅㅇ"],"ok":"ganadarambs"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["ㅏ"],"ok":"a"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["ㅘ"],"ok":"wa"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["안녕하세요."],"ok":"annyeonghaseyo."}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["한국어!"],"ok":"hangugeo!"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":[""],"ok":""}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["!?/"],"ok":"!?/"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["안녕하세요 es-hangul"],"ok":"annyeonghaseyo es-hangul"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["한국은korea"],"ok":"hangugeunkorea"}
+{"spec":"pronunciation/romanize/romanize.spec.ts","fn":"romanize","args":["고양이는cat"],"ok":"goyangineuncat"}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["놓"],"ok":{"choseong":"ㄴ","jungseong":"ㅗ","jongseong":"ㅎ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㄴ","jungseong":"ㅗ","jongseong":"ㅎ"}],"ok":{"choseong":"ㄴ","jungseong":"ㅗ","jongseong":"ㅎ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["고"],"ok":{"choseong":"ㄱ","jungseong":"ㅗ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㄱ","jungseong":"ㅗ","jongseong":""}],"ok":{"choseong":"ㄱ","jungseong":"ㅗ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"transform12th","args":[{"choseong":"ㄴ","jungseong":"ㅗ","jongseong":"ㅎ"},{"choseong":"ㄱ","jungseong":"ㅗ","jongseong":""}],"ok":{"current":{"choseong":"ㄴ","jungseong":"ㅗ","jongseong":""},"next":{"choseong":"ㅋ","jungseong":"ㅗ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["각"],"ok":{"choseong":"ㄱ","jungseong":"ㅏ","jongseong":"ㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㄱ","jungseong":"ㅏ","jongseong":"ㄱ"}],"ok":{"choseong":"ㄱ","jungseong":"ㅏ","jongseong":"ㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["하"],"ok":{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":""}],"ok":{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"transform12th","args":[{"choseong":"ㄱ","jungseong":"ㅏ","jongseong":"ㄱ"},{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":""}],"ok":{"current":{"choseong":"ㄱ","jungseong":"ㅏ","jongseong":""},"next":{"choseong":"ㅋ","jungseong":"ㅏ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["숱"],"ok":{"choseong":"ㅅ","jungseong":"ㅜ","jongseong":"ㅌ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㅅ","jungseong":"ㅜ","jongseong":"ㅌ"}],"ok":{"choseong":"ㅅ","jungseong":"ㅜ","jongseong":"ㅌ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["하"],"ok":{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":""}],"ok":{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"transform12th","args":[{"choseong":"ㅅ","jungseong":"ㅜ","jongseong":"ㅌ"},{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":""}],"ok":{"current":{"choseong":"ㅅ","jungseong":"ㅜ","jongseong":""},"next":{"choseong":"ㅌ","jungseong":"ㅏ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["옷"],"ok":{"choseong":"ㅇ","jungseong":"ㅗ","jongseong":"ㅅ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅗ","jongseong":"ㅅ"}],"ok":{"choseong":"ㅇ","jungseong":"ㅗ","jongseong":"ㅅ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["한"],"ok":{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":"ㄴ"}],"ok":{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"transform12th","args":[{"choseong":"ㅇ","jungseong":"ㅗ","jongseong":"ㅅ"},{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":"ㄴ"}],"ok":{"current":{"choseong":"ㅇ","jungseong":"ㅗ","jongseong":""},"next":{"choseong":"ㅌ","jungseong":"ㅏ","jongseong":"ㄴ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["꽃"],"ok":{"choseong":"ㄲ","jungseong":"ㅗ","jongseong":"ㅊ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㄲ","jungseong":"ㅗ","jongseong":"ㅊ"}],"ok":{"choseong":"ㄲ","jungseong":"ㅗ","jongseong":"ㅊ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["한"],"ok":{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":"ㄴ"}],"ok":{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"transform12th","args":[{"choseong":"ㄲ","jungseong":"ㅗ","jongseong":"ㅊ"},{"choseong":"ㅎ","jungseong":"ㅏ","jongseong":"ㄴ"}],"ok":{"current":{"choseong":"ㄲ","jungseong":"ㅗ","jongseong":""},"next":{"choseong":"ㅌ","jungseong":"ㅏ","jongseong":"ㄴ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["있"],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":"ㅆ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":"ㅆ"}],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":"ㅆ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["히"],"ok":{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":""}],"ok":{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"transform12th","args":[{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":"ㅆ"},{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":""}],"ok":{"current":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""},"next":{"choseong":"ㅌ","jungseong":"ㅣ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["맞"],"ok":{"choseong":"ㅁ","jungseong":"ㅏ","jongseong":"ㅈ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㅁ","jungseong":"ㅏ","jongseong":"ㅈ"}],"ok":{"choseong":"ㅁ","jungseong":"ㅏ","jongseong":"ㅈ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["히"],"ok":{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":""}],"ok":{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"transform12th","args":[{"choseong":"ㅁ","jungseong":"ㅏ","jongseong":"ㅈ"},{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":""}],"ok":{"current":{"choseong":"ㅁ","jungseong":"ㅏ","jongseong":""},"next":{"choseong":"ㅊ","jungseong":"ㅣ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["닿"],"ok":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㅎ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㅎ"}],"ok":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㅎ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["소"],"ok":{"choseong":"ㅅ","jungseong":"ㅗ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㅅ","jungseong":"ㅗ","jongseong":""}],"ok":{"choseong":"ㅅ","jungseong":"ㅗ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"transform12th","args":[{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㅎ"},{"choseong":"ㅅ","jungseong":"ㅗ","jongseong":""}],"ok":{"current":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":""},"next":{"choseong":"ㅆ","jungseong":"ㅗ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["놓"],"ok":{"choseong":"ㄴ","jungseong":"ㅗ","jongseong":"ㅎ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㄴ","jungseong":"ㅗ","jongseong":"ㅎ"}],"ok":{"choseong":"ㄴ","jungseong":"ㅗ","jongseong":"ㅎ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["는"],"ok":{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}],"ok":{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"transform12th","args":[{"choseong":"ㄴ","jungseong":"ㅗ","jongseong":"ㅎ"},{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}],"ok":{"current":{"choseong":"ㄴ","jungseong":"ㅗ","jongseong":""},"next":{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["않"],"ok":{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄴㅎ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄴㅎ"}],"ok":{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄴㅎ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["네"],"ok":{"choseong":"ㄴ","jungseong":"ㅔ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㄴ","jungseong":"ㅔ","jongseong":""}],"ok":{"choseong":"ㄴ","jungseong":"ㅔ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"transform12th","args":[{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄴㅎ"},{"choseong":"ㄴ","jungseong":"ㅔ","jongseong":""}],"ok":{"current":{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄴ"},"next":{"choseong":"ㄴ","jungseong":"ㅔ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["낳"],"ok":{"choseong":"ㄴ","jungseong":"ㅏ","jongseong":"ㅎ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㄴ","jungseong":"ㅏ","jongseong":"ㅎ"}],"ok":{"choseong":"ㄴ","jungseong":"ㅏ","jongseong":"ㅎ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["은"],"ok":{"choseong":"ㅇ","jungseong":"ㅡ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅡ","jongseong":"ㄴ"}],"ok":{"choseong":"ㅇ","jungseong":"ㅡ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"transform12th","args":[{"choseong":"ㄴ","jungseong":"ㅏ","jongseong":"ㅎ"},{"choseong":"ㅇ","jungseong":"ㅡ","jongseong":"ㄴ"}],"ok":{"current":{"choseong":"ㄴ","jungseong":"ㅏ","jongseong":""},"next":{"choseong":"ㅇ","jungseong":"ㅡ","jongseong":"ㄴ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"disassembleCompleteCharacter","args":["많"],"ok":{"choseong":"ㅁ","jungseong":"ㅏ","jongseong":"ㄴㅎ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"defined","args":[{"choseong":"ㅁ","jungseong":"ㅏ","jongseong":"ㄴㅎ"}],"ok":{"choseong":"ㅁ","jungseong":"ㅏ","jongseong":"ㄴㅎ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform12th.spec.ts","fn":"transform12th","args":[{"choseong":"ㅁ","jungseong":"ㅏ","jongseong":"ㄴㅎ"},null],"ok":{"current":{"choseong":"ㅁ","jungseong":"ㅏ","jongseong":"ㄴ"},"next":null}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform13And14th.spec.ts","fn":"disassembleCompleteCharacter","args":["깎"],"ok":{"choseong":"ㄲ","jungseong":"ㅏ","jongseong":"ㄲ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform13And14th.spec.ts","fn":"defined","args":[{"choseong":"ㄲ","jungseong":"ㅏ","jongseong":"ㄲ"}],"ok":{"choseong":"ㄲ","jungseong":"ㅏ","jongseong":"ㄲ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform13And14th.spec.ts","fn":"disassembleCompleteCharacter","args":["아"],"ok":{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform13And14th.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":""}],"ok":{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform13And14th.spec.ts","fn":"transform13And14th","args":[{"choseong":"ㄲ","jungseong":"ㅏ","jongseong":"ㄲ"},{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":""}],"ok":{"current":{"choseong":"ㄲ","jungseong":"ㅏ","jongseong":""},"next":{"choseong":"ㄲ","jungseong":"ㅏ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform13And14th.spec.ts","fn":"disassembleCompleteCharacter","args":["닭"],"ok":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄹㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform13And14th.spec.ts","fn":"defined","args":[{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄹㄱ"}],"ok":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄹㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform13And14th.spec.ts","fn":"disassembleCompleteCharacter","args":["을"],"ok":{"choseong":"ㅇ","jungseong":"ㅡ","jongseong":"ㄹ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform13And14th.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅡ","jongseong":"ㄹ"}],"ok":{"choseong":"ㅇ","jungseong":"ㅡ","jongseong":"ㄹ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform13And14th.spec.ts","fn":"transform13And14th","args":[{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄹㄱ"},{"choseong":"ㅇ","jungseong":"ㅡ","jongseong":"ㄹ"}],"ok":{"current":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄹ"},"next":{"choseong":"ㄱ","jungseong":"ㅡ","jongseong":"ㄹ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform16th.spec.ts","fn":"disassembleCompleteCharacter","args":["귿"],"ok":{"choseong":"ㄱ","jungseong":"ㅡ","jongseong":"ㄷ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform16th.spec.ts","fn":"defined","args":[{"choseong":"ㄱ","jungseong":"ㅡ","jongseong":"ㄷ"}],"ok":{"choseong":"ㄱ","jungseong":"ㅡ","jongseong":"ㄷ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform16th.spec.ts","fn":"disassembleCompleteCharacter","args":["이"],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform16th.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform16th.spec.ts","fn":"transform16th","args":[{"currentSyllable":{"choseong":"ㄱ","jungseong":"ㅡ","jongseong":"ㄷ"},"nextSyllable":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""},"index":1,"phrase":"디귿이"}],"ok":{"current":{"choseong":"ㄱ","jungseong":"ㅡ","jongseong":""},"next":{"choseong":"ㅅ","jungseong":"ㅣ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform16th.spec.ts","fn":"disassembleCompleteCharacter","args":["역"],"ok":{"choseong":"ㅇ","jungseong":"ㅕ","jongseong":"ㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform16th.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅕ","jongseong":"ㄱ"}],"ok":{"choseong":"ㅇ","jungseong":"ㅕ","jongseong":"ㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform16th.spec.ts","fn":"disassembleCompleteCharacter","args":["이"],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform16th.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform16th.spec.ts","fn":"transform16th","args":[{"currentSyllable":{"choseong":"ㅇ","jungseong":"ㅕ","jongseong":"ㄱ"},"nextSyllable":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""},"index":1,"phrase":"기역이"}],"ok":{"current":{"choseong":"ㅇ","jungseong":"ㅕ","jongseong":""},"next":{"choseong":"ㄱ","jungseong":"ㅣ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform17th.spec.ts","fn":"disassembleCompleteCharacter","args":["굳"],"ok":{"choseong":"ㄱ","jungseong":"ㅜ","jongseong":"ㄷ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform17th.spec.ts","fn":"defined","args":[{"choseong":"ㄱ","jungseong":"ㅜ","jongseong":"ㄷ"}],"ok":{"choseong":"ㄱ","jungseong":"ㅜ","jongseong":"ㄷ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform17th.spec.ts","fn":"disassembleCompleteCharacter","args":["이"],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform17th.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform17th.spec.ts","fn":"transform17th","args":[{"choseong":"ㄱ","jungseong":"ㅜ","jongseong":"ㄷ"},{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}],"ok":{"current":{"choseong":"ㄱ","jungseong":"ㅜ","jongseong":""},"next":{"choseong":"ㅈ","jungseong":"ㅣ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform17th.spec.ts","fn":"disassembleCompleteCharacter","args":["굳"],"ok":{"choseong":"ㄱ","jungseong":"ㅜ","jongseong":"ㄷ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform17th.spec.ts","fn":"defined","args":[{"choseong":"ㄱ","jungseong":"ㅜ","jongseong":"ㄷ"}],"ok":{"choseong":"ㄱ","jungseong":"ㅜ","jongseong":"ㄷ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform17th.spec.ts","fn":"disassembleCompleteCharacter","args":["히"],"ok":{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform17th.spec.ts","fn":"defined","args":[{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":""}],"ok":{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform17th.spec.ts","fn":"transform17th","args":[{"choseong":"ㄱ","jungseong":"ㅜ","jongseong":"ㄷ"},{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":""}],"ok":{"current":{"choseong":"ㄱ","jungseong":"ㅜ","jongseong":""},"next":{"choseong":"ㅊ","jungseong":"ㅣ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"disassembleCompleteCharacter","args":["먹"],"ok":{"choseong":"ㅁ","jungseong":"ㅓ","jongseong":"ㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"defined","args":[{"choseong":"ㅁ","jungseong":"ㅓ","jongseong":"ㄱ"}],"ok":{"choseong":"ㅁ","jungseong":"ㅓ","jongseong":"ㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"disassembleCompleteCharacter","args":["는"],"ok":{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"defined","args":[{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}],"ok":{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"transform18th","args":[{"choseong":"ㅁ","jungseong":"ㅓ","jongseong":"ㄱ"},{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}],"ok":{"current":{"choseong":"ㅁ","jungseong":"ㅓ","jongseong":"ㅇ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"disassembleCompleteCharacter","args":["닫"],"ok":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄷ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"defined","args":[{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄷ"}],"ok":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄷ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"disassembleCompleteCharacter","args":["는"],"ok":{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"defined","args":[{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}],"ok":{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"transform18th","args":[{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄷ"},{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}],"ok":{"current":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄴ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"disassembleCompleteCharacter","args":["잡"],"ok":{"choseong":"ㅈ","jungseong":"ㅏ","jongseong":"ㅂ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"defined","args":[{"choseong":"ㅈ","jungseong":"ㅏ","jongseong":"ㅂ"}],"ok":{"choseong":"ㅈ","jungseong":"ㅏ","jongseong":"ㅂ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"disassembleCompleteCharacter","args":["는"],"ok":{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"defined","args":[{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}],"ok":{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform18th.spec.ts","fn":"transform18th","args":[{"choseong":"ㅈ","jungseong":"ㅏ","jongseong":"ㅂ"},{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}],"ok":{"current":{"choseong":"ㅈ","jungseong":"ㅏ","jongseong":"ㅁ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform19th.spec.ts","fn":"disassembleCompleteCharacter","args":["담"],"ok":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㅁ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform19th.spec.ts","fn":"defined","args":[{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㅁ"}],"ok":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㅁ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform19th.spec.ts","fn":"disassembleCompleteCharacter","args":["력"],"ok":{"choseong":"ㄹ","jungseong":"ㅕ","jongseong":"ㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform19th.spec.ts","fn":"defined","args":[{"choseong":"ㄹ","jungseong":"ㅕ","jongseong":"ㄱ"}],"ok":{"choseong":"ㄹ","jungseong":"ㅕ","jongseong":"ㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform19th.spec.ts","fn":"transform19th","args":[{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㅁ"},{"choseong":"ㄹ","jungseong":"ㅕ","jongseong":"ㄱ"}],"ok":{"next":{"choseong":"ㄴ","jungseong":"ㅕ","jongseong":"ㄱ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform19th.spec.ts","fn":"disassembleCompleteCharacter","args":["막"],"ok":{"choseong":"ㅁ","jungseong":"ㅏ","jongseong":"ㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform19th.spec.ts","fn":"defined","args":[{"choseong":"ㅁ","jungseong":"ㅏ","jongseong":"ㄱ"}],"ok":{"choseong":"ㅁ","jungseong":"ㅏ","jongseong":"ㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform19th.spec.ts","fn":"disassembleCompleteCharacter","args":["론"],"ok":{"choseong":"ㄹ","jungseong":"ㅗ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform19th.spec.ts","fn":"defined","args":[{"choseong":"ㄹ","jungseong":"ㅗ","jongseong":"ㄴ"}],"ok":{"choseong":"ㄹ","jungseong":"ㅗ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform19th.spec.ts","fn":"transform19th","args":[{"choseong":"ㅁ","jungseong":"ㅏ","jongseong":"ㄱ"},{"choseong":"ㄹ","jungseong":"ㅗ","jongseong":"ㄴ"}],"ok":{"next":{"choseong":"ㄴ","jungseong":"ㅗ","jongseong":"ㄴ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform20th.spec.ts","fn":"disassembleCompleteCharacter","args":["난"],"ok":{"choseong":"ㄴ","jungseong":"ㅏ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform20th.spec.ts","fn":"defined","args":[{"choseong":"ㄴ","jungseong":"ㅏ","jongseong":"ㄴ"}],"ok":{"choseong":"ㄴ","jungseong":"ㅏ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform20th.spec.ts","fn":"disassembleCompleteCharacter","args":["로"],"ok":{"choseong":"ㄹ","jungseong":"ㅗ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform20th.spec.ts","fn":"defined","args":[{"choseong":"ㄹ","jungseong":"ㅗ","jongseong":""}],"ok":{"choseong":"ㄹ","jungseong":"ㅗ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform20th.spec.ts","fn":"transform20th","args":[{"choseong":"ㄴ","jungseong":"ㅏ","jongseong":"ㄴ"},{"choseong":"ㄹ","jungseong":"ㅗ","jongseong":""}],"ok":{"current":{"choseong":"ㄴ","jungseong":"ㅏ","jongseong":"ㄹ"},"next":{"choseong":"ㄹ","jungseong":"ㅗ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform20th.spec.ts","fn":"disassembleCompleteCharacter","args":["닳"],"ok":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄹㅎ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform20th.spec.ts","fn":"defined","args":[{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄹㅎ"}],"ok":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄹㅎ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform20th.spec.ts","fn":"disassembleCompleteCharacter","args":["는"],"ok":{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform20th.spec.ts","fn":"defined","args":[{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}],"ok":{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform20th.spec.ts","fn":"transform20th","args":[{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄹㅎ"},{"choseong":"ㄴ","jungseong":"ㅡ","jongseong":"ㄴ"}],"ok":{"current":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄹㅎ"},"next":{"choseong":"ㄹ","jungseong":"ㅡ","jongseong":"ㄴ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform9And10And11th.spec.ts","fn":"disassembleCompleteCharacter","args":["닦"],"ok":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄲ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform9And10And11th.spec.ts","fn":"defined","args":[{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄲ"}],"ok":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄲ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform9And10And11th.spec.ts","fn":"disassembleCompleteCharacter","args":["다"],"ok":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform9And10And11th.spec.ts","fn":"transform9And10And11th","args":[{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄲ"},{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":""}],"ok":{"current":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":"ㄱ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform9And10And11th.spec.ts","fn":"disassembleCompleteCharacter","args":["앉"],"ok":{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄴㅈ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform9And10And11th.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄴㅈ"}],"ok":{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄴㅈ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform9And10And11th.spec.ts","fn":"disassembleCompleteCharacter","args":["다"],"ok":{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform9And10And11th.spec.ts","fn":"transform9And10And11th","args":[{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄴㅈ"},{"choseong":"ㄷ","jungseong":"ㅏ","jongseong":""}],"ok":{"current":{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄴ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform9And10And11th.spec.ts","fn":"disassembleCompleteCharacter","args":["흙"],"ok":{"choseong":"ㅎ","jungseong":"ㅡ","jongseong":"ㄹㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform9And10And11th.spec.ts","fn":"defined","args":[{"choseong":"ㅎ","jungseong":"ㅡ","jongseong":"ㄹㄱ"}],"ok":{"choseong":"ㅎ","jungseong":"ㅡ","jongseong":"ㄹㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform9And10And11th.spec.ts","fn":"disassembleCompleteCharacter","args":["과"],"ok":{"choseong":"ㄱ","jungseong":"ㅗㅏ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transform9And10And11th.spec.ts","fn":"transform9And10And11th","args":[{"choseong":"ㅎ","jungseong":"ㅡ","jongseong":"ㄹㄱ"},{"choseong":"ㄱ","jungseong":"ㅗㅏ","jongseong":""}],"ok":{"current":{"choseong":"ㅎ","jungseong":"ㅡ","jongseong":"ㄱ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"disassembleCompleteCharacter","args":["국"],"ok":{"choseong":"ㄱ","jungseong":"ㅜ","jongseong":"ㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"defined","args":[{"choseong":"ㄱ","jungseong":"ㅜ","jongseong":"ㄱ"}],"ok":{"choseong":"ㄱ","jungseong":"ㅜ","jongseong":"ㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"disassembleCompleteCharacter","args":["밥"],"ok":{"choseong":"ㅂ","jungseong":"ㅏ","jongseong":"ㅂ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"defined","args":[{"choseong":"ㅂ","jungseong":"ㅏ","jongseong":"ㅂ"}],"ok":{"choseong":"ㅂ","jungseong":"ㅏ","jongseong":"ㅂ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"transformHardConversion","args":[{"choseong":"ㄱ","jungseong":"ㅜ","jongseong":"ㄱ"},{"choseong":"ㅂ","jungseong":"ㅏ","jongseong":"ㅂ"}],"ok":{"next":{"choseong":"ㅃ","jungseong":"ㅏ","jongseong":"ㅂ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"disassembleCompleteCharacter","args":["신"],"ok":{"choseong":"ㅅ","jungseong":"ㅣ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"defined","args":[{"choseong":"ㅅ","jungseong":"ㅣ","jongseong":"ㄴ"}],"ok":{"choseong":"ㅅ","jungseong":"ㅣ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"disassembleCompleteCharacter","args":["고"],"ok":{"choseong":"ㄱ","jungseong":"ㅗ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"defined","args":[{"choseong":"ㄱ","jungseong":"ㅗ","jongseong":""}],"ok":{"choseong":"ㄱ","jungseong":"ㅗ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"transformHardConversion","args":[{"choseong":"ㅅ","jungseong":"ㅣ","jongseong":"ㄴ"},{"choseong":"ㄱ","jungseong":"ㅗ","jongseong":""}],"ok":{"next":{"choseong":"ㄲ","jungseong":"ㅗ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"disassembleCompleteCharacter","args":["넓"],"ok":{"choseong":"ㄴ","jungseong":"ㅓ","jongseong":"ㄹㅂ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"defined","args":[{"choseong":"ㄴ","jungseong":"ㅓ","jongseong":"ㄹㅂ"}],"ok":{"choseong":"ㄴ","jungseong":"ㅓ","jongseong":"ㄹㅂ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"disassembleCompleteCharacter","args":["게"],"ok":{"choseong":"ㄱ","jungseong":"ㅔ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"defined","args":[{"choseong":"ㄱ","jungseong":"ㅔ","jongseong":""}],"ok":{"choseong":"ㄱ","jungseong":"ㅔ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"transformHardConversion","args":[{"choseong":"ㄴ","jungseong":"ㅓ","jongseong":"ㄹㅂ"},{"choseong":"ㄱ","jungseong":"ㅔ","jongseong":""}],"ok":{"next":{"choseong":"ㄲ","jungseong":"ㅔ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"disassembleCompleteCharacter","args":["힘"],"ok":{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":"ㅁ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"defined","args":[{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":"ㅁ"}],"ok":{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":"ㅁ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"disassembleCompleteCharacter","args":["듦"],"ok":{"choseong":"ㄷ","jungseong":"ㅡ","jongseong":"ㄹㅁ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"defined","args":[{"choseong":"ㄷ","jungseong":"ㅡ","jongseong":"ㄹㅁ"}],"ok":{"choseong":"ㄷ","jungseong":"ㅡ","jongseong":"ㄹㅁ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"transformHardConversion","args":[{"choseong":"ㅎ","jungseong":"ㅣ","jongseong":"ㅁ"},{"choseong":"ㄷ","jungseong":"ㅡ","jongseong":"ㄹㅁ"}],"ok":{"next":{"choseong":"ㄷ","jungseong":"ㅡ","jongseong":"ㄹㅁ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"disassembleCompleteCharacter","args":["삶"],"ok":{"choseong":"ㅅ","jungseong":"ㅏ","jongseong":"ㄹㅁ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"defined","args":[{"choseong":"ㅅ","jungseong":"ㅏ","jongseong":"ㄹㅁ"}],"ok":{"choseong":"ㅅ","jungseong":"ㅏ","jongseong":"ㄹㅁ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"disassembleCompleteCharacter","args":["은"],"ok":{"choseong":"ㅇ","jungseong":"ㅡ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅡ","jongseong":"ㄴ"}],"ok":{"choseong":"ㅇ","jungseong":"ㅡ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformHardConversion.spec.ts","fn":"transformHardConversion","args":[{"choseong":"ㅅ","jungseong":"ㅏ","jongseong":"ㄹㅁ"},{"choseong":"ㅇ","jungseong":"ㅡ","jongseong":"ㄴ"}],"ok":{"next":{"choseong":"ㅇ","jungseong":"ㅡ","jongseong":"ㄴ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"disassembleCompleteCharacter","args":["맨"],"ok":{"choseong":"ㅁ","jungseong":"ㅐ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"defined","args":[{"choseong":"ㅁ","jungseong":"ㅐ","jongseong":"ㄴ"}],"ok":{"choseong":"ㅁ","jungseong":"ㅐ","jongseong":"ㄴ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"disassembleCompleteCharacter","args":["입"],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":"ㅂ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":"ㅂ"}],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":"ㅂ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"transformNLAssimilation","args":[{"choseong":"ㅁ","jungseong":"ㅐ","jongseong":"ㄴ"},{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":"ㅂ"}],"ok":{"current":{"choseong":"ㅁ","jungseong":"ㅐ","jongseong":"ㄴ"},"next":{"choseong":"ㄴ","jungseong":"ㅣ","jongseong":"ㅂ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"disassembleCompleteCharacter","args":["알"],"ok":{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄹ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄹ"}],"ok":{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄹ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"disassembleCompleteCharacter","args":["약"],"ok":{"choseong":"ㅇ","jungseong":"ㅑ","jongseong":"ㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅑ","jongseong":"ㄱ"}],"ok":{"choseong":"ㅇ","jungseong":"ㅑ","jongseong":"ㄱ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"transformNLAssimilation","args":[{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄹ"},{"choseong":"ㅇ","jungseong":"ㅑ","jongseong":"ㄱ"}],"ok":{"current":{"choseong":"ㅇ","jungseong":"ㅏ","jongseong":"ㄹ"},"next":{"choseong":"ㄹ","jungseong":"ㅑ","jongseong":"ㄱ"}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"disassembleCompleteCharacter","args":["랑"],"ok":{"choseong":"ㄹ","jungseong":"ㅏ","jongseong":"ㅇ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"defined","args":[{"choseong":"ㄹ","jungseong":"ㅏ","jongseong":"ㅇ"}],"ok":{"choseong":"ㄹ","jungseong":"ㅏ","jongseong":"ㅇ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"disassembleCompleteCharacter","args":["이"],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"transformNLAssimilation","args":[{"choseong":"ㄹ","jungseong":"ㅏ","jongseong":"ㅇ"},{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}],"ok":{"current":{"choseong":"ㄹ","jungseong":"ㅏ","jongseong":"ㅇ"},"next":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"disassembleCompleteCharacter","args":["양"],"ok":{"choseong":"ㅇ","jungseong":"ㅑ","jongseong":"ㅇ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅑ","jongseong":"ㅇ"}],"ok":{"choseong":"ㅇ","jungseong":"ㅑ","jongseong":"ㅇ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"disassembleCompleteCharacter","args":["이"],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"transformNLAssimilation","args":[{"choseong":"ㅇ","jungseong":"ㅑ","jongseong":"ㅇ"},{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}],"ok":{"current":{"choseong":"ㅇ","jungseong":"ㅑ","jongseong":"ㅇ"},"next":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"disassembleCompleteCharacter","args":["듦"],"ok":{"choseong":"ㄷ","jungseong":"ㅡ","jongseong":"ㄹㅁ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"defined","args":[{"choseong":"ㄷ","jungseong":"ㅡ","jongseong":"ㄹㅁ"}],"ok":{"choseong":"ㄷ","jungseong":"ㅡ","jongseong":"ㄹㅁ"}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"disassembleCompleteCharacter","args":["이"],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"defined","args":[{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}],"ok":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}
+{"spec":"pronunciation/standardizePronunciation/rules/transformNLAssimilation.spec.ts","fn":"transformNLAssimilation","args":[{"choseong":"ㄷ","jungseong":"ㅡ","jongseong":"ㄹㅁ"},{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}],"ok":{"current":{"choseong":"ㄷ","jungseong":"ㅡ","jongseong":"ㅁ"},"next":{"choseong":"ㅇ","jungseong":"ㅣ","jongseong":""}}}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["ㄱㄴㄷㄹㅏㅓㅑㅙ"],"ok":"ㄱㄴㄷㄹㅏㅓㅑㅙ"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["!?"],"ok":"!?"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["hello"],"ok":"hello"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["1234567890"],"ok":"1234567890"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":[""],"ok":""}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["디귿이"],"ok":"디그시"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["지읒이"],"ok":"지으시"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["치읓이"],"ok":"치으시"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["키읔이"],"ok":"키으기"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["티읕이"],"ok":"티으시"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["피읖이"],"ok":"피으비"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["히읗이"],"ok":"히으시"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["기역이"],"ok":"기여기"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["니은이"],"ok":"니으니"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["리을이"],"ok":"리으리"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["미음이"],"ok":"미으미"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["비읍이"],"ok":"비으비"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["이응이"],"ok":"이응이"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["곧이듣다"],"ok":"고지듣따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["굳이"],"ok":"구지"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["미닫이"],"ok":"미다지"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["땀받이"],"ok":"땀바지"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["밭이"],"ok":"바치"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["벼훑이"],"ok":"벼훌치"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["굳히다"],"ok":"구치다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["닫히다"],"ok":"다치다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["묻히다"],"ok":"무치다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["학여울"],"ok":"항녀울"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["맨입"],"ok":"맨닙"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["담요"],"ok":"담뇨"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["영업용"],"ok":"영엄뇽"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["콩엿"],"ok":"콩녇"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["알약"],"ok":"알략"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["알약"],"ok":"알략"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["서울역"],"ok":"서울력"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["불여우"],"ok":"불려우"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["호랑이"],"ok":"호랑이"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["개구쟁이"],"ok":"개구쟁이"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["공이"],"ok":"공이"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["손잡이",{"hardConversion":false}],"ok":"손자비"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["고양이"],"ok":"고양이"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["윤여정"],"ok":"윤녀정"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["힘듦이 있다"],"ok":"힘드미 읻따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["담력"],"ok":"담녁"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["침략"],"ok":"침냑"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["강릉"],"ok":"강능"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["항로"],"ok":"항노"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["대통령"],"ok":"대통녕"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["막론"],"ok":"망논"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["석류"],"ok":"성뉴"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["협력"],"ok":"혐녁"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["법리"],"ok":"범니"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["먹는"],"ok":"멍는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["깎는"],"ok":"깡는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["키읔만"],"ok":"키응만"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["몫몫이"],"ok":"몽목씨"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["긁는"],"ok":"긍는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["닫는"],"ok":"단는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["짓는"],"ok":"진는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["있는"],"ok":"인는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["맞는"],"ok":"만는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["쫓는"],"ok":"쫀는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["붙는"],"ok":"분는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["놓는"],"ok":"논는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["잡는"],"ok":"잠는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["앞마당"],"ok":"암마당"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["밟는"],"ok":"밤는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["읊는"],"ok":"음는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["없는"],"ok":"엄는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["난로"],"ok":"날로"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["신라"],"ok":"실라"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["천리"],"ok":"철리"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["대관령"],"ok":"대괄령"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["칼날"],"ok":"칼랄"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["닳는"],"ok":"달른"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["핥네"],"ok":"할레"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["놓고"],"ok":"노코"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["좋던"],"ok":"조턴"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["쌓지"],"ok":"싸치"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["많고"],"ok":"만코"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["않던"],"ok":"안턴"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["닳지"],"ok":"달치"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["각하"],"ok":"가카"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["먹히다"],"ok":"머키다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["밝히다"],"ok":"발키다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["맏형"],"ok":"마텽"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["좁히다"],"ok":"조피다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["넓히다"],"ok":"널피다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["꽂히다"],"ok":"꼬치다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["앉히다"],"ok":"안치다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["숱하다"],"ok":"수타다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["옷한벌"],"ok":"오탄벌"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["빛하고"],"ok":"비타고"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["밭한마지기"],"ok":"바탄마지기"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["맞히다"],"ok":"마치다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["꽂히다"],"ok":"꼬치다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["닿소"],"ok":"다쏘"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["많소"],"ok":"만쏘"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["싫소"],"ok":"실쏘"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["놓는"],"ok":"논는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["쌓네"],"ok":"싼네"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["않네"],"ok":"안네"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["않는"],"ok":"안는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["뚫네"],"ok":"뚤레"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["뚫는"],"ok":"뚤른"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["낳은"],"ok":"나은"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["놓아"],"ok":"노아"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["쌓이다"],"ok":"싸이다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["많아"],"ok":"마나"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["않은"],"ok":"아는"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["닳아"],"ok":"다라"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["싫어도"],"ok":"시러도"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["많"],"ok":"만"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["싫"],"ok":"실"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["깎아"],"ok":"까까"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["옷이"],"ok":"오시"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["있어"],"ok":"이써"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["낮이"],"ok":"나지"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["앞으로"],"ok":"아프로"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["닭을"],"ok":"달글"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["젊어"],"ok":"절머"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["곬이"],"ok":"골씨"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["핥아"],"ok":"할타"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["닦다"],"ok":"닥따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["키읔"],"ok":"키윽"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["옷"],"ok":"옫"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["있다"],"ok":"읻따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["젖"],"ok":"젇"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["빚다"],"ok":"빋따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["꽃"],"ok":"꼳"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["솥"],"ok":"솓"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["앞"],"ok":"압"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["덮다"],"ok":"덥따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["넋"],"ok":"넉"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["앉다"],"ok":"안따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["여덟"],"ok":"여덜"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["외곬"],"ok":"외골"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["핥다"],"ok":"할따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["값"],"ok":"갑"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["닭"],"ok":"닥"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["맑다"],"ok":"막따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["삶"],"ok":"삼"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["젊다"],"ok":"점따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["읊고"],"ok":"읍꼬"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["읊다"],"ok":"읍따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["국밥"],"ok":"국빱"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["깎다"],"ok":"깍따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["넋받이"],"ok":"넉빠지"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["삯돈"],"ok":"삭똔"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["신고"],"ok":"신꼬"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["껴안다"],"ok":"껴안따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["앉고"],"ok":"안꼬"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["얹다"],"ok":"언따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["삼고"],"ok":"삼꼬"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["더듬지"],"ok":"더듬찌"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["닮고"],"ok":"담꼬"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["젊지"],"ok":"점찌"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["넓게"],"ok":"널께"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["핥다"],"ok":"할따"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["훑소"],"ok":"훌쏘"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["떫지"],"ok":"떨찌"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["닦다",{"hardConversion":false}],"ok":"닥다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["앉다",{"hardConversion":false}],"ok":"안다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["맑다",{"hardConversion":false}],"ok":"막다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["곧이듣다",{"hardConversion":false}],"ok":"고지듣다"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["국밥",{"hardConversion":false}],"ok":"국밥"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["신고",{"hardConversion":false}],"ok":"신고"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["넓게",{"hardConversion":false}],"ok":"널게"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["베갯잇"],"ok":"베갠닏"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["깻잎"],"ok":"깬닙"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["나뭇잎"],"ok":"나문닙"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["도리깻열"],"ok":"도리깬녈"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["뒷윷"],"ok":"뒨뉻"}
+{"spec":"pronunciation/standardizePronunciation/standardizePronunciation.spec.ts","fn":"standardizePronunciation","args":["전역"],"ok":"저녁"}

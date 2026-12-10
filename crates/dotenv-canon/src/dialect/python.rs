@@ -11,8 +11,8 @@ use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use super::Loaded;
 use super::tables::py_is_space;
+use super::{Budget, Loaded, MAX_EXPANSION, TOO_LARGE};
 
 fn ws_no_nl(c: char) -> bool {
     py_is_space(c) && c != '\r' && c != '\n'
@@ -226,39 +226,71 @@ fn decode_escapes(v: &str, set: &str) -> String {
     out
 }
 
+/// The first index at or after `from` whose character is in `stop` (or the length), for a
+/// sequence of queries whose `from` never decreases: each character is scanned once overall.
+struct NextStop {
+    stop: &'static [char],
+    last: Option<(usize, usize)>,
+}
+
+impl NextStop {
+    fn new(stop: &'static [char]) -> NextStop {
+        NextStop { stop, last: None }
+    }
+
+    fn find(&mut self, s: &[char], from: usize) -> usize {
+        // no stop in [previous from, previous answer), so none in [from, previous answer)
+        if let Some((f, at)) = self.last
+            && f <= from
+            && from <= at
+        {
+            return at;
+        }
+        let at = s[from..].iter().position(|c| self.stop.contains(c)).map_or(s.len(), |p| from + p);
+        self.last = Some((from, at));
+        at
+    }
+}
+
 /// `resolve_variables`: `${name}` and `${name:-default}` (name `[^}:]*`, default `[^}]*`).
 /// A name that is unset or None resolves to the default (or ""); a name set to "" stays "".
-fn interpolate(v: &str, env: &BTreeMap<String, Option<String>>) -> String {
+///
+/// Scanning afresh from every `${` that does not close would make a value made of many of
+/// them quadratic; both scans here only move forward, which gives the same matches in
+/// linear time.
+///
+/// `None` when the values fetched go beyond what is left of `budget`.
+fn interpolate(v: &str, env: &BTreeMap<String, Option<String>>, budget: &mut Budget) -> Option<String> {
     let s: Vec<char> = v.chars().collect();
     let mut out = String::new();
+    let mut name_end = NextStop::new(&['}', ':']);
+    let mut close = NextStop::new(&['}']);
     let mut i = 0;
     while i < s.len() {
         if s[i] == '$' && s.get(i + 1) == Some(&'{') {
-            let mut j = i + 2;
-            while j < s.len() && s[j] != '}' && s[j] != ':' {
-                j += 1;
-            }
-            let name: String = s[i + 2..j].iter().collect();
-            let mut default = None;
+            let j = name_end.find(&s, i + 2);
+            let mut default = j..j;
             let mut k = j;
             if s.get(k) == Some(&':') && s.get(k + 1) == Some(&'-') {
-                let mut m = k + 2;
-                while m < s.len() && s[m] != '}' {
-                    m += 1;
-                }
+                let m = close.find(&s, k + 2);
                 if m < s.len() {
-                    default = Some(s[k + 2..m].iter().collect::<String>());
+                    default = k + 2..m;
                     k = m;
                 }
             }
+            // text is copied only for a match, which consumes it
             if s.get(k) == Some(&'}') {
-                let d = default.unwrap_or_default();
-                let r = match env.get(&name) {
-                    Some(Some(x)) => x.clone(),
-                    Some(None) => String::new(),
-                    None => d,
-                };
-                out.push_str(&r);
+                let name: String = s[i + 2..j].iter().collect();
+                match env.get(&name) {
+                    Some(Some(x)) => {
+                        if !budget.take(x.len()) {
+                            return None;
+                        }
+                        out.push_str(x);
+                    }
+                    Some(None) => {}
+                    None => out.extend(&s[default]),
+                }
                 i = k + 1;
                 continue;
             }
@@ -266,7 +298,7 @@ fn interpolate(v: &str, env: &BTreeMap<String, Option<String>>) -> String {
         out.push(s[i]);
         i += 1;
     }
-    out
+    Some(out)
 }
 
 pub(super) fn load(text: &str) -> Loaded {
@@ -288,9 +320,16 @@ pub(super) fn load(text: &str) -> Loaded {
     }
     let mut r = Reader { s, pos: 0 };
     let mut values: BTreeMap<String, Option<String>> = BTreeMap::new();
+    let mut budget = Budget::new(MAX_EXPANSION);
     while r.pos < r.s.len() {
         if let Some((Some(key), value)) = r.binding() {
-            let resolved = value.map(|v| interpolate(&v, &values));
+            let resolved = match value {
+                Some(v) => match interpolate(&v, &values, &mut budget) {
+                    Some(resolved) => Some(resolved),
+                    None => return Loaded { vars: BTreeMap::new(), error: Some(TOO_LARGE) },
+                },
+                None => None,
+            };
             values.insert(key, resolved);
         }
     }

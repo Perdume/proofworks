@@ -22,6 +22,9 @@ pub struct Rule {
 
 use Severity::{High, Low, Medium};
 
+/// Shared by the `<kind>/not-checked` rules.
+const NOT_CHECKED: &str = "The programs that read this file may well accept it, and the engine behind this check does not take it in: it is nested deeper, or repeats a construct more often, or is larger, than any file written by hand. Nothing in it was compared, so it is reported instead of passed: otherwise padding a file would be a way around the check. If the file is meant to look like this, leave it out of the scan; if it arrived in a change you are reviewing, look at why.";
+
 /// Every documented rule.
 pub const RULES: &[Rule] = &[
     // ---- url ---------------------------------------------------------------
@@ -597,6 +600,275 @@ pub const RULES: &[Rule] = &[
         title: "Build metadata in SemVer, a local version in PEP 440",
         detail: "For a version like 1.2.3+build, SemVer ignores the suffix when ordering; PEP 440 sorts the local version after 1.2.3. Version comparisons differ across ecosystems.",
     },
+    // ---- files (proofkit scan) ----------------------------------------------
+    // Rules that proofkit words itself. The rules the file engines document
+    // (dockerfile/..., env/..., toml/...) are read from the engines by
+    // `scan::rule_text`.
+    Rule {
+        id: "dockerfile/not-checked",
+        severity: Medium,
+        title: "The file was not checked",
+        detail: NOT_CHECKED,
+    },
+    Rule {
+        id: "env/not-checked",
+        severity: Medium,
+        title: "The file was not checked",
+        detail: NOT_CHECKED,
+    },
+    Rule {
+        id: "terraform/not-checked",
+        severity: Medium,
+        title: "The file was not checked",
+        detail: NOT_CHECKED,
+    },
+    Rule {
+        id: "toml/not-checked",
+        severity: Medium,
+        title: "The file was not checked",
+        detail: NOT_CHECKED,
+    },
+    Rule {
+        id: "json/not-checked",
+        severity: Medium,
+        title: "The document was not checked",
+        detail: "The parsers compared here may well read this document, and the engine behind the check does not take it in, so nothing in it was compared. It is reported instead of passed: otherwise nesting or padding a document would be a way around the check. Two things lead here. Nesting deeper than 128 levels: JSON sets no limit and lets every parser set its own (RFC 8259, section 9), and they differ. Measured for this rule, Go 1.24 reads 10,000 levels and refuses the next, CPython 3.13 on Linux reads 9,998, and Node 22 read 50,000,000. A document nested that deep is therefore itself one that some programs read and others refuse. And bytes that are not UTF-8: Go puts U+FFFD where a byte inside a string is wrong and reads the rest, JavaScript does the same when the bytes are decoded the usual way (Buffer.toString, Response.json), and Python's json module refuses the bytes. If the document is meant to look like this, leave it out of the check; if it arrived in a change or a request you are reviewing, look at why.",
+    },
+    Rule {
+        id: "gitconfig/not-checked",
+        severity: Medium,
+        title: "The file was not checked",
+        detail: NOT_CHECKED,
+    },
+    Rule {
+        id: "env/loaders-disagree",
+        severity: High,
+        title: "Loaders read different values for a key",
+        detail: "The same .env file gives this variable one value in one runtime and another value, or none, in the next: python-dotenv, npm dotenv, Node's --env-file, godotenv, Docker Compose and dotenvy each have their own rules for quotes, comments, escapes and line continuations. A secret or a URL that is cut short, or a flag that stays unset, shows up only in the service that uses the other loader. Write the value in a form all six read alike. 'proofkit scan --show-values' prints what each loader gets.",
+    },
+    Rule {
+        id: "env/loader-rejects",
+        severity: Medium,
+        title: "Some loaders refuse a file that the others read",
+        detail: "One runtime starts with the variables set. Another stops with a parse error, or (where the wrapper ignores the error, as several do by default) starts with none of them set.",
+    },
+    Rule {
+        id: "env/invalid",
+        severity: Low,
+        title: "No loader reads the file",
+        detail: "All six modelled loaders report an error, so there is nothing to compare. Either this is not a .env file (a template, an encrypted copy) or it is broken for everyone.",
+    },
+    Rule {
+        id: "toml/invalid",
+        severity: Low,
+        title: "Not a TOML document",
+        detail: "The file is not valid TOML 1.1, and so not TOML 1.0 either: a conforming parser rejects it, and nothing was compared. A template that becomes TOML only after rendering ends up here. scan compares readers; it is not a syntax checker.",
+    },
+    Rule {
+        id: "json/invalid",
+        severity: Low,
+        title: "Not a JSON document",
+        detail: "Neither strict JSON (RFC 8259) nor JSON with comments and trailing commas, so no values were compared. JSON Lines, JSON5 and templates end up here. scan compares readers; it is not a syntax checker.",
+    },
+    Rule {
+        id: "json/not-strict",
+        severity: Low,
+        title: "JSON with comments or trailing commas",
+        detail: "Readers made for it accept the file (TypeScript for tsconfig.json, VS Code for its settings); JSON.parse, Python's json and Go's encoding/json reject it. That is fine while only the owning tool reads the file, and a failure on the day a script opens it with a plain JSON parser. The values in the file were compared as a JSONC reader sees them.",
+    },
+    Rule {
+        id: "csv/readers-disagree",
+        severity: High,
+        title: "CSV readers return different tables",
+        detail: "The models of Python csv, pandas, Go encoding/csv, Rust csv, papaparse, csv-parse, Ruby CSV and PHP fgetcsv were run on the file, and at least one returns rows or fields that differ from the table RFC 4180 describes. Data exported by one program and imported by another changes on the way: a field is split, a row is dropped, a line break inside a cell is altered.",
+    },
+    Rule {
+        id: "csv/reader-rejects",
+        severity: Medium,
+        title: "Some CSV readers stop on a file that the others read",
+        detail: "The models of the eight readers were run on the file, and at least one reports an error where the others return a table. An import job fails in one language and passes in another, or (where the error is caught and the rows so far are kept) loads only the first part of the file.",
+    },
+    Rule {
+        id: "csv/not-comma-separated",
+        severity: Low,
+        title: "The fields are separated by another character",
+        detail: "Split on that character (a semicolon, a tab, a bar) every row has the same number of fields; split on commas the rows do not line up. Every reader has to be told the delimiter, so comparing what they do with commas says nothing. papaparse guesses the delimiter and reads the table; readers that default to a comma see one column, or a ragged one where a decimal comma appears.",
+    },
+    Rule {
+        id: "gitconfig/invalid",
+        severity: Low,
+        title: "git cannot parse the file",
+        detail: "git stops with 'fatal: bad config line' at the line named, in every command that reads this file. Nothing else in it was checked.",
+    },
+    // ---- email -------------------------------------------------------------
+    Rule {
+        id: "email/domain-split",
+        severity: High,
+        title: "Libraries read different domains in the same address",
+        detail: "A sign-up check, a domain allow-list (\"only addresses at our company may register\") or a single sign-on rule decides on the domain that one library reads, and the mailer or the identity provider acts on the domain that another library reads. The check passes for one domain; the message, the invitation or the account goes to another. Take the domain from the library that sends the mail, and store the address that library returns, not the string that was typed.",
+    },
+    Rule {
+        id: "email/local-split",
+        severity: High,
+        title: "Libraries agree on the domain and read different mailboxes in it",
+        detail: "Quotes, comments, backslashes and white space are part of the local part for one library and decoration for another, so the same string names two users of one domain. Python's email-validator also hands back the role names of RFC 2142 (info, postmaster, abuse and a dozen more) in lowercase, whatever their case in the input. An account keyed on one reading can be claimed or reset through the other. Normalize once, with the library that delivers the mail, and compare stored addresses in that form.",
+    },
+    Rule {
+        id: "email/unstable-reparse",
+        severity: Medium,
+        title: "A parser reads its own answer as another mailbox",
+        detail: "The library takes an address out of the string, and when that address is parsed again (after it was stored, logged or written into a header) the same library reads another mailbox, or none. What was checked the first time is not what is used the second time. Keep the parts the parser returned, or refuse input whose parsed form does not parse back to itself.",
+    },
+    Rule {
+        id: "email/acceptance-diverges",
+        severity: Medium,
+        title: "Some libraries accept this address and others reject it",
+        detail: "A form validator that accepts what the mail library refuses lets a sign-up through that can never be mailed; the reverse turns away an address that works. The libraries that parse headers (Python email.utils, Go net/mail, Jakarta Mail) also accept a display name, comments and angle brackets around an address, which validators refuse: a string that only they accept is a header field, not an address to store. Validate with the rule of the component that will use the address.",
+    },
+    Rule {
+        id: "email/reader-not-modelled",
+        severity: Low,
+        title: "One library was left out of the comparison",
+        detail: "The model of Python's email-validator is verified for ASCII input without xn-- labels. On other input the library applies Unicode normalization and IDNA 2008, which the model does not reproduce. The other libraries were compared; this one was not, and the report says so instead of counting it as agreeing.",
+    },
+    Rule {
+        id: "email/not-checked",
+        severity: Medium,
+        title: "The address was not checked",
+        detail: "Longer than 1,024 bytes. SMTP carries at most 256 octets of address (RFC 5321 section 4.5.3.1.3), and libraries differ on what they do with more: Django refuses an address of more than 320 characters, Python's parseaddr reads on. The libraries were not run on it, so it is reported instead of passed: otherwise padding an address would be a way around the check.",
+    },
+    Rule {
+        id: "email/percent-hack",
+        severity: High,
+        title: "A % in the local part, which relays have routed as a second address",
+        detail: "user%host@relay is the percent hack: a relay that honours it strips its own domain and forwards the message to user@host (RFC 1123 section 5.2.16 describes the practice as the \"%-hack\"). A validator sees an address at the relay's domain, and the message can end up at another host. Refuse % in the local part unless the system is known to need it.",
+    },
+    Rule {
+        id: "email/bang-path",
+        severity: High,
+        title: "A ! in the local part: a UUCP bang path",
+        detail: "host!user@relay asks a relay that knows UUCP addressing to deliver to user at host. Few systems route these today, and one that does delivers somewhere the validator never looked at.",
+    },
+    Rule {
+        id: "email/encoded-word",
+        severity: High,
+        title: "An RFC 2047 encoded word",
+        detail: "=?utf-8?q?...?= is how a header carries text that is not ASCII. A component that decodes it (a header parser, a ticket system, a mail client) gets other characters than the validator saw, an @ or a < among them, so the decoded text can be another address. RFC 2047 section 5 forbids encoded words inside an address; refuse them there.",
+    },
+    Rule {
+        id: "email/quoted-local",
+        severity: Low,
+        title: "A quoted local part",
+        detail: "\"a b\"@example.com is valid for SMTP and in a header (RFC 5321, RFC 5322). Browsers, Ruby and several validators reject it, and libraries differ on whether the quotes belong to the address they hand back. Fine for mail, surprising for anything that compares addresses as text.",
+    },
+    Rule {
+        id: "email/quoted-at",
+        severity: High,
+        title: "An @ inside a quoted local part",
+        detail: "\"a@b\"@example.com has two at signs. A component that splits at the first one, or with a regular expression, takes what follows it for the domain; a parser that honours the quotes takes example.com.",
+    },
+    Rule {
+        id: "email/comment",
+        severity: Medium,
+        title: "A comment in the address",
+        detail: "(text) is a comment in a message header (RFC 5322) and may stand around the local part and the domain. Parsers drop it, keep it as part of the address, or stop reading at it, so the address that comes out differs from library to library. SMTP has no comments.",
+    },
+    Rule {
+        id: "email/multiple-at",
+        severity: High,
+        title: "More than one @ outside quotes",
+        detail: "Not an address in any grammar. A library that accepts it anyway splits at the first @ or at the last, and the two choices name different domains.",
+    },
+    Rule {
+        id: "email/address-list",
+        severity: High,
+        title: "A comma or semicolon: several addresses, or a group",
+        detail: "A parser asked for one address returns the first of the list, the last, or cuts inside it. A field meant for one recipient can carry a second one past a check that looked at the first.",
+    },
+    Rule {
+        id: "email/source-route",
+        severity: High,
+        title: "A source route, or a colon that may start one",
+        detail: "<@a,@b:user@c> is the obsolete source route of RFC 5322 section 4.4: deliver by way of a and b. Parsers that accept it do not agree on which of the domains is the address's own.",
+    },
+    Rule {
+        id: "email/angle-bracket",
+        severity: Medium,
+        title: "Angle brackets: what a header holds, not a bare address",
+        detail: "Name <user@example.com> is the form of a header field. A header parser returns the address inside the brackets; a validator given the whole string rejects it. Text in front of the bracket can itself look like an address.",
+    },
+    Rule {
+        id: "email/domain-literal",
+        severity: Medium,
+        title: "A domain literal, or a stray bracket",
+        detail: "user@[192.0.2.1] names an IP address in place of a host name (RFC 5321 section 4.1.3). Libraries disagree on which literals they accept, and a domain allow-list has no name to match.",
+    },
+    Rule {
+        id: "email/backslash",
+        severity: Medium,
+        title: "A backslash outside quotes",
+        detail: "RFC 5321 and RFC 5322 let a backslash escape a character only inside a quoted string, a comment or a domain literal. Python's email.utils and Jakarta Mail accept one outside as well (Fred\\ Bloggs@example.com); the other libraries here reject the address. The character after the backslash is data for one and syntax for another.",
+    },
+    Rule {
+        id: "email/whitespace",
+        severity: Medium,
+        title: "A space or tab outside quotes and comments",
+        detail: "White space around the @ or between words is folding white space for a header parser, which drops it, and an error for a validator. A browser trims it at both ends before it validates.",
+    },
+    Rule {
+        id: "email/line-break",
+        severity: High,
+        title: "A carriage return or line feed",
+        detail: "In a header, the text after the line break is a new header field (To, Bcc, Subject); in an SMTP dialogue it is a new command. An address with a line break that reaches either is an injection. Chromium removes line breaks from the value before it validates, so what a form submits is not what a script set.",
+    },
+    Rule {
+        id: "email/nul",
+        severity: High,
+        title: "A NUL character",
+        detail: "Code in C stops reading at the NUL and code in other languages does not: the same bytes are two addresses on the two sides of a library boundary.",
+    },
+    Rule {
+        id: "email/control",
+        severity: Medium,
+        title: "A control character",
+        detail: "Invisible in most displays and logs, removed by some components and kept by others, so two systems hold different strings for what looks like one address.",
+    },
+    Rule {
+        id: "email/dot-placement",
+        severity: Low,
+        title: "A local part that starts or ends with a dot, or has two in a row",
+        detail: "Not valid for SMTP or in a header: a dot stands between two atoms (RFC 5321, RFC 5322). The HTML rule for <input type=email> accepts it, and with it Chromium and Ruby's URI::MailTo, and so does Python's parseaddr; the other libraries here reject it.",
+    },
+    Rule {
+        id: "email/non-ascii",
+        severity: Low,
+        title: "Characters outside ASCII",
+        detail: "Valid only where SMTPUTF8 (RFC 6531) and UTF-8 headers (RFC 6532) are supported. Libraries from before them reject the address, and others normalize it (NFC, IDNA), so what is stored can differ from what was typed.",
+    },
+    Rule {
+        id: "email/folding",
+        severity: Medium,
+        title: "A character that case folding or IDNA mapping turns into another",
+        detail: "The long s (U+017F) and the Kelvin sign (U+212A) become s and k, the dotted and dotless i of Turkish become i, sharp s becomes ss, fullwidth letters become ASCII. A system that folds or maps before it compares takes the address for equal to an ASCII one that another system keeps apart: one account in one place, two in the other.",
+    },
+    Rule {
+        id: "email/invisible",
+        severity: Medium,
+        title: "An invisible character",
+        detail: "A zero-width character, a soft hyphen or a direction control. Two addresses that look the same are different strings, and a direction control shows the parts of an address in another order than they are stored in.",
+    },
+    Rule {
+        id: "email/lookalike-separator",
+        severity: High,
+        title: "A Unicode @ or dot that maps to the ASCII one",
+        detail: "The fullwidth @ (U+FF20) and the ideographic, fullwidth and halfwidth full stops (U+3002, U+FF0E, U+FF61) become @ and . under NFKC or IDNA mapping. A component that normalizes sees a separator, and so another domain or local part, where a component that does not sees an ordinary character.",
+    },
+    Rule {
+        id: "email/punycode",
+        severity: Low,
+        title: "An xn-- label in the domain",
+        detail: "The domain is an internationalized name in its ASCII form. Software that decodes it for display shows other characters than the ones stored, which may imitate another domain. Compare and store the ASCII form.",
+    },
 ];
 
 /// The rule with this id.
@@ -610,6 +882,18 @@ pub fn describe(id: &str) -> (Severity, String) {
     match find(id) {
         Some(rule) => (rule.severity, rule.title.to_string()),
         None => (Severity::Medium, format!("{} (reported by the engine; no description yet)", id)),
+    }
+}
+
+/// A rule in one sentence, for a finding that is shown without the rule's
+/// page: the title, and the first sentence of the detail.
+pub fn sentence(id: &str) -> String {
+    match find(id) {
+        Some(rule) => {
+            let first = rule.detail.split_inclusive(". ").next().unwrap_or(rule.detail).trim_end();
+            format!("{}: {first}", rule.title)
+        }
+        None => describe(id).1,
     }
 }
 

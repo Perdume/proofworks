@@ -9,6 +9,13 @@
 //! whitespace, object keys sorted by their UTF-16 code units, numbers formatted
 //! by the ECMAScript `Number` rule, and strings with the minimal JSON escaping.
 //!
+//! A document outside I-JSON, which RFC 8785 takes as its input, has no
+//! canonical form: [`canonicalize`] answers [`Error::DuplicateName`] for an
+//! object that names a member twice, [`Error::NotADouble`] for a number
+//! outside the doubles and [`Error::LoneSurrogate`] for a surrogate without
+//! its pair. Past [`MAX_DEPTH`] levels of nesting it answers
+//! [`Error::TooDeep`].
+//!
 //! The crate is `#![no_std]` (only `alloc` is required), forbids
 //! non-memory-safe code, and has zero external dependencies. Every build checks
 //! the official `cyberphone/json-canonicalization` test vectors and a large
@@ -25,6 +32,7 @@
 
 extern crate alloc;
 
+use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Write as _;
@@ -51,11 +59,67 @@ pub enum Json {
 pub enum Error {
     /// The input was not well-formed JSON.
     Json,
+    /// A number that no double holds (`1e999`). The numbers of I-JSON, and of
+    /// [`Json`], are IEEE 754 doubles; RFC 8785 (section 3.2.2.3) has an
+    /// implementation end with an error where one would be infinite.
+    NotADouble,
+    /// A `\u` escape for a surrogate without its pair (`"\ud800"`). An I-JSON
+    /// string is Unicode text, which this is not; RFC 8785 (section 3.2.2.2)
+    /// has an implementation end with an error on it.
+    LoneSurrogate,
+    /// Arrays and objects nested deeper than [`MAX_DEPTH`]. The input may be
+    /// well-formed JSON all the same: it was read up to the bracket that goes
+    /// one level too deep and no further.
+    TooDeep,
+    /// An object names a member more than once. RFC 8785 (section 3.1) takes
+    /// I-JSON, where the names in an object are unique, so such a document
+    /// has no canonical form and [`canonicalize`] refuses it. [`parse`] reads
+    /// it, keeping the last value, and never returns this.
+    DuplicateName,
 }
 
+impl core::fmt::Display for Error {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Error::Json => f.write_str("not well-formed JSON"),
+            Error::NotADouble => f.write_str("a number outside the range of doubles (I-JSON numbers are IEEE 754 doubles)"),
+            Error::LoneSurrogate => f.write_str("a \\u escape for a surrogate without its pair (I-JSON strings are Unicode text)"),
+            Error::TooDeep => write!(f, "nested deeper than {MAX_DEPTH} levels"),
+            Error::DuplicateName => f.write_str("an object names a member more than once (RFC 8785 takes I-JSON, where names are unique)"),
+        }
+    }
+}
+
+/// How many arrays and objects may be open at once for [`parse`] to read a
+/// document.
+///
+/// RFC 8259 (section 9) lets an implementation limit the depth of nesting,
+/// and this one has to: the parser, [`canonicalize_value`] and the destructor
+/// of [`Json`] each go one level down the call stack for every level of the
+/// value, so without a limit one line of `[[[[...` would exhaust the stack.
+/// 128 is the number serde_json has as its default recursion limit (it reads
+/// 127 levels and refuses the 128th bracket) and `jsonguard::parse` as its
+/// depth cap.
+///
+/// A [`Json`] built by hand can be deeper than what [`parse`] returns; its
+/// depth is then the caller's to bound.
+pub const MAX_DEPTH: usize = 128;
+
 /// Parse `input` and return its RFC 8785 canonical form.
+///
+/// [`Error::TooDeep`] for a document nested deeper than [`MAX_DEPTH`], and
+/// [`Error::DuplicateName`] for one in which an object names a member more
+/// than once: which of the values is meant is not something a canonical form
+/// may decide, and a signature over the choice would cover a document the
+/// signer did not write. (To canonicalize such a document as ECMAScript's
+/// `JSON.parse` reads it, with the last value: [`parse`], then
+/// [`canonicalize_value`].)
 pub fn canonicalize(input: &str) -> Result<String, Error> {
-    let v = parse(input)?;
+    let mut p = Parser { b: input.as_bytes(), i: 0, open: 0, repeated: false };
+    let v = p.document()?;
+    if p.repeated {
+        return Err(Error::DuplicateName);
+    }
     Ok(canonicalize_value(&v))
 }
 
@@ -338,23 +402,38 @@ impl Big {
 // ---------------------------------------------------------------------------
 
 /// Parse a JSON document into a [`Json`] value (numbers become doubles).
+///
+/// At most [`MAX_DEPTH`] arrays and objects may be open at once; a document
+/// that goes deeper is [`Error::TooDeep`], whatever follows.
+///
+/// A name that comes again in an object keeps its first place and takes the
+/// last value, as in ECMAScript's `JSON.parse`. ([`canonicalize`] refuses
+/// such a document.)
 pub fn parse(input: &str) -> Result<Json, Error> {
-    let mut p = Parser { b: input.as_bytes(), i: 0 };
-    p.ws();
-    let v = p.value()?;
-    p.ws();
-    if p.i != p.b.len() {
-        return Err(Error::Json);
-    }
-    Ok(v)
+    Parser { b: input.as_bytes(), i: 0, open: 0, repeated: false }.document()
 }
 
 struct Parser<'a> {
     b: &'a [u8],
     i: usize,
+    /// Arrays and objects open around the current position.
+    open: usize,
+    /// Some object named a member more than once.
+    repeated: bool,
 }
 
 impl<'a> Parser<'a> {
+    /// One value and nothing after it.
+    fn document(&mut self) -> Result<Json, Error> {
+        self.ws();
+        let v = self.value()?;
+        self.ws();
+        if self.i != self.b.len() {
+            return Err(Error::Json);
+        }
+        Ok(v)
+    }
+
     fn peek(&self) -> Option<u8> {
         self.b.get(self.i).copied()
     }
@@ -367,8 +446,15 @@ impl<'a> Parser<'a> {
 
     fn value(&mut self) -> Result<Json, Error> {
         match self.peek() {
-            Some(b'{') => self.object(),
-            Some(b'[') => self.array(),
+            Some(c @ (b'{' | b'[')) => {
+                if self.open == MAX_DEPTH {
+                    return Err(Error::TooDeep);
+                }
+                self.open += 1;
+                let v = if c == b'{' { self.object() } else { self.array() };
+                self.open -= 1;
+                v
+            }
             Some(b'"') => Ok(Json::String(self.string()?)),
             Some(b't') => self.literal(b"true", Json::Bool(true)),
             Some(b'f') => self.literal(b"false", Json::Bool(false)),
@@ -388,8 +474,12 @@ impl<'a> Parser<'a> {
     }
 
     fn object(&mut self) -> Result<Json, Error> {
+        /// Up to this many members a new key is compared with each of them.
+        const SMALL: usize = 32;
         self.i += 1;
         let mut out: Vec<(String, Json)> = Vec::new();
+        // Where each key is in `out`, once there are more than `SMALL`.
+        let mut places: Option<BTreeMap<String, usize>> = None;
         self.ws();
         if self.peek() == Some(b'}') {
             self.i += 1;
@@ -408,9 +498,32 @@ impl<'a> Parser<'a> {
             self.i += 1;
             self.ws();
             let val = self.value()?;
-            match out.iter_mut().find(|(k, _)| *k == key) {
-                Some(e) => e.1 = val,
-                None => out.push((key, val)),
+            // A key that was there already keeps its place and takes the new
+            // value. Looking through the members is the fastest way to find it
+            // in a small object, and takes time in the square of their number
+            // in a big one, so past `SMALL` members the places are indexed.
+            let seen = match &mut places {
+                Some(places) => places.get(&key).copied(),
+                None if out.len() < SMALL => out.iter().position(|(k, _)| *k == key),
+                None => {
+                    let index: BTreeMap<String, usize> =
+                        out.iter().enumerate().map(|(at, (k, _))| (k.clone(), at)).collect();
+                    let seen = index.get(&key).copied();
+                    places = Some(index);
+                    seen
+                }
+            };
+            match seen {
+                Some(at) => {
+                    self.repeated = true;
+                    out[at].1 = val;
+                }
+                None => {
+                    if let Some(places) = &mut places {
+                        places.insert(key.clone(), out.len());
+                    }
+                    out.push((key, val));
+                }
             }
             self.ws();
             match self.peek() {
@@ -471,17 +584,17 @@ impl<'a> Parser<'a> {
                             let cp = self.hex4()?;
                             if (0xd800..=0xdbff).contains(&cp) {
                                 if self.b.get(self.i) != Some(&b'\\') || self.b.get(self.i + 1) != Some(&b'u') {
-                                    return Err(Error::Json);
+                                    return Err(Error::LoneSurrogate);
                                 }
                                 self.i += 2;
                                 let lo = self.hex4()?;
                                 if !(0xdc00..=0xdfff).contains(&lo) {
-                                    return Err(Error::Json);
+                                    return Err(Error::LoneSurrogate);
                                 }
                                 let c = 0x10000 + ((cp - 0xd800) << 10) + (lo - 0xdc00);
                                 s.push(char::from_u32(c).ok_or(Error::Json)?);
                             } else if (0xdc00..=0xdfff).contains(&cp) {
-                                return Err(Error::Json);
+                                return Err(Error::LoneSurrogate);
                             } else {
                                 s.push(char::from_u32(cp).ok_or(Error::Json)?);
                             }
@@ -559,7 +672,7 @@ impl<'a> Parser<'a> {
         let text = core::str::from_utf8(&self.b[start..self.i]).map_err(|_| Error::Json)?;
         let n = text.parse::<f64>().map_err(|_| Error::Json)?;
         if n.to_bits() & 0x7ff0_0000_0000_0000 == 0x7ff0_0000_0000_0000 {
-            return Err(Error::Json); // overflowed to infinity
+            return Err(Error::NotADouble); // overflowed to infinity
         }
         Ok(Json::Number(n))
     }

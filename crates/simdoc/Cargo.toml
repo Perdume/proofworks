@@ -1,0 +1,24 @@
+[package]
+name = "simdoc"
+version = "0.1.0"
+description = "Zero-dependency no_std document fingerprinting (winnowing, as MOSS does): every pair of documents that shares a passage, the passages mapped back to the original text, excluded boilerplate, a guaranteed minimum match length"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/simdoc"
+publish = false
+keywords = ["plagiarism", "winnowing", "fingerprint", "korean", "moss"]
+categories = ["algorithms", "text-processing", "no-std"]
+
+[features]
+default = ["std"]
+# `std` adds the command line tool.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "simdoc"
+path = "src/bin/simdoc.rs"
+required-features = ["std"]

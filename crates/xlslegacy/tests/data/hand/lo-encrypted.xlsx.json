@@ -1,0 +1,2 @@
+exit 1
+xlslegacy: lo-encrypted.xlsx: the workbook is protected with a password (an .xlsx with ECMA-376 encryption)

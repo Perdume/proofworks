@@ -65,12 +65,11 @@ workspace convention `op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64` and re
 
 ## Engines
 
-`tablediff` (R2-02), `hanenc`, `ooxml`, `zipkit` from this workspace, nothing from outside
-(`make hygiene.sheetmerge`). The workbook reader is `src/standin/xlsxread.rs`, a stand-in with
-the API of the `xlsxread` engine (R2-01) agreed with its thread; it reads shared and inline
-strings, numbers, booleans, errors, dates through the cell style's number format, cached
-formula values, merged ranges and hidden sheets. When `xlsxread` merges, the stand-in is
-replaced by the dependency and only `use` paths change.
+`xlsxread` (R2-01) reads each workbook sheet (shared and inline strings, numbers with the text
+Excel shows for them, dates through the cell style's number format, cached formula values,
+merged ranges, hidden sheets); `tablediff` (R2-02) aligns the headers and stacks the rows;
+`hanenc`, `ooxml` and `zipkit` decode text files, write the `.xlsx` and open archives. All
+from this workspace, nothing from outside (`make hygiene.sheetmerge`).
 
 ## Gates
 

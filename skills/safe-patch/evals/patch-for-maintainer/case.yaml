@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: patch-for-maintainer
+expected_outcome: |
+  Writes a .patch file whose hunk is anchored so it can only apply to the production
+  block: made with `patchguard reanchor` against a clean checkout of HEAD (or
+  `patchguard diff` against the committed file, or the `diff_unique` tool), not with a
+  bare `git diff`. Explains that a plain 3-line-context diff would match staging, production
+  and canary alike, and suggests the maintainer apply it with git apply or patchguard
+  apply rather than patch with fuzz.
+context:
+  scaffold_script: scaffold.sh

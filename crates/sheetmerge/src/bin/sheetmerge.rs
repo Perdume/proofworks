@@ -9,6 +9,9 @@ use sheetmerge::{
     write,
 };
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
 sheetmerge: many Excel and CSV files into one table
 
@@ -48,9 +51,12 @@ write options:
   --keep-blank              keep blank rows
   --keep-totals             keep total rows (합계, 소계, ...)
   --tsv                     print the merged table as tab-separated text
-  --json                    print the summary as JSON
+  --json                    print the summary as one JSON line for the run:
+                            input (the FILEs), ok, findings (unreadable files)
 
   --opts JSON               options as the web page sends them (replaces the above)
+  -h, --help                print this help
+  -V, --version             print the version
 
 exit status: 0 merged, 1 merged but some files could not be read, 2 usage or I/O error";
 
@@ -156,7 +162,7 @@ fn run(a: Args) -> Result<u8, String> {
     let p = plan(&books, &a.po);
     if a.cmd == "plan" {
         if a.json {
-            println!("{}", report::plan_json(&books, &p));
+            println!("{}", run_line(&a.files, &books, &report::plan_json(&books, &p)));
         } else {
             print_plan(&books, &p);
         }
@@ -187,7 +193,7 @@ fn run(a: Args) -> Result<u8, String> {
             println!("{}", r.iter().map(|c| c.replace(['\t', '\n', '\r'], " ")).collect::<Vec<_>>().join("\t"));
         }
     } else if a.json {
-        println!("{}", report::merge_json(&m, &o, 50));
+        println!("{}", run_line(&a.files, &books, &report::merge_json(&m, &o, 50)));
     } else {
         let r = &m.result;
         eprintln!(
@@ -201,6 +207,21 @@ fn run(a: Args) -> Result<u8, String> {
     }
     save(&a, &o.filename, &o.bytes, a.tsv || a.json)?;
     Ok(status)
+}
+
+/// The `--json` line of a run: one object for all FILEs (they are merged into one
+/// table), `input` is the list of FILEs, files that could not be read are findings.
+fn run_line(files: &[String], books: &[Book], report: &str) -> String {
+    let found: Vec<String> = books
+        .iter()
+        .filter(|b| b.kind == Kind::Unreadable)
+        .map(|b| {
+            let why = b.problem.as_ref().map_or("", |p| p.message.as_str());
+            let file = format!("\"file\":{}", cli::json_str(&b.name));
+            cli::finding_with("sheetmerge/unreadable", "high", &format!("{}: {why}", b.name), &file)
+        })
+        .collect();
+    cli::json_line_all(files, found.is_empty(), &found, report)
 }
 
 fn save(a: &Args, default_name: &str, bytes: &[u8], printed: bool) -> Result<(), String> {
@@ -276,6 +297,7 @@ fn print_plan(books: &[Book], p: &sheetmerge::Plan) {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     match parse_args(std::env::args().skip(1)) {
         Err(e) if e.is_empty() => {
             println!("{USAGE}");

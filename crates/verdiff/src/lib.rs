@@ -248,6 +248,7 @@ fn go_accepts(s: &str) -> bool {
 // ---------------------------------------------------------------------------
 
 pub mod pep440;
+pub mod pep508;
 
 /// Whether `ecosystem` accepts `s` as a version.
 ///

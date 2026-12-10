@@ -1,0 +1,18 @@
+[package]
+name = "unitdist"
+version = "0.1.0"
+description = "Zero-dependency checker for unit-distance graph claims (Hadwiger-Nelson): exact cyclotomic arithmetic, coloring certificates, symmetry case splits and a DRUP/DRAT proof checker"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/unitdist"
+publish = false
+keywords = ["unit-distance", "graph-coloring", "sat", "drat", "verification"]
+categories = ["mathematics", "command-line-utilities"]
+
+[dependencies]
+
+[[bin]]
+name = "unitdist"
+path = "src/main.rs"

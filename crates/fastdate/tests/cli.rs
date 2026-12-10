@@ -51,3 +51,30 @@ fn lint_line_per_value() {
     let (ok, out) = run(&["lint", "tests/data/scan_sample.json"]);
     assert!(!ok && out.contains("scan_sample.json:1:1: Syntax"), "{out}");
 }
+
+#[test]
+fn db_check_ranges_and_text() {
+    let (ok, out) = run(&["db-check", "0000-02-29", "0044-03-15 BC"]);
+    assert!(!ok, "MariaDB has no 0000-02-29, and no BC dates");
+    for want in [
+        "date      0000-02-29 = 0001-02-29 BC, day -719469 from 1970-01-01",
+        "postgres  stored as -730426 (days since 2000-01-01), prints 0001-02-29 BC",
+        "sqlite    stored as 148704638400000 (iJD: Julian day x 86400000), prints 0000-02-29",
+        "duckdb    stored as -719469 (days since 1970-01-01), prints 0001-02-29 (BC)",
+        "mariadb   rejected: no 0000-02-29 (MariaDB's isleap(0) is false)",
+        "date      -0043-03-15 = 0044-03-15 BC, day -735160 from 1970-01-01",
+        "sqlite    stored as 147348936000000 (iJD: Julian day x 86400000), prints -0043-03-15",
+        "mariadb   out of range: 0000-01-01 ..= 9999-12-31",
+    ] {
+        assert!(out.contains(want), "missing {want:?} in\n{out}");
+    }
+    let (ok, out) = run(&["db-check", "--db", "postgres,duckdb", "1999-12-31", "-4713-11-24"]);
+    assert!(ok, "{out}");
+    assert!(out.contains("postgres  stored as -1 (days since 2000-01-01), prints 1999-12-31"), "{out}");
+    assert!(out.contains("postgres  stored as -2451545 (days since 2000-01-01), prints 4714-11-24 BC"), "{out}");
+    assert!(!out.contains("sqlite"), "{out}");
+    let (ok, out) = run(&["db-check", "--db", "sqlite", "-4713-11-24"]);
+    assert!(!ok && out.contains("sqlite    out of range: -4713-11-25 ..= 9999-12-31"), "{out}");
+    let (ok, out) = run(&["db-check", "2024-02-30"]);
+    assert!(!ok && out.contains("not a date"), "{out}");
+}

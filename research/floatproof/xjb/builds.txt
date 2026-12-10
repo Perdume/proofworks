@@ -1,0 +1,15 @@
+# name          source                          family  needs    flags
+ftoa_sse2       vendor/xjb-455270a/ftoa.cpp         ftoa    -        -O2 -DNDEBUG
+ftoa_ssse3      vendor/xjb-455270a/ftoa.cpp         ftoa    -        -O2 -DNDEBUG -mssse3
+ftoa_sse41      vendor/xjb-455270a/ftoa.cpp         ftoa    -        -O2 -DNDEBUG -mssse3 -msse4.1
+ftoa_avx512     vendor/xjb-455270a/ftoa.cpp         ftoa    avx512   -O2 -DNDEBUG -mssse3 -msse4.1 -mavx2 -mavx512f -mavx512bw -mavx512dq -mavx512vl -mavx512ifma -mavx512vbmi
+ftoa_scalar     vendor/xjb-455270a/ftoa.cpp         ftoa    -        -O2 -DNDEBUG -DXJB_USE_SIMD=0
+ftoa_pic        vendor/xjb-455270a/ftoa.cpp         ftoa    -        -O2 -DNDEBUG -fPIC -mssse3
+ftoa_arm        vendor/xjb-455270a/ftoa.cpp         ftoa    -        -O2 -DNDEBUG -DXJB_USE_SIMD=0 -DXJB_EMULATE_AARCH64
+ftoa_debug      vendor/xjb-455270a/ftoa.cpp         ftoa    -        -O1 -UNDEBUG
+modify_sse2     vendor/xjb-455270a/ftoa_modify.cpp  ftoa    -        -O2 -DNDEBUG
+modify_ssse3    vendor/xjb-455270a/ftoa_modify.cpp  ftoa    -        -O2 -DNDEBUG -mssse3
+json_sse2       vendor/xjb-455270a/ftoa_json.cpp    json    -        -O2 -DNDEBUG
+json_arm        vendor/xjb-455270a/ftoa_json.cpp    json    -        -O2 -DNDEBUG -DHAS_SSE2=0 -DHAS_NEON_OR_SSE2=0 -DXJB_EMULATE_AARCH64
+ssr_scalar      vendor/ssrjson-37f1da7/xjb.cpp      ssr     -        -O2 -DNDEBUG -DXJB_USE_SIMD=0 -Dxjb64=ssr_scalar_xjb64 -Dxjb32=ssr_scalar_xjb32
+ssr_ssse3       vendor/ssrjson-37f1da7/xjb.cpp      ssr     -        -O2 -DNDEBUG -mssse3 -Dxjb64=ssr_ssse3_xjb64 -Dxjb32=ssr_ssse3_xjb32

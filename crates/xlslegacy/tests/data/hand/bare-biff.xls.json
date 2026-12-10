@@ -1,0 +1,7 @@
+{"kind":"biff","charset":"utf-16le","date1904":false,"sheets":[
+{"name":"A","state":"visible","table":{"max_col":1,"merged":[],"cells":[
+{"r":0,"c":0,"t":"s","v":"첫째","d":"첫째"}]}},
+{"name":"B","state":"visible","table":{"max_col":1,"merged":[],"cells":[
+{"r":0,"c":0,"t":"n","v":2.0,"raw":"2","d":"2"}]}},
+{"name":"C","state":"hidden","table":{"max_col":2,"merged":[],"cells":[
+{"r":1,"c":1,"t":"n","v":3.0,"raw":"3","d":"3"}]}}]}

@@ -181,14 +181,51 @@
 |---|---|---|
 | 1 | `crates/proofkit`: 단일 바이너리 CLI. `check` 10종(url·base64·hex·int·float·percent·json·query·image·version), `canon` 5종, 코덱 13종, 체크섬 10종, 셸 단어 분리·인용, `explain`·`list`, `--json`·`--lines`·`--fail-on`, 종료 코드 0/1/2 | 완료 |
 | 1.5 | httpguard 흡수: `check` 5종 추가(ip·domain·cookie·content-type·data-url), 합계 15종. ip에는 URL 파서 행을 더해 `127.0.0.1.`·`①②⑦.0.0.1`·`%31%32%37.0.0.1`처럼 URL 파서만 주소로 읽는 호스트를 잡는다 | 완료 |
-| 2 | `scan`: 저장소 파일(Dockerfile·.env·TOML·CSV·git 설정·Terraform) 검사, 줄 번호가 붙은 결과. 요청 단위 `http` 검사(URL·Host·쿠키·Content-Type·쿼리·본문 JSON·멀티파트를 한 번에) | 예정 |
-| 3 | `mcp`: 같은 검사를 MCP 서버로 제공 | 예정 |
+| 2 | `scan`: 저장소 파일 7종(Dockerfile·.env·Terraform·TOML·JSON·CSV·git 설정)을 git이 보는 대로 훑어 파일·줄 번호로 보고. 심각도 한 척도(high 서로 다르게 읽음, medium 한쪽만 거부 또는 비교 못 함, low 참고), 출력 4종(text·json·github·sarif), `--only`·`--exclude`·`--disable`·`--as`·`--show-values`, 종료 코드 0/1/2 | 완료 |
+| 2b | 요청 단위 `http` 검사(URL·Host·쿠키·Content-Type·쿼리·본문 JSON·멀티파트를 한 번에) | 예정 |
+| 3 | `mcp`: 같은 검사를 MCP 서버로 제공. 도구 5개(`check_value`·`scan_files`·`scan_text`·`canonical_form`·`explain_rule`), 전부 읽기 전용. 프로토콜 층은 `mcpserve`(2026-07-28 무상태 프로토콜과 2024-11-05~2025-11-25 `initialize` 핸드셰이크). `proofkit mcp call TOOL JSON`으로 클라이언트 없이 한 번 호출 | 완료 |
 | 4 | 브라우저 플레이그라운드(같은 라이브러리의 wasm 빌드) | 예정 |
+| 5 | 흩어진 개발자 도구를 한 바이너리로: `proofkit mcp`가 devfacts의 MCP 도구까지 같은 서버에서 제공(플러그인은 MCP 서버 하나만 등록, `mcp call --summary`), 워크스페이스의 개발자 도구 65개(globdiff·cronspec·lockdiff·shlex 등)는 `proofkit <도구>` 하위명령. 각 도구의 `src/bin` 소스를 그대로 포함해 옵션·출력·종료 코드가 원래 바이너리와 같고, 원래 바이너리는 호환용으로 남는다 | 완료 (#317, #384) |
 
-게이트(`make verify.proofkit`, 1.5단계 기준 약 20초): 생성 입력 64,038건에서 판정이 엔진 판정과 일치(15종 중 12종), 적대적 입력 79,289건에서 패닉 없음·출력 안전·JSON 유효, 정규형 4,793건 재검사(정규형은 다시 넣어도 일치 판정이고 자기 자신이 정규형), README 콘솔 예시 21개 바이트 단위 재현, ip의 URL 파서 행은 Node.js 22 기록 4,000건(`crates/proofkit/tests/data/whatwg-host.tsv`, 생성기 `research/proofkit/whatwg-host.mjs`)과 대조. 외부 의존성 0은 번들 규칙(워크스페이스 내부 경로 의존만 허용)으로 확인한다(엔진 25개). 1단계 수치는 40,643건·55,894건·3,684건·예시 18개였다.
+게이트(`make verify.proofkit`, 빌드된 상태에서 약 6초): 생성 입력 64,038건에서 판정이 엔진 판정과 일치(15종 중 12종), 적대적 입력 79,289건에서 패닉 없음·출력 안전·JSON 유효, 정규형 4,793건 재검사(정규형은 다시 넣어도 일치 판정이고 자기 자신이 정규형), README 콘솔 예시 24개 바이트 단위 재현, ip의 URL 파서 행은 Node.js 22 기록 4,000건(`crates/proofkit/tests/data/whatwg-host.tsv`, 생성기 `research/proofkit/whatwg-host.mjs`)과 대조. 외부 의존성 0은 번들 규칙(워크스페이스 내부 경로 의존만 허용)으로 확인한다(엔진 32개). 1단계 수치는 40,643건·55,894건·3,684건·예시 18개였다.
+
+2단계(`scan`)가 게이트에 더한 것:
+
+- 생성 파일 15,533개(7종)에서 모든 지적이 엔진의 지적과 같다(같은 규칙, 같은 줄). 엔진이 증명한 portable 프로파일 안의 파일에는 지적이 없다.
+- 적대적 파일 42,028개에서 패닉 없음, 모든 지적에 설명이 있음, 출력은 인쇄 가능한 텍스트이고 JSON·SARIF가 유효.
+- 파서를 고갈시키도록 만든 파일 299개(중첩 100만 단계, 키 한 개에 점 10만 개, 끝없는 주석 블록 등)가 1 MiB 스택에서 전부 보고로 끝난다(80개는 `not-checked`).
+- 표시한 값을 넣은 `.env`·CSV·JSON·git 설정 15,000개(지적이 나온 것 14,373개)에서 어떤 지적도 그 값을 인용하지 않는다(`--show-values`를 줄 때만 값이 나온다).
+- git 인덱스 리더: 실제 git 2.43이 쓴 인덱스 4종(버전 2·3·4, SHA-1·SHA-256) 282개 경로가 `git ls-files`와 같고, 분할 인덱스는 거부하며, 손상된 인덱스 48,304개에서 패닉도 부분 목록도 없다. `research/proofkit/git-index.sh`가 기록을 다시 만들고, 무시·강제 추가·부정 패턴·중첩 저장소가 섞인 실제 저장소에서 걷기 전체를 git과 대조한다.
+- 통합 테스트 11개(`tests/scan.rs`): 종료 코드, git이 보는 대로 걷기, 읽지 못한 인덱스는 추측하지 않고 경고, 심볼릭 링크 미추적, `--exclude`·`--only`·`--disable`, `--as`, 값 비노출, 네 출력 형식의 지적 일치, 너무 큰 파일, 파서 고갈 파일, 옵션 범위.
+
+3단계(`mcp`)가 게이트에 더한 것:
+
+- 실제 바이너리를 클라이언트처럼 띄운 대화 테스트 6개(`tests/mcp.rs`): 2025 핸드셰이크와 2026 무상태 요청 모두 응답, 표준 출력에는 JSON-RPC 메시지만, 루트 밖으로 나가는 경로(절대 경로, `..`, 심볼릭 링크)는 전부 거부, 루트는 `--root` → 클라이언트가 알려 준 프로젝트 디렉터리(`CLAUDE_PROJECT_DIR`) → 시작 디렉터리 순, 디스크 파일의 값은 결과에 나오지 않고 호출자가 요청할 수도 없음, 한 번의 호출은 파일 10,000개 또는 64 MiB까지만 읽고 넘으면 `complete: false`.
+- 도구 호출 41,439건(생성 입력과 적대적 인자, 그중 9,768건은 이유를 붙여 거부): 전부 도구의 출력 스키마 안의 결과로 응답하고, `check_value`의 판정·`scan_text`의 지적·`canonical_form`의 결과가 명령줄과 같다.
+- README 콘솔 예시 26개.
+
+5단계(한 바이너리)가 게이트에 더한 것:
+
+- `tests/tools.rs`: 65개 도구 각각의 `--help`·`--version`(`proofkit <도구> 0.1.0`)·알 수 없는 옵션(종료 코드 2, `Try 'proofkit <도구> --help'.`)과 실제 호출 몇 가지(셸 단어 분리, CRC-32, 숫자 판정, glob 방언 차이, npm 범위).
+- `make cli`: `proofkit <도구> --help`의 내용이 `<도구> --help`와 같고(이름만 다름), 알 수 없는 옵션에 대한 응답도 같은지 65개 전부 대조.
+- `tests/mcp.rs`: devfacts 도구가 `--root`와 클라이언트가 알려 준 프로젝트 디렉터리를 proofkit 도구와 똑같이 따르는지.
+
+MCP 서버가 만질 수 있는 범위는 일부러 좁다. 파일을 읽는 도구는 `scan_files` 하나이고 루트 아래만 읽는다. 쓰기·프로그램 실행·네트워크 접속은 없다. `.env`·CSV·JSON 파일의 값은 `scan_files` 결과에 절대 나오지 않는다(명령줄의 `--show-values`에 해당하는 인자가 없다).
+
+게이트 밖 기록: SARIF 출력 5종(데모, 실제 패키지, 적대적 파일, 대형, 빈 결과)이 OASIS SARIF 2.1.0 스키마를 통과한다(`research/proofkit/sarif-validate.py`). PyPI·npm·crates.io에 공개된 패키지 117개를 풀어 돌린 결과는 해당 종류 파일 2,789개에 16초, 기본 기준(medium 이상)에서 Dockerfile 0/98, TOML 0/469, Terraform 0/5, JSON 3/1,964(2^53 초과 정수 2건, 짝 없는 서러게이트 1건, 모두 실제로 있는 것), `.env` 3/7과 git 설정 1/5(모두 bat·environs의 시험용 파일), CSV 45/237(대부분 csvkit·agate·bat·papaparse가 일부러 깨뜨려 둔 시험 파일, 나머지는 Latin-1 데이터와 줄바꿈 혼용)이다. 실제 파일에서 `not-checked`는 한 건도 나오지 않았다.
+
+scan의 원칙은 "비교하지 못한 것을 깨끗하다고 보이게 두지 않는다"이다. 엔진이 받아들이지 못하는 파일(너무 깊은 중첩, UTF-8이 아닌 텍스트, 4 MiB를 넘는 설정 파일)은 medium `<종류>/not-checked`로 보고하고, 건너뛴 파일은 모든 출력 형식에 남기며, `.gitignore`에 줄을 더해도 커밋된 파일은 검사에서 빠지지 않는다(git 인덱스를 직접 읽는다). `.env`·CSV·JSON의 값과 git 설정 URL의 비밀번호는 보고서에 나오지 않는다.
+
+scan을 만들며 드러난 엔진 쪽 빈틈 다섯 가지(proofkit 쪽에서는 한도를 두어 `not-checked`로 보고하고, 엔진 수정은 엔진 빈틈 스레드로 넘김): tomlguard는 점으로 이은 키가 10만 개쯤이면 재귀로 스택이 넘친다. dotenv-canon은 `${...}` 중첩에서 시간과 메모리가 제곱으로 늘고, 주석 줄이 연속되면 줄마다 한 번씩 재귀한다(`get_statement_start`, Go 원본의 재귀를 그대로 옮긴 부분; 1 MiB 스택에서 약 3만 줄). gitconfig는 `insteadOf` 항목 검사가 제곱 시간이다. csvguard는 리더 8개의 표를 모두 메모리에 두어 짧은 칸으로 채운 파일에서 입력 1바이트당 약 400바이트를 쓴다.
 
 proofkit은 엔진을 `version = "=0.1.0"`으로 정확히 고정한다. README 예시와 판정 대조가 엔진 출력과 바이트 단위로 묶여 있고, `make publish-check`의 dry run이 crates.io에 이미 있는 같은 이름의 다른 크레이트(예: `shlex` 0.1.1)로 해석되는 것을 막기 위해서다. 엔진의 `version`을 올리면 `crates/proofkit/Cargo.toml`의 해당 줄도 같이 올려야 워크스페이스가 풀린다.
 
 Node 대조에서 드러난 표준 판본 차이(urlguard README에 이미 적혀 있던 것 하나, 새로 본 것 하나): ASCII 도메인의 잘못된 `xn--` 라벨은 2026년 URL 표준에서 소문자화만 하고 통과시키지만 Node 22는 거부한다(72건). 비ASCII 도메인에서 ASCII로만 풀리는 `xn--` 라벨은 UTS #46 현행 규칙으로는 오류인데 Node 22는 받아들인다(1건). 두 경우 모두 ip 검사의 해당 행에 문구로 표시하고, 주소 판정에는 영향이 없다.
 
 묶는 과정에서 드러난 엔진 쪽 빈틈 세 가지는 PR #113에서 고쳐졌다: verdiff의 Go 판정이 `v1.2.3`과 `1.2.3`을 같은 태그로 보고(proofkit 어댑터의 보정 코드는 삭제), `1.2.3-post.1`·`-rev1`·`-r1`처럼 SemVer는 프리릴리스로, PEP 440은 post 릴리스로 읽는 표기를 모두 잡으며, spdx에는 표기용 중위 정규형 `spdx::infix`가 생겼다.
+
+## 난제 공략: R(5,5) (2026-12-09)
+
+| 크레이트 | 한 줄 정의 | 결과 | 상태 |
+|---|---|---|---|
+| ramsey | 램지 그래프 검증기 + RUP 반박을 남기는 한 정점 확장 + 다정점 재확장 + 정규 표지 + 대칭 램지 CNF + DRAT 검사기 | 43 ≤ R(5,5) ≤ 46 개선 없음. 656개 (5,5,42) 확장 불가 인증, 3정점 교체 폐포(39정점 부분그래프 377만 개) 새 그래프 0, (5,5,43)의 소수 차수 자기동형 65가지 순환 유형 중 39가지 배제(p ≥ 11 전부) | 구현됨 (crates/ramsey, research/ramsey/RESULTS.md, make verify 통과) |

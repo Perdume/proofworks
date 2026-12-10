@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF 합치기·나누기</title>
+<meta name="claude:search" content="여러 PDF 파일을 하나로 합치거나 한 PDF를 여러 개로 나누는 도구. 파일을 놓으면 쪽마다 카드가 생기고, 끌어서 순서를 바꾸고, 돌리고, 지우고, 1-3, 5, 8- 처럼 범위를 적어 고를 수 있다. 합친 PDF나 나눈 PDF 묶음(zip)을 내려받는다. 업로드 없이 이 컴퓨터 안에서만 동작하는 PDF 병합·분할·페이지 정리 도구.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top band">
+  <div class="brand"><span class="suite">안올림</span><span class="sep" aria-hidden="true">·</span><h1>PDF 합치기·나누기</h1></div>
+  <p class="promise"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="9" width="12" height="9" rx="2" fill="currentColor"/></svg>파일이 이 컴퓨터 밖으로 나가지 않아요</p>
+</header>
+
+<main class="band">
+  <label class="drop" id="drop">
+    <input type="file" id="in-files" accept=".pdf,application/pdf" multiple>
+    <svg class="art" viewBox="0 0 240 120" aria-hidden="true">
+      <g class="sheet s1"><rect x="18" y="22" width="52" height="70" rx="4"/><path d="M28 38h32M28 48h26M28 58h30"/></g>
+      <g class="sheet s2"><rect x="44" y="14" width="52" height="70" rx="4"/><path d="M54 30h32M54 40h24M54 50h30"/></g>
+      <g class="sheet s3"><rect x="70" y="28" width="52" height="70" rx="4"/><path d="M80 44h32M80 54h28M80 64h20"/></g>
+      <path d="M136 60h34" class="arrow"/><path d="M164 53l7 7-7 7" class="arrow"/>
+      <g class="sheet done"><rect x="182" y="20" width="46" height="62" rx="4"/><rect x="186" y="24" width="46" height="62" rx="4"/><rect x="190" y="28" width="46" height="62" rx="4"/><path d="M198 44h28M198 54h22M198 64h26"/></g>
+    </svg>
+    <span class="big">PDF 파일을 여기에 놓으세요</span>
+    <span class="small">또는 눌러서 고르기 · 여러 개를 한 번에 놓아도 돼요</span>
+  </label>
+  <p class="alt"><button type="button" class="link" id="try-sample">견본 파일로 먼저 해 보기</button></p>
+
+  <section id="work" hidden aria-label="쪽 정리">
+    <div class="diag">
+      <h2 id="diag-title"></h2>
+      <ul class="files" id="files"></ul>
+      <p class="addmore"><button type="button" class="link" id="add-more">파일 더 넣기</button><input type="file" id="in-more" accept=".pdf,application/pdf" multiple hidden></p>
+    </div>
+
+    <div class="toolbar" role="group" aria-label="쪽 고르기와 고친 쪽 정리">
+      <form id="pick-form" class="pick">
+        <label for="range">쪽 고르기</label>
+        <input id="range" type="text" inputmode="text" autocomplete="off" placeholder="예: 1-3, 5, 8-">
+        <button type="submit" class="ghost" id="pick">고르기</button>
+      </form>
+      <div class="acts">
+        <span id="sel-info" class="selinfo" aria-live="polite"></span>
+        <button type="button" class="ghost" id="sel-left" title="고른 쪽을 왼쪽으로 돌리기">⟲ 왼쪽으로</button>
+        <button type="button" class="ghost" id="sel-right" title="고른 쪽을 오른쪽으로 돌리기">⟳ 오른쪽으로</button>
+        <button type="button" class="ghost" id="sel-del">지우기</button>
+        <button type="button" class="ghost" id="sel-keep">고른 쪽만 남기기</button>
+        <button type="button" class="ghost" id="sel-none">고르기 취소</button>
+        <button type="button" class="ghost" id="undo" disabled>되돌리기</button>
+        <button type="button" class="ghost" id="reset">처음대로</button>
+      </div>
+      <p class="status" id="pick-status" role="status"></p>
+    </div>
+
+    <p class="hint-line">카드를 끌어서 순서를 바꿔요. 카드를 누른 뒤 <kbd>Alt</kbd>+<kbd>←</kbd><kbd>→</kbd>로 옮기고, <kbd>R</kbd>로 돌리고, <kbd>Delete</kbd>로 지울 수도 있어요. 쪽 고르기의 번호는 카드 왼쪽 위의 큰 번호예요.</p>
+    <ol class="cards" id="cards" aria-label="쪽 카드"></ol>
+
+    <div class="out">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-merge" aria-selected="true" aria-controls="merge">하나로 합치기</button>
+        <button role="tab" id="tab-split" aria-selected="false" aria-controls="split">여러 개로 나누기</button>
+      </div>
+      <section id="merge" role="tabpanel" aria-labelledby="tab-merge">
+        <div class="controls">
+          <div class="summary">
+            <p class="sumbig" id="merge-sum"></p>
+            <p class="hint" id="merge-name"></p>
+          </div>
+          <div class="get">
+            <button id="get-merge" class="primary">합친 PDF 받기</button>
+            <p class="status" id="merge-status" role="status"></p>
+            <p><button type="button" class="link" id="open-merged" hidden>받은 PDF를 브라우저에서 열어 보기</button></p>
+          </div>
+        </div>
+      </section>
+      <section id="split" role="tabpanel" aria-labelledby="tab-split" hidden>
+        <div class="controls">
+          <fieldset>
+            <legend>어떻게 나눌까요</legend>
+            <label><input type="radio" name="how" value="every" checked> <span><input type="number" id="every-n" min="1" value="2" aria-label="몇 쪽마다"> 쪽마다 한 파일</span></label>
+            <label><input type="radio" name="how" value="ranges"> 범위마다 한 파일 <input type="text" id="split-ranges" placeholder="예: 1-3, 4-6, 7-" aria-label="나눌 범위"></label>
+            <label><input type="radio" name="how" value="single"> 한 쪽씩 따로</label>
+          </fieldset>
+          <div class="get">
+            <button id="get-split" class="primary">나눈 파일 받기 (zip)</button>
+            <p class="hint" id="split-name"></p>
+            <p class="status" id="split-status" role="status"></p>
+          </div>
+        </div>
+        <ol class="parts" id="parts"></ol>
+      </section>
+    </div>
+
+    <details class="tech">
+      <summary>자세히 (기술 정보)</summary>
+      <p>쪽을 그림으로 그리지 않고 PDF의 객체를 그대로 옮겨요. 글자·그림·글꼴은 바뀌지 않고, 쪽 안의 링크와 메모도 따라가요. 목차(책갈피)와 문서 전체에 걸린 양식 정보는 새 파일에 넣지 않아요. 돌리기는 쪽의 회전 값(/Rotate)만 바꿔요.</p>
+      <div class="scroll"><table class="tech-t"><thead><tr><th>파일</th><th>PDF 판</th><th>쪽</th><th>상태</th></tr></thead><tbody id="tech-rows"></tbody></table></div>
+    </details>
+  </section>
+</main>
+
+<section class="band how">
+  <div>
+    <h2>합칠 때</h2>
+    <p>합칠 PDF를 모두 놓으면 쪽마다 카드가 생겨요. 파일마다 색이 달라 어느 파일의 쪽인지 바로 보여요. 끌어서 순서를 바꾸고, 필요 없는 쪽은 지우고, 옆으로 누운 쪽은 돌린 뒤 <b>합친 PDF 받기</b>를 누르세요.</p>
+  </div>
+  <div>
+    <h2>나눌 때</h2>
+    <p><b>여러 개로 나누기</b>에서 몇 쪽마다 끊을지, <b>1-3, 4-6, 7-</b> 처럼 범위를 적을지, 한 쪽씩 낼지 고르세요. 나뉜 파일은 <b>계약서 (1-3쪽).pdf</b> 같은 이름으로 zip 하나에 담겨요.</p>
+  </div>
+  <div>
+    <h2>파일은 어디로 가나요</h2>
+    <p>어디로도 가지 않아요. 이 페이지는 인터넷 연결 없이 이 컴퓨터 안에서만 PDF를 읽고 새로 써요. 업무망처럼 인터넷이 막힌 곳에서도, 인터넷을 끄고 써도 똑같이 동작해요.</p>
+  </div>
+</section>
+<script>/*JS*/</script>
+</body>
+</html>

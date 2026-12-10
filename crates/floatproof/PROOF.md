@@ -221,6 +221,8 @@ file starts with a comment header naming the zmij version.
   f32, subnormal and irregular paths, which this certificate covers. The two
   results are independent and agree where they overlap in method, not in
   constants.
+* Lean: section 14 states the zmij result (bits to decimal) as a Lean 4
+  theorem, checked by the Lean kernel, covering every path of the Rust port.
 
 ## 7. From the decimal to the text
 
@@ -479,3 +481,495 @@ subnormal loop bound of `threshold / 10`.
 configuration (about 5 s on 4 vCPU, build included); `make verify-full` runs the
 other five configurations. Without the cargo cache or network the link gate
 fails as UNVERIFIED rather than passing.
+
+## 9. The xjb certificates
+
+`proofs/xjb_f64.cert`, `proofs/xjb_f32_x64.cert` and
+`proofs/xjb_f32_aarch64.cert` apply the same argument to xjb
+(github.com/xjb714/xjb, commit `455270ae07ebef7e260ea20bc3b626e207bc95c2`,
+2026-11-19), the printer behind ssrJSON. The model is
+[`src/xjb.rs`](src/xjb.rs), the derivation [`src/xjb_cert.rs`](src/xjb_cert.rs),
+the independent Python derivation
+[`tools/check_xjb_cert.py`](tools/check_xjb_cert.py).
+
+**Statement.** For every finite nonzero f64 and f32, `xjb64` and `xjb32` in
+`src/ftoa.cpp` and in `src/ftoa_json.cpp`, on both their x86-64 and aarch64
+code paths, choose the decimal that section 1 specifies. ssrJSON 0.0.26's
+copy (`src/xjb/xjb.cpp`) has the same decision code; it differs only in the
+strings for NaN and infinity.
+
+**What xjb computes.** The decision part is scalar code; SIMD only turns
+the chosen digits into ASCII and counts trailing zeros
+(research/floatproof/xjb/README.md lists where).
+
+* f64: the table entry for `10^(-k-1)` is a 128-bit `(hi, lo)` built at
+  compile time by multiplying a 192-bit approximation of `10^-293` by ten with
+  truncation and adding one to the low word (and to `hi` for `10^0..10^27`,
+  which makes those entries exact). With `k = floor(q * 78913 / 2^18)`,
+  `h7 = h + 10`:
+
+      Q = floor(c * ((hi * 2^64 + lo) << h7) / 2^73),  integral = Q >> 64,  dot_one = Q mod 2^64
+
+  `up` iff `dot_one + half_ulp >= 2^64`, `down` iff `half_ulp > dot_one`,
+  `one = floor((10 * dot_one + 2^63 + 6) / 2^64)`, and `one = 2` when
+  `dot_one == 2^62`, with `half_ulp = (hi >> (10 - h7)) + even`. This is
+  zmij's shape with xjb's own table and offset 9 (zmij: 6).
+* f32: one 64-bit entry `p`, `Q = floor(c * (p << h37) / 2^64)`, `F = 36`.
+  xjb computes `m_up = (Q + half_ulp) >> 36` and `up_down = m_up > (Q -
+  half_ulp) >> 36`, which equal `integral + up` and `up or down` as above when
+  `Q >= half_ulp` (checked in every section: the smallest `Q` of the binade
+  is at least `half_ulp + 1`). The digit has a fraction-dependent bias:
+  `floor((5 * dot + 2^34 - 7 + floor(dot / 2^32)) / 2^35)` on x86-64,
+  `floor((10 * dot + 2^35 - 7 + floor(dot / 2^32)) / 2^36)` on aarch64. The
+  two differ by up to 8 units of `2^-36` near each digit step, so each gets
+  its own certificate.
+* Powers of two take a separate branch (`I` lines, checked one by one for
+  both files and both architectures), and 2^-1074 is printed from the fixed
+  string `5e-324` (`V` line).
+
+**Model-side cuts.** For zmij the thresholds are written out by hand. Here
+they are found on the model: `up` and the digit never decrease as the
+fraction grows and `down` never increases (each is a floor or comparison of a
+non-decreasing expression of `dot`), so the first fraction where each changes
+is found by bisection (`xjb_cert::model_cuts`); the f64 fraction `2^62` gets
+a cut on each side. `tools/check_xjb_cert.py` computes the same points in
+closed form (`2^F - h`, `h`, `ceil((j * 2^64 - 2^63 - 6) / 10)`, and for
+f32 the smallest `f` with `5f + floor(f / 2^32) >= j * 2^35 - 2^34 + 7`),
+so the two derivations agree only if every threshold is where the formulas
+say. A unit test samples monotonicity around every cut.
+
+**Arithmetic preconditions** checked per section: `c << h7` and `c << h37`
+fit in 64 bits, shift counts are in range, `half_ulp < 2^36` (f32), no wrap in
+`Q - half_ulp` and no overflow in `Q + half_ulp` (f32), `10^k <= 2^e <
+10^(k+1)`, and the aarch64 formula for `k` (a 128-bit product) gives the same
+`k` as the x86-64 one. The error bound `|s_max * kappa| < 1` holds with at
+least 11 spare bits for f64 and 4 for f32 (186 f64 and 93 f32 binades are
+exact).
+
+| | f64 | f32 x64 | f32 aarch64 |
+|---|---:|---:|---:|
+| sections | 2,047 | 255 | 255 |
+| gap evaluations (x 2 parities) | 26,607 | 3,311 | 3,311 |
+| boundary significands checked one by one | 5,439 | 3,317 | 3,317 |
+| residue classes | 357 (20,045,079,245,699,048 significands) | 114 (37,333,537) | 114 (37,333,537) |
+| powers of two | 2,046 x 2 files x 2 architectures | 254 | 254 |
+| failures | 0 | 0 | 0 |
+
+The f64 counts equal zmij's because the cuts (half-ulp from the same `hi`
+words, the same digit bias and special fraction) coincide; the error terms,
+table words and shifts differ.
+
+**Mutation test** (`floatproof xjb-cert mutate`, failures per certificate):
+
+| mutation | f64 | f32 x64 | f32 aarch64 |
+|---|---:|---:|---:|
+| f64 `half = 2^63` (drop xjb's `+6`) | 2 | 0 | 0 |
+| drop the f64 `dot_one == 2^62` special case | 557 | 0 | 0 |
+| drop `+ even` from `half_ulp` | 1,242 | 553 | 553 |
+| f32: drop the `- 7` from the digit constant | 0 | 525 | 525 |
+| `down = half_ulp >= dot_one` | 621 | 276 | 276 |
+| f64 `h7` one too large | 2,051 | 0 | 0 |
+| f32: drop the `dot >> 32` term of the digit | 0 | 525 | 525 |
+| f32: drop the `++one` for the three special powers of two | 0 | 3 | 3 |
+
+**Tie to the real code.** The model is a transcription, tied to the C++ by
+running it (research/floatproof/xjb, `make verify-full`): 14 builds (SSE2,
+SSSE3, SSE4.1, AVX-512 IFMA/VBMI, scalar, `-fPIC`, aarch64 scalar paths
+compiled on x86-64, assertions on; ftoa_modify.cpp; ftoa_json.cpp on both
+paths; ssrJSON's copy scalar and SSSE3) print exactly the certified decimal,
+in xjb's layout, for all 2^32 f32 bit patterns, every value the certificates
+name (both signs), the boundary corpus and 1,250,000 seeded random inputs.
+Rendering is tested, not proved; for f64 `ftoa.cpp`'s layout is Python's
+`repr`, and Python itself is used as a second oracle.
+
+## 10. Go's printing and parsing
+
+The certificates for Go 1.27's `strconv` (fast unrounded scaling) use a
+different decomposition: a lemma about Go's own `uscale` that holds off two
+windows of width `2^-64`, a count of the calls that land in those windows,
+and two short lemmas for the steps after scaling. See
+[GOUSCALE.md](GOUSCALE.md).
+
+## 11. Integer <-> float conversions (compiler-builtins)
+
+### 11.1 Statement
+
+For each of the 36 conversion functions of `compiler_builtins` 0.1.160,
+`src/float/conv.rs` (crates.io tarball SHA-256 `6376049c...83612895`; the
+copy in rustc 1.97's `library/compiler-builtins` differs only in one `use`
+line), and for every argument:
+
+* integer -> float (`__float{un,}{si,di,ti}{sf,df,tf}`: u32/u64/u128 and
+  i32/i64/i128 to f32/f64/f128): the result is the float nearest to the
+  integer, ties to the even significand, overflowing to +-infinity
+  (IEEE 754 roundTiesToEven); 0 gives +0.0;
+* float -> integer (`__fix{uns,}{sf,df,tf}{si,di,ti}`): Rust's `as`,
+  truncation toward zero, NaN -> 0, below `MIN` -> `MIN`, above `MAX` ->
+  `MAX` (unsigned: every negative value -> 0);
+* no `<<`, `>>`, `+`, `-`, unary `-` or `cast_from` on the path taken
+  overflows, so a build with debug assertions would not panic either.
+
+These are the functions Rust calls for `as` when the target has no
+instruction: every 128-bit integer <-> float conversion and every `f128`
+conversion on x86-64, and the 64-bit ones on 32-bit targets.
+
+### 11.2 One transcription, three readings
+
+`src/conv.rs` transcribes the pinned source line by line over a trait
+`Dom` whose operations are the Rust operators of the source with their
+debug-build meaning (`wrapping_shl`, `wrapping_neg` and `as` wrap; the
+others report an overflow). The same text runs on concrete values
+(`Concrete`), on BDD bit vectors (`conv_cert::Sym`) and on SMT-LIB terms
+(`conv_cert::Smt`). Branches are closures, so each reading sees the path
+condition: concrete runs only the branch taken, the BDD reading merges both
+branches with `ite` when the condition is not constant, and the SMT reading
+guards every overflow obligation with its path condition.
+
+### 11.3 The case split
+
+A class is a cube of the argument space:
+
+* integer -> float: the leading one of the magnitude at bit `k` (higher bits
+  0, bit `k` 1, lower bits free), and zero. Signed functions use the sign
+  and a cube on the magnitude `a`; the argument is `a` or its two's
+  complement, built inside the BDD (so `unsigned_abs` is checked, not
+  assumed), plus the class `-min` (`a = 2^(B-1)`).
+* float -> integer: sign and exponent field. Every exponent from `EXP_BIAS`
+  to `EXP_BIAS + B` is its own class; exponents below and above are cut into
+  aligned blocks (high exponent bits fixed, low ones free); the all-ones
+  exponent is one class (infinities and NaNs, separated by the BDD).
+
+Inside a class every shift amount of the transcription is a constant: it is
+`leading_zeros` of a word whose leading one is fixed, or a function of the
+fixed exponent bits. Shifts, casts and masks then move BDDs around, and
+`+`, `-`, comparisons and branches are computed exactly by ripple-carry and
+comparator circuits over BDDs. Nothing is approximated, so the result
+vector is the exact Boolean function of the free argument bits. If a shift
+amount were not constant the run would report it; none is.
+
+### 11.4 The specification over the same variables
+
+The specification is built from its definition, not from the code:
+
+* integer -> float: with `p = SIG_BITS + 1` and `d = k - (p - 1)` dropped
+  bits, `H` = the top `p` bits, `T` = the low `d` bits; round up iff
+  `T > 2^(d-1)` or `T = 2^(d-1)` and `H` is odd (comparators against the
+  constant half ulp); `H + up` by an adder; a carry out moves to exponent
+  `k + 1` with a zero fraction, and an exponent reaching `EXP_SAT` gives
+  the infinity pattern. For `k < p` the value is exact and the fraction is
+  the magnitude's bits placed under the leading one. Negative arguments set
+  the sign bit (roundTiesToEven is symmetric).
+* float -> integer: per class, from the exponent range: all `|v| < 1` ->
+  0; unsigned and negative -> 0; `|v| >= 2^B` (unsigned) or `2^(B-1)`
+  (signed) -> saturate by sign; in range -> `(2^SIG + frac)` placed at
+  shift `E - BIAS - SIG` (bits below the binary point fall off), negated by
+  a subtractor for negative signed values; the all-ones exponent ->
+  saturate if the fraction is 0, else 0.
+
+Reduced ordered BDDs with a fixed variable order (argument bits, most
+significant first) are canonical, so "model == specification on the class"
+is equality of node ids, bit by bit. The certificate records, per class,
+the cube, its number of free bits and the node count of the shared result
+BDD (canonical, hence the same in any correct implementation). The Python
+checker (`tools/check_conv.py`) has its own transcription (operator
+overloading, so it reads like the Rust source), its own BDDs, its own
+specification and checks coverage by interval arithmetic instead of BDDs;
+it reprints the certificate byte for byte.
+
+### 11.5 Coverage
+
+For each function the classes are disjoint and cover the argument space:
+the Rust checker builds each cube as a BDD predicate, checks it does not
+meet the union of the earlier ones, and that the union is everything (per
+sign, for signed integers: magnitudes `[0, 2^(B-1))` and `[1, 2^(B-1)]`,
+which two's complement maps one to one onto all `B`-bit patterns); the
+cube sizes sum to `2^B`. The Python checker sorts the classes as intervals
+and checks they tile the same ranges.
+
+### 11.6 The second proof: SMT
+
+`floatproof conv-cert smt` runs the transcription over SMT-LIB terms and
+writes one query per function (`proofs/conv/*.smt2`, regenerated byte for
+byte by the quick gate). The specification there is the SMT-LIB
+floating-point theory: `((_ to_fp_unsigned eb sb) RNE x)` or
+`((_ to_fp eb sb) RNE x)`, and for float -> integer `fp.isNaN`, comparisons
+with `+-2^B` and `((_ fp.to_ubv B) RTZ v)` / `fp.to_sbv`. Each query has
+two `check-sat`: the result differs, and some guarded overflow obligation
+holds. z3 5.5.0 answers `unsat` to all 72 (3 min 39 s on 4 vCPU; the
+longest is i128 -> f128, 168 s).
+
+### 11.7 Mutations, exhaustive sweeps, the real code
+
+* 11 injected defects (ties away, ties down, three sticky masks, the round
+  bit position, an exponent off by one, the saturation bound, NaN
+  saturating, negative saturation to `MAX`, the sign shift) are each
+  rejected by the certificate (`conv-cert mutate`, 2 s) and by z3
+  (`tools/run_z3_conv.py --mutants`).
+* The 12 functions with 32-bit arguments run on all 2^32 arguments against
+  `conv::reference` (plain integer arithmetic; checked against Rust's
+  native casts in the unit tests): 0 mismatches, 0 faults, digests in
+  `proofs/conv/exhaustive32.txt`. The quick gate re-runs every 256th
+  argument (`stride256.txt`).
+* `research/floatproof/intconv` compiles the pinned tarball (Cargo.lock
+  holds its SHA-256; `run.sh` checks that the compiled `conv.rs` is the
+  transcribed one, and that the toolchain's in-tree copy differs only in
+  `use` lines) and calls, for every function, the pinned crate, the
+  running toolchain's own unmangled symbol (the code `as` links) and the
+  `as` cast itself (x86-64 instructions for 64-bit and narrower integers
+  with f32/f64), on every class boundary argument and 100,000,000 random
+  arguments per function: 0 mismatches against the specification.
+
+### 11.8 Trust base and scope
+
+Trusted: the Rust compiler for the checker and the BDD package (both
+written here, cross-checked by the independent Python implementation and
+by z3 on the same transcription with a different specification), and the
+transcription's fidelity (link: the differential harness against the
+compiled pinned source and the toolchain's binary code on the boundary
+arguments of every class). Not covered: the ARM VFP assembly variants
+(`arm/*.S`, used only on ARM with the `c` feature), the C `compiler-rt`
+fallbacks, code generation for other targets, and LLVM's own saturation
+selects around the libcall for `as` (tested by the harness, not proved).
+`conv.rs` has no `f16` conversions, so none are covered.
+
+## 12. Swift's SwiftDtoa v2
+
+The binary64 and float80 certificates for Swift's float printer
+(`SwiftDtoa.cpp` of swift-6.2.4 and its Swift port in 6.4.3) use the cut and
+window machinery of section 4 with a different decision lemma: the code's
+output is fixed by which multiples of `10^(k+1)` and `10^k` lie in its scaled
+interval, so the cuts are the 20 points where an interval end crosses a
+multiple of `1/10`, and the claim is round trip + shortest (not closeness).
+See [SWIFTDTOA.md](SWIFTDTOA.md).
+
+## 13. The yy certificates (yyjson 0.13.0 and yy_double.c)
+
+`proofs/yyjson_f64.cert`, `proofs/yyjson_f32.cert` and `proofs/yy_f64.cert`
+apply sections 2-4 to ibireme's yy algorithm. Code:
+[`src/yy.rs`](src/yy.rs) (models), [`src/yycert.rs`](src/yycert.rs)
+(derivation), [`tools/check_cert_yy.py`](tools/check_cert_yy.py) (independent
+derivation).
+
+### 13.1 Targets
+
+| certificate | C function | source |
+|---|---|---|
+| `yyjson_f64.cert` | `f64_bin_to_dec` | yyjson 0.13.0 `src/yyjson.c` (tag commit 6447536, same code on master be9bd74) |
+| `yyjson_f32.cert` | `f32_bin_to_dec` (used by `YYJSON_WRITE_FP_TO_FLOAT` and float values) | same file |
+| `yy_f64.cert` | `f64_bin_to_dec` | c_numconv_benchmark bdacf33 `vendor/yy_double/yy_double.c` |
+
+The two `f64_bin_to_dec` share the yy fast path but differ where it gives up:
+yyjson calls a Schubfach implementation (round-to-odd with the table entry
+plus one), yy_double.c runs yy's own "full path", which settles exact ties by
+parity. Both are certified; yyjson is the code people run. Not covered:
+`YYJSON_WRITE_FP_TO_FIXED` (`f64_bin_to_dec_fast`, not shortest by design) and
+builds with `YYJSON_DISABLE_FAST_FP_CONV` (libc `snprintf`).
+
+**Statement.** For every finite nonzero f64 (f32) bit pattern, the model's
+`sig_dec * 10^exp_dec` equals the specification of section 1 after removing
+trailing zeros (the writers strip them).
+
+### 13.2 What yy computes
+
+With `10^k <= 2^e < 10^(k+1)` (`k = (e * 315653) >> 20`, checked per
+binade) and the table entry `P` of `10^-k` (128 bits, rounded down; f32 uses
+its high 64 bits), the fast path forms
+
+    s_hi * 2^f + s_lo = Q = floor(sig * P * 2^(h+1) / 2^64)      f = 64
+                          = floor(sig * P_hi * 2^(h+1) / 2^32)   f = 32 (f32)
+
+so `s_hi` counts units of `10^k`. It then looks only at `mod = s_hi % 10` and
+`s_lo`: with `c = (mod << (f-4)) | (s_lo >> 4)`, `half_ulp = P_hi >> (4-h)`
+(f32 `>> (36-h)`), `t0 = 10 << (f-4)`, `t1 = c + half_ulp`:
+
+* give up if `s_lo == 2^(f-1)`, if `half_ulp == c`, or if `t0 - t1 <= 1`
+  (wrapping);
+* otherwise round down to the coarse grid if `half_ulp >= c`, up if
+  `t1 >= t0`, else print `s_hi` rounded to nearest (`s_lo >= 2^(f-1)`).
+
+`t0 - t1 <= 1` is the one-unit bias from the blog post ("2e2, not 19e1"):
+the fast path refuses to decide when the upper end of the interval is within
+one unit of the next multiple of ten. In units of `U = 10 * 2^f` per coarse
+step, every decision is a threshold function of `R = Q mod U`
+(`mod = R >> f`, `s_lo = R mod 2^f`, `c = floor(R / 16)`), and
+`Q div U = floor(s_hi / 10)` is the coarse index. That is section 3 with
+`2^F` replaced by `U`.
+
+### 13.3 Derivation
+
+The exact counterpart is `x = sig * 2^e / 10^(k+1) * U mod U`, and again
+`|Q - (n * U + x)| < 2` from `|sig_max * kappa| < 1` (`margin=`). Per binade:
+
+1. **Cuts** (48 for f64 after deduplication): the fast path's thresholds,
+   each half an integer below the first integer `R` on the new side
+   (`16*half_ulp`, `16*half_ulp + 16`, `U - 16*half_ulp - 16`, `U -
+   16*half_ulp`, `U - 16*half_ulp + 16`, the nine `j * 2^f`, and `t` and `t +
+   1` for the ten tie points `t = (2j+1) * 2^(f-1)`), plus the specification's
+   `delta`, `U - delta`, ten digit midpoints, `0` and `U`.
+2. **Fallback regions.** The three give-up sets are intervals of `R`
+   (`[16*half_ulp, 16*half_ulp + 15]`, `[U - 16*half_ulp - 16, U -
+   16*half_ulp + 15]`, the ten tie points). Each becomes a window widened by
+   `RADIUS`, so a significand whose `R` falls in one has its `x` in a window.
+3. **Gaps** between cuts wider than `2*RADIUS` get one evaluation of the fast
+   path, compared with the specification for both parities. A gap where the
+   fast path gives up must lie inside a window (checked); it is not
+   evaluated.
+4. **Windows**: significands listed by `floor_sum` bisection and run through
+   the whole model (fast path and fallback) against the big-integer reference
+   (`S` lines), or, where `D` is small, **residue classes** (`K` lines). In a
+   class `x` is fixed and `R` takes at most three values; each one where the
+   fast path decides must give the specification's answer. If any gives up:
+   * yy_double.c: the full path is also a function of `R` and the parity
+     (it uses `sig_hi & 1 = mod & 1`), so it is evaluated the same way
+     (`/y` in the line);
+   * yyjson: Schubfach is checked for the whole class (`/s`). Its state is
+     `(floor(N/2^A), sticky)` for each of `vbl`, `vb`, `vbr`, where `N` is the
+     exact product `(4*sig + offset) * 2^(h+1) * (P + 1)`, `A = 128` (f32:
+     64) and sticky is `floor(N / 2^(A/2)) mod 2^(A/2) > 1`. Taken relative to
+     `40 * (n - 1) * 2^A`, each `N` moves by the same constant when `sig`
+     moves by `D` (with `P*` the unrounded table value, `4 * D * 2^(h+1) * P*
+     = 40 * N_r * 2^A` where `2^e / 10^(k+1) = N_r / D`, so the step is
+     `4 * D * 2^(h+1) * (P + 1 - P*)`), so the high part is monotone along the
+     class and the sticky
+     bit is monotone while the high part is fixed. Equal states at the first
+     and last member of each parity therefore mean one state for all of them,
+     and Schubfach's result minus `10 * n` depends only on that state and the
+     parity (its comparisons are against `4*s`, `40*sp` and `4*s + 2`, all
+     moved by the same multiple of 40). The certificate checks the two states
+     and Schubfach's actual result at both ends against the specification.
+5. **Powers of two** (`sig_raw == 0`, 2,046 for f64): one by one (`I` lines).
+   yyjson sends them all to Schubfach; yy_double.c treats `sig_bin == 2^52`
+   as irregular, which includes `2^-1022` (raw 1, whose interval is in fact
+   symmetric); its output is still the shortest.
+
+### 13.4 Numbers
+
+| | yyjson f64 | yyjson f32 | yy_double.c f64 |
+|---|---:|---:|---:|
+| sections | 2,047 | 255 | 2,047 |
+| gap evaluations (x 2 parities) | 45,024 | 5,600 | 45,024 |
+| significands checked one by one | 10,582 (3,614 through Schubfach) | 5,966 (2,228) | 10,582 |
+| residue classes | 659 (39,283,582,901,543,433 significands; 236 with Schubfach) | 215 (73,165,400; 74) | 659 (236 with the full path) |
+| powers of two | 2,046 | 254 | 2,046 |
+| failures | 0 | 0 | 0 |
+
+The value `1.3076622631878654e65` (`raw 1239 sig 0x13de005bd620df`), which
+the author's `verify.py` reports as "enters an incorrect branch but
+coincidentally produces the correct result", is an `S` line in both f64
+certificates. Its computed `s_lo` is exactly `2^63` while the exact fraction
+is 0.69 units above, so the fast path gives up. yy_double.c's full path takes
+it for an exact tie and, because `s_hi = 13076622631878653` is odd, rounds up
+to the even neighbour, which happens to be the right answer; yyjson's
+Schubfach gets it right without luck.
+
+### 13.5 Mutations and harmless variants
+
+`floatproof yy-cert mutate` injects 8 defects; each makes the derivation fail
+(the gate stops at the first failure):
+
+| # | defect | first rejected by |
+|---|---|---|
+| 1 | drop the one-unit bias (`t0 - t1 <= 1` becomes `== 0`; yy_double.c's full path no longer treats `t0 - t1 == 1` as a tie) | yyjson f32 raw 3 |
+| 2 | drop the exact-tie check `s_lo == 2^63` | yyjson f32 raw 118 sig 0xa00000 (24414063e-10 instead of 24414062e-10) |
+| 3 | drop the `half_ulp == c` check | yyjson f32 raw 1 |
+| 4 | `half_ulp` one unit too small | yyjson f32 raw 3 |
+| 5 | Schubfach with the floor table entry (no `+1`) | yyjson f32 raw 154 class |
+| 6 | Schubfach ignores parity at the interval ends | yyjson f32 raw 152 class |
+| 7 | Schubfach rounds an exact midpoint up | yyjson f32 raw 118 sig 0xa00000 |
+| 8 | yy_double.c full path drops the `k == 0` rule for `t0 == t1` | yy_double.c raw 1077 class |
+
+Dropping only the bias (`floatproof yy-cert explain 1`) gives 520 f32 and
+3,085 f64 failures, of which 258 f32 and 563 f64 are concrete significands
+checked one by one (the same 563 for both f64 targets). Each prints one digit
+more than needed, the f64 analogue of the blog's `19e1`:
+
+| input | with the bias | without |
+|---|---|---|
+| f32 `0x55015792` | `8.888832e12` | `8.888319e12`, 7 digits |
+| f64 `0x46f0069efb362cda` | `5.20068999938048e33` | `5.200689999380479e33` |
+| f64 `0x47f52d02c7e14af6` | `4.503599627370496e38` | `4.5035996273704956e38` |
+
+`floatproof yy-cert variants` checks three changes that look like defects
+and are not: the whole certificate still goes through with 0 failures if the
+fast path uses the table entry rounded up (`P + 1`), if the irregular `k`
+uses zmij's constant `131072` instead of `131237`, or if Schubfach's sticky
+bit is `y_lo > 0` instead of `y_lo > 1`.
+
+### 13.6 Trust base and the link to the C code
+
+* Rust derivation and the Python one (`tools/check_cert_yy.py`: own yy
+  transcription with Python integers, `check_cert.py`'s length-based
+  reference and `floor_sum`) print the same bytes for all three files.
+* `research/floatproof/harness-c` fetches the pinned C sources (SHA-256
+  checked), compiles them unmodified with the system C compiler and checks:
+  both `pow10_sig_table`s equal the model's table (668 rows); every value the
+  certificates name (S, the first member of each K class, I) gives the same
+  `(sig_dec, exp_dec)` in C and in the model, equals the certified digits,
+  and the JSON writer's text parses back to the input; 1,000,000 seeded random
+  f64 through both C versions; all 2,139,095,039 positive finite f32 through
+  yyjson's `f32_bin_to_dec` equal the model (writer on every 251st). The
+  model is tied to the C code by these runs, not by a mechanised link.
+* Prior work: `verify.py` in the benchmark repository (2024) searches the
+  boundary conditions of yy_double.c's f64 fast path with three-gap counting
+  and reports the value above. It covers the fast path's give-up conditions,
+  not the full decision, f32 or yyjson's Schubfach fallback, and produces no
+  checkable artifact.
+
+## 14. The zmij result in Lean
+
+[`lean/Floatproof.lean`](../../lean/Floatproof.lean) proves the statement of
+section 1 for the model, with no Mathlib and no compiled code trusted:
+
+```lean
+theorem zmij_f64_correct (bits : Nat) (h0 : 0 < bits) (hfin : bits < 0x7ff0000000000000) :
+    Shortest (decode .f64 bits).1 (decode .f64 bits).2.1 (decode .f64 bits).2.2
+        (interpret (toDecimalBits .f64 bits)).1 (interpret (toDecimalBits .f64 bits)).2 ∧
+      CorrectlyRounded (decode .f64 bits).1 (decode .f64 bits).2.1 (decode .f64 bits).2.2
+        (interpret (toDecimalBits .f64 bits)).1 (interpret (toDecimalBits .f64 bits)).2
+```
+
+and `zmij_f32_correct` for `0 < bits < 0x7f800000`. Both depend on the axioms
+`propext`, `Classical.choice` and `Quot.sound` only (pinned with
+`#guard_msgs in #print axioms`).
+
+* **Specification** (`Floatproof/Spec.lean`, `Rat`): section 1's interval,
+  narrow at powers of two above the smallest normal. `Shortest c q narrow d k`:
+  `d·10^k` is in the interval and no multiple of `10^(k+1)` is.
+  `CorrectlyRounded`: no point of the grid `10^k` inside the interval is closer
+  to the value, and an equally close one only if `d` is even. The two
+  predicates are modelled on those of the C++ zmij Lean proof, extended by the
+  narrow interval.
+* **Model** (`Floatproof/Model.lean`): `src/zmij.rs` transcribed onto `Nat`,
+  wrap-arounds reduced `mod 2^64` explicitly. `Floatproof/Product.lean` proves
+  that the 192-bit (f64) and 128-bit (f32) products, the carry test and the
+  split compute `⌊sig·M / 2^S⌋` exactly when the operands are in range, and
+  the checker verifies they are in range for every exponent.
+* **Binades** (`Checker`, `Sound`, `Sum`): the section 4 argument with one
+  change: the error of the truncated product is used exactly,
+  `v = ⌊(y·2^(F+S) − sig·K) / (D·2^S)⌋`, with `K` the truncation of the power
+  of ten, so `v` is pinned by the residue `y` and the significand's position
+  in the binade. Residues are tiled into windows around every threshold
+  (three fraction units wide) and the gaps between them; a gap is settled at
+  its ends by monotonicity, a window of at most 64 residues residue by
+  residue, any other window by a list of its significands
+  (`Floatproof/Hits.lean`, generated by `tools/lean_hits.py`: 5,439 f64 and
+  3,327 f32 significands) that `floor_sum` proves complete. The lists
+  only steer: a wrong list makes the check fail, never pass.
+* **Bridge** (`Bridge`, `Regular`): in the unit `10^k / (2·D)` every quantity
+  of the specification is an integer, and the checker's outcome is shown to be
+  shortest and correctly rounded, after stripping trailing zeros as zmij's
+  writer does.
+* **Powers of two** (`Irregular`): `pointOK` settles one value and one
+  decimal by integer arithmetic; it is run on zmij's output for all 2,046 f64
+  and 254 f32 powers of two.
+* **Certificate** (`Floatproof/Cert/*.lean`, generated by
+  `tools/lean_certs.py`): `decide +kernel` over all 2,047 + 255 sections and
+  2,046 + 254 powers of two, 32 sections per declaration to bound the kernel's
+  memory, 11 modules for parallel checking: about 95 s on 4 cores (5 min CPU,
+  under 1 GB per module).
+
+`make lean` at the repository root builds it with warnings as errors. What it
+does not prove: that `Floatproof/Model.lean` is zmij 1.0.23 (it transcribes
+`src/zmij.rs`, whose link to the real crate is section 8), the text `write`
+produces (section 7), and negative values (zmij prints the sign and then the
+same digits).

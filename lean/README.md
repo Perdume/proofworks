@@ -18,6 +18,18 @@ export PATH="$HOME/.elan/bin:$PATH"
 make lean          # elan fetches the pinned toolchain on first use
 ```
 
+## Libraries
+
+| lib | crate | what is proved | cost |
+|---|---|---|---|
+| `Floatproof` | `crates/floatproof` | zmij 1.0.23 (serde_json's float printer, as `crates/floatproof/src/zmij.rs` transcribes it) returns the shortest round-trip decimal, correctly rounded, for every positive finite `f64` and `f32` (`zmij_f64_correct`, `zmij_f32_correct`; [details](../crates/floatproof/PROOF.md#13-the-zmij-result-in-lean)) | ~95 s on 4 cores, under 1 GB per module (`Floatproof.Cert.*`) |
+| `Medianet` | `crates/medianet` | every kernel in `crates/medianet/kernels/*.mm` returns the median (or sorts) for every input of every lawful linear order; the separable 3x3, 5x5 and 7x7 filters return the median of the window ([details](../crates/medianet/README.md#lean-proof)) | ~20 s, 3.8 GB peak (`Medianet.Proofs`) |
+
+Generated sources: `Medianet/Kernels.lean` is generated from the `.mm` files by
+`Medianet/gen_kernels.py`; `make verify` here (target `medianet-sync`) and the medianet
+crate gate fail if it is stale. `Floatproof/Hits.lean` and `Floatproof/Cert*.lean` come from
+`crates/floatproof/tools/lean_hits.py` and `lean_certs.py` (target `floatproof-sync`).
+
 ## Layout: one `lean_lib` per crate
 
 `crates/<crate>` maps to the root module `lean/<Crate>.lean` and its modules under

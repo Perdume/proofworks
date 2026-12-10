@@ -1,0 +1,6 @@
+# iso: shortest weight-3 multiple of the CRC polynomial
+# found by: hdsearch tri 0x1b 64 7500000000 4 3  (2026-12-09T17:05:20Z, 623.4 s)
+# exhaustive: every weight-3 multiple with lowest term x^0 and degree < 7500000000 was enumerated;
+# the minimum degree among them is 2302312163, so a 3-bit error is undetected from data length 2302312100 bits
+poly=0x1b width=64 weight=3 degree=2302312163 bound=7500000000
+exps=0,2242000936,2302312163

@@ -10,7 +10,12 @@ use dotenv_canon::canon::{is_any_space, is_control};
 use dotenv_canon::format::{Disagreement, FormatError, disagreement};
 use dotenv_canon::{Dialect, Loader, Rule, check, format};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
+dotenv-canon - a .env grammar that six popular loaders read the same way
+
 usage: dotenv-canon <command> [options] [FILE...]      (FILE `-` or none: standard input)
 
   check FILE...                  report every construct the six loaders may read differently
@@ -23,10 +28,21 @@ usage: dotenv-canon <command> [options] [FILE...]      (FILE `-` or none: standa
 
 loaders (D): python (python-dotenv 1.2.4), npm (dotenv 18.0.10), node (Node.js 22 --env-file),
 godotenv (1.5.1), compose (Docker Compose, compose-go 2.17.0), dotenvy (0.15.7)
-exit status: 0 clean, 1 findings, 2 usage or I/O error";
 
-fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 clean, 1 findings, 2 usage or I/O error
+";
+
+pub fn main() -> ExitCode {
+    cli::std_flags(USAGE);
+    let args: Vec<String> = cli::args().skip(1).collect();
+    if args.is_empty() {
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command");
+    }
     match run(&args) {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1),
@@ -60,6 +76,7 @@ fn show(v: &str) -> String {
 
 fn read_input(path: &str) -> Result<String, String> {
     let bytes = if path == "-" {
+        cli::stdin_or_usage(USAGE);
         let mut b = Vec::new();
         std::io::stdin().read_to_end(&mut b).map_err(|e| format!("standard input: {e}"))?;
         b
@@ -99,8 +116,8 @@ fn opts(args: &[String]) -> Result<Opts, String> {
             }
             "--write" | "-w" => o.write = true,
             "--check" => o.check = true,
-            "-h" | "--help" => return Err(USAGE.to_string()),
-            s if s.starts_with("--") => return Err(format!("unknown option {s}\n{USAGE}")),
+            "--" => o.files.extend(it.by_ref().cloned()),
+            s if s.starts_with("--") => cli::usage_error(format_args!("unknown option '{s}'")),
             s => o.files.push(s.to_string()),
         }
     }
@@ -111,7 +128,7 @@ fn opts(args: &[String]) -> Result<Opts, String> {
 }
 
 fn run(args: &[String]) -> Result<bool, String> {
-    let Some(cmd) = args.first() else { return Err(USAGE.to_string()) };
+    let Some(cmd) = args.first() else { cli::usage_error("missing command") };
     let rest = &args[1..];
     match cmd.as_str() {
         "check" => cmd_check(opts(rest)?),
@@ -119,15 +136,11 @@ fn run(args: &[String]) -> Result<bool, String> {
         "fmt" => cmd_fmt(opts(rest)?),
         "read" => cmd_read(opts(rest)?),
         "explain" => cmd_explain(rest),
-        "-h" | "--help" | "help" => {
-            println!("{USAGE}");
+        "help" => {
+            print!("{}", cli::usage_text(USAGE));
             Ok(true)
         }
-        "-V" | "--version" => {
-            println!("dotenv-canon {}", env!("CARGO_PKG_VERSION"));
-            Ok(true)
-        }
-        c => Err(format!("unknown command `{c}`\n{USAGE}")),
+        c => cli::usage_error(format_args!("unknown command '{c}'")),
     }
 }
 
@@ -143,14 +156,26 @@ fn cmd_check(o: Opts) -> Result<bool, String> {
     Ok(clean)
 }
 
+/// A load that did not end in variables: the loader's own failure, or a file beyond what
+/// the model follows, which says nothing about the loader.
+fn failure(d: Dialect, e: &str) -> String {
+    if dotenv_canon::dialect::is_model_limit(e) {
+        format!("{} is not modelled on this file: {e}", d.id())
+    } else {
+        format!("{} fails: {e}", d.id())
+    }
+}
+
 fn print_disagreement(path: &str, d: &Disagreement, among: &[Dialect]) {
     let names = |pick: &dyn Fn(usize) -> bool| -> String {
         Dialect::ALL.iter().enumerate().filter(|(i, _)| pick(*i)).map(|(_, d)| d.id()).collect::<Vec<_>>().join(", ")
     };
-    let used = |i: usize| among.is_empty() || among.contains(&Dialect::ALL[i]);
+    // a loader whose model stopped at a limit has no reading to show
+    let followed = |i: usize| !d.errors[i].is_some_and(dotenv_canon::dialect::is_model_limit);
+    let used = |i: usize| (among.is_empty() || among.contains(&Dialect::ALL[i])) && followed(i);
     for (i, e) in d.errors.iter().enumerate() {
         if let Some(e) = e {
-            println!("{path}: {} fails: {e}", Dialect::ALL[i].id());
+            println!("{path}: {}", failure(Dialect::ALL[i], e));
         }
     }
     for s in &d.keys {
@@ -223,6 +248,9 @@ fn cmd_fmt(o: Opts) -> Result<bool, String> {
                         print_disagreement(path, &d, &[]);
                         eprintln!("{path}: the loaders read this file differently; choose one with --from LOADER");
                     }
+                    FormatError::LoaderFails(d, e) if dotenv_canon::dialect::is_model_limit(e) => {
+                        eprintln!("{path}: {}", failure(d, e))
+                    }
                     FormatError::LoaderFails(d, e) => eprintln!("{path}: {} fails on this file: {e}", d.id()),
                     FormatError::BadKey(k) => {
                         eprintln!(
@@ -253,7 +281,7 @@ fn cmd_read(o: Opts) -> Result<bool, String> {
         }
         if let Some(e) = l.error {
             clean = false;
-            eprintln!("{path}: {} fails: {e}", d.id());
+            eprintln!("{path}: {}", failure(d, e));
         }
     }
     Ok(clean)

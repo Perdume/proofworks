@@ -1,0 +1,4 @@
+# sha256  file  url   (fetch.sh downloads each file and checks its hash)
+2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c  UnicodeData.txt  https://www.unicode.org/Public/17.0.0/ucd/UnicodeData.txt
+be282295c0126605e4a86c88db1ef152fcea2de36605aa2dc971ab1755342a5c  es-hangul-2.4.0.tgz  https://registry.npmjs.org/es-hangul/-/es-hangul-2.4.0.tgz
+d49911cfbfd786accb651912bf1cf089618179d9aa36f8e622ae77524159e81c  es-hangul-1.5.0.tgz  https://registry.npmjs.org/es-hangul/-/es-hangul-1.5.0.tgz

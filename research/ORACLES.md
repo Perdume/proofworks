@@ -1,6 +1,6 @@
 # Oracle drift
 
-32 crates claim "0 mismatches against the reference implementation". Each such
+46 crates claim "0 mismatches against the reference implementation". Each such
 claim rests on a corpus that a reference implementation (the *oracle*) produced
 and that the crate's tests compare against. `make oracle-drift.<crate>` (also
 the last step of `make verify-full.<crate>`) re-runs that oracle and checks
@@ -8,7 +8,7 @@ the committed corpus is exactly what it produces today.
 
 ```
 make oracle-drift.base32      # one crate
-make oracle-drift             # all 32 (about 25 s with warm caches)
+make oracle-drift             # all of them
 scripts/oracle-drift.sh --list
 ```
 
@@ -37,9 +37,9 @@ official suites from the default branch instead of the pinned commit,
 
 ## Pins
 
-- Interpreters: `scripts/oracle-pins.env` (CPython 3.13, Go 1.24, Node 22, JDK
-  21, as major.minor lines; pathguard's `std::path` probes run on whatever
-  `rustc` is installed and record its version; imgref's module oracles need Go 1.25, so that probe runs
+- Interpreters: `scripts/oracle-pins.env` (CPython 3.13, Go 1.24, Node 22, JDK 21 for
+  datefmt and pathguard, and for datefmt Ruby 3.3, PHP 8.3, as major.minor lines; pathguard's
+  `std::path` probes run on whatever `rustc` is installed and record its version; imgref's module oracles need Go 1.25, so that probe runs
   on the exact go1.25.0 toolchain the go command downloads).
 - C library probes: compiled with `-std=gnu17` (`ORACLE_CSTD`). The first CI run
   found why this matters: gcc 15 defaults to C23, and glibc >= 2.38 then maps
@@ -68,17 +68,20 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | cbor | RFC 8949 vectors, cbor/test-vectors@aba89b6 | `suite/appendix_a.json`, `tests/corpus.rs` |
 | checksum | Go `hash/*` + CPython `zlib` | `tests/corpus.rs` |
 | codeowners | Go hmarr/codeowners v1.2.1 + npm codeowners-utils 1.0.2 | `tests/corpus.rs` |
+| datefmt | JDK 21 `java.time` + `SimpleDateFormat`, ICU4J 78.3 (Maven Central, sha256-checked), npm date-fns 4.4.0, glibc `strftime` (gcc, C locale), CPython 3.13 / Ruby 3.3 / PHP 8.3 `strftime`; TZif footers of the system tz database | 16 `tests/data/{,sweep-}<dialect>.tsv`, `tests/data/zonenames.tsv`, `src/zonenames.rs` |
 | ecfg | PyPI editorconfig 0.17.1 + editorconfig-core-test@895b3a6 | `tests/corpus.rs` |
 | floatparse | Go `ParseFloat`, Python `float`, Node `Number`/`parseFloat`, C17 `strtod` | `o_{go,py,node,c}.txt`, `tests/oracle.rs` |
 | fnv | Go `hash/fnv` | `tests/corpus.rs` |
 | ghaflow | github.com workflow runs (recorded once; re-run by hand, research/ghaflow/README.md) | `research/ghaflow/oracle/{cases.json,workflows/*.yml,observed.json}` re-derived from `cases.py` and the stored API answers in `raw/` |
+| globdiff | npm minimatch 9.0.9/10.2.6/11.0.12, picomatch 4.0.7/4.0.3/2.3.2 (Node 22); bash 5.3 + patches 001-020 and git 2.56.1 built from release tarballs; PyPI editorconfig 0.17.1; CPython 3.13 (repo pin) + 3.11.15/3.12.13 recorded and 3.14.6/3.15.0b4 compared (uv, `research/globdiff/pins.env`); Go 1.27.5 toolchain with moby/patternmatcher 0.6.1 + fsutil (`research/globdiff/go/go.mod`, BuildKit v0.35.1 pins); github.com workflow runs and CODEOWNERS syntax check (recorded once; re-run by hand, research/globdiff/github/README.md) and a Go 1.24 `regexp` model that must agree with every recorded run | `tests/corpus/{random,suites,findings}.txt`; `tests/corpus/{github,codeowners}.txt` re-derived from the stored API answers in `research/globdiff/github/raw/`, `tests/corpus/github-model.txt` from the model |
 | hexguard | Go `encoding/hex`, Python `bytes.fromhex`, Node `Buffer` | `o_{go,py,node}.txt`, `tests/oracle.rs` |
 | httpdate | Go `net/http` | `tests/corpus.rs` |
 | imgref | Go distribution/reference v0.6.0, containerd v1.7.36, go-containerregistry v0.22.1 | `golden.tsv`, `tests/golden.rs` |
 | ipcanon | CPython `ipaddress` | `tests/corpus.rs`, `tests/prefix_corpus.rs` |
 | jcs | RFC 8785 vectors, cyberphone/json-canonicalization@32a4819; Node number formatting | 12 suite files, `numbers.tsv`, `tests/corpus.rs` |
-| jsonguard | Go `encoding/json`, Python `json`, Node `JSON.parse` | `cases.json`, `o_{go,py,node}.json`, `tests/oracle.rs` |
+| jsonguard | Go `encoding/json`, Python `json`, Node `JSON.parse` | `cases.json`, `o_{go,py,node}.json`, `tests/oracle.rs`; nesting: `n_{go,py,node}.tsv`, `tests/data/nesting-record.tsv` |
 | jsonpatch | RFC 6902 suite, json-patch/json-patch-tests@2a928f9; npm json-merge-patch 1.0.2 | 2 suite files, `out.json`, `tests/corpus.rs`, `tests/merge_corpus.rs` |
+| lockdiff | npm 12.2.3 (`@npmcli/arborist` loadVirtual, bundled node-semver 7.8.6) | 25 `tests/data/oracle/*/*.tsv`, 13 `tests/data/signals/*`, `changes.tsv`, `semver.tsv` |
 | maildate | CPython `email.utils`; Go `net/mail` cross-check | `tests/corpus.rs` |
 | mimeword | CPython `email.header` | `tests/corpus.rs` |
 | numguard | Go `Atoi`/`ParseInt`, Python `int`, Node `parseInt`/`Number`, C17 `strtol` | `o_{go,py,node,c}.txt`, `tests/oracle.rs` |
@@ -88,14 +91,16 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | purl | Go packageurl-go v0.1.7 | `tests/corpus.rs` |
 | qprint | CPython `binascii` | `tests/corpus.rs` |
 | qsguard | Go `ParseQuery`, Python `parse_qs`, Node `querystring` | `cases.json`, `o_{go,py,node}.json`, `tests/oracle.rs` |
+| robotsguard | google/robotstxt@22b355f (abseil 20260107.1) + CPython `urllib.robotparser` 3.12.13, 3.13 pin, 3.13.13, 3.14.4, 3.14.6 | `tests/data/oracle.txt`, `src/pytables.rs` |
 | semverreq | npm semver 7.8.6 | `tests/corpus.rs`, `tests/data/desugar.tsv` |
 | sfield | RFC 8941 suite, httpwg/structured-field-tests@d263143 | 11 suite files, `tests/corpus.rs` |
 | shlex | CPython `shlex` | `tests/corpus.rs` |
 | spdx | npm spdx-expression-parse 5.0.0, spdx-satisfies 6.0.1 (spdx-license-ids 3.0.24) | `tests/corpus.rs`, `tests/satisfies_corpus.rs`, `src/data.rs`, `src/ranges.rs` |
-| uriref | Go `net/url` | `tests/corpus.rs` |
+| uriref | Go `net/url` (go1.24.7), CPython 3.13 `urljoin` | `tests/corpus.rs`, `tests/join_corpus.rs` |
 | uritemplate | RFC 6570 suite, uri-templates/uritemplate-test@4171dac | 4 suite files, `tests/corpus.rs` |
 | uucode | CPython `binascii` | `tests/corpus.rs` |
-| verdiff | npm semver 7.8.6, PyPI packaging 26.3, Go golang.org/x/mod v0.33.0 | `tests/corpus.rs`, `tests/data/spec-{sets,contains,filter}.tsv`, `tests/data/pep440-order.tsv` |
+| verdiff | npm semver 7.8.6, PyPI packaging 26.3, Go golang.org/x/mod v0.33.0 | `tests/corpus.rs`, `tests/data/spec-{sets,contains,filter}.tsv`, `tests/data/pep440-order.tsv`, `tests/data/pep508-{reqs,markers,envs}.tsv` (PEP 508 requirements and markers; `requires_dist.txt` is a committed PyPI snapshot, not re-fetched) |
+| wheeltags | PyPI packaging 26.3 + pip 26.3 (`packaging.tags`, `pip install --dry-run` on built wheels), CPython 3.13 `str` tables | 7 `tests/data/*.tsv`, `src/unicode.rs` |
 
 The seven crates whose tests used hand-transcribed tables (floatparse,
 hexguard, imgref, jsonguard, numguard, pctguard, qsguard) now have a generated
@@ -108,6 +113,10 @@ by all three parsers); it is back in the test.
 Checked on 2026-12-09 (CPython 3.13.18, Go 1.24.7, Node 22.23.5, gcc 13 /
 glibc 2.39): all 31 `VERIFIED`; changing one byte in any of the 91 compared
 files makes its check exit 1 with the diff.
+
+datefmt was added on 2026-12-09 and checked the same day (JDK 21.0.13,
+ICU4J 78.3, date-fns 4.4.0, glibc 2.39, CPython 3.13.18, Ruby 3.3.6, PHP 8.3.6,
+tzdata 2026e): `VERIFIED`, 18 files, about 8 s with a warm ICU4J download.
 
 pathguard joined on 2026-12-09 (JDK 21.0.13.1, rustc 1.97.0 added to the
 above): `VERIFIED`, 12 files.

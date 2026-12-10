@@ -8,6 +8,7 @@
 //! carry a correct checksum, which is exactly what a checksum test needs.
 
 use crate::engine::{base62_6, crc32};
+use secretscan::bignum::Big;
 
 const ALNUM: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const URLSAFE: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-";
@@ -72,11 +73,157 @@ fn checksummed(prefix: &str, r: &mut Rng) -> String {
     format!("{prefix}{body}{}", std::str::from_utf8(&c).unwrap_or(""))
 }
 
+// ------------------------------------------------------------------ keys
+
+/// `x mod m` for a small `m`.
+fn small_mod(x: &Big, m: u32) -> u32 {
+    let mut r = 0u64;
+    for &w in x.0.iter().rev() {
+        r = ((r << 32) | w as u64) % m as u64;
+    }
+    r as u32
+}
+
+/// The odd primes below 2000, for trial division.
+fn small_primes() -> Vec<u32> {
+    (3..2000u32)
+        .step_by(2)
+        .filter(|&n| {
+            (3..)
+                .step_by(2)
+                .take_while(|d| d * d <= n)
+                .all(|d| n % d != 0)
+        })
+        .collect()
+}
+
+/// Miller-Rabin with `rounds` random bases (`n` odd, larger than 2^64).
+fn probable_prime(n: &Big, r: &mut Rng, rounds: usize) -> bool {
+    let two = Big::from_u64(2);
+    let Some(n1) = n.dec() else { return false };
+    let (mut d, mut s) = (n1.clone(), 0);
+    while !d.bit(0) {
+        d = d.divrem(&two).map(|x| x.0).unwrap_or_default();
+        s += 1;
+    }
+    'round: for _ in 0..rounds {
+        let a = Big::from_u64(2 + r.next() % (u64::MAX / 2));
+        let mut x = a.modpow(&d, n);
+        if x.is_one() || x == n1 {
+            continue;
+        }
+        for _ in 1..s {
+            x = x.mul(&x).rem(n).unwrap_or_default();
+            if x == n1 {
+                continue 'round;
+            }
+        }
+        return false;
+    }
+    true
+}
+
+/// A random prime of exactly `bits` bits (top two bits set, so the product of
+/// two has exactly `2 * bits`), with `p - 1` prime to 65537.
+fn prime(r: &mut Rng, bits: usize, small: &[u32]) -> Big {
+    loop {
+        let mut b = r.bytes(bits / 8);
+        b[0] |= 0xC0;
+        let last = b.len() - 1;
+        b[last] |= 1;
+        let n = Big::from_be(&b);
+        if small.iter().any(|&p| small_mod(&n, p) == 0) || small_mod(&n, 65537) == 1 {
+            continue;
+        }
+        if probable_prime(&n, r, 12) {
+            return n;
+        }
+    }
+}
+
+/// `a⁻¹ mod m` (extended Euclid, coefficients kept in `[0, m)`).
+fn modinv(a: &Big, m: &Big) -> Option<Big> {
+    let (mut r0, mut r1) = (m.clone(), a.rem(m)?);
+    let (mut t0, mut t1) = (Big::default(), Big::from_u64(1));
+    while !r1.is_zero() {
+        let (q, r2) = r0.divrem(&r1)?;
+        let qt = q.mul(&t1).rem(m)?;
+        let t2 = if t0 >= qt {
+            t0.sub(&qt)?
+        } else {
+            t0.add(m).sub(&qt)?
+        };
+        (r0, r1, t0, t1) = (r1, r2, t1, t2);
+    }
+    r0.is_one().then_some(t0)
+}
+
+/// DER type-length-value.
+fn tlv(tag: u8, body: &[u8]) -> Vec<u8> {
+    let mut v = vec![tag];
+    let n = body.len();
+    if n < 0x80 {
+        v.push(n as u8);
+    } else if n < 0x100 {
+        v.extend([0x81, n as u8]);
+    } else {
+        v.extend([0x82, (n >> 8) as u8, n as u8]);
+    }
+    v.extend_from_slice(body);
+    v
+}
+
+/// DER INTEGER of a non-negative number.
+fn der_int(x: &Big) -> Vec<u8> {
+    let mut b: Vec<u8> = x.to_be().into_iter().skip_while(|&c| c == 0).collect();
+    if b.first().is_none_or(|&c| c & 0x80 != 0) {
+        b.insert(0, 0);
+    }
+    tlv(0x02, &b)
+}
+
+/// A 512-bit RSA key in PKCS#8 DER whose numbers all agree (n = p·q,
+/// e·d ≡ 1, CRT values), so the engine's key arithmetic accepts it. Too short
+/// to protect anything, which is fine for a sample.
+fn rsa_pkcs8(r: &mut Rng) -> Vec<u8> {
+    let small = small_primes();
+    let e = Big::from_u64(65537);
+    loop {
+        let (a, b) = (prime(r, 256, &small), prime(r, 256, &small));
+        if a == b {
+            continue;
+        }
+        let (p, q) = if a > b { (a, b) } else { (b, a) };
+        let (Some(p1), Some(q1)) = (p.dec(), q.dec()) else {
+            continue;
+        };
+        let n = p.mul(&q);
+        let (Some(d), Some(qi)) = (modinv(&e, &p1.mul(&q1)), modinv(&q, &p)) else {
+            continue;
+        };
+        let (Some(dp), Some(dq)) = (d.rem(&p1), d.rem(&q1)) else {
+            continue;
+        };
+        let mut k = vec![0x02, 0x01, 0x00];
+        for x in [&n, &e, &d, &p, &q, &dp, &dq, &qi] {
+            k.extend(der_int(x));
+        }
+        let mut body = vec![0x02, 0x01, 0x00];
+        // AlgorithmIdentifier { rsaEncryption, NULL }
+        body.extend(tlv(
+            0x30,
+            &[
+                0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01, 0x05, 0x00,
+            ],
+        ));
+        body.extend(tlv(0x04, &tlv(0x30, &k)));
+        return tlv(0x30, &body);
+    }
+}
+
+/// A PEM private key block; `cut` keeps two lines of the body and `...`.
 fn pem(r: &mut Rng, cut: bool) -> String {
-    let len = 300 + (r.next() % 900) as usize;
-    let mut der = vec![0x30, 0x82, (len >> 8) as u8, len as u8];
-    der.extend(r.bytes(len));
-    let body = b64(&der, STD_B64, true);
+    let body = b64(&rsa_pkcs8(r), STD_B64, true);
     let mut s = String::from("-----BEGIN PRIVATE KEY-----\n");
     let lines: Vec<&str> = body
         .as_bytes()
@@ -95,12 +242,41 @@ fn pem(r: &mut Rng, cut: bool) -> String {
     s
 }
 
+/// A PyPI token: a macaroon v2 (location, identifier, caveats, signature).
+fn pypi(r: &mut Rng, n: u64) -> String {
+    fn field(t: u8, d: &[u8]) -> Vec<u8> {
+        let mut v = vec![t];
+        let mut len = d.len();
+        while len >= 0x80 {
+            v.push(len as u8 | 0x80);
+            len >>= 7;
+        }
+        v.push(len as u8);
+        v.extend_from_slice(d);
+        v
+    }
+    let id = format!("{:016x}{:016x}", r.next(), r.next());
+    let mut m = vec![2u8];
+    m.extend(field(1, b"pypi.org"));
+    m.extend(field(2, id.as_bytes()));
+    m.push(0);
+    let cav = format!("{{\"version\": 1, \"permissions\": {{\"projects\": [\"demo-{n}\"]}}}}");
+    m.extend(field(2, cav.as_bytes()));
+    m.push(0);
+    m.push(0);
+    m.extend(field(6, &r.bytes(32)));
+    format!("pypi-{}", b64(&m, URLSAFE_B64, false))
+}
+
 /// One look-alike value of `kind` number `n`, or `None` for an unknown kind.
 ///
-/// Kinds: `github` (checksum right), `github-bad` (last character changed),
+/// Kinds: `github` (checksum right), `github-bad` (checksum made up),
 /// `github-app` (`ghs_<app id>_<JWT>`), `github-pat`, `npm`, `pypi`, `slack`, `stripe`, `openai`, `anthropic`,
-/// `google`, `aws-id`, `aws-secret`, `jwt`, `pem`, `pem-cut` (body cut short),
-/// `pem-json` (newlines written `\n`, as in a JSON string), `password`.
+/// `google`, `aws-id`, `aws-secret`, `jwt`, `pem` (a 512-bit RSA key whose
+/// numbers agree), `pem-cut` (body cut short),
+/// `pem-json` (newlines written `\n`, as in a JSON string), `pem-quote`,
+/// `pem-diff`, `pem-log` (the same key with `> `, `+` or `web-1  | ` before
+/// every line), `password`.
 pub fn sample(kind: &str, n: u64) -> Option<String> {
     let mut r = Rng::new(
         kind.trim_end_matches("-bad")
@@ -111,11 +287,14 @@ pub fn sample(kind: &str, n: u64) -> Option<String> {
     Some(match kind {
         "github" => checksummed("ghp_", &mut r),
         "github-bad" => {
-            let mut t = checksummed("ghp_", &mut r).into_bytes();
-            let last = t.len() - 1;
-            let i = ALNUM.iter().position(|&c| c == t[last]).unwrap_or(0);
-            t[last] = ALNUM[(i + 1) % ALNUM.len()];
-            String::from_utf8(t).ok()?
+            // a made-up checksum: far from any real token (one changed
+            // character would read as a typo of a real one and stay masked)
+            let good = checksummed("ghp_", &mut r);
+            let mut bad = format!("{}{}", &good[..34], r.pick(ALNUM, 6));
+            while bad == good {
+                bad = format!("{}{}", &good[..34], r.pick(ALNUM, 6));
+            }
+            bad
         }
         "github-app" => {
             let h = b64(br#"{"alg":"RS256","typ":"JWT"}"#, URLSAFE_B64, false);
@@ -133,7 +312,7 @@ pub fn sample(kind: &str, n: u64) -> Option<String> {
         }
         "github-pat" => format!("github_pat_{}_{}", r.pick(ALNUM, 22), r.pick(ALNUM, 59)),
         "npm" => checksummed("npm_", &mut r),
-        "pypi" => format!("pypi-AgEIcHlwaS5vcmc{}", r.urlsafe(140)),
+        "pypi" => pypi(&mut r, n),
         "slack" => format!(
             "xoxb-{}-{}-{}",
             r.pick(b"0123456789", 12),
@@ -161,6 +340,19 @@ pub fn sample(kind: &str, n: u64) -> Option<String> {
             pem(&mut r, false).replace('\n', "\\n") + "\\n"
         }
         "pem-cut" => pem(&mut r, true),
+        // the same key as it reaches a chat: quoted in a mail reply, in the
+        // added lines of a diff, behind a container log's prefix
+        "pem-quote" | "pem-diff" | "pem-log" => {
+            let prefix = match kind {
+                "pem-quote" => "> ",
+                "pem-diff" => "+",
+                _ => "web-1  | ",
+            };
+            let mut r = Rng::new("pem", n);
+            let key = pem(&mut r, false);
+            let lines: Vec<String> = key.lines().map(|l| format!("{prefix}{l}")).collect();
+            lines.join("\n")
+        }
         "password" => r.pick(PW, 16),
         _ => return None,
     })
@@ -235,26 +427,28 @@ mod tests {
     #[test]
     fn every_sample_is_found_with_its_expected_verdict() {
         let cases: [(&str, Kind, Verdict); 17] = [
-            ("github", Kind::GitHub, Verdict::Valid),
-            ("github-bad", Kind::GitHub, Verdict::Invalid),
-            ("github-app", Kind::GitHub, Verdict::Unverifiable),
-            ("github-pat", Kind::GitHubFine, Verdict::Unverifiable),
+            ("github", Kind::Github, Verdict::Valid),
+            ("github-bad", Kind::Github, Verdict::Invalid),
+            ("github-app", Kind::Github, Verdict::Unverifiable),
+            ("github-pat", Kind::Github, Verdict::Unverifiable),
             ("npm", Kind::Npm, Verdict::Valid),
-            ("pypi", Kind::PyPI, Verdict::Unverifiable),
+            ("pypi", Kind::Pypi, Verdict::Unverifiable),
             ("slack", Kind::Slack, Verdict::Unverifiable),
             ("stripe", Kind::Stripe, Verdict::Unverifiable),
-            ("openai", Kind::OpenAI, Verdict::Unverifiable),
+            ("openai", Kind::Openai, Verdict::Unverifiable),
             ("anthropic", Kind::Anthropic, Verdict::Unverifiable),
             ("google", Kind::Google, Verdict::Unverifiable),
             ("aws-id", Kind::AwsKeyId, Verdict::Unverifiable),
-            ("jwt", Kind::Jwt, Verdict::Valid),
+            ("jwt", Kind::Jwt, Verdict::Unverifiable),
             ("pem", Kind::PrivateKey, Verdict::Valid),
             ("pem-cut", Kind::PrivateKey, Verdict::Invalid),
             ("pem-json", Kind::PrivateKey, Verdict::Valid),
-            ("password", Kind::Assignment, Verdict::Unverifiable),
+            ("password", Kind::Password, Verdict::Unverifiable),
         ];
         for (k, kind, verdict) in cases {
-            for n in 0..200 {
+            // keys take a few milliseconds each in a debug build
+            let count = if k.starts_with("pem") { 12 } else { 200 };
+            for n in 0..count {
                 let v = sample(k, n).unwrap();
                 let text = match k {
                     "password" => format!("password=\"{v}\"\n"),

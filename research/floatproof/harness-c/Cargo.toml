@@ -1,0 +1,21 @@
+# Compiles the pinned yyjson 0.13.0 and yy_double.c sources (fetched by
+# fetch.sh into vendor/, not committed) and compares them with floatproof's yy
+# models and certificates. No crate dependencies besides floatproof; the C
+# compiler is called from build.rs. `make verify-full` in crates/floatproof
+# runs it.
+[package]
+name = "floatproof-harness-c"
+version = "0.0.0"
+edition = "2024"
+publish = false
+build = "build.rs"
+
+[dependencies]
+floatproof = { path = "../../../crates/floatproof" }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "thin"
+
+[workspace]

@@ -153,11 +153,13 @@ pub fn demo() -> Doc {
                     ],
                     vec![vec![t("12:00")], vec![t("점심")]],
                 ],
+                ..Table::default()
             }),
             Block::Table(Table {
                 align: vec![],
                 header: None,
                 rows: vec![vec![vec![t("머리글 없는 표")], vec![link("링크 칸", "https://example.com/표")]]],
+                ..Table::default()
             }),
             Block::heading(2, "유의 사항"),
             Block::Quote(vec![
@@ -182,6 +184,7 @@ pub fn demo() -> Doc {
                 align: vec![Align::Right],
                 header: Some(vec![vec![t("쪽 나눔 뒤 표")]]),
                 rows: vec![vec![vec![t("1")]]],
+                ..Table::default()
             }),
         ],
     }

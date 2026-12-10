@@ -1,0 +1,6 @@
+seed 101: start: live=98 care_vectors=1560 maxw=18 plateau=0.4 stall=1500 -> done: live=86 windows tried=814 plateau_moves=245
+seed 102: start: live=98 care_vectors=1560 maxw=18 plateau=0.4 stall=1500 -> done: live=86 windows tried=723 plateau_moves=216
+seed 103: start: live=102 care_vectors=1560 maxw=18 plateau=0.4 stall=1500 -> done: live=86 windows tried=1140 plateau_moves=325
+seed 104: start: live=98 care_vectors=1560 maxw=18 plateau=0.4 stall=1500 -> done: live=88 windows tried=902 plateau_moves=271
+seed 105: start: live=104 care_vectors=1560 maxw=18 plateau=0.4 stall=1500 -> done: live=88 windows tried=1180 plateau_moves=391
+seed 106: start: live=102 care_vectors=1560 maxw=18 plateau=0.4 stall=1500 -> done: live=86 windows tried=1243 plateau_moves=393

@@ -1,0 +1,68 @@
+// proto2 torture schema for the protocanon differential (research/protocanon).
+// Closed enums (singular, expanded and packed repeated, map value, oneof),
+// custom defaults, groups, required fields, an extension range left
+// unregistered (its fields are unknown fields), expanded repeated scalars.
+syntax = "proto2";
+package pc2;
+
+enum Closed {
+  C_ZERO = 0;
+  C_ONE = 1;
+  C_FIVE = 5;
+  C_MINUS = -2;
+}
+
+message Sub2 {
+  optional int32 a = 1;
+  optional string s = 2;
+  optional Sub2 child = 3;
+}
+
+message Req {
+  required int32 id = 1;
+  optional Req next = 2;
+}
+
+message All2 {
+  optional int32 i32 = 1 [default = 7];
+  optional int64 i64 = 2;
+  optional uint32 u32 = 3;
+  optional sint64 s64 = 4;
+  optional fixed32 fx32 = 5;
+  optional double db = 6 [default = 1.5];
+  optional float fl = 7;
+  optional bool b = 8 [default = true];
+  optional string str = 9 [default = "hi"];
+  optional bytes by = 10;
+  optional Closed en = 11 [default = C_FIVE];
+  optional Sub2 msg = 12;
+  optional group Grp = 13 {
+    optional int32 ga = 14;
+    optional string gs = 15;
+  }
+  repeated group RGrp = 16 {
+    optional int32 ra = 17;
+  }
+
+  repeated int32 r_i32 = 21;
+  repeated int32 r_i32_packed = 22 [packed = true];
+  repeated Closed r_en = 23;
+  repeated Closed r_en_packed = 24 [packed = true];
+  repeated string r_str = 25;
+  repeated Sub2 r_msg = 26;
+  repeated bool r_b = 27;
+  repeated double r_db_packed = 28 [packed = true];
+
+  map<int32, Closed> m_i32_en = 31;
+  map<string, Sub2> m_str_msg = 32;
+
+  oneof pick {
+    int32 p_i32 = 41;
+    Sub2 p_msg = 42;
+    Closed p_en = 43;
+  }
+
+  optional Req req = 50;
+
+  extensions 100 to 199;
+}

@@ -87,8 +87,8 @@
     <h3>세 가지 판정</h3>
     <table class="kinds">
       <tbody>
-        <tr><td><span class="badge v-valid">진짜형</span></td><td>검증 숫자(체크섬)나 구조가 맞아요. 진짜 키일 가능성이 높으니 가려요.</td></tr>
-        <tr><td><span class="badge v-unverifiable">검증 불가</span></td><td>형식은 맞지만 인터넷 없이 더 확인할 방법이 없어요. 진짜일 수 있으니 가려요.</td></tr>
+        <tr><td><span class="badge v-valid">진짜형</span></td><td>검증 숫자(체크섬)나 키의 수식이 맞아요. 진짜 키일 가능성이 높으니 가려요.</td></tr>
+        <tr><td><span class="badge v-unverifiable">검증 불가</span></td><td>형식은 맞지만 인터넷 없이 더 확인할 방법이 없어요. 한 글자만 틀린 토큰(오타일 수 있어요)과 암호로 잠긴 키도 여기에 들어가요. 진짜일 수 있으니 가려요.</td></tr>
         <tr><td><span class="badge v-invalid">예시·변조</span></td><td>검증 숫자나 구조가 틀렸거나, 문서에 나오는 예시(EXAMPLE, xxxx, &lt;your-token&gt;)예요. 진짜 키가 아니라서 표시만 하고 가리지 않아요. 눌러서 함께 가릴 수도 있어요.</td></tr>
       </tbody>
     </table>
@@ -96,19 +96,19 @@
     <table class="kinds">
       <thead><tr><th>종류</th><th>찾는 방법</th></tr></thead>
       <tbody>
-        <tr><td>GitHub 토큰</td><td>ghp_ 같은 머리말 뒤 36자. 끝 6자리가 앞 30자의 검증 숫자(CRC-32)와 맞는지 확인해요. 한 글자만 바뀌어도 알아봐요. GitHub 앱 설치 토큰의 새 형식(ghs_앱번호_JWT)도 찾아요.</td></tr>
-        <tr><td>npm 토큰</td><td>npm_ 뒤 36자. GitHub과 같은 방식의 검증 숫자가 맞으면 진짜형이에요.</td></tr>
-        <tr><td>개인 키(PEM)</td><td>-----BEGIN … PRIVATE KEY----- 블록. 본문을 풀어 키 구조와 길이가 맞는지 확인해요. 줄여 쓴 예시(… 로 끝나는 본문)는 예시로 봐요.</td></tr>
-        <tr><td>JWT</td><td>점으로 나뉜 세 부분 중 머리 부분을 풀어 서명 방식(alg)이 적혀 있는지 확인해요. jwt.io 예시 토큰은 예시로 봐요.</td></tr>
-        <tr><td>AWS·Slack·Stripe·OpenAI·Anthropic·Google·PyPI</td><td>공급자마다 정해진 머리말과 길이. 문서 예시(AKIAIOSFODNN7EXAMPLE 등)는 예시로 봐요.</td></tr>
-        <tr><td>주소 속 비밀번호</td><td>postgres://사용자:<b>비밀번호</b>@호스트 같은 주소의 비밀번호 부분만.</td></tr>
+        <tr><td>GitHub·npm 토큰</td><td>ghp_, npm_ 같은 머리말 뒤 36자. 끝 6자리가 앞 30자의 검증 숫자(CRC-32)와 맞는지 확인해요. GitHub 세분화 토큰(github_pat_)과 앱 설치 토큰의 새 형식(ghs_앱번호_JWT)도 찾아요.</td></tr>
+        <tr><td>개인 키</td><td>PEM·OpenSSH·PGP 개인 키 블록. RSA·DSA 키는 숫자들이 서로 맞는지(n = p·q 등) 계산하고, PGP 키는 검증 숫자(CRC-24)를 확인해요. 줄여 쓴 예시(… 로 끝나는 본문)는 예시로 봐요.</td></tr>
+        <tr><td>JWT</td><td>점으로 나뉜 세 부분을 풀어 머리와 내용이 올바른지 확인해요. 서명은 인터넷 없이 확인할 수 없어요. jwt.io 예시 토큰은 예시로 봐요.</td></tr>
+        <tr><td>age 비밀 키</td><td>AGE-SECRET-KEY-1 뒤 58자. 검증 숫자(Bech32)가 맞으면 진짜형이에요.</td></tr>
+        <tr><td>AWS·GitLab·Slack·Stripe·OpenAI·Anthropic·Google·Hugging Face·SendGrid·PyPI</td><td>공급자마다 정해진 머리말과 길이(PyPI는 토큰 안의 구조까지). 문서 예시(AKIAIOSFODNN7EXAMPLE 등)는 예시로 봐요.</td></tr>
+        <tr><td>주소 속 비밀번호</td><td>postgres://사용자:<b>비밀번호</b>@호스트 같은 주소의 비밀번호 부분만. password, changeme 같은 자리 표시 비밀번호는 예시로 봐요.</td></tr>
         <tr><td>비밀번호·토큰 값</td><td>password, secret, token, api_key 같은 이름 뒤의 값. ${DB_PASSWORD} 같은 참조나 코드는 빼요.</td></tr>
       </tbody>
     </table>
     <h3>개발자라면</h3>
     <p>같은 검사를 명령줄 도구 <code>secretmask</code>로 쓸 수 있어요. <code>secretmask &lt; app.log &gt; safe.log</code>로 가리고, <code>secretmask --check</code>를 커밋 전 검사나 CI에 넣으면 진짜형·검증 불가 키가 있을 때 실패해요(예시는 실패시키지 않아요). 키를 인터넷으로 확인하지 않아요.</p>
     <h3>어떻게 동작하나요</h3>
-    <p>이 페이지 하나에 검사 엔진(WebAssembly)이 들어 있어 인터넷 없이 동작해요. 붙여 넣은 글과 파일은 이 브라우저 안에서만 처리되고 어디로도 보내지지 않아요. 엔진과 검증 기록은 오픈소스(proofworks의 secretmask)로 공개되어 있어요.</p>
+    <p>이 페이지 하나에 검사 엔진(WebAssembly)이 들어 있어 인터넷 없이 동작해요. 붙여 넣은 글과 파일은 이 브라우저 안에서만 처리되고 어디로도 보내지지 않아요. 엔진과 검증 기록은 오픈소스(proofworks의 secretscan과 secretmask)로 공개되어 있어요.</p>
   </details>
 </main>
 

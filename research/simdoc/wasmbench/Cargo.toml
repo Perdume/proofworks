@@ -1,0 +1,23 @@
+# WASM timing harness for simdoc (not a workspace member, not shipped). Builds simdoc for
+# wasm32-unknown-unknown behind a minimal export surface so node can time what the browser
+# app will run. `bench.mjs` drives it; `make verify` in crates/simdoc runs both.
+[package]
+name = "simdoc-wasmbench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+simdoc = { path = "../../../crates/simdoc", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]

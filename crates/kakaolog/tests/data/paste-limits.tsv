@@ -1,0 +1,31 @@
+# Pasted-chat limits for tests/paste.rs (synthetic 20,000-message chats, 1% of messages carry a paste, seed 11).
+# Recall must stay at or above, false marks at or below. Lower a floor only with a reason in the commit.
+# format	paste	min recall %	max false marks %
+pc-ko	none	100.00	0.011
+pc-ko	quote	97.08	0.066
+pc-ko	block	94.89	4.340
+pc-ko	same-minute	55.33	0.420
+pc-en	none	100.00	0.011
+pc-en	quote	97.08	0.066
+pc-en	block	94.89	4.340
+pc-en	same-minute	55.33	0.420
+android-ko	none	100.00	0.011
+android-ko	quote	100.00	0.011
+android-ko	block	100.00	0.011
+android-ko	same-minute	55.99	0.011
+android-en	none	100.00	0.011
+android-en	quote	100.00	0.011
+android-en	block	100.00	0.011
+android-en	same-minute	55.99	0.011
+ios-ko	none	100.00	0.011
+ios-ko	quote	100.00	0.011
+ios-ko	block	100.00	0.011
+ios-ko	same-minute	55.99	0.011
+ios-en	none	100.00	0.011
+ios-en	quote	100.00	0.011
+ios-en	block	100.00	0.011
+ios-en	same-minute	55.99	0.011
+mobile-ko-dash	none	100.00	0.011
+mobile-ko-dash	quote	100.00	0.011
+mobile-ko-dash	block	100.00	0.011
+mobile-ko-dash	same-minute	55.99	0.011

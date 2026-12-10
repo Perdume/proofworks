@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>근무표 짜기</title>
+<meta name="claude:search" content="병동 3교대(낮·저녁·밤) 근무표, 경비·요양 2교대, 당직 순번을 자동으로 짜는 도구. 사람과 등급, 못 하는 근무, 날짜별 필요 인원, 밤 근무 연속 제한, 밤 근무 뒤 휴무, 금지 순서(N 다음 D), 한 달 휴무 수, 요청 휴무를 넣으면 조건을 지키는 근무표를 만들고, 인원이 모자라면 몇 일 어느 근무가 몇 명 부족한지 알려 준다. 칸을 손으로 고치면 바로 다시 점검하고, 고정한 칸은 두고 다시 짤 수 있다. 엑셀(인쇄용)과 설정 파일로 받는다. 이름과 요청은 이 컴퓨터 밖으로 나가지 않는다.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top band">
+  <div class="brand"><span class="suite">안올림</span><span class="sep" aria-hidden="true">·</span><h1>근무표 짜기</h1></div>
+  <p class="promise"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="9" width="12" height="9" rx="2" fill="currentColor"/></svg>이름과 요청이 이 컴퓨터 밖으로 나가지 않아요</p>
+</header>
+
+<main class="band">
+  <section class="card intro">
+    <div class="month">
+      <label>근무표 달
+        <select id="year" aria-label="연도"></select>
+        <select id="month" aria-label="월"></select>
+      </label>
+      <span class="hint-i" id="month-info"></span>
+    </div>
+    <div class="files-row">
+      <button type="button" class="secondary" id="example">예시 병동으로 채우기</button>
+      <label class="secondary file-btn">설정 파일 열기<input type="file" id="open" accept=".json,application/json"></label>
+      <button type="button" class="secondary" id="load-local">이 브라우저에 저장한 설정</button>
+      <span class="status" id="file-status" role="status"></span>
+    </div>
+  </section>
+
+  <section class="card" id="people-card">
+    <h2><span class="num">1</span>사람</h2>
+    <p class="hint-p">등급이 높을수록 경력자예요. 지난달 마지막 사흘을 적으면 "밤 근무 뒤 휴무" 같은 규칙이 달을 넘어서도 지켜져요.</p>
+    <div class="scroll"><table class="form-t" id="people"></table></div>
+    <div class="row-btns">
+      <button type="button" class="secondary" id="add-person">사람 더하기</button>
+      <button type="button" class="link" id="paste-people-open">엑셀에서 이름 붙여넣기</button>
+    </div>
+    <div id="paste-people-box" class="paste" hidden>
+      <textarea id="paste-people" rows="5" placeholder="한 줄에 한 사람. 이름 옆 칸에 등급을 적어도 돼요 (예: 김민지 [탭] 책임)" aria-label="붙여넣을 이름"></textarea>
+      <button type="button" class="secondary" id="paste-people-go">이 이름들로 바꾸기</button>
+    </div>
+    <details class="tech">
+      <summary>등급 이름 바꾸기</summary>
+      <label>등급 (낮은 것부터, 쉼표로) <input type="text" id="grades" class="wide"></label>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">2</span>근무와 필요 인원</h2>
+    <div class="scroll"><table class="form-t" id="shifts"></table></div>
+    <div class="row-btns"><button type="button" class="secondary" id="add-shift">근무 종류 더하기</button></div>
+    <p class="inline-rule"><label><input type="checkbox" id="skill-on"> 근무마다 <select id="skill-grade"></select> 이상 <input type="number" id="skill-min" min="1" max="9" value="1"> 명</label></p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">3</span>규칙</h2>
+    <p class="hint-p"><b>꼭</b>은 반드시 지키고, <b>가능하면</b>은 다른 조건과 견주어 되도록 지켜요. 필요 인원을 "가능하면"으로 두면 사람이 모자라도 근무표가 나오고 부족한 칸을 알려 줘요.</p>
+    <div class="rules" id="rules"></div>
+    <details class="tech">
+      <summary>무게 조정 (가능하면 조건끼리 무엇을 먼저 지킬지)</summary>
+      <p class="hint-p">숫자가 클수록 먼저 지켜요. 한 번 어길 때마다 이만큼 벌점이 붙고, 벌점이 가장 작은 근무표를 찾아요.</p>
+      <div class="weights" id="weights"></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">4</span>요청 휴무와 근무</h2>
+    <p class="hint-p">붓을 고른 뒤 칸을 누르세요. 같은 붓으로 다시 누르면 지워져요. 날짜 머리를 누르면 공휴일로 표시돼요(설·추석·대체공휴일은 직접 표시해 주세요).</p>
+    <div class="brushes" id="brushes" role="radiogroup" aria-label="붓"></div>
+    <div class="scroll"><table class="cal" id="req"></table></div>
+    <div class="row-btns">
+      <button type="button" class="link" id="paste-req-open">엑셀에서 요청표 붙여넣기</button>
+      <button type="button" class="link" id="clear-req">요청 모두 지우기</button>
+    </div>
+    <div id="paste-req-box" class="paste" hidden>
+      <textarea id="paste-req" rows="5" placeholder="첫 칸에 이름, 다음 칸부터 1일, 2일… 순서로 O(휴무), D, E, N 또는 '연차'·'꼭O'(꼭 지킬 휴무)" aria-label="붙여넣을 요청표"></textarea>
+      <button type="button" class="secondary" id="paste-req-go">이 표로 요청 넣기</button>
+    </div>
+  </section>
+
+  <section class="card solve-card">
+    <h2><span class="num">5</span>짜기</h2>
+    <div class="solve-row">
+      <button type="button" class="primary" id="solve">근무표 짜기</button>
+      <label>찾는 시간 <select id="seconds"><option value="5">5초</option><option value="20" selected>20초</option><option value="60">1분</option><option value="180">3분</option></select></label>
+      <button type="button" class="secondary" id="stop" hidden>멈추고 지금까지 가장 좋은 것 쓰기</button>
+    </div>
+    <div class="progress" id="progress" hidden><div class="bar"><span id="bar"></span></div><p id="progress-text" role="status"></p></div>
+    <p class="status" id="solve-status" role="status"></p>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <h2 id="headline"></h2>
+    <ul class="facts" id="facts"></ul>
+    <p class="hint-p">칸을 누르면 근무를 바꾸거나 고정할 수 있어요. 바꾸면 바로 다시 점검해요. <span class="pin-key">📌</span> 고정한 칸은 다시 짜도 그대로예요.</p>
+    <div class="scroll roster-wrap"><table class="cal roster" id="roster"></table></div>
+    <div class="row-btns">
+      <button type="button" class="primary small-p" id="resolve">고정한 칸은 두고 다시 짜기</button>
+      <button type="button" class="secondary" id="unpin">고정 모두 풀기</button>
+    </div>
+    <h3 id="problems-title"></h3>
+    <ul class="problems" id="problems"></ul>
+    <div class="get">
+      <h3>받기</h3>
+      <div class="row-btns">
+        <button type="button" class="primary small-p" id="get-xlsx">엑셀로 받기 (인쇄용)</button>
+        <button type="button" class="secondary" id="get-settings">설정 파일 받기</button>
+        <button type="button" class="secondary" id="save-local">이 브라우저에 저장</button>
+        <button type="button" class="secondary" id="next-month">다음 달 짜러 가기</button>
+      </div>
+      <p class="status" id="get-status" role="status"></p>
+    </div>
+    <details class="tech">
+      <summary>자세히 (풀이 정보)</summary>
+      <p id="tech-text"></p>
+      <button type="button" class="link" id="get-wcnf">조건을 MaxSAT 파일(WCNF)로 받기</button>
+    </details>
+  </section>
+
+  <div class="menu" id="menu" role="menu" hidden></div>
+</main>
+
+<section class="band how">
+  <div>
+    <h2>어떻게 짜나요</h2>
+    <p>모든 칸의 가능한 근무를 조건식으로 바꾸고, 조건을 다 지키면서 벌점(어긴 "가능하면" 조건의 무게 합)이 가장 작은 근무표를 찾아요. 찾는 동안 더 나은 근무표가 나올 때마다 보여 줘요.</p>
+  </div>
+  <div>
+    <h2>사람이 모자라면</h2>
+    <p>다른 도구처럼 "해가 없음"으로 끝나지 않아요. 가장 덜 부족한 근무표를 만들고 "5일 낮 1명 부족"처럼 알려 줘요. 꼭 지킬 조건끼리 부딪히면 무엇이 부딪히는지 알려 줘요.</p>
+  </div>
+  <div>
+    <h2>이름은 어디로 가나요</h2>
+    <p>어디로도 가지 않아요. 이 페이지는 인터넷 연결 없이 이 컴퓨터 안에서만 계산해요. 설정은 "이 브라우저에 저장"을 누를 때만 이 브라우저에 남아요.</p>
+  </div>
+</section>
+<script>/*JS*/</script>
+</body>
+</html>

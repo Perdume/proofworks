@@ -1,0 +1,15 @@
+hunt 2^18 t=2 rows=15: 0.6s, 2074417 moves (3.33 M/s), 1 restarts, best cost 0
+hunt 2^17 t=2 rows=14: 240.0s, 730945024 moves (3.05 M/s), 4 restarts, best cost 4
+hunt 2^23 t=2 rows=17: 0.2s, 148927 moves (0.78 M/s), 1 restarts, best cost 0
+hunt 2^19 t=2 rows=15: 240.0s, 650614272 moves (2.71 M/s), 4 restarts, best cost 2
+hunt 2^24 t=2 rows=18: 0.0s, 44801 moves (0.96 M/s), 1 restarts, best cost 0
+hunt 2^25 t=2 rows=18: 0.1s, 77076 moves (0.71 M/s), 1 restarts, best cost 0
+hunt 2^26 t=2 rows=18: 0.1s, 146481 moves (1.16 M/s), 1 restarts, best cost 0
+hunt 2^24 t=2 rows=17: 0.8s, 1244073 moves (1.64 M/s), 1 restarts, best cost 0
+hunt 2^27 t=2 rows=18: 0.2s, 194708 moves (1.00 M/s), 1 restarts, best cost 0
+hunt 2^28 t=2 rows=18: 0.4s, 464603 moves (1.29 M/s), 1 restarts, best cost 0
+hunt 2^29 t=2 rows=18: 14.8s, 14435611 moves (0.97 M/s), 1 restarts, best cost 0
+hunt 2^25 t=2 rows=17: 39.9s, 52270410 moves (1.31 M/s), 1 restarts, best cost 0
+hunt 2^20 t=2 rows=16: 0.1s, 181711 moves (3.05 M/s), 1 restarts, best cost 0
+hunt 2^21 t=2 rows=16: 1.1s, 3321105 moves (2.94 M/s), 1 restarts, best cost 0
+hunt 2^22 t=2 rows=16: 300.0s, 814839808 moves (2.72 M/s), 5 restarts, best cost 1

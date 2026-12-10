@@ -17,6 +17,14 @@
 //! - [`codec::encode`] / [`codec::decode`]: strict, reference-exact codecs;
 //! - [`hash::hash`]: CRC, Adler and FNV checksums;
 //! - [`shell`]: POSIX shell word splitting and quoting;
+//! - [`scan`]: whole files (Dockerfile, `.env`, Terraform, TOML, JSON, CSV,
+//!   git config), with findings by line; [`walk`] finds them as git does;
+//! - [`secrets`]: credentials in a text, told from documentation examples
+//!   by their checksums, and the text with them masked;
+//! - [`mcp`]: the same checks as tools of a Model Context Protocol server,
+//!   together with the devfacts tools;
+//! - [`tools`]: the workspace's developer tools (`globdiff`, `lockdiff`,
+//!   `cronspec`, ...) as subcommands, `proofkit globdiff ARGS`;
 //! - [`rules`]: what every finding means.
 //!
 //! ```
@@ -42,9 +50,14 @@ pub mod codec;
 mod guards;
 pub mod hash;
 pub mod json;
+pub mod mcp;
 pub mod report;
 pub mod rules;
+pub mod scan;
+pub mod secrets;
 pub mod shell;
+pub mod tools;
+pub mod walk;
 
 /// The version of this build.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

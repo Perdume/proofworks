@@ -1,0 +1,11 @@
+argument lists: 5028 (28 fixed edge cases + 5000 random)
+proofkit sh split --json gives the words back: 5028/5028
+dash -c                    same words: 5028/5028
+bash -c                    same words: 5028/5028
+bash --posix -c            same words: 5028/5028
+zsh -c                     same words: 5028/5028
+zsh --emulate sh -c        same words: 5028/5028
+busybox sh -c              same words: 5028/5028
+ksh -c                     same words: 5028/5028
+mksh -c                    same words: 5028/5028
+yash -c                    same words: 5028/5028

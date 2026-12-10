@@ -21,6 +21,14 @@
 #                  idempotent
 #                - conformance: conformance/ is up to date
 #                - cli, robustness (no panic), linear time
+#                - hostile input: 23 shapes x 200,000 repetitions (comment and blank runs,
+#                  nested and unclosed ${...}, open quotes, words between lone carriage
+#                  returns, ...) through every model, the parser and the formatter on a
+#                  1 MiB stack, each in under 5 s; the two limits of the models: compose's
+#                  interpolation depth (255 references modelled, 256 not, nor 255 around a
+#                  megabyte) and what the references of a file fetch (1 MiB modelled to the
+#                  byte, files that ask for gigabytes answered in under a second), each
+#                  reported as a limit of the model
 #
 # verify-full (needs go, node v22 + npm, python 3, cargo, and network for the first
 # oracle build):
@@ -54,7 +62,7 @@ wasm:
 	@echo 'dotenv-canon: wasm32-unknown-unknown no_std build ok'
 
 LOG := $(ROOT)/target/dotenv-canon-test.log
-SUMMARY := (oracle record|grammar|classes|short files|random|robustness|linear time|values|line structure|comments|corpus/|quote|spellings|format|conformance|[FLVC][0-9][0-9] )
+SUMMARY := (oracle record|grammar|classes|short files|random|robustness|linear time|hostile input|values|line structure|comments|corpus/|quote|spellings|format|conformance|[FLVC][0-9][0-9] )
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p dotenv-canon -- --nocapture --test-threads 4 > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }

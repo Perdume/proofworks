@@ -1,0 +1,6 @@
+### 2026-12-09T17:45:26Z $ hdsearch mitm 0xad93d23594c93659 64 7 5249
+mitm w=7 N=5249 a=3 (1+2) b=3 (1+2) kbits=13 |A|=2.408e10 |B|=2.408e10 |A_t|~2938949 U-overhead=4.30e7 mode=sorted-list threads=4
+tables built in 0.8s (U_a=1, V_a=13768128, U_b=5248, V_b=13768128)
+HIT w=7 D=4498 exps=0,153,355,727,1750,3925,4498
+FOUND weight=7 count=3 min_degree=4498
+RESULT poly=0xad93d23594c93659 width=64 w=7 N=5249 L_w=4498 (exact: every weight-7 multiple of degree < 5249 enumerated) secs=288.7 probes=24075866496

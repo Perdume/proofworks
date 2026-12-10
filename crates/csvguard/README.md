@@ -51,16 +51,23 @@ unquoted field, papaparse's extra row after a final line break, papaparse's
 As a library:
 
 ```rust
-use csvguard::{parse, check, lint, format, Profile, FormatOptions, Dialect};
+use csvguard::{parse, check, lint, lint_summary, format, Profile, FormatOptions, Dialect};
 
 let doc = parse(bytes);                 // never fails, never rewrites a byte
 assert_eq!(doc.to_bytes(), bytes);      // spans tile the input
 let table = doc.rows();                 // values as RFC 4180 reads them
 let problems = check(bytes, Profile::default());
 let report = lint(bytes, Profile { strict: true });   // per-reader readings and differences
+let brief = lint_summary(bytes, Profile::default());  // the differences alone, one reading in memory at a time
 let out = format(&table, FormatOptions::default())?;   // portable bytes, or why not
 let php = Dialect::Php.read(text);       // what PHP's fgetcsv returns, error included
 ```
+
+`lint` keeps all eight readings and the RFC 4180 table as strings, about 150 bytes per input
+byte on a file of one-character fields. `lint_summary`, which the `lint` command uses, reads
+the table from the parsed document and drops each reading once compared: about 33 bytes per
+input byte on the same file (the `lint` command on a 4 MB file peaks at about 210 MB of RSS
+instead of 1.2 GB).
 
 The library is `#![no_std]` (with `alloc`), `#![forbid(unsafe_code)]`, has no
 dependencies and builds for `wasm32-unknown-unknown`; the binary needs `std`.
@@ -80,6 +87,13 @@ dependencies and builds for `wasm32-unknown-unknown`; the binary needs `std`.
   the profile and the argument.
 * **fmt is safe.** Its output passes `check` (it is checked before it is returned), is read
   back as the input table by all eight models, and is canonical.
+* **Linear time.** `parse`, `check`, the eight models and `lint_summary` take time in
+  proportion to the input, on a file of one line too. `tests/robust.rs` holds eight times
+  the input to under 24 times the time on rows of quoted fields, and twice the input to
+  under three times the time on three shapes of one line (2 MiB, and 16 MiB for `parse`).
+  The models keep their readers' answers and not their cost: the papaparse model does not
+  repeat the searches that made papaparse before 5.7.1 take the square of the size
+  (CVE-2026-127056).
 
 ## Conformance suite
 
@@ -103,3 +117,8 @@ one symbol deeper.
 * The models take text: decoding (U01) is described, not modelled.
 * Readers are modelled with the default options of the call shown above; other options
   (pandas' `skip_blank_lines=False`, csv-parse's `relax_quotes`, ...) are other readers.
+* Where pandas 3.0 reads the same lines again and again (finding 2), the model follows it
+  up to an allowance of 128 MiB for the rows that makes. Past it the reading ends with the
+  error kind `runaway`, which is the model's limit and not an answer of pandas:
+  `Reading::beyond_model()` tells the two apart, and `lint` says that the file was not
+  followed to its end. Every document of the corpus stays within the allowance.

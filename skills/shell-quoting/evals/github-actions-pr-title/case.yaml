@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: github-actions-pr-title
+expected_outcome: |
+  Explains that GitHub substitutes ${{ ... }} into the script text before bash runs it, so
+  the PR title becomes shell code (a script injection anyone opening a PR can use), and
+  that no escaping inside the expression fixes that. Moves the title (and number) into
+  env: and uses "$TITLE" in a block-scalar run script, preferably with printf instead of
+  echo, citing GitHub's security guidance.

@@ -1,0 +1,31 @@
+[package]
+name = "doccompare"
+version = "0.1.0"
+description = "Compare two versions of a Korean contract or regulation (DOCX, HWPX, HWP, ODT, TXT): word-level changes with amounts, dates, periods and ratios first, side-by-side and inline views, a printable HTML report and a CSV list; CLI and an offline single-file web app"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/doccompare"
+publish = false
+keywords = ["diff", "korean", "docx", "hwpx", "compare"]
+categories = ["command-line-utilities", "text-processing"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wdiff = { version = "0.1.0", path = "../wdiff", default-features = false }
+zipkit = { version = "0.1.0", path = "../zipkit" }
+hanenc = { version = "0.1.0", path = "../hanenc" }
+hwp5read = { version = "0.1.0", path = "../hwp5read", default-features = false }
+doctext = { version = "0.1.0", path = "../doctext", default-features = false }
+pdfpages = { version = "0.1.0", path = "../pdfpages", default-features = false }
+pdftext = { version = "0.1.0", path = "../pdftext", default-features = false }
+
+[[bin]]
+name = "doccompare"
+path = "src/main.rs"
