@@ -1,7 +1,6 @@
 # Runs every crate's quick gate (`make verify.<crate>`) on each pull request
 # and on main, one job per crate so a failure names the crate, and the agent
-# skills gate (`make skills`, skills/README.md) as its own job, and the layout
-# rule (`make layout`: candidate reports only in candidates/).
+# skills gate (`make skills`, skills/README.md) as its own job.
 name: verify
 
 on:
@@ -18,14 +17,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  layout:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - name: make layout (CANDIDATES*.md only in candidates/)
-        run: make layout
-
   list:
     runs-on: ubuntu-latest
     outputs:

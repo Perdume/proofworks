@@ -34,7 +34,7 @@
 | 12 | G12 | 루트 README가 "Phase 0 후보 발굴 중" 상태로 크레이트 목록·설치법이 없었다 | 저장소 첫 화면 | 수정됨 |
 | 13 | G13 | PROGRESS.md 상태가 낡음(idnaguard·b64strict가 미구현으로 표기) | 문서 정확성 | 수정됨 |
 | 14 | G14 | wasm32 타깃이 없으면 54개 게이트가 `can't find crate for core`로 불친절하게 실패 | 재현성 | 수정됨 (`make toolchain` 선행 검사) |
-| 15 | G15 | 루트에 CANDIDATES 보고서 50개가 흩어져 있다 | 저장소 탐색성 | 수정됨 (`candidates/`로 이동, `make layout`과 CI `layout` 잡이 다른 위치를 막음) |
+| 15 | G15 | 루트에 CANDIDATES 보고서 50개가 흩어져 있다 | 저장소 탐색성 | 수정됨 (`candidates/`로 이동, `make layout`이 다른 위치를 막음. CI 잡은 G34에서) |
 | 16 | G16 | verdiff: `1.2.3-post.1`, `-rev1`, `-r1`을 SemVer는 프리릴리스(<), PEP 440은 post(>)로 읽는데 `Pep440PostNotPre`가 `-숫자`만 잡았다 | 순서가 뒤집히는 버전을 놓침 | 수정됨 |
 | 17 | G17 | verdiff: Go 판정이 `v`를 뗀 문자열을 전제해 `v1.2.3`이 `AcceptanceDiverges` 오탐 | 가장 흔한 Go 태그 형식에서 오탐 | 수정됨 |
 | 18 | G18 | spdx: `canonical()`이 S-식만 내고, 사람이 쓰는 중위 표기 정규형이 없다 | proofkit `canon` 출력 | 수정됨 |
@@ -523,7 +523,8 @@ G31을 고치며 실제 리더를 다시 설치했다가 알게 됐다. csvguard
   들어간 커밋의 것이라 결과가 필요 없다.
 - 할 일: (1) PR #273(PR은 영향받는 크레이트만 검증)을 병합한다. (2) 취소는 PR에만 건다. `release.yml`은 이미
   `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`다. main에서는 돌던 실행이 끝나고 가장 최근 병합만 다음
-  차례로 남는다. (3) 이미 병합된 커밋의 대기 실행을 취소한다. (4) main에서 `verify`와 `lean`이 한 번 끝까지 도는 것을 확인하고
+  차례로 남는다. 같은 파일을 고칠 때 `make layout`도 잡으로 넣는다(지금은 `make verify` 전체를 돌릴 때만 검사한다).
+  (3) 이미 병합된 커밋의 대기 실행을 취소한다. (4) main에서 `verify`와 `lean`이 한 번 끝까지 도는 것을 확인하고
   결과를 아래 "게이트 실측"에 적는다.
 
 ## 게이트 실측

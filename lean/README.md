@@ -22,10 +22,10 @@ make lean          # elan fetches the pinned toolchain on first use
 
 | lib | crate | what is proved | cost |
 |---|---|---|---|
+| `Medianet` | `crates/medianet` | every kernel in `crates/medianet/kernels/*.mm` returns the median (or sorts) for every input of every lawful linear order; the separable 3x3, 5x5 and 7x7 filters return the median of the window ([details](../crates/medianet/README.md#lean-proof)) | ~20 s, 3.8 GB peak (`Medianet.Proofs`) |
 | `Sortnet` | `crates/sortnet` | the 0-1 principle, a sound checker, and that the stored networks for 28 to 32 keys and the 8-, 16- and 32-key kernel networks sort every input of every total preorder ([details](Sortnet/README.md)) | ~17 s |
 | `Covarr` | `crates/covarr` | every certificate in `catalog/` up to 50,000 cells is the covering array its header names; 16 exact covering array numbers ([details](Covarr/README.md)) | under a minute |
 | `Srscert` | `crates/srscert` | 45 residue-class theorems for the Collatz map and the `S` map, from the definition of the maps ([details](../research/collatz/RESULTS.md)) | ~4 min |
-| `Medianet` | `crates/medianet` | every kernel in `crates/medianet/kernels/*.mm` returns the median (or sorts) for every input of every lawful linear order; the separable 3x3, 5x5 and 7x7 filters return the median of the window ([details](../crates/medianet/README.md#lean-proof)) | ~20 s, 3.8 GB peak (`Medianet.Proofs`) |
 
 Generated sources: `Medianet/Kernels.lean` is generated from the `.mm` files by
 `Medianet/gen_kernels.py`; `make verify` here (target `medianet-sync`) and the medianet

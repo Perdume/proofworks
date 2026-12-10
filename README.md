@@ -475,7 +475,7 @@ make cli              # 모든 바이너리의 명령줄 규칙 검사 (CLI.md)
 `crates/<이름>/Makefile`에 `verify`(4 vCPU 60초 이내)와 `verify-full` 타깃을 둬야 게이트에 참여한다.
 
 새 후보 보고서(`CANDIDATES-<N>.md`)는 루트가 아니라 `candidates/`에 만든다. `candidates/` 밖에
-`CANDIDATES*.md`가 있으면 `make layout`과 CI의 `layout` 잡이 실패한다.
+`CANDIDATES*.md`가 있으면 `make layout`(`make verify`에 포함)이 실패한다.
 
 ## 라이선스
 
