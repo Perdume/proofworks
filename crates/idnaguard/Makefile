@@ -3,8 +3,9 @@
 #   make verify       quick gate (< 60 s on 4 vCPU): unsafe audit, no_std and wasm32 builds,
 #                     tests (IdnaTestV2 19,182 checks with exact status codes, WPT URL IDNA
 #                     cases, every code point of IdnaMappingTable.txt and Idna2008.txt,
-#                     NormalizationTest NFC, RFC 3492 vectors, ToASCII/ToUnicode fixed point,
-#                     Python oracle sample, detector, CLI), stress run, speed floor
+#                     NormalizationTest NFC, RFC 3492 vectors, long labels against the RFC's
+#                     own Punycode steps, ToASCII/ToUnicode fixed point, Python oracle sample,
+#                     detector, CLI, linear time on one long label), stress run, speed floor
 #   make verify-full  verify + Python differential over 1.35M inputs (every code point),
 #                     5M-input stress run, tables and test data regenerated from the pinned
 #                     upstream files and diffed (downloads them once into /tmp/idnaguard-data)

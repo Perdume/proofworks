@@ -174,6 +174,7 @@ pub fn check_u_label(label: &[char], cfg: &Config) -> Result<(), Error> {
     if is_mark(label[0]) {
         return Err(Error::LeadingMark);
     }
+    let mut contexto = rules::Contexto::default();
     for (i, &c) in label.iter().enumerate() {
         match category(c) {
             Category::Pvalid => {}
@@ -188,7 +189,7 @@ pub fn check_u_label(label: &[char], cfg: &Config) -> Result<(), Error> {
                 }
             }
             Category::ContextO => {
-                if cfg.check_contexto && !rules::contexto_ok(label, i) {
+                if cfg.check_contexto && !contexto.ok(label, i) {
                     return Err(Error::ContextO(c));
                 }
             }

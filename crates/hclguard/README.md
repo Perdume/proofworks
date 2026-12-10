@@ -87,7 +87,7 @@ must denote the same 512-bit value and is at most 64 characters long, so
 | Checkov's parser (bc-python-hcl2 0.4.5) on the 1,250 Terraform-valid documents of the CANDIDATES-4 corpus | it cannot read 113; hclguard flags 113/113 and after `fix` it reads 113/113 |
 | `fix` on all 17,681 recorded documents | 9,202 rewrites applied, every fixed document has the same syntax tree and values |
 | robustness | 93,000 corpus and mutated documents through lex, parse, evaluation, lint and fix without a panic, about 100,000 documents/s; 20 nested shapes up to 100,000 levels deep on a 512 KiB stack |
-| time | 8x the input takes 7.7-11x the time on eleven shapes (attributes, blocks, objects, tuples, for, templates, heredocs, comments, strings, ...) |
+| time | 8x the input takes 7.7-11x the time on eleven shapes (attributes, blocks, objects, tuples, for, templates, heredocs, comments, strings, ...); twice the input (256 KiB-1 MiB, then 512 KiB-2 MiB) under 3x the time on ten shapes that used to take the square of the size (`/*` with no `*/` after it, repeated: 128 KiB took 4.1 s in `lint`, now 2 MiB takes 0.15 s; a finding on every line or many on one line; object keys in descending order; two objects in a conditional; the keys of a `for` expression; lists of mixed types in a conditional) |
 
 This is a tested claim, not a proof. It rests on the differential runs above
 and on the oracle being the real hashicorp/hcl code

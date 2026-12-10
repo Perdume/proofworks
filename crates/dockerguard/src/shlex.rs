@@ -47,14 +47,28 @@ pub(crate) struct Lex {
     pub raw_escapes: bool,
 }
 
-struct Word<'a> {
+/// buildkit's `shellWord`.
+///
+/// buildkit builds the text of every `${...}` level as a string of its own
+/// and copies it into the level above, and each level also splits its text
+/// into a word list that only the outermost level keeps. Text inside 250
+/// levels was handled 250 times (1 MB took 1.5 s). Here every level appends
+/// its text to `out`, in the order buildkit concatenates it, so `out` is the
+/// outermost level's result and a special's text is the part of `out` it
+/// appended. Only the outermost level keeps a word list.
+struct Word {
     src: Vec<u32>,
     pos: usize,
     escape: u32,
     raw_quotes: bool,
     raw_escapes: bool,
-    /// `shellWord.wordsBuffer`, shared by every nested `processStopOn`.
-    words_buffer: &'a mut String,
+    /// The text of every level so far.
+    out: String,
+    /// A nested `processStopOn` ran. In buildkit it clears
+    /// `shellWord.wordsBuffer`, which every level shares, and leaves it empty
+    /// when it returns. The outermost level resets this before each special
+    /// and empties its buffer after the special when it is set.
+    cleared_buffer: bool,
     depth: usize,
     too_deep: bool,
 }
@@ -98,27 +112,31 @@ impl Words {
 }
 
 impl Lex {
-    /// `ProcessWords(word, emptyEnvs)` with `SkipUnsetEnv`; errors carry the
-    /// `failed to process %q: ...` wrapping that `process` adds.
-    pub(crate) fn process_words(&self, word: &[u8]) -> Result<Vec<String>, LexError> {
+    fn word(&self, word: &[u8]) -> Word {
         let mut src = gostr::runes(word);
         if src.first() == Some(&0xFEFF) {
             src.remove(0);
         }
-        let mut buffer = String::new();
-        let mut w = Word {
+        Word {
             src,
             pos: 0,
             escape: self.escape,
             raw_quotes: self.raw_quotes,
             raw_escapes: self.raw_escapes,
-            words_buffer: &mut buffer,
+            out: String::new(),
+            cleared_buffer: false,
             depth: 0,
             too_deep: false,
-        };
+        }
+    }
+
+    /// `ProcessWords(word, emptyEnvs)` with `SkipUnsetEnv`; errors carry the
+    /// `failed to process %q: ...` wrapping that `process` adds.
+    pub(crate) fn process_words(&self, word: &[u8]) -> Result<Vec<String>, LexError> {
+        let mut w = self.word(word);
         let raw = self.raw_escapes;
         match w.process_stop_on(EOF, raw, false) {
-            Ok((_, words)) => Ok(words),
+            Ok(words) => Ok(words),
             Err(_) if w.too_deep => Err(LexError(NESTING_ERROR.into())),
             Err(LexError(m)) => {
                 let mut q = String::from_utf8(gostr::quote(word)).unwrap_or_default();
@@ -135,32 +153,20 @@ impl Lex {
     /// `ProcessWord(word, emptyEnvs)` with `SkipUnsetEnv`: the whole word with
     /// quotes removed and escapes applied (how dockerfile2llb expands `USER`).
     pub(crate) fn process_word(&self, word: &[u8]) -> Result<String, LexError> {
-        let mut src = gostr::runes(word);
-        if src.first() == Some(&0xFEFF) {
-            src.remove(0);
-        }
-        let mut buffer = String::new();
-        let mut w = Word {
-            src,
-            pos: 0,
-            escape: self.escape,
-            raw_quotes: self.raw_quotes,
-            raw_escapes: self.raw_escapes,
-            words_buffer: &mut buffer,
-            depth: 0,
-            too_deep: false,
-        };
-        let r = w
-            .process_stop_on(EOF, self.raw_escapes, false)
-            .map(|(r, _)| r);
+        let mut w = self.word(word);
+        let r = w.process_stop_on(EOF, self.raw_escapes, false);
         if w.too_deep {
             return Err(LexError(NESTING_ERROR.into()));
         }
-        r
+        r.map(|_| w.out)
     }
 }
 
-impl Word<'_> {
+fn push(out: &mut String, ch: u32) {
+    out.push(char::from_u32(ch).unwrap_or('\u{FFFD}'));
+}
+
+impl Word {
     fn peek(&self) -> u32 {
         self.src.get(self.pos).copied().unwrap_or(EOF)
     }
@@ -172,12 +178,16 @@ impl Word<'_> {
         c
     }
 
+    /// `processStopOn`: appends the level's text to `out` and returns its
+    /// words. Only the outermost level (`stop == EOF`; nested levels stop at
+    /// `}` or `/`) has a word list that anything reads, so a nested level
+    /// returns none.
     fn process_stop_on(
         &mut self,
         stop: u32,
         raw_escapes: bool,
         preserve_pattern_escapes: bool,
-    ) -> Result<(String, Vec<String>), LexError> {
+    ) -> Result<Vec<String>, LexError> {
         if self.depth >= MAX_NESTING || self.too_deep {
             self.too_deep = true;
             return err(NESTING_ERROR);
@@ -191,67 +201,82 @@ impl Word<'_> {
         r
     }
 
-    fn stop_on_inner(&mut self, stop: u32, ppe: bool) -> Result<(String, Vec<String>), LexError> {
-        let mut result = String::new();
-        self.words_buffer.clear();
+    fn stop_on_inner(&mut self, stop: u32, ppe: bool) -> Result<Vec<String>, LexError> {
+        let outer = stop == EOF;
+        if !outer {
+            self.cleared_buffer = true;
+        }
+        // `wordsBuffer` as the outermost level sees it.
+        let mut buffer = String::new();
         let mut words = Words {
             words: Vec::new(),
             in_word: false,
         };
         while self.peek() != EOF {
             let ch = self.peek();
-            if stop != EOF && ch == stop {
+            if !outer && ch == stop {
                 self.next();
-                let w = words.get_words(self.words_buffer);
-                return Ok((result, w));
+                return Ok(Vec::new());
             }
-            let special = match ch {
-                0x24 => Some(self.process_dollar()),
-                0x3C => Some(Ok(self.process_possible_heredoc())),
-                0x27 => Some(self.process_single_quote(ppe)),
-                0x22 => Some(self.process_double_quote(ppe)),
-                _ => None,
-            };
-            if let Some(tmp) = special {
-                let tmp = tmp?;
-                result.push_str(&tmp);
-                if ch == 0x24 {
-                    words.add_string(self.words_buffer, &tmp);
-                } else {
-                    words.add_raw_string(self.words_buffer, &tmp);
+            if matches!(ch, 0x24 | 0x3C | 0x27 | 0x22) {
+                let start = self.out.len();
+                if outer {
+                    self.cleared_buffer = false;
+                }
+                match ch {
+                    0x24 => self.process_dollar()?,
+                    0x3C => self.process_possible_heredoc(),
+                    0x27 => self.process_single_quote(ppe)?,
+                    _ => self.process_double_quote(ppe)?,
+                }
+                if outer {
+                    if self.cleared_buffer {
+                        buffer.clear();
+                    }
+                    let tmp = &self.out[start..];
+                    if ch == 0x24 {
+                        words.add_string(&mut buffer, tmp);
+                    } else {
+                        words.add_raw_string(&mut buffer, tmp);
+                    }
                 }
                 continue;
             }
             let mut ch = self.next();
             if ch == self.escape {
                 if self.raw_escapes {
-                    words.add_raw_char(self.words_buffer, ch);
-                    result.push(char::from_u32(ch).unwrap_or('\u{FFFD}'));
+                    if outer {
+                        words.add_raw_char(&mut buffer, ch);
+                    }
+                    push(&mut self.out, ch);
                 }
                 ch = self.next();
                 if ch == EOF {
                     break;
                 }
-                words.add_raw_char(self.words_buffer, ch);
-            } else {
-                words.add_char(self.words_buffer, ch);
+                if outer {
+                    words.add_raw_char(&mut buffer, ch);
+                }
+            } else if outer {
+                words.add_char(&mut buffer, ch);
             }
-            result.push(char::from_u32(ch).unwrap_or('\u{FFFD}'));
+            push(&mut self.out, ch);
         }
-        if stop != EOF {
+        if !outer {
             let mut m = String::from("unexpected end of statement while looking for matching ");
             m.push_str(&rune_str(stop));
             return Err(LexError(m));
         }
-        let w = words.get_words(self.words_buffer);
-        Ok((result, w))
+        Ok(words.get_words(&mut buffer))
     }
 
-    fn process_single_quote(&mut self, ppe: bool) -> Result<String, LexError> {
-        let mut result = String::new();
+    // The specials append their text to `out`. On an error nothing reads
+    // `out` again: every error ends the whole word.
+
+    fn process_single_quote(&mut self, ppe: bool) -> Result<(), LexError> {
         let ch = self.next();
         if self.raw_quotes {
-            result.push(char::from_u32(ch).unwrap_or('\u{FFFD}'));
+            push(&mut self.out, ch);
         }
         loop {
             let ch = self.next();
@@ -260,22 +285,21 @@ impl Word<'_> {
             }
             if ch == 0x27 {
                 if self.raw_quotes {
-                    result.push('\'');
+                    self.out.push('\'');
                 }
-                return Ok(result);
+                return Ok(());
             }
             if ppe && ch == self.escape {
-                result.push(char::from_u32(ch).unwrap_or('\u{FFFD}'));
+                push(&mut self.out, ch);
             }
-            result.push(char::from_u32(ch).unwrap_or('\u{FFFD}'));
+            push(&mut self.out, ch);
         }
     }
 
-    fn process_double_quote(&mut self, ppe: bool) -> Result<String, LexError> {
-        let mut result = String::new();
+    fn process_double_quote(&mut self, ppe: bool) -> Result<(), LexError> {
         let ch = self.next();
         if self.raw_quotes {
-            result.push(char::from_u32(ch).unwrap_or('\u{FFFD}'));
+            push(&mut self.out, ch);
         }
         loop {
             match self.peek() {
@@ -287,14 +311,11 @@ impl Word<'_> {
                 0x22 => {
                     self.next();
                     if self.raw_quotes {
-                        result.push('"');
+                        self.out.push('"');
                     }
-                    return Ok(result);
+                    return Ok(());
                 }
-                0x24 => {
-                    let v = self.process_dollar()?;
-                    result.push_str(&v);
-                }
+                0x24 => self.process_dollar()?,
                 _ => {
                     let mut ch = self.next();
                     if ch == self.escape {
@@ -303,26 +324,26 @@ impl Word<'_> {
                             continue;
                         } else if p == 0x22 || p == 0x24 || p == self.escape {
                             if self.raw_escapes {
-                                result.push(char::from_u32(ch).unwrap_or('\u{FFFD}'));
+                                push(&mut self.out, ch);
                             }
                             ch = self.next();
                         } else if self.raw_escapes && (!self.raw_quotes || ppe) {
-                            result.push(char::from_u32(ch).unwrap_or('\u{FFFD}'));
+                            push(&mut self.out, ch);
                         }
                     }
-                    result.push(char::from_u32(ch).unwrap_or('\u{FFFD}'));
+                    push(&mut self.out, ch);
                 }
             }
         }
     }
 
-    fn process_dollar(&mut self) -> Result<String, LexError> {
+    fn process_dollar(&mut self) -> Result<(), LexError> {
         self.next();
         if self.peek() != 0x7B {
             let name = self.process_name();
-            let mut s = String::from("$");
-            s.push_str(&name);
-            return Ok(s);
+            self.out.push('$');
+            self.out.push_str(&name);
+            return Ok(());
         }
         self.next();
         match self.peek() {
@@ -336,10 +357,10 @@ impl Word<'_> {
         let mut null_is_unset = false;
         match ch {
             0x7D => {
-                let mut s = String::from("${");
-                s.push_str(&name);
-                s.push('}');
-                Ok(s)
+                self.out.push_str("${");
+                self.out.push_str(&name);
+                self.out.push('}');
+                Ok(())
             }
             0x3A | 0x2B | 0x2D | 0x3F | 0x23 | 0x25 => {
                 if ch == 0x3A {
@@ -354,52 +375,42 @@ impl Word<'_> {
                     m.push_str(") in substitution");
                     return Err(LexError(m));
                 }
-                let word = match self.process_stop_on(0x7D, raw, raw) {
-                    Ok((w, _)) => w,
-                    Err(e) => {
-                        if self.peek() == EOF {
-                            return err("syntax error: missing '}'");
-                        }
-                        return Err(e);
+                // "${" + name + chs + word + "}"
+                self.out.push_str("${");
+                self.out.push_str(&name);
+                self.out.push_str(&chs);
+                if let Err(e) = self.process_stop_on(0x7D, raw, raw) {
+                    if self.peek() == EOF {
+                        return err("syntax error: missing '}'");
                     }
-                };
-                let mut s = String::from("${");
-                s.push_str(&name);
-                s.push_str(&chs);
-                s.push_str(&word);
-                s.push('}');
-                Ok(s)
+                    return Err(e);
+                }
+                self.out.push('}');
+                Ok(())
             }
             0x2F => {
                 if self.peek() == 0x2F {
                     self.next();
                 }
-                let pattern = match self.process_stop_on(0x2F, true, true) {
-                    Ok((w, _)) => w,
-                    Err(e) => {
-                        if self.peek() == EOF {
-                            return err("syntax error: missing '/' in ${}");
-                        }
-                        return Err(e);
+                // "${" + name + "/" + pattern + "/" + replacement + "}"
+                self.out.push_str("${");
+                self.out.push_str(&name);
+                self.out.push('/');
+                if let Err(e) = self.process_stop_on(0x2F, true, true) {
+                    if self.peek() == EOF {
+                        return err("syntax error: missing '/' in ${}");
                     }
-                };
-                let replacement = match self.process_stop_on(0x7D, true, false) {
-                    Ok((w, _)) => w,
-                    Err(e) => {
-                        if self.peek() == EOF {
-                            return err("syntax error: missing '}'");
-                        }
-                        return Err(e);
+                    return Err(e);
+                }
+                self.out.push('/');
+                if let Err(e) = self.process_stop_on(0x7D, true, false) {
+                    if self.peek() == EOF {
+                        return err("syntax error: missing '}'");
                     }
-                };
-                let mut s = String::from("${");
-                s.push_str(&name);
-                s.push('/');
-                s.push_str(&pattern);
-                s.push('/');
-                s.push_str(&replacement);
-                s.push('}');
-                Ok(s)
+                    return Err(e);
+                }
+                self.out.push('}');
+                Ok(())
             }
             _ => {
                 let mut m = String::from("unsupported modifier (");
@@ -436,18 +447,18 @@ impl Word<'_> {
         name
     }
 
-    fn process_possible_heredoc(&mut self) -> String {
+    fn process_possible_heredoc(&mut self) {
         self.next();
         if self.peek() != 0x3C {
-            return String::from("<");
+            self.out.push('<');
+            return;
         }
         self.next();
-        let mut s = String::from("<<");
+        self.out.push_str("<<");
         while matches!(self.peek(), 0x09 | 0x0D | 0x20) {
             let c = self.next();
-            s.push(char::from_u32(c).unwrap_or('\u{FFFD}'));
+            push(&mut self.out, c);
         }
-        s
     }
 }
 
