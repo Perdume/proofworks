@@ -78,3 +78,51 @@ sys	0m8.189s
 
 # corpus split count (files where the six real loaders do not all give the same result)
 value 27599/30941, line 6122/7560, space 266/458, pair 1934/2116, random 17772/20000, char 2344/9720, interp 8347/20569, all 64384/91364 (70.5%)
+
+# 2026-12-09: expansion and new shapes (after the models got MAX_EXPANSION and the godotenv
+# key scan stopped walking to the end of the file for every statement)
+
+$ python3 research/dotenv-canon/expansion.py
+392 bytes of file, 7 levels of 10 references
+python      1.1 s  longest value   100,000,000 bytes  (8 variables)
+npm         0.0 s  longest value            50 bytes  (8 variables)
+node        0.0 s  longest value            50 bytes  (8 variables)
+godotenv    2.0 s  longest value   100,000,000 bytes  (8 variables)
+compose     1.9 s  longest value   100,000,000 bytes  (8 variables)
+dotenvy     1.4 s  longest value   100,000,000 bytes  (8 variables)
+
+$ python3 research/dotenv-canon/generated.py --files 30000 --seed 1 --alphabet gentle
+python    mismatches      0 / 30000  (real loader errors: 0)
+npm       mismatches      0 / 30000  (real loader errors: 0)
+node      mismatches      0 / 30000  (real loader errors: 0)
+godotenv  mismatches      0 / 30000  (real loader errors: 19725)
+compose   mismatches      0 / 30000  (real loader errors: 21000)
+dotenvy   mismatches      0 / 30000  (real loader errors: 25979)
+node: 243 files with a variable named like an array index: the real environment equals the model in 243; process.env hands back every other variable and none of those in 243
+
+$ python3 research/dotenv-canon/generated.py --files 30000 --seed 2 --alphabet hostile
+python    mismatches      0 / 30000  (real loader errors: 0)
+npm       mismatches      0 / 30000  (real loader errors: 0)
+node      mismatches      0 / 30000  (real loader errors: 0)
+godotenv  mismatches      0 / 30000  (real loader errors: 23620)
+compose   mismatches      0 / 30000  (real loader errors: 24019)
+dotenvy   mismatches      0 / 30000  (real loader errors: 27294)
+node: 42 files with a variable named like an array index: the real environment equals the model in 42; process.env hands back every other variable and none of those in 42
+
+$ make record conformance canonical   (crates/dotenv-canon, the real loaders again)
+files=91364 oracles=6 seconds=3.8
+dotenv-canon: the real loaders reproduce the recorded digests on all corpus files
+conformance: 164 cases x 6 real loaders, 0 mismatches
+canonical files: 68685 files x 6 real loaders, 0 mismatches
+
+# old models (main@38b07917) against new ones: FNV digest of variables, values and error text,
+# six models, generated files of up to 21 pieces
+3,000,000 files (hostile alphabet): six digests equal
+2,000,000 files (gentle alphabet): six digests equal
+
+# before and after, release builds, this container (4 vCPU)
+dotenv-canon lint, eight levels of ten (446 bytes): before: memory allocation of 1600000000 bytes failed (exit 134, 6 GB address space); after: 4 lines "is not modelled on this file", exit 1
+composespec config, the same file as the project .env: before 4.57 s, peak RSS 3299 MiB, exit 0; after 0.02 s, 25 MiB, "unsupported"
+dotenv-canon read --dialect compose, 255 nested ${A:-...} around 1 MiB: before 8.64 s, peak RSS 4386 MiB; after 0.07 s, 49 MiB, "is not modelled on this file"
+dotenv-canon read --dialect godotenv, "0\r" repeated: 64 KiB before 1.76 s, after 0.01 s; 800 KB before over 120 s (stopped), after 0.08 s
+dotenv-canon read --dialect godotenv, "exportA=1\n" repeated: 256 KiB before 14.18 s, after 0.01 s; 2 MB before over 120 s (stopped), after 0.05 s

@@ -70,6 +70,8 @@ covarr extend CA_73_2_312_5.txt -t 2 --add 8 --steps 300000   # a published arra
 covarr extend suite.ca --keep                    # one more parameter, every existing row kept as it is
 covarr verify catalog/*/*.ca              # recount coverage
 covarr check model.txt other-tool.tsv -t 2   # audit any tool's output against a model
+covarr check model.txt tests.tsv --missing all   # every combination a test table misses
+covarr gen model.txt --seeds tests.tsv    # keep an existing table, add rows until it covers
 covarr shrink model.txt old-suite.tsv --subset   # drop redundant tests, kept lines printed as given
 covarr shrink model.txt other-tool.tsv           # fewer tests, same pairwise coverage (cells may change)
 covarr shrink suite.ca --moves 40000000          # the same for a covering array certificate
@@ -90,6 +92,22 @@ table must also already cover every required tuple (`covarr gen model.txt
 
 `gen` writes `tsv` (default), `csv`, `json` or `ca`. Statistics go to stderr:
 start size and source, lower bound, required and excluded tuples, moves, time.
+
+`check` reads a tab-separated table with a header of parameter names (PICT's
+output, a hand-written table, another tool's). It names each row that breaks a
+constraint (with the constraint's model line) or leaves a cell empty; such a row
+tests nothing it claims to, so it does not count toward coverage (the same rule
+as devfacts' `test_matrix`). Then it lists the missing tuples: one example, or
+up to N with `--missing N` (`--missing all` for every one). Exit status 0 only when every row is valid and complete and
+nothing is missing. Seed rows given to `gen --seeds` must satisfy the
+constraints: a row that does not is an error naming its line (PICT's
+[user guide](https://github.com/microsoft/pict/blob/main/doc/pict.md) says it
+skips such a row entirely).
+
+Both commands warn about model mistakes that still parse: a constraint value
+the parameter does not have (`"Linux" is not a value of [OS]`), and a value
+that no row satisfying the constraints can hold, which would otherwise never
+be tested.
 
 ## Library
 

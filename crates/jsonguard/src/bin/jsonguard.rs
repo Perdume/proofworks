@@ -39,6 +39,7 @@ fn message(h: Hazard) -> &'static str {
         Hazard::NanInfinityLiteral => "a NaN or Infinity literal: Python accepts, Go and Node reject",
         Hazard::LoneSurrogate => "a lone UTF-16 surrogate in a string: Go substitutes U+FFFD, Python and Node keep it",
         Hazard::NegativeZero => "negative zero: Go keeps -0.0, Python and Node give 0",
+        Hazard::DeepNesting => "arrays and objects nested deeper than 9,998 levels: Python raises RecursionError, Go refuses past 10,000, Node reads any depth",
         #[allow(unreachable_patterns)]
         _ => "parsers disagree",
     }

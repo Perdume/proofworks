@@ -1,0 +1,219 @@
+# What email.utils.parseaddr of CPython 3.13.18 makes of nested comments and groups
+# (research/emailguard/oracles/nesting.py; recursion limit 1000).
+# answer	input	strict	legacy
+answer	()a@b.c	Aa@b.c	Aa@b.c
+answer	(())a@b.c	Aa@b.c	Aa@b.c
+answer	((()))a@b.c	Aa@b.c	Aa@b.c
+answer	((((()))))a@b.c	Aa@b.c	Aa@b.c
+answer	(((((((((())))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	(((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	a@b.c()	Aa@b.c	Aa@b.c
+answer	a@b.c(())	Aa@b.c	Aa@b.c
+answer	a@b.c((()))	Aa@b.c	Aa@b.c
+answer	a@b.c((((()))))	Aa@b.c	Aa@b.c
+answer	a@b.c(((((((((())))))))))	Aa@b.c	Aa@b.c
+answer	a@b.c(((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))	Aa@b.c	Aa@b.c
+answer	a@b.c((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))	Aa@b.c	Aa@b.c
+answer	a@b.c(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))	Aa@b.c	Aa@b.c
+answer	a(x)@b.c	Aa@b.c	Aa@b.c
+answer	a((x))@b.c	Aa@b.c	Aa@b.c
+answer	a(((x)))@b.c	Aa@b.c	Aa@b.c
+answer	a(((((x)))))@b.c	Aa@b.c	Aa@b.c
+answer	a((((((((((x))))))))))@b.c	Aa@b.c	Aa@b.c
+answer	a((((((((((((((((((((((((((((((((((((((((((((((((((x))))))))))))))))))))))))))))))))))))))))))))))))))@b.c	Aa@b.c	Aa@b.c
+answer	a(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((x)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))@b.c	Aa@b.c	Aa@b.c
+answer	a((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((x))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))@b.c	Aa@b.c	Aa@b.c
+answer	a@b().c	Aa@b.c	Aa@b.c
+answer	a@b(()).c	Aa@b.c	Aa@b.c
+answer	a@b((())).c	Aa@b.c	Aa@b.c
+answer	a@b((((())))).c	Aa@b.c	Aa@b.c
+answer	a@b(((((((((()))))))))).c	Aa@b.c	Aa@b.c
+answer	a@b(((((((((((((((((((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))))))))))))))))))).c	Aa@b.c	Aa@b.c
+answer	a@b((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))).c	Aa@b.c	Aa@b.c
+answer	a@b(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))).c	Aa@b.c	Aa@b.c
+answer	<()a@b.c>	Aa@b.c	Aa@b.c
+answer	<(())a@b.c>	Aa@b.c	Aa@b.c
+answer	<((()))a@b.c>	Aa@b.c	Aa@b.c
+answer	<((((()))))a@b.c>	Aa@b.c	Aa@b.c
+answer	<(((((((((())))))))))a@b.c>	Aa@b.c	Aa@b.c
+answer	<(((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))a@b.c>	Aa@b.c	Aa@b.c
+answer	<((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))a@b.c>	Aa@b.c	Aa@b.c
+answer	<(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))a@b.c>	Aa@b.c	Aa@b.c
+answer	(a@b.c	R	R
+answer	((a@b.c	R	R
+answer	(((a@b.c	R	R
+answer	(((((a@b.c	R	R
+answer	((((((((((a@b.c	R	R
+answer	((((((((((((((((((((((((((((((((((((((((((((((((((a@b.c	R	R
+answer	(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a@b.c	R	R
+answer	((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a@b.c	R	R
+answer	(()a@b.c	R	R
+answer	((())a@b.c	R	R
+answer	((((())))a@b.c	R	R
+answer	(((((((((()))))))))a@b.c	R	R
+answer	(((((((((((((((((((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	R	R
+answer	((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	R	R
+answer	(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	R	R
+answer	(a) a@b.c	Aa@b.c	Aa@b.c
+answer	(a(a)) a@b.c	Aa@b.c	Aa@b.c
+answer	(a(a(a))) a@b.c	Aa@b.c	Aa@b.c
+answer	(a(a(a(a(a))))) a@b.c	Aa@b.c	Aa@b.c
+answer	(a(a(a(a(a(a(a(a(a(a)))))))))) a@b.c	Aa@b.c	Aa@b.c
+answer	(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a)))))))))))))))))))))))))))))))))))))))))))))))))) a@b.c	Aa@b.c	Aa@b.c
+answer	(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))) a@b.c	Aa@b.c	Aa@b.c
+answer	(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))) a@b.c	Aa@b.c	Aa@b.c
+answer	(\()a@b.c	Aa@b.c	Aa@b.c
+answer	(\((\())a@b.c	Aa@b.c	Aa@b.c
+answer	(\((\((\()))a@b.c	Aa@b.c	Aa@b.c
+answer	(\((\((\((\((\()))))a@b.c	Aa@b.c	Aa@b.c
+answer	(\((\((\((\((\((\((\((\((\((\())))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	(\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\())))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	(\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\()))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	(\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\((\())))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	Name (c) <a@b.c>	Aa@b.c	Aa@b.c
+answer	Name (c(c)) <a@b.c>	Aa@b.c	Aa@b.c
+answer	Name (c(c(c))) <a@b.c>	Aa@b.c	Aa@b.c
+answer	Name (c(c(c(c(c))))) <a@b.c>	Aa@b.c	Aa@b.c
+answer	Name (c(c(c(c(c(c(c(c(c(c)))))))))) <a@b.c>	Aa@b.c	Aa@b.c
+answer	Name (c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c)))))))))))))))))))))))))))))))))))))))))))))))))) <a@b.c>	Aa@b.c	Aa@b.c
+answer	Name (c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))) <a@b.c>	Aa@b.c	Aa@b.c
+answer	Name (c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c(c)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))) <a@b.c>	Aa@b.c	Aa@b.c
+answer	()()a@b.c	Aa@b.c	Aa@b.c
+answer	(())(())a@b.c	Aa@b.c	Aa@b.c
+answer	((()))((()))a@b.c	Aa@b.c	Aa@b.c
+answer	((((()))))((((()))))a@b.c	Aa@b.c	Aa@b.c
+answer	(((((((((())))))))))(((((((((())))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	(((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))(((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	a@b.c (")	Aa@b.c	Aa@b.c
+answer	a@b.c (("))	Aa@b.c	Aa@b.c
+answer	a@b.c (((")))	Aa@b.c	Aa@b.c
+answer	a@b.c (((((")))))	Aa@b.c	Aa@b.c
+answer	a@b.c (((((((((("))))))))))	Aa@b.c	Aa@b.c
+answer	a@b.c (((((((((((((((((((((((((((((((((((((((((((((((((("))))))))))))))))))))))))))))))))))))))))))))))))))	Aa@b.c	Aa@b.c
+answer	a@b.c (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((")))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))	Aa@b.c	Aa@b.c
+answer	a@b.c (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((("))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))	Aa@b.c	Aa@b.c
+answer	a:a@b.c	Aa@b.c	Aa@b.c
+answer	a:a:a@b.c	Aa@b.c	Aa@b.c
+answer	a:a:a:a@b.c	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a@b.c	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a@b.c	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a@b.c	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a@b.c	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a@b.c	Aa@b.c	Aa@b.c
+answer	:a@b.c	Aa@b.c	Aa@b.c
+answer	::a@b.c	Aa@b.c	Aa@b.c
+answer	:::a@b.c	Aa@b.c	Aa@b.c
+answer	:::::a@b.c	Aa@b.c	Aa@b.c
+answer	::::::::::a@b.c	Aa@b.c	Aa@b.c
+answer	::::::::::::::::::::::::::::::::::::::::::::::::::a@b.c	Aa@b.c	Aa@b.c
+answer	:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::a@b.c	Aa@b.c	Aa@b.c
+answer	::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::a@b.c	Aa@b.c	Aa@b.c
+answer	a:a@b.c;	Aa@b.c	Aa@b.c
+answer	a:a:a@b.c;;	Aa@b.c	Aa@b.c
+answer	a:a:a:a@b.c;;;	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a@b.c;;;;;	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a@b.c;;;;;;;;;;	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a@b.c;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a@b.c;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a@b.c;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;	Aa@b.c	Aa@b.c
+answer	g:<a@b.c>;	Aa@b.c	Aa@b.c
+answer	g:g:<a@b.c>;;	Aa@b.c	Aa@b.c
+answer	g:g:g:<a@b.c>;;;	Aa@b.c	Aa@b.c
+answer	g:g:g:g:g:<a@b.c>;;;;;	Aa@b.c	Aa@b.c
+answer	g:g:g:g:g:g:g:g:g:g:<a@b.c>;;;;;;;;;;	Aa@b.c	Aa@b.c
+answer	g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:<a@b.c>;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;	Aa@b.c	Aa@b.c
+answer	g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:<a@b.c>;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;	Aa@b.c	Aa@b.c
+answer	g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:g:<a@b.c>;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;	Aa@b.c	Aa@b.c
+answer	a:	R	R
+answer	a:a:	R	R
+answer	a:a:a:	R	R
+answer	a:a:a:a:a:	R	R
+answer	a:a:a:a:a:a:a:a:a:a:	R	R
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:	R	R
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:	R	R
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:	R	R
+answer	a :x@y.z	Ax@y.z	Ax@y.z
+answer	a :a :x@y.z	Ax@y.z	Ax@y.z
+answer	a :a :a :x@y.z	Ax@y.z	Ax@y.z
+answer	a :a :a :a :a :x@y.z	Ax@y.z	Ax@y.z
+answer	a :a :a :a :a :a :a :a :a :a :x@y.z	Ax@y.z	Ax@y.z
+answer	a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :x@y.z	Ax@y.z	Ax@y.z
+answer	a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :x@y.z	Ax@y.z	Ax@y.z
+answer	a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :a :x@y.z	Ax@y.z	Ax@y.z
+answer	a:a@b.c,c@d.e;	R	Aa@b.c
+answer	a:a:a@b.c,c@d.e;;	R	Aa@b.c
+answer	a:a:a:a@b.c,c@d.e;;;	R	Aa@b.c
+answer	a:a:a:a:a:a@b.c,c@d.e;;;;;	R	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a@b.c,c@d.e;;;;;;;;;;	R	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a@b.c,c@d.e;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;	R	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a@b.c,c@d.e;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;	R	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a@b.c,c@d.e;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;	R	Aa@b.c
+answer	a:()a@b.c	Aa@b.c	Aa@b.c
+answer	a:a:(())a@b.c	Aa@b.c	Aa@b.c
+answer	a:a:a:((()))a@b.c	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:((((()))))a@b.c	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:(((((((((())))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:(((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))a@b.c	Aa@b.c	Aa@b.c
+answer	a:<a@b().c>	Aa@b.c	Aa@b.c
+answer	a:a:<a@b(()).c>	Aa@b.c	Aa@b.c
+answer	a:a:a:<a@b((())).c>	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:<a@b((((())))).c>	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:<a@b(((((((((()))))))))).c>	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:<a@b(((((((((((((((((((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))))))))))))))))))).c>	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:<a@b((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))).c>	Aa@b.c	Aa@b.c
+answer	a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:<a@b(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))).c>	Aa@b.c	Aa@b.c
+answer	()a:a@b.c	Aa@b.c	Aa@b.c
+answer	(())a:a:a@b.c	Aa@b.c	Aa@b.c
+answer	((()))a:a:a:a@b.c	Aa@b.c	Aa@b.c
+answer	((((()))))a:a:a:a:a:a@b.c	Aa@b.c	Aa@b.c
+answer	(((((((((())))))))))a:a:a:a:a:a:a:a:a:a:a@b.c	Aa@b.c	Aa@b.c
+answer	(((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a@b.c	Aa@b.c	Aa@b.c
+answer	((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a@b.c	Aa@b.c	Aa@b.c
+answer	(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a:a@b.c	Aa@b.c	Aa@b.c
+answer	(c)a@b.c	Aa@b.c	Aa@b.c
+answer	(c)(c)a@b.c	Aa@b.c	Aa@b.c
+answer	(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)a@b.c	Aa@b.c	Aa@b.c
+answer	(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)a@b.c	Aa@b.c	Aa@b.c
+answer	(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)a@b.c	Aa@b.c	Aa@b.c
+answer	a@b.c (c)	Aa@b.c	Aa@b.c
+answer	a@b.c (c) (c)	Aa@b.c	Aa@b.c
+answer	a@b.c (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c)	Aa@b.c	Aa@b.c
+answer	a@b.c (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c)	Aa@b.c	Aa@b.c
+answer	a@b.c (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c) (c)	Aa@b.c	Aa@b.c
+answer	a(c)@b.c	Aa@b.c	Aa@b.c
+answer	a(c)(c)@b.c	Aa@b.c	Aa@b.c
+answer	a(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)@b.c	Aa@b.c	Aa@b.c
+answer	a(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)@b.c	Aa@b.c	Aa@b.c
+answer	a(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)@b.c	Aa@b.c	Aa@b.c
+answer	g:;a@b.c	R	R
+answer	g:;g:;a@b.c	R	R
+answer	g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;a@b.c	R	R
+answer	g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;a@b.c	R	R
+answer	g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;g:;a@b.c	R	R
+answer	g:a@b.c;(c)	Aa@b.c	Aa@b.c
+answer	g:a@b.c;(c)(c)	Aa@b.c	Aa@b.c
+answer	g:a@b.c;(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)	Aa@b.c	Aa@b.c
+answer	g:a@b.c;(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)	Aa@b.c	Aa@b.c
+answer	g:a@b.c;(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)	Aa@b.c	Aa@b.c
+answer	g:(c)a@b.c;	Aa@b.c	Aa@b.c
+answer	g:(c)(c)a@b.c;	Aa@b.c	Aa@b.c
+answer	g:(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)a@b.c;	Aa@b.c	Aa@b.c
+answer	g:(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)a@b.c;	Aa@b.c	Aa@b.c
+answer	g:(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)(c)a@b.c;	Aa@b.c	Aa@b.c
+# raises	what	first depth with RecursionError
+raises	comments	497
+raises	groups	992
+# frames	shape	recursion limit needed: of a plain address, and how much more for the others
+frames	plain	9
+frames	groups-comments-address	297
+frames	groups-comment-in-angle-domain	300
+frames	groups-comment-in-angle	299
+frames	groups-comment-in-local	299
+frames	groups-comment-in-domain	299
+frames	groups-phrase-comment-angle	298

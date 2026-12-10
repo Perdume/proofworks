@@ -18,6 +18,7 @@
 use crate::dialect::{Dialect, papaparse_guesses};
 use crate::reader::{self, Document, LineBreak, Problem};
 use alloc::vec::Vec;
+use core::cell::Cell;
 use core::fmt;
 
 /// A way a document leaves the portable profile.
@@ -295,6 +296,10 @@ struct Lines<'a> {
     src: &'a [u8],
     /// Byte offsets where lines start (every CRLF, LF and lone CR ends a line).
     starts: Vec<usize>,
+    /// The last place asked for: its line, its offset and the characters before it on that
+    /// line. The next place on the same line is counted from there, so a line with many
+    /// violations is counted once and not once per violation.
+    last: Cell<(usize, usize, usize)>,
 }
 
 impl<'a> Lines<'a> {
@@ -313,7 +318,7 @@ impl<'a> Lines<'a> {
             }
             i += 1;
         }
-        Lines { src, starts }
+        Lines { src, starts, last: Cell::new((0, 0, 0)) }
     }
 
     fn at(&self, rule: Rule, offset: usize) -> Violation {
@@ -321,9 +326,13 @@ impl<'a> Lines<'a> {
             Ok(i) => i,
             Err(i) => i - 1,
         };
-        let start = self.starts[li];
-        let column = self.src[start..offset].iter().filter(|&&b| b & 0xC0 != 0x80).count() as u32 + 1;
-        Violation { rule, offset, line: li as u32 + 1, column }
+        let (from, before) = match self.last.get() {
+            (line, at, chars) if line == li && at <= offset => (at, chars),
+            _ => (self.starts[li], 0),
+        };
+        let chars = before + self.src[from..offset].iter().filter(|&&b| b & 0xC0 != 0x80).count();
+        self.last.set((li, offset, chars));
+        Violation { rule, offset, line: li as u32 + 1, column: chars as u32 + 1 }
     }
 }
 

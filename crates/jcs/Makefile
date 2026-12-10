@@ -12,7 +12,12 @@
 #               differential against node JSON.stringify.
 #             - robustness: 500k random texts never panic the parser and
 #               canonicalization is idempotent; 1M random doubles format without
-#               panic and finite values round-trip exactly.
+#               panic and finite values round-trip exactly; 128 levels of
+#               nesting are read and one more is TooDeep, five million
+#               brackets answered on a 256 KiB stack; an object of 400,001
+#               members with every key repeated keeps first place and last
+#               value when parsed, in linear time, and a document that
+#               repeats a name has no canonical form (DuplicateName).
 #             - documented: whitespace removal, UTF-16 key order, escaping.
 #
 # verify-full also runs oracle-drift (scripts/oracle-drift.sh jcs): the pinned

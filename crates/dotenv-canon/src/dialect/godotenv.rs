@@ -11,8 +11,8 @@ use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use super::Loaded;
 use super::tables::{go_is_space, go_letter_or_number};
+use super::{Budget, Loaded, MAX_EXPANSION, TOO_LARGE};
 
 /// godotenv's `isSpace`: a space but not a line break (as a rune).
 fn is_space(r: char) -> bool {
@@ -20,6 +20,20 @@ fn is_space(r: char) -> bool {
 }
 
 struct Bad;
+
+/// What `parse` carries from one statement to the next.
+struct Scan {
+    /// The length of the file: a statement whose text is `rest` starts at `len - rest.len()`.
+    len: usize,
+    /// From this offset to the end of the file no byte ends a key or is refused in one. The
+    /// key scan of an earlier statement found that out, and the scans of later statements,
+    /// which all start further on, need not walk to the end of the file again.
+    open_from: Option<usize>,
+    /// What the `$NAME` references of the file may still fetch.
+    budget: Budget,
+    /// Set when the budget stopped the model.
+    too_large: bool,
+}
 
 /// Decode the rune at `s[i..]` the way Go's `utf8.DecodeRune` does for valid input.
 fn rune_at(s: &[u8], i: usize) -> (char, usize) {
@@ -89,33 +103,47 @@ fn latin1_letter_or_number(b: u8) -> bool {
     go_letter_or_number(b as char)
 }
 
-fn locate_key_name(src: &[u8]) -> Result<(String, &[u8]), Bad> {
+/// godotenv's `locateKeyName`. Go looks for the end of the key from the start of every
+/// statement, and a statement without one (`a\rb\rc`, where a lone `\r` is a space to the
+/// key and the end of the line to the value) makes it walk to the end of the file each
+/// time, as does its test for a space after `export`. The answers here are Go's; the walks
+/// are not repeated.
+fn locate_key_name<'a>(src: &'a [u8], scan: &mut Scan) -> Result<(String, &'a [u8]), Bad> {
     let mut src = trim_left(src, is_space);
     if src.starts_with(b"export") {
         let trimmed = &src[6..];
-        if index_func(trimmed, is_space) == Some(0) {
+        // `bytes.IndexFunc(trimmed, isSpace) == 0`: the first rune decides
+        if !trimmed.is_empty() && is_space(rune_at(trimmed, 0).0) {
             src = trim_left(trimmed, is_space);
         }
     }
     let mut key: &[u8] = &[];
     let mut offset = 0;
-    for (i, &b) in src.iter().enumerate() {
-        if is_space(b as char) {
-            continue;
-        }
-        match b {
-            b'=' | b':' => {
-                key = &src[..i];
-                offset = i + 1;
-                break;
+    let at = scan.len - src.len();
+    if scan.open_from.is_none_or(|from| at < from) {
+        let mut ended = false;
+        for (i, &b) in src.iter().enumerate() {
+            if is_space(b as char) {
+                continue;
             }
-            b'_' => {}
-            _ => {
-                if latin1_letter_or_number(b) || b == b'.' {
-                    continue;
+            match b {
+                b'=' | b':' => {
+                    key = &src[..i];
+                    offset = i + 1;
+                    ended = true;
+                    break;
                 }
-                return Err(Bad);
+                b'_' => {}
+                _ => {
+                    if latin1_letter_or_number(b) || b == b'.' {
+                        continue;
+                    }
+                    return Err(Bad);
+                }
             }
+        }
+        if !ended {
+            scan.open_from = Some(at);
         }
     }
     if src.is_empty() {
@@ -128,7 +156,9 @@ fn locate_key_name(src: &[u8]) -> Result<(String, &[u8]), Bad> {
 }
 
 /// `(\\)?(\$)(\()?\{?([A-Z0-9_]+)?\}?`, replaced through ReplaceAllStringFunc.
-fn expand_variables(v: &str, m: &BTreeMap<String, String>) -> String {
+///
+/// `Err` when the values fetched go beyond what is left of the file's allowance.
+fn expand_variables(v: &str, m: &BTreeMap<String, String>, scan: &mut Scan) -> Result<String, Bad> {
     let s = v.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(s.len());
     let mut i = 0;
@@ -161,6 +191,10 @@ fn expand_variables(v: &str, m: &BTreeMap<String, String>) -> String {
             out.extend_from_slice(&s[i + 1..j]);
         } else if !name.is_empty() {
             if let Some(val) = m.get(name) {
+                if !scan.budget.take(val.len()) {
+                    scan.too_large = true;
+                    return Err(Bad);
+                }
                 out.extend_from_slice(val.as_bytes());
             }
         } else {
@@ -168,7 +202,7 @@ fn expand_variables(v: &str, m: &BTreeMap<String, String>) -> String {
         }
         i = j;
     }
-    String::from_utf8_lossy(&out).into_owned()
+    Ok(String::from_utf8_lossy(&out).into_owned())
 }
 
 /// `\\.` -> `\n`/`\r` for n/r, unchanged otherwise; then `\\([^$])` -> `$1`.
@@ -206,7 +240,11 @@ fn expand_escapes(v: &str) -> String {
     out
 }
 
-fn extract_var_value<'a>(src: &'a [u8], vars: &BTreeMap<String, String>) -> Result<(String, &'a [u8]), Bad> {
+fn extract_var_value<'a>(
+    src: &'a [u8],
+    vars: &BTreeMap<String, String>,
+    scan: &mut Scan,
+) -> Result<(String, &'a [u8]), Bad> {
     let quote = match src.first() {
         Some(&q @ (b'"' | b'\'')) => q,
         _ => {
@@ -233,7 +271,7 @@ fn extract_var_value<'a>(src: &'a [u8], vars: &BTreeMap<String, String>) -> Resu
             }
             let v: String = line[..end_of_var].iter().collect();
             let trimmed = v.trim_matches(is_space);
-            return Ok((expand_variables(trimmed, vars), &src[end_of_line..]));
+            return Ok((expand_variables(trimmed, vars, scan)?, &src[end_of_line..]));
         }
     };
     for i in 1..src.len() {
@@ -249,19 +287,19 @@ fn extract_var_value<'a>(src: &'a [u8], vars: &BTreeMap<String, String>) -> Resu
         }
         let mut value = String::from_utf8_lossy(body).into_owned();
         if quote == b'"' {
-            value = expand_variables(&expand_escapes(&value), vars);
+            value = expand_variables(&expand_escapes(&value), vars, scan)?;
         }
         return Ok((value, &src[i + 1..]));
     }
     Err(Bad)
 }
 
-fn parse(src: &[u8]) -> Result<BTreeMap<String, String>, Bad> {
+fn parse(src: &[u8], scan: &mut Scan) -> Result<BTreeMap<String, String>, Bad> {
     let mut out = BTreeMap::new();
     let mut cutset = src;
     while let Some(stmt) = get_statement_start(cutset) {
-        let (key, left) = locate_key_name(stmt)?;
-        let (value, left) = extract_var_value(left, &out)?;
+        let (key, left) = locate_key_name(stmt, scan)?;
+        let (value, left) = extract_var_value(left, &out, scan)?;
         out.insert(key, value);
         cutset = left;
     }
@@ -281,8 +319,10 @@ pub(super) fn load(text: &str) -> Loaded {
             i += 1;
         }
     }
-    match parse(&src) {
+    let mut scan = Scan { len: src.len(), open_from: None, budget: Budget::new(MAX_EXPANSION), too_large: false };
+    match parse(&src, &mut scan) {
         Ok(vars) => Loaded { vars, error: None },
+        Err(Bad) if scan.too_large => Loaded { vars: BTreeMap::new(), error: Some(TOO_LARGE) },
         Err(Bad) => Loaded { vars: BTreeMap::new(), error: Some("parse error") },
     }
 }

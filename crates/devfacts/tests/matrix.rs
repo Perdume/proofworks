@@ -714,8 +714,9 @@ fn oversized_models_are_refused_with_a_way_out() {
 
 #[test]
 fn constraint_mistakes_are_warned_about() {
-    // A misspelled value in a THEN part removes a value from every row; one
-    // in an IF part makes the constraint a no-op.
+    // A misspelled value is named where it is written; in a THEN part it
+    // removes a value from every row, in an IF part it makes the constraint a
+    // no-op.
     let out = ok_str(
         r#"{"mode": "generate", "parameters": {"OS": ["Linux", "macOS"], "Browser": ["Chrome", "Safari"]},
             "constraints": ["IF [OS] = \"Linux\" THEN [Browser] = \"Chorme\"", "IF [OS] = \"MacOS X\" THEN [Browser] = \"Safari\""]}"#,
@@ -724,6 +725,8 @@ fn constraint_mistakes_are_warned_about() {
     assert_eq!(
         w,
         [
+            "constraints[0]: \"Chorme\" is not a value of [Browser]",
+            "constraints[1]: \"MacOS X\" is not a value of [OS]",
             "OS=Linux can never appear: the constraints exclude it from every row (check the spelling of the values the constraints name)",
             "constraints[1]: IF [OS] = \"MacOS X\" THEN [Browser] = \"Safari\" excludes no row: it holds for every combination (is a value or parameter in its condition misspelled?)",
         ]

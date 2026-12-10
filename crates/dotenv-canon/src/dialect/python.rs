@@ -11,8 +11,8 @@ use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use super::Loaded;
 use super::tables::py_is_space;
+use super::{Budget, Loaded, MAX_EXPANSION, TOO_LARGE};
 
 fn ws_no_nl(c: char) -> bool {
     py_is_space(c) && c != '\r' && c != '\n'
@@ -258,7 +258,9 @@ impl NextStop {
 /// Scanning afresh from every `${` that does not close would make a value made of many of
 /// them quadratic; both scans here only move forward, which gives the same matches in
 /// linear time.
-fn interpolate(v: &str, env: &BTreeMap<String, Option<String>>) -> String {
+///
+/// `None` when the values fetched go beyond what is left of `budget`.
+fn interpolate(v: &str, env: &BTreeMap<String, Option<String>>, budget: &mut Budget) -> Option<String> {
     let s: Vec<char> = v.chars().collect();
     let mut out = String::new();
     let mut name_end = NextStop::new(&['}', ':']);
@@ -279,12 +281,16 @@ fn interpolate(v: &str, env: &BTreeMap<String, Option<String>>) -> String {
             // text is copied only for a match, which consumes it
             if s.get(k) == Some(&'}') {
                 let name: String = s[i + 2..j].iter().collect();
-                let r = match env.get(&name) {
-                    Some(Some(x)) => x.clone(),
-                    Some(None) => String::new(),
-                    None => s[default].iter().collect(),
-                };
-                out.push_str(&r);
+                match env.get(&name) {
+                    Some(Some(x)) => {
+                        if !budget.take(x.len()) {
+                            return None;
+                        }
+                        out.push_str(x);
+                    }
+                    Some(None) => {}
+                    None => out.extend(&s[default]),
+                }
                 i = k + 1;
                 continue;
             }
@@ -292,7 +298,7 @@ fn interpolate(v: &str, env: &BTreeMap<String, Option<String>>) -> String {
         out.push(s[i]);
         i += 1;
     }
-    out
+    Some(out)
 }
 
 pub(super) fn load(text: &str) -> Loaded {
@@ -314,9 +320,16 @@ pub(super) fn load(text: &str) -> Loaded {
     }
     let mut r = Reader { s, pos: 0 };
     let mut values: BTreeMap<String, Option<String>> = BTreeMap::new();
+    let mut budget = Budget::new(MAX_EXPANSION);
     while r.pos < r.s.len() {
         if let Some((Some(key), value)) = r.binding() {
-            let resolved = value.map(|v| interpolate(&v, &values));
+            let resolved = match value {
+                Some(v) => match interpolate(&v, &values, &mut budget) {
+                    Some(resolved) => Some(resolved),
+                    None => return Loaded { vars: BTreeMap::new(), error: Some(TOO_LARGE) },
+                },
+                None => None,
+            };
             values.insert(key, resolved);
         }
     }

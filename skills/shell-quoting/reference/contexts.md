@@ -59,7 +59,8 @@ printf '[%s]\n' 'a b' 'it'"'"'s'
 - So pass ssh **one** argument, the finished line: `ssh host "$(proofkit sh quote -- CMD
   ARG...)"`, or in code `["ssh", host, shlex.join(words)]`.
 - The remote login shell is the user's entry in the server's password database
-  (`getent passwd USER`, last field). zsh: see the `=` trap in SKILL.md. fish, csh, tcsh and a
+  (`getent passwd USER`, last field). zsh expands a word like `=ls`: `proofkit sh quote`
+  quotes it, `shlex.join` does not (the bare-words trap in SKILL.md). fish, csh, tcsh and a
   Windows server's shell are not POSIX shells: send the data on standard input instead, or run
   a script file that is already on the server.
 
@@ -155,8 +156,9 @@ standard input" ([crontab(5)](https://manpages.debian.org/trixie/cronie/crontab.
 
 ## Shells outside the scope
 
-- **zsh** (native mode): `=word` expands to a command path; see SKILL.md. Everything else in
-  the random comparison matched
+- **zsh** (native mode) is in scope for lines from `proofkit sh quote`, which quotes a word
+  that starts with `=`. A line from `shlex.join` is not safe there: `=word` expands to a
+  command path; see SKILL.md
   ([roundtrip.LOG.txt](https://github.com/Perdume/proofworks/blob/main/research/shell-quoting/roundtrip.LOG.txt)).
 - **fish, csh, tcsh**: different quote and history rules; not modelled.
 - **PowerShell, cmd.exe** (and Python's `subprocess` with a list on Windows, which builds a

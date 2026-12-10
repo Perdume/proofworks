@@ -569,10 +569,10 @@ impl<'d> Cx<'d> {
             text: String::new(),
             italic: p & 1 != 0,
             bold: p & 2 != 0,
-            underline: (p >> 2) & 3 != 0,
+            underline: underline(p),
             superscript: p & (1 << 15) != 0,
             subscript: p & (1 << 16) != 0,
-            strike: (p >> 18) & 7 != 0,
+            strike: strike(p),
             size: cs.size.max(0) as u32,
             font: self.di.hangul_fonts.get(cs.font as usize).cloned().unwrap_or_default(),
         }
@@ -799,4 +799,20 @@ fn push_deco(s: &mut String, u: u16) {
             s.push(c);
         }
     }
+}
+
+/// Line shape 15 in a char shape's underline or strikeout shape bits is what
+/// 한글 itself writes for "no line": many documents carry underline kind 2 and
+/// strikeout 1 with both shapes 15, and 한글 draws neither.
+const NO_LINE: u32 = 15;
+
+/// Underline below (kind 1) or above (kind 3) the text, bits 2-3, with a drawn
+/// shape in bits 4-7.
+pub(crate) fn underline(p: u32) -> bool {
+    matches!((p >> 2) & 3, 1 | 3) && (p >> 4) & 15 != NO_LINE
+}
+
+/// Strikeout flag in bits 18-20, with a drawn shape in bits 26-29.
+pub(crate) fn strike(p: u32) -> bool {
+    (p >> 18) & 7 != 0 && (p >> 26) & 15 != NO_LINE
 }

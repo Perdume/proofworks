@@ -1,0 +1,34 @@
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+xmlns:x="urn:schemas-microsoft-com:office:excel"
+xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta http-equiv=Content-Type content="text/html; charset=utf-8">
+<style>
+<!--table
+	{mso-displayed-decimal-separator:"\.";}
+td	{mso-style-parent:style0; mso-number-format:General;}
+.xl65	{mso-number-format:"\@";}
+.xl66	{mso-number-format:"\#\,\#\#0\.00";}
+.xl67	{mso-number-format:"yyyy\\-mm\\-dd";}
+.xl68	{mso-number-format:Percent;}
+-->
+</style>
+<!--[if gte mso 9]><xml>
+ <x:ExcelWorkbook>
+  <x:ExcelWorksheets>
+   <x:ExcelWorksheet>
+    <x:Name>매출 &amp; 비용</x:Name>
+   </x:ExcelWorksheet>
+  </x:ExcelWorksheets>
+ </x:ExcelWorkbook>
+</xml><![endif]-->
+</head>
+<body>
+<table x:str border=0 cellpadding=0 cellspacing=0>
+ <tr><td>품목</td><td>금액</td><td>날짜</td><td>코드</td><td>여부</td></tr>
+ <tr><td>사과</td><td class=xl66 x:num="1234.5">1,234.50</td><td class=xl67 x:num="45306">2024-01-15</td><td class=xl65>007</td><td x:bool="TRUE">TRUE</td></tr>
+ <tr><td>배</td><td class=xl66 x:num>2,000</td><td>15</td><td x:str="'0042">0042</td><td x:bool="FALSE">FALSE</td></tr>
+ <tr><td>합계</td><td class=xl66 x:num="3234.5" x:fmla="=SUM(B2:B3)">3,234.50</td><td x:num>17</td><td>&#xAC00;&#44033;</td><td x:num="0.125" class="xl68">12.5%</td></tr>
+</table>
+</body>
+</html>

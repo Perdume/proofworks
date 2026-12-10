@@ -12,8 +12,8 @@ use alloc::vec::Vec;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum HazardKind {
     /// `%` in the local part: the "percent hack" (`user%host@relay`), which
-    /// sendmail-style relays route to `user@host` (RFC 1123 §5.2.16, RFC 5321
-    /// Appendix C).
+    /// sendmail-style relays route to `user@host` (the "%-hack" of RFC 1123
+    /// §5.2.16).
     PercentHack,
     /// `!` in the local part: a UUCP bang path (`host!user@relay`).
     BangPath,

@@ -6,8 +6,32 @@
 //! before the fix (3.12.5, 3.11.9 and older), which is still what
 //! `getaddresses(..., strict=False)` and `email.utils.parseaddr(x, strict=False)` do.
 //! Positions are code points, as in Python `str`.
+//!
+//! CPython's parser calls itself for every comment inside a comment and for
+//! every group inside a group, and so does this port, up to [`MAX_NESTING`].
 use alloc::string::String;
 use alloc::vec::Vec;
+
+/// How deep comments may nest, and how deep groups may, for the model to
+/// answer.
+///
+/// Past the interpreter's recursion limit `parseaddr` raises `RecursionError`
+/// instead of returning (CVE-2023-36632; the CPython developers regard the
+/// exception as the intended answer to such input). Where that happens depends
+/// on the limit and on how deep the caller already is: with the default limit
+/// of 1,000 frames and a call from the top of a script, CPython 3.13 raises at
+/// the 496th comment or the 990th group. An address nested as deep as this
+/// constant allows, in both ways at once, takes 300 frames more than a plain
+/// one, so CPython answers it from any caller less than 689 frames deep, and
+/// the model gives that answer (`research/emailguard/oracles/nesting.py`
+/// measures both and records the answers in `tests/data/nesting-record.tsv`).
+/// Deeper input is outside the model: [`TooDeep`].
+pub const MAX_NESTING: usize = 100;
+
+/// The input nests comments or groups deeper than [`MAX_NESTING`]: what
+/// CPython returns for it, or whether it raises, is not modeled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TooDeep;
 
 const SPECIALS: &str = "()<>@,:;.\"[]";
 const LWS: &str = " \t";
@@ -51,6 +75,12 @@ fn blank(s: &str) -> bool {
 struct Parser {
     f: Vec<char>,
     pos: usize,
+    /// Comments open around the current position.
+    comments: usize,
+    /// Groups open around the current position.
+    groups: usize,
+    /// Nesting went past [`MAX_NESTING`]; the parse was abandoned.
+    too_deep: bool,
 }
 
 impl Parser {
@@ -59,6 +89,13 @@ impl Parser {
     }
     fn more(&self) -> bool {
         self.pos < self.f.len()
+    }
+
+    /// Abandon the parse: with nothing left to read, every loop of the parser
+    /// ends, and the callers return without going deeper.
+    fn give_up(&mut self) {
+        self.too_deep = true;
+        self.pos = self.f.len();
     }
 
     /// `gotonext`: skip white space and comments; returns the skipped blanks.
@@ -109,6 +146,11 @@ impl Parser {
             let a = self.getaddrspec();
             returnlist.push(a);
         } else if self.at() == ':' {
+            if self.groups == MAX_NESTING {
+                self.give_up();
+                return returnlist;
+            }
+            self.groups += 1;
             let fieldlen = self.f.len();
             self.pos += 1;
             while self.more() {
@@ -120,6 +162,7 @@ impl Parser {
                 let more = self.getaddress();
                 returnlist.extend(more);
             }
+            self.groups -= 1;
         } else if self.at() == '<' {
             let r = self.getrouteaddr();
             returnlist.push(r);
@@ -278,7 +321,14 @@ impl Parser {
     }
 
     fn getcomment(&mut self) -> String {
-        self.getdelimited('(', ")\r", true)
+        if self.comments == MAX_NESTING {
+            self.give_up();
+            return String::new();
+        }
+        self.comments += 1;
+        let comment = self.getdelimited('(', ")\r", true);
+        self.comments -= 1;
+        comment
     }
 
     fn getatom(&mut self, phrase: bool) -> String {
@@ -316,12 +366,13 @@ impl Parser {
     }
 }
 
-fn address_list(field: &str) -> Vec<(bool, String)> {
+fn address_list(field: &str) -> Result<Vec<(bool, String)>, TooDeep> {
     if field.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let mut p = Parser { f: field.chars().collect(), pos: 0 };
-    p.getaddrlist()
+    let mut p = Parser { f: field.chars().collect(), pos: 0, comments: 0, groups: 0, too_deep: false };
+    let list = p.getaddrlist();
+    if p.too_deep { Err(TooDeep) } else { Ok(list) }
 }
 
 /// `_iter_escaped_chars`: (is a plain character, character).
@@ -394,23 +445,26 @@ fn check_parenthesis(s: &str) -> bool {
 /// `email.utils.parseaddr(s)` (strict, the default since the CVE-2023-27043
 /// fix): the address, or `None` for `('', '')`-style failures and empty
 /// addresses.
-pub fn parseaddr(s: &str) -> Option<String> {
+///
+/// Parentheses that do not pair up are refused before the parser runs, as in
+/// CPython, so only comments that close can be [`TooDeep`] here.
+pub fn parseaddr(s: &str) -> Result<Option<String>, TooDeep> {
     if !check_parenthesis(s) {
-        return None;
+        return Ok(None);
     }
-    let addrs = address_list(s);
+    let addrs = address_list(s)?;
     if addrs.len() != 1 {
-        return None;
+        return Ok(None);
     }
-    let (_, a) = addrs.into_iter().next()?;
+    let Some((_, a)) = addrs.into_iter().next() else { return Ok(None) };
     if a.contains('[') || a.is_empty() {
-        return None;
+        return Ok(None);
     }
-    Some(a)
+    Ok(Some(a))
 }
 
 /// `email.utils.parseaddr(s, strict=False)`: the parser before the fix.
-pub fn parseaddr_legacy(s: &str) -> Option<String> {
-    let a = address_list(s).into_iter().next()?.1;
-    if a.is_empty() { None } else { Some(a) }
+pub fn parseaddr_legacy(s: &str) -> Result<Option<String>, TooDeep> {
+    let Some((_, a)) = address_list(s)?.into_iter().next() else { return Ok(None) };
+    Ok(if a.is_empty() { None } else { Some(a) })
 }
