@@ -358,3 +358,150 @@ fn linear_time() {
         );
     });
 }
+
+/// `unit` repeated to `n` bytes, between `head` and `tail`.
+fn grown(head: &str, unit: &str, tail: &str, n: usize) -> Vec<u8> {
+    format!("{head}{}{tail}", unit.repeat(n / unit.len())).into_bytes()
+}
+
+/// Attributes or object items `{key} = {value}` for `i` in `0..n`.
+fn items(n: usize, sep: &str, item: impl Fn(usize) -> String) -> String {
+    (0..n).map(|i| item(i) + sep).collect()
+}
+
+#[test]
+fn linear_time_at_twice_the_size() {
+    // What used to take the square of the size:
+    // - `/*` that no `*/` follows, repeated: the scanner looked for the end of
+    //   the comment from every `/*` to the end of the input (256 KiB took 4 s
+    //   in `lint`); with a line break after each, and without;
+    // - a finding on every line, or many on one line: `lint` counted the
+    //   line and column of each from the start of the input;
+    // - objects: keys written in descending order (each was inserted at the
+    //   front of the sorted list), the attributes of two objects matched up
+    //   by name (a linear search for every attribute) in a conditional, and
+    //   the keys of a `for` expression (a linear search for each);
+    // - the elements of two lists of different lengths in a conditional,
+    //   unified to one type as cty does it: every type compared with every
+    //   other to order them, and with many numbers and one bool, every
+    //   number tried as the type of all the others.
+    //
+    // Each is timed on an input past the CPU caches and on one twice its
+    // size, so that the two runs differ in size alone. Twice the input is
+    // twice the time for linear work and four times for the square; three
+    // times is the limit.
+    const KIB: usize = 1 << 10;
+    let comments = |unit: &'static str| move |n: usize| grown("", unit, "", n);
+    // `lint` lexes the input twice and parses it
+    let lint_of = |d: &[u8]| drop(std::hint::black_box(hclguard::lint::lint(d)));
+    let eval_of = |d: &[u8]| {
+        let body = hclguard::parser::parse(d).expect("parses");
+        drop(std::hint::black_box(hclguard::eval::eval_body_attrs(&body)));
+    };
+    let object = |n: usize| items(n / 16, ", ", |i| format!("k{i:07} = \"\""));
+    // (shape, what runs, size of the smaller input, input of about n bytes)
+    type Make = Box<dyn Fn(usize) -> Vec<u8>>;
+    let shapes: Vec<(&str, &str, &dyn Fn(&[u8]), usize, Make)> = vec![
+        ("/* and a line break", "lint", &lint_of, 1024 * KIB, Box::new(comments("/*\n"))),
+        ("/* and a space", "lint", &lint_of, 1024 * KIB, Box::new(comments("/* "))),
+        (
+            "strip markers on one line",
+            "lint",
+            &lint_of,
+            512 * KIB,
+            Box::new(|n| grown("a = \"", "${~1~}", "\"\n", n)),
+        ),
+        (
+            "a strip marker on every line",
+            "lint",
+            &lint_of,
+            512 * KIB,
+            Box::new(|n| items(n / 20, "\n", |i| format!("a{i:07} = \"${{~1}}\"")).into_bytes()),
+        ),
+        (
+            "object keys in descending order",
+            "parse, eval",
+            &eval_of,
+            512 * KIB,
+            Box::new(|n| {
+                let k = n / 16;
+                format!("a = {{{}}}\n", items(k, ", ", |i| format!("k{:07} = \"\"", k - i))).into_bytes()
+            }),
+        ),
+        (
+            "two objects in a conditional",
+            "parse, eval",
+            &eval_of,
+            512 * KIB,
+            Box::new(|n| {
+                let k = n / 34;
+                let a = items(k, ", ", |i| format!("k{i:07} = true"));
+                let b = items(k, ", ", |i| format!("k{i:07} = \"\""));
+                format!("a = true ? {{{a}}} : {{{b}}}\n").into_bytes()
+            }),
+        ),
+        (
+            "a for expression with a key for each element",
+            "parse, eval",
+            &eval_of,
+            256 * KIB,
+            Box::new(move |n| format!("a = {{for k, v in {{{}}} : k => v}}\n", object(n)).into_bytes()),
+        ),
+        (
+            "a for expression grouping by key",
+            "parse, eval",
+            &eval_of,
+            256 * KIB,
+            Box::new(move |n| format!("a = {{for k, v in {{{}}} : k => v...}}\n", object(n)).into_bytes()),
+        ),
+        (
+            "numbers, strings and bools in a conditional",
+            "parse, eval",
+            &eval_of,
+            256 * KIB,
+            Box::new(|n| grown("a = true ? [", "1, \"a\", true, ", "] : [1]\n", n)),
+        ),
+        (
+            "numbers and one bool in a conditional",
+            "parse, eval",
+            &eval_of,
+            256 * KIB,
+            Box::new(|n| grown("a = true ? [", "1, ", "true] : [1]\n", n)),
+        ),
+    ];
+    let mut report = Vec::new();
+    for (shape, what, f, size, make) in &shapes {
+        let (small, large) = (make(*size), make(2 * size));
+        let best_of_3 = |d: &[u8]| {
+            (0..3)
+                .map(|_| {
+                    let t = Instant::now();
+                    f(d);
+                    t.elapsed().as_secs_f64()
+                })
+                .fold(f64::MAX, f64::min)
+        };
+        let measure = || (best_of_3(&small), best_of_3(&large));
+        // A machine that is busy with the other tests can slow one of the
+        // two down: measured again, up to twice, before it counts. The
+        // square fails every time.
+        let (mut a, mut b) = measure();
+        for _ in 0..2 {
+            if b / a.max(1e-4) < 3.0 {
+                break;
+            }
+            (a, b) = measure();
+        }
+        assert!(
+            b / a.max(1e-4) < 3.0,
+            "{shape} ({what}): twice the input took {:.1}x the time ({a:.4} s, {b:.4} s)",
+            b / a
+        );
+        report.push(format!("{shape} x{:.1} ({} KiB {b:.2} s)", b / a.max(1e-4), 2 * size / KIB));
+    }
+    println!(
+        "linear time: twice the input under 3x the time for {} shapes that took the square: {}",
+        shapes.len(),
+        report.join(", ")
+    );
+}
