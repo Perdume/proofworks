@@ -381,6 +381,7 @@ JSON_OWN = {
     "mdparse": "--json is the parsed document tree, an output format, not a report",
     "hwp5read": "--json is the document read from the .hwp file, an output format, not a report",
     "xlsxread": "--json is the workbook's sheets and cells, an output format, not a report",
+    "xlslegacy": "--json is the old .xls workbook's sheets and cells (xlsxread's shape), an output format, not a report",
     "devfacts": "tools --json is the MCP tools/list catalog; there is no input",
     "aidoc": "show --json is what the page shows (preview, clean text, summary, 공문 check), the WASM's own object",
 }

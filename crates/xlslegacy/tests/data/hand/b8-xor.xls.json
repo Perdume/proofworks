@@ -1,0 +1,2 @@
+exit 1
+xlslegacy: b8-xor.xls: the workbook is protected with a password (XOR obfuscation)
