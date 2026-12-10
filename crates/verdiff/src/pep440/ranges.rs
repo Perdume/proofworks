@@ -17,11 +17,13 @@
 //! (`[1.0, 2.0.dev0)`, `(1.0[AFTER_POSTS], +inf)`), which
 //! `tests/specifiers.rs` compares with `packaging` for every corpus set.
 
+use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::cmp::Ordering;
 use core::fmt;
+use core::ops::Bound;
 
 use super::num;
 use super::specifier::Operator;
@@ -437,21 +439,182 @@ pub(crate) fn for_spec(op: Operator, text: &str, ver: Option<&Pep440>) -> Vec<In
 }
 
 /// `intersect_specifier_bounds`: fold left, stop once empty.
+///
+/// The fold is `packaging`'s. Once the accumulator is long it is kept as a
+/// map by upper bound, and each specifier's step ([`intersect_into`]) touches
+/// only the intervals it changes: rebuilding the whole list for every
+/// specifier cost the square of their number (every `!=V` adds an interval;
+/// 2,000 of them, `!=0,!=1,...` in 16 KB, took four seconds).
 pub(crate) fn intersect_all<I: IntoIterator<Item = Vec<Interval>>>(per_spec: I) -> Vec<Interval> {
-    let mut acc: Option<Vec<Interval>> = None;
+    // Past this many intervals the map, below the other the list (cheaper
+    // when short).
+    const TO_MAP: usize = 64;
+    const TO_LIST: usize = 16;
+    let mut per_spec = per_spec.into_iter();
+    let Some(mut list) = per_spec.next() else {
+        return full();
+    };
+    let mut map: Option<BTreeMap<ByUpper, Lower>> = None;
     for r in per_spec {
-        acc = Some(match acc {
-            None => r,
-            Some(a) => {
-                let x = intersect(&a, &r);
+        match &mut map {
+            None => {
+                let x = intersect(&list, &r);
                 if x.is_empty() {
                     return x;
                 }
-                x
+                list = x;
+                // Only an output of `intersect` goes into the map: every
+                // interval not empty, in order of both bounds, no two uppers
+                // equal (see `intersect_into`).
+                if list.len() > TO_MAP {
+                    map = Some(
+                        core::mem::take(&mut list)
+                            .into_iter()
+                            .map(|i| (ByUpper(i.upper), i.lower))
+                            .collect(),
+                    );
+                }
             }
-        });
+            Some(m) => {
+                intersect_into(m, &r);
+                if m.is_empty() {
+                    return Vec::new();
+                }
+                if m.len() < TO_LIST {
+                    list = core::mem::take(m)
+                        .into_iter()
+                        .map(|(upper, lower)| iv(lower, upper.0))
+                        .collect();
+                    map = None;
+                }
+            }
+        }
     }
-    acc.unwrap_or_else(full)
+    match map {
+        Some(m) => m
+            .into_iter()
+            .map(|(upper, lower)| iv(lower, upper.0))
+            .collect(),
+        None => list,
+    }
+}
+
+/// An upper bound as a map key, ordered as `UpperBound.__lt__` orders bounds.
+#[derive(Clone, Debug)]
+struct ByUpper(Upper);
+
+impl Ord for ByUpper {
+    fn cmp(&self, other: &Self) -> Ordering {
+        if upper_lt(&self.0, &other.0) {
+            Ordering::Less
+        } else if upper_lt(&other.0, &self.0) {
+            Ordering::Greater
+        } else {
+            Ordering::Equal
+        }
+    }
+}
+
+impl PartialOrd for ByUpper {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl PartialEq for ByUpper {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == Ordering::Equal
+    }
+}
+
+impl Eq for ByUpper {}
+
+/// `acc = intersect(acc, right)` for an accumulator that came out of
+/// [`intersect`], with `right` one specifier's ranges.
+///
+/// The merge visits `acc` in order, each interval with `right[j]` until one
+/// reaches `right[j]`'s upper bound; then `j` moves on. An interval that lies
+/// inside `right[j]` (its lower bound not below `right[j]`'s, its upper bound
+/// below) comes out of the merge unchanged: `max`/`min` keep its own bounds,
+/// and it is not empty, because `intersect` pushed it after the same check.
+/// Here such a run is stepped over in one search, and only the intervals the
+/// merge changes, splits or drops are taken out and replaced.
+///
+/// That needs `acc` in order of both bounds with no two uppers equal, which
+/// the merge keeps when `right` comes from [`for_spec`]: its outputs' bounds
+/// never go down, and an upper can repeat only when `acc[i]` and `right[j]`
+/// end at the same bound, where the next pair `(acc[i], right[j + 1])` is
+/// empty because `right[j + 1]` starts at or after that bound and `right[j]`'s
+/// upper bound is exclusive (`!=V`, `!=V.*`). `tests` compare this with
+/// the plain fold.
+fn intersect_into(acc: &mut BTreeMap<ByUpper, Lower>, right: &[Interval]) {
+    // Intervals the merge computes rather than copies, and what it makes of
+    // them, in order.
+    let mut replaced: Vec<ByUpper> = Vec::new();
+    let mut made: Vec<Interval> = Vec::new();
+    // The merge's `i`: the first interval at or after this key.
+    let mut from: Bound<ByUpper> = Bound::Unbounded;
+    let mut ran_out = false;
+    let mut j = 0;
+    'merge: while j < right.len() {
+        let r = &right[j];
+        let mut rest = acc.range((from.clone(), Bound::Unbounded));
+        loop {
+            let Some(entry) = rest.next() else {
+                ran_out = true;
+                break 'merge;
+            };
+            // The interval the last `right[j]` stopped at is taken out
+            // already, so it is computed again for this one too.
+            let (key, lower) = if lower_lt(entry.1, &r.lower) || replaced.last() == Some(entry.0) {
+                entry
+            } else {
+                // From here on every interval starts inside `r` (lower bounds
+                // only grow), so up to the first that reaches `r`'s upper
+                // bound they are copied as they are.
+                match acc.range(ByUpper(r.upper.clone())..).next() {
+                    Some(e) => e,
+                    None => {
+                        ran_out = true;
+                        break 'merge;
+                    }
+                }
+            };
+            let lo = max_lower(lower, &r.lower);
+            let hi = min_upper(&key.0, &r.upper);
+            if !range_is_empty(lo, hi) {
+                made.push(iv(lo.clone(), hi.clone()));
+            }
+            if replaced.last() != Some(key) {
+                replaced.push(key.clone());
+            }
+            if upper_lt(&key.0, &r.upper) {
+                continue;
+            }
+            from = Bound::Included(key.clone());
+            j += 1;
+            continue 'merge;
+        }
+    }
+    if !ran_out {
+        // `right` ended: the merge visited nothing after the interval it
+        // stopped at (that one is in `replaced`).
+        match &from {
+            Bound::Included(k) => {
+                while acc.last_key_value().is_some_and(|(last, _)| last > k) {
+                    acc.pop_last();
+                }
+            }
+            _ => acc.clear(),
+        }
+    }
+    for k in &replaced {
+        acc.remove(k);
+    }
+    for i in made {
+        let clash = acc.insert(ByUpper(i.upper), i.lower);
+        debug_assert!(clash.is_none(), "two intervals end at the same bound");
+    }
 }
 
 /// `matches_bounds_only`: is `v` in one of the sorted, disjoint `ranges`?
@@ -553,4 +716,127 @@ pub fn format(ranges: &[Interval]) -> String {
         s.push_str(&alloc::format!("{r}"));
     }
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pep440::Specifier;
+    use alloc::format;
+
+    /// `intersect_specifier_bounds` as `packaging` writes it: a whole new
+    /// list for every specifier. `longest` is the longest list on the way.
+    fn list_fold(per_spec: Vec<Vec<Interval>>, longest: &mut usize) -> Vec<Interval> {
+        let mut acc: Option<Vec<Interval>> = None;
+        for r in per_spec {
+            acc = Some(match acc {
+                None => r,
+                Some(a) => {
+                    let x = intersect(&a, &r);
+                    if x.is_empty() {
+                        return x;
+                    }
+                    x
+                }
+            });
+            *longest = (*longest).max(acc.as_ref().map_or(0, Vec::len));
+        }
+        acc.unwrap_or_else(full)
+    }
+
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+        fn n(&mut self, m: usize) -> usize {
+            (self.next() % m as u64) as usize
+        }
+    }
+
+    /// A version from a small space, so that sets have many distinct bounds
+    /// and also equal bounds spelled differently (`1.0`, `1.0.0`, `1.00`).
+    fn version(rng: &mut Rng, local: bool) -> String {
+        let mut s = String::new();
+        if rng.n(30) == 0 {
+            s.push_str("1!");
+        }
+        for i in 0..1 + rng.n(3) {
+            if i > 0 {
+                s.push('.');
+            }
+            s.push_str(["0", "1", "2", "3", "4", "00", "10"][rng.n(7)]);
+        }
+        if rng.n(4) == 0 {
+            s.push_str(["a", "b", "rc"][rng.n(3)]);
+            s.push_str(["0", "1", "2"][rng.n(3)]);
+        }
+        if rng.n(5) == 0 {
+            s.push_str(&format!(".post{}", rng.n(3)));
+        }
+        if rng.n(5) == 0 {
+            s.push_str(&format!(".dev{}", rng.n(3)));
+        }
+        if local && rng.n(6) == 0 {
+            s.push_str(["+l", "+1", "+a.2"][rng.n(3)]);
+        }
+        s
+    }
+
+    #[test]
+    fn map_fold_is_the_list_fold() {
+        let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
+        let (mut sets, mut long) = (0, 0);
+        for _ in 0..80 {
+            // A run of `!=` (each adds an interval, so the map takes over),
+            // then specifiers that cut the list from below, from above or
+            // both among more `!=`, then `!=` again.
+            let (grow, mixed, more) = (rng.n(250), rng.n(40), rng.n(40));
+            let mut per_spec = Vec::new();
+            let mut texts: Vec<String> = Vec::new();
+            for k in 0..grow + mixed + more {
+                let op = if k < grow || k >= grow + mixed || rng.n(3) == 0 {
+                    "!="
+                } else {
+                    [">=", "<=", "<", ">", "~=", ">=", "<", "<=", "==", "==="][rng.n(10)]
+                };
+                let wildcard = matches!(op, "==" | "!=") && rng.n(40) == 0;
+                let text = if wildcard {
+                    format!("{op}{}.*", ["0", "1", "2", "1.0", "1.1", "2.3"][rng.n(6)])
+                } else {
+                    format!("{op}{}", version(&mut rng, matches!(op, "==" | "!=")))
+                };
+                if let Ok(s) = Specifier::parse(&text) {
+                    per_spec.push(s.ranges());
+                    texts.push(text);
+                }
+            }
+            let mut longest = 0;
+            let want = list_fold(per_spec.clone(), &mut longest);
+            long += usize::from(longest > 64);
+            if intersect_all(per_spec.clone()) != want {
+                // The shortest prefix that differs, for the message.
+                let n = (1..=per_spec.len())
+                    .find(|&n| {
+                        intersect_all(per_spec[..n].to_vec())
+                            != list_fold(per_spec[..n].to_vec(), &mut 0)
+                    })
+                    .unwrap();
+                panic!(
+                    "map and list differ after {}\nmap:  {}\nlist: {}",
+                    texts[..n].join(","),
+                    format(&intersect_all(per_spec[..n].to_vec())),
+                    format(&list_fold(per_spec[..n].to_vec(), &mut 0))
+                );
+            }
+            sets += 1;
+        }
+        assert!(
+            long > sets / 2,
+            "only {long} of {sets} sets reached the map"
+        );
+    }
 }
