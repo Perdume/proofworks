@@ -1,7 +1,9 @@
 # CANDIDATES-NONDEV-INDEX — 비개발자용 도구 작업 전체 목록
 
 2026-12-10 기준. 1~11회차에서 고른 작업 79개(엔진 36, 앱 43)를 한 표로 모았다. 12회차는 조사·실측만 하고 구현을 요청하지 않았다(아래 "보류"). 근거·실측·의존 순서는 회차별 문서에 있다.
-브리프 원문은 프로젝트 파일 `nondev/<폴더>/`에 있고, 공통 규칙은 `nondev/briefs/_common.md`다. `main`은 크레이트가 저장소에 있다는 뜻이고, 79개 중 62개다. 17개는 시작 전이다.
+브리프 원문은 프로젝트 파일 `nondev/<폴더>/`에 있고, 공통 규칙은 `nondev/briefs/_common.md`다. `main`은 크레이트가 저장소에 있다는 뜻이고, 79개 중 62개다.
+`진행 중`은 다른 브랜치(`claude/<크레이트>-core`)에서 만들고 있다는 뜻이고 4개다. 나머지 13개는 시작 전이다.
+열린 작업만 모은 표는 [README.md](README.md)의 "지금 열려 있는 후보"에 있다.
 
 | 회차 | 작업 | 크레이트 | 종류 | 무엇 | 상태 | 브리프 |
 |---|---|---|---|---|---|---|
@@ -40,12 +42,12 @@
 | [4회차](CANDIDATES-NONDEV-4.md) | R4-02 | rostermodel | 엔진 | 근무표 조건을 SAT·MaxSAT 식으로 | [main](../crates/rostermodel) | `briefs4/R4-02-rostermodel.md` |
 | [4회차](CANDIDATES-NONDEV-4.md) | R4-03 | dutyroster | 앱 | 근무표 짜기 | [main](../crates/dutyroster) | `briefs4/R4-03-dutyroster.md` |
 | [4회차](CANDIDATES-NONDEV-4.md) | R4-04 | seatplan | 앱 | 자리 배치·모둠 편성 | [main](../crates/seatplan) | `briefs4/R4-04-seatplan.md` |
-| [4회차](CANDIDATES-NONDEV-4.md) | R4-05 | icskit | 엔진 | iCalendar(.ics) 작성·판독·검사 | 시작 전 | `briefs4/R4-05-icskit.md` |
-| [4회차](CANDIDATES-NONDEV-4.md) | R4-06 | vcardkit | 엔진 | 연락처(.vcf) 작성·판독 | 시작 전 | `briefs4/R4-06-vcardkit.md` |
+| [4회차](CANDIDATES-NONDEV-4.md) | R4-05 | icskit | 엔진 | iCalendar(.ics) 작성·판독·검사 | 진행 중 | `briefs4/R4-05-icskit.md` |
+| [4회차](CANDIDATES-NONDEV-4.md) | R4-06 | vcardkit | 엔진 | 연락처(.vcf) 작성·판독 | 진행 중 | `briefs4/R4-06-vcardkit.md` |
 | [4회차](CANDIDATES-NONDEV-4.md) | R4-07 | tophone | 앱 | 엑셀 → 휴대폰 달력·연락처 | 시작 전 | `briefs4/R4-07-tophone.md` |
 | [4회차](CANDIDATES-NONDEV-4.md) | R4-08 | labelprint | 앱 | 주소 라벨·봉투 인쇄 | 시작 전 | `briefs4/R4-08-labelprint.md` |
-| [4회차](CANDIDATES-NONDEV-4.md) | R4-09 | pwko | 엔진 | 한국 사용자에 맞춘 비밀번호 강도 검사 (엔진 + 데모) | 시작 전 | `briefs4/R4-09-pwko.md` |
-| [4회차](CANDIDATES-NONDEV-4.md) | R4-10 | treeflat | 엔진 | JSON·XML을 표로 펼치기 | 시작 전 | `briefs4/R4-10-treeflat.md` |
+| [4회차](CANDIDATES-NONDEV-4.md) | R4-09 | pwko | 엔진 | 한국 사용자에 맞춘 비밀번호 강도 검사 (엔진 + 데모) | 진행 중 | `briefs4/R4-09-pwko.md` |
+| [4회차](CANDIDATES-NONDEV-4.md) | R4-10 | treeflat | 엔진 | JSON·XML을 표로 펼치기 | 진행 중 | `briefs4/R4-10-treeflat.md` |
 | [4회차](CANDIDATES-NONDEV-4.md) | R4-11 | apidata | 앱 | 공공데이터 JSON·XML → 엑셀 | 시작 전 | `briefs4/R4-11-apidata.md` |
 | [5회차](CANDIDATES-NONDEV-5.md) | R5-01 | proctor | 앱 | 시험 감독 배정 | [main](../crates/proctor) | `briefs5/R5-01-proctor.md` |
 | [5회차](CANDIDATES-NONDEV-5.md) | R5-02 | pdfpages | 엔진 | PDF 쪽 합치기·나누기·회전과 사진 → PDF | [main](../crates/pdfpages) | `briefs5/R5-02-pdfpages.md` |
