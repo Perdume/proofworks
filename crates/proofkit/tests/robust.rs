@@ -44,12 +44,13 @@ fn alphabet(kind: &str) -> &'static [u8] {
         "query" => b"a=b&c;d%20+=&&x",
         "image" => b"abcXYZ019./:@-_sha256",
         "version" => b"0123456789.v-+abrcpostdev!",
+        "email" => "ab@.c\"()<>,;:\\[] %!=?-_INFOinfo1\t\r\né\u{ff20}\u{3002}xn--".as_bytes(),
         _ => b"abc",
     }
 }
 
 fn inputs(kind: &str, example: &str, count: usize) -> Vec<Vec<u8>> {
-    let mut rng = Rng(kind.bytes().fold(7, |acc, b| acc * 131 + u64::from(b)));
+    let mut rng = Rng(kind.bytes().fold(7u64, |acc, b| acc.wrapping_mul(131).wrapping_add(u64::from(b))));
     let alphabet = alphabet(kind);
     let mut out = vec![Vec::new(), example.as_bytes().to_vec()];
     for i in 0..count {
@@ -105,6 +106,10 @@ fn any_input_gives_a_printable_report_and_valid_json() {
                 Verdict::Divergent => assert!(worst >= Some(Severity::Medium) || kind.name == "query", "{} {:?}: divergent without a reason", kind.name, input),
                 Verdict::Consistent => assert!(worst <= Some(Severity::Low), "{} {:?}: consistent with {:?}", kind.name, input, worst),
                 Verdict::Rejected => {}
+                // Only the JSON and email checks have a limit below their readers', and they name it.
+                Verdict::NotChecked => {
+                    assert!(matches!(kind.name, "json" | "email") && report.findings.iter().any(|f| f.rule == format!("{}/not-checked", kind.name)), "{} {:?}: not checked without saying why", kind.name, input)
+                }
             }
             total += 1;
         }
@@ -173,6 +178,20 @@ fn the_verdict_is_the_engines_verdict() {
                     // Text no strict codec takes, which some decoder still accepts.
                     !lint.canonical() && lint.readings.iter().any(|r| r.bytes.is_some())
                 }
+                "email" => {
+                    use emailguard::desync::Verdict as V;
+                    use emailguard::models::Reading;
+                    let text = core::str::from_utf8(&input).unwrap();
+                    let analysis = emailguard::desync::analyze(text);
+                    let accepted = analysis.accepting().count();
+                    let refused = analysis.views.iter().filter(|view| view.reading == Reading::Reject).count();
+                    let split = matches!(analysis.verdict(), V::LocalSplit | V::DomainSplit);
+                    let hazard = emailguard::hazards::scan(text).iter().any(|hazard| hazard.kind.severity() >= emailguard::hazards::Severity::Medium);
+                    // Somebody reads it, and: two read different mailboxes, or a
+                    // parser does not read its own answer back, or somebody
+                    // refuses it, or it has what mail software treats in its own way.
+                    accepted > 0 && (split || !analysis.unstable().is_empty() || refused > 0 || hazard)
+                }
                 _ => continue,
             };
             assert_eq!(divergent, engine, "{} {:?}: report says {:?}", kind.name, String::from_utf8_lossy(&input), report.verdict);
@@ -229,7 +248,7 @@ fn file_alphabet(kind: &str) -> &'static [u8] {
 }
 
 fn files(kind: &str, count: usize) -> Vec<Vec<u8>> {
-    let mut rng = Rng(kind.bytes().fold(11, |acc, b| acc * 131 + u64::from(b)));
+    let mut rng = Rng(kind.bytes().fold(11u64, |acc, b| acc.wrapping_mul(131).wrapping_add(u64::from(b))));
     let (sample, alphabet) = (file_sample(kind), file_alphabet(kind));
     let lines: Vec<&[u8]> = sample.split_inclusive(|&b| b == b'\n').collect();
     let mut out = vec![Vec::new(), sample.to_vec()];
@@ -493,6 +512,87 @@ fn files_built_to_exhaust_the_stack_end_in_a_report() {
     println!("robustness: {total} files built to exhaust a parser, on a 1 MiB stack: every one ends in a report ({not_checked} as not-checked)");
 }
 
+#[test]
+fn addresses_built_to_exhaust_the_stack_end_in_a_verdict() {
+    // The email engine goes one level down for every nested comment and for
+    // every colon. proofkit runs it on at most 1,024 bytes; here every such
+    // address made of one or two repeated characters is checked on a stack
+    // of 512 KiB, half of the smallest a program or a WebAssembly module has.
+    fn on_a_small_stack(values: Vec<String>) -> Vec<Verdict> {
+        let run = move || values.iter().map(|value| check("email", value.as_bytes()).expect("text").verdict).collect();
+        std::thread::Builder::new().stack_size(512 << 10).spawn(run).expect("a thread").join().expect("no panic")
+    }
+    let special = "()<>[]:;@,.\\\" \t\r\na=?%!";
+    let mut units: Vec<String> = special.chars().map(String::from).collect();
+    units.extend(special.chars().flat_map(|a| special.chars().map(move |b| format!("{a}{b}"))));
+    let mut values = Vec::new();
+    for unit in &units {
+        let filled = unit.repeat(1000 / unit.len());
+        // Alone, in front of an address, behind one, inside angle brackets, and closed again.
+        values.push(filled.clone());
+        values.push(format!("{filled}a@b.c"));
+        values.push(format!("a@b.c{filled}"));
+        values.push(format!("x <{filled}a@b.c>"));
+        if unit == "(" {
+            values.push(format!("{}{}a@b.c", "(".repeat(500), ")".repeat(500)));
+            values.push(format!("a@b.c{}{}", "(".repeat(500), ")".repeat(500)));
+        }
+    }
+    assert!(values.iter().all(|value| value.len() <= 1024));
+    let count = values.len();
+    let verdicts = on_a_small_stack(values);
+    assert!(verdicts.iter().all(|verdict| *verdict != Verdict::NotChecked), "within the limit, every address is compared");
+    // Past the limit nothing is run, whatever the shape, on the same stack.
+    let past: Vec<String> = units.iter().map(|unit| format!("{}a@b.c", unit.repeat(3_000_000 / unit.len()))).collect();
+    let past_count = past.len();
+    assert!(on_a_small_stack(past).iter().all(|verdict| *verdict == Verdict::NotChecked));
+    println!("robustness: {count} addresses of repeated characters at the 1,024-byte limit, on a 512 KiB stack: every one ends in a verdict; {past_count} of three million bytes are not checked");
+}
+
+#[test]
+fn values_built_to_exhaust_the_stack_end_in_a_verdict() {
+    // The value check, the canonical form and proofkit's own JSON reader, on
+    // the same 1 MiB stack: what the engine reads at this depth, and whether
+    // each of the three gave an answer rather than the end of the process.
+    fn on_a_small_stack(value: Vec<u8>) -> (Verdict, Result<String, String>, bool) {
+        let run = move || {
+            let text = String::from_utf8(value.clone()).expect("text");
+            (check("json", &value).expect("json takes any bytes").verdict, proofkit::canon::canonicalize("json", &text), json::parse(&text).is_some())
+        };
+        std::thread::Builder::new().stack_size(1 << 20).spawn(run).expect("a thread").join().expect("no panic")
+    }
+    let nest = |open: &str, middle: &str, close: &str, depth: usize| format!("{}{middle}{}", open.repeat(depth), close.repeat(depth)).into_bytes();
+    let (mut total, mut not_checked) = (0, 0);
+    for depth in [1usize, 64, 127, 128, 129, 130, 1000, 100_000, 1_000_000, 5_000_000] {
+        // Read to 128 levels; past them, said not to be compared.
+        for (value, plain) in [(nest("[", "1", "]", depth), true), (nest("{\"a\":", "1", "}", depth), true), (nest("[\"]\",", "1", "]", depth), true), (nest("[", "NaN", "]", depth), false)] {
+            let (verdict, canonical, parsed) = on_a_small_stack(value);
+            if depth > 128 {
+                assert_eq!(verdict, Verdict::NotChecked, "{depth} levels");
+                assert!(canonical.is_err_and(|error| error.contains("nested deeper than 128 levels")) && !parsed, "{depth} levels");
+                not_checked += 1;
+            } else {
+                assert_eq!(verdict, if plain { Verdict::Consistent } else { Verdict::Divergent }, "{depth} levels");
+                assert_eq!((canonical.is_ok(), parsed), (plain, plain), "{depth} levels");
+            }
+            total += 1;
+        }
+        // Never closed: nobody reads it, and past its limit the engine cannot tell.
+        for value in [nest("[", "", "", depth), nest("{\"a\":", "", "", depth), nest("[", "NaN", "", depth)] {
+            let (verdict, canonical, parsed) = on_a_small_stack(value);
+            // The engine stops at the 129th bracket, whatever follows it.
+            match depth {
+                0..=128 => assert_eq!(verdict, Verdict::Rejected, "{depth} levels, never closed"),
+                _ => assert_eq!(verdict, Verdict::NotChecked, "{depth} levels, never closed"),
+            }
+            assert!(canonical.is_err() && !parsed);
+            not_checked += usize::from(verdict == Verdict::NotChecked);
+            total += 1;
+        }
+    }
+    println!("robustness: {total} JSON values built to exhaust a parser, on a 1 MiB stack: check, canon and proofkit's own reader all answer ({not_checked} as not checked)");
+}
+
 // ---- the MCP server (proofkit mcp) ---------------------------------------------
 
 /// What a tool call came to: the summary, the structured result (`Null`
@@ -612,9 +712,9 @@ fn any_tool_call_is_answered_within_its_schema() {
         json::arr(vec![json::s("csv/*"), json::s("x/y")]),
         json::obj(vec![("a", json::n(1))]),
     ];
-    let keys = ["kind", "value", "content", "show_values", "paths", "only", "exclude", "disable", "notes", "limit", "form", "text", "rule", "extra"];
-    for round in 0..6000 {
-        let tool = ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule"][round % 5];
+    let keys = ["kind", "value", "content", "show_values", "paths", "only", "exclude", "disable", "notes", "limit", "form", "text", "rule", "mode", "mask_invalid", "extra"];
+    for round in 0..8400 {
+        let tool = proofkit::mcp::OWN_TOOLS[round % proofkit::mcp::OWN_TOOLS.len()];
         let arguments: Vec<(&str, json::Json)> = (0..rng.below(4)).map(|_| (keys[rng.below(keys.len())], pieces[rng.below(pieces.len())].clone())).collect();
         let (summary, _, is_error) = tool_call(&mut server, tool, json::obj(arguments));
         // Arguments outside the schema are refused by the protocol layer, in
@@ -625,4 +725,269 @@ fn any_tool_call_is_answered_within_its_schema() {
         calls += 1;
     }
     println!("robustness: {calls} tool calls of the MCP server ({refused} refused with a reason): every one answered with a result inside the tool's schema, as the command line answers");
+}
+
+// ---- secrets (find_secrets, mask_secrets) ---------------------------------------
+
+/// `least` characters of `alphabet`, and up to `spread` - 1 more.
+fn drawn(rng: &mut Rng, alphabet: &[u8], least: usize, spread: usize) -> String {
+    let length = least + rng.below(spread.max(1));
+    (0..length).map(|_| alphabet[rng.below(alphabet.len())] as char).collect()
+}
+
+const BASE62: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+/// One piece of a text: something of a secret's form, made here (no
+/// credential of any form is written in this repository), or filler.
+fn secret_piece(rng: &mut Rng) -> String {
+    let token = |rng: &mut Rng, prefix: &str| {
+        let body = drawn(rng, BASE62, 30, 1);
+        format!("{prefix}{body}{}", String::from_utf8_lossy(&secretscan::check::base62_6(secretscan::check::crc32(body.as_bytes()))))
+    };
+    let base64 = |rng: &mut Rng, length: usize| drawn(rng, b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", length, 1);
+    let begin = |label: &str| ["-----BEGIN ", label, " KEY-----"].concat();
+    match rng.below(22) {
+        0 => token(rng, "ghp_"),
+        1 => token(rng, "npm_"),
+        2 => {
+            let prefix = ["gho_", "ghu_", "ghr_"][rng.below(3)];
+            token(rng, prefix)
+        }
+        // The checksum broken in one place, in two, and cut off.
+        3 => {
+            let mut bytes = token(rng, "ghp_").into_bytes();
+            for _ in 0..1 + rng.below(2) {
+                let at = 4 + rng.below(36);
+                bytes[at] = if bytes[at] == b'x' { b'y' } else { b'x' };
+            }
+            String::from_utf8(bytes).expect("ASCII")
+        }
+        4 => {
+            let kept = 34 + rng.below(6);
+            token(rng, "npm_")[..kept].to_string()
+        }
+        5 => format!("postgres://app:{}@db.internal:5432/prod", drawn(rng, BASE62, 8, 20)),
+        6 => format!("https://deploy:{}@git.example.com/app.git", drawn(rng, BASE62, 12, 12)),
+        7 => format!("{} = {}", ["password", "DB_PASSWORD", "api_key", "SECRET_KEY", "client_secret", "auth_token"][rng.below(6)], drawn(rng, BASE62, 12, 28)),
+        8 => format!("\"{}\": \"{}\"", ["password", "secret", "apiKey", "token"][rng.below(4)], drawn(rng, BASE62, 16, 24)),
+        9 => format!("Authorization: Bearer {}", drawn(rng, BASE62, 24, 24)),
+        10 => format!("비밀번호: {}", drawn(rng, BASE62, 8, 12)),
+        // Placeholders and published examples.
+        11 => ["password = changeme", "api_key = your-api-key", "token: xxxxxxxxxxxxxxxxxxxx", "postgres://postgres:postgres@localhost/db", "AKIAIOSFODNN7EXAMPLE", "password = ********"][rng.below(6)].to_string(),
+        // Key blocks: cut off, whole with a body that is no key, and a first line alone.
+        12 => format!("{}\n{}\n{}\n", begin("RSA PRIVATE"), base64(rng, 64), base64(rng, 64)),
+        13 => format!("{}\n{}\n{}\n-----END {} KEY-----\n", begin("PRIVATE"), base64(rng, 64), base64(rng, 40), "PRIVATE"),
+        14 => begin(["OPENSSH PRIVATE", "EC PRIVATE", "ENCRYPTED PRIVATE", "DSA PRIVATE"][rng.below(4)]),
+        15 => format!("{}\\n{}\\n{}", begin("RSA PRIVATE"), base64(rng, 64), base64(rng, 30)),
+        // The shape of a JWT.
+        16 => format!("eyJhbGciOiJIUzI1NiJ9.{}.{}", drawn(rng, BASE62, 20, 40), drawn(rng, BASE62, 43, 1)),
+        17 => format!("{}{}", ["xoxb-", "sk_live_", "sk-ant-api03-", "glpat-", "hf_", "AKIA", "AIza", "SG.", "sk-proj-", "pypi-AgE", "AGE-SECRET-KEY-1"][rng.below(11)], drawn(rng, BASE62, 10, 60)),
+        // Filler: words, punctuation, what a terminal must not be sent raw.
+        18 => drawn(rng, b"abc xyz = : / @ . - _ \" ' [ ] { } # \\ \t", 0, 30),
+        19 => ["\u{202e}\u{1b}[31m", "한글 텍스트", "\u{0}\u{7f}", "é", "\r\n", "［GITHUB TOKEN 1］", "[GITHUB_TOKEN_1]", "[PASSWORD_2]", "😀"][rng.below(9)].to_string(),
+        20 => "\n".repeat(1 + rng.below(3)),
+        _ => drawn(rng, BASE62, 0, 50),
+    }
+}
+
+/// Every string in a JSON value.
+fn strings_of<'a>(value: &'a json::Json, out: &mut Vec<&'a str>) {
+    match value {
+        json::Json::String(text) => out.push(text),
+        json::Json::Array(items) => items.iter().for_each(|item| strings_of(item, out)),
+        json::Json::Object(pairs) => pairs.iter().for_each(|(_, value)| strings_of(value, out)),
+        _ => {}
+    }
+}
+
+/// The part of a value that no answer may show, when it is long and varied
+/// enough that meeting it in an answer is no coincidence: a line of the
+/// body of a key (its BEGIN and END lines are not secret), a JWT after its
+/// header, and of anything else what lies between the first four and the
+/// last four characters.
+fn hidden(kind: secretscan::Kind, value: &str) -> Option<String> {
+    let part: String = match kind {
+        secretscan::Kind::PrivateKey => value.replace("\\n", "\n").lines().map(str::trim).filter(|line| !line.starts_with("-----")).max_by_key(|line| line.len())?.to_string(),
+        secretscan::Kind::Jwt => value.split_once('.')?.1.to_string(),
+        _ => value.chars().skip(4).take(value.chars().count().saturating_sub(8)).collect(),
+    };
+    let mut letters: Vec<char> = part.chars().collect();
+    letters.sort_unstable();
+    letters.dedup();
+    (part.len() >= 12 && letters.len() >= 8).then_some(part)
+}
+
+/// The first of `said` that shows `part`.
+fn showing<'a>(said: &[&'a str], part: &str) -> Option<&'a str> {
+    said.iter().copied().find(|text| text.contains(part))
+}
+
+#[test]
+fn secrets_are_found_and_masked_as_the_engine_says_and_never_shown() {
+    use secretscan::{Map, MaskOptions, Mode, Options, Verdict};
+    let mut server = proofkit::mcp::server(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/demo"))).expect("the demo directory");
+    let mut rng = Rng(20_261_209);
+    let (mut texts, mut calls, mut found_in_all, mut replaced_in_all) = (0, 0, 0, 0);
+    let rank = |verdict: Verdict| match verdict {
+        Verdict::Valid => 0,
+        Verdict::Unverifiable => 1,
+        Verdict::Invalid => 2,
+    };
+    let count = |structured: &json::Json, list: &str| json::get(structured, list).and_then(json::as_array).map_or(0, <[json::Json]>::len);
+    let number = |value: &json::Json, key: &str| match json::get(value, key) {
+        Some(json::Json::Number(number)) => *number as usize,
+        other => panic!("{key}: {other:?}"),
+    };
+    for round in 0..2500 {
+        let mut text = String::new();
+        for _ in 0..rng.below(if round % 50 == 0 { 400 } else { 12 }) {
+            text.push_str(&secret_piece(&mut rng));
+            text.push_str(["\n", " ", "", "\r\n", "\t", ", ", "\"\n"][rng.below(7)]);
+        }
+        let engine = secretscan::scan(&text, &Options::default());
+        let mut by_verdict = [0usize; 3];
+        for finding in &engine {
+            by_verdict[rank(finding.verdict)] += 1;
+        }
+        let values: Vec<&str> = engine.iter().map(|finding| &text[finding.span.clone()]).collect();
+
+        // find_secrets: the engine's findings, each at its place, and no value.
+        let (summary, structured, is_error) = tool_call(&mut server, "find_secrets", json::obj(vec![("text", json::s(text.as_str())), ("limit", json::n(1000))]));
+        assert!(!is_error && printable(&summary), "{text:?}: {summary:?}");
+        let counts = json::get(&structured, "counts").expect("counts");
+        assert_eq!([number(counts, "valid"), number(counts, "unverifiable"), number(counts, "invalid")], by_verdict, "{text:?}");
+        assert_eq!(json::get(&structured, "ok").and_then(json::as_bool), Some(by_verdict[0] + by_verdict[1] == 0));
+        let listed = json::get(&structured, "findings").and_then(json::as_array).expect("findings");
+        assert_eq!(listed.len(), engine.len().min(1000), "{text:?}");
+        if engine.len() <= 1000 {
+            for (shown, finding) in listed.iter().zip(&engine) {
+                let before = &text[..finding.span.start];
+                let line = before.matches('\n').count() + 1;
+                let column = before.rsplit('\n').next().unwrap_or("").chars().count() + 1;
+                assert_eq!((number(shown, "line"), number(shown, "column"), number(shown, "start"), number(shown, "end")), (line, column, finding.span.start, finding.span.end), "{text:?}");
+                assert_eq!(json::get(shown, "kind").and_then(json::as_str), Some(finding.kind.id()));
+                assert_eq!(json::get(shown, "verdict").and_then(json::as_str), Some(finding.verdict.id()));
+                assert_eq!(json::get(shown, "code").and_then(json::as_str), Some(finding.code));
+            }
+        }
+        let mut said = vec![summary.as_str()];
+        strings_of(&structured, &mut said);
+        assert_eq!(said.iter().copied().find(|text| !printable(text)), None);
+        for (finding, value) in engine.iter().zip(&values) {
+            if let Some(part) = hidden(finding.kind, value) {
+                assert_eq!(showing(&said, &part), None, "{:?} {value:?}", finding.kind);
+            }
+        }
+        found_in_all += engine.len();
+        calls += 1;
+
+        // mask_secrets: the engine's text, and no value that it replaced.
+        for (mode, invalid) in [(Mode::Partial, false), (Mode::Full, round % 2 == 0), (Mode::Token, round % 3 == 0)] {
+            let arguments = json::obj(vec![("text", json::s(text.as_str())), ("mode", json::s(mode.id())), ("mask_invalid", json::Json::Bool(invalid))]);
+            let (summary, structured, is_error) = tool_call(&mut server, "mask_secrets", arguments);
+            assert!(!is_error && printable(&summary), "{text:?}: {summary:?}");
+            let by_engine = secretscan::mask_opts(&text, &engine, &MaskOptions { mode, mask_invalid: invalid }, &Map::default());
+            let masked = json::get(&structured, "masked").and_then(json::as_str).expect("masked");
+            assert_eq!(masked, by_engine.text, "{text:?}");
+            let replaced = engine.len() - by_engine.skipped.len();
+            assert_eq!(number(&structured, "left"), by_engine.skipped.len());
+            assert_eq!(json::get(&structured, "changed").and_then(json::as_bool), Some(replaced > 0));
+            let unlisted: usize = json::get(&structured, "not_listed").and_then(json::as_array).map_or(0, |groups| groups.iter().map(|group| number(group, "count")).sum());
+            assert_eq!(count(&structured, "replaced") + unlisted, replaced, "{text:?}");
+            let counts = json::get(&structured, "counts").expect("counts");
+            assert_eq!(number(counts, "valid") + number(counts, "unverifiable") + number(counts, "invalid"), replaced);
+            // What the answer says beside the text itself.
+            let mut said = vec![summary.as_str()];
+            for (key, value) in match &structured {
+                json::Json::Object(pairs) => pairs.as_slice(),
+                _ => panic!("an object"),
+            } {
+                if key != "masked" {
+                    strings_of(value, &mut said);
+                }
+            }
+            assert_eq!(said.iter().copied().find(|text| !printable(text)), None);
+            for (index, (finding, value)) in engine.iter().zip(&values).enumerate() {
+                let Some(part) = hidden(finding.kind, value) else { continue };
+                assert_eq!(showing(&said, &part), None, "{:?} {value:?}", finding.kind);
+                // In the text, what was replaced is gone, when the engine found every place it stood at.
+                if !by_engine.skipped.contains(&index) && text.matches(part.as_str()).count() == values.iter().filter(|other| other.contains(part.as_str())).count() {
+                    assert!(!masked.contains(part.as_str()), "{:?} {value:?} is still in the masked text", finding.kind);
+                }
+            }
+            replaced_in_all += replaced;
+            calls += 1;
+        }
+        texts += 1;
+    }
+    assert!(found_in_all > 10_000 && replaced_in_all > 10_000, "the texts no longer exercise the tools: {found_in_all} found, {replaced_in_all} replaced");
+    println!("robustness: {texts} generated texts with {found_in_all} values of a secret's form, {calls} calls of find_secrets and mask_secrets: findings and masked text are the engine's, every place is right, and no answer shows a value");
+}
+
+/// A secret where the engine once did not look: behind a finding that is
+/// itself invalid (a key block that does not parse, a name that starts like
+/// a token's prefix), and a key in the lines of other text. The tools answer
+/// with the engine they are built on, so this fails if that engine goes back.
+#[test]
+fn a_secret_inside_other_text_is_found_and_masked() {
+    let mut server = proofkit::mcp::server(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/demo"))).expect("the demo directory");
+    let mut rng = Rng(20_261_210);
+    let begin = ["-----BEGIN RSA PRIVATE", " KEY-----"].concat();
+    let end = ["-----END RSA PRIVATE", " KEY-----"].concat();
+    let (mut texts, mut hidden_in_all) = (0, 0);
+    for round in 0..150 {
+        let prefix = ["ghp_", "npm_", "gho_"][round % 3];
+        let kind = if prefix == "npm_" { "npm" } else { "github" };
+        let body = drawn(&mut rng, BASE62, 30, 1);
+        let secret = format!("{prefix}{body}{}", String::from_utf8_lossy(&secretscan::check::base62_6(secretscan::check::crc32(body.as_bytes()))));
+        let lines: Vec<String> = (0..3).map(|_| drawn(&mut rng, b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", 64, 1)).collect();
+        let (l1, l2, l3) = (&lines[0], &lines[1], &lines[2]);
+        let token = vec![secret.as_str()];
+        let key = vec![l1.as_str(), l2.as_str(), l3.as_str()];
+        // The text, the finding it must have, and what must be gone after masking.
+        let cases: Vec<(String, &str, &str, &Vec<&str>)> = vec![
+            // A token between the lines of an example key block, and after a BEGIN line alone.
+            (format!("{begin}\n<your key here>\n{secret}\n{end}\n"), kind, "valid", &token),
+            (format!("{begin}\ntoken: {secret}\n"), kind, "valid", &token),
+            // After a name, and in a path, that starts like a PyPI token.
+            (format!("pypi-upload-token={secret}\n"), kind, "valid", &token),
+            (format!("https://mirror.example.com/pypi-simple-index/{secret}\n"), kind, "valid", &token),
+            // In the shape of a JWT that does not decode.
+            (format!("eyJhbGciOiJIUzI1NiJ9.{secret}.c2ln\n"), kind, "valid", &token),
+            // A key that was cut off, after a sentence that names its first line.
+            (format!("The file starts with {begin} and holds the key.\n\n{begin}\n{l1}\n{l2}\n{l3}\n"), "private_key", "unverifiable", &key),
+            // The same key in the added lines of a diff, in quoted mail, behind a line number,
+            // and behind the name a log tool gives each line.
+            (format!("+{begin}\n+{l1}\n+{l2}\n+{l3}\n"), "private_key", "unverifiable", &key),
+            (format!("> {begin}\n> {l1}\n> {l2}\n> {l3}\n"), "private_key", "unverifiable", &key),
+            (format!("7: {begin}\n8: {l1}\n9: {l2}\n10: {l3}\n"), "private_key", "unverifiable", &key),
+            (format!("web-1  | Loaded key: {begin}\nweb-1  | {l1}\nweb-1  | {l2}\nweb-1  | {l3}\n"), "private_key", "unverifiable", &key),
+        ];
+        for (text, kind, verdict, gone) in &cases {
+            let (summary, structured, is_error) = tool_call(&mut server, "find_secrets", json::obj(vec![("text", json::s(text.as_str()))]));
+            assert!(!is_error, "{summary}");
+            assert_eq!(json::get(&structured, "ok").and_then(json::as_bool), Some(false), "{text:?}");
+            let findings = json::get(&structured, "findings").and_then(json::as_array).expect("findings");
+            let it = findings.iter().find(|finding| json::get(finding, "kind").and_then(json::as_str) == Some(kind) && json::get(finding, "verdict").and_then(json::as_str) == Some(verdict));
+            assert!(it.is_some(), "no {verdict} {kind} in {text:?}: {summary}");
+            let mut said = vec![summary.as_str()];
+            strings_of(&structured, &mut said);
+            for part in gone.iter() {
+                assert_eq!(showing(&said, part), None, "{text:?}");
+            }
+            for mode in ["partial", "full", "token"] {
+                let (summary, structured, is_error) = tool_call(&mut server, "mask_secrets", json::obj(vec![("text", json::s(text.as_str())), ("mode", json::s(mode))]));
+                assert!(!is_error, "{summary}");
+                let mut said = vec![summary.as_str()];
+                strings_of(&structured, &mut said);
+                for part in gone.iter() {
+                    assert_eq!(showing(&said, part), None, "{mode}: {text:?}");
+                    hidden_in_all += 1;
+                }
+                assert_eq!(json::get(&structured, "changed").and_then(json::as_bool), Some(true));
+            }
+            texts += 1;
+        }
+    }
+    println!("robustness: {texts} texts with a secret behind an invalid finding or in the lines of a diff, a quote or a log: found by find_secrets with the verdict it has alone, and gone from every answer of mask_secrets ({hidden_in_all} checks)");
 }

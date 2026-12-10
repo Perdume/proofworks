@@ -12,7 +12,7 @@
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 
-use super::Loaded;
+use super::{Budget, Loaded, MAX_EXPANSION, TOO_LARGE};
 
 #[derive(Clone, Copy, PartialEq)]
 enum State {
@@ -125,15 +125,25 @@ struct Env {
     set: BTreeMap<String, String>,
     /// `substitution_data`: every parsed line, last definition wins, None for empty values
     data: BTreeMap<String, Option<String>>,
+    /// What the `$NAME` references of the file may still fetch.
+    budget: Budget,
+    /// Set when the budget stopped the model.
+    too_large: bool,
 }
 
 impl Env {
-    fn apply_substitution(&self, name: &str, out: &mut String) {
-        if let Some(v) = self.set.get(name) {
-            out.push_str(v);
-        } else if let Some(Some(v)) = self.data.get(name) {
-            out.push_str(v);
+    fn apply_substitution(&mut self, name: &str, out: &mut String) -> Result<(), Bad> {
+        let value = match (self.set.get(name), self.data.get(name)) {
+            (Some(v), _) => v,
+            (None, Some(Some(v))) => v,
+            _ => return Ok(()),
+        };
+        if !self.budget.take(value.len()) {
+            self.too_large = true;
+            return Err(Bad);
         }
+        out.push_str(value);
+        Ok(())
     }
 }
 
@@ -146,7 +156,7 @@ enum Sub {
     EscapedBlock,
 }
 
-fn parse_value(input: &str, env: &Env) -> Result<String, Bad> {
+fn parse_value(input: &str, env: &mut Env) -> Result<String, Bad> {
     let mut strong = false;
     let mut weak = false;
     let mut escaped = false;
@@ -186,7 +196,7 @@ fn parse_value(input: &str, env: &Env) -> Result<String, Bad> {
                         if c == '{' && name.is_empty() {
                             mode = Sub::EscapedBlock;
                         } else {
-                            env.apply_substitution(&core::mem::take(&mut name), &mut out);
+                            env.apply_substitution(&core::mem::take(&mut name), &mut out)?;
                             if c == '$' {
                                 mode = Sub::Block;
                             } else {
@@ -198,7 +208,7 @@ fn parse_value(input: &str, env: &Env) -> Result<String, Bad> {
                     Sub::EscapedBlock => {
                         if c == '}' {
                             mode = Sub::None;
-                            env.apply_substitution(&core::mem::take(&mut name), &mut out);
+                            env.apply_substitution(&core::mem::take(&mut name), &mut out)?;
                         } else {
                             name.push(c);
                         }
@@ -230,7 +240,7 @@ fn parse_value(input: &str, env: &Env) -> Result<String, Bad> {
     if mode == Sub::EscapedBlock || strong || weak {
         return Err(Bad);
     }
-    env.apply_substitution(&name, &mut out);
+    env.apply_substitution(&name, &mut out)?;
     Ok(out)
 }
 
@@ -284,7 +294,8 @@ fn parse_line(line: &str, env: &mut Env) -> Result<Option<(String, String)>, Bad
 pub(super) fn load(text: &str) -> Loaded {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut lines = Lines { rest: text };
-    let mut env = Env { set: BTreeMap::new(), data: BTreeMap::new() };
+    let mut env =
+        Env { set: BTreeMap::new(), data: BTreeMap::new(), budget: Budget::new(MAX_EXPANSION), too_large: false };
     let error = loop {
         let line = match lines.next() {
             Next::End => break None,
@@ -302,6 +313,7 @@ pub(super) fn load(text: &str) -> Loaded {
                     env.set.insert(k, v);
                 }
             }
+            Err(Bad) if env.too_large => return Loaded { vars: BTreeMap::new(), error: Some(TOO_LARGE) },
             Err(Bad) => break Some("parse error"),
         }
     };

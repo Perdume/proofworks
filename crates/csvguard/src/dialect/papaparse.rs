@@ -30,6 +30,38 @@ fn find(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
     hay[from..].windows(needle.len()).position(|w| w == needle).map(|i| i + from)
 }
 
+/// `input.indexOf(needle, from)` for one needle, with the last answer kept. The parser asks
+/// for the next delimiter and the next line break again after every field, and a search
+/// that finds none walks to the end of the input: for the model that was the square of the
+/// size of a document with many quoted fields on one line. The answer to a search that
+/// starts between the last start and what it found is what it found, so nothing is walked
+/// twice and every answer is the one `indexOf` gives. (papaparse made these searches itself
+/// up to 5.7.0, which is CVE-2026-127056; the model is of what it reads, not of what that
+/// costs.)
+struct Index<'a> {
+    hay: &'a [u8],
+    needle: &'a [u8],
+    /// Where the last search started, and what it found.
+    last: Option<(usize, Option<usize>)>,
+}
+
+impl<'a> Index<'a> {
+    fn new(hay: &'a [u8], needle: &'a [u8]) -> Index<'a> {
+        Index { hay, needle, last: None }
+    }
+
+    fn of(&mut self, from: usize) -> isize {
+        if let Some((start, found)) = self.last {
+            if start <= from && found.is_none_or(|i| from <= i) {
+                return idx(found);
+            }
+        }
+        let found = find(self.hay, self.needle, from);
+        self.last = Some((from, found));
+        idx(found)
+    }
+}
+
 fn idx(o: Option<usize>) -> isize {
     o.map_or(-1, |i| i as isize)
 }
@@ -62,10 +94,11 @@ fn parse(input: &str, delim: &str, newline: &str, preview: usize) -> Out {
         let (a, b) = if a > b { (b, a) } else { (a, b) };
         string(&s[a..b])
     };
-    // fastMode: no quote character anywhere.
+    // fastMode: no quote character anywhere. papaparse splits the whole input into rows
+    // and then stops at the preview; the rows past it are never looked at, so they are not
+    // split off here (the delimiter guess reads ten rows of however long a document).
     if !s.contains(&b'"') {
-        let rows: Vec<&str> = split(input, newline);
-        for (i, row) in rows.iter().enumerate() {
+        for (i, row) in input.split(newline).enumerate() {
             data.push(split(row, delim).into_iter().map(String::from).collect());
             if preview > 0 && i >= preview {
                 data.truncate(preview);
@@ -77,8 +110,9 @@ fn parse(input: &str, delim: &str, newline: &str, preview: usize) -> Out {
 
     let mut cursor: isize = 0;
     let mut row: Vec<String> = Vec::new();
-    let mut next_delim = idx(find(s, d, 0));
-    let mut next_newline = idx(find(s, nl, 0));
+    let (mut delims, mut newlines, mut quotes) = (Index::new(s, d), Index::new(s, nl), Index::new(s, b"\""));
+    let mut next_delim = delims.of(0);
+    let mut next_newline = newlines.of(0);
     let mut quote_search: isize;
     let unescape = |v: String| v.replace("\"\"", "\"");
     let at = |i: isize| -> Option<u8> { if i >= 0 && i < input_len { Some(s[i as usize]) } else { None } };
@@ -89,7 +123,7 @@ fn parse(input: &str, delim: &str, newline: &str, preview: usize) -> Out {
             quote_search = cursor;
             cursor += 1;
             loop {
-                quote_search = idx(find(s, b"\"", from(quote_search + 1)));
+                quote_search = quotes.of(from(quote_search + 1));
                 if quote_search == -1 {
                     errors.push("MissingQuotes");
                     // finish(): the rest of the input, unescaped quotes and all.
@@ -108,17 +142,21 @@ fn parse(input: &str, delim: &str, newline: &str, preview: usize) -> Out {
                     continue;
                 }
                 if next_delim != -1 && next_delim < quote_search + 1 {
-                    next_delim = idx(find(s, d, from(quote_search + 1)));
+                    next_delim = delims.of(from(quote_search + 1));
                 }
                 if next_newline != -1 && next_newline < quote_search + 1 {
-                    next_newline = idx(find(s, nl, from(quote_search + 1)));
+                    next_newline = newlines.of(from(quote_search + 1));
                 }
                 let check_up_to = if next_newline == -1 { next_delim } else { next_delim.min(next_newline) };
                 let extra_spaces = |index: isize| -> isize {
                     if index == -1 {
                         return 0;
                     }
-                    let between = sub(quote_search + 1, index);
+                    // substring(quoteSearch + 1, index), looked at in place: it runs to the
+                    // next delimiter or line break, however far that is, and the question
+                    // is settled at its first character that is not a space.
+                    let (a, b) = (from(quote_search + 1).min(s.len()), from(index).min(s.len()));
+                    let between = &input[a.min(b)..a.max(b)];
                     if !between.is_empty() && between.chars().all(js_space) {
                         // JS counts UTF-16 units; the same characters span this many bytes.
                         between.len() as isize
@@ -131,8 +169,8 @@ fn parse(input: &str, delim: &str, newline: &str, preview: usize) -> Out {
                 if sub(p, p + d.len() as isize).as_bytes() == d {
                     row.push(unescape(sub(cursor, quote_search)));
                     cursor = p + d.len() as isize;
-                    next_delim = idx(find(s, d, from(cursor)));
-                    next_newline = idx(find(s, nl, from(cursor)));
+                    next_delim = delims.of(from(cursor));
+                    next_newline = newlines.of(from(cursor));
                     break;
                 }
                 let sp = extra_spaces(next_newline);
@@ -142,8 +180,8 @@ fn parse(input: &str, delim: &str, newline: &str, preview: usize) -> Out {
                     // saveRow
                     cursor = p + nl.len() as isize;
                     data.push(core::mem::take(&mut row));
-                    next_newline = idx(find(s, nl, from(cursor)));
-                    next_delim = idx(find(s, d, from(cursor)));
+                    next_newline = newlines.of(from(cursor));
+                    next_delim = delims.of(from(cursor));
                     if preview > 0 && data.len() >= preview {
                         return Out { data, errors };
                     }
@@ -157,14 +195,14 @@ fn parse(input: &str, delim: &str, newline: &str, preview: usize) -> Out {
         if next_delim != -1 && (next_delim < next_newline || next_newline == -1) {
             row.push(sub(cursor, next_delim));
             cursor = next_delim + d.len() as isize;
-            next_delim = idx(find(s, d, from(cursor)));
+            next_delim = delims.of(from(cursor));
             continue;
         }
         if next_newline != -1 {
             row.push(sub(cursor, next_newline));
             cursor = next_newline + nl.len() as isize;
             data.push(core::mem::take(&mut row));
-            next_newline = idx(find(s, nl, from(cursor)));
+            next_newline = newlines.of(from(cursor));
             if preview > 0 && data.len() >= preview {
                 return Out { data, errors };
             }

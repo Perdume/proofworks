@@ -31,7 +31,9 @@ CRLF allowed). -x reads \\xHH, \\t, \\r, \\n and \\\\ escapes in each address.
 exit status:
   0  every address is a valid RFC 5321 Mailbox without hazards (check), or
      every model reads the same mailbox and it parses back (desync)
-  1  some address is not, or has a hazard, or models disagree
+  1  some address is not, or has a hazard, or models disagree, or the model
+     of a parser does not cover the address (comments or groups nested
+     deeper than 100)
   2  usage error (unknown command or option, bad -x escape, input not UTF-8)";
 
 pub fn main() -> ExitCode {
@@ -227,7 +229,10 @@ fn desync_one(s: &str, json: bool) -> (String, bool) {
     let a = desync::analyze(s);
     let v = a.verdict();
     let unstable = a.unstable();
-    let found = matches!(v, Verdict::LocalSplit | Verdict::DomainSplit) || !unstable.is_empty();
+    // A parser that was not run is not a parser that agrees: an address its
+    // model does not cover never passes.
+    let left_out: Vec<Model> = a.unmodeled().into_iter().filter(|m| m.kind() == Kind::Parser).collect();
+    let found = matches!(v, Verdict::LocalSplit | Verdict::DomainSplit) || !unstable.is_empty() || !left_out.is_empty();
     if json {
         let views: Vec<String> = a
             .views
@@ -271,6 +276,15 @@ fn desync_one(s: &str, json: bool) -> (String, bool) {
             let msg = format!("the address returned by {} reads differently when parsed again", ids.join(" "));
             findings.push(cli::finding_json("emailguard/unstable-reparse", Severity::Medium.name(), &msg));
         }
+        if let Some(first) = left_out.first() {
+            let ids: Vec<&str> = left_out.iter().map(|m| m.id()).collect();
+            let msg = format!(
+                "not read by {}: the model covers only {}",
+                ids.join(" "),
+                first.scope().unwrap_or("other input")
+            );
+            findings.push(cli::finding_json("emailguard/parser-not-modeled", Severity::Medium.name(), &msg));
+        }
         let line = format!(
             "{{\"input\":{},\"ok\":{},\"findings\":[{}],\"verdict\":{},\"models\":[{}]}}",
             cli::json_str(s),
@@ -282,7 +296,7 @@ fn desync_one(s: &str, json: bool) -> (String, bool) {
         return (line, found);
     }
     let mut o = format!("{}: {}", show(s), v.name());
-    if v == Verdict::Rejected {
+    if v == Verdict::Rejected && left_out.is_empty() {
         return (o, false);
     }
     for ((local, domain), ms) in a.mailboxes() {

@@ -23,6 +23,7 @@ pub mod csv;
 pub mod input;
 pub mod json;
 pub mod lin;
+pub mod pdf;
 pub mod report;
 pub mod view;
 #[cfg(target_arch = "wasm32")]
@@ -134,6 +135,8 @@ pub struct Side {
     pub encoding: Option<&'static str>,
     /// What the reader left out, in Korean.
     pub warnings: Vec<String>,
+    /// What was read (the blocks `lin` was made from).
+    pub doc: doctext::Doc,
 }
 
 impl Side {
@@ -227,7 +230,58 @@ pub fn read_side(inp: &Input, opts: &Options) -> Result<Side, LoadError> {
         hidden: l.hidden,
         encoding: l.encoding,
         warnings: l.warnings,
+        doc: l.doc,
     })
+}
+
+/// A PDF is read without its running headers and footers (they repeat on every page), so a
+/// document compared with a PDF is compared without its own; and a PDF of one page, where
+/// nothing repeats, loses a first or last paragraph that is the other version's header or
+/// footer.
+fn without_running(doc: &mut Side, pdf: &mut Side, opts: &Options) {
+    use doctext::NoteKind;
+    let running: Vec<String> = doc
+        .doc
+        .blocks
+        .iter()
+        .filter_map(|b| match b {
+            doctext::Block::Note(n) if matches!(n.kind, NoteKind::Header | NoteKind::Footer) => Some(
+                n.blocks
+                    .iter()
+                    .filter_map(|b| if let doctext::Block::Para(p) = b { Some(p.text.as_str()) } else { None })
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            ),
+            _ => None,
+        })
+        .collect();
+    if running.is_empty() {
+        return;
+    }
+    doc.doc
+        .blocks
+        .retain(|b| !matches!(b, doctext::Block::Note(n) if matches!(n.kind, NoteKind::Header | NoteKind::Footer)));
+    doc.lin = lin::linearize(&doc.doc, opts.ignore_line_breaks);
+    doc.warnings
+        .push(String::from("머리말·꼬리말은 빼고 비교했어요(PDF는 쪽마다 되풀이되는 머리말·꼬리말을 빼고 읽어서)."));
+    // digits stand for any number (page numbers), white space is left out
+    let shape = |s: &str| -> String {
+        s.chars().filter(|c| !c.is_whitespace()).map(|c| if c.is_ascii_digit() { '#' } else { c }).collect()
+    };
+    let running: Vec<String> = running.iter().map(|t| shape(t)).filter(|t| !t.is_empty()).collect();
+    let is_running = |b: &doctext::Block| matches!(b, doctext::Block::Para(p) if running.contains(&shape(&p.text)));
+    let before = pdf.doc.blocks.len();
+    for _ in 0..2 {
+        if pdf.doc.blocks.first().is_some_and(is_running) {
+            pdf.doc.blocks.remove(0);
+        }
+        if pdf.doc.blocks.last().is_some_and(is_running) {
+            pdf.doc.blocks.pop();
+        }
+    }
+    if pdf.doc.blocks.len() != before {
+        pdf.lin = lin::linearize(&pdf.doc, opts.ignore_line_breaks);
+    }
 }
 
 fn snippet_before(text: &str, start: usize, floor: usize) -> String {
@@ -330,7 +384,12 @@ fn slide(d: &mut wdiff::Diff, a: &str, b: &str) {
     }
 }
 
-pub fn compare_sides(a: Side, b: Side, opts: &Options) -> Comparison {
+pub fn compare_sides(mut a: Side, mut b: Side, opts: &Options) -> Comparison {
+    match (a.format == Format::Pdf, b.format == Format::Pdf) {
+        (true, false) => without_running(&mut b, &mut a, opts),
+        (false, true) => without_running(&mut a, &mut b, opts),
+        _ => {}
+    }
     let mut d = wdiff::diff(&a.lin.text, &b.lin.text, &opts.wdiff());
     slide(&mut d, &a.lin.text, &b.lin.text);
     let mut hunk_change = vec![0usize; d.hunks.len()];

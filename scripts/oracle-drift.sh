@@ -709,6 +709,14 @@ recipe() {
     run "$dir" python3 -I py_probe.py
     run "$dir" node node_probe.js
     run "$dir" go run go_probe.go
+    if [ "$crate" = jsonguard ]; then
+      # How deep each parser reads nested arrays and objects; compare.py puts
+      # the three answers side by side for tests/nesting.rs.
+      expect "$dir/n_go.tsv" "$dir/n_py.tsv" "$dir/n_node.tsv" "crates/jsonguard/tests/data/nesting-record.tsv"
+      run "$dir" python3 -I nesting_py.py
+      run "$dir" node nesting_node.js
+      run "$dir" go run nesting_go.go
+    fi
     run "$dir" python3 -I compare.py
     ;;
   cspguard)

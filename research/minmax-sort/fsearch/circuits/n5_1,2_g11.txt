@@ -1,0 +1,12 @@
+FOUND 11
+88888888
+eeeeeeee
+e0e0e0e0
+e8e8e8e8
+fefefefe
+fe00fe00
+fee8fee8
+fffefffe
+fffffffe
+fffffee8
+fffefee8

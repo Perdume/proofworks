@@ -39,6 +39,7 @@ idnaguard = { path = "../idnaguard", version = "=0.1.0", default-features = fals
 mimeguard = { path = "../mimeguard", version = "=0.1.0", default-features = false, features = ["std"] }
 dataurlguard = { path = "../dataurlguard", version = "=0.1.0", default-features = false, features = ["std"] }
 cookieguard = { path = "../cookieguard", version = "=0.1.0", default-features = false, features = ["std"] }
+emailguard = { path = "../emailguard", version = "=0.1.0", default-features = false, features = ["std"] }
 # codecs
 base32 = { path = "../base32", version = "=0.1.0", default-features = false, features = ["std"] }
 base85 = { path = "../base85", version = "=0.1.0", default-features = false, features = ["std"] }
@@ -61,6 +62,8 @@ hclguard = { path = "../hclguard", version = "=0.1.0", default-features = false,
 tomlguard = { path = "../tomlguard", version = "=0.1.0", default-features = false, features = ["std"] }
 csvguard = { path = "../csvguard", version = "=0.1.0", default-features = false, features = ["std"] }
 gitconfig = { path = "../gitconfig", version = "=0.1.0", default-features = false, features = ["std"] }
+# credentials in a text (the find_secrets and mask_secrets tools)
+secretscan = { path = "../secretscan", version = "=0.1.0", default-features = false }
 # the Model Context Protocol layer of `proofkit mcp`
 mcpserve = { path = "../mcpserve", version = "=0.1.0" }
 # the project tools that `proofkit mcp` serves next to its own (gitignore,
@@ -79,7 +82,6 @@ covarr = { path = "../covarr", version = "=0.1.0", features = ["std"] }
 cronspec = { path = "../cronspec", version = "=0.1.0", features = ["std"] }
 datefmt = { path = "../datefmt", version = "=0.1.0", features = ["std"] }
 ecfg = { path = "../ecfg", version = "=0.1.0", features = ["std"] }
-emailguard = { path = "../emailguard", version = "=0.1.0", features = ["std"] }
 ghaflow = { path = "../ghaflow", version = "=0.1.0", features = ["std"] }
 globdiff = { path = "../globdiff", version = "=0.1.0", features = ["std"] }
 httpcache = { path = "../httpcache", version = "=0.1.0", features = ["std"] }

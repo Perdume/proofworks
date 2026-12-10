@@ -1,7 +1,8 @@
 //! The fixture pairs: one service contract, two versions, written as .txt (UTF-8 and CP949),
 //! .docx (python-docx, LibreOffice, by hand with automatic article numbers), .hwpx
-//! (python-hwpx), .odt (LibreOffice), .hwp (hwp5read's writer), and with tracked changes
-//! (Word, LibreOffice, python-hwpx). `research/doccompare/make_fixtures.py` wrote them from
+//! (python-hwpx), .odt (LibreOffice), .hwp (hwp5read's writer), .pdf (LibreOffice's export, and
+//! v2 on A5 pages with a header and page numbers), and with tracked changes (Word,
+//! LibreOffice, python-hwpx). `research/doccompare/make_fixtures.py` wrote them from
 //! one list of edits.
 //!
 //! Every old-version file against every new-version file gives the same change list
@@ -11,21 +12,24 @@ mod common;
 use common::*;
 use doccompare::{Input, Kind, Options, Tracked, compare, csv, json, report, view};
 
-const OLD: [&str; 6] = [
+const OLD: [&str; 7] = [
     "contract-v1.txt",
     "contract-v1.docx",
     "contract-v1-numbered.docx",
     "contract-v1.hwpx",
     "contract-v1.odt",
     "contract-v1.hwp",
+    "contract-v1.pdf",
 ];
-const NEW: [&str; 8] = [
+const NEW: [&str; 10] = [
     "contract-v2.txt",
     "contract-v2.docx",
     "contract-v2-lo.docx",
     "contract-v2.hwpx",
     "contract-v2.odt",
     "contract-v2.hwp",
+    "contract-v2.pdf",
+    "contract-v2-paged.pdf",
     "contract-tracked.docx",
     "contract-tracked.odt",
 ];
@@ -93,7 +97,7 @@ fn every_format_pair_finds_the_same_changes() {
     let mv = c.changes.iter().find(|x| x.kind == Kind::Move).unwrap();
     assert_eq!(mv.from_ko.as_deref(), Some("제7조(지체상금)"));
     println!(
-        "fixtures: {pairs} old × new format pairs (txt, docx ×3, hwpx, odt, hwp, tracked docx/odt) give the same {} changes and places",
+        "fixtures: {pairs} old × new format pairs (txt, docx ×3, hwpx, odt, hwp, pdf ×2, tracked docx/odt) give the same {} changes and places",
         want.len()
     );
 }
@@ -316,4 +320,19 @@ fn options_change_what_is_reported() {
     // paragraph deleted from 제9조
     assert_eq!(c.changes.len(), 16);
     assert_eq!(c.changes.iter().filter(|x| x.kind == Kind::Delete).count(), 1);
+}
+
+#[test]
+fn a_word_file_and_its_pdf_compare_equal() {
+    // the Word file on A5 pages with a header and page numbers, and LibreOffice's PDF of it:
+    // the PDF is read without what repeats on every page, the Word file without its header
+    // and footer, and both say so
+    let c = cmp("contract-v2-paged.docx", "contract-v2-paged.pdf", &Options::default());
+    assert!(c.changes.is_empty(), "{:?}", canon(&c));
+    let notes = c.notes_ko();
+    assert!(notes.iter().any(|n| n.starts_with("옛 판: 머리말·꼬리말은 빼고")), "{notes:?}");
+    assert!(notes.iter().any(|n| n.starts_with("새 판: 쪽마다 되풀이되는") && n.contains("4줄")), "{notes:?}");
+    // two Word files keep their headers and footers
+    let c = cmp("contract-v2.docx", "contract-v2-paged.docx", &Options::default());
+    assert!(c.changes.iter().any(|x| x.new.contains("대외비")), "{:?}", canon(&c));
 }

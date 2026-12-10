@@ -274,7 +274,9 @@ fn pypi(r: &mut Rng, n: u64) -> String {
 /// `github-app` (`ghs_<app id>_<JWT>`), `github-pat`, `npm`, `pypi`, `slack`, `stripe`, `openai`, `anthropic`,
 /// `google`, `aws-id`, `aws-secret`, `jwt`, `pem` (a 512-bit RSA key whose
 /// numbers agree), `pem-cut` (body cut short),
-/// `pem-json` (newlines written `\n`, as in a JSON string), `password`.
+/// `pem-json` (newlines written `\n`, as in a JSON string), `pem-quote`,
+/// `pem-diff`, `pem-log` (the same key with `> `, `+` or `web-1  | ` before
+/// every line), `password`.
 pub fn sample(kind: &str, n: u64) -> Option<String> {
     let mut r = Rng::new(
         kind.trim_end_matches("-bad")
@@ -338,6 +340,19 @@ pub fn sample(kind: &str, n: u64) -> Option<String> {
             pem(&mut r, false).replace('\n', "\\n") + "\\n"
         }
         "pem-cut" => pem(&mut r, true),
+        // the same key as it reaches a chat: quoted in a mail reply, in the
+        // added lines of a diff, behind a container log's prefix
+        "pem-quote" | "pem-diff" | "pem-log" => {
+            let prefix = match kind {
+                "pem-quote" => "> ",
+                "pem-diff" => "+",
+                _ => "web-1  | ",
+            };
+            let mut r = Rng::new("pem", n);
+            let key = pem(&mut r, false);
+            let lines: Vec<String> = key.lines().map(|l| format!("{prefix}{l}")).collect();
+            lines.join("\n")
+        }
         "password" => r.pick(PW, 16),
         _ => return None,
     })

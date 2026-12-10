@@ -1,0 +1,18 @@
+[package]
+name = "hangulkit-ffi"
+version = "0.1.0"
+description = "C ABI and WebAssembly exports for hangulkit (the only crate of the pair with unsafe code)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/hangulkit-ffi"
+publish = false
+keywords = ["hangul", "korean", "ffi", "wasm"]
+categories = ["development-tools::ffi", "wasm", "no-std"]
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+hangulkit = { version = "0.1.0", path = "../hangulkit", default-features = false }

@@ -6,16 +6,31 @@
 #   wasm      the library builds for wasm32-unknown-unknown without std
 #   test      cargo test --release:
 #             - oracle: a differential against Go hash/crc32 (IEEE + Castagnoli),
-#               hash/adler32 and hash/crc64 (ECMA), over structured inputs, all
+#               hash/adler32 and hash/crc64 (ECMA, ISO, and the reflected
+#               Rocksoft and Jones polynomials), over structured inputs, all
 #               256 single bytes, random inputs, and seeded large inputs up to
 #               1 MB across the Adler-32 NMAX boundary (research/round43).
 #               crc32 and adler32 are also cross-checked against Python zlib.
 #             - robustness: chunked updates always equal the one-shot result;
 #               byte-by-byte over the NMAX boundary; empty updates are no-ops;
 #               200k random texts never panic.
-#             - documented: RevEng check values, empty=(0,0,1,0), all four algos.
+#             - documented: RevEng check values (CRC-64/NVME, /REDIS, /GO-ISO
+#               too), empty values, all seven algorithms.
+#             - hd: profiles of CRC-32 and CRC-32C equal Koopman's published
+#               lists; shortest multiples equal plain enumeration on small CRCs.
+#   hd        research/checksum-hd (OP-20, CRC-64 Hamming distances):
+#             - every witness file divides by its generator, checked twice:
+#               Python integers (verify_witnesses.py) and `checksum witness`;
+#             - orders.py: the order of x (HD=3 lengths) with a prime
+#               certificate for each polynomial;
+#             - cross_check.py: the three search programs against brute force,
+#               an independent Python search and Koopman's published values;
+#             - ecma_bch.py: the facts the ECMA-182 weight-6 proof uses;
+#             - gen_known.py --check / table.py --check: src/known.rs, the
+#               README table and RESULTS.md follow from the witnesses and logs.
 #
-# verify-full also runs oracle-drift (scripts/oracle-drift.sh checksum): the pinned
+# verify-full also re-runs the shorter exact searches behind the CRC-64 table
+# (research/checksum-hd/rerun.sh quick, a few minutes) and runs oracle-drift (scripts/oracle-drift.sh checksum): the pinned
 # oracle re-derives the committed corpus in a scratch directory and any byte
 # difference fails (exit 1); an oracle that cannot run here fails as
 # UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
@@ -26,9 +41,11 @@ CARGO ?= cargo
 ROOT := ../..
 RES := $(ROOT)/research/round43/checksum
 
-.PHONY: verify verify-full hygiene wasm test oracle-drift
+HD := $(ROOT)/research/checksum-hd
 
-verify: hygiene wasm test
+.PHONY: verify verify-full hygiene wasm test hd hd-full oracle-drift
+
+verify: hygiene wasm test hd
 
 hygiene:
 	@grep -qx '#!\[no_std\]' src/lib.rs || { echo 'checksum: src/lib.rs is not #![no_std]'; exit 1; }
@@ -46,7 +63,23 @@ test:
 	$(CARGO) test -q --release -p checksum -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -oE '(oracle|robustness|documented):.*' $(LOG)
 
-verify-full: verify oracle-drift
+hd:
+	@python3 -I $(HD)/verify_witnesses.py > $(ROOT)/target/checksum-witness-py.log || { cat $(ROOT)/target/checksum-witness-py.log; exit 1; }
+	@echo "hd: $$(tail -1 $(ROOT)/target/checksum-witness-py.log)"
+	@$(CARGO) run -q --release -p checksum -- witness $(HD)/witnesses/*.txt > $(ROOT)/target/checksum-witness.log || { cat $(ROOT)/target/checksum-witness.log; exit 1; }
+	@echo "hd: $$(grep -c ': ok' $(ROOT)/target/checksum-witness.log) witness files also check with \`checksum witness\` (Rust)"
+	@python3 -I $(HD)/orders.py > $(ROOT)/target/checksum-orders.log || { cat $(ROOT)/target/checksum-orders.log; exit 1; }
+	@echo "hd: orders of x certified for $$(grep -c '\[ok\]' $(ROOT)/target/checksum-orders.log) generators (HD=3 lengths)"
+	@python3 -I $(HD)/ecma_bch.py > $(ROOT)/target/checksum-bch.log || { cat $(ROOT)/target/checksum-bch.log; exit 1; }
+	@echo "hd: ECMA-182 weight-6 proof: $$(grep -c '^ok' $(ROOT)/target/checksum-bch.log) premises check"
+	@python3 -I $(HD)/gen_known.py --check
+	@python3 -I $(HD)/table.py --check
+	@python3 -I $(HD)/cross_check.py $$($(HD)/build.sh)/hdsearch
+
+hd-full:
+	@$(HD)/rerun.sh quick
+
+verify-full: verify hd-full oracle-drift
 
 oracle-drift:
 	@$(ROOT)/scripts/oracle-drift.sh checksum

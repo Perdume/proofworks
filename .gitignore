@@ -31,6 +31,8 @@ node_modules/
 # `claude plugin eval` results (skills/README.md)
 /skills/*/evals/results/
 /evals/results/
+# collatz SRS prover scratch
+/research/collatz/srs/__pycache__/
 # ramsey campaign scratch (research/ramsey/sym_campaign.py): formulas are rebuilt
 # from their parameters; proofs that matter are copied to crates/ramsey/certs/
 /research/ramsey/sym/*.cnf

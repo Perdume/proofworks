@@ -44,6 +44,32 @@ variable without any error.
 | 23 | godotenv | `"\ufeffA=1\n"` | fails on a byte-order mark |
 | 24 | godotenv | non-ASCII keys | keys are checked byte by byte (`unicode.IsLetter(rune(byte))`), so whether a UTF-8 key is accepted depends on which bytes its characters happen to encode to |
 
+## A name that `process.env` cannot hold
+
+| # | loader | input | what happens |
+|---|---|---|---|
+| 25 | Node 22, npm dotenv | `"0=x\n"` | the variable is set, and the program or its children cannot see it, in two opposite ways |
+
+A name that is an array index to JavaScript (`0`, `5`, any integer up to 4294967294 written
+without a sign or a leading zero) is not a named property, and `process.env` answers named
+properties only. Measured with Node 22.23.5:
+
+- `node --env-file` and `process.loadEnvFile` put the variable into the process environment
+  (the diagnostic report lists it), but `process.env["0"]` is `undefined`,
+  `"0" in process.env` is false, and a child started through `child_process` does not get
+  it, because Node copies a child's environment through `process.env`. The same holds for
+  such a variable inherited from the shell: this is `process.env`, not the loader.
+- npm dotenv's `config()` assigns `process.env["0"] = "x"`, which lands on the JavaScript
+  object and not in the environment. The program reads it back and a child gets it, while
+  the process's own environment (native code, the diagnostic report) does not have it.
+
+Both models say that `0` is set, each by its loader's definition: the environment for Node,
+the object that `config()` fills for npm dotenv. The Node oracle reads through `process.env`
+and cannot see such names, so the recorded corpus holds none;
+`research/dotenv-canon/generated.py` checks them against the diagnostic report of a fresh
+Node process per file (285 generated files, the environment equals the model in each). The
+portable grammar rejects the line in any case: a key does not start with a digit.
+
 ## Numbers
 
 On the 91,364-file recorded corpus the six real loaders do not all give the same result (the

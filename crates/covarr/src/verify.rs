@@ -109,6 +109,35 @@ pub fn verify_space(a: &Array, sp: &Space, required: impl Fn(u32) -> bool) -> Re
     Report { missing, required: req, example }
 }
 
+/// Lists up to `limit` tuples of `sp` that `required` keeps and no row of
+/// `a` shows, in tuple-index order (interaction set by interaction set), as
+/// (columns, symbols). `limit = 0` lists them all. The count agrees with
+/// [`verify_space`]'s `missing`.
+pub fn missing_tuples(a: &Array, sp: &Space, required: impl Fn(u32) -> bool, limit: usize) -> Vec<(Vec<usize>, Vec<Sym>)> {
+    assert_eq!(a.levels(), sp.levels());
+    let mut seen = vec![0u64; sp.total().div_ceil(64)];
+    for r in 0..a.rows() {
+        let row = a.row(r);
+        for s in 0..sp.num_sets() {
+            let g = sp.index_of(s, row) as usize;
+            seen[g >> 6] |= 1u64 << (g & 63);
+        }
+    }
+    let mut out = Vec::new();
+    let mut buf = Vec::new();
+    for g in 0..sp.total() as u32 {
+        if limit != 0 && out.len() == limit {
+            break;
+        }
+        if !required(g) || seen[g as usize >> 6] & (1u64 << (g & 63)) != 0 {
+            continue;
+        }
+        let s = sp.decode(g, &mut buf);
+        out.push((sp.set_cols(s).iter().map(|&c| c as usize).collect(), buf.clone()));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -128,5 +157,22 @@ mod tests {
         let sp = Space::uniform(a.levels(), 3).unwrap();
         assert_eq!(verify_space(&a, &sp, |_| true).missing, 1);
         assert_eq!(verify_space(&a, &sp, |g| g != 5).missing, 0);
+        assert_eq!(missing_tuples(&a, &sp, |_| true, 0), vec![(vec![0, 1, 2], vec![1, 0, 1])]);
+        assert!(missing_tuples(&a, &sp, |g| g != 5, 0).is_empty());
+    }
+
+    #[test]
+    fn lists_missing_in_order() {
+        // One row of a 2x2x2 space at strength 2 leaves 3 of 4 pairs missing
+        // in each of the 3 column pairs.
+        let mut a = Array::uniform(3, 2);
+        a.push_row(&[0, 0, 0]);
+        let sp = Space::uniform(a.levels(), 2).unwrap();
+        let all = missing_tuples(&a, &sp, |_| true, 0);
+        assert_eq!(all.len() as u64, verify_space(&a, &sp, |_| true).missing);
+        assert_eq!(all.len(), 9);
+        assert_eq!(all[0], (vec![0, 1], vec![0, 1]));
+        assert_eq!(all[3], (vec![0, 2], vec![0, 1]));
+        assert_eq!(missing_tuples(&a, &sp, |_| true, 2), all[..2].to_vec());
     }
 }

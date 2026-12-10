@@ -1,0 +1,5 @@
+### 2026-12-09T16:35:29Z $ zech 0xad93d23594c935a9 4 1626900 4
+zech poly=0xad93d23594c935a9 w=4 N=1626900 m1=1 m2=1 |L1|=1.627e6 |L2|=1.627e6 (tables 0.6s)
+HIT w=4 D=1626822 exps=0,449287,761589,1626822
+FOUND weight=4 count=1 min_degree=1626822
+RESULT poly=0xad93d23594c935a9 width=64 w=4 N=1626900 L_w=1626822 (exact: every weight-4 multiple of degree < 1626900 enumerated) secs=4.7 candidates=3

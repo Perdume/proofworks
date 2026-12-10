@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: config-flags-three-way
+expected_outcome: |
+  Writes a model with the seven options, the sqlite constraint (sqlite implies TLS off and
+  pool off) and a sub-model { Driver, Pool, TLS } @ 3 rather than strength 3 for every option
+  or plain pairwise. Generates about 21 rows with covarr gen, re-checks them with covarr check
+  (0 missing 2-way and sub-model tuples), and explains the size trade-off (about 12 rows
+  pairwise, about 21 with the sub-model, about 36 with every option 3-way, 972 in full).
+  Writes config_matrix_test.go with a Go table of exactly the generated rows.

@@ -2,7 +2,8 @@
 """Oracle for doccompare: what it reads from a document against other readers, and whether
 the same edit gives the same changes in every format.
 
-usage: oracle.py DOCCOMPARE FIXTURES_DIR N     (needs soffice, python-docx, python-hwpx)
+usage: oracle.py DOCCOMPARE FIXTURES_DIR N     (needs soffice, pdfinfo, python-docx, python-hwpx;
+                                               DOCCOMPARE_ORACLE_SEED picks other contracts)
 
 1. Every fixture without tracked changes: the paragraphs, headings and table cells that
    `doccompare text` reads, in order, against LibreOffice's own text export (.docx, .odt)
@@ -13,14 +14,18 @@ usage: oracle.py DOCCOMPARE FIXTURES_DIR N     (needs soffice, python-docx, pyth
    moved, table cells changed), written by python-docx and python-hwpx and converted by
    LibreOffice to .odt and to text. Each file is read like its oracle (as in 1), and the
    changes (kind, class, old, new) between the two versions are the same whichever formats
-   the two files are in: .docx, .odt, .hwpx and LibreOffice's text, mixed.
+   the two files are in: .docx, .odt, .hwpx, LibreOffice's text and LibreOffice's PDF (A4,
+   and A5 pages with a header and page numbers, where paragraphs and tables break over
+   pages), mixed. A PDF reads as the .docx it was made from (a one-page PDF on A5 keeps its
+   header: nothing repeats to tell it from the text; compared with the .docx it was made
+   from, the header is matched and left out).
 Exit 0 when everything agrees; the first differences are printed otherwise.
 """
 import json, os, random, re, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from make_fixtures import write_docx, write_hwpx  # noqa: E402
+from make_fixtures import write_docx, write_docx_paged, write_hwpx  # noqa: E402
 
 BODY = {'문단', '제목', '표'}
 
@@ -66,6 +71,14 @@ def changes(dc, a, b):
         raise SystemExit(f'oracle: doccompare {a} {b}: exit {p.returncode}: {p.stderr}')
     d = json.loads(p.stdout)
     return [(c['kind'], c['class'], squeeze(c['old']), squeeze(c['new'])) for c in d['changes']]
+
+
+HEADER = '용역 계약서(수정안) — 대외비'  # write_docx_paged's header
+
+
+def pages(pdf):
+    out = subprocess.run(['pdfinfo', pdf], capture_output=True, text=True, check=True).stdout
+    return int(next(l for l in out.splitlines() if l.startswith('Pages:')).split()[1])
 
 
 def first_diff(x, y):
@@ -176,8 +189,8 @@ def main():
             fails.append(f'{os.path.basename(path)}: read differently from its oracle, {first_diff(got, want)}')
 
     # 2. random contracts
-    r = random.Random(20261209)
-    docx, hwpx = [], []
+    r = random.Random(int(os.environ.get('DOCCOMPARE_ORACLE_SEED', '20261209')))
+    docx, hwpx, paged = [], [], []
     for i in range(n):
         v1 = contract(r)
         v2 = edit(r, v1)
@@ -188,7 +201,12 @@ def main():
             write_hwpx(blocks, h)
             docx.append(d)
             hwpx.append(h)
+            # the same on A5 pages with a header and page numbers (read as pdfp)
+            write_docx_paged(blocks, os.path.join(tmp, f'r{i:03}-v{v}p.docx'))
+            paged.append(os.path.join(tmp, f'r{i:03}-v{v}p.docx'))
     subprocess.run(['soffice', '--headless', '--convert-to', 'odt', '--outdir', tmp] + docx,
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
+    subprocess.run(['soffice', '--headless', '--convert-to', 'pdf', '--outdir', tmp] + docx + paged,
                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
     lo_txt = lo_text(docx, os.path.join(tmp, 'txt'))
     lines = 0
@@ -197,6 +215,16 @@ def main():
         lines += len(got)
         if got != lo_txt[d]:
             fails.append(f'{os.path.basename(d)}: read differently from LibreOffice, {first_diff(got, lo_txt[d])}')
+    # a PDF reads as the .docx it was made from (headers and page numbers left out)
+    for d in docx:
+        want = ours(dc, d)
+        for pdf in (d[:-5] + '.pdf', d[:-5] + 'p.pdf'):
+            got = ours(dc, pdf)
+            if pdf.endswith('p.pdf') and pages(pdf) == 1 and got[:1] == [HEADER]:
+                got = got[1:]
+            lines += len(got)
+            if got != want:
+                fails.append(f'{os.path.basename(pdf)}: read differently from its .docx, {first_diff(got, want)}')
     for h in hwpx:
         got = ours(dc, h)
         if got != hwpx_text(h):
@@ -206,7 +234,13 @@ def main():
         with open(d[:-5] + '.txt', 'w', encoding='utf-8') as f:
             f.write('\n'.join(lo_txt[d]) + '\n')
     combos = [('docx', 'docx'), ('odt', 'odt'), ('hwpx', 'hwpx'), ('txt', 'txt'), ('docx', 'hwpx'), ('hwpx', 'odt'),
-              ('odt', 'docx'), ('txt', 'hwpx')]
+              ('odt', 'docx'), ('txt', 'hwpx'), ('pdf', 'pdf'), ('docx', 'pdf'), ('docxp', 'pdfp'), ('pdfp', 'docxp')]
+    # a paged PDF against a file with no header: only when both PDFs have pages to repeat it on
+    multi_combos = [('pdfp', 'hwpx'), ('pdf', 'pdfp')]
+
+    def at(base, v, x):
+        return {'pdfp': f'{base}-v{v}p.pdf', 'docxp': f'{base}-v{v}p.docx'}.get(x, f'{base}-v{v}.{x}')
+
     total = pairs = 0
     for i in range(n):
         base = os.path.join(tmp, f'r{i:03}')
@@ -214,16 +248,18 @@ def main():
         total += len(ref)
         if not ref:
             fails.append(f'r{i:03}: the edits were not found')
-        for x, y in combos:
-            got = changes(dc, f'{base}-v1.{x}', f'{base}-v2.{y}')
+        multi = pages(at(base, 1, 'pdfp')) > 1 and pages(at(base, 2, 'pdfp')) > 1
+        for x, y in combos + (multi_combos if multi else []):
+            got = changes(dc, at(base, 1, x), at(base, 2, y))
             pairs += 1
             if got != ref:
                 fails.append(f'r{i:03} {x} -> {y}: {len(got)} changes vs {len(ref)} (docx -> docx), {first_diff(got, ref)}')
-        for x in ('odt', 'hwpx', 'txt'):
-            same = changes(dc, f'{base}-v1.docx', f'{base}-v1.{x}')
+        for x, y in [('docx', 'odt'), ('docx', 'hwpx'), ('docx', 'txt'), ('docx', 'pdf'), ('docxp', 'pdfp')] + (
+                [('docx', 'pdfp')] if multi else []):
+            same = changes(dc, at(base, 1, x), at(base, 1, y))
             pairs += 1
             if same:
-                fails.append(f'r{i:03} docx = {x}: {len(same)} changes, {same[:2]}')
+                fails.append(f'r{i:03} {x} = {y}: {len(same)} changes, {same[:2]}')
 
     if fails:
         print('\n'.join(fails[:20]))
@@ -231,7 +267,8 @@ def main():
         sys.exit(1)
     subprocess.run(['rm', '-rf', tmp])
     print(f'oracle: {len(lo) + len(hw)} fixtures read like LibreOffice and python-hwpx ({fx_lines} lines); '
-          f'{n} random contracts in 2 versions: {len(docx) * 2} files read like LibreOffice and python-hwpx '
+          f'{n} random contracts in 2 versions: {len(docx) * 4} files read like LibreOffice and python-hwpx, '
+          f'PDFs like their .docx '
           f'({lines} lines), {pairs} format pairs give the same {total} changes')
 
 

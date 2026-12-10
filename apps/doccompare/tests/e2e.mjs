@@ -1,8 +1,8 @@
 // End-to-end in Chromium (Playwright): open both editions of the page from file://, drop two
 // files on it (a Word file and a Hangul .hwp file), read the verdict and the change list, step
 // to the next change, switch views, turn an option off, download the report and the change list
-// and compare both with the CLI byte for byte, then paste text into a box, refuse a PDF and run
-// the example. Fails on any network request, console error or page error.
+// and compare both with the CLI byte for byte, then paste text into a box, drop a PDF of the new
+// version (small pages, header and page numbers), refuse a scanned PDF and run the example. Fails on any network request, console error or page error.
 // usage: node e2e.mjs <dist dir> <doccompare binary> <fixtures dir> [screenshot dir]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -96,12 +96,15 @@ for (const edition of ['doccompare.html', 'doccompare.artifact.html']) {
   await page.fill('#paste-a', fs.readFileSync(path.join(fixtures, 'contract-v1.txt'), 'utf8'));
   await page.waitForFunction(() => document.querySelector('#files').textContent.includes('붙여넣은 글'));
   await headline('바뀐 곳 16곳');
-  // a PDF on the new side: the reason, on that side
-  fs.writeFileSync(path.join(tmp, '계약서.pdf'), '%PDF-1.7\n1 0 obj\n<<>>\nendobj\n');
-  await page.setInputFiles('#file-b', path.join(tmp, '계약서.pdf'));
+  // a PDF of the new version: the same 16 changes
+  await page.setInputFiles('#file-b', path.join(fixtures, 'contract-v2-paged.pdf'));
+  await page.waitForFunction(() => document.querySelector('#files').textContent.includes('contract-v2-paged.pdf'));
+  await headline('바뀐 곳 16곳, 그중 꼭 확인할 곳 12곳');
+  // a scanned PDF on the new side: the reason, on that side
+  await page.setInputFiles('#file-b', path.join(fixtures, 'contract-scan.pdf'));
   await page.waitForFunction(() => !document.querySelector('#error').classList.contains('hidden'));
   const err = await page.textContent('#error');
-  if (!err.includes('PDF') || !(await page.$('#slot-b.bad')) || !(await page.$('#result.hidden'))) throw new Error('pdf refusal: ' + err);
+  if (!err.includes('글자가 없는 PDF') || !(await page.$('#slot-b.bad')) || !(await page.$('#result.hidden'))) throw new Error('pdf refusal: ' + err);
   if (shots && edition === 'doccompare.html') await page.screenshot({ path: path.join(shots, 'pdf.png') });
   // the example (Word with automatic article numbers -> .hwp), from a fresh page
   await page.reload();
@@ -133,4 +136,4 @@ for (const edition of ['doccompare.html', 'doccompare.artifact.html']) {
 }
 await browser.close();
 fs.rmSync(tmp, { recursive: true });
-console.log(`app e2e (Chromium, file://): ${results.join('; ')}; drop, next change, views, options, paste, PDF refusal, example ok; 0 network requests, 0 console errors`);
+console.log(`app e2e (Chromium, file://): ${results.join('; ')}; drop, next change, views, options, paste, PDF, scanned PDF refusal, example ok; 0 network requests, 0 console errors`);

@@ -10,7 +10,7 @@
 //! differences while holding only the parsed document and one reading at a time, for
 //! large inputs (the command-line `lint` uses it).
 
-use crate::dialect::{Dialect, Reading};
+use crate::dialect::{Dialect, RUNAWAY, Reading};
 use crate::portable::{Profile, Violation, check};
 use crate::reader;
 use alloc::borrow::Cow;
@@ -21,7 +21,8 @@ use core::fmt;
 /// How a reader's rows first differ from the RFC 4180 table.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Difference {
-    /// The reader reported an error (after returning `rows` rows).
+    /// The reader reported an error (after returning `rows` rows), or, with the error
+    /// [`RUNAWAY`], the model stopped following the reader: see [`Reading::beyond_model`].
     Error { error: String, rows: usize },
     /// The reader returned another number of rows (and agrees on the rows both have).
     Rows { got: usize, want: usize },
@@ -34,6 +35,9 @@ pub enum Difference {
 impl fmt::Display for Difference {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Difference::Error { error, .. } if error == RUNAWAY => {
+                f.write_str("is not followed to its end: it reads the same lines again and again (runaway)")
+            }
             Difference::Error { error, rows: 0 } => write!(f, "fails: {error}"),
             Difference::Error { error, rows } => write!(f, "fails after {rows} rows: {error}"),
             Difference::Rows { got, want } => write!(f, "{got} rows instead of {want}"),

@@ -31,11 +31,11 @@ result is a certificate that anyone can re-check in seconds.
   the anchors CAN(2,13,3) = 15, CAN(3,20,2) = 18, CAN(4,13,2) = 32 (as a
   union of 8 cosets of a binary [13,2] code, reached by plain `covarr ca`), the best known CA(45;3,14,3)
   and CA(363;4,30,3) (see [`catalog/anchors/README.md`](catalog/anchors/README.md)).
-  `catalog/records/` holds 47 strength-2 arrays smaller than the best known
+  `catalog/records/` holds 57 strength-2 arrays smaller than the best known
   sizes in the living covering array table, e.g. CA(31;2,1260,3) (was 32),
   CA(73;2,324,5) (was 75) and CA(388;2,23,17) (was 442), listed in
   [`records.toml`](records.toml).
-  Every certificate in `catalog/` up to 50,000 cells (all but the 11 largest records) is also proved in Lean 4 to be the covering array its
+  Every certificate in `catalog/` up to 50,000 cells (all but the 21 largest records) is also proved in Lean 4 to be the covering array its
   header names, by the kernel evaluating a checker that is itself proved sound
   ([`lean/Covarr/README.md`](../../lean/Covarr/README.md)). `catalog/exact/` holds 16
   arrays whose size is proved optimal in Lean (e.g. CAN(3,k,2) = 12 for 6 <= k <= 11,
@@ -70,6 +70,8 @@ covarr extend CA_73_2_312_5.txt -t 2 --add 8 --steps 300000   # a published arra
 covarr extend suite.ca --keep                    # one more parameter, every existing row kept as it is
 covarr verify catalog/*/*.ca              # recount coverage
 covarr check model.txt other-tool.tsv -t 2   # audit any tool's output against a model
+covarr check model.txt tests.tsv --missing all   # every combination a test table misses
+covarr gen model.txt --seeds tests.tsv    # keep an existing table, add rows until it covers
 covarr shrink model.txt old-suite.tsv --subset   # drop redundant tests, kept lines printed as given
 covarr shrink model.txt other-tool.tsv           # fewer tests, same pairwise coverage (cells may change)
 covarr shrink suite.ca --moves 40000000          # the same for a covering array certificate
@@ -90,6 +92,22 @@ table must also already cover every required tuple (`covarr gen model.txt
 
 `gen` writes `tsv` (default), `csv`, `json` or `ca`. Statistics go to stderr:
 start size and source, lower bound, required and excluded tuples, moves, time.
+
+`check` reads a tab-separated table with a header of parameter names (PICT's
+output, a hand-written table, another tool's). It names each row that breaks a
+constraint (with the constraint's model line) or leaves a cell empty; such a row
+tests nothing it claims to, so it does not count toward coverage (the same rule
+as devfacts' `test_matrix`). Then it lists the missing tuples: one example, or
+up to N with `--missing N` (`--missing all` for every one). Exit status 0 only when every row is valid and complete and
+nothing is missing. Seed rows given to `gen --seeds` must satisfy the
+constraints: a row that does not is an error naming its line (PICT's
+[user guide](https://github.com/microsoft/pict/blob/main/doc/pict.md) says it
+skips such a row entirely).
+
+Both commands warn about model mistakes that still parse: a constraint value
+the parameter does not have (`"Linux" is not a value of [OS]`), and a value
+that no row satisfying the constraints can hold, which would otherwise never
+be tested.
 
 ## Library
 

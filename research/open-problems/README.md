@@ -21,7 +21,7 @@
 | [OP-05](OP-05-yy-dtoa-proof.md) | yyjson의 yy 실수 출력 알고리즘 전 범위 증명 | floatproof | 이름·논문·증명 없음, Żmij가 핵심을 yy로 바꿈 (vitaut.net 2026-08) | 스레드 요청 |
 | [OP-06](OP-06-xjb-proof.md) | xjb 실수 출력기 증명 + JSON(ECMAScript) 변형 | floatproof | README의 "proof" 절이 `make check` 실행을 가리킴, 문서는 추후 | 스레드 요청 |
 | [OP-07](OP-07-go-strconv-ryu-proof.md) | Go `strconv` 실수 변환(uscale: 최단 출력 + 파싱)의 독립 인증서 | floatproof | 저자 증명은 손 증명 + Ivy 계산이고 알고리즘에 대한 것. 우선순위 낮음(2026-12-09 재조정, 처음엔 Ryū 변형 대상) | 스레드 요청 (재조정 통보) |
-| [OP-08](OP-08-direct-median-fanout.md) | 직접 중앙값 커널을 CE 네트워크 비용 밑으로 (median9 < 30, median25 < 146) | medianet | Dobbelaere cost는 CE 네트워크만, 팬아웃 자유 프로그램의 공개 결과 없음 | 더 작은 프로그램 없음 ([PR #391](https://github.com/Perdume/proofworks/pull/391), 약 18 프로세스시간: median9 출발점 390개·g=29 kissat 2.5시간 답 없음, median25 재합성 6종). 덤: median25 마지막 10개 연산 최적(DRAT), 그룹 정렬로 시작하는 median9 7개 모양은 30 필요(DRAT). 4,3,2 모양·꼬리 14개·g=29는 미결 (RESULTS 3.2) |
+| [OP-08](OP-08-direct-median-fanout.md) | 직접 중앙값 커널을 CE 네트워크 비용 밑으로 (median9 < 30, median25 < 146) | medianet | Dobbelaere cost는 CE 네트워크만, 팬아웃 자유 프로그램의 공개 결과 없음 | 더 작은 프로그램 없음 ([PR #391](https://github.com/Perdume/proofworks/pull/391), 약 18 프로세스시간: median9 출발점 390개·g=29 kissat 2.5시간 답 없음, median25 재합성 6종). 덤: median25 마지막 10개 연산 최적(DRAT), 그룹 정렬로 시작하는 median9 8개 모양은 30 필요(DRAT, 5,1,1,1,1은 [PR #398](https://github.com/Perdume/proofworks/pull/398)). 4,3,2 모양·꼬리 14개·g=29는 미결 (RESULTS 3.2) |
 | [OP-09](OP-09-joffe-series-proofs.md) | Joffe 날짜·시간 알고리즘 시리즈(요일 64비트, 서수 날짜, 윤년, 시각)의 범위 주장 증명 | fastdate | 64비트는 표본 시험뿐, 일부는 검증 방법 미기재 | 스레드 요청 |
 
 ## 3라운드 (2026-12-09)
@@ -38,7 +38,7 @@
 | [OP-17](OP-17-protobuf-canonical.md) | protobuf 단일 해석 검증기 `protocanon`: 정규 인코딩 전단사 + 파서 차분 결함 헌팅 | 새 protocanon | 같은 메시지의 여러 바이트열(Cosmos ADR-027·076이 따로 다룸), 스키마 기반 무의존 정규성 검사기 부재 | 스레드 요청 |
 | [OP-18](OP-18-db-date-conversions.md) | DB 날짜·시각 변환(PostgreSQL·SQLite·DuckDB·MariaDB)의 문서 범위 전체 검증 + 최대 범위 + UB | fastdate | 범위가 수십억 일 이하라 전수 가능, 범위 끝은 시험 몇 점뿐 | 스레드 요청 |
 | [OP-19](OP-19-check-digit-codes.md) | 검사 숫자 1개로 자리바꿈·쌍둥이 오류를 다 잡는 4자리 10진 코드(Verhoeff 1969 미해결) + 검출 프로필 도구 | 새 checkdigit | 6글자판은 불가능을 DRAT로 증명했고 10진판은 큐브 10개로 진행 중 | 길이 4 존재(#286), 5종 4자리·5자리 미결(#299) |
-| [OP-20](OP-20-crc64-hd-profiles.md) | 널리 쓰는 CRC-64(xz/Go ECMA, Redis Jones, NVMe)의 HD 표 빈칸(Koopman 64비트 표 "UNDER CONSTRUCTION") 채우기 | checksum | 상한은 증인 하나로 수 밀리초 확인, 하한은 중간에서 만나기 전수 | 스레드 요청 |
+| [OP-20](OP-20-crc64-hd-profiles.md) | 널리 쓰는 CRC-64(xz/Go ECMA, Redis Jones, NVMe)의 HD 표 빈칸(Koopman 64비트 표 "UNDER CONSTRUCTION") 채우기 | checksum | 상한은 증인 하나로 수 밀리초 확인, 하한은 중간에서 만나기 전수 | ECMA HD7~16·Jones HD8~12·14·ISO HD4 확정, NVMe 행 신규(HD3~8·10·12·14), 남은 칸은 구간으로 기록 (#400) |
 
 ## 검토했지만 올리지 않은 것
 

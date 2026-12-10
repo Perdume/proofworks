@@ -1,0 +1,23 @@
+[package]
+name = "cfbkit"
+version = "0.1.0"
+description = "Zero-dependency reader and writer for Microsoft Compound File Binary (CFB, OLE2) containers: the box inside old Excel .xls, Word .doc, password-protected Office files and Hangul .hwp; version 3 and 4, DIFAT, mini streams, nested storages, deterministic output; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/cfbkit"
+publish = false
+keywords = ["cfb", "ole", "compound-file", "xls", "no_std"]
+categories = ["parser-implementations", "encoding", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "cfbkit"
+path = "src/main.rs"
+required-features = ["std"]

@@ -21,11 +21,12 @@
 # verify-full (needs LibreOffice, python-hwpx, Playwright + Chromium):
 #   oracle   the text doccompare reads from every fixture against LibreOffice's own text
 #            export (.docx, .odt) and python-hwpx's TextExtractor (.hwpx), and 40 random
-#            documents saved by python-docx and LibreOffice compared across formats
+#            documents saved by python-docx and LibreOffice (text, .odt, PDF on A4 and on
+#            A5 pages with a header) compared across formats; a PDF reads as its .docx
 #   dist     rebuild the WASM and both pages
 #   e2e      both editions in Chromium from file://: drop two files, the change list and
 #            both views, next change, options, report and CSV downloads = CLI bytes, paste
-#            mode, refusal of a PDF, 0 network requests, 0 console errors
+#            mode, a PDF and a scanned PDF, 0 network requests, 0 console errors
 
 SHELL := /bin/bash
 CARGO ?= cargo

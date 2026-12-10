@@ -1,0 +1,12 @@
+# Checkout page: which browser/OS/locale/payment combinations to test.
+Browser: Chrome, Firefox, Safari, Edge
+OS:      Windows, macOS, Linux, iOS, Android
+Locale:  en-US, ko-KR, de-DE, ar-SA
+Payment: Card, PayPal, ApplePay
+
+# Safari ships only on Apple systems; every iOS browser is Safari or Chrome here.
+IF [Browser] = "Safari" THEN [OS] IN {"macOS", "iOS"};
+IF [OS] = "iOS" THEN [Browser] IN {"Safari", "Chrome"};
+IF [Browser] = "Edge" THEN [OS] <> "Linux";
+# Apple Pay needs Safari on an Apple system.
+IF [Payment] = "ApplePay" THEN [Browser] = "Safari";

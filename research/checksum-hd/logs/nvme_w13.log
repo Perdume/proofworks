@@ -1,0 +1,6 @@
+### 2026-12-09T18:49:12Z $ hdsearch mitm 0xad93d23594c93659 64 13 230
+mitm w=13 N=230 a=6 (2+4) b=6 (2+4) kbits=16 |A|=1.875e11 |B|=1.875e11 |A_t|~2861032 U-overhead=1.71e9 mode=sorted-list threads=4
+tables built in 7.8s (U_a=1, V_a=111607501, U_b=26106, V_b=111607501)
+HIT w=13 D=213 exps=0,22,51,52,54,68,93,139,140,152,159,168,213
+FOUND weight=13 count=2 min_degree=213
+RESULT poly=0xad93d23594c93659 width=64 w=13 N=230 L_w=213 (exact: every weight-13 multiple of degree < 230 enumerated) secs=752.1 probes=187500601680
