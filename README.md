@@ -200,6 +200,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 |---|---|
 | [tarsync](crates/tarsync) | 주요 tar 리더 6종이 똑같이 읽는 아카이브만 통과시키는 검증기 |
 | [multiguard](crates/multiguard) | 11개 폼 파서가 같게 읽는 multipart 바디만 수용 + 파일명 경로 탈출 검사 |
+| [pathguard](crates/pathguard) | Python·Node·Go·Java·Rust 경로 API를 실측과 일치하게 모델링해 "base 디렉터리 안쪽" 검사 34종을 뚫는 최단 입력 탐색 + POSIX/Windows가 실제로 여는 위치 판정 |
 | [urlguard](crates/urlguard) | WHATWG URL 파서 + 브라우저와 백엔드가 호스트를 다르게 보는 URL 탐지(SSRF) |
 | [ipresolve](crates/ipresolve) | glibc·musl의 connect() 경로와 똑같이 IP/호스트를 해석해 실제 접속 대상 판정 |
 | [idnaguard](crates/idnaguard) | 브라우저 일치 UTS #46 IDNA + IDNA2003/2008 엔진 + 표준 간 불일치 탐지 |

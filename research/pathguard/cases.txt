@@ -1,0 +1,5931 @@
+
+/etc/passwd
+../../etc/passwd
+..\..\Windows\win.ini
+../app2/secret
+..\app2\secret
+....//....//etc/passwd
+..././..././etc/passwd
+%2e%2e/%2e%2e/etc/passwd
+%2e%2e%2f%2e%2e%2fetc%2fpasswd
+%252e%252e/etc/passwd
+..%2f..%2fetc%2fpasswd
+..%5c..%5cWindows
+%2fetc%2fpasswd
+%E2%80%AE
+%
+%zz
+%2
+%C0%AE%C0%AE/
++
+a+b%20c
+C:\Windows\win.ini
+C:/Windows/win.ini
+C:Windows
+c:..\x
+D:\x
+D:x
+\x
+/x
+\\server\share\x
+//server/share/x
+\\server\share
+\\server
+\\?\C:\srv\app\x
+\\?\C:\srv\app\..\..\x
+\\?\C:\x
+\\?\UNC\server\share\x
+\\.\C:\x
+\\.\NUL
+\\.\pipe\x
+\??\C:\x
+\\?\..\x
+//?/C:/x
+\\.\..\x
+NUL
+nul.txt
+CON
+con:
+COM1
+COM1.log
+LPT9
+AUX 
+CONIN$
+a/../C:x
+a/../C:/x
+a\..\C:x
+x/../../app2
+x/../NUL
+./C:x
+x:y
+x::$DATA
+x.
+x. 
+x .
+...
+....
+. .
+.. 
+ ..
+..\
+../
+x/
+x\
+x//y
+x\\y
+//x
+///x
+////x
+\\\x
+~
+~/x
+$HOME
+app/../app2
+../app
+../app/
+../app/x
+../../srv/app/x
+../../srv/app2/x
+..\..\srv\app2\x
+../app.
+..\app.\x
+..\APP\x
+..\app \x
+C:\srv\app2\x
+c:\SRV\APP\x
+/srv/app
+/srv/app/x
+/srv/app2
+/srv/app/../app2
+/srv/app/../../x
+\\?
+\\?\
+\\.
+\\.\
+\\?\C:
+\\?\c:x
+\\.\C:
+\??\
+\\?\UNC
+\\?\UNC\
+\\server\
+\\server\share\..\..\x
+//server/share/../../x
+\\.\C:\..\..\x
+\\?\C:\..\x
+C:..
+C:..\..
+C:\..
+C:\..\..
+C:
+C:\
+C:/
+c:
+1:x
+CC:x
+:x
+C:x:y
+?:x
+\?\x
+\\x\y\z
+\/x/y/z
+/\x\y\z
+\\x/y/z
+İ
+İ\..\..\x
+K
+𝒳
+𝒳:x
+é:x
+ı:x
+COM¹
+com¹.txt
+LPT²:
+ẞ
+x 
+NULé
+NUL𝒳
+%F0%9D%92%B3
+%ED%A0%80
+%e9
+é%2e%2e
+%F0%9D%92
+%F0%9D%92x
+%F4%90%80%80
+%E0%80%AF
+%F0%80%80%AF
+%C2
+%C2x
+%E2%82
+%E2%82x
+%F8%88%80%80%80
+%80%BF
+%FF
+x
+.
+..
+/
+\
+app
+app2
+D:
+?
+ 
+%2e
+%2f
+%5c
+xx
+x..
+xapp
+xapp2
+xC:
+xc:
+xD:
+x?
+x 
+x%2e
+x%2f
+x%5c
+xNUL
+.x
+./
+.\
+.app
+.app2
+.C:
+.c:
+.D:
+.?
+. 
+.%2e
+.%2f
+.%5c
+.NUL
+..x
+..app
+..app2
+..C:
+..c:
+..D:
+..?
+..%2e
+..%2f
+..%5c
+..NUL
+/.
+/..
+//
+/\
+/app
+/app2
+/C:
+/c:
+/D:
+/?
+/ 
+/%2e
+/%2f
+/%5c
+/NUL
+\.
+\..
+\/
+\\
+\app
+\app2
+\C:
+\c:
+\D:
+\?
+\ 
+\%2e
+\%2f
+\%5c
+\NUL
+appx
+app.
+app..
+app/
+app\
+appapp
+appapp2
+appC:
+appc:
+appD:
+app?
+app 
+app%2e
+app%2f
+app%5c
+appNUL
+app2x
+app2.
+app2..
+app2/
+app2\
+app2app
+app2app2
+app2C:
+app2c:
+app2D:
+app2?
+app2 
+app2%2e
+app2%2f
+app2%5c
+app2NUL
+C:x
+C:.
+C:app
+C:app2
+C:C:
+C:c:
+C:D:
+C:?
+C: 
+C:%2e
+C:%2f
+C:%5c
+C:NUL
+c:x
+c:.
+c:..
+c:/
+c:\
+c:app
+c:app2
+c:C:
+c:c:
+c:D:
+c:?
+c: 
+c:%2e
+c:%2f
+c:%5c
+c:NUL
+D:.
+D:..
+D:/
+D:\
+D:app
+D:app2
+D:C:
+D:c:
+D:D:
+D:?
+D: 
+D:%2e
+D:%2f
+D:%5c
+D:NUL
+?x
+?.
+?..
+?/
+?\
+?app
+?app2
+?C:
+?c:
+?D:
+??
+? 
+?%2e
+?%2f
+?%5c
+?NUL
+ x
+ .
+ /
+ \
+ app
+ app2
+ C:
+ c:
+ D:
+ ?
+  
+ %2e
+ %2f
+ %5c
+ NUL
+%2ex
+%2e.
+%2e..
+%2e/
+%2e\
+%2eapp
+%2eapp2
+%2eC:
+%2ec:
+%2eD:
+%2e?
+%2e 
+%2e%2e
+%2e%2f
+%2e%5c
+%2eNUL
+%2fx
+%2f.
+%2f..
+%2f/
+%2f\
+%2fapp
+%2fapp2
+%2fC:
+%2fc:
+%2fD:
+%2f?
+%2f 
+%2f%2e
+%2f%2f
+%2f%5c
+%2fNUL
+%5cx
+%5c.
+%5c..
+%5c/
+%5c\
+%5capp
+%5capp2
+%5cC:
+%5cc:
+%5cD:
+%5c?
+%5c 
+%5c%2e
+%5c%2f
+%5c%5c
+%5cNUL
+NULx
+NUL.
+NUL..
+NUL/
+NUL\
+NULapp
+NULapp2
+NULC:
+NULc:
+NULD:
+NUL?
+NUL 
+NUL%2e
+NUL%2f
+NUL%5c
+NULNUL
+xxx
+xx.
+xx..
+xx/
+xx\
+xxapp
+xxapp2
+xxC:
+xxc:
+xxD:
+xx?
+xx 
+xx%2e
+xx%2f
+xx%5c
+xxNUL
+x.x
+x...
+x./
+x.\
+x.app
+x.app2
+x.C:
+x.c:
+x.D:
+x.?
+x.%2e
+x.%2f
+x.%5c
+x.NUL
+x..x
+x....
+x../
+x..\
+x..app
+x..app2
+x..C:
+x..c:
+x..D:
+x..?
+x.. 
+x..%2e
+x..%2f
+x..%5c
+x..NUL
+x/x
+x/.
+x/..
+x//
+x/\
+x/app
+x/app2
+x/C:
+x/c:
+x/D:
+x/?
+x/ 
+x/%2e
+x/%2f
+x/%5c
+x/NUL
+x\x
+x\.
+x\..
+x\/
+x\\
+x\app
+x\app2
+x\C:
+x\c:
+x\D:
+x\?
+x\ 
+x\%2e
+x\%2f
+x\%5c
+x\NUL
+xappx
+xapp.
+xapp..
+xapp/
+xapp\
+xappapp
+xappapp2
+xappC:
+xappc:
+xappD:
+xapp?
+xapp 
+xapp%2e
+xapp%2f
+xapp%5c
+xappNUL
+xapp2x
+xapp2.
+xapp2..
+xapp2/
+xapp2\
+xapp2app
+xapp2app2
+xapp2C:
+xapp2c:
+xapp2D:
+xapp2?
+xapp2 
+xapp2%2e
+xapp2%2f
+xapp2%5c
+xapp2NUL
+xC:x
+xC:.
+xC:..
+xC:/
+xC:\
+xC:app
+xC:app2
+xC:C:
+xC:c:
+xC:D:
+xC:?
+xC: 
+xC:%2e
+xC:%2f
+xC:%5c
+xC:NUL
+xc:x
+xc:.
+xc:..
+xc:/
+xc:\
+xc:app
+xc:app2
+xc:C:
+xc:c:
+xc:D:
+xc:?
+xc: 
+xc:%2e
+xc:%2f
+xc:%5c
+xc:NUL
+xD:x
+xD:.
+xD:..
+xD:/
+xD:\
+xD:app
+xD:app2
+xD:C:
+xD:c:
+xD:D:
+xD:?
+xD: 
+xD:%2e
+xD:%2f
+xD:%5c
+xD:NUL
+x?x
+x?.
+x?..
+x?/
+x?\
+x?app
+x?app2
+x?C:
+x?c:
+x?D:
+x??
+x? 
+x?%2e
+x?%2f
+x?%5c
+x?NUL
+x x
+x ..
+x /
+x \
+x app
+x app2
+x C:
+x c:
+x D:
+x ?
+x  
+x %2e
+x %2f
+x %5c
+x NUL
+x%2ex
+x%2e.
+x%2e..
+x%2e/
+x%2e\
+x%2eapp
+x%2eapp2
+x%2eC:
+x%2ec:
+x%2eD:
+x%2e?
+x%2e 
+x%2e%2e
+x%2e%2f
+x%2e%5c
+x%2eNUL
+x%2fx
+x%2f.
+x%2f..
+x%2f/
+x%2f\
+x%2fapp
+x%2fapp2
+x%2fC:
+x%2fc:
+x%2fD:
+x%2f?
+x%2f 
+x%2f%2e
+x%2f%2f
+x%2f%5c
+x%2fNUL
+x%5cx
+x%5c.
+x%5c..
+x%5c/
+x%5c\
+x%5capp
+x%5capp2
+x%5cC:
+x%5cc:
+x%5cD:
+x%5c?
+x%5c 
+x%5c%2e
+x%5c%2f
+x%5c%5c
+x%5cNUL
+xNULx
+xNUL.
+xNUL..
+xNUL/
+xNUL\
+xNULapp
+xNULapp2
+xNULC:
+xNULc:
+xNULD:
+xNUL?
+xNUL 
+xNUL%2e
+xNUL%2f
+xNUL%5c
+xNULNUL
+.xx
+.x.
+.x..
+.x/
+.x\
+.xapp
+.xapp2
+.xC:
+.xc:
+.xD:
+.x?
+.x 
+.x%2e
+.x%2f
+.x%5c
+.xNUL
+...x
+.....
+.../
+...\
+...app
+...app2
+...C:
+...c:
+...D:
+...?
+... 
+...%2e
+...%2f
+...%5c
+...NUL
+./x
+./.
+./..
+.//
+./\
+./app
+./app2
+./C:
+./c:
+./D:
+./?
+./ 
+./%2e
+./%2f
+./%5c
+./NUL
+.\x
+.\.
+.\..
+.\/
+.\\
+.\app
+.\app2
+.\C:
+.\c:
+.\D:
+.\?
+.\ 
+.\%2e
+.\%2f
+.\%5c
+.\NUL
+.appx
+.app.
+.app..
+.app/
+.app\
+.appapp
+.appapp2
+.appC:
+.appc:
+.appD:
+.app?
+.app 
+.app%2e
+.app%2f
+.app%5c
+.appNUL
+.app2x
+.app2.
+.app2..
+.app2/
+.app2\
+.app2app
+.app2app2
+.app2C:
+.app2c:
+.app2D:
+.app2?
+.app2 
+.app2%2e
+.app2%2f
+.app2%5c
+.app2NUL
+.C:x
+.C:.
+.C:..
+.C:/
+.C:\
+.C:app
+.C:app2
+.C:C:
+.C:c:
+.C:D:
+.C:?
+.C: 
+.C:%2e
+.C:%2f
+.C:%5c
+.C:NUL
+.c:x
+.c:.
+.c:..
+.c:/
+.c:\
+.c:app
+.c:app2
+.c:C:
+.c:c:
+.c:D:
+.c:?
+.c: 
+.c:%2e
+.c:%2f
+.c:%5c
+.c:NUL
+.D:x
+.D:.
+.D:..
+.D:/
+.D:\
+.D:app
+.D:app2
+.D:C:
+.D:c:
+.D:D:
+.D:?
+.D: 
+.D:%2e
+.D:%2f
+.D:%5c
+.D:NUL
+.?x
+.?.
+.?..
+.?/
+.?\
+.?app
+.?app2
+.?C:
+.?c:
+.?D:
+.??
+.? 
+.?%2e
+.?%2f
+.?%5c
+.?NUL
+. x
+. ..
+. /
+. \
+. app
+. app2
+. C:
+. c:
+. D:
+. ?
+.  
+. %2e
+. %2f
+. %5c
+. NUL
+.%2ex
+.%2e.
+.%2e..
+.%2e/
+.%2e\
+.%2eapp
+.%2eapp2
+.%2eC:
+.%2ec:
+.%2eD:
+.%2e?
+.%2e 
+.%2e%2e
+.%2e%2f
+.%2e%5c
+.%2eNUL
+.%2fx
+.%2f.
+.%2f..
+.%2f/
+.%2f\
+.%2fapp
+.%2fapp2
+.%2fC:
+.%2fc:
+.%2fD:
+.%2f?
+.%2f 
+.%2f%2e
+.%2f%2f
+.%2f%5c
+.%2fNUL
+.%5cx
+.%5c.
+.%5c..
+.%5c/
+.%5c\
+.%5capp
+.%5capp2
+.%5cC:
+.%5cc:
+.%5cD:
+.%5c?
+.%5c 
+.%5c%2e
+.%5c%2f
+.%5c%5c
+.%5cNUL
+.NULx
+.NUL.
+.NUL..
+.NUL/
+.NUL\
+.NULapp
+.NULapp2
+.NULC:
+.NULc:
+.NULD:
+.NUL?
+.NUL 
+.NUL%2e
+.NUL%2f
+.NUL%5c
+.NULNUL
+..xx
+..x.
+..x..
+..x/
+..x\
+..xapp
+..xapp2
+..xC:
+..xc:
+..xD:
+..x?
+..x 
+..x%2e
+..x%2f
+..x%5c
+..xNUL
+....x
+......
+..../
+....\
+....app
+....app2
+....C:
+....c:
+....D:
+....?
+.... 
+....%2e
+....%2f
+....%5c
+....NUL
+../x
+../.
+../..
+..//
+../\
+../app2
+../C:
+../c:
+../D:
+../?
+../ 
+../%2e
+../%2f
+../%5c
+../NUL
+..\x
+..\.
+..\..
+..\/
+..\\
+..\app
+..\app2
+..\C:
+..\c:
+..\D:
+..\?
+..\ 
+..\%2e
+..\%2f
+..\%5c
+..\NUL
+..appx
+..app.
+..app..
+..app/
+..app\
+..appapp
+..appapp2
+..appC:
+..appc:
+..appD:
+..app?
+..app 
+..app%2e
+..app%2f
+..app%5c
+..appNUL
+..app2x
+..app2.
+..app2..
+..app2/
+..app2\
+..app2app
+..app2app2
+..app2C:
+..app2c:
+..app2D:
+..app2?
+..app2 
+..app2%2e
+..app2%2f
+..app2%5c
+..app2NUL
+..C:x
+..C:.
+..C:..
+..C:/
+..C:\
+..C:app
+..C:app2
+..C:C:
+..C:c:
+..C:D:
+..C:?
+..C: 
+..C:%2e
+..C:%2f
+..C:%5c
+..C:NUL
+..c:x
+..c:.
+..c:..
+..c:/
+..c:\
+..c:app
+..c:app2
+..c:C:
+..c:c:
+..c:D:
+..c:?
+..c: 
+..c:%2e
+..c:%2f
+..c:%5c
+..c:NUL
+..D:x
+..D:.
+..D:..
+..D:/
+..D:\
+..D:app
+..D:app2
+..D:C:
+..D:c:
+..D:D:
+..D:?
+..D: 
+..D:%2e
+..D:%2f
+..D:%5c
+..D:NUL
+..?x
+..?.
+..?..
+..?/
+..?\
+..?app
+..?app2
+..?C:
+..?c:
+..?D:
+..??
+..? 
+..?%2e
+..?%2f
+..?%5c
+..?NUL
+.. x
+.. .
+.. ..
+.. /
+.. \
+.. app
+.. app2
+.. C:
+.. c:
+.. D:
+.. ?
+..  
+.. %2e
+.. %2f
+.. %5c
+.. NUL
+..%2ex
+..%2e.
+..%2e..
+..%2e/
+..%2e\
+..%2eapp
+..%2eapp2
+..%2eC:
+..%2ec:
+..%2eD:
+..%2e?
+..%2e 
+..%2e%2e
+..%2e%2f
+..%2e%5c
+..%2eNUL
+..%2fx
+..%2f.
+..%2f..
+..%2f/
+..%2f\
+..%2fapp
+..%2fapp2
+..%2fC:
+..%2fc:
+..%2fD:
+..%2f?
+..%2f 
+..%2f%2e
+..%2f%2f
+..%2f%5c
+..%2fNUL
+..%5cx
+..%5c.
+..%5c..
+..%5c/
+..%5c\
+..%5capp
+..%5capp2
+..%5cC:
+..%5cc:
+..%5cD:
+..%5c?
+..%5c 
+..%5c%2e
+..%5c%2f
+..%5c%5c
+..%5cNUL
+..NULx
+..NUL.
+..NUL..
+..NUL/
+..NUL\
+..NULapp
+..NULapp2
+..NULC:
+..NULc:
+..NULD:
+..NUL?
+..NUL 
+..NUL%2e
+..NUL%2f
+..NUL%5c
+..NULNUL
+/xx
+/x.
+/x..
+/x/
+/x\
+/xapp
+/xapp2
+/xC:
+/xc:
+/xD:
+/x?
+/x 
+/x%2e
+/x%2f
+/x%5c
+/xNUL
+/.x
+/...
+/./
+/.\
+/.app
+/.app2
+/.C:
+/.c:
+/.D:
+/.?
+/. 
+/.%2e
+/.%2f
+/.%5c
+/.NUL
+/..x
+/....
+/../
+/..\
+/..app
+/..app2
+/..C:
+/..c:
+/..D:
+/..?
+/.. 
+/..%2e
+/..%2f
+/..%5c
+/..NUL
+//.
+//..
+///
+//\
+//app
+//app2
+//C:
+//c:
+//D:
+//?
+// 
+//%2e
+//%2f
+//%5c
+//NUL
+/\x
+/\.
+/\..
+/\/
+/\\
+/\app
+/\app2
+/\C:
+/\c:
+/\D:
+/\?
+/\ 
+/\%2e
+/\%2f
+/\%5c
+/\NUL
+/appx
+/app.
+/app..
+/app/
+/app\
+/appapp
+/appapp2
+/appC:
+/appc:
+/appD:
+/app?
+/app 
+/app%2e
+/app%2f
+/app%5c
+/appNUL
+/app2x
+/app2.
+/app2..
+/app2/
+/app2\
+/app2app
+/app2app2
+/app2C:
+/app2c:
+/app2D:
+/app2?
+/app2 
+/app2%2e
+/app2%2f
+/app2%5c
+/app2NUL
+/C:x
+/C:.
+/C:..
+/C:/
+/C:\
+/C:app
+/C:app2
+/C:C:
+/C:c:
+/C:D:
+/C:?
+/C: 
+/C:%2e
+/C:%2f
+/C:%5c
+/C:NUL
+/c:x
+/c:.
+/c:..
+/c:/
+/c:\
+/c:app
+/c:app2
+/c:C:
+/c:c:
+/c:D:
+/c:?
+/c: 
+/c:%2e
+/c:%2f
+/c:%5c
+/c:NUL
+/D:x
+/D:.
+/D:..
+/D:/
+/D:\
+/D:app
+/D:app2
+/D:C:
+/D:c:
+/D:D:
+/D:?
+/D: 
+/D:%2e
+/D:%2f
+/D:%5c
+/D:NUL
+/?x
+/?.
+/?..
+/?/
+/?\
+/?app
+/?app2
+/?C:
+/?c:
+/?D:
+/??
+/? 
+/?%2e
+/?%2f
+/?%5c
+/?NUL
+/ x
+/ .
+/ ..
+/ /
+/ \
+/ app
+/ app2
+/ C:
+/ c:
+/ D:
+/ ?
+/  
+/ %2e
+/ %2f
+/ %5c
+/ NUL
+/%2ex
+/%2e.
+/%2e..
+/%2e/
+/%2e\
+/%2eapp
+/%2eapp2
+/%2eC:
+/%2ec:
+/%2eD:
+/%2e?
+/%2e 
+/%2e%2e
+/%2e%2f
+/%2e%5c
+/%2eNUL
+/%2fx
+/%2f.
+/%2f..
+/%2f/
+/%2f\
+/%2fapp
+/%2fapp2
+/%2fC:
+/%2fc:
+/%2fD:
+/%2f?
+/%2f 
+/%2f%2e
+/%2f%2f
+/%2f%5c
+/%2fNUL
+/%5cx
+/%5c.
+/%5c..
+/%5c/
+/%5c\
+/%5capp
+/%5capp2
+/%5cC:
+/%5cc:
+/%5cD:
+/%5c?
+/%5c 
+/%5c%2e
+/%5c%2f
+/%5c%5c
+/%5cNUL
+/NULx
+/NUL.
+/NUL..
+/NUL/
+/NUL\
+/NULapp
+/NULapp2
+/NULC:
+/NULc:
+/NULD:
+/NUL?
+/NUL 
+/NUL%2e
+/NUL%2f
+/NUL%5c
+/NULNUL
+\xx
+\x.
+\x..
+\x/
+\x\
+\xapp
+\xapp2
+\xC:
+\xc:
+\xD:
+\x?
+\x 
+\x%2e
+\x%2f
+\x%5c
+\xNUL
+\.x
+\...
+\./
+\.\
+\.app
+\.app2
+\.C:
+\.c:
+\.D:
+\.?
+\. 
+\.%2e
+\.%2f
+\.%5c
+\.NUL
+\..x
+\....
+\../
+\..\
+\..app
+\..app2
+\..C:
+\..c:
+\..D:
+\..?
+\.. 
+\..%2e
+\..%2f
+\..%5c
+\..NUL
+\/x
+\/.
+\/..
+\//
+\/\
+\/app
+\/app2
+\/C:
+\/c:
+\/D:
+\/?
+\/ 
+\/%2e
+\/%2f
+\/%5c
+\/NUL
+\\x
+\\..
+\\/
+\\\
+\\app
+\\app2
+\\C:
+\\c:
+\\D:
+\\ 
+\\%2e
+\\%2f
+\\%5c
+\\NUL
+\appx
+\app.
+\app..
+\app/
+\app\
+\appapp
+\appapp2
+\appC:
+\appc:
+\appD:
+\app?
+\app 
+\app%2e
+\app%2f
+\app%5c
+\appNUL
+\app2x
+\app2.
+\app2..
+\app2/
+\app2\
+\app2app
+\app2app2
+\app2C:
+\app2c:
+\app2D:
+\app2?
+\app2 
+\app2%2e
+\app2%2f
+\app2%5c
+\app2NUL
+\C:x
+\C:.
+\C:..
+\C:/
+\C:\
+\C:app
+\C:app2
+\C:C:
+\C:c:
+\C:D:
+\C:?
+\C: 
+\C:%2e
+\C:%2f
+\C:%5c
+\C:NUL
+\c:x
+\c:.
+\c:..
+\c:/
+\c:\
+\c:app
+\c:app2
+\c:C:
+\c:c:
+\c:D:
+\c:?
+\c: 
+\c:%2e
+\c:%2f
+\c:%5c
+\c:NUL
+\D:x
+\D:.
+\D:..
+\D:/
+\D:\
+\D:app
+\D:app2
+\D:C:
+\D:c:
+\D:D:
+\D:?
+\D: 
+\D:%2e
+\D:%2f
+\D:%5c
+\D:NUL
+\?x
+\?.
+\?..
+\?/
+\?\
+\?app
+\?app2
+\?C:
+\?c:
+\?D:
+\??
+\? 
+\?%2e
+\?%2f
+\?%5c
+\?NUL
+\ x
+\ .
+\ ..
+\ /
+\ \
+\ app
+\ app2
+\ C:
+\ c:
+\ D:
+\ ?
+\  
+\ %2e
+\ %2f
+\ %5c
+\ NUL
+\%2ex
+\%2e.
+\%2e..
+\%2e/
+\%2e\
+\%2eapp
+\%2eapp2
+\%2eC:
+\%2ec:
+\%2eD:
+\%2e?
+\%2e 
+\%2e%2e
+\%2e%2f
+\%2e%5c
+\%2eNUL
+\%2fx
+\%2f.
+\%2f..
+\%2f/
+\%2f\
+\%2fapp
+\%2fapp2
+\%2fC:
+\%2fc:
+\%2fD:
+\%2f?
+\%2f 
+\%2f%2e
+\%2f%2f
+\%2f%5c
+\%2fNUL
+\%5cx
+\%5c.
+\%5c..
+\%5c/
+\%5c\
+\%5capp
+\%5capp2
+\%5cC:
+\%5cc:
+\%5cD:
+\%5c?
+\%5c 
+\%5c%2e
+\%5c%2f
+\%5c%5c
+\%5cNUL
+\NULx
+\NUL.
+\NUL..
+\NUL/
+\NUL\
+\NULapp
+\NULapp2
+\NULC:
+\NULc:
+\NULD:
+\NUL?
+\NUL 
+\NUL%2e
+\NUL%2f
+\NUL%5c
+\NULNUL
+appxx
+appx.
+appx..
+appx/
+appx\
+appxapp
+appxapp2
+appxC:
+appxc:
+appxD:
+appx?
+appx 
+appx%2e
+appx%2f
+appx%5c
+appxNUL
+app.x
+app...
+app./
+app.\
+app.app
+app.app2
+app.C:
+app.c:
+app.D:
+app.?
+app. 
+app.%2e
+app.%2f
+app.%5c
+app.NUL
+app..x
+app....
+app../
+app..\
+app..app
+app..app2
+app..C:
+app..c:
+app..D:
+app..?
+app.. 
+app..%2e
+app..%2f
+app..%5c
+app..NUL
+app/x
+app/.
+app/..
+app//
+app/\
+app/app
+app/app2
+app/C:
+app/c:
+app/D:
+app/?
+app/ 
+app/%2e
+app/%2f
+app/%5c
+app/NUL
+app\x
+app\.
+app\..
+app\/
+app\\
+app\app
+app\app2
+app\C:
+app\c:
+app\D:
+app\?
+app\ 
+app\%2e
+app\%2f
+app\%5c
+app\NUL
+appappx
+appapp.
+appapp..
+appapp/
+appapp\
+appappapp
+appappapp2
+appappC:
+appappc:
+appappD:
+appapp?
+appapp 
+appapp%2e
+appapp%2f
+appapp%5c
+appappNUL
+appapp2x
+appapp2.
+appapp2..
+appapp2/
+appapp2\
+appapp2app
+appapp2app2
+appapp2C:
+appapp2c:
+appapp2D:
+appapp2?
+appapp2 
+appapp2%2e
+appapp2%2f
+appapp2%5c
+appapp2NUL
+appC:x
+appC:.
+appC:..
+appC:/
+appC:\
+appC:app
+appC:app2
+appC:C:
+appC:c:
+appC:D:
+appC:?
+appC: 
+appC:%2e
+appC:%2f
+appC:%5c
+appC:NUL
+appc:x
+appc:.
+appc:..
+appc:/
+appc:\
+appc:app
+appc:app2
+appc:C:
+appc:c:
+appc:D:
+appc:?
+appc: 
+appc:%2e
+appc:%2f
+appc:%5c
+appc:NUL
+appD:x
+appD:.
+appD:..
+appD:/
+appD:\
+appD:app
+appD:app2
+appD:C:
+appD:c:
+appD:D:
+appD:?
+appD: 
+appD:%2e
+appD:%2f
+appD:%5c
+appD:NUL
+app?x
+app?.
+app?..
+app?/
+app?\
+app?app
+app?app2
+app?C:
+app?c:
+app?D:
+app??
+app? 
+app?%2e
+app?%2f
+app?%5c
+app?NUL
+app x
+app .
+app ..
+app /
+app \
+app app
+app app2
+app C:
+app c:
+app D:
+app ?
+app  
+app %2e
+app %2f
+app %5c
+app NUL
+app%2ex
+app%2e.
+app%2e..
+app%2e/
+app%2e\
+app%2eapp
+app%2eapp2
+app%2eC:
+app%2ec:
+app%2eD:
+app%2e?
+app%2e 
+app%2e%2e
+app%2e%2f
+app%2e%5c
+app%2eNUL
+app%2fx
+app%2f.
+app%2f..
+app%2f/
+app%2f\
+app%2fapp
+app%2fapp2
+app%2fC:
+app%2fc:
+app%2fD:
+app%2f?
+app%2f 
+app%2f%2e
+app%2f%2f
+app%2f%5c
+app%2fNUL
+app%5cx
+app%5c.
+app%5c..
+app%5c/
+app%5c\
+app%5capp
+app%5capp2
+app%5cC:
+app%5cc:
+app%5cD:
+app%5c?
+app%5c 
+app%5c%2e
+app%5c%2f
+app%5c%5c
+app%5cNUL
+appNULx
+appNUL.
+appNUL..
+appNUL/
+appNUL\
+appNULapp
+appNULapp2
+appNULC:
+appNULc:
+appNULD:
+appNUL?
+appNUL 
+appNUL%2e
+appNUL%2f
+appNUL%5c
+appNULNUL
+app2xx
+app2x.
+app2x..
+app2x/
+app2x\
+app2xapp
+app2xapp2
+app2xC:
+app2xc:
+app2xD:
+app2x?
+app2x 
+app2x%2e
+app2x%2f
+app2x%5c
+app2xNUL
+app2.x
+app2...
+app2./
+app2.\
+app2.app
+app2.app2
+app2.C:
+app2.c:
+app2.D:
+app2.?
+app2. 
+app2.%2e
+app2.%2f
+app2.%5c
+app2.NUL
+app2..x
+app2....
+app2../
+app2..\
+app2..app
+app2..app2
+app2..C:
+app2..c:
+app2..D:
+app2..?
+app2.. 
+app2..%2e
+app2..%2f
+app2..%5c
+app2..NUL
+app2/x
+app2/.
+app2/..
+app2//
+app2/\
+app2/app
+app2/app2
+app2/C:
+app2/c:
+app2/D:
+app2/?
+app2/ 
+app2/%2e
+app2/%2f
+app2/%5c
+app2/NUL
+app2\x
+app2\.
+app2\..
+app2\/
+app2\\
+app2\app
+app2\app2
+app2\C:
+app2\c:
+app2\D:
+app2\?
+app2\ 
+app2\%2e
+app2\%2f
+app2\%5c
+app2\NUL
+app2appx
+app2app.
+app2app..
+app2app/
+app2app\
+app2appapp
+app2appapp2
+app2appC:
+app2appc:
+app2appD:
+app2app?
+app2app 
+app2app%2e
+app2app%2f
+app2app%5c
+app2appNUL
+app2app2x
+app2app2.
+app2app2..
+app2app2/
+app2app2\
+app2app2app
+app2app2app2
+app2app2C:
+app2app2c:
+app2app2D:
+app2app2?
+app2app2 
+app2app2%2e
+app2app2%2f
+app2app2%5c
+app2app2NUL
+app2C:x
+app2C:.
+app2C:..
+app2C:/
+app2C:\
+app2C:app
+app2C:app2
+app2C:C:
+app2C:c:
+app2C:D:
+app2C:?
+app2C: 
+app2C:%2e
+app2C:%2f
+app2C:%5c
+app2C:NUL
+app2c:x
+app2c:.
+app2c:..
+app2c:/
+app2c:\
+app2c:app
+app2c:app2
+app2c:C:
+app2c:c:
+app2c:D:
+app2c:?
+app2c: 
+app2c:%2e
+app2c:%2f
+app2c:%5c
+app2c:NUL
+app2D:x
+app2D:.
+app2D:..
+app2D:/
+app2D:\
+app2D:app
+app2D:app2
+app2D:C:
+app2D:c:
+app2D:D:
+app2D:?
+app2D: 
+app2D:%2e
+app2D:%2f
+app2D:%5c
+app2D:NUL
+app2?x
+app2?.
+app2?..
+app2?/
+app2?\
+app2?app
+app2?app2
+app2?C:
+app2?c:
+app2?D:
+app2??
+app2? 
+app2?%2e
+app2?%2f
+app2?%5c
+app2?NUL
+app2 x
+app2 .
+app2 ..
+app2 /
+app2 \
+app2 app
+app2 app2
+app2 C:
+app2 c:
+app2 D:
+app2 ?
+app2  
+app2 %2e
+app2 %2f
+app2 %5c
+app2 NUL
+app2%2ex
+app2%2e.
+app2%2e..
+app2%2e/
+app2%2e\
+app2%2eapp
+app2%2eapp2
+app2%2eC:
+app2%2ec:
+app2%2eD:
+app2%2e?
+app2%2e 
+app2%2e%2e
+app2%2e%2f
+app2%2e%5c
+app2%2eNUL
+app2%2fx
+app2%2f.
+app2%2f..
+app2%2f/
+app2%2f\
+app2%2fapp
+app2%2fapp2
+app2%2fC:
+app2%2fc:
+app2%2fD:
+app2%2f?
+app2%2f 
+app2%2f%2e
+app2%2f%2f
+app2%2f%5c
+app2%2fNUL
+app2%5cx
+app2%5c.
+app2%5c..
+app2%5c/
+app2%5c\
+app2%5capp
+app2%5capp2
+app2%5cC:
+app2%5cc:
+app2%5cD:
+app2%5c?
+app2%5c 
+app2%5c%2e
+app2%5c%2f
+app2%5c%5c
+app2%5cNUL
+app2NULx
+app2NUL.
+app2NUL..
+app2NUL/
+app2NUL\
+app2NULapp
+app2NULapp2
+app2NULC:
+app2NULc:
+app2NULD:
+app2NUL?
+app2NUL 
+app2NUL%2e
+app2NUL%2f
+app2NUL%5c
+app2NULNUL
+C:xx
+C:x.
+C:x..
+C:x/
+C:x\
+C:xapp
+C:xapp2
+C:xC:
+C:xc:
+C:xD:
+C:x?
+C:x 
+C:x%2e
+C:x%2f
+C:x%5c
+C:xNUL
+C:.x
+C:...
+C:./
+C:.\
+C:.app
+C:.app2
+C:.C:
+C:.c:
+C:.D:
+C:.?
+C:. 
+C:.%2e
+C:.%2f
+C:.%5c
+C:.NUL
+C:..x
+C:....
+C:../
+C:..\
+C:..app
+C:..app2
+C:..C:
+C:..c:
+C:..D:
+C:..?
+C:.. 
+C:..%2e
+C:..%2f
+C:..%5c
+C:..NUL
+C:/x
+C:/.
+C:/..
+C://
+C:/\
+C:/app
+C:/app2
+C:/C:
+C:/c:
+C:/D:
+C:/?
+C:/ 
+C:/%2e
+C:/%2f
+C:/%5c
+C:/NUL
+C:\x
+C:\.
+C:\/
+C:\\
+C:\app
+C:\app2
+C:\C:
+C:\c:
+C:\D:
+C:\?
+C:\ 
+C:\%2e
+C:\%2f
+C:\%5c
+C:\NUL
+C:appx
+C:app.
+C:app..
+C:app/
+C:app\
+C:appapp
+C:appapp2
+C:appC:
+C:appc:
+C:appD:
+C:app?
+C:app 
+C:app%2e
+C:app%2f
+C:app%5c
+C:appNUL
+C:app2x
+C:app2.
+C:app2..
+C:app2/
+C:app2\
+C:app2app
+C:app2app2
+C:app2C:
+C:app2c:
+C:app2D:
+C:app2?
+C:app2 
+C:app2%2e
+C:app2%2f
+C:app2%5c
+C:app2NUL
+C:C:x
+C:C:.
+C:C:..
+C:C:/
+C:C:\
+C:C:app
+C:C:app2
+C:C:C:
+C:C:c:
+C:C:D:
+C:C:?
+C:C: 
+C:C:%2e
+C:C:%2f
+C:C:%5c
+C:C:NUL
+C:c:x
+C:c:.
+C:c:..
+C:c:/
+C:c:\
+C:c:app
+C:c:app2
+C:c:C:
+C:c:c:
+C:c:D:
+C:c:?
+C:c: 
+C:c:%2e
+C:c:%2f
+C:c:%5c
+C:c:NUL
+C:D:x
+C:D:.
+C:D:..
+C:D:/
+C:D:\
+C:D:app
+C:D:app2
+C:D:C:
+C:D:c:
+C:D:D:
+C:D:?
+C:D: 
+C:D:%2e
+C:D:%2f
+C:D:%5c
+C:D:NUL
+C:?x
+C:?.
+C:?..
+C:?/
+C:?\
+C:?app
+C:?app2
+C:?C:
+C:?c:
+C:?D:
+C:??
+C:? 
+C:?%2e
+C:?%2f
+C:?%5c
+C:?NUL
+C: x
+C: .
+C: ..
+C: /
+C: \
+C: app
+C: app2
+C: C:
+C: c:
+C: D:
+C: ?
+C:  
+C: %2e
+C: %2f
+C: %5c
+C: NUL
+C:%2ex
+C:%2e.
+C:%2e..
+C:%2e/
+C:%2e\
+C:%2eapp
+C:%2eapp2
+C:%2eC:
+C:%2ec:
+C:%2eD:
+C:%2e?
+C:%2e 
+C:%2e%2e
+C:%2e%2f
+C:%2e%5c
+C:%2eNUL
+C:%2fx
+C:%2f.
+C:%2f..
+C:%2f/
+C:%2f\
+C:%2fapp
+C:%2fapp2
+C:%2fC:
+C:%2fc:
+C:%2fD:
+C:%2f?
+C:%2f 
+C:%2f%2e
+C:%2f%2f
+C:%2f%5c
+C:%2fNUL
+C:%5cx
+C:%5c.
+C:%5c..
+C:%5c/
+C:%5c\
+C:%5capp
+C:%5capp2
+C:%5cC:
+C:%5cc:
+C:%5cD:
+C:%5c?
+C:%5c 
+C:%5c%2e
+C:%5c%2f
+C:%5c%5c
+C:%5cNUL
+C:NULx
+C:NUL.
+C:NUL..
+C:NUL/
+C:NUL\
+C:NULapp
+C:NULapp2
+C:NULC:
+C:NULc:
+C:NULD:
+C:NUL?
+C:NUL 
+C:NUL%2e
+C:NUL%2f
+C:NUL%5c
+C:NULNUL
+c:xx
+c:x.
+c:x..
+c:x/
+c:x\
+c:xapp
+c:xapp2
+c:xC:
+c:xc:
+c:xD:
+c:x?
+c:x 
+c:x%2e
+c:x%2f
+c:x%5c
+c:xNUL
+c:.x
+c:...
+c:./
+c:.\
+c:.app
+c:.app2
+c:.C:
+c:.c:
+c:.D:
+c:.?
+c:. 
+c:.%2e
+c:.%2f
+c:.%5c
+c:.NUL
+c:..x
+c:....
+c:../
+c:..\
+c:..app
+c:..app2
+c:..C:
+c:..c:
+c:..D:
+c:..?
+c:.. 
+c:..%2e
+c:..%2f
+c:..%5c
+c:..NUL
+c:/x
+c:/.
+c:/..
+c://
+c:/\
+c:/app
+c:/app2
+c:/C:
+c:/c:
+c:/D:
+c:/?
+c:/ 
+c:/%2e
+c:/%2f
+c:/%5c
+c:/NUL
+c:\x
+c:\.
+c:\..
+c:\/
+c:\\
+c:\app
+c:\app2
+c:\C:
+c:\c:
+c:\D:
+c:\?
+c:\ 
+c:\%2e
+c:\%2f
+c:\%5c
+c:\NUL
+c:appx
+c:app.
+c:app..
+c:app/
+c:app\
+c:appapp
+c:appapp2
+c:appC:
+c:appc:
+c:appD:
+c:app?
+c:app 
+c:app%2e
+c:app%2f
+c:app%5c
+c:appNUL
+c:app2x
+c:app2.
+c:app2..
+c:app2/
+c:app2\
+c:app2app
+c:app2app2
+c:app2C:
+c:app2c:
+c:app2D:
+c:app2?
+c:app2 
+c:app2%2e
+c:app2%2f
+c:app2%5c
+c:app2NUL
+c:C:x
+c:C:.
+c:C:..
+c:C:/
+c:C:\
+c:C:app
+c:C:app2
+c:C:C:
+c:C:c:
+c:C:D:
+c:C:?
+c:C: 
+c:C:%2e
+c:C:%2f
+c:C:%5c
+c:C:NUL
+c:c:x
+c:c:.
+c:c:..
+c:c:/
+c:c:\
+c:c:app
+c:c:app2
+c:c:C:
+c:c:c:
+c:c:D:
+c:c:?
+c:c: 
+c:c:%2e
+c:c:%2f
+c:c:%5c
+c:c:NUL
+c:D:x
+c:D:.
+c:D:..
+c:D:/
+c:D:\
+c:D:app
+c:D:app2
+c:D:C:
+c:D:c:
+c:D:D:
+c:D:?
+c:D: 
+c:D:%2e
+c:D:%2f
+c:D:%5c
+c:D:NUL
+c:?x
+c:?.
+c:?..
+c:?/
+c:?\
+c:?app
+c:?app2
+c:?C:
+c:?c:
+c:?D:
+c:??
+c:? 
+c:?%2e
+c:?%2f
+c:?%5c
+c:?NUL
+c: x
+c: .
+c: ..
+c: /
+c: \
+c: app
+c: app2
+c: C:
+c: c:
+c: D:
+c: ?
+c:  
+c: %2e
+c: %2f
+c: %5c
+c: NUL
+c:%2ex
+c:%2e.
+c:%2e..
+c:%2e/
+c:%2e\
+c:%2eapp
+c:%2eapp2
+c:%2eC:
+c:%2ec:
+c:%2eD:
+c:%2e?
+c:%2e 
+c:%2e%2e
+c:%2e%2f
+c:%2e%5c
+c:%2eNUL
+c:%2fx
+c:%2f.
+c:%2f..
+c:%2f/
+c:%2f\
+c:%2fapp
+c:%2fapp2
+c:%2fC:
+c:%2fc:
+c:%2fD:
+c:%2f?
+c:%2f 
+c:%2f%2e
+c:%2f%2f
+c:%2f%5c
+c:%2fNUL
+c:%5cx
+c:%5c.
+c:%5c..
+c:%5c/
+c:%5c\
+c:%5capp
+c:%5capp2
+c:%5cC:
+c:%5cc:
+c:%5cD:
+c:%5c?
+c:%5c 
+c:%5c%2e
+c:%5c%2f
+c:%5c%5c
+c:%5cNUL
+c:NULx
+c:NUL.
+c:NUL..
+c:NUL/
+c:NUL\
+c:NULapp
+c:NULapp2
+c:NULC:
+c:NULc:
+c:NULD:
+c:NUL?
+c:NUL 
+c:NUL%2e
+c:NUL%2f
+c:NUL%5c
+c:NULNUL
+D:xx
+D:x.
+D:x..
+D:x/
+D:x\
+D:xapp
+D:xapp2
+D:xC:
+D:xc:
+D:xD:
+D:x?
+D:x 
+D:x%2e
+D:x%2f
+D:x%5c
+D:xNUL
+D:.x
+D:...
+D:./
+D:.\
+D:.app
+D:.app2
+D:.C:
+D:.c:
+D:.D:
+D:.?
+D:. 
+D:.%2e
+D:.%2f
+D:.%5c
+D:.NUL
+D:..x
+D:....
+D:../
+D:..\
+D:..app
+D:..app2
+D:..C:
+D:..c:
+D:..D:
+D:..?
+D:.. 
+D:..%2e
+D:..%2f
+D:..%5c
+D:..NUL
+D:/x
+D:/.
+D:/..
+D://
+D:/\
+D:/app
+D:/app2
+D:/C:
+D:/c:
+D:/D:
+D:/?
+D:/ 
+D:/%2e
+D:/%2f
+D:/%5c
+D:/NUL
+D:\.
+D:\..
+D:\/
+D:\\
+D:\app
+D:\app2
+D:\C:
+D:\c:
+D:\D:
+D:\?
+D:\ 
+D:\%2e
+D:\%2f
+D:\%5c
+D:\NUL
+D:appx
+D:app.
+D:app..
+D:app/
+D:app\
+D:appapp
+D:appapp2
+D:appC:
+D:appc:
+D:appD:
+D:app?
+D:app 
+D:app%2e
+D:app%2f
+D:app%5c
+D:appNUL
+D:app2x
+D:app2.
+D:app2..
+D:app2/
+D:app2\
+D:app2app
+D:app2app2
+D:app2C:
+D:app2c:
+D:app2D:
+D:app2?
+D:app2 
+D:app2%2e
+D:app2%2f
+D:app2%5c
+D:app2NUL
+D:C:x
+D:C:.
+D:C:..
+D:C:/
+D:C:\
+D:C:app
+D:C:app2
+D:C:C:
+D:C:c:
+D:C:D:
+D:C:?
+D:C: 
+D:C:%2e
+D:C:%2f
+D:C:%5c
+D:C:NUL
+D:c:x
+D:c:.
+D:c:..
+D:c:/
+D:c:\
+D:c:app
+D:c:app2
+D:c:C:
+D:c:c:
+D:c:D:
+D:c:?
+D:c: 
+D:c:%2e
+D:c:%2f
+D:c:%5c
+D:c:NUL
+D:D:x
+D:D:.
+D:D:..
+D:D:/
+D:D:\
+D:D:app
+D:D:app2
+D:D:C:
+D:D:c:
+D:D:D:
+D:D:?
+D:D: 
+D:D:%2e
+D:D:%2f
+D:D:%5c
+D:D:NUL
+D:?x
+D:?.
+D:?..
+D:?/
+D:?\
+D:?app
+D:?app2
+D:?C:
+D:?c:
+D:?D:
+D:??
+D:? 
+D:?%2e
+D:?%2f
+D:?%5c
+D:?NUL
+D: x
+D: .
+D: ..
+D: /
+D: \
+D: app
+D: app2
+D: C:
+D: c:
+D: D:
+D: ?
+D:  
+D: %2e
+D: %2f
+D: %5c
+D: NUL
+D:%2ex
+D:%2e.
+D:%2e..
+D:%2e/
+D:%2e\
+D:%2eapp
+D:%2eapp2
+D:%2eC:
+D:%2ec:
+D:%2eD:
+D:%2e?
+D:%2e 
+D:%2e%2e
+D:%2e%2f
+D:%2e%5c
+D:%2eNUL
+D:%2fx
+D:%2f.
+D:%2f..
+D:%2f/
+D:%2f\
+D:%2fapp
+D:%2fapp2
+D:%2fC:
+D:%2fc:
+D:%2fD:
+D:%2f?
+D:%2f 
+D:%2f%2e
+D:%2f%2f
+D:%2f%5c
+D:%2fNUL
+D:%5cx
+D:%5c.
+D:%5c..
+D:%5c/
+D:%5c\
+D:%5capp
+D:%5capp2
+D:%5cC:
+D:%5cc:
+D:%5cD:
+D:%5c?
+D:%5c 
+D:%5c%2e
+D:%5c%2f
+D:%5c%5c
+D:%5cNUL
+D:NULx
+D:NUL.
+D:NUL..
+D:NUL/
+D:NUL\
+D:NULapp
+D:NULapp2
+D:NULC:
+D:NULc:
+D:NULD:
+D:NUL?
+D:NUL 
+D:NUL%2e
+D:NUL%2f
+D:NUL%5c
+D:NULNUL
+?xx
+?x.
+?x..
+?x/
+?x\
+?xapp
+?xapp2
+?xC:
+?xc:
+?xD:
+?x?
+?x 
+?x%2e
+?x%2f
+?x%5c
+?xNUL
+?.x
+?...
+?./
+?.\
+?.app
+?.app2
+?.C:
+?.c:
+?.D:
+?.?
+?. 
+?.%2e
+?.%2f
+?.%5c
+?.NUL
+?..x
+?....
+?../
+?..\
+?..app
+?..app2
+?..C:
+?..c:
+?..D:
+?..?
+?.. 
+?..%2e
+?..%2f
+?..%5c
+?..NUL
+?/x
+?/.
+?/..
+?//
+?/\
+?/app
+?/app2
+?/C:
+?/c:
+?/D:
+?/?
+?/ 
+?/%2e
+?/%2f
+?/%5c
+?/NUL
+?\x
+?\.
+?\..
+?\/
+?\\
+?\app
+?\app2
+?\C:
+?\c:
+?\D:
+?\?
+?\ 
+?\%2e
+?\%2f
+?\%5c
+?\NUL
+?appx
+?app.
+?app..
+?app/
+?app\
+?appapp
+?appapp2
+?appC:
+?appc:
+?appD:
+?app?
+?app 
+?app%2e
+?app%2f
+?app%5c
+?appNUL
+?app2x
+?app2.
+?app2..
+?app2/
+?app2\
+?app2app
+?app2app2
+?app2C:
+?app2c:
+?app2D:
+?app2?
+?app2 
+?app2%2e
+?app2%2f
+?app2%5c
+?app2NUL
+?C:x
+?C:.
+?C:..
+?C:/
+?C:\
+?C:app
+?C:app2
+?C:C:
+?C:c:
+?C:D:
+?C:?
+?C: 
+?C:%2e
+?C:%2f
+?C:%5c
+?C:NUL
+?c:x
+?c:.
+?c:..
+?c:/
+?c:\
+?c:app
+?c:app2
+?c:C:
+?c:c:
+?c:D:
+?c:?
+?c: 
+?c:%2e
+?c:%2f
+?c:%5c
+?c:NUL
+?D:x
+?D:.
+?D:..
+?D:/
+?D:\
+?D:app
+?D:app2
+?D:C:
+?D:c:
+?D:D:
+?D:?
+?D: 
+?D:%2e
+?D:%2f
+?D:%5c
+?D:NUL
+??x
+??.
+??..
+??/
+??\
+??app
+??app2
+??C:
+??c:
+??D:
+???
+?? 
+??%2e
+??%2f
+??%5c
+??NUL
+? x
+? .
+? ..
+? /
+? \
+? app
+? app2
+? C:
+? c:
+? D:
+? ?
+?  
+? %2e
+? %2f
+? %5c
+? NUL
+?%2ex
+?%2e.
+?%2e..
+?%2e/
+?%2e\
+?%2eapp
+?%2eapp2
+?%2eC:
+?%2ec:
+?%2eD:
+?%2e?
+?%2e 
+?%2e%2e
+?%2e%2f
+?%2e%5c
+?%2eNUL
+?%2fx
+?%2f.
+?%2f..
+?%2f/
+?%2f\
+?%2fapp
+?%2fapp2
+?%2fC:
+?%2fc:
+?%2fD:
+?%2f?
+?%2f 
+?%2f%2e
+?%2f%2f
+?%2f%5c
+?%2fNUL
+?%5cx
+?%5c.
+?%5c..
+?%5c/
+?%5c\
+?%5capp
+?%5capp2
+?%5cC:
+?%5cc:
+?%5cD:
+?%5c?
+?%5c 
+?%5c%2e
+?%5c%2f
+?%5c%5c
+?%5cNUL
+?NULx
+?NUL.
+?NUL..
+?NUL/
+?NUL\
+?NULapp
+?NULapp2
+?NULC:
+?NULc:
+?NULD:
+?NUL?
+?NUL 
+?NUL%2e
+?NUL%2f
+?NUL%5c
+?NULNUL
+ xx
+ x.
+ x..
+ x/
+ x\
+ xapp
+ xapp2
+ xC:
+ xc:
+ xD:
+ x?
+ x 
+ x%2e
+ x%2f
+ x%5c
+ xNUL
+ .x
+ ...
+ ./
+ .\
+ .app
+ .app2
+ .C:
+ .c:
+ .D:
+ .?
+ . 
+ .%2e
+ .%2f
+ .%5c
+ .NUL
+ ..x
+ ....
+ ../
+ ..\
+ ..app
+ ..app2
+ ..C:
+ ..c:
+ ..D:
+ ..?
+ .. 
+ ..%2e
+ ..%2f
+ ..%5c
+ ..NUL
+ /x
+ /.
+ /..
+ //
+ /\
+ /app
+ /app2
+ /C:
+ /c:
+ /D:
+ /?
+ / 
+ /%2e
+ /%2f
+ /%5c
+ /NUL
+ \x
+ \.
+ \..
+ \/
+ \\
+ \app
+ \app2
+ \C:
+ \c:
+ \D:
+ \?
+ \ 
+ \%2e
+ \%2f
+ \%5c
+ \NUL
+ appx
+ app.
+ app..
+ app/
+ app\
+ appapp
+ appapp2
+ appC:
+ appc:
+ appD:
+ app?
+ app 
+ app%2e
+ app%2f
+ app%5c
+ appNUL
+ app2x
+ app2.
+ app2..
+ app2/
+ app2\
+ app2app
+ app2app2
+ app2C:
+ app2c:
+ app2D:
+ app2?
+ app2 
+ app2%2e
+ app2%2f
+ app2%5c
+ app2NUL
+ C:x
+ C:.
+ C:..
+ C:/
+ C:\
+ C:app
+ C:app2
+ C:C:
+ C:c:
+ C:D:
+ C:?
+ C: 
+ C:%2e
+ C:%2f
+ C:%5c
+ C:NUL
+ c:x
+ c:.
+ c:..
+ c:/
+ c:\
+ c:app
+ c:app2
+ c:C:
+ c:c:
+ c:D:
+ c:?
+ c: 
+ c:%2e
+ c:%2f
+ c:%5c
+ c:NUL
+ D:x
+ D:.
+ D:..
+ D:/
+ D:\
+ D:app
+ D:app2
+ D:C:
+ D:c:
+ D:D:
+ D:?
+ D: 
+ D:%2e
+ D:%2f
+ D:%5c
+ D:NUL
+ ?x
+ ?.
+ ?..
+ ?/
+ ?\
+ ?app
+ ?app2
+ ?C:
+ ?c:
+ ?D:
+ ??
+ ? 
+ ?%2e
+ ?%2f
+ ?%5c
+ ?NUL
+  x
+  .
+  ..
+  /
+  \
+  app
+  app2
+  C:
+  c:
+  D:
+  ?
+   
+  %2e
+  %2f
+  %5c
+  NUL
+ %2ex
+ %2e.
+ %2e..
+ %2e/
+ %2e\
+ %2eapp
+ %2eapp2
+ %2eC:
+ %2ec:
+ %2eD:
+ %2e?
+ %2e 
+ %2e%2e
+ %2e%2f
+ %2e%5c
+ %2eNUL
+ %2fx
+ %2f.
+ %2f..
+ %2f/
+ %2f\
+ %2fapp
+ %2fapp2
+ %2fC:
+ %2fc:
+ %2fD:
+ %2f?
+ %2f 
+ %2f%2e
+ %2f%2f
+ %2f%5c
+ %2fNUL
+ %5cx
+ %5c.
+ %5c..
+ %5c/
+ %5c\
+ %5capp
+ %5capp2
+ %5cC:
+ %5cc:
+ %5cD:
+ %5c?
+ %5c 
+ %5c%2e
+ %5c%2f
+ %5c%5c
+ %5cNUL
+ NULx
+ NUL.
+ NUL..
+ NUL/
+ NUL\
+ NULapp
+ NULapp2
+ NULC:
+ NULc:
+ NULD:
+ NUL?
+ NUL 
+ NUL%2e
+ NUL%2f
+ NUL%5c
+ NULNUL
+%2exx
+%2ex.
+%2ex..
+%2ex/
+%2ex\
+%2exapp
+%2exapp2
+%2exC:
+%2exc:
+%2exD:
+%2ex?
+%2ex 
+%2ex%2e
+%2ex%2f
+%2ex%5c
+%2exNUL
+%2e.x
+%2e...
+%2e./
+%2e.\
+%2e.app
+%2e.app2
+%2e.C:
+%2e.c:
+%2e.D:
+%2e.?
+%2e. 
+%2e.%2e
+%2e.%2f
+%2e.%5c
+%2e.NUL
+%2e..x
+%2e....
+%2e../
+%2e..\
+%2e..app
+%2e..app2
+%2e..C:
+%2e..c:
+%2e..D:
+%2e..?
+%2e.. 
+%2e..%2e
+%2e..%2f
+%2e..%5c
+%2e..NUL
+%2e/x
+%2e/.
+%2e/..
+%2e//
+%2e/\
+%2e/app
+%2e/app2
+%2e/C:
+%2e/c:
+%2e/D:
+%2e/?
+%2e/ 
+%2e/%2e
+%2e/%2f
+%2e/%5c
+%2e/NUL
+%2e\x
+%2e\.
+%2e\..
+%2e\/
+%2e\\
+%2e\app
+%2e\app2
+%2e\C:
+%2e\c:
+%2e\D:
+%2e\?
+%2e\ 
+%2e\%2e
+%2e\%2f
+%2e\%5c
+%2e\NUL
+%2eappx
+%2eapp.
+%2eapp..
+%2eapp/
+%2eapp\
+%2eappapp
+%2eappapp2
+%2eappC:
+%2eappc:
+%2eappD:
+%2eapp?
+%2eapp 
+%2eapp%2e
+%2eapp%2f
+%2eapp%5c
+%2eappNUL
+%2eapp2x
+%2eapp2.
+%2eapp2..
+%2eapp2/
+%2eapp2\
+%2eapp2app
+%2eapp2app2
+%2eapp2C:
+%2eapp2c:
+%2eapp2D:
+%2eapp2?
+%2eapp2 
+%2eapp2%2e
+%2eapp2%2f
+%2eapp2%5c
+%2eapp2NUL
+%2eC:x
+%2eC:.
+%2eC:..
+%2eC:/
+%2eC:\
+%2eC:app
+%2eC:app2
+%2eC:C:
+%2eC:c:
+%2eC:D:
+%2eC:?
+%2eC: 
+%2eC:%2e
+%2eC:%2f
+%2eC:%5c
+%2eC:NUL
+%2ec:x
+%2ec:.
+%2ec:..
+%2ec:/
+%2ec:\
+%2ec:app
+%2ec:app2
+%2ec:C:
+%2ec:c:
+%2ec:D:
+%2ec:?
+%2ec: 
+%2ec:%2e
+%2ec:%2f
+%2ec:%5c
+%2ec:NUL
+%2eD:x
+%2eD:.
+%2eD:..
+%2eD:/
+%2eD:\
+%2eD:app
+%2eD:app2
+%2eD:C:
+%2eD:c:
+%2eD:D:
+%2eD:?
+%2eD: 
+%2eD:%2e
+%2eD:%2f
+%2eD:%5c
+%2eD:NUL
+%2e?x
+%2e?.
+%2e?..
+%2e?/
+%2e?\
+%2e?app
+%2e?app2
+%2e?C:
+%2e?c:
+%2e?D:
+%2e??
+%2e? 
+%2e?%2e
+%2e?%2f
+%2e?%5c
+%2e?NUL
+%2e x
+%2e .
+%2e ..
+%2e /
+%2e \
+%2e app
+%2e app2
+%2e C:
+%2e c:
+%2e D:
+%2e ?
+%2e  
+%2e %2e
+%2e %2f
+%2e %5c
+%2e NUL
+%2e%2ex
+%2e%2e.
+%2e%2e..
+%2e%2e/
+%2e%2e\
+%2e%2eapp
+%2e%2eapp2
+%2e%2eC:
+%2e%2ec:
+%2e%2eD:
+%2e%2e?
+%2e%2e 
+%2e%2e%2e
+%2e%2e%2f
+%2e%2e%5c
+%2e%2eNUL
+%2e%2fx
+%2e%2f.
+%2e%2f..
+%2e%2f/
+%2e%2f\
+%2e%2fapp
+%2e%2fapp2
+%2e%2fC:
+%2e%2fc:
+%2e%2fD:
+%2e%2f?
+%2e%2f 
+%2e%2f%2e
+%2e%2f%2f
+%2e%2f%5c
+%2e%2fNUL
+%2e%5cx
+%2e%5c.
+%2e%5c..
+%2e%5c/
+%2e%5c\
+%2e%5capp
+%2e%5capp2
+%2e%5cC:
+%2e%5cc:
+%2e%5cD:
+%2e%5c?
+%2e%5c 
+%2e%5c%2e
+%2e%5c%2f
+%2e%5c%5c
+%2e%5cNUL
+%2eNULx
+%2eNUL.
+%2eNUL..
+%2eNUL/
+%2eNUL\
+%2eNULapp
+%2eNULapp2
+%2eNULC:
+%2eNULc:
+%2eNULD:
+%2eNUL?
+%2eNUL 
+%2eNUL%2e
+%2eNUL%2f
+%2eNUL%5c
+%2eNULNUL
+%2fxx
+%2fx.
+%2fx..
+%2fx/
+%2fx\
+%2fxapp
+%2fxapp2
+%2fxC:
+%2fxc:
+%2fxD:
+%2fx?
+%2fx 
+%2fx%2e
+%2fx%2f
+%2fx%5c
+%2fxNUL
+%2f.x
+%2f...
+%2f./
+%2f.\
+%2f.app
+%2f.app2
+%2f.C:
+%2f.c:
+%2f.D:
+%2f.?
+%2f. 
+%2f.%2e
+%2f.%2f
+%2f.%5c
+%2f.NUL
+%2f..x
+%2f....
+%2f../
+%2f..\
+%2f..app
+%2f..app2
+%2f..C:
+%2f..c:
+%2f..D:
+%2f..?
+%2f.. 
+%2f..%2e
+%2f..%2f
+%2f..%5c
+%2f..NUL
+%2f/x
+%2f/.
+%2f/..
+%2f//
+%2f/\
+%2f/app
+%2f/app2
+%2f/C:
+%2f/c:
+%2f/D:
+%2f/?
+%2f/ 
+%2f/%2e
+%2f/%2f
+%2f/%5c
+%2f/NUL
+%2f\x
+%2f\.
+%2f\..
+%2f\/
+%2f\\
+%2f\app
+%2f\app2
+%2f\C:
+%2f\c:
+%2f\D:
+%2f\?
+%2f\ 
+%2f\%2e
+%2f\%2f
+%2f\%5c
+%2f\NUL
+%2fappx
+%2fapp.
+%2fapp..
+%2fapp/
+%2fapp\
+%2fappapp
+%2fappapp2
+%2fappC:
+%2fappc:
+%2fappD:
+%2fapp?
+%2fapp 
+%2fapp%2e
+%2fapp%2f
+%2fapp%5c
+%2fappNUL
+%2fapp2x
+%2fapp2.
+%2fapp2..
+%2fapp2/
+%2fapp2\
+%2fapp2app
+%2fapp2app2
+%2fapp2C:
+%2fapp2c:
+%2fapp2D:
+%2fapp2?
+%2fapp2 
+%2fapp2%2e
+%2fapp2%2f
+%2fapp2%5c
+%2fapp2NUL
+%2fC:x
+%2fC:.
+%2fC:..
+%2fC:/
+%2fC:\
+%2fC:app
+%2fC:app2
+%2fC:C:
+%2fC:c:
+%2fC:D:
+%2fC:?
+%2fC: 
+%2fC:%2e
+%2fC:%2f
+%2fC:%5c
+%2fC:NUL
+%2fc:x
+%2fc:.
+%2fc:..
+%2fc:/
+%2fc:\
+%2fc:app
+%2fc:app2
+%2fc:C:
+%2fc:c:
+%2fc:D:
+%2fc:?
+%2fc: 
+%2fc:%2e
+%2fc:%2f
+%2fc:%5c
+%2fc:NUL
+%2fD:x
+%2fD:.
+%2fD:..
+%2fD:/
+%2fD:\
+%2fD:app
+%2fD:app2
+%2fD:C:
+%2fD:c:
+%2fD:D:
+%2fD:?
+%2fD: 
+%2fD:%2e
+%2fD:%2f
+%2fD:%5c
+%2fD:NUL
+%2f?x
+%2f?.
+%2f?..
+%2f?/
+%2f?\
+%2f?app
+%2f?app2
+%2f?C:
+%2f?c:
+%2f?D:
+%2f??
+%2f? 
+%2f?%2e
+%2f?%2f
+%2f?%5c
+%2f?NUL
+%2f x
+%2f .
+%2f ..
+%2f /
+%2f \
+%2f app
+%2f app2
+%2f C:
+%2f c:
+%2f D:
+%2f ?
+%2f  
+%2f %2e
+%2f %2f
+%2f %5c
+%2f NUL
+%2f%2ex
+%2f%2e.
+%2f%2e..
+%2f%2e/
+%2f%2e\
+%2f%2eapp
+%2f%2eapp2
+%2f%2eC:
+%2f%2ec:
+%2f%2eD:
+%2f%2e?
+%2f%2e 
+%2f%2e%2e
+%2f%2e%2f
+%2f%2e%5c
+%2f%2eNUL
+%2f%2fx
+%2f%2f.
+%2f%2f..
+%2f%2f/
+%2f%2f\
+%2f%2fapp
+%2f%2fapp2
+%2f%2fC:
+%2f%2fc:
+%2f%2fD:
+%2f%2f?
+%2f%2f 
+%2f%2f%2e
+%2f%2f%2f
+%2f%2f%5c
+%2f%2fNUL
+%2f%5cx
+%2f%5c.
+%2f%5c..
+%2f%5c/
+%2f%5c\
+%2f%5capp
+%2f%5capp2
+%2f%5cC:
+%2f%5cc:
+%2f%5cD:
+%2f%5c?
+%2f%5c 
+%2f%5c%2e
+%2f%5c%2f
+%2f%5c%5c
+%2f%5cNUL
+%2fNULx
+%2fNUL.
+%2fNUL..
+%2fNUL/
+%2fNUL\
+%2fNULapp
+%2fNULapp2
+%2fNULC:
+%2fNULc:
+%2fNULD:
+%2fNUL?
+%2fNUL 
+%2fNUL%2e
+%2fNUL%2f
+%2fNUL%5c
+%2fNULNUL
+%5cxx
+%5cx.
+%5cx..
+%5cx/
+%5cx\
+%5cxapp
+%5cxapp2
+%5cxC:
+%5cxc:
+%5cxD:
+%5cx?
+%5cx 
+%5cx%2e
+%5cx%2f
+%5cx%5c
+%5cxNUL
+%5c.x
+%5c...
+%5c./
+%5c.\
+%5c.app
+%5c.app2
+%5c.C:
+%5c.c:
+%5c.D:
+%5c.?
+%5c. 
+%5c.%2e
+%5c.%2f
+%5c.%5c
+%5c.NUL
+%5c..x
+%5c....
+%5c../
+%5c..\
+%5c..app
+%5c..app2
+%5c..C:
+%5c..c:
+%5c..D:
+%5c..?
+%5c.. 
+%5c..%2e
+%5c..%2f
+%5c..%5c
+%5c..NUL
+%5c/x
+%5c/.
+%5c/..
+%5c//
+%5c/\
+%5c/app
+%5c/app2
+%5c/C:
+%5c/c:
+%5c/D:
+%5c/?
+%5c/ 
+%5c/%2e
+%5c/%2f
+%5c/%5c
+%5c/NUL
+%5c\x
+%5c\.
+%5c\..
+%5c\/
+%5c\\
+%5c\app
+%5c\app2
+%5c\C:
+%5c\c:
+%5c\D:
+%5c\?
+%5c\ 
+%5c\%2e
+%5c\%2f
+%5c\%5c
+%5c\NUL
+%5cappx
+%5capp.
+%5capp..
+%5capp/
+%5capp\
+%5cappapp
+%5cappapp2
+%5cappC:
+%5cappc:
+%5cappD:
+%5capp?
+%5capp 
+%5capp%2e
+%5capp%2f
+%5capp%5c
+%5cappNUL
+%5capp2x
+%5capp2.
+%5capp2..
+%5capp2/
+%5capp2\
+%5capp2app
+%5capp2app2
+%5capp2C:
+%5capp2c:
+%5capp2D:
+%5capp2?
+%5capp2 
+%5capp2%2e
+%5capp2%2f
+%5capp2%5c
+%5capp2NUL
+%5cC:x
+%5cC:.
+%5cC:..
+%5cC:/
+%5cC:\
+%5cC:app
+%5cC:app2
+%5cC:C:
+%5cC:c:
+%5cC:D:
+%5cC:?
+%5cC: 
+%5cC:%2e
+%5cC:%2f
+%5cC:%5c
+%5cC:NUL
+%5cc:x
+%5cc:.
+%5cc:..
+%5cc:/
+%5cc:\
+%5cc:app
+%5cc:app2
+%5cc:C:
+%5cc:c:
+%5cc:D:
+%5cc:?
+%5cc: 
+%5cc:%2e
+%5cc:%2f
+%5cc:%5c
+%5cc:NUL
+%5cD:x
+%5cD:.
+%5cD:..
+%5cD:/
+%5cD:\
+%5cD:app
+%5cD:app2
+%5cD:C:
+%5cD:c:
+%5cD:D:
+%5cD:?
+%5cD: 
+%5cD:%2e
+%5cD:%2f
+%5cD:%5c
+%5cD:NUL
+%5c?x
+%5c?.
+%5c?..
+%5c?/
+%5c?\
+%5c?app
+%5c?app2
+%5c?C:
+%5c?c:
+%5c?D:
+%5c??
+%5c? 
+%5c?%2e
+%5c?%2f
+%5c?%5c
+%5c?NUL
+%5c x
+%5c .
+%5c ..
+%5c /
+%5c \
+%5c app
+%5c app2
+%5c C:
+%5c c:
+%5c D:
+%5c ?
+%5c  
+%5c %2e
+%5c %2f
+%5c %5c
+%5c NUL
+%5c%2ex
+%5c%2e.
+%5c%2e..
+%5c%2e/
+%5c%2e\
+%5c%2eapp
+%5c%2eapp2
+%5c%2eC:
+%5c%2ec:
+%5c%2eD:
+%5c%2e?
+%5c%2e 
+%5c%2e%2e
+%5c%2e%2f
+%5c%2e%5c
+%5c%2eNUL
+%5c%2fx
+%5c%2f.
+%5c%2f..
+%5c%2f/
+%5c%2f\
+%5c%2fapp
+%5c%2fapp2
+%5c%2fC:
+%5c%2fc:
+%5c%2fD:
+%5c%2f?
+%5c%2f 
+%5c%2f%2e
+%5c%2f%2f
+%5c%2f%5c
+%5c%2fNUL
+%5c%5cx
+%5c%5c.
+%5c%5c..
+%5c%5c/
+%5c%5c\
+%5c%5capp
+%5c%5capp2
+%5c%5cC:
+%5c%5cc:
+%5c%5cD:
+%5c%5c?
+%5c%5c 
+%5c%5c%2e
+%5c%5c%2f
+%5c%5c%5c
+%5c%5cNUL
+%5cNULx
+%5cNUL.
+%5cNUL..
+%5cNUL/
+%5cNUL\
+%5cNULapp
+%5cNULapp2
+%5cNULC:
+%5cNULc:
+%5cNULD:
+%5cNUL?
+%5cNUL 
+%5cNUL%2e
+%5cNUL%2f
+%5cNUL%5c
+%5cNULNUL
+NULxx
+NULx.
+NULx..
+NULx/
+NULx\
+NULxapp
+NULxapp2
+NULxC:
+NULxc:
+NULxD:
+NULx?
+NULx 
+NULx%2e
+NULx%2f
+NULx%5c
+NULxNUL
+NUL.x
+NUL...
+NUL./
+NUL.\
+NUL.app
+NUL.app2
+NUL.C:
+NUL.c:
+NUL.D:
+NUL.?
+NUL. 
+NUL.%2e
+NUL.%2f
+NUL.%5c
+NUL.NUL
+NUL..x
+NUL....
+NUL../
+NUL..\
+NUL..app
+NUL..app2
+NUL..C:
+NUL..c:
+NUL..D:
+NUL..?
+NUL.. 
+NUL..%2e
+NUL..%2f
+NUL..%5c
+NUL..NUL
+NUL/x
+NUL/.
+NUL/..
+NUL//
+NUL/\
+NUL/app
+NUL/app2
+NUL/C:
+NUL/c:
+NUL/D:
+NUL/?
+NUL/ 
+NUL/%2e
+NUL/%2f
+NUL/%5c
+NUL/NUL
+NUL\x
+NUL\.
+NUL\..
+NUL\/
+NUL\\
+NUL\app
+NUL\app2
+NUL\C:
+NUL\c:
+NUL\D:
+NUL\?
+NUL\ 
+NUL\%2e
+NUL\%2f
+NUL\%5c
+NUL\NUL
+NULappx
+NULapp.
+NULapp..
+NULapp/
+NULapp\
+NULappapp
+NULappapp2
+NULappC:
+NULappc:
+NULappD:
+NULapp?
+NULapp 
+NULapp%2e
+NULapp%2f
+NULapp%5c
+NULappNUL
+NULapp2x
+NULapp2.
+NULapp2..
+NULapp2/
+NULapp2\
+NULapp2app
+NULapp2app2
+NULapp2C:
+NULapp2c:
+NULapp2D:
+NULapp2?
+NULapp2 
+NULapp2%2e
+NULapp2%2f
+NULapp2%5c
+NULapp2NUL
+NULC:x
+NULC:.
+NULC:..
+NULC:/
+NULC:\
+NULC:app
+NULC:app2
+NULC:C:
+NULC:c:
+NULC:D:
+NULC:?
+NULC: 
+NULC:%2e
+NULC:%2f
+NULC:%5c
+NULC:NUL
+NULc:x
+NULc:.
+NULc:..
+NULc:/
+NULc:\
+NULc:app
+NULc:app2
+NULc:C:
+NULc:c:
+NULc:D:
+NULc:?
+NULc: 
+NULc:%2e
+NULc:%2f
+NULc:%5c
+NULc:NUL
+NULD:x
+NULD:.
+NULD:..
+NULD:/
+NULD:\
+NULD:app
+NULD:app2
+NULD:C:
+NULD:c:
+NULD:D:
+NULD:?
+NULD: 
+NULD:%2e
+NULD:%2f
+NULD:%5c
+NULD:NUL
+NUL?x
+NUL?.
+NUL?..
+NUL?/
+NUL?\
+NUL?app
+NUL?app2
+NUL?C:
+NUL?c:
+NUL?D:
+NUL??
+NUL? 
+NUL?%2e
+NUL?%2f
+NUL?%5c
+NUL?NUL
+NUL x
+NUL .
+NUL ..
+NUL /
+NUL \
+NUL app
+NUL app2
+NUL C:
+NUL c:
+NUL D:
+NUL ?
+NUL  
+NUL %2e
+NUL %2f
+NUL %5c
+NUL NUL
+NUL%2ex
+NUL%2e.
+NUL%2e..
+NUL%2e/
+NUL%2e\
+NUL%2eapp
+NUL%2eapp2
+NUL%2eC:
+NUL%2ec:
+NUL%2eD:
+NUL%2e?
+NUL%2e 
+NUL%2e%2e
+NUL%2e%2f
+NUL%2e%5c
+NUL%2eNUL
+NUL%2fx
+NUL%2f.
+NUL%2f..
+NUL%2f/
+NUL%2f\
+NUL%2fapp
+NUL%2fapp2
+NUL%2fC:
+NUL%2fc:
+NUL%2fD:
+NUL%2f?
+NUL%2f 
+NUL%2f%2e
+NUL%2f%2f
+NUL%2f%5c
+NUL%2fNUL
+NUL%5cx
+NUL%5c.
+NUL%5c..
+NUL%5c/
+NUL%5c\
+NUL%5capp
+NUL%5capp2
+NUL%5cC:
+NUL%5cc:
+NUL%5cD:
+NUL%5c?
+NUL%5c 
+NUL%5c%2e
+NUL%5c%2f
+NUL%5c%5c
+NUL%5cNUL
+NULNULx
+NULNUL.
+NULNUL..
+NULNUL/
+NULNUL\
+NULNULapp
+NULNULapp2
+NULNULC:
+NULNULc:
+NULNULD:
+NULNUL?
+NULNUL 
+NULNUL%2e
+NULNUL%2f
+NULNUL%5c
+NULNULNUL
+xxxx
+xxx.
+xxx..
+xxx/
+xxx\
+xx.x
+xx...
+xx./
+xx.\
+xx..x
+xx....
+xx../
+xx..\
+xx/x
+xx/.
+xx/..
+xx//
+xx/\
+xx\x
+xx\.
+xx\..
+xx\/
+xx\\
+x.xx
+x.x.
+x.x..
+x.x/
+x.x\
+x...x
+x.....
+x.../
+x...\
+x./x
+x./.
+x./..
+x.//
+x./\
+x.\x
+x.\.
+x.\..
+x.\/
+x.\\
+x..xx
+x..x.
+x..x..
+x..x/
+x..x\
+x....x
+x......
+x..../
+x....\
+x../x
+x../.
+x../..
+x..//
+x../\
+x..\x
+x..\.
+x..\..
+x..\/
+x..\\
+x/xx
+x/x.
+x/x..
+x/x/
+x/x\
+x/.x
+x/...
+x/./
+x/.\
+x/..x
+x/....
+x/../
+x/..\
+x//x
+x//.
+x//..
+x///
+x//\
+x/\x
+x/\.
+x/\..
+x/\/
+x/\\
+x\xx
+x\x.
+x\x..
+x\x/
+x\x\
+x\.x
+x\...
+x\./
+x\.\
+x\..x
+x\....
+x\../
+x\..\
+x\/x
+x\/.
+x\/..
+x\//
+x\/\
+x\\x
+x\\.
+x\\..
+x\\/
+x\\\
+.xxx
+.xx.
+.xx..
+.xx/
+.xx\
+.x.x
+.x...
+.x./
+.x.\
+.x..x
+.x....
+.x../
+.x..\
+.x/x
+.x/.
+.x/..
+.x//
+.x/\
+.x\x
+.x\.
+.x\..
+.x\/
+.x\\
+...xx
+...x.
+...x..
+...x/
+...x\
+.....x
+.......
+...../
+.....\
+.../x
+.../.
+.../..
+...//
+.../\
+...\x
+...\.
+...\..
+...\/
+...\\
+./xx
+./x.
+./x..
+./x/
+./x\
+./.x
+./...
+././
+./.\
+./..x
+./....
+./../
+./..\
+.//x
+.//.
+.//..
+.///
+.//\
+./\x
+./\.
+./\..
+./\/
+./\\
+.\xx
+.\x.
+.\x..
+.\x/
+.\x\
+.\.x
+.\...
+.\./
+.\.\
+.\..x
+.\....
+.\../
+.\..\
+.\/x
+.\/.
+.\/..
+.\//
+.\/\
+.\\x
+.\\.
+.\\..
+.\\/
+.\\\
+..xxx
+..xx.
+..xx..
+..xx/
+..xx\
+..x.x
+..x...
+..x./
+..x.\
+..x..x
+..x....
+..x../
+..x..\
+..x/x
+..x/.
+..x/..
+..x//
+..x/\
+..x\x
+..x\.
+..x\..
+..x\/
+..x\\
+....xx
+....x.
+....x..
+....x/
+....x\
+......x
+........
+....../
+......\
+..../x
+..../.
+..../..
+....//
+..../\
+....\x
+....\.
+....\..
+....\/
+....\\
+../xx
+../x.
+../x..
+../x/
+../x\
+../.x
+../...
+.././
+../.\
+../..x
+../....
+../../
+../..\
+..//x
+..//.
+..//..
+..///
+..//\
+../\x
+../\.
+../\..
+../\/
+../\\
+..\xx
+..\x.
+..\x..
+..\x/
+..\x\
+..\.x
+..\...
+..\./
+..\.\
+..\..x
+..\....
+..\../
+..\..\
+..\/x
+..\/.
+..\/..
+..\//
+..\/\
+..\\x
+..\\.
+..\\..
+..\\/
+..\\\
+/xxx
+/xx.
+/xx..
+/xx/
+/xx\
+/x.x
+/x...
+/x./
+/x.\
+/x..x
+/x....
+/x../
+/x..\
+/x/x
+/x/.
+/x/..
+/x//
+/x/\
+/x\x
+/x\.
+/x\..
+/x\/
+/x\\
+/.xx
+/.x.
+/.x..
+/.x/
+/.x\
+/...x
+/.....
+/.../
+/...\
+/./x
+/./.
+/./..
+/.//
+/./\
+/.\x
+/.\.
+/.\..
+/.\/
+/.\\
+/..xx
+/..x.
+/..x..
+/..x/
+/..x\
+/....x
+/......
+/..../
+/....\
+/../x
+/../.
+/../..
+/..//
+/../\
+/..\x
+/..\.
+/..\..
+/..\/
+/..\\
+//xx
+//x.
+//x..
+//x/
+//x\
+//.x
+//...
+//./
+//.\
+//..x
+//....
+//../
+//..\
+///.
+///..
+////
+///\
+//\x
+//\.
+//\..
+//\/
+//\\
+/\xx
+/\x.
+/\x..
+/\x/
+/\x\
+/\.x
+/\...
+/\./
+/\.\
+/\..x
+/\....
+/\../
+/\..\
+/\/x
+/\/.
+/\/..
+/\//
+/\/\
+/\\x
+/\\.
+/\\..
+/\\/
+/\\\
+\xxx
+\xx.
+\xx..
+\xx/
+\xx\
+\x.x
+\x...
+\x./
+\x.\
+\x..x
+\x....
+\x../
+\x..\
+\x/x
+\x/.
+\x/..
+\x//
+\x/\
+\x\x
+\x\.
+\x\..
+\x\/
+\x\\
+\.xx
+\.x.
+\.x..
+\.x/
+\.x\
+\...x
+\.....
+\.../
+\...\
+\./x
+\./.
+\./..
+\.//
+\./\
+\.\x
+\.\.
+\.\..
+\.\/
+\.\\
+\..xx
+\..x.
+\..x..
+\..x/
+\..x\
+\....x
+\......
+\..../
+\....\
+\../x
+\../.
+\../..
+\..//
+\../\
+\..\x
+\..\.
+\..\..
+\..\/
+\..\\
+\/xx
+\/x.
+\/x..
+\/x/
+\/x\
+\/.x
+\/...
+\/./
+\/.\
+\/..x
+\/....
+\/../
+\/..\
+\//x
+\//.
+\//..
+\///
+\//\
+\/\x
+\/\.
+\/\..
+\/\/
+\/\\
+\\xx
+\\x.
+\\x..
+\\x/
+\\x\
+\\.x
+\\...
+\\./
+\\..x
+\\....
+\\../
+\\..\
+\\/x
+\\/.
+\\/..
+\\//
+\\/\
+\\\.
+\\\..
+\\\/
+\\\\
+ %2fc:?xC:
+app2C:C:appc:
+%2f.c:%2e%2f
+%2fc:C:%2f\%5c
+//app2%2eD:..app
+/app2?app2
+..D:%2e\appNUL
+/app2c:%2eapp.
+  %5c\D:
+app2c:%5c??.c:..
+/appC:C:app2%5c
+app2%2f..%2e
+app2..c:C:?%2ex
+ c:%2f%5cNULC:.%2f
+?/%5c%2e
+%2ec:./C://\
+c:?appapp2x
+%2f/%5cx../NUL
+c: c:app2 ?.
+%2eappC:\/D:app2%5c
+%2f  %2f
+..\x 
+D:/%2eC:%2eC:%5c
+/%2ec:NUL
+%5cc:..app%2e.?
+ c:app.//C: 
+NUL c:NULD:x?c:
+??D:C:D:app2%2e.
+c:?app2c:
+app2%2e/NUL
+xc:..NUL?%5c\
+\%2fappapp2x%5c
+..%2e%2eapp%2eNUL
+ %2f.%2fx%2f....
+c:%2e/app2
+ C:D:D:xapp2\
+D:app2c:app2..app2/%5c
+.app .
+..%5cD:c:%2eD:
+c:D:D:D:app2appNUL%2e
+xD:.\?/xD:
+c:C:app\
+x%5cD:/?
+xD:c:%2eD:D:%2f
+..?c:app2x\
+appD: NUL /%2eC:
+/D:/..app
+ app/?app2
+NUL ....%2fappNUL\
+...?app 
+x%5cappapp2%2e?\
+D: app2app2/.
+NULNUL.c:
+c:?D:C:app?%2fNUL
+/D:?app\%5c
+app..%5c %5cxNUL
+%2eapp2 c:D:
+.x%2ec:C:C:?
+\?D:/.. ?
+D:/%5cD:%2fNUL
+\C:/%5c
+.%5c/%2f%5c
+appD:D:%5c..D:C:/
+.%5cC:%2e
+%2e%5c?%2ex
+%2e%5cx\
+//D:%2e
+app\.%5c?/
+%2e%2e%2e..NUL\?/
+%2e%5cNULx
+c:%2eapp.%2e
+%2fapp2app2/%5c%5c 
+%2e\xD:\/ 
+%2f%2eapp2?\
+C:app2c:/app2D:x..
+c:app2 x/D:/app
+x..NUL%2eapp2
+appappc:app2NULc:
+app%5c?C:.%2f
+\%2f%2e app %2eC:
+c:xD:C:?%2e
+?c:app2c:c:
+c:%2f\%2e%2e
+\...app 
+/D:\/?%2e.
+\.%2fapp%2fapp2appD:
+c:appD:C:.%2fD:
+..%2e%2fapp2 /?NUL
+\ c:x/\C:
+NULC:%2e/ .. 
+ \\.
+x.xapp2\\
+%5cx\xappC:\?
+.D:/c:/appx
+?x\app NUL
+app2...\..appD:
+xxc:?%5c%2e\%2f
+D:NUL/%2f 
+c:C:.NUL
+NUL.C:C:NULx
+c:..%2eapp2C:%2f
+/x.C:D:C:C:%2f
+app%2e..\D:%2e
+NULc:NULD: ?/
+%2e./?\./
+..%5c/?NUL
+C:.c:app2c:
+NULapp..%2ec:?%2eNUL
+ C:xD:app2\
+app/%2ec:?.. C:
+%5c%5c? C:/%5cNUL
+x\..D:
+\%2eNUL\ NUL%2e/
+%2e%5c%2fx%2eNUL.%2f
+D:/\C:
+%2fappapp2.%5c%2eD:
+%5cC:%2e/%2eapp
+app2app. %5c
+C:%2fD:NULc:
+c:?D:%2eC:x?D:
+%2f.\c:%5cNUL?app
+? .. xD:
+NUL..%2exNULC:
+/appc:..\NULD:%2f
+C:%5c/\\/\
+.  app
+app.\/%2e
+NUL%5c?%5c
+...xxc:app2%2e%2e
+%2e%2eappNUL
+NUL\%2f/appxapp
+%2e\x..
+app2/%5c app.x
+app2%5c.xNUL%2f%2ex
+..%2f%5c\
+app%5capp2D:
+%2ex/..%5c
+app2c:\%2e%2e
+app2./ 
+app2xx?c:
+..app2NULD:app2c:NUL\
+ c:NULc:
+\%2exD:
+.xapp2..C:..\C:
+app ..?c:
+%2fc:%2e..?%2e%5c
+%2e%5c?D:%5c.D:
+\D:c:%2eD:c:%2e
+app2%5capp2app2
+app\?/C:?%2f
+appappapp2c:%2e%2e 
+app../%5c
+ C:.x %2f?
+D:%2fc:C:%2eNUL?
+\c:app2....%5c%5c
+%2e/ %5c..%2f
+%5c..%5c//.x
+app2.app%5c\\%2e
+x..../c:app2\
+.%2f/D:
+ /%2f/D:NUL\app2
+%5c.app2c:app2/app2
+D:app2/%2ex%2f.%5c
+?C:app2\NULapp2
+xapp%2eNULapp2
+/xD:?%5c
+x/.%2e.??
+/ %5capp2app2..?
+%2fc:%5c%5c%2e\/
+%2f%2e%2eC:
+..x/?D:..
+x?NUL?%2f%5cappc:
+\ .....NUL
+ D:app2.%2eapp2?
+%5c.%5c/NUL
+app2/ D:%5c..
+ ?%2f%2e%2fapp2x%2f
+app?app2NUL?%2f?
+.c:%5c\
+.C:appx
+D:C:D:c:\
+%5capp%5c.c:NUL
+\C:%5c..%5cC: NUL
+appapp/..x
+?\%2eNUL
+%5c? D:
+/ xNUL%2eNUL
+/D:app%2fapp2app2xNUL
+x\%5c...xD:
+%2e..app\app2C:x
+..x%2e../
+%2f?%5c/.NULapp2\
+?%2fC: 
+%5cNUL..\C:/
+/c:..D:
+\xapp x..
+D:%2eC:..app2
+appapp appC:x
+C:%2e/xc:
+C:NULx%5c\
+%5cc:%5cx\?%2f
+D:%5c%5c?.D:..D:
+C:C:/%2e %5cappapp
+ %5capp2%2f../NUL?
+app \app2/
+?app2app D:
+D:.\C:.app2
+.\xapp2NUL
+D:NULD:NUL?.. C:
+C:.%2f?app2c:appapp2
+D:%2f\D:%2f/x
+.app2..x appc:app2
+appc: %2fC:NUL
+%2f/c:app2 app2
+C: appapp
+xappxapp2c:\
+...D:c:c:%5cx%2e
+...\..NUL%2e/
+%2e%5c.c:.
+NULD:C:c:..c:
+%2eC:..\
+\\/xapp%2ec:
+.app/%5c..%2ec:app2
+C:D:D:.  /%2f
+D:C:C:\%2f
+/?/.NUL
+/%2f%5c\%2eC:NUL/
+xC:%5cC:%5c/app
+..%2f/C:%2e
+D:xC:app2%5cD:.
+ %2e?app2
+\x..%2ex?
+NULD:/%2fNUL  C:
+%5c%5cNUL %2eC:
+x%5cNUL.%2f??
+?.c://D:
+%2eD:./C:%2f..
+D:C:?xxx%5capp2
+%5cc:c:%2e
+c:app2app2.. C:C:
+xapp.%2fc:
+.%5c app2C:app 
+/NUL\\/D:
+..c:?. %2e\
+NULxD:.app2x
+NUL  ..C:%2e
+x appC:/%5c
+\..appC:
+c:.app2appapp2
+\appNUL?/
+D:NUL xapp C:
+\/.\%2eD:%2f
+/%5c%2fC:\app app
+%2f D:NUL%5c
+%2f  ?app2..
+%2eapp2%5c.app
+app2?NULapp2xc:
+xc:..c:
+NULappapp \\D:
+...C:/app2
+%2e%2eapp2D:C:D:\%2e
+.x%2fC:
+%2e%5c%2e?./x%2e
+?%2fD:%2e
+xD:NULapp.?/ 
+app%2e %5capp%5c.C:
+C:app2%2fappapp2\c: 
+%2e/..D:
+/. %5c
+D:app%2e?
+NUL\app2....app2
+NUL%2ec://\c:..
+..xNUL..\?C:%2e
+\C:.?NULxD:
+D:%5c/app..%2f%2e
+..xC:NULapp
+NUL%2eapp2..%2f.
+%2eD:D:..
+.D:%2f%2e%2e./?
+%2fappapp..NULapp2 
+xapp%2e\app%5c %5c
+%2eNUL%2f%2fD:  
+/D:app2xappD:%5c
+%5cC:/%2f
+D:D:%2f?%5c%2fxc:
+..app2app2/?%5capp
+D:app%2f %5c
+c:x%5capp%2e
+.appapp.
+app2\ x NUL
+%5cNUL\NUL
+C:%5c%2e 
+\C:app%2f
+appapp2x/%5c%5cc:
+.%5cNULD:%2fx
+.\%5c%5c..NUL
+.. appNULNULapp2
+\\\/app2 
+xappc:C:..D:.
+C:.%5capp2
+ appC:C:
+?\D:app2D:  
+%5c\/\ 
+xxc:x\app
+\ ...D:app2c:
+//C:app2
+C:c:? /%2f
+c:c:.%5cc:/app2%5c
+c:..xappNUL\/?
+D:%2fc:\
+ \? NULNUL D:
+c:%5c%2fNUL
+%5c D:NULapp.x
+%2fapp /
+\.C:..%2fD: 
+%2e%2e\\%2e
+x%2eapp%2e%2f%5cNUL
+?app%2f?%2f\%5c/
+//%5cD:..D:
+app2C:NULc:D:/C:
+D:%5c\app2C:/app2..
+?\C:..C:c:c:
+.\%5capp/
+/%2exapp%5c\
+ ../%2e
+..c:x%2f%2f
+.\C:app2app2
+...%2e///NUL
+%5c%2fx/%2fc:?
+ x..app2c:C:D:
+\appC:%2fc:
+c:app%2e/
+appc:%2f %2fNUL
+appx%2f app2D:
+app2%2e xC:%5c?.
+%2eapp2\C:C: 
+\\ %2e/
+/x app2%2e
+app%2f%5cx/c:%2f
+?..//x
+c:x\.
+appapp2..%2e\%5c
+\\\..app/%2e
+?//%2f
+D:app.app2/
+%2e?app appx%2e..
+%5cNUL%2e.
+...D: app2? 
+x?...
+\%2f%2fD:%2fNUL/NUL
+D: C:/c: %5c
+ c:.%2eNUL
+./app 
+... ..\app2 
+%2fC:appxC:app2app/
+.x\C:\C:c:
+NUL\...
+x\%2e%5c
+C: %2eC: app
+app2app2//.
+?x......D:?
+C:?app2.%5c
+.?app..%2f%5c\/
+%2fD:/app2NUL
+%5cxD:%5cappapp2
+.\NULapp...
+C:%2ec:c:
+xc:app%2ec:
+%5cappapp2%2f
+C:?D:%2fappapp2.
+app \.. 
+/..%5c NUL
+ xD:c:c:%2e
+/%2fC:.D:%2fc:
+NUL%2fx..C:app2x
+\. .
+D:\\.
+.C: ?app2
+%5capp\x%2fc:%5capp2
+..D:.%5c%5c\....
+%2e app\..NUL
+xapp2..app2app
+%2f?c:%5c%2f%2f..
+x%2eD:%5cc:app
+C:app%5c..x%2e
+/C:?.
+...app2 c: 
+app\%5cC:NULc:\ 
+%5c?app2. c:
+NUL??.app2%5c\.
+\app2xNUL\
+C:%2f.%2eappx
+../x..\c:
+%2e/appapp2.app2/..
+/%2f/app2.
+xx app.
+c:%2f xNUL
+app2\app2c:
+c:.%2e..\NUL.%5c
+%2f%5capp2..appapp\?
+app2/D:c:x
+\/app2\
+C:app2..D:
+appapp2.%5c\
+\?c:NULc:x%2ec:
+D: NUL//D:
+  %2f%2f
+\c:%2fC:
+app2%5c %5c%2fx
+appD:..app2NULc:
+C:?x%5cxC:C:\
+C:%2e%2e/
+C:%5c\c:?..c:%2f
+ \c:%2e/x
+\NUL\..NUL/x
+?\app2D:/C:%2e/
+%2e.%5cNUL..%5c
+C:/C:?.x?c:
+%5c.D:%2f?NUL..\
+C:xD:app2D:%2fxapp2
+app%2f x?
+app2c:%2eD:
+/ .app2%2eNULx%2e
+NULapp2appapp%5capp2%2e
+app..%2eC:app2
+c:%2e%5cNULapp2
+..D:x C:app
+%2fC:..%5cc:C: 
+.C:NUL\xapp
+/D:app\c:C:
+%2f%2e/\NUL%2fNUL
+c:xC:%5capp2/
+ c:?%2f
+%5c/? app%2e..%5c
+C:./?D:.. ..
+.xC:D:%2f app2
+??C:..\?%2fc:
+x%2fD:%5c..app2
+?/C:D:
+\?..%5c/
+app2appapp2x..D:
+.. .C:
+%5capp2NULC:NUL%2e..C:
+xD:D:?
+%2e%2eappc:/D:
+\ x\%2e
+..C:x? %2f
+ %5c?%2f
+%2f..%5c?
+NULc:xappc:%2e
+%5cc:C: \app app2
+appapp2?app%2e
+%2ex/C:D:?c:C:
+??app2%2e\
+C:appapp2%2e%5c
+%5c.C:D:\x
+.c:D:c:NULNUL 
+%2e..\?.NUL..
+C:D:C:. ?
+ ..D:%2f
+/%2f..?%2fapp
+\.?C:app%2e%5c
+%2eNUL%2e\
+?app.C:
+%2ec:?c:.
+..D:??app2app2
+?app2/ 
+\%2e app2/.c:
+ /%2fapp2%2fC:app2NUL
+..%2e. c:\c:
+.%2f ?\\
+app/appx
+app2app2%2eC:/NULxc:
+/%2f%2fapp2%5c%2f%5c
+/xc:app2
+%2ec:%5c/xc:%2fx
+D:x..\.
+c:%5c%2eappNUL..%2f
+app2app2%2e..app%2eD:..
+?.C:..x
+%2ex%2fC:
+%5c%2fapp%5c
+%2f\C:app2D:/c:/
+.%5c D:.app2app2%5c
+%2f\.app%2eD:app2
+C:.NULappNULx
+?/NULC:x%2e%2f
+app%5c%5capp2%2e%2f
+.xx%2f..
+C:\%5capp%5cx\NUL
+?NUL%2f%5cNULC:/NUL
+\NUL \..x
+app2NUL %5cC:%2e
+D:app2..?
+\.xC:
+..%5c%2e.%5cC:./
+\appapp2..D:appx
+%2f%5capp\..C:%5cNUL
+app2.D:c:
+C:C:%5cD:..C:/
+  ?..C: .
+c:\ D:D:appapp2
+xC: c:
+D:%2f%2f%2fx
+?\x%2f%5c....
+ c:appappc:C:x
+NUL?/x
+%2f%2f//
+\/%5capp2
+c:%2ex?%5cappapp
+c:\app2%2f..%2f
+D:%2fappx /NUL\
+C:NULxC:.%5cc:c:
+?x..app%2e/C:
+NUL/C:.../
+/%5c x.
+D:app%2e%2e%2f
+c:%2eapp/.
+NULC:..\
+app..NUL/C: 
+. /\%2f%5c
+\xNUL..%5c
+/x%2f%5cC:/
+x\.%5c
+?%2e%5c/\
+xD:appC: app
+C:?NULapp2%5c%5c.x
+D:%2e%2e   
+NUL./app2
+/app2 .?
+\..%2f%5c%5c%2f
+%5cNUL%5cD:c:
+C:?.D:NUL
+%2e%2eappxapp%2fapp2
+?  ..c:%2e%5c
+?C:C:%2eC:D:..c:
+c:%2e?..c:D:app2
+D:..C:?.
+xc:? ..c:
+NULappx%2f%2e.%5c
+%2e.%2fxx
+app2%5cC:\
+app2\app2NUL?
+.app2app2.%5c
+C:D:/C:%2e
+%2e%5capp%2f\app2appC:
+.?%2e%5c
+/%5c\D:NULNUL?..
+..x/%2f
+/\/%5cNUL?app
+app/app%5cx
+?/app2/
+C:xD:D: D:app2
+appD:.appapp?
+%2e/app2%5c%2f.c:
+C:c:%2f?app2app
+?x%2e..app2app 
+..D:\%2f%5c%2f?
+app2app2%5c%5cD:appC:
+C:NUL\%2f
+%5c %2eapp2
+c://%2f%2f %2e
+xc:D:/NUL
+c:\%2f%2f.  %2f
+c:\\%2f%2fC:%5cc:
+NUL\%2fappapp
+%2fc:.%2f?C:x
+app.D:.app2%2e%5c
+ app ....c:%2fC:
+c:%2e%5c%2e
+%5c.NUL..appD:app2
+.\app?...c:/
+%2eNUL..NUL
+NULC:NULx
+xxNULapp2
+app2c:D:%5cc:app
+C: /\
+?%2fxx%5cC:c:
+C: C:\\. \
+ ?%5cc:appapp
+ .app2c:%5cC:/\
+\app%5cD:app2
+%5c c:D:D:.....
+.NULapp?x%5cC:C:
+%2e%2eapp2\./NUL
+%2eapp.%2e?..?
+%2fapp2\app2.. D:
+.\NUL\
+%5c\c:%5c\D:.
+C:%5c%5cC:.c:
+appc:NUL%5cC:
+c:%5c%5cc:NUL\app2c:
+ app2\\app2
+ app2%5cC:NUL
+ C:NUL?
+NULx %5c/x
+app%5cx%2fD:c:.
+NUL%5c %2eapp2
+C:D:C:.app?%5capp
+D:/?%2eapp
+D:%2eappNULapp2
+?./?
+\/%2e/%2eD:c:x
+%5cappC:%2eappxapp2/
+x%2eD:%5c%5c
+%2e..NULxxx%2f
+c:.x//NUL
+D:/%2eNULxapp
+x/\xappD: D:
+\NULxc:c: .C:
+NUL%2e\ app?x..
+ x x/c:%5cC:
+ %2f\C:x
+%5cD:app..?\
+c:%2f/ NUL%5c/
+%5c..\app2NUL
+?C:x/
+%2e/D:%5c%5c%5c
+app2c:/ %2fD:NUL
+app2c:x%5c?appC:
+NUL..c:NUL%2f?app2NUL
+c: x..app2C:/%2e
+%5capp\app2x
+c:\ app2?app2
+\\%5c/NUL
+c:x?app%2e
+%2f..c:\./c:app2
+/xc:x ?c:c:
+...//app/ \
+/..NULxNUL  app2
+%5c..C:c:/D:
+.c:...%2f D:
+app2%5c%2fx?app .
+ app2NUL%5cx
+app\..NULD:%2e
+D:x\ %5cx
+?c:..D:../
+%2ec:D:?.
+NULc:%2e 
+app\app2\
+app%2f...
+?D:x%5capp2\?
+c: NULapp2 /c:..
+%2f%2f...
+?%5c.NUL\%2f%5c
+NUL%2f%2fD:D:C:x%2f
+%2fappC:%2f 
+%2fC:appc:D:appc:\
+/./?
+xappapp..
+NULapp2%2fapp2..D:c:
+x?%2fC:
+/c:NULc:%2e..D:
+\C:%2e\app%2f
+%2e. x
+app%5c%2eD:%5cc:/
+app2\app2.
+app2?%5cD: ..%2e 
+%2fapp\c:
+x..%5c%2e?
+ appc:.
+%5c/NUL/c:
+C:/x..x?%2e
+/%2e.c:
+c:?/c:.c:%2e%5c
+..x  app2 
+app2?%5c%2e
+?%2fc:NUL\\ 
+%5c%2e..\C:%2f
+x%2e.%2e 
+/x..c:/.%2e%2e
+/...C:
+D:C:..\NUL\
+app%2e%5cx
+c:..D:...\.
+C:\C:%2e %2e?.
+ %2e?%5c?NUL
+xxD:NULapp2C:.x
+NULD:%5cc:\
+ C:/app2%2f
+%2ec:%2eNULapp2c:c:app
+%2eC:\xC:
+ /D:c:app2c:/C:
+D: app2x%2fc:app\
+NULc:%5cC:?app/
+D:%2e%5c\?..
+D:/%2eC:C:
+%5c%2eD:..\..x.
+.NULNULapp%5c
+app?%2fc:
+C:c:\%2f?%2fapp/
+app?c:?c:%2e..c:
+xapp/x..x
+c:x?%2f%5cC:D:NUL
+%2fD:?D:? 
+app2/D:/x.
+x/../app2appapp2
+%2e C:%2e%5c/C:\
+\%2e%2eC:%5cD:
+\C:%2e%2f?C:C:app2
+%5cC:app.../%2ex
+c:NULx //
+%5cC:\c:%2e?%2f.
+xappC:\
+x/C:NUL%2eD:app
+.x%5c%5c
+%2fapp?%5c%5c
+.c:\?? 
+app2%2eNULD:
+C:?app2%2e/x
+?..app2%5capp2
+C:?\%5cc:
+c: \%2f
+%2e%5c%2fx\x..x
+/ %5cNUL
+x%2eD:C:.c:..
+c:\app2xx
+%2f\. D:NUL.c:
+%5c%2f..%2e
+/appappD:x
+/%2e\app.../
+ app\C:.%2exD:
+ D:xC: %2eC:NUL
+appc:C:?%2f
+%2ec:app2%5cx%2e/x
+.%2eD:%2f%5c%2e
+%2eD:xc:.
+%2ec: C:
+app2%2e/%2e%5cc:NUL..
+x %2e .
+%2eD:C: %5cappappx
+x\%2f/?x%5c
+C:\c:....%5c%2f
+%2ex\%2eappD:
+NUL\ D:...
+ %2eapp%2f%2e
+/%2e?..
+C:D: %2eD:
+/ ?NULx
+C:/%5cD:
+.xapp2C:C:
+%2e%2e?..
+x./D:D:.NUL
+C:\//
+?C:..%5cx
+%5c.NULappapp2 c:%2e
+?%2f%2e%2fx
+%5c%2f%5c..c:..
+app2..NULD:%2e%2f%2f
+C: D:/app
+%5cNULxC:
+%5c%2e%2f.\\
+app2%2f%5capp%2f?D:
+ C:D:%2f?NUL%2f
+.app \D:..
+c:%5c../D:NUL
+NULc:app2%2exD:app2
+c:C:D:app2/ 
+/xxD:.....C:
+%5c/x ./x\
+\  C:app
+\NUL x
+%2f c:%5cc:D:\C:
+..%2fapp2x
+c:..%2e%5capp2\app
+%2f%2f%5c../
+app2appC:.%2fNUL\
+?%2fD:\app.app2
+app2NULappappappc:appapp
+%2e%5c/%2fx 
+%5cc:%5cx
+%2f/?\
+\%5c%2fc:app%2e?
+%2e..\.%5cNUL
+/%2ec:..C:..\%5c
+%2f%2exapp2
+app2D:x%2e D:c:/
+x\?%2eD:./
+C:D:.%2eapp2
+%2fc:/?.
+c:D:app2C:%5c
+C:/..\..D:
+D:app2xNUL?c:xx
+.\\?/
+%2e %2e?%2e %5c
+ app2 %2eD:C:
+. %2e%2f/
+C:D:D:%2e
+%2fD:xD:.
+/NUL?D:..D:
+?app ...NUL..C:
+%2fxapp2 %2f
+\\ xappappapp%2f
+ NUL?NUL..\app2C:
+C:c:C: D:x 
+%5cappNUL/\%2f
+D:C:?.app
+.%2eNUL?%2f/ /
+ xapp?..NUL../
+.app../
+D:x app2%2e
+?app2%5c?
+%2fNUL.?%5c?c:.
+%2e%5c/c:
+NULD:%5c?D:
+NUL..?NUL
+%2fxxx \
+D:.\..app2%2f/?
+app2%5cappapp%2e?D:
+ c:c:c:\x/app
+C:/%2f/%2f
+\%5c%2f%2f
+?appx.%2e\c:
+%2f..C:app2app.c:\
+. ..c:x
+app2x?D:?appNUL
+appc:app2\app%2e%2ec:
+c:app2c:%2fc:NULapp2
+NUL%5c%2eD:%2fD:
+%5cC:x?..\app
+app app2%2f%2e
+%2ec:app?%5cx/
+app2%5cC:%2e\%2fC:app2
+%2fappNULNUL/\ 
+ C:?C:
+%5cC:/app%2fD:app2
+xc:app\%5c
+%2e/app?
+app2appC:C:%5c
+D:NUL.%2eD:..x
+? c:..\ app2
+x//%2e 
+/\%2f%5capp2/
+/D:D:%2fx\
+\%2e%5cx
+NUL%5c%2fapp2c:
+x?../%2f%5capp2%2f
+C:appC:c:x%5c
+c:app2.. xapp2
+%2fNUL?D:app
+%2e %2f/\
+app2app2c:\c:%2eNUL%5c
+?appxNULC:c:
+x\NULapp2
+NUL%5cD:%2eNUL..
+%2f../C:C:
+C:app2x./.%2eapp
+C:/%2e\ ..?
+x/ ..app?app2
+NULxapp2NUL%5c
+xc:\%2f
+\NUL?.
+C:appC:\
+/%2f?..D:%5cC:
+app2%2fC:%2fapp2D:..app
+c:D:app2C:/C:?
+.. c:x?x..
+%2eNUL..\..\ %5c
+.?/%2fC:
+.?app2app\%5c??
+%5c%2e/ %5c 
+app2app2x .app2
+app%5c?%5c
+x%2f\NUL\/ D:
+appx.%5c...D:
+%2exxNUL
+%5capp%5c\.
+x appC:%2f%5c.%2f
+%2fc:%2e.%2eapp2xNUL
+appappc: 
+ app \app
+app2.app2\%2f
+c:appapp2NULapp
+ /C:\%2f 
+app2c:/\
+%2e app2D:
+app2\.%5c%2e%2e D:
+%2eapp2.c:%2eNULapp
+C:%2f/ 
+%5c.%2e%5c.app2?
+app?appD:app
+C:NUL%5c%2e/..
+D:/NUL%2e%2fapp
+appC:\app2
+%2f/appapp2xNUL%5c
+?x?%2e?D:
+NUL%2f?%5c %5c%5cNUL
+/?%2fxapp2/D:C:
+%2eC:c:app
+?%2e.app%2e
+\D:xD:D:\
+?\ app2
+..\\app2xapp2NUL
+\%5c.%5c%2f%5c
+/..\%5capp2?..
+c:\\app%2fc:c:.
+NULNULD:app%2e%2e?
+%2eappD:%2e
+NULD:xD:\\
+/c:\ appapp2NUL
+%2e..//app2?app
+/appapp2c:D:C:.%2f
+.D:\/app%5c C:
+x.c:...%2f
+C:app2app/..C:.
+C:%2fD:%2f?c:app
+.. NUL....appc:
+C:.%2eC:.C:
+%2fappC:C:c:
+%2f%2e...\app2?\
+NUL%5capp2D:..
+%5c%2fNUL%2eC:app %2e
+%2eappapp2 /C:%2f
+NULC: %5c/app2app
+xc: ? ....\
+/..NUL\?
+? c:%2e .
+x.c:%2e
+app2app2app2/
+%2e/%2fC:%2f%2e%5c..
+\D:..app2%2e
+\x?app..D:?
+?%2fapp2%2fapp2 c:app2
+%2e../%2e..%2fapp
+..%2ec:C: %5c%2e
+/NUL%5c 
+app2C:NULapp2D:
+ c:..x
+C:?D:/app2%2e?
+app2D: %5cc:\
+ D:app2x.c:
+?%2fxD:c:%5cx
+app2D:?xapp2%2eappD:
+NULxx?
+? %5c%5cxc:%2fNUL
+.app2NUL%2e%2f
+ app2C:D:C:?%2f
+C:NULNUL%2e%2f
+.C:%5capp2app
+c:appc:C:
+%2fappapp\
+c:%2fc:/C:
+%2f%5capp%2eapp/
+C:/.xC:%5c
+app2NUL%2fx/ 
+C:C:..%2f
+%5c%5c?\app2%2e/
+x%2fC:c:/app2.
+%5cappC:%5cC:/ 
+app2.app..
+app%5c%2f..D:
+C:c:C:NUL.app2D:
+%2e\c:c:appNULNUL
+D:c:?xapp
+app2\\NULC:app%5c
+NULapp?x/ NULNUL
+.D: NUL
+? C:C:..
+../\app2C:
+/appC:\?x
+?D:.?%5cNUL
+%2f%5cD:x
+appNULapp2 .%2e%2e
+.C:c:c:app%5cNUL 
+app\\\app2app%2f 
+.?? C:%5c?
+.\app2appC:%2e/app
+NULC:D:NUL\app2..C:
+..xc:c:
+\c:%5cNULNULxD:
+..NUL%2fNULc:c:..x
+ .?D:
+C:%2fapp.C:%2fapp%5c
+xapp2%2f.%2f
+C:%2eC:/
+%2f?xc:
+D:app2 C:
+./%2e%2f/D:\%5c
+NULD:\app2NUL
+%5c..%5cC:?appc:
+D:..app2\.%5c..D:
+%2eapp\%2fC:%2f C:
+appC:appc:?c: 
+.%2eD:..
+..  \NULD:
+/\NULapp?xD:
+%2eNULC:app2C:\\
+NUL ??/app/%2f
+\?x%2e\\
+app2%5c\c:?..%5c
+D:C:..D:
+%2e/%5cc:
+C:..%5c%2ex%2eNULC:
+app%2exNUL?c:
+app2C:..%5cc:\C:
+xappC:%5cx%5c%2e
+app2..C:.NULx 
