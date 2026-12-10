@@ -4,11 +4,11 @@
 
 | 영역 | main에 있는 것 | 남은 것 | 자세히 |
 |---|---|---|---|
-| 개발자 도구 | 도구 65개를 묶은 `proofkit`, MCP 서버(`proofkit mcp`), Claude Code skill 11개 | 큰 입력에 느린 엔진 4개, 요청 단위 `http` 검사, 웹 플레이그라운드, JSON 바이트 단계, 오라클 버전 갱신 | [GAPS.md](GAPS.md) G29·G32·G33 |
-| 비개발자용 오프라인 도구 | 계획 79개 중 56개(앱 28/43, 엔진 28/36) | PR에 있는 것 6개, 시작 전 17개 | [작업별 상태](candidates/CANDIDATES-NONDEV-INDEX.md) |
-| 난제 목록(OP) | 20개 중 19개의 결과 | OP-05는 PR #171. 결론이 안 난 것은 목록의 상태 칸 | [난제 목록](research/open-problems/README.md) |
-| Lean 4 증명 | Sortnet, Covarr, Medianet, Srscert | Floatproof는 PR #214 | [lean/README.md](lean/README.md) |
-| 배포 | 릴리스 워크플로, 게시 전 검사 | 태그와 릴리스 없음. 크레이트 141개 전부 `publish = false`이고 이름 30개는 crates.io에서 이미 쓰임 | [RELEASING.md](RELEASING.md), [GAPS.md](GAPS.md) G4·G9 |
+| 개발자 도구 | 도구 65개를 묶은 `proofkit`, MCP 서버(`proofkit mcp`), Claude Code skill 13개 | 큰 입력에 느린 엔진 4개, 요청 단위 `http` 검사, 웹 플레이그라운드, JSON 바이트 단계, 오라클 버전 갱신 | [GAPS.md](GAPS.md) G29·G32·G33 |
+| 비개발자용 오프라인 도구 | 계획 79개 중 62개(앱 30/43, 엔진 32/36) | 시작 전 17개 | [작업별 상태](candidates/CANDIDATES-NONDEV-INDEX.md) |
+| 난제 목록(OP) | 20개 모두의 결과 | 결론이 안 난 것은 목록의 상태 칸에 적었다 | [난제 목록](research/open-problems/README.md) |
+| Lean 4 증명 | Sortnet, Covarr, Medianet, Srscert, Floatproof | | [lean/README.md](lean/README.md) |
+| 배포 | 릴리스 워크플로, 게시 전 검사 | 태그와 릴리스 없음. 크레이트 149개 전부 `publish = false`이고 이름 30개는 crates.io에서 이미 쓰임 | [RELEASING.md](RELEASING.md), [GAPS.md](GAPS.md) G4·G9 |
 | CI | PR마다 크레이트별 게이트 | main의 전체 검증이 2026-12-09 저녁 이후 끝까지 돈 적이 없다 | [GAPS.md](GAPS.md) G34 |
 
 아래는 영역별 기록이다. 발굴 라운드마다 낸 보고서는 [candidates/](candidates/README.md)에 있다.

@@ -3,7 +3,7 @@
 저장소의 난제 결과 중 끝나지 않은 것과, 새로 찾은 검증 가능한 난제를 한 곳에 모은다. 각 항목은 자기완결 브리프이고
 스레드 하나가 맡는다. 공통 규칙은 [`_common.md`](_common.md).
 
-상태는 2026-12-10 기준이다. 20개 중 19개의 결과가 main에 있고 OP-05만 PR에 있다.
+상태는 2026-12-10 기준이다. 20개 모두 결과가 main에 있고, 결론이 안 난 것은 상태 칸에 그렇게 적었다.
 
 다른 스레드가 이미 맡은 것(여기서 다루지 않음): covarr CA 기록(GAPS G3), sortnet 깊이 기록(G6), tarsync 형식 검증(G10).
 
@@ -20,7 +20,7 @@
 
 | ID | 난제 | 크레이트 | 왜 열려 있나 (확인한 근거) | 상태 |
 |---|---|---|---|---|
-| [OP-05](OP-05-yy-dtoa-proof.md) | yyjson의 yy 실수 출력 알고리즘 전 범위 증명 | floatproof | 이름·논문·증명 없음, Żmij가 핵심을 yy로 바꿈 (vitaut.net 2026-08) | PR 열림 ([#171](https://github.com/Perdume/proofworks/pull/171)) |
+| [OP-05](OP-05-yy-dtoa-proof.md) | yyjson의 yy 실수 출력 알고리즘 전 범위 증명 | floatproof | 이름·논문·증명 없음, Żmij가 핵심을 yy로 바꿈 (vitaut.net 2026-08) | 완료: yyjson 0.13.0의 f64·f32와 원형 yy_double.c가 모든 유한 값에서 최단 출력임을 증명, 결함 없음 ([#171](https://github.com/Perdume/proofworks/pull/171)) |
 | [OP-06](OP-06-xjb-proof.md) | xjb 실수 출력기 증명 + JSON(ECMAScript) 변형 | floatproof | README의 "proof" 절이 `make check` 실행을 가리킴, 문서는 추후 | 완료: 모든 유한 f64·f32에서 최단·최근접 ([#178](https://github.com/Perdume/proofworks/pull/178)) |
 | [OP-07](OP-07-go-strconv-ryu-proof.md) | Go `strconv` 실수 변환(uscale: 최단 출력 + 파싱)의 독립 인증서 | floatproof | 저자 증명은 손 증명 + Ivy 계산이고 알고리즘에 대한 것. 우선순위 낮음(2026-12-09 재조정, 처음엔 Ryū 변형 대상) | 완료: go1.27.5 출력·파싱 인증서, 결함 없음 ([#242](https://github.com/Perdume/proofworks/pull/242)) |
 | [OP-08](OP-08-direct-median-fanout.md) | 직접 중앙값 커널을 CE 네트워크 비용 밑으로 (median9 < 30, median25 < 146) | medianet | Dobbelaere cost는 CE 네트워크만, 팬아웃 자유 프로그램의 공개 결과 없음 | 더 작은 프로그램 없음 ([PR #391](https://github.com/Perdume/proofworks/pull/391), 약 18 프로세스시간: median9 출발점 390개·g=29 kissat 2.5시간 답 없음, median25 재합성 6종). 덤: median25 마지막 10개 연산 최적(DRAT), 그룹 정렬로 시작하는 median9 8개 모양은 30 필요(DRAT, 5,1,1,1,1은 [PR #398](https://github.com/Perdume/proofworks/pull/398)). 4,3,2 모양·꼬리 14개·g=29는 미결 (RESULTS 3.2) |

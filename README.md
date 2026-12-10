@@ -4,7 +4,7 @@
 실제 레퍼런스 구현(브라우저, git, Go/Python/Node 표준 라이브러리, 공식 적합성 스위트)과
 바이트 단위로 대조한 기록을 저장소에 함께 두고, `make verify`가 그 기록을 다시 확인한다.
 
-- 크레이트 141개(2026-12-10 기준), 외부 의존성 0. 엔진은 `cargo tree -e normal`이 자기 자신 한 줄이고, 여러 엔진을 묶는 번들(proofkit, devfacts, 오프라인 앱 등)만 이 저장소 안의 크레이트에 의존한다. 대부분 `no_std` + `wasm32` 빌드.
+- 크레이트 149개(2026-12-10 기준), 외부 의존성 0. 엔진은 `cargo tree -e normal`이 자기 자신 한 줄이고, 여러 엔진을 묶는 번들(proofkit, devfacts, 오프라인 앱 등)만 이 저장소 안의 크레이트에 의존한다. 대부분 `no_std` + `wasm32` 빌드.
 - 크레이트마다 CLI 하나와 `README.md`, `Makefile`(`verify` / `verify-full` 게이트).
 - 모든 바이너리가 같은 명령줄 규칙(`--help`, `--version`, 종료 코드 0/1/2, `--json` JSON Lines)을 따른다: [CLI.md](CLI.md).
 - 지금 어디까지 됐는지는 [PROGRESS.md](PROGRESS.md), 알려진 빈틈과 후속 작업은 [GAPS.md](GAPS.md).
@@ -311,6 +311,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [zipfix](crates/zipfix) | **압축파일 이름 고치기**: 맥과 윈도우를 오가며 깨진 ZIP 속 한글 이름(자소 분리, CP949)과 `__MACOSX` 찌꺼기를 안의 데이터는 건드리지 않고 고치는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/zipfix/dist/zipfix.html)) + CLI |
 | [ooxml](crates/ooxml) | 칸 값을 그대로 지키는 엑셀(.xlsx) 작성기와 판독기: 글자 칸·15자리 숫자·자릿수 서식·고정 머리글·거르기·시트 나누기·칸별 배경색. 표 1만 개 50만 칸을 openpyxl·LibreOffice가 그대로 읽음 |
 | [xlsxread](crates/xlsxread) | 엑셀(.xlsx·.xlsm) 칸 판독 엔진: 값과 함께 엑셀 화면에 보이는 글자(`2024-01-15`, `00123`, `1,234.50원`)를 서식에서 되살리고 수식, 병합 칸, 숨긴 시트도 읽음. 엑셀을 읽는 앱들이 함께 씀. `no_std`·wasm |
+| [xlslegacy](crates/xlslegacy) | 옛 엑셀(.xls) 판독 엔진: 은행·학교·관공서가 주는 세 종류(엑셀 97-2003·5.0/95 BIFF, HTML 위장 .xls, 엑셀 2003 XML)를 [xlsxread](crates/xlsxread)와 같은 표로 읽음. 수식과 캐시 값, 날짜 서식, 병합 칸, euc-kr. 암호 걸린 파일은 알아보고 알림. `no_std`·wasm |
 | [mdparse](crates/mdparse) | AI 답변 마크다운을 Word·HWP용 문서 모델(문단, 굵게·기울임 런, 목록, 표, 각주, 수식)로 읽는 CommonMark 0.31.2 + GFM 파서. 공식 예제 652/652·672/672 바이트 일치, `**"인용"**을` 같은 한국어 강조는 CJK 개정안 레퍼런스와 4,028건 일치, 병적 입력 선형 시간 |
 | [csvfix](crates/csvfix) | **CSV 엑셀 깨짐 고치기**: CSV를 엑셀에서 열면 깨지는 한글, 사라지는 0, 15자리 넘는 번호, 날짜로 바뀌는 값을 칸마다 미리 보여 주고, 값이 그대로 남는 .xlsx나 엑셀용·옛 프로그램용(CP949)·웹용 CSV로 바꾸는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/csvfix/dist/csvfix.html)) + CLI |
 | [docxwrite](crates/docxwrite) | 워드(.docx) 작성기: 제목은 Word 내장 "제목 1~6"(탐색 창·목차), 9단계 목록은 `numbering.xml`(1. 가. 1)), 표·인용·코드·링크, 한글 글꼴(맑은 고딕, eastAsia) 기본, 보고서·공문 양식. 무작위 문서 2,000개를 LibreOffice가 같은 구조로 읽고 ECMA-376 스키마 통과. `hwpxwrite`와 같은 문서 모델·JSON |
@@ -323,7 +324,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [sheetmerge](crates/sheetmerge) | **엑셀 합치기**: 지점·반·월별 엑셀·CSV 수십 개(압축파일도)를 한 표로. 제목 줄 밑 머리글 찾기, 순서·이름이 다른 열 맞추기(`금액(원)`=`금액`, `연락처`↔`전화번호`는 물어봄), 합계·빈 줄·중복 빼기, 출처 열, 0과 긴 번호를 지키는 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetmerge/dist/sheetmerge.html)) + CLI |
 | [tablediff](crates/tablediff) | 표 비교·합치기 엔진: 키 열 추천, 키나 순서로 짝지은 줄 차이와 바뀐 칸, 중복·빈 키, 옮긴 줄, 여러 표의 머리글 맞추기, 중복을 뺀 합치기. `no_std`·wasm |
 | [satkit](crates/satkit) | SAT·MaxSAT 풀이 엔진: 브라우저에서도 도는 CDCL 풀이기, 부딪치는 조건 골라내기, DRAT 증명 출력과 검사기, 개수·가중치 조건 변환, 가중 MaxSAT. 자리 배치와 시험 감독 배정이 씀. `no_std` |
-| [rostermodel](crates/rostermodel) | 근무표 조건 엔진: 필요 인원·경력자·금지 순서·연속 제한·휴무 수·요청·공정성을 가중 MaxSAT 식으로 바꾸고, 풀이를 근무표로 되돌리고, 어긴 조건을 말로 설명(`5일 D: 1명 부족 (필요 5명, 배정 4명)`). `no_std`·wasm |
+| [rostermodel](crates/rostermodel) | 근무표 조건 엔진: 필요 인원·경력자·금지 순서·연속 제한·휴무 수·요청·공정성을 가중 MaxSAT 식으로 바꾸고, 풀이를 근무표로 되돌리고, 어긴 조건을 말로 설명(`5일 D: 1명 부족 (필요 5명, 배정 4명)`). [dutyroster](crates/dutyroster)의 엔진. `no_std`·wasm |
 | [seatplan](crates/seatplan) | **자리 배치·모둠 편성**: 떨어뜨리기·짝으로·앞쪽 줄·자리 고정·지난번 짝 피하기를 모두 지키고 남녀·수준을 고르게 맞춘 배치를 [satkit](crates/satkit)으로 찾고, 안 되면 부딪치는 조건만 골라(DRAT 증명 검사) 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/seatplan/dist/seatplan.html)) + CLI. 다시 섞기, 손으로 바꾸기, 인쇄·엑셀·기록 파일 |
 | [proctor](crates/proctor) | **시험 감독 배정**: 시험 시간표·교사 명단(과목, 담임 반, 감면 %, 빠지는 날)·고사실(정·부감독, 복도)을 엑셀로 넣으면 자기 과목 시간·담임 반·하루 최대·연속 교시를 모두 지키고 감면 비율대로 고르게(1교시·끝 교시, 정·부도) 나눈 배정을 [satkit](crates/satkit)으로 찾고, 안 되면 부딪치는 조건만 말로(DRAT 증명 검사) 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/proctor/dist/proctor.html)) + CLI. 칸 고치기·고정하고 다시 배정, 인쇄용 엑셀 두 시트, 교사별 .ics |
 | [choicealloc](crates/choicealloc) | 희망 배정 엔진: 지망 순위(또는 점수)와 정원으로 정해진 정책에서 가장 좋은 배정을 최소 비용 흐름으로 찾고, 최적성 증명서와 독립 검사기를 함께 줌. 학교에서 흔한 방식과 비교. 위원 배정과 동아리 배정이 씀. `no_std` |
@@ -333,7 +334,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [drawproof](crates/drawproof) | 검증 가능한 추첨 엔진: 비밀과 명단을 먼저 약속하고, 나중에 정해지는 공개 값을 섞어 치우침 없이 뽑고(SHA-256), 누구나 다시 확인할 수 있는 글 기록을 남김. `no_std` |
 | [img2pdf](crates/img2pdf) | **사진을 PDF로**: 서류 사진·스캔·캡처 여러 장을 PDF 하나로. JPEG은 그림 데이터를 한 바이트도 바꾸지 않고 넣고(화질 손실 0), 휴대폰 EXIF 방향대로 바로 세우고, 위치정보·촬영 정보는 빼고, 용량 상한을 주면 그 안으로 줄이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/img2pdf/dist/img2pdf.html)) + CLI. 자르기·비스듬한 문서 펴기, pypdf·poppler로 검증 |
 | [gongmun](crates/gongmun) | 공문서 표기 점검·자동 수정 엔진: 날짜 `2026. 12. 9.`·틀린 요일, 24시각제 시각, 금액 `금113,560원(금일십일만삼천오백육십원)`과 한글 불일치, 항목 기호 1.→가.→1)→가)→(1)→(가)→①→㉮, `끝.`·붙임, 쌍점·쉼표·괄호와 괄호 뒤 조사, 맞춤법·띄어쓰기·다듬은 말·극존칭. 규칙마다 2025 행정업무운영 편람 쪽수 |
-| [hangulkit](crates/hangulkit) | 한글 처리 엔진(es-hangul 2.4.0과 같은 결과): 자모 분해·조합, 초성 검색(`ㄱㅅ`→`검색`), 받침, 조사(`URL`+으로/로→`URL로`), 숫자·금액 읽기와 되읽기, 공문서 금액 `금113,560원(금일십일만삼천오백육십원)`, 표준 발음, 로마자 표기, 두벌식 자판 변환. es-hangul 자체 테스트 965건·무작위 9,000건 차분 일치, 로마자 표기법 공식 예시 94건 대조, C 헤더·WASM·JS 래퍼 |
+| [hangulkit](crates/hangulkit) | 한글 처리 엔진(es-hangul 2.4.0과 같은 결과): 자모 분해·조합, 초성 검색(`ㄱㅅ`→`검색`), 받침, 조사(`URL`+으로/로→`URL로`), 숫자·금액 읽기와 되읽기, 공문서 금액 `금113,560원(금일십일만삼천오백육십원)`, 표준 발음, 로마자 표기, 두벌식 자판 변환. es-hangul 자체 테스트 965건·무작위 9,000건 차분 일치, 로마자 표기법 공식 예시 94건 대조, [C 헤더·WASM·JS 래퍼](crates/hangulkit-ffi) |
 | [dutyroster](crates/dutyroster) | **근무표 짜기**: 병동 3교대·2교대·당직 근무표를 조건(필요 인원, 경력자, 금지 순서, 연속 제한, 휴무 수, 요청, 공정성)을 [rostermodel](crates/rostermodel) 규칙으로 바꿔 MaxSAT([satkit](crates/satkit))으로 짜고, 사람이 모자라면 부족한 자리를 알려 주며, 손으로 고친 칸을 다시 점검하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/dutyroster/dist/dutyroster.html)) + CLI |
 | [gongmunapp](crates/gongmunapp) | **공문서 점검기**: 공문 본문을 붙여 넣으면 편람 표기 위반마다 밑줄과 이유·근거 쪽수를 보여 주고, 하나씩·종류별·전부 고쳐 처음 글과 비교한 뒤 복사하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/gongmun/dist/gongmun.html)) + CLI. 금액 한글 변환, 날짜·시각 변환, 민원 문서 모드 |
 | [neiscount](crates/neiscount) | 학교생활기록부 글자수 엔진: 나이스 바이트(기재요령 각주대로 한글 3·영문·숫자 1·엔터 1), 학교급·학년도별 영역 한도(2024 고, 2025·2026 초·중·고), 한도에 맞춰 문장 끝에서 자르기, 기재요령이 금지한 표현 16개 범주(공인어학시험·교외대회·대학명·부모 직업 등)를 근거 쪽수와 함께 찾음. 규칙은 학년도별 데이터 파일 |
@@ -345,6 +346,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [stampcut](crates/stampcut) | **도장·서명 배경 제거**: 스캔·휴대폰 사진의 도장·서명에서 종이와 그림자를 지우고 잉크만 남겨, 정한 mm·DPI(PNG `pHYs` 기록)의 투명 PNG로 만드는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/stampcut/dist/stampcut.html)) + CLI. 잉크 색 고르기·통일, 회전·자르기, 여러 장 ZIP. 받은 파일이 엔진 결과와 바이트 단위로 같음 |
 | [inkmask](crates/inkmask) | 도장·서명의 **잉크만 남기는** 엔진: 그림자와 조명 기울기를 걷어 내고 잉크 색을 찾아 종이를 투명하게. 정수 연산만 써서 네이티브와 wasm의 결과가 바이트 단위로 같음. `no_std`·wasm |
 | [wdiff](crates/wdiff) | 한국어 문서 비교 엔진: 계약서·규정 두 판에서 바뀐 곳을 어절·글자 단위로 짚고(`30일 → 60일`, `9,400,000원 → 9,900,000원`) 금액·날짜·기간·비율·조항 번호 변경을 따로 표시. 문단 patience 정렬 → 어절 Myers → 글자 차이, 옮긴 문단(번호 바뀐 조항 포함), 띄어쓰기·숫자 표기만 바뀐 곳 거르기. 100쪽 25 ms |
+| [simdoc](crates/simdoc) | 여러 글 사이 **같은 구간 찾기** 엔진: 모든 글 쌍에서 겹치는 구간을 원문 위치로 돌려줌(위노잉, MOSS 방식). 띄어쓰기·문장 부호·대소문자가 달라도 19자 이상 겹치면 반드시 찾고, 과제 안내문처럼 모두에게 있는 글은 뺌. `no_std`·wasm |
 | [sheetdiff](crates/sheetdiff) | **엑셀 비교**: 명단·재고·정산 파일의 옛 판과 새 판에서 추가된 줄, 삭제된 줄, 바뀐 칸을 찾아 색칠한 .xlsx 보고서로 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetdiff/dist/sheetdiff.html)) + CLI. 키 열 추천, 머리글 행·열 순서 맞추기, CSV(CP949)와 엑셀 섞어 비교 |
 | [pseudocheck](crates/pseudocheck) | **가명처리 적정성 검사**: 엑셀·CSV 자료에서 나이·성별·지역·날짜 조합으로 혼자 드러나는 사람과 k명 미만 무리를 세고, 어디까지 뭉개면 k-익명성(과 l-다양성)을 맞추는지 최소 통과 조합을 모두 표로 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/pseudocheck/dist/pseudocheck.html)) + CLI. 식별자 열 지우기, 생년월일→나이, 주소 표기 흔들림, 읽지 못한 값 보고, 처리 내역 시트가 든 엑셀과 검토 보고서(.hwpx/.docx). 적정 여부는 판정하지 않음 |
 | [doccompare](crates/doccompare) | **문서 비교**: 계약서·규정·보도자료의 옛 판과 새 판(워드 .docx, 한글 .hwp·.hwpx, ODT, PDF, TXT, 붙여넣은 글을 섞어도 됨)에서 바뀐 곳을 낱말·글자 단위로 짚고, 금액·날짜·기간·비율·조항 번호 변경을 맨 위에 모아 "제5조(대금 지급) · 표 1 · 2행 3열"처럼 위치와 함께 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/doccompare/dist/doccompare.html)) + CLI. 나란히·한 줄 보기, 옮긴 문단, 변경 추적 수락·거부, PDF는 줄을 문단으로 잇고 머리말·쪽 번호를 빼고 읽음(스캔 PDF는 안내), 인쇄용 보고서·CSV. `wdiff`·`doctext`·`hwp5read`·`pdfpages`·`pdftext`·`zipkit`·`hanenc` 묶음 |

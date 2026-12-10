@@ -1,7 +1,7 @@
 # CANDIDATES-NONDEV-INDEX — 비개발자용 도구 작업 전체 목록
 
 2026-12-10 기준. 1~11회차에서 고른 작업 79개(엔진 36, 앱 43)를 한 표로 모았다. 12회차는 조사·실측만 하고 구현을 요청하지 않았다(아래 "보류"). 근거·실측·의존 순서는 회차별 문서에 있다.
-브리프 원문은 프로젝트 파일 `nondev/<폴더>/`에 있고, 공통 규칙은 `nondev/briefs/_common.md`다. `main`은 크레이트가 저장소에 있다는 뜻이고, 79개 중 56개다. 6개는 열린 PR에 있고 17개는 시작 전이다.
+브리프 원문은 프로젝트 파일 `nondev/<폴더>/`에 있고, 공통 규칙은 `nondev/briefs/_common.md`다. `main`은 크레이트가 저장소에 있다는 뜻이고, 79개 중 62개다. 17개는 시작 전이다.
 
 | 회차 | 작업 | 크레이트 | 종류 | 무엇 | 상태 | 브리프 |
 |---|---|---|---|---|---|---|
@@ -20,10 +20,10 @@
 | [2회차](CANDIDATES-NONDEV-2.md) | R2-09 | gongmun | 엔진 | 공문서 표기 점검·자동 수정 | [main](../crates/gongmun) | `briefs2/R2-09-gongmun.md` |
 | [2회차](CANDIDATES-NONDEV-2.md) | R2-10 | gongmunapp | 앱 | 공문서 점검기 | [main](../crates/gongmunapp) | `briefs2/R2-10-gongmunapp.md` |
 | [2회차](CANDIDATES-NONDEV-2.md) | R2-11 | jpegmeta | 엔진 | 사진 메타데이터 판독·제거·DPI 기록 | [main](../crates/jpegmeta) | `briefs2/R2-11-jpegmeta.md` |
-| [2회차](CANDIDATES-NONDEV-2.md) | R2-12 | photofit | 앱 | 사진 용량·규격 맞추기 | PR [#182](https://github.com/Perdume/proofworks/pull/182) | `briefs2/R2-12-photofit.md` |
+| [2회차](CANDIDATES-NONDEV-2.md) | R2-12 | photofit | 앱 | 사진 용량·규격 맞추기 | [main](../crates/photofit) | `briefs2/R2-12-photofit.md` |
 | [2회차](CANDIDATES-NONDEV-2.md) | R2-13 | secretscan | 엔진 | 비밀 키 탐지·검증·가리기 | [main](../crates/secretscan) | `briefs2/R2-13-secretscan.md` |
 | [2회차](CANDIDATES-NONDEV-2.md) | R2-14 | secretmask | 앱 | 비밀 가리개(CLI + 앱) | [main](../crates/secretmask) | `briefs2/R2-14-secretmask.md` |
-| [2회차](CANDIDATES-NONDEV-2.md) | R2-15 | hangulkit | 엔진 | 한글 처리 라이브러리 (es-hangul 동작 호환) | PR [#212](https://github.com/Perdume/proofworks/pull/212) | `briefs2/R2-15-hangulkit.md` |
+| [2회차](CANDIDATES-NONDEV-2.md) | R2-15 | hangulkit | 엔진 | 한글 처리 라이브러리 (es-hangul 동작 호환) | [main](../crates/hangulkit) | `briefs2/R2-15-hangulkit.md` |
 | [3회차](CANDIDATES-NONDEV-3.md) | R3-01 | wdiff | 엔진 | 한국어에 맞춘 문서 비교 | [main](../crates/wdiff) | `briefs3/R3-01-wdiff.md` |
 | [3회차](CANDIDATES-NONDEV-3.md) | R3-02 | doctext | 엔진 | 워드·한글(HWPX)·ODT 본문 추출 | [main](../crates/doctext) | `briefs3/R3-02-doctext.md` |
 | [3회차](CANDIDATES-NONDEV-3.md) | R3-03 | doccompare | 앱 | 문서 비교 | [main](../crates/doccompare) | `briefs3/R3-03-doccompare.md` |
@@ -38,7 +38,7 @@
 | [3회차](CANDIDATES-NONDEV-3.md) | R3-12 | mailmerge | 앱 | 문구 만들기 — 이름 넣은 문자·메일, 조사 자동 | 시작 전 | `briefs3/R3-12-mailmerge.md` |
 | [4회차](CANDIDATES-NONDEV-4.md) | R4-01 | satkit | 엔진 | 브라우저에서 도는 SAT·MaxSAT 풀이기 (증명 출력) | [main](../crates/satkit) | `briefs4/R4-01-satkit.md` |
 | [4회차](CANDIDATES-NONDEV-4.md) | R4-02 | rostermodel | 엔진 | 근무표 조건을 SAT·MaxSAT 식으로 | [main](../crates/rostermodel) | `briefs4/R4-02-rostermodel.md` |
-| [4회차](CANDIDATES-NONDEV-4.md) | R4-03 | dutyroster | 앱 | 근무표 짜기 | PR [#197](https://github.com/Perdume/proofworks/pull/197) | `briefs4/R4-03-dutyroster.md` |
+| [4회차](CANDIDATES-NONDEV-4.md) | R4-03 | dutyroster | 앱 | 근무표 짜기 | [main](../crates/dutyroster) | `briefs4/R4-03-dutyroster.md` |
 | [4회차](CANDIDATES-NONDEV-4.md) | R4-04 | seatplan | 앱 | 자리 배치·모둠 편성 | [main](../crates/seatplan) | `briefs4/R4-04-seatplan.md` |
 | [4회차](CANDIDATES-NONDEV-4.md) | R4-05 | icskit | 엔진 | iCalendar(.ics) 작성·판독·검사 | 시작 전 | `briefs4/R4-05-icskit.md` |
 | [4회차](CANDIDATES-NONDEV-4.md) | R4-06 | vcardkit | 엔진 | 연락처(.vcf) 작성·판독 | 시작 전 | `briefs4/R4-06-vcardkit.md` |
@@ -54,9 +54,9 @@
 | [5회차](CANDIDATES-NONDEV-5.md) | R5-05 | kakaolog | 엔진 | 카카오톡 대화 내보내기 판독 | [main](../crates/kakaolog) | `briefs5/R5-05-kakaolog.md` |
 | [5회차](CANDIDATES-NONDEV-5.md) | R5-06 | chatlog | 앱 | 카톡 대화 정리 | [main](../crates/chatlog) | `briefs5/R5-06-chatlog.md` |
 | [5회차](CANDIDATES-NONDEV-5.md) | R5-07 | photosort | 앱 | 사진 정리 — 찍은 날짜로 이름 바꾸기·중복 찾기 | [main](../crates/photosort) | `briefs5/R5-07-photosort.md` |
-| [6회차](CANDIDATES-NONDEV-6.md) | R6-01 | cfbkit | 엔진 | MS 복합 문서(CFB) 읽기·쓰기 | PR [#330](https://github.com/Perdume/proofworks/pull/330) | `briefs6/R6-01-cfbkit.md` |
+| [6회차](CANDIDATES-NONDEV-6.md) | R6-01 | cfbkit | 엔진 | MS 복합 문서(CFB) 읽기·쓰기 | [main](../crates/cfbkit) | `briefs6/R6-01-cfbkit.md` |
 | [6회차](CANDIDATES-NONDEV-6.md) | R6-02 | lockkit | 엔진 | 암호를 아는 파일 열기·암호 걸기(엑셀·워드·PDF·AES zip) | [main](../crates/lockkit) | `briefs6/R6-02-lockkit.md` |
-| [6회차](CANDIDATES-NONDEV-6.md) | R6-03 | xlslegacy | 엔진 | 옛 엑셀(.xls) 세 종류를 표로 | PR [#346](https://github.com/Perdume/proofworks/pull/346) | `briefs6/R6-03-xlslegacy.md` |
+| [6회차](CANDIDATES-NONDEV-6.md) | R6-03 | xlslegacy | 엔진 | 옛 엑셀(.xls) 세 종류를 표로 | [main](../crates/xlslegacy) | `briefs6/R6-03-xlslegacy.md` |
 | [6회차](CANDIDATES-NONDEV-6.md) | R6-04 | filelock | 앱 | 파일 암호 열기·걸기 | 시작 전 | `briefs6/R6-04-filelock.md` |
 | [6회차](CANDIDATES-NONDEV-6.md) | R6-05 | payslip | 앱 | 급여명세서 나눠 보내기 | 시작 전 | `briefs6/R6-05-payslip.md` |
 | [6회차](CANDIDATES-NONDEV-6.md) | R6-06 | shipform | 앱 | 주문서 → 택배 양식 | 시작 전 | `briefs6/R6-06-shipform.md` |
@@ -68,7 +68,7 @@
 | [7회차](CANDIDATES-NONDEV-7.md) | R7-05 | hwpconv | 앱 | 한글 .hwp를 HWPX·워드·텍스트로 | [main](../crates/hwpconv) | `briefs7/R7-05-hwpconv.md` |
 | [8회차](CANDIDATES-NONDEV-8.md) | R8-01 | fname | 엔진 | 파일 이름 규칙·검사·바꾸기 계획 | [main](../crates/fname) | `briefs8/R8-01-fname.md` |
 | [8회차](CANDIDATES-NONDEV-8.md) | R8-02 | renamer | 앱 | 파일 이름 일괄 정리 | [main](../crates/renamer) | `briefs8/R8-02-renamer.md` |
-| [8회차](CANDIDATES-NONDEV-8.md) | R8-03 | simdoc | 엔진 | 여러 글 사이 같은 구간 찾기(위노잉) | PR [#368](https://github.com/Perdume/proofworks/pull/368) | `briefs8/R8-03-simdoc.md` |
+| [8회차](CANDIDATES-NONDEV-8.md) | R8-03 | simdoc | 엔진 | 여러 글 사이 같은 구간 찾기(위노잉) | [main](../crates/simdoc) | `briefs8/R8-03-simdoc.md` |
 | [8회차](CANDIDATES-NONDEV-8.md) | R8-04 | copycheck | 앱 | 과제 서로 베낀 곳 찾기 | 시작 전 | `briefs8/R8-04-copycheck.md` |
 | [9회차](CANDIDATES-NONDEV-9.md) | R9-01 | pdftext | 엔진 | PDF 글자·위치·선 꺼내기와 표 되살리기 | [main](../crates/pdftext) | `briefs9/R9-01-pdftext.md` |
 | [9회차](CANDIDATES-NONDEV-9.md) | R9-02 | pdftable | 앱 | PDF 표 → 엑셀 | 시작 전 | `briefs9/R9-02-pdftable.md` |
