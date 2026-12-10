@@ -501,8 +501,13 @@ pub fn lint(src: &[u8]) -> Report {
         let mut words = shell_heredoc_words(&n.original);
         words.sort();
         words.dedup();
+        // The heredocs buildkit opened, sorted: comparing every word with
+        // every heredoc took the square of the line on one long line of
+        // `<<E1 <<E2 ...` (40,000 heredocs, 740 KB, took 2.7 s).
+        let mut opened: Vec<&[u8]> = n.heredocs.iter().map(|h| &h.name[..]).collect();
+        opened.sort_unstable();
         for w in words {
-            if n.heredocs.iter().any(|h| h.name == w) {
+            if opened.binary_search(&&w[..]).is_ok() {
                 continue;
             }
             let close = by_content.get(&w[..]).and_then(|v| {

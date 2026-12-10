@@ -3,6 +3,7 @@
 //! needs: the effective `USER` (checked against buildkit's own
 //! `dockerfile2llb` in `make verify-full`) and where each instruction came from.
 
+use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use crate::parser::{Arg, Dockerfile, Node, resolve_command};
@@ -102,21 +103,37 @@ pub fn stages(df: &Dockerfile) -> Vec<Stage> {
                 }
                 _ => None,
             };
-            // dockerfile2llb looks the base up as written among the
-            // (lowercased) names of the stages before it.
-            let parent = out
-                .iter()
-                .rposition(|s| s.name.as_deref() == Some(&base[..]));
             out.push(Stage {
                 from_index: i,
                 base,
                 name,
-                parent,
+                parent: None,
                 instructions: Vec::new(),
             });
         } else if let Some(s) = out.last_mut() {
             s.instructions.push(i);
         }
+    }
+    // dockerfile2llb looks the base up as written among the (lowercased)
+    // names of the stages before it and takes the last one of that name. The
+    // last stage of each name so far is kept in a map: searching all earlier
+    // stages again for every FROM took the square of the number of stages
+    // (80,000 `FROM scratch` lines, 1 MB, took 11 s).
+    let parents: Vec<Option<usize>> = {
+        let mut last: BTreeMap<&[u8], usize> = BTreeMap::new();
+        out.iter()
+            .enumerate()
+            .map(|(k, s)| {
+                let parent = last.get(&s.base[..]).copied();
+                if let Some(nm) = &s.name {
+                    last.insert(&nm[..], k);
+                }
+                parent
+            })
+            .collect()
+    };
+    for (s, parent) in out.iter_mut().zip(parents) {
+        s.parent = parent;
     }
     out
 }
