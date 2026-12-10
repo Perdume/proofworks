@@ -253,6 +253,7 @@ JSON_CASES = [
     ("sheetmerge", ["plan", "--json", "{r:crates/sheetmerge/tests/data/many/in/지점01.xlsx}", "{f:a,b\n1," + NASTY + "\n}"]),
     ("tablediff", ["diff", "--json", "{f:id,v\n1," + NASTY + "\n}", "{f:id,v\n1,x\n2,y\n}", "--key", "id"]),
     ("tablediff", ["align", "--json", "{f:연락처," + NASTY + "\n1,2\n}", "{f:전화번호\n1\n}"]),
+    ("cfbkit", ["list", "--json", "{r:crates/cfbkit/tests/data/py-v3.cfb}", "{f:" + NASTY + "}"]),
     ("zipfix", ["check", "--json", "{r:crates/zipfix/tests/data/mac-finder.zip}"]),
     ("zipfix", ["check", "--json", "{f:" + NASTY + "}"]),
     ("lockdiff", ["--json", "{r:crates/lockdiff/tests/data/npm/basic-old-v3.json}",
