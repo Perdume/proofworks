@@ -189,6 +189,8 @@ JSON_CASES = [
     ("ipresolve", ["--json", NASTY, "127.1"]),
     ("mimeguard", ["check", "--json", NASTY]), ("mimeguard", ["headers", "--json", "text/html", NASTY]),
     ("multiguard", ["verify", "--json", "-b", "x", "{f:" + NASTY + "}"]),
+    ("pathguard", ["check", "--json", NASTY, "../app2/x"]), ("pathguard", ["api", "--json", NASTY, "docs/x"]),
+    ("pathguard", ["find", "--json", "--depth", "2", "py.abspath-startswith", "go.islocal"]),
     ("tarsync", ["verify", "--json", "{f:" + NASTY + "}"]),
     ("urlguard", ["diff", "--json", "http://a/" + NASTY]), ("urlguard", ["check", "--json", "http://a\\b/"]),
     ("yamlguard", ["check", "--json", "{f:k: [v, &a w, *a]\n}", "{f:k: '" + NASTY.replace("'", "''") + "'\n" + NASTY + ": x\n}", "{f:" + NASTY + "}"]),

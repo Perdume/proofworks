@@ -38,7 +38,9 @@ pathguard list  [--json]                 # the checks and the code each one mode
 An `INPUT` of `-` reads one input per line from standard input. Exit status
 0 means nothing escaped, 1 that an input escaped a check (`check`, `find`),
 2 a usage or I/O error. `--json` prints one object per input (or per check
-for `find`).
+for `find`) in the workspace's common shape ([CLI.md](../../CLI.md)): `input`,
+`ok`, one finding per escape (`pathguard/<kind>`), then the details. `list
+--json` prints the catalog.
 
 ```console
 $ pathguard check --os posix '../app2/x'

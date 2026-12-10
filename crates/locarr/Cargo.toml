@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 homepage = "https://github.com/Perdume/proofworks/tree/main/crates/locarr"
 publish = false
-keywords = ["locating-array", "combinatorial-testing", "fault-localization", "pairwise", "covering-array"]
+keywords = ["locating-array", "combinatorial", "fault-localization", "pairwise", "covering-array"]
 categories = ["development-tools::testing", "mathematics"]
 
 [dependencies]

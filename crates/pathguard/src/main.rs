@@ -1,9 +1,15 @@
 //! `pathguard` command line: run the catalog of path-traversal checks on
 //! inputs, show what each language's path API does with an input, and
 //! search for the shortest inputs that get past a check.
+// a byte-for-byte copy of scripts/cli_std.rs (scripts/cli-sync.sh): not reformatted here
+#[rustfmt::skip]
+#[path = "cli_std.rs"]
+mod cli;
+
 use std::io::{BufRead, Write};
 use std::process::ExitCode;
 
+use cli::json_str as js;
 use pathguard::api;
 use pathguard::idiom::{self, Ctx, Idiom, Status, Verdict};
 use pathguard::land::Os;
@@ -135,24 +141,6 @@ impl Opts {
     }
 }
 
-fn js(s: &str) -> String {
-    let mut o = String::with_capacity(s.len() + 2);
-    o.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            '\n' => o.push_str("\\n"),
-            '\r' => o.push_str("\\r"),
-            '\t' => o.push_str("\\t"),
-            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
-}
-
 /// An input as the user would type it in single quotes; control characters
 /// and `'` are escaped so the line stays readable.
 fn quote(s: &str) -> String {
@@ -208,6 +196,12 @@ fn describe(v: &Verdict) -> String {
     }
 }
 
+/// One escape as a `--json` finding (CLI.md): the rule is the kind of escape.
+fn finding(check: &str, v: &Verdict, how: &str) -> String {
+    let kind = v.kind.map_or("escape", |k| k.name());
+    cli::finding_with(&format!("pathguard/{kind}"), "high", how, &format!("\"check\":{}", js(check)))
+}
+
 fn selected(o: &Opts) -> Vec<&'static Idiom> {
     idiom::catalog().iter().filter(|i| o.wants(i.os)).collect()
 }
@@ -236,14 +230,14 @@ fn cmd_check(o: &Opts, out: &mut impl Write) -> Result<bool, String> {
                     )
                 })
                 .collect();
-            writeln!(
-                out,
-                "{{\"input\":{},\"escapes\":{},\"results\":[{}]}}",
-                js(&input),
-                escaped.len(),
-                items.join(",")
-            )
-            .map_err(|e| e.to_string())?;
+            let findings: Vec<String> = results
+                .iter()
+                .filter(|(_, v)| v.status == Status::Escapes)
+                .map(|(i, v)| finding(i.id, v, &format!("{} {}", i.id, describe(v))))
+                .collect();
+            let report = format!("{{\"escapes\":{},\"results\":[{}]}}", escaped.len(), items.join(","));
+            writeln!(out, "{}", cli::json_line(&input, escaped.is_empty(), &findings, &report))
+                .map_err(|e| e.to_string())?;
             continue;
         }
         writeln!(out, "input {}", quote(&input)).map_err(|e| e.to_string())?;
@@ -285,7 +279,8 @@ fn cmd_api(o: &Opts, out: &mut impl Write) -> Result<(), String> {
                     )
                 })
                 .collect();
-            writeln!(out, "{{\"input\":{},\"rows\":[{}]}}", js(&input), items.join(",")).map_err(|e| e.to_string())?;
+            let report = format!("{{\"rows\":[{}]}}", items.join(","));
+            writeln!(out, "{}", cli::json_line(&input, true, &[], &report)).map_err(|e| e.to_string())?;
             continue;
         }
         writeln!(out, "input {}", quote(&input)).map_err(|e| e.to_string())?;
@@ -343,8 +338,12 @@ fn cmd_find(o: &Opts, out: &mut impl Write) -> Result<bool, String> {
                     )
                 })
                 .collect();
-            writeln!(
-                out,
+            let findings: Vec<String> = r
+                .witnesses
+                .iter()
+                .map(|w| finding(i.id, &w.verdict, &format!("{} {}", quote(&w.input), describe(&w.verdict))))
+                .collect();
+            let report = format!(
                 "{{\"check\":{},\"os\":{},\"escapes\":{},\"max_tokens\":{},\"evaluated\":{},\"alphabet\":[{}],\"witnesses\":[{}]}}",
                 js(i.id),
                 js(i.os.name()),
@@ -353,8 +352,8 @@ fn cmd_find(o: &Opts, out: &mut impl Write) -> Result<bool, String> {
                 r.evaluated,
                 alphabet.iter().map(|a| js(a)).collect::<Vec<_>>().join(","),
                 ws.join(",")
-            )
-            .map_err(|e| e.to_string())?;
+            );
+            writeln!(out, "{}", cli::json_line(i.id, !r.escapes(), &findings, &report)).map_err(|e| e.to_string())?;
             continue;
         }
         if r.escapes() {
@@ -401,21 +400,15 @@ fn cmd_list(o: &Opts, out: &mut impl Write) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    cli::std_flags(USAGE);
+    let args: Vec<String> = cli::args().skip(1).collect();
     let Some(cmd) = args.first() else {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    };
+    if cmd == "help" {
         println!("{USAGE}");
         return ExitCode::SUCCESS;
-    };
-    match cmd.as_str() {
-        "-h" | "--help" | "help" => {
-            println!("{USAGE}");
-            return ExitCode::SUCCESS;
-        }
-        "-V" | "--version" => {
-            println!("pathguard {}", env!("CARGO_PKG_VERSION"));
-            return ExitCode::SUCCESS;
-        }
-        _ => {}
     }
     let o = match parse(&args[1..]) {
         Ok(o) => o,
