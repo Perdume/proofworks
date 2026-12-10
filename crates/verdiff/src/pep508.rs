@@ -46,6 +46,7 @@
 //! ```
 
 use alloc::borrow::ToOwned;
+use alloc::collections::BTreeSet;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec;
@@ -889,17 +890,20 @@ impl Marker {
 
     /// The variables the marker reads, in order of first use.
     pub fn variables(&self) -> Vec<String> {
-        fn walk(nodes: &[Node], out: &mut Vec<String>) {
+        // `seen` answers "used before?" without a walk over `out`, which cost
+        // the square of the number of comparisons (a value compared with a
+        // value names a new "variable" each time).
+        fn walk<'a>(nodes: &'a [Node], out: &mut Vec<String>, seen: &mut BTreeSet<&'a str>) {
             for n in nodes {
                 match n {
-                    Node::Group(inner) => walk(inner, out),
+                    Node::Group(inner) => walk(inner, out, seen),
                     Node::Compare(l, _, r) => {
                         let key = match (l, r) {
                             (Operand::Variable(v), _) => v,
                             (Operand::Value(_), Operand::Variable(v)) => v,
                             (Operand::Value(_), Operand::Value(v)) => v,
                         };
-                        if !out.contains(key) {
+                        if seen.insert(key.as_str()) {
                             out.push(key.clone());
                         }
                     }
@@ -908,7 +912,7 @@ impl Marker {
             }
         }
         let mut out = Vec::new();
-        walk(&self.nodes, &mut out);
+        walk(&self.nodes, &mut out, &mut BTreeSet::new());
         out
     }
 

@@ -147,6 +147,12 @@ fn reason(set: &SpecifierSet, v: &Verdict) -> String {
 
 fn cmd_match(set_text: &str, items: &[String], pre: Option<bool>, json: bool) {
     let set = parse_set(set_text, json);
+    // Once, not for every VERSION.
+    let normalized = if json {
+        json_str(&set.to_string())
+    } else {
+        String::new()
+    };
     let mut all = true;
     for item in items {
         let v = set.check(item, pre);
@@ -161,7 +167,7 @@ fn cmd_match(set_text: &str, items: &[String], pre: Option<bool>, json: bool) {
                 "{{\"input\":{},\"ok\":{},\"specifiers\":{},\"version\":{},\"excluded_by\":{},\"rule\":{},\"prerelease\":{},\"prerelease_blocked\":{},\"prerelease_if_no_final\":{},\"reason\":{}}}",
                 json_str(item),
                 v.matches,
-                json_str(&set.to_string()),
+                normalized,
                 json_opt(v.version.as_ref().map(Pep440::to_string)),
                 json_opt(v.excluded_by.map(|i| set.specifiers()[i].to_string())),
                 json_opt(rule.map(String::from)),
@@ -183,10 +189,13 @@ fn cmd_filter(set_text: &str, items: &[String], pre: Option<bool>, json: bool) {
     let set = parse_set(set_text, json);
     let kept = set.filter(items.iter().map(String::as_str), pre);
     if json {
+        // A set of the kept strings: searching the kept list for every item
+        // cost the square of the number of items.
+        let kept_set: std::collections::BTreeSet<&str> = kept.iter().copied().collect();
         let dropped: Vec<&str> = items
             .iter()
             .map(String::as_str)
-            .filter(|i| !kept.contains(i))
+            .filter(|i| !kept_set.contains(i))
             .collect();
         println!(
             "{{\"input\":{},\"ok\":{},\"specifiers\":{},\"prereleases\":{},\"kept\":{},\"dropped\":{}}}",

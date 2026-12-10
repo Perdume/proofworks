@@ -392,8 +392,20 @@ fn num_greedy(b: &[u8], pos: usize) -> Vec<(usize, Option<(usize, usize)>)> {
 /// One way to match an optional group: where it ends and what it captured.
 type Alt<T> = (usize, Option<T>);
 
+/// A captured number as the span of its digits in the input, `None` when the
+/// label has no number (`0`). A group has one alternative for every length of
+/// its digit run, so the text is made only for the alternative [`parse`]
+/// returns ([`num_text`]): making it for each one cost the square of the run's
+/// length (`1.2.3-` and 100,000 digits took seconds).
+type Num = Option<(usize, usize)>;
+
+/// The normalized text of a captured number.
+fn num_text(b: &[u8], n: Num) -> String {
+    n.map_or_else(|| "0".into(), |(x, y)| norm_num(&b[x..y]))
+}
+
 /// `(?P<pre>[-_\.]?(?P<pre_l>alpha|a|beta|b|preview|pre|c|rc)[-_\.]?(?P<pre_n>[0-9]+)?)?`
-fn pre_alts(b: &[u8], pos: usize) -> Vec<Alt<(PreLabel, String)>> {
+fn pre_alts(b: &[u8], pos: usize) -> Vec<Alt<(PreLabel, Num)>> {
     const LABELS: &[(&str, PreLabel)] = &[
         ("alpha", PreLabel::Alpha),
         ("a", PreLabel::Alpha),
@@ -410,7 +422,6 @@ fn pre_alts(b: &[u8], pos: usize) -> Vec<Alt<(PreLabel, String)>> {
             if let Some(after) = lit(b, s1, word) {
                 for s2 in sep_greedy(b, after) {
                     for (e, n) in num_greedy(b, s2) {
-                        let n = n.map_or_else(|| "0".into(), |(x, y)| norm_num(&b[x..y]));
                         out.push((e, Some((*label, n))));
                     }
                 }
@@ -422,12 +433,12 @@ fn pre_alts(b: &[u8], pos: usize) -> Vec<Alt<(PreLabel, String)>> {
 }
 
 /// `(?P<post>(?:-(?P<post_n1>[0-9]+))|(?:[-_\.]?(?P<post_l>post|rev|r)[-_\.]?(?P<post_n2>[0-9]+)?))?`
-fn post_alts(b: &[u8], pos: usize) -> Vec<Alt<String>> {
+fn post_alts(b: &[u8], pos: usize) -> Vec<Alt<Num>> {
     let mut out = Vec::new();
     if pos < b.len() && b[pos] == b'-' {
         for (e, n) in num_greedy(b, pos + 1) {
-            if let Some((x, y)) = n {
-                out.push((e, Some(norm_num(&b[x..y]))));
+            if n.is_some() {
+                out.push((e, Some(n)));
             }
         }
     }
@@ -436,7 +447,6 @@ fn post_alts(b: &[u8], pos: usize) -> Vec<Alt<String>> {
             if let Some(after) = lit(b, s1, word) {
                 for s2 in sep_greedy(b, after) {
                     for (e, n) in num_greedy(b, s2) {
-                        let n = n.map_or_else(|| "0".into(), |(x, y)| norm_num(&b[x..y]));
                         out.push((e, Some(n)));
                     }
                 }
@@ -448,13 +458,12 @@ fn post_alts(b: &[u8], pos: usize) -> Vec<Alt<String>> {
 }
 
 /// `(?P<dev>[-_\.]?(?P<dev_l>dev)[-_\.]?(?P<dev_n>[0-9]+)?)?`
-fn dev_alts(b: &[u8], pos: usize) -> Vec<Alt<String>> {
+fn dev_alts(b: &[u8], pos: usize) -> Vec<Alt<Num>> {
     let mut out = Vec::new();
     for s1 in sep_greedy(b, pos) {
         if let Some(after) = lit(b, s1, "dev") {
             for s2 in sep_greedy(b, after) {
                 for (e, n) in num_greedy(b, s2) {
-                    let n = n.map_or_else(|| "0".into(), |(x, y)| norm_num(&b[x..y]));
                     out.push((e, Some(n)));
                 }
             }
@@ -528,7 +537,14 @@ pub fn parse(s: &str) -> Option<Pep440> {
                         _ => continue,
                     }
                 };
-                return Some(Pep440 { epoch, release, pre, post, dev, local });
+                return Some(Pep440 {
+                    epoch,
+                    release,
+                    pre: pre.map(|(label, n)| (label, num_text(b, n))),
+                    post: post.map(|n| num_text(b, n)),
+                    dev: dev.map(|n| num_text(b, n)),
+                    local,
+                });
             }
         }
     }
