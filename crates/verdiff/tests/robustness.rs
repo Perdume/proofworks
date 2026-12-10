@@ -183,6 +183,12 @@ fn linear_time_on_long_inputs() {
     ];
     let mut report = Vec::new();
     for (name, bits, make, work) in &cases {
+        // The square takes seconds at an eighth of the larger input (and minutes to hours
+        // at the full sizes), the linear code milliseconds: fail fast on a regression
+        // instead of leaving the gate to run for hours.
+        let probe = make(1 << (bits - 3));
+        let t = time(|| work(&probe));
+        assert!(t < 1.5, "{name}: {} KiB alone took {t:.2} s; linear code takes milliseconds", probe.len() >> 10);
         let (small, large) = (make(1 << (bits - 1)), make(1 << bits));
         let measure = || {
             let a = (0..3).map(|_| time(|| work(&small))).fold(f64::MAX, f64::min);
