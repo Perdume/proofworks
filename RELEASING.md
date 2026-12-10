@@ -14,7 +14,7 @@ git push origin v0.1.0
 태그를 푸시하면 [.github/workflows/release.yml](.github/workflows/release.yml)이 돈다.
 
 1. `make publish-check`: 아래 crates.io 준비 검사.
-2. 5개 타깃에서 56개 바이너리 전부 `cargo build --release`(심벌 제거):
+2. 5개 타깃에서 바이너리 전부(2026-12-10 기준 139개) `cargo build --release`(심벌 제거):
    `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`(둘 다 정적 링크),
    `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-pc-windows-msvc`.
 3. 스모크: 바이너리마다 `--help`를 빈 표준입력으로 한 번 실행해, 로더 오류·크래시·멈춤이 없는지 본다
@@ -65,7 +65,7 @@ proofkit은 묶는 엔진을 정확한 버전으로 고정한다. 문서 예시�
 dry run이 crates.io에 이미 있는 같은 이름의 크레이트(예: `shlex` 0.1.1)를 고르는 것을 막기 위해서다.
 
 `python3 scripts/release.py names`는 각 이름이 crates.io에서 이미 쓰이는지 표로 보여 준다
-(2026-12-09 기준 56개 중 17개 점유).
+(2026-12-10 기준 141개 중 30개 점유, 목록은 [GAPS.md](GAPS.md) G4).
 
 ## crates.io 게시 (결정 후)
 
@@ -74,6 +74,10 @@ dry run이 crates.io에 이미 있는 같은 이름의 크레이트(예: `shlex`
 1. 게시할 크레이트의 이름을 정하고(점유된 이름은 바꿔야 한다), 해당 `Cargo.toml`에서
    `publish = false`를 지운다.
 2. `make publish-check`를 다시 통과시킨다.
-3. 의존 순서대로 게시한다: `k8squantity` 다음 `k8squantity-ffi`. 번들인 `proofkit`은 묶는 엔진 25개를 모두 게시한 뒤 마지막에 낸다.
-   나머지는 서로 의존하지 않는다.
+3. 의존 순서대로 게시한다.
+   - 엔진 먼저. `k8squantity` 다음 `k8squantity-ffi`이고, 나머지 엔진은 서로 의존하지 않는다.
+   - 다음은 엔진을 묶는 번들 35개(`Cargo.toml`에 `bundle = true`). 자기가 묶는 크레이트가 모두 게시된 뒤에 낸다.
+     번들끼리 의존하는 것은 `textmeasure`(→ `globdiff`)와 `devfacts`(→ `composespec`·`globdiff`·`lockdiff`·`mcpserve`·`textmeasure`)다.
+   - `proofkit`(직접 의존 68개)이 마지막이다.
+
    `cargo publish -p <crate>` (crates.io API 토큰 필요).

@@ -6,6 +6,7 @@ Phase 0부터 발굴 라운드마다 낸 후보 보고서를 모은 폴더다. �
 - `CANDIDATES.md`: Phase 0 최종 후보 4선 (1차)
 - `CANDIDATES-<N>.md`: N차 발굴 라운드
 - `CANDIDATES-NONDEV.md`, `CANDIDATES-NONDEV-<N>.md`: 비개발자용 제품 후보 (N회차)
+- [`CANDIDATES-NONDEV-INDEX.md`](CANDIDATES-NONDEV-INDEX.md): 비개발자용 작업 79개와 작업별 상태
 
 ## 새 후보 문서는 이 폴더에 만든다
 

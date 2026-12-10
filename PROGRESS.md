@@ -1,6 +1,17 @@
-# proofworks — 발굴 종합 현황 (Phase 0 roundup)
+# proofworks 진행 현황
 
-마지막 갱신: 2026-12-09. 이 문서는 지금까지의 발굴 라운드(candidates/CANDIDATES-*.md)와 구현 상태를 한눈에 모은다.
+## 지금 상태 (2026-12-10)
+
+| 영역 | main에 있는 것 | 남은 것 | 자세히 |
+|---|---|---|---|
+| 개발자 도구 | 도구 65개를 묶은 `proofkit`, MCP 서버(`proofkit mcp`), Claude Code skill 11개 | 큰 입력에 느린 엔진 4개, 요청 단위 `http` 검사, 웹 플레이그라운드, JSON 바이트 단계, 오라클 버전 갱신 | [GAPS.md](GAPS.md) G29·G32·G33 |
+| 비개발자용 오프라인 도구 | 계획 79개 중 56개(앱 28/43, 엔진 28/36) | PR에 있는 것 6개, 시작 전 17개 | [작업별 상태](candidates/CANDIDATES-NONDEV-INDEX.md) |
+| 난제 목록(OP) | 20개 중 19개의 결과 | OP-05는 PR #171. 결론이 안 난 것은 목록의 상태 칸 | [난제 목록](research/open-problems/README.md) |
+| Lean 4 증명 | Sortnet, Covarr, Medianet, Srscert | Floatproof는 PR #214 | [lean/README.md](lean/README.md) |
+| 배포 | 릴리스 워크플로, 게시 전 검사 | 태그와 릴리스 없음. 크레이트 141개 전부 `publish = false`이고 이름 30개는 crates.io에서 이미 쓰임 | [RELEASING.md](RELEASING.md), [GAPS.md](GAPS.md) G4·G9 |
+| CI | PR마다 크레이트별 게이트 | main의 전체 검증이 2026-12-09 저녁 이후 끝까지 돈 적이 없다 | [GAPS.md](GAPS.md) G34 |
+
+아래는 영역별 기록이다. 발굴 라운드마다 낸 보고서는 [candidates/](candidates/README.md)에 있다.
 
 ## 생존 후보 전체 (라운드별)
 
@@ -79,7 +90,7 @@
 | qsguard | 쿼리스트링/form-urlencoded (파라미터 레이어) | HTTP 파라미터 폴루션·캐시 포이즈닝 | `a=1;b=2&c=3` → Go `{c:3}` / Python·Node `{a:"1;b=2",c:3}` |
 | jsonguard | JSON 페이로드 (수치/문자열) | 상호운용 취약성 (id/금액 불일치) | `100000000000000000001` → Python 정확 / Go·Node 반올림 |
 
-이들을 한 크레이트군(공용 오라클 하네스 공유, 각각 독립 크레이트)으로 묶으면 "브라우저·프런트가 실제로 하는 파싱 vs 백엔드가 검증에 쓰는 파싱"의 HTTP 입력 전 레이어(호스트·IP·도메인·MIME·data:·base64·쿠키·멀티파트·파라미터·JSON)를 커버하는 무의존 보안 검증 툴킷이 된다. 다음 통합 단계는 이를 단일 `httpguard` 메타 크레이트로 묶는 것(각 -core 스레드 착지 후 코디네이터가 진행).
+이들을 한 크레이트군(공용 오라클 하네스 공유, 각각 독립 크레이트)으로 묶으면 "브라우저·프런트가 실제로 하는 파싱 vs 백엔드가 검증에 쓰는 파싱"의 HTTP 입력 전 레이어(호스트·IP·도메인·MIME·data:·base64·쿠키·멀티파트·파라미터·JSON)를 커버하는 무의존 보안 검증 툴킷이 된다. 이 통합은 별도 `httpguard` 크레이트 대신 proofkit의 `check`로 했다(아래 "통합 제품 레이어", PR #116). `multiguard`는 `proofkit multiguard`로 쓴다.
 
 ## 탈락(레드팀 컷) 기록
 
@@ -108,7 +119,7 @@
 - **idnaguard**(10차)·**b64strict**(13차): 구현 완료 (crates/, main 병합).
 - **남은 빈틈과 후속 작업**: [GAPS.md](GAPS.md) (2026-12-09 감사).
 - **csvguard**(12차): 구현 완료 (claude/csvguard-core). 8개 CSV 리더 실행 모델 + 이식성 프로필 19규칙 + lint/fmt CLI.
-- qsguard(16차)·jsonguard(17차)·numguard(19차)·floatparse(20차)는 구현 스레드가 없던 미할당 후보라 이 발굴 스레드에서 직접 구현했다(모두 make verify 통과). 나머지 보안 스위트는 각 `-core` 스레드가 담당하며, 전원 착지 후 `httpguard` 통합이 다음 단계.
+- qsguard(16차)·jsonguard(17차)·numguard(19차)·floatparse(20차)는 구현 스레드가 없던 미할당 후보라 이 발굴 스레드에서 직접 구현했다(모두 make verify 통과). 나머지 보안 스위트도 모두 main에 들어왔고, 통합은 proofkit이 맡았다(PR #116).
 
 ## 입력-값 파싱 불일치 툴킷
 
@@ -180,11 +191,11 @@
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 1 | `crates/proofkit`: 단일 바이너리 CLI. `check` 10종(url·base64·hex·int·float·percent·json·query·image·version), `canon` 5종, 코덱 13종, 체크섬 10종, 셸 단어 분리·인용, `explain`·`list`, `--json`·`--lines`·`--fail-on`, 종료 코드 0/1/2 | 완료 |
-| 1.5 | httpguard 흡수: `check` 5종 추가(ip·domain·cookie·content-type·data-url), 합계 15종. ip에는 URL 파서 행을 더해 `127.0.0.1.`·`①②⑦.0.0.1`·`%31%32%37.0.0.1`처럼 URL 파서만 주소로 읽는 호스트를 잡는다 | 완료 |
+| 1.5 | httpguard 흡수: `check` 5종 추가(ip·domain·cookie·content-type·data-url), 합계 15종(PR #410에서 email을 더해 16종). ip에는 URL 파서 행을 더해 `127.0.0.1.`·`①②⑦.0.0.1`·`%31%32%37.0.0.1`처럼 URL 파서만 주소로 읽는 호스트를 잡는다 | 완료 |
 | 2 | `scan`: 저장소 파일 7종(Dockerfile·.env·Terraform·TOML·JSON·CSV·git 설정)을 git이 보는 대로 훑어 파일·줄 번호로 보고. 심각도 한 척도(high 서로 다르게 읽음, medium 한쪽만 거부 또는 비교 못 함, low 참고), 출력 4종(text·json·github·sarif), `--only`·`--exclude`·`--disable`·`--as`·`--show-values`, 종료 코드 0/1/2 | 완료 |
-| 2b | 요청 단위 `http` 검사(URL·Host·쿠키·Content-Type·쿼리·본문 JSON·멀티파트를 한 번에) | 예정 |
-| 3 | `mcp`: 같은 검사를 MCP 서버로 제공. 도구 5개(`check_value`·`scan_files`·`scan_text`·`canonical_form`·`explain_rule`), 전부 읽기 전용. 프로토콜 층은 `mcpserve`(2026-07-28 무상태 프로토콜과 2024-11-05~2025-11-25 `initialize` 핸드셰이크). `proofkit mcp call TOOL JSON`으로 클라이언트 없이 한 번 호출 | 완료 |
-| 4 | 브라우저 플레이그라운드(같은 라이브러리의 wasm 빌드) | 예정 |
+| 2b | 요청 단위 `http` 검사(URL·Host·쿠키·Content-Type·쿼리·본문 JSON·멀티파트를 한 번에) | 시작 전 (GAPS G33) |
+| 3 | `mcp`: 같은 검사를 MCP 서버로 제공. 도구 7개(`check_value`·`scan_files`·`scan_text`·`canonical_form`·`explain_rule`, PR #410에서 `find_secrets`·`mask_secrets`), 전부 읽기 전용. 프로토콜 층은 `mcpserve`(2026-07-28 무상태 프로토콜과 2024-11-05~2025-11-25 `initialize` 핸드셰이크). `proofkit mcp call TOOL JSON`으로 클라이언트 없이 한 번 호출 | 완료 |
+| 4 | 브라우저 플레이그라운드(같은 라이브러리의 wasm 빌드) | 시작 전. wasm 빌드가 원본과 같은 답을 내는 것까지 확인 (GAPS G33) |
 | 5 | 흩어진 개발자 도구를 한 바이너리로: `proofkit mcp`가 devfacts의 MCP 도구까지 같은 서버에서 제공(플러그인은 MCP 서버 하나만 등록, `mcp call --summary`), 워크스페이스의 개발자 도구 65개(globdiff·cronspec·lockdiff·shlex 등)는 `proofkit <도구>` 하위명령. 각 도구의 `src/bin` 소스를 그대로 포함해 옵션·출력·종료 코드가 원래 바이너리와 같고, 원래 바이너리는 호환용으로 남는다 | 완료 (#317, #384) |
 
 게이트(`make verify.proofkit`, 빌드된 상태에서 약 6초): 생성 입력 64,038건에서 판정이 엔진 판정과 일치(15종 중 12종), 적대적 입력 79,289건에서 패닉 없음·출력 안전·JSON 유효, 정규형 4,793건 재검사(정규형은 다시 넣어도 일치 판정이고 자기 자신이 정규형), README 콘솔 예시 24개 바이트 단위 재현, ip의 URL 파서 행은 Node.js 22 기록 4,000건(`crates/proofkit/tests/data/whatwg-host.tsv`, 생성기 `research/proofkit/whatwg-host.mjs`)과 대조. 외부 의존성 0은 번들 규칙(워크스페이스 내부 경로 의존만 허용)으로 확인한다(엔진 32개). 1단계 수치는 40,643건·55,894건·3,684건·예시 18개였다.
@@ -224,8 +235,13 @@ Node 대조에서 드러난 표준 판본 차이(urlguard README에 이미 적�
 
 묶는 과정에서 드러난 엔진 쪽 빈틈 세 가지는 PR #113에서 고쳐졌다: verdiff의 Go 판정이 `v1.2.3`과 `1.2.3`을 같은 태그로 보고(proofkit 어댑터의 보정 코드는 삭제), `1.2.3-post.1`·`-rev1`·`-r1`처럼 SemVer는 프리릴리스로, PEP 440은 post 릴리스로 읽는 표기를 모두 잡으며, spdx에는 표기용 중위 정규형 `spdx::infix`가 생겼다.
 
-## 난제 공략: R(5,5) (2026-12-09)
+## 난제 공략: 이름난 미해결 문제 (2026-12-10)
+
+넷 다 풀리지 않았다. 아래는 그 과정에서 남은, 다시 확인할 수 있는 부분 결과다.
 
 | 크레이트 | 한 줄 정의 | 결과 | 상태 |
 |---|---|---|---|
-| ramsey | 램지 그래프 검증기 + RUP 반박을 남기는 한 정점 확장 + 다정점 재확장 + 정규 표지 + 대칭 램지 CNF + DRAT 검사기 | 43 ≤ R(5,5) ≤ 46 개선 없음. 656개 (5,5,42) 확장 불가 인증, 3정점 교체 폐포(39정점 부분그래프 377만 개) 새 그래프 0, (5,5,43)의 소수 차수 자기동형 65가지 순환 유형 중 39가지 배제(p ≥ 11 전부) | 구현됨 (crates/ramsey, research/ramsey/RESULTS.md, make verify 통과) |
+| ramsey | 램지 그래프 검증기 + RUP 반박을 남기는 한 정점 확장 + 다정점 재확장 + 정규 표지 + 대칭 램지 CNF + DRAT 검사기 | 43 ≤ R(5,5) ≤ 46 개선 없음. 656개 (5,5,42) 확장 불가 인증, 3정점 교체 폐포(39정점 부분그래프 377만 개) 새 그래프 0, (5,5,43)의 소수 차수 자기동형 65가지 순환 유형 중 42가지 배제(p ≥ 11 전부) | main (PR #206·#377·#395), [RESULTS](research/ramsey/RESULTS.md) |
+| srscert | 콜라츠: 재작성 시스템 종료성 증명서 검사기 + 잔여류 명제의 정확 판정기 | 콜라츠 추측은 그대로. Yolcu–Aaronson–Heule 표 1을 11/11 재현, 잔여류 정리 45건을 Lean 4로 검증(mod 16·32는 논문에 없는 것). $500 추측 4개는 900초씩 시도해 첫 단계도 못 찾음 | main (PR #188·#401), [RESULTS](research/collatz/RESULTS.md) |
+| unitdist | 평면 색칠 문제: 단위거리 그래프 검사기 | 새 기록 없음. 449정점 그래프 G449가 4색으로 안 칠해진다는 것을 저자 도구와 겹치지 않는 도구로 재검증 | main (PR #278·#394), [RESULTS](research/hadwiger-nelson/RESULTS.md) |
+| (크레이트 없음) | P vs NP: 시도 기록 | 증명 없음. 4·5입력 대칭함수 28종의 최소 회로 크기 증명서와 3.5n 하한 기법의 한계 분석이 남음 | main (PR #341), [README](research/pvsnp/README.md) |

@@ -23,11 +23,11 @@
 | 1 | G1 | CI가 없다. "make verify 통과"는 전부 작업 컨테이너의 자체 보고이고, PR은 독립 실행 없이 자체 병합됐다 | 모든 크레이트 주장의 신뢰도 | 수정됨 (워크플로 추가) |
 | 2 | G2 | `verify-full`의 오라클 재검(oracle-drift)이 실패하지 못한다 | 31개 크레이트의 "오라클과 0 불일치" 주장이 고정 코퍼스로만 확인됨 | 수정됨 (scripts/oracle-drift.sh, 주간 CI) |
 | 3 | G3 | covarr: 일반 파이프라인이 CA(4,13,2)에서 34행(정답 32), 32행은 시드 운에 기대는 별도 명령으로만 나온다. 기존 상한을 이긴 기록 0건 | 난제 축의 대표 결과가 비어 있음 | 스레드 (32행 결정론 도달, 2강도 기록 57건; 재개 방법은 research/covarr/records/hunt/README.md) |
-| 4 | G4 | 배포 경로가 없다: 전 크레이트 `publish = false`, 17개 이름이 crates.io에서 이미 점유, 바이너리 릴리스 없음 | 개발자가 실제로 가져다 쓸 수 없음 | 준비 수정됨 (메타데이터·dry-run·릴리스 워크플로), 게시는 결정 필요 |
+| 4 | G4 | 배포 경로가 없다: 전 크레이트 `publish = false`, 17개 이름이 crates.io에서 이미 점유, 바이너리 릴리스 없음 | 개발자가 실제로 가져다 쓸 수 없음 | 준비 수정됨 (메타데이터·dry-run·릴리스 워크플로), 게시는 결정 필요. 2026-12-10에 다시 세면 크레이트 141개 중 30개 이름이 점유 |
 | 5 | G5 | 작은 CLI들이 `--help`/`--version`을 모르고, 일부는 표준입력을 기다리며 멈춘다(`fnv --help`) | 첫 사용 경험 | 수정됨 (113개 공통 규칙 + `make cli` 검사, [CLI.md](CLI.md)). 나중에 들어온 21개 도구의 `--json`도 통일, `--json`이 있는데 검사가 없으면 `make cli` 실패 |
 | 6 | G6 | sortnet: n=29~32 깊이 13 네트워크 미발견(새 기록 0) | 난제 축 | 보류 (2차 시도 마무리, RESULTS.md 8.11절, 재개용 `results/portfolio.tsv`) |
 | 7 | G7 | medianet: 3x3 `u8`만 OpenCV보다 느리다(0.74배). 같은 프로세스에서 재면 3x3 `u16`(0.66배)·`f32`(0.71배)도 열세였다 | 성능 주장 중 유일한 열세 | 수정됨 (4096² u8 1.74배, u16 1.26배, f32 1.07배). 5x5 `f32` AVX2도 수정됨 (0.90배 -> 1.19배, OP-03) |
-| 8 | G8 | 보안 패리티 스위트를 묶는 `httpguard` 통합이 계획만 있고 없다 | 10여 개 guard 크레이트가 따로 논다 | proofkit 스레드로 이관 권장 |
+| 8 | G8 | 보안 패리티 스위트를 묶는 `httpguard` 통합이 계획만 있고 없다 | 10여 개 guard 크레이트가 따로 논다 | 수정됨 (proofkit `check`가 흡수, PR #116. 요청 단위 검사는 G33) |
 | 9 | G9 | 37~50차 코덱·해시 크레이트가 crates.io의 성숙한 무의존 크레이트(fnv, shlex, crc32fast 등)와 겹친다. README에 "왜 이것을 쓰나"가 없다 | 레드팀 기준 (1) 약함 | 결정 필요 (G4와 함께) |
 | 10 | G10 | tarsync의 건전성은 "테스트된 주장이지 증명이 아니다"(README). Phase 0의 형식 술어·유계 검증 약속이 남아 있다 | 난제 축 | 수정됨 (유계 공간 B 183,014개 전수, 6개 리더 모델 + 실제 리더, 반례 0). 남은 것: B 밖은 차분 실행 근거 |
 | 11 | G11 | README 없는 크레이트 6개(fnv, shlex, qprint, mimeword, uucode, k8squantity-ffi) | 문서 | 수정됨 |
@@ -53,6 +53,7 @@
 | 31 | G31 | csvguard: 리더 모델 둘(papaparse, pandas)과 자체 리더·검사기에 입력 크기의 제곱으로 느려지는 경로가 있었다. 따옴표 필드만 한 줄로 이어진 128 KiB 문서의 `lint`가 4.7초였다 | 수백 KB 파일 하나로 도구가 멈춤 | 수정됨 (한 줄 2 MiB 세 모양에서 선형, 수정 전후 무작위 문서 64만 건의 결과 동일. pandas 모델에는 되풀이 읽기 한도 `runaway`가 생겼고 모델 한계로 따로 보고) |
 | 32 | G32 | 오라클 핀이 최신 판과 다르게 읽는다. csvguard의 papaparse 모델(5.5.3)은 5.7.1과 코퍼스 320,062건 중 2,316건, pandas 모델(3.0.5)은 3.1.2와 18,498건이 다르다(발견 2·6과 버퍼 넘침 예는 pandas 3.1에서 재현되지 않는다). 핀이 정확하므로 `oracle-drift`는 통과한다 | 최신 리더를 쓰는 사용자에게 지난 판의 판독과 경고를 준다. 오라클을 고정한 다른 크레이트도 같은 위험 | 열림 (두 모델 갱신, 그리고 핀이 최신 판보다 뒤처졌는지 알려 주는 점검이 필요) |
 | 33 | G33 | proofkit: 마무리하며 남긴 일. 엔진 네 곳(dockerguard, hclguard, verdiff, idnaguard)에 입력 크기의 제곱으로 느려지는 경로가 남아 있고, 웹 플레이그라운드와 요청 단위 `http` 검사는 시작하지 않았다 | 1 MB가 안 되는 입력 하나에 검사 한 번이 몇 초 걸린다. 설치 없이 써 볼 길이 없다 | 열림 (아래 목록) |
+| 34 | G34 | main의 CI가 끝까지 돌지 못한다. `verify`는 main에서 285번 시작해 280번 취소됐고, 마지막 성공은 2026-12-09 18:57(KST)이다. `lean`은 한 번도 끝나지 않았다 | 그 뒤 병합된 PR이 한데 모인 main은 CI로 확인된 적이 없다 | 열림 (PR #273이 일부 해결. 아래 브리프) |
 
 ## 항목 상세
 
@@ -130,6 +131,8 @@ Torres-Jimenez 계열)에서 t=3~4, v=2~4 중간 k의 최선 상한 표를 만�
   dotenv-canon, fastdate, hclguard, ignorespec, k8squantity, k8squantity-ffi, mimeguard, multiguard,
   patchguard, sortnet, tarsync, tomlguard, urlguard.
 - 미리 빌드한 바이너리 없음. 지금은 `cargo install --git`만 가능(루트 README에 적어 둠).
+- 2026-12-10 재조회(`python3 scripts/release.py names`, 크레이트 141개): 점유 30개. 위 17개에 chatlog, checkdigit, kanon,
+  lockdiff, mdparse, ooxml, pdfmerge, pdftext, proctor, renamer, satkit, secretscan, unorm이 더해졌다.
 
 결정 필요: crates.io 게시는 되돌릴 수 없으므로 이름 체계(예: 공통 접두사)와 게시 여부는 사용자가
 정한다. 스레드가 결정 없이 할 수 있는 일: 메타데이터 보강, `cargo publish --dry-run` 전수 통과,
@@ -145,7 +148,7 @@ Torres-Jimenez 계열)에서 t=3~4, v=2~4 중간 k의 최선 상한 표를 만�
 - `.github/workflows/release.yml`: 태그 `v*` 푸시 시 5개 타깃(Linux x86_64/arm64 musl 정적,
   macOS arm64/x86_64, Windows x86_64)에서 55개 바이너리 빌드·스모크 실행, 타깃별 압축 파일 +
   `SHA256SUMS`로 **릴리스 초안** 생성(공개는 사람이 Publish).
-- 남은 결정: crates.io 게시 여부와 이름(점유 17개), G9의 중복 코덱 처리, 첫 태그(`v0.1.0`) 시점.
+- 남은 결정: crates.io 게시 여부와 이름(점유 30개), G9의 중복 코덱 처리, 첫 태그(`v0.1.0`) 시점.
   `publish = false` 잠금은 결정 전까지 유지.
 
 ### G5. CLI 사용성 (수정됨)
@@ -231,11 +234,11 @@ OpenCV 5.1은 이 CPU에서 `medianBlur`를 AVX-512로 돌린다(`OPENCV_CPU_DIS
 `research/medianet/RESULTS.md` 4.3), OpenCV AVX2 대비 1.90배, AVX-512 1.50배. 7개 픽셀 타입·두 ISA 모두
 예전 블록 경로보다 8~41% 빨라 타입별 분기는 없다.
 
-### G8. httpguard 통합 (proofkit 스레드로 이관 권장)
+### G8. httpguard 통합 (수정됨)
 
-PROGRESS.md는 guard 계열을 하나의 `httpguard`로 묶는 것을 다음 단계로 적었지만 착수 흔적이 없다.
-진행 중인 proofkit(통합 CLI·MCP)이 같은 일을 더 넓게 하므로 별도 크레이트보다 proofkit의 한 모듈로
-흡수하는 편이 낫다.
+PROGRESS.md는 guard 계열을 하나의 `httpguard`로 묶는 것을 다음 단계로 적었지만 착수 흔적이 없었다. 별도 크레이트
+대신 proofkit이 흡수했다(PR #116: ip, domain, cookie, content-type, data-url을 `check`에 추가). 남은 것은 요청 하나를
+통째로 보는 `http` 검사이고 G33에 있다.
 
 ### G9. 코덱·해시 크레이트의 차별점 (결정 필요)
 
@@ -504,6 +507,24 @@ G31을 고치며 실제 리더를 다시 설치했다가 알게 됐다. csvguard
   분리 MCP 도구, `canon email`, 깊은 JSON에 대한 `json/deep-nesting` 판정(jsonguard `validate`를 재귀 없이
   고쳐야 한다), JSON의 바이트 단계(G29).
 - **리더 모델 갱신**: G32.
+
+### G34. main의 CI가 완주하지 못한다 (열림)
+
+2026-12-10 11시(KST)에 GitHub Actions 기록을 세었다.
+
+| main에서 | 시작 | 취소 | 실패 | 성공 | 대기 |
+|---|---|---|---|---|---|
+| `verify` | 285 | 280 | 3 | 1 | 1 |
+| `lean` | 266 | 265 | 0 | 0 | 1 |
+
+- **취소**: 두 워크플로의 `concurrency`가 `cancel-in-progress: true`라서, main에 다음 PR이 병합되면 돌던 실행이 취소된다.
+  병합 간격이 실행 시간보다 짧은 동안은 끝날 수 없다.
+- **대기열**: PR 하나가 크레이트마다 잡 하나씩 140개 넘게 만든다. 끝나지 않은 실행이 272개이고, 그중 227개는 이미 main에
+  들어간 커밋의 것이라 결과가 필요 없다.
+- 할 일: (1) PR #273(PR은 영향받는 크레이트만 검증)을 병합한다. (2) 취소는 PR에만 건다. `release.yml`은 이미
+  `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`다. main에서는 돌던 실행이 끝나고 가장 최근 병합만 다음
+  차례로 남는다. (3) 이미 병합된 커밋의 대기 실행을 취소한다. (4) main에서 `verify`와 `lean`이 한 번 끝까지 도는 것을 확인하고
+  결과를 아래 "게이트 실측"에 적는다.
 
 ## 게이트 실측
 
