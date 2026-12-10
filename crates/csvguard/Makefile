@@ -19,8 +19,9 @@
 #                  canonical; refusals are justified
 #                - conformance: the models return what the real readers returned on
 #                  conformance/cases.jsonl
-#                - cli, robustness (no panic), linear time (rows of quoted fields, and
-#                  three shapes of one line of 2 MiB: parse, check, the eight models, lint)
+#                - cli, robustness (no panic), linear time (rows of quoted fields; and
+#                  three shapes of one line, where twice the input must cost under three
+#                  times the time: parse, check, the eight models, lint)
 #                - pandas model: a loop replayed from its record reads as the loop walked
 #                  byte by byte (3,000 random documents); the allowance for reading lines
 #                  again is counted by the row and ends in the error kind `runaway`

@@ -122,26 +122,42 @@ fn linear_time_on_one_long_line() {
     // quoted fields (the papaparse model looked for the next line break to the end of the
     // input after every field), a problem at every field (the reader and the check counted
     // the line's characters from its start for each), and plain fields for comparison.
+    //
+    // Each is timed on a document and on one twice its size, both far larger than the
+    // caches, so that the two runs differ in size alone: `parse` costs three times as much
+    // per byte at 2 MiB as at 256 KiB without any square in it, which a wider step would
+    // have to allow for. Twice the input is twice the time for a linear reader and four
+    // times for the square; three times is the limit.
     let shapes: &[(&str, &str)] =
         &[("quoted fields", "\"a\"\"b\","), ("a problem at every field", ",\";"), ("plain fields", "ab,")];
     let all = |s: &[u8]| Dialect::ALL.iter().for_each(|d| drop(d.read(std::str::from_utf8(s).unwrap())));
     let mut report = Vec::new();
     for &(shape, unit) in shapes {
-        let small = one_line(unit, 1 << 18);
-        let large = one_line(unit, 1 << 21);
-        for (name, f) in [
-            ("parse", &(|s: &[u8]| drop(parse(s))) as &dyn Fn(&[u8])),
-            ("check", &|s: &[u8]| drop(check(s, Profile { strict: true }))),
-            ("the eight models", &all),
-            ("lint_summary", &|s: &[u8]| drop(lint_summary(s, Profile::default()))),
+        // (what, the size of the larger document as a power of two, the function)
+        for (name, bits, f) in [
+            ("parse", 24, &(|s: &[u8]| drop(parse(s))) as &dyn Fn(&[u8])),
+            ("check", 21, &|s: &[u8]| drop(check(s, Profile { strict: true }))),
+            ("the eight models", 21, &all),
+            ("lint_summary", 21, &|s: &[u8]| drop(lint_summary(s, Profile::default()))),
         ] {
-            let a = (0..3).map(|_| time(|| f(&small))).fold(f64::MAX, f64::min);
-            let b = (0..3).map(|_| time(|| f(&large))).fold(f64::MAX, f64::min);
-            // 8x the input. The square would be 64x; three times linear leaves room for
-            // the allocator and the caches, and for a timer that is coarse on a small run.
+            let (small, large) = (one_line(unit, 1 << (bits - 1)), one_line(unit, 1 << bits));
+            let measure = || {
+                let a = (0..3).map(|_| time(|| f(&small))).fold(f64::MAX, f64::min);
+                let b = (0..3).map(|_| time(|| f(&large))).fold(f64::MAX, f64::min);
+                (a, b)
+            };
+            // A machine that is busy with the other tests can slow one of the two down:
+            // measured again, up to twice, before it counts. The square fails every time.
+            let (mut a, mut b) = measure();
+            for _ in 0..2 {
+                if b / a.max(1e-4) < 3.0 {
+                    break;
+                }
+                (a, b) = measure();
+            }
             assert!(
-                b / a.max(1e-4) < 8.0 * 3.0,
-                "{shape}, {name}: 8x the input took {:.1}x the time ({a:.4} s, {b:.4} s)",
+                b / a.max(1e-4) < 3.0,
+                "{shape}, {name}: twice the input took {:.1}x the time ({a:.4} s, {b:.4} s)",
                 b / a
             );
             if name == "lint_summary" {
@@ -150,7 +166,7 @@ fn linear_time_on_one_long_line() {
         }
     }
     println!(
-        "linear time: one line of 2 MiB, lint_summary: {} (8x the input costs under 24x for parse, check, the models and lint)",
+        "linear time: one line of 2 MiB, lint_summary: {} (twice the input costs under 3x for parse, check, the models and lint)",
         report.join(", ")
     );
 }

@@ -88,11 +88,12 @@ dependencies and builds for `wasm32-unknown-unknown`; the binary needs `std`.
 * **fmt is safe.** Its output passes `check` (it is checked before it is returned), is read
   back as the input table by all eight models, and is canonical.
 * **Linear time.** `parse`, `check`, the eight models and `lint_summary` take time in
-  proportion to the input, on a file of one line too: eight times the input costs under 24
-  times the time on rows of quoted fields and on three one-line shapes of 2 MiB
-  (`tests/robust.rs`). The models keep their readers' answers and not their cost: the
-  papaparse model does not repeat the searches that made papaparse before 5.7.1 take the
-  square of the size (CVE-2026-127056).
+  proportion to the input, on a file of one line too. `tests/robust.rs` holds eight times
+  the input to under 24 times the time on rows of quoted fields, and twice the input to
+  under three times the time on three shapes of one line (2 MiB, and 16 MiB for `parse`).
+  The models keep their readers' answers and not their cost: the papaparse model does not
+  repeat the searches that made papaparse before 5.7.1 take the square of the size
+  (CVE-2026-127056).
 
 ## Conformance suite
 
