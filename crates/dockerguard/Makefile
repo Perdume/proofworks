@@ -16,8 +16,10 @@
 #             - effective USER of every multi-stage file dockerfile2llb built
 #               equals its image config User (tests/data/stages.users)
 #             - lint: bypass regression, rule fixtures, verdicts vs `docker run`
-#             - 300,000 generated/mutated inputs without a panic, linear time,
-#               100k-deep nesting on a 512 KiB stack
+#             - 300,000 generated/mutated inputs without a panic, linear time
+#               (also 1 MiB against 2 MiB on FROM-only files, one-line
+#               heredocs and 250-deep ${...}), 100k-deep nesting on a 512 KiB
+#               stack
 #
 # verify-full (needs go and network; python3 for realworld and checkov):
 #   oracles   build the buildkit v0.35.1 oracle (research/dockerguard/oracle)

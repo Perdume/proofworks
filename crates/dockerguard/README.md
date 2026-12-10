@@ -121,7 +121,7 @@ for them.
 | `docker run` (Docker 29.9.3) on 12 USER/heredoc/multi-stage cases | DG201 reported exactly on the 8 that ran as uid 0 |
 | Checkov 3.4.14 on `corpus/bypass` | its root-user check fails the plain `<<EOF` file and passes the `<<END` and `<<-EOF` files; DG201 on all three |
 | robustness | 300,000 generated and mutated documents, no panic, about 120k documents/s |
-| time | linear: 4x the input takes 4-5.5x the time on six shapes (instructions, continuation, heredoc bodies, heredoc words, stages, JSON) |
+| time | linear: 4x the input takes 4-5.5x the time on six shapes (instructions, continuation, heredoc bodies, heredoc words, stages, JSON); 2 MiB takes under 3x the time of 1 MiB on files of only FROM lines, one RUN line with a heredoc per word, and a word inside 250 nested `${a:-...}` (which also costs under 3x one level) |
 
 ## Differences from buildkit
 
