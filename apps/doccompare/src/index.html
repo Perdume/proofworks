@@ -5,7 +5,7 @@
 <!--CSP-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>문서 비교 · 안올림</title>
-<meta name="claude:search" content="계약서·규정·보도자료의 옛 판과 새 판을 비교해 바뀐 곳을 어절·글자 단위로 보여 주는 오프라인 도구. 워드(.docx), 한글(.hwp, .hwpx), ODT, 텍스트 파일을 섞어 놓거나 글을 붙여넣으면 나란히 보기와 한 줄 보기로 바뀐 곳을 표시하고, 금액·날짜·기간·비율·조항 번호가 바뀐 곳을 맨 위에 따로 모은다. 표 안 변경, 옮긴 문단, 변경 추적(수락판·거부판)도 다루고, 인쇄용 비교 보고서(HTML)와 변경 목록(CSV)을 내려받는다. 파일은 컴퓨터 밖으로 나가지 않는다.">
+<meta name="claude:search" content="계약서·규정·보도자료의 옛 판과 새 판을 비교해 바뀐 곳을 어절·글자 단위로 보여 주는 오프라인 도구. 워드(.docx), 한글(.hwp, .hwpx), ODT, PDF, 텍스트 파일을 섞어 놓거나 글을 붙여넣으면 나란히 보기와 한 줄 보기로 바뀐 곳을 표시하고, 금액·날짜·기간·비율·조항 번호가 바뀐 곳을 맨 위에 따로 모은다. 표 안 변경, 옮긴 문단, 변경 추적(수락판·거부판)도 다루고, 인쇄용 비교 보고서(HTML)와 변경 목록(CSV)을 내려받는다. 파일은 컴퓨터 밖으로 나가지 않는다.">
 <meta name="description" content="계약서·규정의 두 판을 놓으면 바뀐 곳을 글자 단위로 짚고, 금액·날짜·기간·비율 변경을 맨 위에 따로 보여 줍니다. 워드·한글(HWP, HWPX)·ODT·텍스트. 파일은 이 컴퓨터 밖으로 나가지 않아요.">
 <style>/*STYLE*/</style>
 </head>
@@ -29,7 +29,7 @@
       </div>
       <label class="drop" id="drop-a" for="file-a">
         <strong>옛 판 파일을 놓거나 눌러서 고르세요</strong>
-        <span>워드 .docx · 한글 .hwp .hwpx · .odt · 텍스트 .txt</span>
+        <span>워드 .docx · 한글 .hwp .hwpx · .odt · PDF · 텍스트 .txt</span>
         <input type="file" id="file-a" accept=".docx,.hwp,.hwpx,.odt,.txt,.text,.md,.doc,.pdf">
       </label>
       <div class="chosen hidden" id="chosen-a">
@@ -49,7 +49,7 @@
       </div>
       <label class="drop" id="drop-b" for="file-b">
         <strong>새 판 파일을 놓거나 눌러서 고르세요</strong>
-        <span>워드 .docx · 한글 .hwp .hwpx · .odt · 텍스트 .txt</span>
+        <span>워드 .docx · 한글 .hwp .hwpx · .odt · PDF · 텍스트 .txt</span>
         <input type="file" id="file-b" accept=".docx,.hwp,.hwpx,.odt,.txt,.text,.md,.doc,.pdf">
       </label>
       <div class="chosen hidden" id="chosen-b">
@@ -64,7 +64,7 @@
     <button class="link" id="try" type="button">예시 문서로 해 보기 (워드 → 한글)</button>
     <span class="busy" id="busy" role="status" aria-live="polite"></span>
   </div>
-  <p class="small">옛 워드(.doc) 파일은 워드에서 [다른 이름으로 저장]을 눌러 .docx로 저장한 뒤 놓아 주세요. PDF는 글을 복사해 붙여넣고 아래 ‘줄바꿈 차이 무시’를 켜세요.</p>
+  <p class="small">옛 워드(.doc) 파일은 워드에서 [다른 이름으로 저장]을 눌러 .docx로 저장한 뒤 놓아 주세요. PDF는 글자로 된 PDF만 돼요. 종이를 스캔한 PDF는 글자가 없어서 비교할 수 없어요.</p>
   <p class="error hidden" id="error" role="alert"></p>
 
   <div id="result" class="hidden">
@@ -109,7 +109,7 @@
       <div class="opt-grid">
         <label><input type="checkbox" id="o-space" checked> 띄어쓰기 차이 무시 <span class="hint">‘계좌 이체’와 ‘계좌이체’를 같게 봐요</span></label>
         <label><input type="checkbox" id="o-num"> 숫자 표기 차이 무시 <span class="hint">1,000,000과 1000000을 같게 봐요</span></label>
-        <label><input type="checkbox" id="o-lines"> 줄바꿈 차이 무시 <span class="hint">PDF에서 복사한 글처럼 줄이 중간에 끊긴 글</span></label>
+        <label><input type="checkbox" id="o-lines"> 줄바꿈 차이 무시 <span class="hint">PDF나 웹에서 복사해 붙여넣은 글처럼 줄이 중간에 끊긴 글</span></label>
         <label><input type="checkbox" id="o-moves" checked> 옮긴 문단 찾기 <span class="hint">끄면 삭제와 추가로 따로 보여요</span></label>
       </div>
       <fieldset class="tracked hidden" id="tracked">
@@ -142,7 +142,7 @@
     </div>
     <div>
       <h3>어떤 파일이 되나요</h3>
-      <p>워드(.docx), 한글(.hwp, .hwpx), ODT, 텍스트(.txt) 파일과 붙여넣은 글이요. 형식이 달라도 비교돼요. 표 안의 변경은 ‘표 1 · 2행 3열’처럼 자리를 알려 드리고, 변경 추적이 남은 문서는 수락한 판과 거부한 판 중 골라 읽어요.</p>
+      <p>워드(.docx), 한글(.hwp, .hwpx), ODT, PDF, 텍스트(.txt) 파일과 붙여넣은 글이요. 형식이 달라도 비교돼요. PDF는 쪽마다 되풀이되는 머리말·쪽 번호를 빼고 줄을 문단으로 이어 읽어요. 표 안의 변경은 ‘표 1 · 2행 3열’처럼 자리를 알려 드리고, 변경 추적이 남은 문서는 수락한 판과 거부한 판 중 골라 읽어요.</p>
     </div>
     <div>
       <h3>파일은 어디로 가나요</h3>
