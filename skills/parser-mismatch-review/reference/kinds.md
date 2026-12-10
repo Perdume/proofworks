@@ -20,6 +20,7 @@ the report as unverified and test it directly with the same variants.
 - [base64, hex, percent](#base64-hex-percent): tokens, keys, signatures, encoded paths
 - [int, float](#int-float): limits, amounts, ports
 - [data-url, image, version](#data-url-image-version)
+- [email](#email): sign-up checks, domain allow-lists, invitations
 
 ## url
 
@@ -358,3 +359,32 @@ $ proofkit check version 1.2.3-1 | grep -E '^(OK|DIVERGENT|REJECTED) |^    (high
 DIVERGENT  version  1.2.3-1
     high    version/pep440-post-not-pre
 ```
+
+## email
+
+```console
+$ proofkit check email 'alice@example.org)<bob@example.org>' 'collab%psres.net(@example.com' '"Fred Bloggs"@example.com' 'INFO@example.com' 'user@example.com' | grep -E '^(OK|DIVERGENT|REJECTED) |^    (high|medium) '
+DIVERGENT  email  alice@example.org)<bob@example.org>
+    medium  email/acceptance-diverges
+    medium  email/comment
+    medium  email/angle-bracket
+DIVERGENT  email  collab%psres.net(@example.com
+    high    email/percent-hack
+    medium  email/acceptance-diverges
+    medium  email/comment
+DIVERGENT  email  "Fred Bloggs"@example.com
+    medium  email/unstable-reparse
+    medium  email/acceptance-diverges
+DIVERGENT  email  INFO@example.com
+    high    email/local-split
+OK  email  user@example.com
+```
+
+Typical pair: a sign-up check, a domain allow-list ("only addresses at our company may
+register") or a single sign-on rule in one library, and the mailer or identity provider
+that acts on the address with another. The full report names the mailbox each of twelve
+library calls reads: Python `email.utils` (before and after the fix of CVE-2023-27043) and
+`email-validator`, Django, Go `net/mail`, validator.js, PHP `filter_var`, Jakarta Mail, Ruby
+`URI::MailTo`, Chromium `<input type=email>`; and what RFC 5321, RFC 5322 and the HTML
+Standard say. The first two strings are published cases (CVE-2023-27043, and PortSwigger's
+"Splitting the email atom"). An address longer than 1,024 bytes is `NOT CHECKED`.

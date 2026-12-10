@@ -13,7 +13,7 @@ Each of these is how an allow-list, a signature check or a limit gets bypassed: 
 
 Files are input too. A `USER app` line inside a heredoc is an instruction to a Dockerfile scanner and plain text to `docker build`; `DB_PASS=p@ss#word` is nine characters for python-dotenv and four for Node. `proofkit scan` walks a repository and reports these with file and line.
 
-> 한국어 요약: 같은 입력을 프로그램마다 다르게 읽는 지점을 찾아 주는 단일 바이너리입니다. 값 하나(URL, IP, 도메인, 쿠키, Content-Type, base64, 숫자, JSON, 쿼리 문자열, 컨테이너 이미지, 버전)를 넣으면 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 줍니다. `proofkit scan`은 저장소의 파일(Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정)을 같은 방식으로 검사해 파일과 줄 번호로 알려 줍니다. `proofkit mcp`는 같은 검사를 MCP 서버로 제공해 Claude Code 같은 코딩 어시스턴트가 추측하지 않고 물어보게 하고, 같은 서버 하나가 devfacts 도구(git 무시 판정, CODEOWNERS, EditorConfig, robots.txt, cron, npm 범위, SPDX, Kubernetes 수량, 조합 테스트 표, lockfile 변경, CORS, 날짜 형식 문자열, 상대 URL 해석, 텍스트 길이, Python 의존성 줄)도 함께 제공합니다. 개발자용 도구 65개(globdiff, lockdiff, cronspec, ignorespec, corsguard, httpcache 등)도 `proofkit <도구>` 하위 명령으로 들어 있어, 이 바이너리 하나만 설치하면 됩니다. 외부 의존성은 없습니다.
+> 한국어 요약: 같은 입력을 프로그램마다 다르게 읽는 지점을 찾아 주는 단일 바이너리입니다. 값 하나(URL, IP, 도메인, 쿠키, Content-Type, base64, 숫자, JSON, 쿼리 문자열, 컨테이너 이미지, 버전, 이메일 주소)를 넣으면 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 줍니다. `proofkit scan`은 저장소의 파일(Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정)을 같은 방식으로 검사해 파일과 줄 번호로 알려 줍니다. `proofkit mcp`는 같은 검사를 MCP 서버로 제공해 Claude Code 같은 코딩 어시스턴트가 추측하지 않고 물어보게 하고, 같은 서버 하나가 devfacts 도구(git 무시 판정, CODEOWNERS, EditorConfig, robots.txt, cron, npm 범위, SPDX, Kubernetes 수량, 조합 테스트 표, lockfile 변경, CORS, 날짜 형식 문자열, 상대 URL 해석, 텍스트 길이, Python 의존성 줄)도 함께 제공합니다. 텍스트 속 비밀값(API 키, 토큰, 개인 키, 비밀번호)을 찾아 진짜 형식인지 문서 예시인지 체크섬으로 가려내고, 비밀값을 가린 텍스트를 돌려주는 도구도 같은 서버에 있습니다. 개발자용 도구 65개(globdiff, lockdiff, cronspec, ignorespec, corsguard, httpcache 등)도 `proofkit <도구>` 하위 명령으로 들어 있어, 이 바이너리 하나만 설치하면 됩니다. 외부 의존성은 없습니다.
 
 ## See it
 
@@ -257,7 +257,48 @@ Package ecosystems do not agree on what this version string means.
   what it means  (version/pep440-post-not-pre)
     For a version like 1.2.3-1, SemVer sorts it before 1.2.3 and PEP 440 sorts it after.
     "Is this newer than the fixed version?" has opposite answers in the two ecosystems.
+
+$ proofkit check email 'alice@example.org)<bob@example.org>'
+DIVERGENT  email  alice@example.org)<bob@example.org>
+Some libraries accept this address and others reject it.
+
+  who reads what
+    local part "alice", domain "example.org"  (1 of 15)
+        Python parseaddr before the CVE-2023-27043 fix
+    not a Mailbox: character not allowed here (at byte 17)  (1 of 15)
+        RFC 5321 (what SMTP carries)
+    neither an addr-spec nor a mailbox  (1 of 15)
+        RFC 5322 (a message header)
+    not a valid email address  (1 of 15)
+        HTML Standard
+    rejects  (11 of 15)
+        Python email.utils.parseaddr, Python email-validator, Django EmailValidator, Go
+        net/mail, validator.js isEmail, PHP filter_var, PHP filter_var with
+        FILTER_FLAG_EMAIL_UNICODE, Jakarta Mail InternetAddress, Jakarta Mail
+        InternetAddress.validate(), Ruby URI::MailTo, Chromium <input type=email>
+
+  findings
+    medium  email/acceptance-diverges
+            1 of 12 libraries accept it; rejected by Python, email-validator, Django,
+            Go, validator.js, PHP, PHP with the Unicode flag, Jakarta Mail, Jakarta Mail
+            validate(), Ruby, Chromium
+    medium  email/comment
+            a comment, which parsers drop, keep, or stop at (byte 17)
+    medium  email/angle-bracket
+            '<' or '>': a display-name form, not a bare address (byte 18)
+
+  what it means  (email/acceptance-diverges)
+    A form validator that accepts what the mail library refuses lets a sign-up through
+    that can never be mailed; the reverse turns away an address that works. The
+    libraries that parse headers (Python email.utils, Go net/mail, Jakarta Mail) also
+    accept a display name, comments and angle brackets around an address, which
+    validators refuse: a string that only they accept is a header field, not an address
+    to store. Validate with the rule of the component that will use the address.
+
+  more: proofkit explain <rule>
 ```
+
+(That string is CVE-2023-27043: Python before the fix reads an address in text that is none.)
 
 And when everybody agrees, it says so and exits 0:
 
@@ -420,7 +461,7 @@ A good first run is `proofkit scan --fail-on high`: it fails only where readers 
 
 ## Use it from a coding assistant (MCP)
 
-`proofkit mcp` serves the same checks over the [Model Context Protocol](https://modelcontextprotocol.io), so that an assistant asks how parsers read something instead of answering from memory. The same server also answers what git, GitHub, EditorConfig, robots.txt readers, cron, npm, pip, Kubernetes, browsers, date libraries and text length limits do: it registers every tool of [devfacts](../devfacts) after its own, so one server is all an assistant needs.
+`proofkit mcp` serves the same checks over the [Model Context Protocol](https://modelcontextprotocol.io), so that an assistant asks how parsers read something instead of answering from memory. The same server also answers what git, GitHub, EditorConfig, robots.txt readers, cron, npm, pip, Kubernetes, browsers, date libraries and text length limits do: it registers every tool of [devfacts](../devfacts) after its own, so one server is all an assistant needs. Two of its own tools answer a different question, whether a text carries a credential: see [Secrets in a text](#secrets-in-a-text).
 
 ```sh
 claude mcp add proofkit -- proofkit mcp
@@ -441,6 +482,8 @@ VS Code reads `.vscode/mcp.json`, with `"servers"` in place of `"mcpServers"` an
 | `scan_text` | the same for text it is about to write, without the disk | `proofkit scan --as KIND -` |
 | `canonical_form` | the canonical spelling of a value | `proofkit canon` |
 | `explain_rule` | what a rule id means | `proofkit explain` |
+| `find_secrets` | the credentials in a text, each with its place, its kind and whether its checksum says it is real | none: the [secretscan](../secretscan) engine |
+| `mask_secrets` | the same text with its credentials replaced | none: the same engine |
 
 The [devfacts tools](../devfacts/README.md#tools) follow: `gitignore_check` and `gitignore_whatif` (git's verdict for a path, and what a `.gitignore` edit would change), `codeowners_lookup`, `editorconfig_resolve`, `robots_check`, `cron_schedule`, `semver_check`, `license_check`, `k8s_quantity`, `test_matrix`, `lockfile_diff`, `cors_check`, `csp_check`, `http_cache_check`, `date_format`, `url_resolve`, `text_measure`, `python_requirement_check`, `wheel_compat`, `gitconfig_explain` (where a git setting comes from, why an `includeIf` does not apply, what `insteadOf` and the credential helpers do with a URL, why an alias fails), `compose_config` (the effective `docker compose config`, with the file and line behind each key) and `glob_match`. `proofkit mcp tools` lists every tool the server has.
 
@@ -488,14 +531,110 @@ $ proofkit mcp call scan_text '{"kind":"env","content":"DB_PASS=p@ss#word\n"}'
 }
 ```
 
+### Secrets in a text
+
+`find_secrets` and `mask_secrets` are for text that is about to leave the machine or enter a repository's history: a file before a commit, a log before it goes into an issue, an error message before it is pasted into a chat. The finding and the masking are the [secretscan](../secretscan) engine's, which looks for 22 kinds of credential (provider tokens and keys, private keys, JWTs, passwords in URLs, assignments and `Authorization` headers) and makes no network call.
+
+What an assistant cannot do by reading is the part the engine computes. A GitHub or npm token ends in the CRC-32 of its thirty random characters; an age key carries a Bech32 checksum and a PGP block a CRC-24; an RSA or DSA private key holds numbers that must fit together. So every finding comes with a verdict:
+
+| verdict | what it says | `mask_secrets` |
+|---|---|---|
+| `valid` | the checksum or the key's own arithmetic holds: the form of a real secret | replaces it |
+| `unverifiable` | the form of a secret, with nothing in it that can be verified offline (a password in a URL, a Slack or Stripe key); to be treated as real | replaces it |
+| `invalid` | a placeholder, a documented example, or a value whose checksum or structure is broken: not a secret | leaves it, unless `mask_invalid` is set |
+
+A verdict is about the form. Nothing is sent anywhere, so none of them says whether a credential is still in use.
+
+```console
+$ proofkit mcp call find_secrets '{"text":"aws_access_key_id = AKIAIOSFODNN7EXAMPLE\nDATABASE_URL=postgres://app:s3cr3t-Pa55word@db.internal:5432/prod\n"}'
+1 secret: 1 unverifiable (db_password at 2:29). Also 1 example or placeholder (invalid),
+which is not a secret.
+{
+  "ok": false,
+  "counts": {
+    "valid": 0,
+    "unverifiable": 1,
+    "invalid": 1
+  },
+  "findings": [
+    {
+      "line": 1,
+      "column": 21,
+      "start": 20,
+      "end": 40,
+      "kind": "aws_key_id",
+      "label": "AWS access key ID",
+      "verdict": "invalid",
+      "code": "example",
+      "why": "a value printed in the provider's own documentation",
+      "preview": "AKIA********MPLE"
+    },
+    {
+      "line": 2,
+      "column": 29,
+      "start": 69,
+      "end": 84,
+      "kind": "db_password",
+      "label": "password in a database URL",
+      "verdict": "unverifiable",
+      "code": "url",
+      "why": "the password in the user information of a URL",
+      "preview": "********"
+    }
+  ]
+}
+
+$ proofkit mcp call mask_secrets '{"text":"aws_access_key_id = AKIAIOSFODNN7EXAMPLE\nDATABASE_URL=postgres://app:s3cr3t-Pa55word@db.internal:5432/prod\n","mode":"token"}'
+1 value masked: 1 unverifiable. 1 example or placeholder is left as written
+(mask_invalid: true replaces them too).
+{
+  "masked": "aws_access_key_id = AKIAIOSFODNN7EXAMPLE\nDATABASE_URL=postgres://app:[DB_PASSWORD_1]@db.internal:5432/prod\n",
+  "changed": true,
+  "counts": {
+    "valid": 0,
+    "unverifiable": 1,
+    "invalid": 0
+  },
+  "replaced": [
+    {
+      "line": 2,
+      "column": 29,
+      "start": 69,
+      "end": 84,
+      "kind": "db_password",
+      "label": "password in a database URL",
+      "verdict": "unverifiable",
+      "code": "url",
+      "why": "the password in the user information of a URL",
+      "as": "[DB_PASSWORD_1]"
+    }
+  ],
+  "left": 1
+}
+```
+
+The first line of that text is the key AWS prints in its documentation, and the answer says so instead of raising an alarm. A token whose checksum holds comes back as `"verdict": "valid"` with the preview `ghp_********Ab12`: the public prefix and the last four characters, as the provider's own dashboard shows it. (No such token is written on this page, or anywhere in this repository; the tests make theirs when they run.)
+
+`mask_secrets` has three modes. `partial`, the default, writes that preview and nothing of a password; `full` writes the kind, `[DB_PASSWORD]`; `token` adds a number, `[DB_PASSWORD_1]`, the same number wherever the same value stood, so a masked log still shows which lines share a credential. `only` narrows either tool to some kinds, and the answer then says that it looked for nothing else.
+
+The text can be whatever a secret ends up in. A private key is the same key in the added lines of a diff, in quoted mail and in a log whose lines start with a time, a line number or the name a log tool gives them (`docker compose logs`, `kubectl logs --prefix`, `journalctl`), and a key that stops before its END line is hidden as far as it goes. `invalid` is a verdict on that string and not on what stands inside it: a token pasted between the lines of an example key block, or the value after a name such as `pypi-upload-token=`, is reported with the verdict it has alone.
+
+Limits to keep in mind:
+
+- The engine finds the forms it knows, and a secret in another form stays where it is: a clean answer says which kinds it covers, never that the text is safe. A token glued to a word before it (`tokenghp_…`) is one of the forms it does not find.
+- What the engine takes for a placeholder or an example is `invalid`: listed in the answer, and left in the text unless `mask_invalid` is set. A real password that holds a word of documentation (`example`, `dummy`, `your-`) is taken for a placeholder, and a real key with a character changed in copying no longer passes its check. When a text must not carry even those, set `mask_invalid`.
+- It finds what tools and people write by accident. It is no defence against someone who hides a secret on purpose (encoded, split across lines).
+- To call either tool, the text has to be in the assistant's hands already; for files that the assistant should not read at all, run the check outside it.
+
 ### What the server can touch
 
-- `scan_files` checks files below one directory, the root, and no others. The root is `--root DIR`; without it, the project directory that the client names (Claude Code sets `CLAUDE_PROJECT_DIR`); without that, the directory the server is started in. A path that leads out of the root is refused, whether it is absolute, goes through `..` or goes through a symbolic link. To walk the root as git sees it, the walk also reads git's ignore rules and index when the root is inside a repository; nothing of those is part of a result. `check_value`, `scan_text`, `canonical_form` and `explain_rule` read nothing.
+- `scan_files` checks files below one directory, the root, and no others. The root is `--root DIR`; without it, the project directory that the client names (Claude Code sets `CLAUDE_PROJECT_DIR`); without that, the directory the server is started in. A path that leads out of the root is refused, whether it is absolute, goes through `..` or goes through a symbolic link. To walk the root as git sees it, the walk also reads git's ignore rules and index when the root is inside a repository; nothing of those is part of a result. `check_value`, `scan_text`, `canonical_form`, `explain_rule`, `find_secrets` and `mask_secrets` read nothing but their arguments.
 - The devfacts tools that read the project (`gitignore_check`, `gitignore_whatif`, `codeowners_lookup`, `editorconfig_resolve`, `robots_check`, `lockfile_diff`) read below the same root unless a call names another in its `root` argument, and refuse paths that lead out of it in the same way.
-- No tool writes a file or opens a connection. The one program a tool runs is `git`, read-only (no optional locks, no hooks), when `lockfile_diff` reads a lockfile at a revision. proofkit's own five tools are declared read-only and idempotent; each devfacts tool declares its own hints.
+- No tool writes a file or opens a connection. The one program a tool runs is `git`, read-only (no optional locks, no hooks), when `lockfile_diff` reads a lockfile at a revision. proofkit's own seven tools are declared read-only and idempotent; each devfacts tool declares its own hints.
 - devfacts tools that write files (`patch_apply`) are not registered in this server, which only takes the devfacts tools declared read-only; use `devfacts mcp` for them.
 - Values from `.env`, CSV and JSON files on disk are never part of a `scan_files` result, and the caller cannot ask for them. `scan_text` can quote values, from text that the caller sent.
-- One call does a bounded amount of work: for `scan_files`, at most 10,000 files or 64 MiB, and a hundred findings listed unless `limit` says otherwise (the counts always cover every finding). A run that stops early says `"complete": false` and is not `ok`.
+- No result of `find_secrets` or `mask_secrets` carries a secret that was found. A finding has a masked preview; the numbered placeholders of `mask_secrets` come without the map that would turn them back into values, and there is no argument that asks for it.
+- One call does a bounded amount of work: for `scan_files`, at most 10,000 files or 64 MiB, and a hundred findings listed unless `limit` says otherwise (the counts always cover every finding). A run that stops early says `"complete": false` and is not `ok`. `check_value` takes a value of at most 100,000 characters and lists at most ten findings of one rule; the rest are counted in `not_listed` and named in the summary. `find_secrets` and `mask_secrets` take a text of at most 1,048,576 characters; a longer one is refused, not cut.
 - Arguments are checked against the tool's schema before anything runs; a call that does not fit comes back as an error that names the field, for the assistant to correct.
 
 The protocol layer is [`mcpserve`](../mcpserve), a crate of this repository: MCP 2026-07-28 and, for older clients, the `initialize` handshake of 2024-11-05 to 2025-11-25, checked against the official schemas of each revision.
@@ -521,6 +660,7 @@ The protocol layer is [`mcpserve`](../mcpserve), a crate of this repository: MCP
 | `json` | do parsers agree on the document's value? | Go `encoding/json`, Python `json`, JavaScript `JSON.parse` |
 | `image` | how do container tools resolve the reference? | distribution, containerd, go-containerregistry |
 | `version` | do package ecosystems agree on the version? | SemVer 2.0.0 (node-semver), PEP 440 (packaging), Go modules (a leading `v` is how Go writes versions, not a difference) |
+| `email` | which mailbox does each library read in the address? | Python `email.utils` (before and after the fix of CVE-2023-27043) and `email-validator`, Django, Go `net/mail`, validator.js, PHP `filter_var`, Jakarta Mail, Ruby `URI::MailTo`, Chromium `<input type=email>`; beside them RFC 5321, RFC 5322 and the HTML Standard |
 
 A check ends in one of four verdicts:
 
@@ -531,7 +671,7 @@ A check ends in one of four verdicts:
 | `REJECTED` | not valid input of this kind; there is nothing to disagree about | 1 |
 | `NOT CHECKED` | readers may well accept the value, and it is beyond what the engine reads: nothing was compared, so nothing is claimed | 1 |
 
-`NOT CHECKED` is the answer of `check json` to a document nested deeper than 128 levels, or one whose bytes are not UTF-8. Go reads 10,000 levels, Python about as many and Node far more, so calling such a document invalid would be wrong, and calling it fine would make nesting a way around the check. Like `REJECTED` it fails at every `--fail-on` level; `proofkit explain json/not-checked` has the measurements.
+`NOT CHECKED` is the answer of `check json` to a document nested deeper than 128 levels, or one whose bytes are not UTF-8. Go reads 10,000 levels, Python about as many and Node far more, so calling such a document invalid would be wrong, and calling it fine would make nesting a way around the check. It is also the answer of `check email` to an address longer than 1,024 bytes, four times what SMTP carries: the libraries are not run on it. Like `REJECTED` it fails at every `--fail-on` level; `proofkit explain json/not-checked` has the measurements.
 
 Every finding has a stable rule id, and `proofkit explain <rule>` describes it:
 
@@ -624,6 +764,8 @@ $ proofkit check int --json 010
 
 Keys of a check result: `input`, `ok`, `kind`, `verdict` (`consistent`, `divergent`, `rejected`, `not-checked`), `summary`, `findings` (each with `rule`, `severity`, `message`, and `detail` when the rule is documented), `readings` (each with `reader`, `result`) and `canonical` (or `null`).
 
+A report is something to read, however long the value is. A rule that fires on every byte of a value is listed ten times and counted: the text form says how many more findings the rule has, and the JSON form has `omitted` (each with `rule`, `severity`, `count`) after `findings` when anything was left out. The verdict, the exit status and the canonical form are those of the whole value.
+
 `scan` has its own formats and options: see [In CI](#in-ci) above.
 
 Hostile input is never echoed raw: control characters and direction overrides are shown as escapes.
@@ -645,6 +787,7 @@ proofkit adds wording, not judgement. Every check is a thin adapter over an engi
 | `int`, `float` | [`numguard`](../numguard), [`floatparse`](../floatparse) | differential tests against Go, Python, Node and C |
 | `image` | [`imgref`](../imgref) | distribution, containerd and go-containerregistry |
 | `version` | [`verdiff`](../verdiff) | node-semver, Python `packaging` and `golang.org/x/mod/semver` |
+| `email` | [`emailguard`](../emailguard) | twelve library calls: CPython 3.13 `email.utils.parseaddr` (strict and not), email-validator 2.4, Django 6.1, Go 1.24 `net/mail`, validator.js 13.15, PHP 8.3 `filter_var` (with and without the Unicode flag), Jakarta Mail 2.1 (with and without `validate()`), Ruby 3.3 and Chromium 158, each model equal to the real library on 110,618 strings; the RFC 5321, RFC 5322 and HTML judgements against the ABNF of the texts |
 
 The file kinds of `scan` are adapters of the same sort:
 
@@ -665,7 +808,7 @@ proofkit's own gate (`make verify.proofkit`) adds these:
 
 1. on tens of thousands of generated inputs, every verdict equals the judgement of the engine behind it; on generated files of every kind, every finding is the engine's (same rule, same line), and a file inside an engine's proven-portable profile has none;
 2. hostile bytes never panic a check or a scan, every report is printable and valid JSON, every finding has an explanation, and every canonical form offered is itself read consistently and is its own canonical form;
-3. files and values built to exhaust a parser (millions of levels of nesting, a hundred thousand parts in one key, a comment block that never ends) end in a report, on a stack of 1 MiB;
+3. files and values built to exhaust a parser (millions of levels of nesting, a hundred thousand parts in one key, a comment block that never ends) end in a report, on a stack of 1 MiB; an email address is run through the libraries up to 1,024 bytes, and at that length every address made of one or two repeated characters ends in a verdict on a stack of 512 KiB;
 4. on generated `.env`, CSV, JSON and git config files that carry a marked value, no finding quotes it;
 5. the reader of git's index lists exactly what `git ls-files` lists for index files that git wrote (format versions 2, 3 and 4, SHA-1 and SHA-256), refuses a split index, and takes no damaged file for a whole one ([`research/proofkit/git-index.sh`](../../research/proofkit/git-index.sh) records them and compares the whole walk with git in a live repository);
 6. what proofkit derives itself is compared with records of the real readers: which words `sh quote` must quote although no character in them needs it, with dash 0.5, bash 5.2, zsh 5.9, ksh 93u+m, mksh R59, busybox 1.36 and yash 2.55, each given 9,729 words bare and quoted, as an argument and as the name of the command ([`tests/data/sh-bare-words.tsv`](tests/data/sh-bare-words.tsv), written by [`research/proofkit/sh-bare-words`](../../research/proofkit/sh-bare-words)); what a URL parser makes of a host string in `check ip`, with Node.js 22 on 4,000 host strings ([`tests/data/whatwg-host.tsv`](tests/data/whatwg-host.tsv), written by [`research/proofkit/whatwg-host.mjs`](../../research/proofkit/whatwg-host.mjs)); and who accepts a JSON document at all (everybody, Python alone because of a `NaN` or `Infinity` where a value stands, everybody but Go because of a number beyond a float64, or nobody), with CPython 3.13, Go 1.24 and Node.js 22 on 4,000 documents, for `check json` and for `scan` ([`tests/data/json-accept.tsv`](tests/data/json-accept.tsv), written by [`research/proofkit/json-readers`](../../research/proofkit/json-readers));

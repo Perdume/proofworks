@@ -27,7 +27,9 @@
 #               characters) and valid JSON or SARIF; every canonical form
 #               offered is itself consistent and its own canonical form; files
 #               and values built to exhaust a parser end in a report on a 1 MiB
-#               stack (what an engine does not read is "not checked"); a
+#               stack (what an engine does not read is "not checked"), and
+#               an email address of repeated characters at the 1,024-byte
+#               limit on a 512 KiB stack; a
 #               value marked in a generated file never reaches a finding; a
 #               damaged git index is never taken for a whole one; every call
 #               of an MCP tool, whatever its arguments, is answered with a
