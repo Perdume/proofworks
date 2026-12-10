@@ -313,6 +313,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [img2pdf](crates/img2pdf) | **사진을 PDF로**: 서류 사진·스캔·캡처 여러 장을 PDF 하나로. JPEG은 그림 데이터를 한 바이트도 바꾸지 않고 넣고(화질 손실 0), 휴대폰 EXIF 방향대로 바로 세우고, 위치정보·촬영 정보는 빼고, 용량 상한을 주면 그 안으로 줄이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/img2pdf/dist/img2pdf.html)) + CLI. 자르기·비스듬한 문서 펴기, pypdf·poppler로 검증 |
 | [gongmun](crates/gongmun) | 공문서 표기 점검·자동 수정 엔진: 날짜 `2026. 12. 9.`·틀린 요일, 24시각제 시각, 금액 `금113,560원(금일십일만삼천오백육십원)`과 한글 불일치, 항목 기호 1.→가.→1)→가)→(1)→(가)→①→㉮, `끝.`·붙임, 쌍점·쉼표·괄호와 괄호 뒤 조사, 맞춤법·띄어쓰기·다듬은 말·극존칭. 규칙마다 2025 행정업무운영 편람 쪽수 |
 | [hangulkit](crates/hangulkit) | 한글 처리 엔진(es-hangul 2.4.0과 같은 결과): 자모 분해·조합, 초성 검색(`ㄱㅅ`→`검색`), 받침, 조사(`URL`+으로/로→`URL로`), 숫자·금액 읽기와 되읽기, 공문서 금액 `금113,560원(금일십일만삼천오백육십원)`, 표준 발음, 로마자 표기, 두벌식 자판 변환. es-hangul 자체 테스트 965건·무작위 9,000건 차분 일치, 로마자 표기법 공식 예시 94건 대조, C 헤더·WASM·JS 래퍼 |
+| [dutyroster](crates/dutyroster) | **근무표 짜기**: 병동 3교대·2교대·당직 근무표를 조건(필요 인원, 경력자, 금지 순서, 연속 제한, 휴무 수, 요청, 공정성)을 [rostermodel](crates/rostermodel) 규칙으로 바꿔 MaxSAT([satkit](crates/satkit))으로 짜고, 사람이 모자라면 부족한 자리를 알려 주며, 손으로 고친 칸을 다시 점검하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/dutyroster/dist/dutyroster.html)) + CLI |
 | [gongmunapp](crates/gongmunapp) | **공문서 점검기**: 공문 본문을 붙여 넣으면 편람 표기 위반마다 밑줄과 이유·근거 쪽수를 보여 주고, 하나씩·종류별·전부 고쳐 처음 글과 비교한 뒤 복사하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/gongmun/dist/gongmun.html)) + CLI. 금액 한글 변환, 날짜·시각 변환, 민원 문서 모드 |
 | [neiscount](crates/neiscount) | 학교생활기록부 글자수 엔진: 나이스 바이트(기재요령 각주대로 한글 3·영문·숫자 1·엔터 1), 학교급·학년도별 영역 한도(2024 고, 2025·2026 초·중·고), 한도에 맞춰 문장 끝에서 자르기, 기재요령이 금지한 표현 16개 범주(공인어학시험·교외대회·대학명·부모 직업 등)를 근거 쪽수와 함께 찾음. 규칙은 학년도별 데이터 파일 |
 | [saenggibu](crates/saenggibu) | **생기부 점검기**: 학교생활기록부 문장의 나이스 바이트를 영역 한도와 비교하고 기재요령이 금지한 표현에 밑줄과 근거 쪽수를 다는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/saenggibu/dist/saenggibu.html)) + CLI. 한도에 맞춰 문장 끝에서 자르기, 반 전체 엑셀·CSV를 점검해 문제 칸을 칠하고 메모를 단 결과 엑셀. 규칙은 학년도마다 바뀌므로 화면의 학년도를 확인 |
@@ -351,6 +352,10 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 #### CSV를 엑셀에서 깨지지 않게
 
 받은 CSV를 엑셀에서 열기 전에 [`apps/csvfix/dist/csvfix.html`](apps/csvfix/dist/csvfix.html)을 내려받아 더블클릭하고 CSV 파일을 끌어다 놓는다(여러 개, 붙여넣기도 된다). 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 "엑셀에서 바로 열면 한글이 깨지고, 14칸의 값이 바뀌어요"처럼 무엇이 몇 칸 바뀌는지와 예(`01012345678 → 1012345678`, `1234567812345678 → 1.23457E+15`, `1-2 → 날짜`)를 보여 주고, 표 미리보기에서 바뀌는 칸을 빨갛게 표시한다. **바꿔서 받기**를 누르면 번호 열은 글자로 지키고 계산할 숫자는 숫자로 남긴 엑셀 파일이 저장된다. 관공서·은행에 올릴 옛 방식(CP949) CSV, 웹용 CSV로도 받을 수 있다. 명령줄에서는 `csvfix check 고객.csv`, `csvfix convert 고객.csv`.
+
+#### 다음 달 근무표 짜기
+
+[`apps/dutyroster/dist/dutyroster.html`](apps/dutyroster/dist/dutyroster.html)을 내려받아 더블클릭한다. 인터넷이 없어도 되고 이름과 요청은 그 컴퓨터 밖으로 나가지 않는다. 사람(등급, 못 하는 근무, 지난달 마지막 사흘), 근무별 필요 인원(평일·주말), 규칙(꼭/가능하면), 요청 휴무 달력을 채우고 **근무표 짜기**를 누르면 더 나은 근무표가 나올 때마다 보여 주고, 사람이 모자라면 "5일 N: 1명 부족 (필요 3명, 배정 2명)"처럼 부족한 자리를 알려 준다. 칸을 고치면 바로 다시 점검하고(빨간 테두리와 이유), 고친 칸은 고정한 채 다시 짤 수 있다. 인쇄용 엑셀과 다음 달에 다시 쓸 설정 파일로 받는다. 명령줄에서는 `dutyroster solve 병동.json`, `dutyroster xlsx 병동.json 근무표.json`.
 
 #### 사진 여러 장을 PDF 하나로
 
