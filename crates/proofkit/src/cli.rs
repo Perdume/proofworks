@@ -79,6 +79,8 @@ struct Flags {
     scan_option: Option<&'static str>,
     /// mcp: the directory `scan_files` reads below.
     root: Option<String>,
+    /// `--` was given: what follows it is all there is, even when that is nothing.
+    end_of_options: bool,
 }
 
 /// Run the command line. `args` excludes the program name. Returns the exit
@@ -136,6 +138,7 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
         disable: Vec::new(),
         scan_option: None,
         root: None,
+        end_of_options: false,
     };
     let mut words: Vec<&str> = Vec::new();
     let mut literal = false;
@@ -146,7 +149,7 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
             continue;
         }
         match arg.as_str() {
-            "--" => literal = true,
+            "--" => (literal, flags.end_of_options) = (true, true),
             "--json" => flags.json = true,
             "--lines" => flags.lines = true,
             "--raw" => flags.raw = true,
@@ -174,6 +177,9 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
                     "--exclude" => ("--exclude", "a pattern, as in .gitignore"),
                     "--disable" => ("--disable", "rule ids, separated by commas"),
                     "--root" => ("--root", "a directory"),
+                    _ if words == ["sh", "quote"] => {
+                        return Err(Failure::Usage(format!("sh quote: '{other}' is not an option of proofkit; to quote words that start with dashes, put -- before them: proofkit sh quote -- {other} ...")));
+                    }
                     _ => return Err(Failure::Usage(format!("unknown option '{other}'"))),
                 };
                 let Some(value) = attached.or_else(|| args.next().cloned()) else {
@@ -194,7 +200,14 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
                 flags.scan_option = flags.scan_option.or(Some(option));
             }
             // A single dash starts a value (`-5`, `-_8`), not an option.
-            _ => words.push(arg),
+            _ => {
+                words.push(arg);
+                // The words of `sh quote` are a command line of their own:
+                // from the first of them on nothing is an option of
+                // proofkit's, as after env, sudo or xargs. `rm -- -rf` keeps
+                // its `--`, and `curl --json` its `--json`.
+                literal = words.len() == 3 && words[0] == "sh" && words[1] == "quote";
+            }
         }
     }
     if flags.version {
@@ -612,7 +625,10 @@ fn cmd_sh(rest: &[&str], flags: &Flags, stdin: &mut dyn Read, out: &mut dyn Writ
             Ok(EXIT_OK)
         }
         Some((&"quote", args)) => {
-            let words: Vec<String> = if args.is_empty() { vec![text(value(None, stdin, !flags.raw, flags)?)?] } else { args.iter().map(|a| a.to_string()).collect() };
+            // No words: one word on standard input. After `--` no words are
+            // no words (`sh quote -- "$@"` in a script that was given none),
+            // and the line is empty.
+            let words: Vec<String> = if args.is_empty() && !flags.end_of_options { vec![text(value(None, stdin, !flags.raw, flags)?)?] } else { args.iter().map(|a| a.to_string()).collect() };
             let line = shell::join(&words);
             if flags.json {
                 let object = json::obj(vec![("ok", Json::Bool(true)), ("line", json::s(line))]);
@@ -906,12 +922,15 @@ fn help_for(command: &str) -> String {
 
 Reads each value the way real parsers do and reports whether they agree.
 
-  OK         every reader accepts it and reads the same thing
-  DIVERGENT  readers disagree: different values, or some accept what others reject
-  REJECTED   not valid input of this kind; nothing to disagree about
+  OK           every reader accepts it and reads the same thing
+  DIVERGENT    readers disagree: different values, or some accept what others reject
+  REJECTED     not valid input of this kind; nothing to disagree about
+  NOT CHECKED  readers may accept it and it is beyond what proofkit reads (JSON
+               nested deeper than 128 levels, or not UTF-8): nothing was compared
 
 Low-severity findings on an OK verdict are notes: they do not change the exit
 status unless --fail-on low is given. --fail-on high lets medium findings pass.
+REJECTED and NOT CHECKED fail at every level.
 
 KINDS (and the readers behind each)
 ",
@@ -936,7 +955,29 @@ KINDS (and the readers behind each)
             "proofkit canon <form> [TEXT]\n\nPrints the one canonical spelling of a value, so text can be compared,\nsigned, cached or de-duplicated safely. Exit 1 when the input is not a valid\nvalue of that form.\n\nFORMS\n{}",
             table(canon::FORMS.iter().map(|f| (f.name.to_string(), f.about.to_string())))
         ),
-        "sh" => "proofkit sh split [LINE]\nproofkit sh quote [WORD...]\n\nsplit prints the words a POSIX shell would pass to a program, one per line\n(a JSON array with --json). quote turns words into one command line that a\nshell splits back into exactly those words. Both match Python's shlex.\n\n  proofkit sh quote rm -rf 'my file; reboot'\n  proofkit sh split \"git commit -m 'fix: it'\\\"'\\\"'s done'\"\n"
+        "sh" => "proofkit sh split [LINE]
+proofkit sh quote [--] [WORD...]
+
+split prints the words a POSIX shell would pass to a program, one per line
+(a JSON array with --json), as Python's shlex.split does.
+
+quote turns words into one command line that sh, bash, zsh, ksh and mksh
+split back into exactly those words: the first as the name of the command,
+the others as its arguments. From the first word on, everything is a word:
+`--`, `--json` and `--help` too. Options of proofkit go before the first
+word, and `--` goes before a first word that starts with two dashes; write
+it whenever the words come from somewhere else.
+
+Quoting is Python's shlex.quote, and single quotes around the words that
+shlex.quote leaves bare and a shell does not read as themselves: a word that
+starts with `=` (zsh puts the path of a command there), and a first word
+that is an assignment (A=b), a reserved word (if, time) or a job (%1).
+The name of an alias is left to the shell that has the alias.
+
+  proofkit sh quote rm -rf 'my file; reboot'
+  proofkit sh quote -- \"$program\" \"$@\"
+  proofkit sh split \"git commit -m 'fix: it'\\\"'\\\"'s done'\"
+"
             .to_string(),
         "scan" => {
             let mut text = String::from(
@@ -1011,7 +1052,9 @@ standard input and output, so that it asks how parsers read something
 instead of guessing. The same server carries the devfacts tools, which
 answer what git, GitHub, EditorConfig, robots.txt readers, cron schedulers,
 npm, pip, Kubernetes, browsers and date libraries do and how long a text is
-in each unit, so one server covers both.
+in each unit, so one server covers both. Two more tools find the credentials
+in a text, tell a real one from a documentation example by its checksum, and
+return the text without them.
 
 TOOLS
 ",
@@ -1028,7 +1071,10 @@ WHAT THE SERVER CAN TOUCH
   may name another root. No tool writes a file or opens a connection; the one
   program a tool runs is git, read-only, when lockfile_diff reads a lockfile
   at a revision. Values from .env, CSV and JSON files on disk are never part
-  of a scan_files result.
+  of a scan_files result. find_secrets and mask_secrets read the text of the
+  call and nothing else, and no result of theirs carries a secret they found.
+  devfacts tools that write files (patch_apply) are not part of this server;
+  `devfacts mcp` serves them.
 
   The root is --root DIR; without it, the project directory that the client
   names (Claude Code sets CLAUDE_PROJECT_DIR); without that, the directory
@@ -1055,6 +1101,7 @@ EXAMPLES
   proofkit mcp call check_value '{\"kind\":\"int\",\"value\":\"010\"}'
   proofkit mcp call scan_files '{\"only\":[\"env\",\"dockerfile\"]}'
   proofkit mcp call explain_rule '{\"rule\":\"env/*\"}'
+  proofkit mcp call find_secrets '{\"text\":\"postgres://app:s3cr3t-Pa55word@db\"}'
   proofkit mcp call gitignore_check '{\"paths\":[\"build/keep.txt\"]}'
   proofkit mcp call cron_schedule '{\"expression\":\"0 0 1 * MON\"}'
 
@@ -1111,6 +1158,15 @@ mod tests {
         // A high one fails at every level; so does rejected input.
         assert_eq!(cli(&["check", "hex", "dead beef", "--fail-on", "high"], "").0, EXIT_FINDINGS);
         assert_eq!(cli(&["check", "hex", "zz", "--fail-on", "high"], "").0, EXIT_FINDINGS);
+        // And input that was not checked: its finding is medium, and what
+        // was not compared still does not pass.
+        let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+        let (code, out, _) = cli(&["check", "json", "--json", "--fail-on", "high"], &deep);
+        assert_eq!(code, EXIT_FINDINGS);
+        assert!(out.contains("\"ok\":false,\"kind\":\"json\",\"verdict\":\"not-checked\"") && out.contains("\"rule\":\"json/not-checked\",\"severity\":\"medium\""), "{out}");
+        let (code, out, _) = cli(&["check", "json"], &deep);
+        assert_eq!(code, EXIT_FINDINGS);
+        assert!(out.starts_with("NOT CHECKED  json  [[[[") && out.contains("\n    medium  json/not-checked\n            not checked: nested deeper than 128 levels\n"), "{out}");
         assert_eq!(cli(&["check", "hex", "aa", "--fail-on", "never"], "").0, EXIT_USAGE);
         assert_eq!(cli(&["check", "hex", "aa", "--fail-on"], "").0, EXIT_USAGE);
     }
@@ -1171,6 +1227,27 @@ mod tests {
         assert_eq!(cli(&["decode", "base64url", "-_-_"], "").0, EXIT_OK);
         assert_eq!(cli(&["decode", "base64url", "-_8", "--json"], "").1, "{\"input\":\"-_8\",\"ok\":true,\"codec\":\"base64url\",\"bytes\":2,\"hex\":\"fbff\",\"text\":null}\n");
         assert_eq!(cli(&["sh", "quote", "--", "--force", "a b"], "").1, "--force 'a b'\n");
+        // From the first word on, nothing is an option of proofkit's.
+        assert_eq!(cli(&["sh", "quote", "rm", "--", "-rf"], "").1, "rm -- -rf\n");
+        assert_eq!(cli(&["sh", "quote", "curl", "--json", "{}", "--help", "--fail-on", "x", "--nonsense"], "").1, "curl --json '{}' --help --fail-on x --nonsense\n");
+        assert_eq!(cli(&["sh", "quote", "--", "--", "--json"], "").1, "-- --json\n");
+        assert_eq!(cli(&["sh", "quote", "-x", "--json"], "").1, "-x --json\n");
+        // Its own options stand before the first word.
+        assert_eq!(cli(&["sh", "quote", "--json", "ls", "--json"], "").1, "{\"ok\":true,\"line\":\"ls --json\"}\n");
+        assert_eq!(cli(&["--json", "sh", "quote", "--", "--json"], "").1, "{\"ok\":true,\"line\":\"--json\"}\n");
+        assert_eq!(cli(&["sh", "quote", "--help"], "").0, EXIT_OK);
+        let (code, _, err) = cli(&["sh", "quote", "--force", "x"], "");
+        assert_eq!(code, EXIT_USAGE);
+        assert!(err.contains("put -- before them: proofkit sh quote -- --force"), "{err}");
+        // Elsewhere options are still read wherever they stand.
+        assert_eq!(cli(&["sh", "split", "a b", "--json"], "").1, "{\"input\":\"a b\",\"ok\":true,\"words\":[\"a\",\"b\"]}\n");
+        // No words is standard input; no words after `--` is an empty line.
+        assert_eq!(cli(&["sh", "quote"], "a b\n").1, "'a b'\n");
+        assert_eq!(cli(&["sh", "quote", "--"], "a b\n").1, "\n");
+        // Words a shell would not read as themselves although no character needs quoting.
+        assert_eq!(cli(&["sh", "quote", "--", "printf", "%s", "=ls"], "").1, "printf %s '=ls'\n");
+        assert_eq!(cli(&["sh", "quote", "PATH=/tmp", "ls", "PATH=/tmp"], "").1, "'PATH=/tmp' ls PATH=/tmp\n");
+        assert_eq!(cli(&["sh", "quote", "until", "x"], "").1, "'until' x\n");
     }
 
     #[test]

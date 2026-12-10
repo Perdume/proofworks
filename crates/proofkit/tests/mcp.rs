@@ -138,15 +138,22 @@ fn a_client_of_either_generation_is_served() {
     assert!(text(hello, "instructions").starts_with("proofkit answers one question"));
     let tools = json::get(json::get(&messages[1], "result").unwrap(), "tools").and_then(json::as_array).unwrap();
     let names: Vec<&str> = tools.iter().map(|tool| text(tool, "name")).collect();
-    // proofkit's own five, then every devfacts tool: one server for both.
-    assert_eq!(names[..5], ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule"]);
-    let devfacts: Vec<String> = devfacts::tools::all().into_iter().map(|tool| tool.name).collect();
-    assert_eq!(names[5..], devfacts);
+    // proofkit's own seven, then every devfacts tool: one server for both.
+    let own = proofkit::mcp::OWN_TOOLS.len();
+    assert_eq!(names[..own], ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule", "find_secrets", "mask_secrets"]);
+    // Only the read-only devfacts tools: this server never writes a file.
+    let devfacts: Vec<String> = devfacts::tools::all().into_iter().filter(proofkit::mcp::served).map(|tool| tool.name).collect();
+    assert_eq!(names[own..], devfacts);
+    assert!(!names.contains(&"patch_apply") && names.contains(&"diff_unique"));
+    for tool in tools {
+        let hints = json::get(tool, "annotations").expect("annotations");
+        assert!(truth(hints, "readOnlyHint") && !truth(hints, "destructiveHint"), "{} is not read-only", text(tool, "name"));
+    }
     for name in ["gitignore_check", "codeowners_lookup", "editorconfig_resolve", "cron_schedule", "lockfile_diff"] {
         assert!(names.contains(&name), "{name}");
     }
     assert!(text(hello, "instructions").contains("The devfacts tools of this server: "));
-    for tool in &tools[..5] {
+    for tool in &tools[..own] {
         let hints = json::get(tool, "annotations").expect("annotations");
         assert!(truth(hints, "readOnlyHint") && !truth(hints, "destructiveHint") && truth(hints, "idempotentHint") && !truth(hints, "openWorldHint"), "{}", text(tool, "name"));
         assert!(json::get(tool, "outputSchema").is_some());
@@ -288,6 +295,59 @@ fn a_value_on_disk_never_reaches_a_result() {
     assert!(is_error && summary.contains("show_values"), "{summary}");
 }
 
+/// A token of the form GitHub issues, thirty characters and their CRC-32,
+/// made when the test runs: no credential of any form is written in this
+/// repository.
+fn github_token(seed: u64) -> String {
+    const ALPHABET: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    let mut state = seed;
+    let mut next = || {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ALPHABET[(state >> 33) as usize % 62] as char
+    };
+    let body: String = (0..30).map(|_| next()).collect();
+    format!("ghp_{body}{}", String::from_utf8_lossy(&secretscan::check::base62_6(secretscan::check::crc32(body.as_bytes()))))
+}
+
+#[test]
+fn a_secret_in_a_text_never_reaches_a_result() {
+    let tree = Tree::new("secrets");
+    let (token, other) = (github_token(41), github_token(42));
+    let password = &github_token(43)[4..24];
+    let text = format!("deploy failed\nGH_TOKEN={token}\nmirror: https://ci:{password}@git.example.com/app.git\nretry with {other}\nand again with {token}\n");
+    let arguments = |extra: &str| format!(r#"{{"text":{}{extra}}}"#, json::to_string(&json::s(text.as_str())));
+    let lines = [call(1, "find_secrets", &arguments("")), call(2, "mask_secrets", &arguments("")), call(3, "mask_secrets", &arguments(r#","mode":"full""#)), call(4, "mask_secrets", &arguments(r#","mode":"token""#)), call(5, "mask_secrets", &arguments(r#","mode":"token","return_map":true"#))];
+    let (messages, stderr, status) = converse(&tree.root, &[], None, &lines);
+    assert_eq!((messages.len(), stderr.as_str(), status), (5, "", 0));
+
+    let (summary, structured, is_error) = result(&messages[0]);
+    assert!(!is_error && !truth(&structured, "ok"));
+    assert_eq!(summary, "4 secrets: 3 valid, 1 unverifiable (github at 2:10, url_password at 3:20, github at 4:12, github at 5:16).");
+    let (summary, structured, _) = result(&messages[1]);
+    assert_eq!(summary, "4 values masked: 3 valid, 1 unverifiable.");
+    assert_eq!(text_of(&structured), format!("deploy failed\nGH_TOKEN=ghp_********{}\nmirror: https://ci:********@git.example.com/app.git\nretry with ghp_********{}\nand again with ghp_********{}\n", &token[36..], &other[36..], &token[36..]));
+    assert_eq!(text_of(&result(&messages[2]).1), "deploy failed\nGH_TOKEN=[GITHUB_TOKEN]\nmirror: https://ci:[URL_PASSWORD]@git.example.com/app.git\nretry with [GITHUB_TOKEN]\nand again with [GITHUB_TOKEN]\n");
+    // The same value, the same number; and nothing that turns a number back into a value.
+    assert_eq!(text_of(&result(&messages[3]).1), "deploy failed\nGH_TOKEN=[GITHUB_TOKEN_1]\nmirror: https://ci:[URL_PASSWORD_1]@git.example.com/app.git\nretry with [GITHUB_TOKEN_2]\nand again with [GITHUB_TOKEN_1]\n");
+    let (summary, structured, is_error) = result(&messages[4]);
+    assert!(is_error && structured == Json::Null && summary.contains("return_map"), "{summary}");
+
+    // Not in the sentence, not in the data, not in the copy of the data as
+    // text: no line the server wrote carries a value, or the part of one
+    // that a preview leaves out.
+    for message in &messages {
+        let line = json::to_string(message);
+        for secret in [token.as_str(), other.as_str(), password] {
+            assert!(!line.contains(secret) && !line.contains(&secret[4..secret.len() - 4]), "{secret} in {line}");
+        }
+    }
+}
+
+/// The `masked` text of a `mask_secrets` result.
+fn text_of(structured: &Json) -> String {
+    text(structured, "masked").to_string()
+}
+
 #[test]
 fn one_call_does_a_bounded_amount_of_work() {
     let tree = Tree::new("bounded");
@@ -343,8 +403,8 @@ fn the_server_can_be_tried_without_a_client() {
     let (status, out, _) = run(&["mcp", "tools"], "");
     assert_eq!(status, 0);
     let listed: Vec<&str> = out.lines().map(|line| line.split_whitespace().next().unwrap()).collect();
-    assert_eq!(listed[..5], ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule"]);
-    assert_eq!(listed.len(), 5 + devfacts::tools::all().len());
+    assert_eq!(listed[..proofkit::mcp::OWN_TOOLS.len()], proofkit::mcp::OWN_TOOLS);
+    assert_eq!(listed.len(), proofkit::mcp::OWN_TOOLS.len() + devfacts::tools::all().into_iter().filter(proofkit::mcp::served).count());
     let (_, out, _) = run(&["mcp", "tools", "--json"], "");
     assert_eq!(json::parse(out.trim_end()).as_ref().and_then(json::as_array).map(<[Json]>::len), Some(listed.len()));
 
@@ -364,7 +424,7 @@ fn the_server_can_be_tried_without_a_client() {
     let (status, out, _) = run(&["mcp", "call", "canonical_form", r#"{"form":"ip","text":"0177.0.0.1"}"#], "");
     assert!(status == 1 && out.starts_with("ip: no canonical form: "), "{out}");
     for (args, says) in [
-        (&["mcp", "call", "no_such_tool", "{}"][..], "mcp call: no tool 'no_such_tool' (check_value, scan_files, scan_text, canonical_form, explain_rule, gitignore_check, "),
+        (&["mcp", "call", "no_such_tool", "{}"][..], "mcp call: no tool 'no_such_tool' (check_value, scan_files, scan_text, canonical_form, explain_rule, find_secrets, mask_secrets, gitignore_check, "),
         (&["mcp", "call", "check_value", "[1]"][..], "mcp call: the arguments must be one JSON object"),
         (&["mcp", "serve"][..], "mcp: 'proofkit mcp' serves"),
         (&["check", "int", "--root", ".", "1"][..], "--root is an option of 'proofkit mcp'"),

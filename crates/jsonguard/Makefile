@@ -13,6 +13,14 @@
 #               differently (research/round17), and none of the convergent ones
 #             - strict RFC 8259 parser accept/reject on every corpus case
 #             - lossless: large integer tokens preserved exactly (never f64)
+#             - nesting: DeepNesting on exactly the recorded documents that Go,
+#               Python and Node do not all read (five shapes at ten depths;
+#               Python refuses from 9,999 levels, Go from 10,001, Node none of
+#               those tried), and the documented limits are the recorded ones
+#             - robustness: 200k random inputs never panic; the strict parser
+#               reads 128 levels and answers DepthLimit at the next bracket;
+#               the detector answers documents nested 1,000,000 deep on a
+#               256 KiB stack
 #
 # verify-full also runs oracle-drift (scripts/oracle-drift.sh jsonguard): the pinned
 # oracle re-derives the committed corpus in a scratch directory and any byte
@@ -43,7 +51,7 @@ LOG := $(ROOT)/target/jsonguard-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p jsonguard -- --nocapture > $(LOG) 2>&1 || { tail -50 $(LOG); exit 1; }
-	@grep -oE '(oracle|detector|strict parser|lossless|robustness):.*' $(LOG)
+	@grep -oE '(oracle|detector|strict parser|lossless|robustness|nesting):.*' $(LOG)
 
 verify-full: verify oracle-drift
 

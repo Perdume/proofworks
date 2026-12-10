@@ -1,0 +1,110 @@
+// proto3 torture schema for the protocanon differential (research/protocanon).
+// Every scalar type with implicit and explicit presence, packed and expanded
+// repeated fields, an open enum with a negative value, oneof with scalar and
+// message members, maps over several key types, recursion, and field numbers
+// next to the reserved 19000-19999 range and at the maximum 536870911.
+syntax = "proto3";
+package pc3;
+
+enum Color {
+  COLOR_ZERO = 0;
+  RED = 1;
+  GREEN = 2;
+  MINUS = -1;
+  BIG = 2147483647;
+}
+
+message Sub {
+  int32 a = 1;
+  string s = 2;
+  Sub child = 3;
+  repeated int32 r = 4;
+  optional int64 o = 5;
+}
+
+message All {
+  int32 i32 = 1;
+  int64 i64 = 2;
+  uint32 u32 = 3;
+  uint64 u64 = 4;
+  sint32 s32 = 5;
+  sint64 s64 = 6;
+  fixed32 fx32 = 7;
+  fixed64 fx64 = 8;
+  sfixed32 sfx32 = 9;
+  sfixed64 sfx64 = 10;
+  float fl = 11;
+  double db = 12;
+  bool b = 13;
+  string str = 14;
+  bytes by = 15;
+  Color en = 16;
+  Sub msg = 17;
+
+  optional int32 o_i32 = 20;
+  optional uint64 o_u64 = 21;
+  optional bool o_b = 22;
+  optional string o_str = 23;
+  optional bytes o_by = 24;
+  optional Color o_en = 25;
+  optional float o_fl = 26;
+  optional double o_db = 27;
+  optional sint32 o_s32 = 28;
+
+  repeated int32 r_i32 = 31;
+  repeated int64 r_i64 = 32;
+  repeated uint32 r_u32 = 33;
+  repeated sint64 r_s64 = 34;
+  repeated fixed32 r_fx32 = 35;
+  repeated sfixed64 r_sfx64 = 36;
+  repeated float r_fl = 37;
+  repeated double r_db = 38;
+  repeated bool r_b = 39;
+  repeated Color r_en = 40;
+  repeated string r_str = 41;
+  repeated bytes r_by = 42;
+  repeated Sub r_msg = 43;
+  repeated int32 r_i32_unpacked = 44 [packed = false];
+  repeated uint64 r_u64_unpacked = 45 [packed = false];
+
+  oneof choice {
+    int32 c_i32 = 51;
+    string c_str = 52;
+    Sub c_msg = 53;
+    Sub c_msg2 = 54;
+    bool c_b = 55;
+  }
+
+  map<int32, string> m_i32_str = 61;
+  map<string, Sub> m_str_msg = 62;
+  map<bool, int64> m_b_i64 = 63;
+  map<uint64, Color> m_u64_en = 64;
+  map<string, bytes> m_str_by = 65;
+  map<sint32, double> m_s32_db = 66;
+  map<fixed64, uint32> m_fx64_u32 = 67;
+
+  All rec = 70;
+  int32 near_reserved = 18999;
+  int32 after_reserved = 20000;
+  int32 max_field = 536870911;
+}
+
+// A one-field message: small enough for exhaustive enumeration of every
+// byte string up to a few bytes.
+message Tiny {
+  int32 a = 1;
+}
+
+// Small message used by the bounded bijection search: one field of each
+// encoding class (varint, fixed, length-delimited, packed, message, oneof, map).
+message Small {
+  uint32 v = 1;
+  bool b = 2;
+  fixed32 f = 3;
+  string s = 4;
+  repeated sint32 p = 5;
+  Small m = 6;
+  oneof o { int32 x = 7; bytes y = 8; }
+  map<int32, bool> mp = 9;
+  optional int32 e = 10;
+}

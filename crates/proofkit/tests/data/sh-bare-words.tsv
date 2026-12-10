@@ -1,0 +1,9730 @@
+# dash 0.5.12-6ubuntu5, bash 5.2.21(1)-release, zsh 5.9, ksh Version AJM 93u+m/1.0.8 2024-01-01, mksh @(#)MIRBSD KSH R59 2024/02/01 +Debian, BusyBox v1.36.1, Yet another shell, version 2.55: word, shells that read it differently bare than quoted as an argument, the same as the command name ("-": none; "(alias)": the word is an alias the shell defines by itself)
+A=b	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+PATH=/tmp	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+LD_PRELOAD=/tmp/x.so	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_x=1	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a1=b	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+1a=b	-	-
+a+=b	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+a-=b	-	-
+a.b=c	-	ksh93
+a:=b	-	-
+A=B=C	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=b,c	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a/b=c	-	-
+-a=b	-	-
+--opt=value	-	-
+x=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a_b=c	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+aB0=1	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+A_1+=x	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+a@=b	-	-
+a%=b	-	-
+IFS=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=b=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=1	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+__=1	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+=	-	-
+=ls	zsh	zsh
+=x	zsh	zsh
+=printf	zsh	zsh
+==	zsh	zsh
+===	zsh	zsh
+=,	zsh	zsh
+=/bin/ls	zsh	zsh
+=a=b	zsh	zsh
+a=ls	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+-=ls	-	-
+.=ls	-	ksh93
+==ls	zsh	zsh
+=1	zsh	zsh
+=_	zsh	zsh
+if	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+then	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+else	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+elif	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+fi	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+case	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+esac	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+for	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+while	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+until	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+do	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+done	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+in	-	dash,bash,bash --posix,ksh93,mksh,busybox sh,yash
+function	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+select	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+time	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93
+coproc	-	bash,bash --posix,zsh,zsh --emulate sh
+repeat	-	zsh
+foreach	-	zsh,zsh --emulate sh
+end	-	zsh,zsh --emulate sh
+nocorrect	-	zsh,zsh --emulate sh
+declare	-	-
+export	-	-
+float	-	-
+integer	-	mksh(alias)
+local	-	mksh(alias)
+readonly	-	-
+typeset	-	-
+If	-	-
+IF	-	-
+iff	-	-
+done1	-	-
+time0	-	-
+if.	-	-
+if=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+if=1	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+do-	-	-
+in_	-	-
+for:	-	-
+case,	-	-
+exit	-	-
+set	-	-
+eval	-	-
+exec	-	-
+command	-	-
+builtin	-	-
+noglob	-	-
+let	-	-
+test	-	-
+echo	-	-
+printf	-	-
+true	-	-
+false	-	-
+cd	-	-
+unset	-	-
+ls	-	-
+git	-	-
+x	-	-
+README.md	-	-
+a,b	-	-
+x:y	-	-
+user@host	-	-
+100%	-	-
++x	-	-
+-rf	-	-
+--	-	-
+-	-	-
+--force	-	-
+./a.out	-	-
+/bin/sh	-	-
+a.b-c_d	-	-
+1	-	-
+10	-	-
+0x10	-	-
+1e3	-	-
+v1.2.3	-	-
+key:value	-	-
+a+b	-	-
+C++	-	-
+x@y.z	-	-
+%1	-	zsh,zsh --emulate sh
+%%	-	zsh,zsh --emulate sh
+@	-	-
++	-	-
+:	-	-
+.	-	-
+..	-	-
+,	-	-
+a.b+=c	-	ksh93
+a.+=x	-	-
+.a+=b	-	ksh93
+a.b.c=d	-	ksh93
+a..b=c	-	ksh93
+a...b=c	-	-
+..a=b	-	ksh93
+a.1=b	-	-
+a1.b2=c	-	ksh93
+a.b1=c	-	ksh93
+_a._b=c	-	ksh93
+.sh.x=1	-	ksh93
+a.b=	-	ksh93
+A.B=C	-	ksh93
+a.0b=c	-	-
+0a.b=c	-	-
+a.b.=c	-	ksh93
+a.b..=c	-	ksh93
+a.b...=c	-	-
+a.b..+=c	-	-
+.a.b=c	-	ksh93
+a.b	-	-
+a.b.c	-	-
+x.y.5=z	-	-
+x.5y=z	-	-
+a.b-=c	-	-
+a.b:=c	-	-
+a.b,=c	-	-
+a.b/c=d	-	-
+a.b_c=d	-	ksh93
+a_.b=c	-	ksh93
+1.5=x	-	-
+a.5=x	-	-
+5.a=x	-	-
+a.b.c.d.e=f	-	ksh93
+a.b=c=d	-	ksh93
+a.b==	-	ksh93
+namespace	-	ksh93
+enum	-	-
+compound	-	-
+autoload	-	mksh(alias)
+functions	-	mksh(alias)
+hash	-	mksh(alias)
+history	-	mksh(alias)
+login	-	mksh(alias)
+nameref	-	mksh(alias)
+nohup	-	-
+type	-	mksh(alias)
+stop	-	-
+suspend	-	-
+redirect	-	-
+source	-	-
+run-help	-	zsh(alias)
+which-command	-	zsh(alias)
+alias	-	-
+unalias	-	-
+bg	-	-
+fg	-	-
+jobs	-	-
+kill	-	-
+wait	-	-
+read	-	-
+print	-	-
+whence	-	-
+getopts	-	-
+trap	-	-
+return	-	-
+break	-	-
+continue	-	-
+shift	-	-
+umask	-	-
+ulimit	-	-
+pwd	-	-
+pushd	-	-
+popd	-	-
+dirs	-	-
+disown	-	-
+fc	-	-
+help	-	-
+logout	-	-
+mapfile	-	-
+readarray	-	-
+caller	-	-
+compgen	-	-
+complete	-	-
+enable	-	-
+bind	-	-
+shopt	-	-
+setopt	-	-
+unsetopt	-	-
+emulate	-	-
+zmodload	-	-
+unfunction	-	-
+rehash	-	-
+unhash	-	-
+where	-	-
+which	-	-
+bye	-	-
+chdir	-	-
+hist	-	-
+sleep	-	-
+always	-	-
+not	-	-
+try	-	-
+never	-	-
+array	-	-
+bindkey	-	-
+getln	-	-
+limit	-	-
+pushln	-	-
+sched	-	-
+ttyctl	-	-
+vared	-	-
+zle	-	-
+env	-	-
+sudo	-	-
+a	-	-
+b	-	-
+c	-	-
+d	-	-
+e	-	-
+f	-	-
+g	-	-
+h	-	-
+i	-	-
+j	-	-
+k	-	-
+l	-	-
+m	-	-
+n	-	-
+o	-	-
+p	-	-
+q	-	-
+r	-	mksh(alias)
+s	-	-
+t	-	-
+u	-	-
+v	-	-
+w	-	-
+y	-	-
+z	-	-
+A	-	-
+B	-	-
+C	-	-
+D	-	-
+E	-	-
+F	-	-
+G	-	-
+H	-	-
+I	-	-
+J	-	-
+K	-	-
+L	-	-
+M	-	-
+N	-	-
+O	-	-
+P	-	-
+Q	-	-
+R	-	-
+S	-	-
+T	-	-
+U	-	-
+V	-	-
+W	-	-
+X	-	-
+Y	-	-
+Z	-	-
+0	-	-
+2	-	-
+3	-	-
+4	-	-
+5	-	-
+6	-	-
+7	-	-
+8	-	-
+9	-	-
+%	-	zsh,zsh --emulate sh
+/	-	-
+_	-	-
+aa	-	-
+aB	-	-
+a0	-	-
+a=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a+	-	-
+a:	-	-
+a,	-	-
+a.	-	-
+a/	-	-
+a-	-	-
+a%	-	-
+a@	-	-
+a_	-	-
+ba	-	-
+bB	-	-
+b0	-	-
+b=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+b+	-	-
+b:	-	-
+b,	-	-
+b.	-	-
+b/	-	-
+b-	-	-
+b%	-	-
+b@	-	-
+b_	-	-
+ca	-	-
+cB	-	-
+c0	-	-
+c=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+c+	-	-
+c:	-	-
+c,	-	-
+c.	-	-
+c/	-	-
+c-	-	-
+c%	-	-
+c@	-	-
+c_	-	-
+da	-	-
+dB	-	-
+d0	-	-
+d=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+d+	-	-
+d:	-	-
+d,	-	-
+d.	-	-
+d/	-	-
+d-	-	-
+d%	-	-
+d@	-	-
+d_	-	-
+ea	-	-
+eB	-	-
+e0	-	-
+e=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+e+	-	-
+e:	-	-
+e,	-	-
+e.	-	-
+e/	-	-
+e-	-	-
+e%	-	-
+e@	-	-
+e_	-	-
+fa	-	-
+fB	-	-
+f0	-	-
+f=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+f+	-	-
+f:	-	-
+f,	-	-
+f.	-	-
+f/	-	-
+f-	-	-
+f%	-	-
+f@	-	-
+f_	-	-
+ga	-	-
+gB	-	-
+g0	-	-
+g=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+g+	-	-
+g:	-	-
+g,	-	-
+g.	-	-
+g/	-	-
+g-	-	-
+g%	-	-
+g@	-	-
+g_	-	-
+ha	-	-
+hB	-	-
+h0	-	-
+h=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+h+	-	-
+h:	-	-
+h,	-	-
+h.	-	-
+h/	-	-
+h-	-	-
+h%	-	-
+h@	-	-
+h_	-	-
+ia	-	-
+iB	-	-
+i0	-	-
+i=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+i+	-	-
+i:	-	-
+i,	-	-
+i.	-	-
+i/	-	-
+i-	-	-
+i%	-	-
+i@	-	-
+i_	-	-
+ja	-	-
+jB	-	-
+j0	-	-
+j=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+j+	-	-
+j:	-	-
+j,	-	-
+j.	-	-
+j/	-	-
+j-	-	-
+j%	-	-
+j@	-	-
+j_	-	-
+ka	-	-
+kB	-	-
+k0	-	-
+k=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+k+	-	-
+k:	-	-
+k,	-	-
+k.	-	-
+k/	-	-
+k-	-	-
+k%	-	-
+k@	-	-
+k_	-	-
+la	-	-
+lB	-	-
+l0	-	-
+l=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+l+	-	-
+l:	-	-
+l,	-	-
+l.	-	-
+l/	-	-
+l-	-	-
+l%	-	-
+l@	-	-
+l_	-	-
+ma	-	-
+mB	-	-
+m0	-	-
+m=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+m+	-	-
+m:	-	-
+m,	-	-
+m.	-	-
+m/	-	-
+m-	-	-
+m%	-	-
+m@	-	-
+m_	-	-
+na	-	-
+nB	-	-
+n0	-	-
+n=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+n+	-	-
+n:	-	-
+n,	-	-
+n.	-	-
+n/	-	-
+n-	-	-
+n%	-	-
+n@	-	-
+n_	-	-
+oa	-	-
+oB	-	-
+o0	-	-
+o=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+o+	-	-
+o:	-	-
+o,	-	-
+o.	-	-
+o/	-	-
+o-	-	-
+o%	-	-
+o@	-	-
+o_	-	-
+pa	-	-
+pB	-	-
+p0	-	-
+p=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+p+	-	-
+p:	-	-
+p,	-	-
+p.	-	-
+p/	-	-
+p-	-	-
+p%	-	-
+p@	-	-
+p_	-	-
+qa	-	-
+qB	-	-
+q0	-	-
+q=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+q+	-	-
+q:	-	-
+q,	-	-
+q.	-	-
+q/	-	-
+q-	-	-
+q%	-	-
+q@	-	-
+q_	-	-
+ra	-	-
+rB	-	-
+r0	-	-
+r=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+r+	-	-
+r:	-	-
+r,	-	-
+r.	-	-
+r/	-	-
+r-	-	-
+r%	-	-
+r@	-	-
+r_	-	-
+sa	-	-
+sB	-	-
+s0	-	-
+s=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+s+	-	-
+s:	-	-
+s,	-	-
+s.	-	-
+s/	-	-
+s-	-	-
+s%	-	-
+s@	-	-
+s_	-	-
+ta	-	-
+tB	-	-
+t0	-	-
+t=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+t+	-	-
+t:	-	-
+t,	-	-
+t.	-	-
+t/	-	-
+t-	-	-
+t%	-	-
+t@	-	-
+t_	-	-
+ua	-	-
+uB	-	-
+u0	-	-
+u=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+u+	-	-
+u:	-	-
+u,	-	-
+u.	-	-
+u/	-	-
+u-	-	-
+u%	-	-
+u@	-	-
+u_	-	-
+va	-	-
+vB	-	-
+v0	-	-
+v=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+v+	-	-
+v:	-	-
+v,	-	-
+v.	-	-
+v/	-	-
+v-	-	-
+v%	-	-
+v@	-	-
+v_	-	-
+wa	-	-
+wB	-	-
+w0	-	-
+w=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+w+	-	-
+w:	-	-
+w,	-	-
+w.	-	-
+w/	-	-
+w-	-	-
+w%	-	-
+w@	-	-
+w_	-	-
+xa	-	-
+xB	-	-
+x0	-	-
+x+	-	-
+x:	-	-
+x,	-	-
+x.	-	-
+x/	-	-
+x-	-	-
+x%	-	-
+x@	-	-
+x_	-	-
+ya	-	-
+yB	-	-
+y0	-	-
+y=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+y+	-	-
+y:	-	-
+y,	-	-
+y.	-	-
+y/	-	-
+y-	-	-
+y%	-	-
+y@	-	-
+y_	-	-
+za	-	-
+zB	-	-
+z0	-	-
+z=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+z+	-	-
+z:	-	-
+z,	-	-
+z.	-	-
+z/	-	-
+z-	-	-
+z%	-	-
+z@	-	-
+z_	-	-
+Aa	-	-
+AB	-	-
+A0	-	-
+A=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+A+	-	-
+A:	-	-
+A,	-	-
+A.	-	-
+A/	-	-
+A-	-	-
+A%	-	-
+A@	-	-
+A_	-	-
+Ba	-	-
+BB	-	-
+B0	-	-
+B=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+B+	-	-
+B:	-	-
+B,	-	-
+B.	-	-
+B/	-	-
+B-	-	-
+B%	-	-
+B@	-	-
+B_	-	-
+Ca	-	-
+CB	-	-
+C0	-	-
+C=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+C+	-	-
+C:	-	-
+C,	-	-
+C.	-	-
+C/	-	-
+C-	-	-
+C%	-	-
+C@	-	-
+C_	-	-
+Da	-	-
+DB	-	-
+D0	-	-
+D=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+D+	-	-
+D:	-	-
+D,	-	-
+D.	-	-
+D/	-	-
+D-	-	-
+D%	-	-
+D@	-	-
+D_	-	-
+Ea	-	-
+EB	-	-
+E0	-	-
+E=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+E+	-	-
+E:	-	-
+E,	-	-
+E.	-	-
+E/	-	-
+E-	-	-
+E%	-	-
+E@	-	-
+E_	-	-
+Fa	-	-
+FB	-	-
+F0	-	-
+F=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+F+	-	-
+F:	-	-
+F,	-	-
+F.	-	-
+F/	-	-
+F-	-	-
+F%	-	-
+F@	-	-
+F_	-	-
+Ga	-	-
+GB	-	-
+G0	-	-
+G=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+G+	-	-
+G:	-	-
+G,	-	-
+G.	-	-
+G/	-	-
+G-	-	-
+G%	-	-
+G@	-	-
+G_	-	-
+Ha	-	-
+HB	-	-
+H0	-	-
+H=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+H+	-	-
+H:	-	-
+H,	-	-
+H.	-	-
+H/	-	-
+H-	-	-
+H%	-	-
+H@	-	-
+H_	-	-
+Ia	-	-
+IB	-	-
+I0	-	-
+I=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+I+	-	-
+I:	-	-
+I,	-	-
+I.	-	-
+I/	-	-
+I-	-	-
+I%	-	-
+I@	-	-
+I_	-	-
+Ja	-	-
+JB	-	-
+J0	-	-
+J=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+J+	-	-
+J:	-	-
+J,	-	-
+J.	-	-
+J/	-	-
+J-	-	-
+J%	-	-
+J@	-	-
+J_	-	-
+Ka	-	-
+KB	-	-
+K0	-	-
+K=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+K+	-	-
+K:	-	-
+K,	-	-
+K.	-	-
+K/	-	-
+K-	-	-
+K%	-	-
+K@	-	-
+K_	-	-
+La	-	-
+LB	-	-
+L0	-	-
+L=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+L+	-	-
+L:	-	-
+L,	-	-
+L.	-	-
+L/	-	-
+L-	-	-
+L%	-	-
+L@	-	-
+L_	-	-
+Ma	-	-
+MB	-	-
+M0	-	-
+M=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+M+	-	-
+M:	-	-
+M,	-	-
+M.	-	-
+M/	-	-
+M-	-	-
+M%	-	-
+M@	-	-
+M_	-	-
+Na	-	-
+NB	-	-
+N0	-	-
+N=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+N+	-	-
+N:	-	-
+N,	-	-
+N.	-	-
+N/	-	-
+N-	-	-
+N%	-	-
+N@	-	-
+N_	-	-
+Oa	-	-
+OB	-	-
+O0	-	-
+O=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+O+	-	-
+O:	-	-
+O,	-	-
+O.	-	-
+O/	-	-
+O-	-	-
+O%	-	-
+O@	-	-
+O_	-	-
+Pa	-	-
+PB	-	-
+P0	-	-
+P=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+P+	-	-
+P:	-	-
+P,	-	-
+P.	-	-
+P/	-	-
+P-	-	-
+P%	-	-
+P@	-	-
+P_	-	-
+Qa	-	-
+QB	-	-
+Q0	-	-
+Q=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Q+	-	-
+Q:	-	-
+Q,	-	-
+Q.	-	-
+Q/	-	-
+Q-	-	-
+Q%	-	-
+Q@	-	-
+Q_	-	-
+Ra	-	-
+RB	-	-
+R0	-	-
+R=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+R+	-	-
+R:	-	-
+R,	-	-
+R.	-	-
+R/	-	-
+R-	-	-
+R%	-	-
+R@	-	-
+R_	-	-
+Sa	-	-
+SB	-	-
+S0	-	-
+S=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+S+	-	-
+S:	-	-
+S,	-	-
+S.	-	-
+S/	-	-
+S-	-	-
+S%	-	-
+S@	-	-
+S_	-	-
+Ta	-	-
+TB	-	-
+T0	-	-
+T=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+T+	-	-
+T:	-	-
+T,	-	-
+T.	-	-
+T/	-	-
+T-	-	-
+T%	-	-
+T@	-	-
+T_	-	-
+Ua	-	-
+UB	-	-
+U0	-	-
+U=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+U+	-	-
+U:	-	-
+U,	-	-
+U.	-	-
+U/	-	-
+U-	-	-
+U%	-	-
+U@	-	-
+U_	-	-
+Va	-	-
+VB	-	-
+V0	-	-
+V=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+V+	-	-
+V:	-	-
+V,	-	-
+V.	-	-
+V/	-	-
+V-	-	-
+V%	-	-
+V@	-	-
+V_	-	-
+Wa	-	-
+WB	-	-
+W0	-	-
+W=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+W+	-	-
+W:	-	-
+W,	-	-
+W.	-	-
+W/	-	-
+W-	-	-
+W%	-	-
+W@	-	-
+W_	-	-
+Xa	-	-
+XB	-	-
+X0	-	-
+X=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+X+	-	-
+X:	-	-
+X,	-	-
+X.	-	-
+X/	-	-
+X-	-	-
+X%	-	-
+X@	-	-
+X_	-	-
+Ya	-	-
+YB	-	-
+Y0	-	-
+Y=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Y+	-	-
+Y:	-	-
+Y,	-	-
+Y.	-	-
+Y/	-	-
+Y-	-	-
+Y%	-	-
+Y@	-	-
+Y_	-	-
+Za	-	-
+ZB	-	-
+Z0	-	-
+Z=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Z+	-	-
+Z:	-	-
+Z,	-	-
+Z.	-	-
+Z/	-	-
+Z-	-	-
+Z%	-	-
+Z@	-	-
+Z_	-	-
+0a	-	-
+0B	-	-
+00	-	-
+0=	-	zsh,zsh --emulate sh
+0+	-	-
+0:	-	-
+0,	-	-
+0.	-	-
+0/	-	-
+0-	-	-
+0%	-	-
+0@	-	-
+0_	-	-
+1a	-	-
+1B	-	-
+1=	-	zsh,zsh --emulate sh
+1+	-	-
+1:	-	-
+1,	-	-
+1.	-	-
+1/	-	-
+1-	-	-
+1%	-	-
+1@	-	-
+1_	-	-
+2a	-	-
+2B	-	-
+20	-	-
+2=	-	zsh,zsh --emulate sh
+2+	-	-
+2:	-	-
+2,	-	-
+2.	-	-
+2/	-	-
+2-	-	-
+2%	-	-
+2@	-	-
+2_	-	-
+3a	-	-
+3B	-	-
+30	-	-
+3=	-	zsh,zsh --emulate sh
+3+	-	-
+3:	-	-
+3,	-	-
+3.	-	-
+3/	-	-
+3-	-	-
+3%	-	-
+3@	-	-
+3_	-	-
+4a	-	-
+4B	-	-
+40	-	-
+4=	-	zsh,zsh --emulate sh
+4+	-	-
+4:	-	-
+4,	-	-
+4.	-	-
+4/	-	-
+4-	-	-
+4%	-	-
+4@	-	-
+4_	-	-
+5a	-	-
+5B	-	-
+50	-	-
+5=	-	zsh,zsh --emulate sh
+5+	-	-
+5:	-	-
+5,	-	-
+5.	-	-
+5/	-	-
+5-	-	-
+5%	-	-
+5@	-	-
+5_	-	-
+6a	-	-
+6B	-	-
+60	-	-
+6=	-	zsh,zsh --emulate sh
+6+	-	-
+6:	-	-
+6,	-	-
+6.	-	-
+6/	-	-
+6-	-	-
+6%	-	-
+6@	-	-
+6_	-	-
+7a	-	-
+7B	-	-
+70	-	-
+7=	-	zsh,zsh --emulate sh
+7+	-	-
+7:	-	-
+7,	-	-
+7.	-	-
+7/	-	-
+7-	-	-
+7%	-	-
+7@	-	-
+7_	-	-
+8a	-	-
+8B	-	-
+80	-	-
+8=	-	zsh,zsh --emulate sh
+8+	-	-
+8:	-	-
+8,	-	-
+8.	-	-
+8/	-	-
+8-	-	-
+8%	-	-
+8@	-	-
+8_	-	-
+9a	-	-
+9B	-	-
+90	-	-
+9=	-	zsh,zsh --emulate sh
+9+	-	-
+9:	-	-
+9,	-	-
+9.	-	-
+9/	-	-
+9-	-	-
+9%	-	-
+9@	-	-
+9_	-	-
+@a	-	-
+@B	-	-
+@0	-	-
+@=	-	-
+@+	-	-
+@:	-	-
+@,	-	-
+@.	-	-
+@/	-	-
+@-	-	-
+@%	-	-
+@@	-	-
+@_	-	-
+%a	-	zsh,zsh --emulate sh
+%B	-	zsh,zsh --emulate sh
+%0	-	zsh,zsh --emulate sh
+%=	-	zsh,zsh --emulate sh
+%+	-	zsh,zsh --emulate sh
+%:	-	zsh,zsh --emulate sh
+%,	-	zsh,zsh --emulate sh
+%.	-	zsh,zsh --emulate sh
+%/	-	zsh,zsh --emulate sh
+%-	-	zsh,zsh --emulate sh
+%@	-	zsh,zsh --emulate sh
+%_	-	zsh,zsh --emulate sh
++a	-	-
++B	-	-
++0	-	-
++=	-	zsh,zsh --emulate sh
+++	-	-
++:	-	-
++,	-	-
++.	-	-
++/	-	-
++-	-	-
++%	-	-
++@	-	-
++_	-	-
+=a	zsh	zsh
+=B	zsh	zsh
+=0	zsh	zsh
+=+	zsh	zsh
+=:	zsh	zsh
+=.	zsh	zsh
+=/	zsh	zsh
+=-	zsh	zsh
+=%	zsh	zsh
+=@	zsh	zsh
+:a	-	-
+:B	-	-
+:0	-	-
+:=	-	-
+:+	-	-
+::	-	-
+:,	-	-
+:.	-	-
+:/	-	-
+:-	-	-
+:%	-	-
+:@	-	-
+:_	-	-
+,a	-	-
+,B	-	-
+,0	-	-
+,=	-	-
+,+	-	-
+,:	-	-
+,,	-	-
+,.	-	-
+,/	-	-
+,-	-	-
+,%	-	-
+,@	-	-
+,_	-	-
+.a	-	-
+.B	-	-
+.0	-	-
+.=	-	ksh93
+.+	-	-
+.:	-	-
+.,	-	-
+./	-	-
+.-	-	-
+.%	-	-
+.@	-	-
+._	-	-
+/a	-	-
+/B	-	-
+/0	-	-
+/=	-	-
+/+	-	-
+/:	-	-
+/,	-	-
+/.	-	-
+//	-	-
+/-	-	-
+/%	-	-
+/@	-	-
+/_	-	-
+-a	-	-
+-B	-	-
+-0	-	-
+-=	-	-
+-+	-	-
+-:	-	-
+-,	-	-
+-.	-	-
+-/	-	-
+-%	-	-
+-@	-	-
+-_	-	-
+_a	-	-
+_B	-	-
+_0	-	-
+_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_+	-	-
+_:	-	-
+_,	-	-
+_.	-	-
+_/	-	-
+_-	-	-
+_%	-	-
+_@	-	-
+__	-	-
+aaa	-	-
+aa0	-	-
+aa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+aa+	-	-
+aa:	-	-
+aa,	-	-
+aa.	-	-
+aa/	-	-
+aa-	-	-
+aa_	-	-
+a0a	-	-
+a00	-	-
+a0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a0+	-	-
+a0:	-	-
+a0,	-	-
+a0.	-	-
+a0/	-	-
+a0-	-	-
+a0_	-	-
+a=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a+a	-	-
+a+0	-	-
+a+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+a++	-	-
+a+:	-	-
+a+,	-	-
+a+.	-	-
+a+/	-	-
+a+-	-	-
+a+_	-	-
+a:a	-	-
+a:0	-	-
+a:=	-	-
+a:+	-	-
+a::	-	-
+a:,	-	-
+a:.	-	-
+a:/	-	-
+a:-	-	-
+a:_	-	-
+a,a	-	-
+a,0	-	-
+a,=	-	-
+a,+	-	-
+a,:	-	-
+a,,	-	-
+a,.	-	-
+a,/	-	-
+a,-	-	-
+a,_	-	-
+a.a	-	-
+a.0	-	-
+a.=	-	ksh93
+a.+	-	-
+a.:	-	-
+a.,	-	-
+a..	-	-
+a./	-	-
+a.-	-	-
+a._	-	-
+a/a	-	-
+a/0	-	-
+a/=	-	-
+a/+	-	-
+a/:	-	-
+a/,	-	-
+a/.	-	-
+a//	-	-
+a/-	-	-
+a/_	-	-
+a-a	-	-
+a-0	-	-
+a-=	-	-
+a-+	-	-
+a-:	-	-
+a-,	-	-
+a-.	-	-
+a-/	-	-
+a--	-	-
+a-_	-	-
+a_a	-	-
+a_0	-	-
+a_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a_+	-	-
+a_:	-	-
+a_,	-	-
+a_.	-	-
+a_/	-	-
+a_-	-	-
+a__	-	-
+baa	-	-
+ba0	-	-
+ba=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+ba+	-	-
+ba:	-	-
+ba,	-	-
+ba.	-	-
+ba/	-	-
+ba-	-	-
+ba_	-	-
+b0a	-	-
+b00	-	-
+b0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+b0+	-	-
+b0:	-	-
+b0,	-	-
+b0.	-	-
+b0/	-	-
+b0-	-	-
+b0_	-	-
+b=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+b=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+b==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+b=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+b=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+b=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+b=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+b=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+b=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+b=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+b+a	-	-
+b+0	-	-
+b+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+b++	-	-
+b+:	-	-
+b+,	-	-
+b+.	-	-
+b+/	-	-
+b+-	-	-
+b+_	-	-
+b:a	-	-
+b:0	-	-
+b:=	-	-
+b:+	-	-
+b::	-	-
+b:,	-	-
+b:.	-	-
+b:/	-	-
+b:-	-	-
+b:_	-	-
+b,a	-	-
+b,0	-	-
+b,=	-	-
+b,+	-	-
+b,:	-	-
+b,,	-	-
+b,.	-	-
+b,/	-	-
+b,-	-	-
+b,_	-	-
+b.a	-	-
+b.0	-	-
+b.=	-	ksh93
+b.+	-	-
+b.:	-	-
+b.,	-	-
+b..	-	-
+b./	-	-
+b.-	-	-
+b._	-	-
+b/a	-	-
+b/0	-	-
+b/=	-	-
+b/+	-	-
+b/:	-	-
+b/,	-	-
+b/.	-	-
+b//	-	-
+b/-	-	-
+b/_	-	-
+b-a	-	-
+b-0	-	-
+b-=	-	-
+b-+	-	-
+b-:	-	-
+b-,	-	-
+b-.	-	-
+b-/	-	-
+b--	-	-
+b-_	-	-
+b_a	-	-
+b_0	-	-
+b_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+b_+	-	-
+b_:	-	-
+b_,	-	-
+b_.	-	-
+b_/	-	-
+b_-	-	-
+b__	-	-
+caa	-	-
+ca0	-	-
+ca=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+ca+	-	-
+ca:	-	-
+ca,	-	-
+ca.	-	-
+ca/	-	-
+ca-	-	-
+ca_	-	-
+c0a	-	-
+c00	-	-
+c0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+c0+	-	-
+c0:	-	-
+c0,	-	-
+c0.	-	-
+c0/	-	-
+c0-	-	-
+c0_	-	-
+c=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+c=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+c==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+c=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+c=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+c=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+c=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+c=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+c=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+c=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+c+a	-	-
+c+0	-	-
+c+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+c++	-	-
+c+:	-	-
+c+,	-	-
+c+.	-	-
+c+/	-	-
+c+-	-	-
+c+_	-	-
+c:a	-	-
+c:0	-	-
+c:=	-	-
+c:+	-	-
+c::	-	-
+c:,	-	-
+c:.	-	-
+c:/	-	-
+c:-	-	-
+c:_	-	-
+c,a	-	-
+c,0	-	-
+c,=	-	-
+c,+	-	-
+c,:	-	-
+c,,	-	-
+c,.	-	-
+c,/	-	-
+c,-	-	-
+c,_	-	-
+c.a	-	-
+c.0	-	-
+c.=	-	ksh93
+c.+	-	-
+c.:	-	-
+c.,	-	-
+c..	-	-
+c./	-	-
+c.-	-	-
+c._	-	-
+c/a	-	-
+c/0	-	-
+c/=	-	-
+c/+	-	-
+c/:	-	-
+c/,	-	-
+c/.	-	-
+c//	-	-
+c/-	-	-
+c/_	-	-
+c-a	-	-
+c-0	-	-
+c-=	-	-
+c-+	-	-
+c-:	-	-
+c-,	-	-
+c-.	-	-
+c-/	-	-
+c--	-	-
+c-_	-	-
+c_a	-	-
+c_0	-	-
+c_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+c_+	-	-
+c_:	-	-
+c_,	-	-
+c_.	-	-
+c_/	-	-
+c_-	-	-
+c__	-	-
+daa	-	-
+da0	-	-
+da=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+da+	-	-
+da:	-	-
+da,	-	-
+da.	-	-
+da/	-	-
+da-	-	-
+da_	-	-
+d0a	-	-
+d00	-	-
+d0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+d0+	-	-
+d0:	-	-
+d0,	-	-
+d0.	-	-
+d0/	-	-
+d0-	-	-
+d0_	-	-
+d=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+d=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+d==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+d=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+d=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+d=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+d=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+d=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+d=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+d=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+d+a	-	-
+d+0	-	-
+d+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+d++	-	-
+d+:	-	-
+d+,	-	-
+d+.	-	-
+d+/	-	-
+d+-	-	-
+d+_	-	-
+d:a	-	-
+d:0	-	-
+d:=	-	-
+d:+	-	-
+d::	-	-
+d:,	-	-
+d:.	-	-
+d:/	-	-
+d:-	-	-
+d:_	-	-
+d,a	-	-
+d,0	-	-
+d,=	-	-
+d,+	-	-
+d,:	-	-
+d,,	-	-
+d,.	-	-
+d,/	-	-
+d,-	-	-
+d,_	-	-
+d.a	-	-
+d.0	-	-
+d.=	-	ksh93
+d.+	-	-
+d.:	-	-
+d.,	-	-
+d..	-	-
+d./	-	-
+d.-	-	-
+d._	-	-
+d/a	-	-
+d/0	-	-
+d/=	-	-
+d/+	-	-
+d/:	-	-
+d/,	-	-
+d/.	-	-
+d//	-	-
+d/-	-	-
+d/_	-	-
+d-a	-	-
+d-0	-	-
+d-=	-	-
+d-+	-	-
+d-:	-	-
+d-,	-	-
+d-.	-	-
+d-/	-	-
+d--	-	-
+d-_	-	-
+d_a	-	-
+d_0	-	-
+d_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+d_+	-	-
+d_:	-	-
+d_,	-	-
+d_.	-	-
+d_/	-	-
+d_-	-	-
+d__	-	-
+eaa	-	-
+ea0	-	-
+ea=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+ea+	-	-
+ea:	-	-
+ea,	-	-
+ea.	-	-
+ea/	-	-
+ea-	-	-
+ea_	-	-
+e0a	-	-
+e00	-	-
+e0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+e0+	-	-
+e0:	-	-
+e0,	-	-
+e0.	-	-
+e0/	-	-
+e0-	-	-
+e0_	-	-
+e=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+e=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+e==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+e=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+e=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+e=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+e=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+e=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+e=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+e=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+e+a	-	-
+e+0	-	-
+e+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+e++	-	-
+e+:	-	-
+e+,	-	-
+e+.	-	-
+e+/	-	-
+e+-	-	-
+e+_	-	-
+e:a	-	-
+e:0	-	-
+e:=	-	-
+e:+	-	-
+e::	-	-
+e:,	-	-
+e:.	-	-
+e:/	-	-
+e:-	-	-
+e:_	-	-
+e,a	-	-
+e,0	-	-
+e,=	-	-
+e,+	-	-
+e,:	-	-
+e,,	-	-
+e,.	-	-
+e,/	-	-
+e,-	-	-
+e,_	-	-
+e.a	-	-
+e.0	-	-
+e.=	-	ksh93
+e.+	-	-
+e.:	-	-
+e.,	-	-
+e..	-	-
+e./	-	-
+e.-	-	-
+e._	-	-
+e/a	-	-
+e/0	-	-
+e/=	-	-
+e/+	-	-
+e/:	-	-
+e/,	-	-
+e/.	-	-
+e//	-	-
+e/-	-	-
+e/_	-	-
+e-a	-	-
+e-0	-	-
+e-=	-	-
+e-+	-	-
+e-:	-	-
+e-,	-	-
+e-.	-	-
+e-/	-	-
+e--	-	-
+e-_	-	-
+e_a	-	-
+e_0	-	-
+e_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+e_+	-	-
+e_:	-	-
+e_,	-	-
+e_.	-	-
+e_/	-	-
+e_-	-	-
+e__	-	-
+faa	-	-
+fa0	-	-
+fa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+fa+	-	-
+fa:	-	-
+fa,	-	-
+fa.	-	-
+fa/	-	-
+fa-	-	-
+fa_	-	-
+f0a	-	-
+f00	-	-
+f0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+f0+	-	-
+f0:	-	-
+f0,	-	-
+f0.	-	-
+f0/	-	-
+f0-	-	-
+f0_	-	-
+f=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+f=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+f==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+f=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+f=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+f=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+f=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+f=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+f=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+f=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+f+a	-	-
+f+0	-	-
+f+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+f++	-	-
+f+:	-	-
+f+,	-	-
+f+.	-	-
+f+/	-	-
+f+-	-	-
+f+_	-	-
+f:a	-	-
+f:0	-	-
+f:=	-	-
+f:+	-	-
+f::	-	-
+f:,	-	-
+f:.	-	-
+f:/	-	-
+f:-	-	-
+f:_	-	-
+f,a	-	-
+f,0	-	-
+f,=	-	-
+f,+	-	-
+f,:	-	-
+f,,	-	-
+f,.	-	-
+f,/	-	-
+f,-	-	-
+f,_	-	-
+f.a	-	-
+f.0	-	-
+f.=	-	ksh93
+f.+	-	-
+f.:	-	-
+f.,	-	-
+f..	-	-
+f./	-	-
+f.-	-	-
+f._	-	-
+f/a	-	-
+f/0	-	-
+f/=	-	-
+f/+	-	-
+f/:	-	-
+f/,	-	-
+f/.	-	-
+f//	-	-
+f/-	-	-
+f/_	-	-
+f-a	-	-
+f-0	-	-
+f-=	-	-
+f-+	-	-
+f-:	-	-
+f-,	-	-
+f-.	-	-
+f-/	-	-
+f--	-	-
+f-_	-	-
+f_a	-	-
+f_0	-	-
+f_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+f_+	-	-
+f_:	-	-
+f_,	-	-
+f_.	-	-
+f_/	-	-
+f_-	-	-
+f__	-	-
+gaa	-	-
+ga0	-	-
+ga=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+ga+	-	-
+ga:	-	-
+ga,	-	-
+ga.	-	-
+ga/	-	-
+ga-	-	-
+ga_	-	-
+g0a	-	-
+g00	-	-
+g0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+g0+	-	-
+g0:	-	-
+g0,	-	-
+g0.	-	-
+g0/	-	-
+g0-	-	-
+g0_	-	-
+g=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+g=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+g==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+g=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+g=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+g=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+g=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+g=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+g=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+g=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+g+a	-	-
+g+0	-	-
+g+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+g++	-	-
+g+:	-	-
+g+,	-	-
+g+.	-	-
+g+/	-	-
+g+-	-	-
+g+_	-	-
+g:a	-	-
+g:0	-	-
+g:=	-	-
+g:+	-	-
+g::	-	-
+g:,	-	-
+g:.	-	-
+g:/	-	-
+g:-	-	-
+g:_	-	-
+g,a	-	-
+g,0	-	-
+g,=	-	-
+g,+	-	-
+g,:	-	-
+g,,	-	-
+g,.	-	-
+g,/	-	-
+g,-	-	-
+g,_	-	-
+g.a	-	-
+g.0	-	-
+g.=	-	ksh93
+g.+	-	-
+g.:	-	-
+g.,	-	-
+g..	-	-
+g./	-	-
+g.-	-	-
+g._	-	-
+g/a	-	-
+g/0	-	-
+g/=	-	-
+g/+	-	-
+g/:	-	-
+g/,	-	-
+g/.	-	-
+g//	-	-
+g/-	-	-
+g/_	-	-
+g-a	-	-
+g-0	-	-
+g-=	-	-
+g-+	-	-
+g-:	-	-
+g-,	-	-
+g-.	-	-
+g-/	-	-
+g--	-	-
+g-_	-	-
+g_a	-	-
+g_0	-	-
+g_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+g_+	-	-
+g_:	-	-
+g_,	-	-
+g_.	-	-
+g_/	-	-
+g_-	-	-
+g__	-	-
+haa	-	-
+ha0	-	-
+ha=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+ha+	-	-
+ha:	-	-
+ha,	-	-
+ha.	-	-
+ha/	-	-
+ha-	-	-
+ha_	-	-
+h0a	-	-
+h00	-	-
+h0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+h0+	-	-
+h0:	-	-
+h0,	-	-
+h0.	-	-
+h0/	-	-
+h0-	-	-
+h0_	-	-
+h=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+h=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+h==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+h=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+h=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+h=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+h=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+h=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+h=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+h=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+h+a	-	-
+h+0	-	-
+h+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+h++	-	-
+h+:	-	-
+h+,	-	-
+h+.	-	-
+h+/	-	-
+h+-	-	-
+h+_	-	-
+h:a	-	-
+h:0	-	-
+h:=	-	-
+h:+	-	-
+h::	-	-
+h:,	-	-
+h:.	-	-
+h:/	-	-
+h:-	-	-
+h:_	-	-
+h,a	-	-
+h,0	-	-
+h,=	-	-
+h,+	-	-
+h,:	-	-
+h,,	-	-
+h,.	-	-
+h,/	-	-
+h,-	-	-
+h,_	-	-
+h.a	-	-
+h.0	-	-
+h.=	-	ksh93
+h.+	-	-
+h.:	-	-
+h.,	-	-
+h..	-	-
+h./	-	-
+h.-	-	-
+h._	-	-
+h/a	-	-
+h/0	-	-
+h/=	-	-
+h/+	-	-
+h/:	-	-
+h/,	-	-
+h/.	-	-
+h//	-	-
+h/-	-	-
+h/_	-	-
+h-a	-	-
+h-0	-	-
+h-=	-	-
+h-+	-	-
+h-:	-	-
+h-,	-	-
+h-.	-	-
+h-/	-	-
+h--	-	-
+h-_	-	-
+h_a	-	-
+h_0	-	-
+h_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+h_+	-	-
+h_:	-	-
+h_,	-	-
+h_.	-	-
+h_/	-	-
+h_-	-	-
+h__	-	-
+iaa	-	-
+ia0	-	-
+ia=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+ia+	-	-
+ia:	-	-
+ia,	-	-
+ia.	-	-
+ia/	-	-
+ia-	-	-
+ia_	-	-
+i0a	-	-
+i00	-	-
+i0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+i0+	-	-
+i0:	-	-
+i0,	-	-
+i0.	-	-
+i0/	-	-
+i0-	-	-
+i0_	-	-
+i=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+i=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+i==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+i=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+i=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+i=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+i=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+i=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+i=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+i=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+i+a	-	-
+i+0	-	-
+i+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+i++	-	-
+i+:	-	-
+i+,	-	-
+i+.	-	-
+i+/	-	-
+i+-	-	-
+i+_	-	-
+i:a	-	-
+i:0	-	-
+i:=	-	-
+i:+	-	-
+i::	-	-
+i:,	-	-
+i:.	-	-
+i:/	-	-
+i:-	-	-
+i:_	-	-
+i,a	-	-
+i,0	-	-
+i,=	-	-
+i,+	-	-
+i,:	-	-
+i,,	-	-
+i,.	-	-
+i,/	-	-
+i,-	-	-
+i,_	-	-
+i.a	-	-
+i.0	-	-
+i.=	-	ksh93
+i.+	-	-
+i.:	-	-
+i.,	-	-
+i..	-	-
+i./	-	-
+i.-	-	-
+i._	-	-
+i/a	-	-
+i/0	-	-
+i/=	-	-
+i/+	-	-
+i/:	-	-
+i/,	-	-
+i/.	-	-
+i//	-	-
+i/-	-	-
+i/_	-	-
+i-a	-	-
+i-0	-	-
+i-=	-	-
+i-+	-	-
+i-:	-	-
+i-,	-	-
+i-.	-	-
+i-/	-	-
+i--	-	-
+i-_	-	-
+i_a	-	-
+i_0	-	-
+i_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+i_+	-	-
+i_:	-	-
+i_,	-	-
+i_.	-	-
+i_/	-	-
+i_-	-	-
+i__	-	-
+jaa	-	-
+ja0	-	-
+ja=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+ja+	-	-
+ja:	-	-
+ja,	-	-
+ja.	-	-
+ja/	-	-
+ja-	-	-
+ja_	-	-
+j0a	-	-
+j00	-	-
+j0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+j0+	-	-
+j0:	-	-
+j0,	-	-
+j0.	-	-
+j0/	-	-
+j0-	-	-
+j0_	-	-
+j=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+j=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+j==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+j=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+j=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+j=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+j=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+j=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+j=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+j=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+j+a	-	-
+j+0	-	-
+j+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+j++	-	-
+j+:	-	-
+j+,	-	-
+j+.	-	-
+j+/	-	-
+j+-	-	-
+j+_	-	-
+j:a	-	-
+j:0	-	-
+j:=	-	-
+j:+	-	-
+j::	-	-
+j:,	-	-
+j:.	-	-
+j:/	-	-
+j:-	-	-
+j:_	-	-
+j,a	-	-
+j,0	-	-
+j,=	-	-
+j,+	-	-
+j,:	-	-
+j,,	-	-
+j,.	-	-
+j,/	-	-
+j,-	-	-
+j,_	-	-
+j.a	-	-
+j.0	-	-
+j.=	-	ksh93
+j.+	-	-
+j.:	-	-
+j.,	-	-
+j..	-	-
+j./	-	-
+j.-	-	-
+j._	-	-
+j/a	-	-
+j/0	-	-
+j/=	-	-
+j/+	-	-
+j/:	-	-
+j/,	-	-
+j/.	-	-
+j//	-	-
+j/-	-	-
+j/_	-	-
+j-a	-	-
+j-0	-	-
+j-=	-	-
+j-+	-	-
+j-:	-	-
+j-,	-	-
+j-.	-	-
+j-/	-	-
+j--	-	-
+j-_	-	-
+j_a	-	-
+j_0	-	-
+j_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+j_+	-	-
+j_:	-	-
+j_,	-	-
+j_.	-	-
+j_/	-	-
+j_-	-	-
+j__	-	-
+kaa	-	-
+ka0	-	-
+ka=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+ka+	-	-
+ka:	-	-
+ka,	-	-
+ka.	-	-
+ka/	-	-
+ka-	-	-
+ka_	-	-
+k0a	-	-
+k00	-	-
+k0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+k0+	-	-
+k0:	-	-
+k0,	-	-
+k0.	-	-
+k0/	-	-
+k0-	-	-
+k0_	-	-
+k=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+k=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+k==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+k=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+k=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+k=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+k=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+k=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+k=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+k=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+k+a	-	-
+k+0	-	-
+k+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+k++	-	-
+k+:	-	-
+k+,	-	-
+k+.	-	-
+k+/	-	-
+k+-	-	-
+k+_	-	-
+k:a	-	-
+k:0	-	-
+k:=	-	-
+k:+	-	-
+k::	-	-
+k:,	-	-
+k:.	-	-
+k:/	-	-
+k:-	-	-
+k:_	-	-
+k,a	-	-
+k,0	-	-
+k,=	-	-
+k,+	-	-
+k,:	-	-
+k,,	-	-
+k,.	-	-
+k,/	-	-
+k,-	-	-
+k,_	-	-
+k.a	-	-
+k.0	-	-
+k.=	-	ksh93
+k.+	-	-
+k.:	-	-
+k.,	-	-
+k..	-	-
+k./	-	-
+k.-	-	-
+k._	-	-
+k/a	-	-
+k/0	-	-
+k/=	-	-
+k/+	-	-
+k/:	-	-
+k/,	-	-
+k/.	-	-
+k//	-	-
+k/-	-	-
+k/_	-	-
+k-a	-	-
+k-0	-	-
+k-=	-	-
+k-+	-	-
+k-:	-	-
+k-,	-	-
+k-.	-	-
+k-/	-	-
+k--	-	-
+k-_	-	-
+k_a	-	-
+k_0	-	-
+k_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+k_+	-	-
+k_:	-	-
+k_,	-	-
+k_.	-	-
+k_/	-	-
+k_-	-	-
+k__	-	-
+laa	-	-
+la0	-	-
+la=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+la+	-	-
+la:	-	-
+la,	-	-
+la.	-	-
+la/	-	-
+la-	-	-
+la_	-	-
+l0a	-	-
+l00	-	-
+l0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+l0+	-	-
+l0:	-	-
+l0,	-	-
+l0.	-	-
+l0/	-	-
+l0-	-	-
+l0_	-	-
+l=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+l=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+l==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+l=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+l=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+l=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+l=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+l=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+l=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+l=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+l+a	-	-
+l+0	-	-
+l+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+l++	-	-
+l+:	-	-
+l+,	-	-
+l+.	-	-
+l+/	-	-
+l+-	-	-
+l+_	-	-
+l:a	-	-
+l:0	-	-
+l:=	-	-
+l:+	-	-
+l::	-	-
+l:,	-	-
+l:.	-	-
+l:/	-	-
+l:-	-	-
+l:_	-	-
+l,a	-	-
+l,0	-	-
+l,=	-	-
+l,+	-	-
+l,:	-	-
+l,,	-	-
+l,.	-	-
+l,/	-	-
+l,-	-	-
+l,_	-	-
+l.a	-	-
+l.0	-	-
+l.=	-	ksh93
+l.+	-	-
+l.:	-	-
+l.,	-	-
+l..	-	-
+l./	-	-
+l.-	-	-
+l._	-	-
+l/a	-	-
+l/0	-	-
+l/=	-	-
+l/+	-	-
+l/:	-	-
+l/,	-	-
+l/.	-	-
+l//	-	-
+l/-	-	-
+l/_	-	-
+l-a	-	-
+l-0	-	-
+l-=	-	-
+l-+	-	-
+l-:	-	-
+l-,	-	-
+l-.	-	-
+l-/	-	-
+l--	-	-
+l-_	-	-
+l_a	-	-
+l_0	-	-
+l_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+l_+	-	-
+l_:	-	-
+l_,	-	-
+l_.	-	-
+l_/	-	-
+l_-	-	-
+l__	-	-
+maa	-	-
+ma0	-	-
+ma=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+ma+	-	-
+ma:	-	-
+ma,	-	-
+ma.	-	-
+ma/	-	-
+ma-	-	-
+ma_	-	-
+m0a	-	-
+m00	-	-
+m0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+m0+	-	-
+m0:	-	-
+m0,	-	-
+m0.	-	-
+m0/	-	-
+m0-	-	-
+m0_	-	-
+m=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+m=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+m==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+m=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+m=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+m=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+m=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+m=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+m=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+m=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+m+a	-	-
+m+0	-	-
+m+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+m++	-	-
+m+:	-	-
+m+,	-	-
+m+.	-	-
+m+/	-	-
+m+-	-	-
+m+_	-	-
+m:a	-	-
+m:0	-	-
+m:=	-	-
+m:+	-	-
+m::	-	-
+m:,	-	-
+m:.	-	-
+m:/	-	-
+m:-	-	-
+m:_	-	-
+m,a	-	-
+m,0	-	-
+m,=	-	-
+m,+	-	-
+m,:	-	-
+m,,	-	-
+m,.	-	-
+m,/	-	-
+m,-	-	-
+m,_	-	-
+m.a	-	-
+m.0	-	-
+m.=	-	ksh93
+m.+	-	-
+m.:	-	-
+m.,	-	-
+m..	-	-
+m./	-	-
+m.-	-	-
+m._	-	-
+m/a	-	-
+m/0	-	-
+m/=	-	-
+m/+	-	-
+m/:	-	-
+m/,	-	-
+m/.	-	-
+m//	-	-
+m/-	-	-
+m/_	-	-
+m-a	-	-
+m-0	-	-
+m-=	-	-
+m-+	-	-
+m-:	-	-
+m-,	-	-
+m-.	-	-
+m-/	-	-
+m--	-	-
+m-_	-	-
+m_a	-	-
+m_0	-	-
+m_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+m_+	-	-
+m_:	-	-
+m_,	-	-
+m_.	-	-
+m_/	-	-
+m_-	-	-
+m__	-	-
+naa	-	-
+na0	-	-
+na=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+na+	-	-
+na:	-	-
+na,	-	-
+na.	-	-
+na/	-	-
+na-	-	-
+na_	-	-
+n0a	-	-
+n00	-	-
+n0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+n0+	-	-
+n0:	-	-
+n0,	-	-
+n0.	-	-
+n0/	-	-
+n0-	-	-
+n0_	-	-
+n=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+n=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+n==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+n=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+n=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+n=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+n=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+n=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+n=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+n=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+n+a	-	-
+n+0	-	-
+n+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+n++	-	-
+n+:	-	-
+n+,	-	-
+n+.	-	-
+n+/	-	-
+n+-	-	-
+n+_	-	-
+n:a	-	-
+n:0	-	-
+n:=	-	-
+n:+	-	-
+n::	-	-
+n:,	-	-
+n:.	-	-
+n:/	-	-
+n:-	-	-
+n:_	-	-
+n,a	-	-
+n,0	-	-
+n,=	-	-
+n,+	-	-
+n,:	-	-
+n,,	-	-
+n,.	-	-
+n,/	-	-
+n,-	-	-
+n,_	-	-
+n.a	-	-
+n.0	-	-
+n.=	-	ksh93
+n.+	-	-
+n.:	-	-
+n.,	-	-
+n..	-	-
+n./	-	-
+n.-	-	-
+n._	-	-
+n/a	-	-
+n/0	-	-
+n/=	-	-
+n/+	-	-
+n/:	-	-
+n/,	-	-
+n/.	-	-
+n//	-	-
+n/-	-	-
+n/_	-	-
+n-a	-	-
+n-0	-	-
+n-=	-	-
+n-+	-	-
+n-:	-	-
+n-,	-	-
+n-.	-	-
+n-/	-	-
+n--	-	-
+n-_	-	-
+n_a	-	-
+n_0	-	-
+n_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+n_+	-	-
+n_:	-	-
+n_,	-	-
+n_.	-	-
+n_/	-	-
+n_-	-	-
+n__	-	-
+oaa	-	-
+oa0	-	-
+oa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+oa+	-	-
+oa:	-	-
+oa,	-	-
+oa.	-	-
+oa/	-	-
+oa-	-	-
+oa_	-	-
+o0a	-	-
+o00	-	-
+o0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+o0+	-	-
+o0:	-	-
+o0,	-	-
+o0.	-	-
+o0/	-	-
+o0-	-	-
+o0_	-	-
+o=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+o=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+o==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+o=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+o=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+o=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+o=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+o=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+o=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+o=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+o+a	-	-
+o+0	-	-
+o+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+o++	-	-
+o+:	-	-
+o+,	-	-
+o+.	-	-
+o+/	-	-
+o+-	-	-
+o+_	-	-
+o:a	-	-
+o:0	-	-
+o:=	-	-
+o:+	-	-
+o::	-	-
+o:,	-	-
+o:.	-	-
+o:/	-	-
+o:-	-	-
+o:_	-	-
+o,a	-	-
+o,0	-	-
+o,=	-	-
+o,+	-	-
+o,:	-	-
+o,,	-	-
+o,.	-	-
+o,/	-	-
+o,-	-	-
+o,_	-	-
+o.a	-	-
+o.0	-	-
+o.=	-	ksh93
+o.+	-	-
+o.:	-	-
+o.,	-	-
+o..	-	-
+o./	-	-
+o.-	-	-
+o._	-	-
+o/a	-	-
+o/0	-	-
+o/=	-	-
+o/+	-	-
+o/:	-	-
+o/,	-	-
+o/.	-	-
+o//	-	-
+o/-	-	-
+o/_	-	-
+o-a	-	-
+o-0	-	-
+o-=	-	-
+o-+	-	-
+o-:	-	-
+o-,	-	-
+o-.	-	-
+o-/	-	-
+o--	-	-
+o-_	-	-
+o_a	-	-
+o_0	-	-
+o_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+o_+	-	-
+o_:	-	-
+o_,	-	-
+o_.	-	-
+o_/	-	-
+o_-	-	-
+o__	-	-
+paa	-	-
+pa0	-	-
+pa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+pa+	-	-
+pa:	-	-
+pa,	-	-
+pa.	-	-
+pa/	-	-
+pa-	-	-
+pa_	-	-
+p0a	-	-
+p00	-	-
+p0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+p0+	-	-
+p0:	-	-
+p0,	-	-
+p0.	-	-
+p0/	-	-
+p0-	-	-
+p0_	-	-
+p=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+p=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+p==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+p=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+p=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+p=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+p=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+p=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+p=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+p=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+p+a	-	-
+p+0	-	-
+p+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+p++	-	-
+p+:	-	-
+p+,	-	-
+p+.	-	-
+p+/	-	-
+p+-	-	-
+p+_	-	-
+p:a	-	-
+p:0	-	-
+p:=	-	-
+p:+	-	-
+p::	-	-
+p:,	-	-
+p:.	-	-
+p:/	-	-
+p:-	-	-
+p:_	-	-
+p,a	-	-
+p,0	-	-
+p,=	-	-
+p,+	-	-
+p,:	-	-
+p,,	-	-
+p,.	-	-
+p,/	-	-
+p,-	-	-
+p,_	-	-
+p.a	-	-
+p.0	-	-
+p.=	-	ksh93
+p.+	-	-
+p.:	-	-
+p.,	-	-
+p..	-	-
+p./	-	-
+p.-	-	-
+p._	-	-
+p/a	-	-
+p/0	-	-
+p/=	-	-
+p/+	-	-
+p/:	-	-
+p/,	-	-
+p/.	-	-
+p//	-	-
+p/-	-	-
+p/_	-	-
+p-a	-	-
+p-0	-	-
+p-=	-	-
+p-+	-	-
+p-:	-	-
+p-,	-	-
+p-.	-	-
+p-/	-	-
+p--	-	-
+p-_	-	-
+p_a	-	-
+p_0	-	-
+p_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+p_+	-	-
+p_:	-	-
+p_,	-	-
+p_.	-	-
+p_/	-	-
+p_-	-	-
+p__	-	-
+qaa	-	-
+qa0	-	-
+qa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+qa+	-	-
+qa:	-	-
+qa,	-	-
+qa.	-	-
+qa/	-	-
+qa-	-	-
+qa_	-	-
+q0a	-	-
+q00	-	-
+q0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+q0+	-	-
+q0:	-	-
+q0,	-	-
+q0.	-	-
+q0/	-	-
+q0-	-	-
+q0_	-	-
+q=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+q=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+q==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+q=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+q=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+q=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+q=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+q=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+q=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+q=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+q+a	-	-
+q+0	-	-
+q+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+q++	-	-
+q+:	-	-
+q+,	-	-
+q+.	-	-
+q+/	-	-
+q+-	-	-
+q+_	-	-
+q:a	-	-
+q:0	-	-
+q:=	-	-
+q:+	-	-
+q::	-	-
+q:,	-	-
+q:.	-	-
+q:/	-	-
+q:-	-	-
+q:_	-	-
+q,a	-	-
+q,0	-	-
+q,=	-	-
+q,+	-	-
+q,:	-	-
+q,,	-	-
+q,.	-	-
+q,/	-	-
+q,-	-	-
+q,_	-	-
+q.a	-	-
+q.0	-	-
+q.=	-	ksh93
+q.+	-	-
+q.:	-	-
+q.,	-	-
+q..	-	-
+q./	-	-
+q.-	-	-
+q._	-	-
+q/a	-	-
+q/0	-	-
+q/=	-	-
+q/+	-	-
+q/:	-	-
+q/,	-	-
+q/.	-	-
+q//	-	-
+q/-	-	-
+q/_	-	-
+q-a	-	-
+q-0	-	-
+q-=	-	-
+q-+	-	-
+q-:	-	-
+q-,	-	-
+q-.	-	-
+q-/	-	-
+q--	-	-
+q-_	-	-
+q_a	-	-
+q_0	-	-
+q_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+q_+	-	-
+q_:	-	-
+q_,	-	-
+q_.	-	-
+q_/	-	-
+q_-	-	-
+q__	-	-
+raa	-	-
+ra0	-	-
+ra=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+ra+	-	-
+ra:	-	-
+ra,	-	-
+ra.	-	-
+ra/	-	-
+ra-	-	-
+ra_	-	-
+r0a	-	-
+r00	-	-
+r0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+r0+	-	-
+r0:	-	-
+r0,	-	-
+r0.	-	-
+r0/	-	-
+r0-	-	-
+r0_	-	-
+r=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+r=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+r==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+r=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+r=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+r=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+r=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+r=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+r=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+r=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+r+a	-	-
+r+0	-	-
+r+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+r++	-	-
+r+:	-	-
+r+,	-	-
+r+.	-	-
+r+/	-	-
+r+-	-	-
+r+_	-	-
+r:a	-	-
+r:0	-	-
+r:=	-	-
+r:+	-	-
+r::	-	-
+r:,	-	-
+r:.	-	-
+r:/	-	-
+r:-	-	-
+r:_	-	-
+r,a	-	-
+r,0	-	-
+r,=	-	-
+r,+	-	-
+r,:	-	-
+r,,	-	-
+r,.	-	-
+r,/	-	-
+r,-	-	-
+r,_	-	-
+r.a	-	-
+r.0	-	-
+r.=	-	ksh93
+r.+	-	-
+r.:	-	-
+r.,	-	-
+r..	-	-
+r./	-	-
+r.-	-	-
+r._	-	-
+r/a	-	-
+r/0	-	-
+r/=	-	-
+r/+	-	-
+r/:	-	-
+r/,	-	-
+r/.	-	-
+r//	-	-
+r/-	-	-
+r/_	-	-
+r-a	-	-
+r-0	-	-
+r-=	-	-
+r-+	-	-
+r-:	-	-
+r-,	-	-
+r-.	-	-
+r-/	-	-
+r--	-	-
+r-_	-	-
+r_a	-	-
+r_0	-	-
+r_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+r_+	-	-
+r_:	-	-
+r_,	-	-
+r_.	-	-
+r_/	-	-
+r_-	-	-
+r__	-	-
+saa	-	-
+sa0	-	-
+sa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+sa+	-	-
+sa:	-	-
+sa,	-	-
+sa.	-	-
+sa/	-	-
+sa-	-	-
+sa_	-	-
+s0a	-	-
+s00	-	-
+s0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+s0+	-	-
+s0:	-	-
+s0,	-	-
+s0.	-	-
+s0/	-	-
+s0-	-	-
+s0_	-	-
+s=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+s=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+s==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+s=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+s=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+s=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+s=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+s=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+s=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+s=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+s+a	-	-
+s+0	-	-
+s+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+s++	-	-
+s+:	-	-
+s+,	-	-
+s+.	-	-
+s+/	-	-
+s+-	-	-
+s+_	-	-
+s:a	-	-
+s:0	-	-
+s:=	-	-
+s:+	-	-
+s::	-	-
+s:,	-	-
+s:.	-	-
+s:/	-	-
+s:-	-	-
+s:_	-	-
+s,a	-	-
+s,0	-	-
+s,=	-	-
+s,+	-	-
+s,:	-	-
+s,,	-	-
+s,.	-	-
+s,/	-	-
+s,-	-	-
+s,_	-	-
+s.a	-	-
+s.0	-	-
+s.=	-	ksh93
+s.+	-	-
+s.:	-	-
+s.,	-	-
+s..	-	-
+s./	-	-
+s.-	-	-
+s._	-	-
+s/a	-	-
+s/0	-	-
+s/=	-	-
+s/+	-	-
+s/:	-	-
+s/,	-	-
+s/.	-	-
+s//	-	-
+s/-	-	-
+s/_	-	-
+s-a	-	-
+s-0	-	-
+s-=	-	-
+s-+	-	-
+s-:	-	-
+s-,	-	-
+s-.	-	-
+s-/	-	-
+s--	-	-
+s-_	-	-
+s_a	-	-
+s_0	-	-
+s_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+s_+	-	-
+s_:	-	-
+s_,	-	-
+s_.	-	-
+s_/	-	-
+s_-	-	-
+s__	-	-
+taa	-	-
+ta0	-	-
+ta=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+ta+	-	-
+ta:	-	-
+ta,	-	-
+ta.	-	-
+ta/	-	-
+ta-	-	-
+ta_	-	-
+t0a	-	-
+t00	-	-
+t0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+t0+	-	-
+t0:	-	-
+t0,	-	-
+t0.	-	-
+t0/	-	-
+t0-	-	-
+t0_	-	-
+t=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+t=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+t==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+t=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+t=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+t=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+t=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+t=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+t=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+t=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+t+a	-	-
+t+0	-	-
+t+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+t++	-	-
+t+:	-	-
+t+,	-	-
+t+.	-	-
+t+/	-	-
+t+-	-	-
+t+_	-	-
+t:a	-	-
+t:0	-	-
+t:=	-	-
+t:+	-	-
+t::	-	-
+t:,	-	-
+t:.	-	-
+t:/	-	-
+t:-	-	-
+t:_	-	-
+t,a	-	-
+t,0	-	-
+t,=	-	-
+t,+	-	-
+t,:	-	-
+t,,	-	-
+t,.	-	-
+t,/	-	-
+t,-	-	-
+t,_	-	-
+t.a	-	-
+t.0	-	-
+t.=	-	ksh93
+t.+	-	-
+t.:	-	-
+t.,	-	-
+t..	-	-
+t./	-	-
+t.-	-	-
+t._	-	-
+t/a	-	-
+t/0	-	-
+t/=	-	-
+t/+	-	-
+t/:	-	-
+t/,	-	-
+t/.	-	-
+t//	-	-
+t/-	-	-
+t/_	-	-
+t-a	-	-
+t-0	-	-
+t-=	-	-
+t-+	-	-
+t-:	-	-
+t-,	-	-
+t-.	-	-
+t-/	-	-
+t--	-	-
+t-_	-	-
+t_a	-	-
+t_0	-	-
+t_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+t_+	-	-
+t_:	-	-
+t_,	-	-
+t_.	-	-
+t_/	-	-
+t_-	-	-
+t__	-	-
+uaa	-	-
+ua0	-	-
+ua=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+ua+	-	-
+ua:	-	-
+ua,	-	-
+ua.	-	-
+ua/	-	-
+ua-	-	-
+ua_	-	-
+u0a	-	-
+u00	-	-
+u0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+u0+	-	-
+u0:	-	-
+u0,	-	-
+u0.	-	-
+u0/	-	-
+u0-	-	-
+u0_	-	-
+u=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+u=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+u==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+u=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+u=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+u=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+u=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+u=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+u=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+u=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+u+a	-	-
+u+0	-	-
+u+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+u++	-	-
+u+:	-	-
+u+,	-	-
+u+.	-	-
+u+/	-	-
+u+-	-	-
+u+_	-	-
+u:a	-	-
+u:0	-	-
+u:=	-	-
+u:+	-	-
+u::	-	-
+u:,	-	-
+u:.	-	-
+u:/	-	-
+u:-	-	-
+u:_	-	-
+u,a	-	-
+u,0	-	-
+u,=	-	-
+u,+	-	-
+u,:	-	-
+u,,	-	-
+u,.	-	-
+u,/	-	-
+u,-	-	-
+u,_	-	-
+u.a	-	-
+u.0	-	-
+u.=	-	ksh93
+u.+	-	-
+u.:	-	-
+u.,	-	-
+u..	-	-
+u./	-	-
+u.-	-	-
+u._	-	-
+u/a	-	-
+u/0	-	-
+u/=	-	-
+u/+	-	-
+u/:	-	-
+u/,	-	-
+u/.	-	-
+u//	-	-
+u/-	-	-
+u/_	-	-
+u-a	-	-
+u-0	-	-
+u-=	-	-
+u-+	-	-
+u-:	-	-
+u-,	-	-
+u-.	-	-
+u-/	-	-
+u--	-	-
+u-_	-	-
+u_a	-	-
+u_0	-	-
+u_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+u_+	-	-
+u_:	-	-
+u_,	-	-
+u_.	-	-
+u_/	-	-
+u_-	-	-
+u__	-	-
+vaa	-	-
+va0	-	-
+va=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+va+	-	-
+va:	-	-
+va,	-	-
+va.	-	-
+va/	-	-
+va-	-	-
+va_	-	-
+v0a	-	-
+v00	-	-
+v0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+v0+	-	-
+v0:	-	-
+v0,	-	-
+v0.	-	-
+v0/	-	-
+v0-	-	-
+v0_	-	-
+v=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+v=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+v==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+v=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+v=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+v=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+v=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+v=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+v=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+v=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+v+a	-	-
+v+0	-	-
+v+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+v++	-	-
+v+:	-	-
+v+,	-	-
+v+.	-	-
+v+/	-	-
+v+-	-	-
+v+_	-	-
+v:a	-	-
+v:0	-	-
+v:=	-	-
+v:+	-	-
+v::	-	-
+v:,	-	-
+v:.	-	-
+v:/	-	-
+v:-	-	-
+v:_	-	-
+v,a	-	-
+v,0	-	-
+v,=	-	-
+v,+	-	-
+v,:	-	-
+v,,	-	-
+v,.	-	-
+v,/	-	-
+v,-	-	-
+v,_	-	-
+v.a	-	-
+v.0	-	-
+v.=	-	ksh93
+v.+	-	-
+v.:	-	-
+v.,	-	-
+v..	-	-
+v./	-	-
+v.-	-	-
+v._	-	-
+v/a	-	-
+v/0	-	-
+v/=	-	-
+v/+	-	-
+v/:	-	-
+v/,	-	-
+v/.	-	-
+v//	-	-
+v/-	-	-
+v/_	-	-
+v-a	-	-
+v-0	-	-
+v-=	-	-
+v-+	-	-
+v-:	-	-
+v-,	-	-
+v-.	-	-
+v-/	-	-
+v--	-	-
+v-_	-	-
+v_a	-	-
+v_0	-	-
+v_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+v_+	-	-
+v_:	-	-
+v_,	-	-
+v_.	-	-
+v_/	-	-
+v_-	-	-
+v__	-	-
+waa	-	-
+wa0	-	-
+wa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+wa+	-	-
+wa:	-	-
+wa,	-	-
+wa.	-	-
+wa/	-	-
+wa-	-	-
+wa_	-	-
+w0a	-	-
+w00	-	-
+w0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+w0+	-	-
+w0:	-	-
+w0,	-	-
+w0.	-	-
+w0/	-	-
+w0-	-	-
+w0_	-	-
+w=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+w=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+w==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+w=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+w=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+w=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+w=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+w=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+w=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+w=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+w+a	-	-
+w+0	-	-
+w+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+w++	-	-
+w+:	-	-
+w+,	-	-
+w+.	-	-
+w+/	-	-
+w+-	-	-
+w+_	-	-
+w:a	-	-
+w:0	-	-
+w:=	-	-
+w:+	-	-
+w::	-	-
+w:,	-	-
+w:.	-	-
+w:/	-	-
+w:-	-	-
+w:_	-	-
+w,a	-	-
+w,0	-	-
+w,=	-	-
+w,+	-	-
+w,:	-	-
+w,,	-	-
+w,.	-	-
+w,/	-	-
+w,-	-	-
+w,_	-	-
+w.a	-	-
+w.0	-	-
+w.=	-	ksh93
+w.+	-	-
+w.:	-	-
+w.,	-	-
+w..	-	-
+w./	-	-
+w.-	-	-
+w._	-	-
+w/a	-	-
+w/0	-	-
+w/=	-	-
+w/+	-	-
+w/:	-	-
+w/,	-	-
+w/.	-	-
+w//	-	-
+w/-	-	-
+w/_	-	-
+w-a	-	-
+w-0	-	-
+w-=	-	-
+w-+	-	-
+w-:	-	-
+w-,	-	-
+w-.	-	-
+w-/	-	-
+w--	-	-
+w-_	-	-
+w_a	-	-
+w_0	-	-
+w_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+w_+	-	-
+w_:	-	-
+w_,	-	-
+w_.	-	-
+w_/	-	-
+w_-	-	-
+w__	-	-
+xaa	-	-
+xa0	-	-
+xa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+xa+	-	-
+xa:	-	-
+xa,	-	-
+xa.	-	-
+xa/	-	-
+xa-	-	-
+xa_	-	-
+x0a	-	-
+x00	-	-
+x0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+x0+	-	-
+x0:	-	-
+x0,	-	-
+x0.	-	-
+x0/	-	-
+x0-	-	-
+x0_	-	-
+x=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+x=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+x==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+x=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+x=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+x=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+x=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+x=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+x=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+x=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+x+a	-	-
+x+0	-	-
+x+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+x++	-	-
+x+:	-	-
+x+,	-	-
+x+.	-	-
+x+/	-	-
+x+-	-	-
+x+_	-	-
+x:a	-	-
+x:0	-	-
+x:=	-	-
+x:+	-	-
+x::	-	-
+x:,	-	-
+x:.	-	-
+x:/	-	-
+x:-	-	-
+x:_	-	-
+x,a	-	-
+x,0	-	-
+x,=	-	-
+x,+	-	-
+x,:	-	-
+x,,	-	-
+x,.	-	-
+x,/	-	-
+x,-	-	-
+x,_	-	-
+x.a	-	-
+x.0	-	-
+x.=	-	ksh93
+x.+	-	-
+x.:	-	-
+x.,	-	-
+x..	-	-
+x./	-	-
+x.-	-	-
+x._	-	-
+x/a	-	-
+x/0	-	-
+x/=	-	-
+x/+	-	-
+x/:	-	-
+x/,	-	-
+x/.	-	-
+x//	-	-
+x/-	-	-
+x/_	-	-
+x-a	-	-
+x-0	-	-
+x-=	-	-
+x-+	-	-
+x-:	-	-
+x-,	-	-
+x-.	-	-
+x-/	-	-
+x--	-	-
+x-_	-	-
+x_a	-	-
+x_0	-	-
+x_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+x_+	-	-
+x_:	-	-
+x_,	-	-
+x_.	-	-
+x_/	-	-
+x_-	-	-
+x__	-	-
+yaa	-	-
+ya0	-	-
+ya=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+ya+	-	-
+ya:	-	-
+ya,	-	-
+ya.	-	-
+ya/	-	-
+ya-	-	-
+ya_	-	-
+y0a	-	-
+y00	-	-
+y0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+y0+	-	-
+y0:	-	-
+y0,	-	-
+y0.	-	-
+y0/	-	-
+y0-	-	-
+y0_	-	-
+y=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+y=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+y==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+y=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+y=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+y=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+y=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+y=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+y=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+y=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+y+a	-	-
+y+0	-	-
+y+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+y++	-	-
+y+:	-	-
+y+,	-	-
+y+.	-	-
+y+/	-	-
+y+-	-	-
+y+_	-	-
+y:a	-	-
+y:0	-	-
+y:=	-	-
+y:+	-	-
+y::	-	-
+y:,	-	-
+y:.	-	-
+y:/	-	-
+y:-	-	-
+y:_	-	-
+y,a	-	-
+y,0	-	-
+y,=	-	-
+y,+	-	-
+y,:	-	-
+y,,	-	-
+y,.	-	-
+y,/	-	-
+y,-	-	-
+y,_	-	-
+y.a	-	-
+y.0	-	-
+y.=	-	ksh93
+y.+	-	-
+y.:	-	-
+y.,	-	-
+y..	-	-
+y./	-	-
+y.-	-	-
+y._	-	-
+y/a	-	-
+y/0	-	-
+y/=	-	-
+y/+	-	-
+y/:	-	-
+y/,	-	-
+y/.	-	-
+y//	-	-
+y/-	-	-
+y/_	-	-
+y-a	-	-
+y-0	-	-
+y-=	-	-
+y-+	-	-
+y-:	-	-
+y-,	-	-
+y-.	-	-
+y-/	-	-
+y--	-	-
+y-_	-	-
+y_a	-	-
+y_0	-	-
+y_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+y_+	-	-
+y_:	-	-
+y_,	-	-
+y_.	-	-
+y_/	-	-
+y_-	-	-
+y__	-	-
+zaa	-	-
+za0	-	-
+za=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+za+	-	-
+za:	-	-
+za,	-	-
+za.	-	-
+za/	-	-
+za-	-	-
+za_	-	-
+z0a	-	-
+z00	-	-
+z0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+z0+	-	-
+z0:	-	-
+z0,	-	-
+z0.	-	-
+z0/	-	-
+z0-	-	-
+z0_	-	-
+z=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+z=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+z==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+z=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+z=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+z=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+z=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+z=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+z=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+z=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+z+a	-	-
+z+0	-	-
+z+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+z++	-	-
+z+:	-	-
+z+,	-	-
+z+.	-	-
+z+/	-	-
+z+-	-	-
+z+_	-	-
+z:a	-	-
+z:0	-	-
+z:=	-	-
+z:+	-	-
+z::	-	-
+z:,	-	-
+z:.	-	-
+z:/	-	-
+z:-	-	-
+z:_	-	-
+z,a	-	-
+z,0	-	-
+z,=	-	-
+z,+	-	-
+z,:	-	-
+z,,	-	-
+z,.	-	-
+z,/	-	-
+z,-	-	-
+z,_	-	-
+z.a	-	-
+z.0	-	-
+z.=	-	ksh93
+z.+	-	-
+z.:	-	-
+z.,	-	-
+z..	-	-
+z./	-	-
+z.-	-	-
+z._	-	-
+z/a	-	-
+z/0	-	-
+z/=	-	-
+z/+	-	-
+z/:	-	-
+z/,	-	-
+z/.	-	-
+z//	-	-
+z/-	-	-
+z/_	-	-
+z-a	-	-
+z-0	-	-
+z-=	-	-
+z-+	-	-
+z-:	-	-
+z-,	-	-
+z-.	-	-
+z-/	-	-
+z--	-	-
+z-_	-	-
+z_a	-	-
+z_0	-	-
+z_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+z_+	-	-
+z_:	-	-
+z_,	-	-
+z_.	-	-
+z_/	-	-
+z_-	-	-
+z__	-	-
+Aaa	-	-
+Aa0	-	-
+Aa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Aa+	-	-
+Aa:	-	-
+Aa,	-	-
+Aa.	-	-
+Aa/	-	-
+Aa-	-	-
+Aa_	-	-
+A0a	-	-
+A00	-	-
+A0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+A0+	-	-
+A0:	-	-
+A0,	-	-
+A0.	-	-
+A0/	-	-
+A0-	-	-
+A0_	-	-
+A=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+A=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+A==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+A=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+A=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+A=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+A=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+A=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+A=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+A=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+A+a	-	-
+A+0	-	-
+A+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+A++	-	-
+A+:	-	-
+A+,	-	-
+A+.	-	-
+A+/	-	-
+A+-	-	-
+A+_	-	-
+A:a	-	-
+A:0	-	-
+A:=	-	-
+A:+	-	-
+A::	-	-
+A:,	-	-
+A:.	-	-
+A:/	-	-
+A:-	-	-
+A:_	-	-
+A,a	-	-
+A,0	-	-
+A,=	-	-
+A,+	-	-
+A,:	-	-
+A,,	-	-
+A,.	-	-
+A,/	-	-
+A,-	-	-
+A,_	-	-
+A.a	-	-
+A.0	-	-
+A.=	-	ksh93
+A.+	-	-
+A.:	-	-
+A.,	-	-
+A..	-	-
+A./	-	-
+A.-	-	-
+A._	-	-
+A/a	-	-
+A/0	-	-
+A/=	-	-
+A/+	-	-
+A/:	-	-
+A/,	-	-
+A/.	-	-
+A//	-	-
+A/-	-	-
+A/_	-	-
+A-a	-	-
+A-0	-	-
+A-=	-	-
+A-+	-	-
+A-:	-	-
+A-,	-	-
+A-.	-	-
+A-/	-	-
+A--	-	-
+A-_	-	-
+A_a	-	-
+A_0	-	-
+A_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+A_+	-	-
+A_:	-	-
+A_,	-	-
+A_.	-	-
+A_/	-	-
+A_-	-	-
+A__	-	-
+Baa	-	-
+Ba0	-	-
+Ba=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Ba+	-	-
+Ba:	-	-
+Ba,	-	-
+Ba.	-	-
+Ba/	-	-
+Ba-	-	-
+Ba_	-	-
+B0a	-	-
+B00	-	-
+B0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+B0+	-	-
+B0:	-	-
+B0,	-	-
+B0.	-	-
+B0/	-	-
+B0-	-	-
+B0_	-	-
+B=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+B=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+B==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+B=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+B=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+B=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+B=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+B=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+B=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+B=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+B+a	-	-
+B+0	-	-
+B+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+B++	-	-
+B+:	-	-
+B+,	-	-
+B+.	-	-
+B+/	-	-
+B+-	-	-
+B+_	-	-
+B:a	-	-
+B:0	-	-
+B:=	-	-
+B:+	-	-
+B::	-	-
+B:,	-	-
+B:.	-	-
+B:/	-	-
+B:-	-	-
+B:_	-	-
+B,a	-	-
+B,0	-	-
+B,=	-	-
+B,+	-	-
+B,:	-	-
+B,,	-	-
+B,.	-	-
+B,/	-	-
+B,-	-	-
+B,_	-	-
+B.a	-	-
+B.0	-	-
+B.=	-	ksh93
+B.+	-	-
+B.:	-	-
+B.,	-	-
+B..	-	-
+B./	-	-
+B.-	-	-
+B._	-	-
+B/a	-	-
+B/0	-	-
+B/=	-	-
+B/+	-	-
+B/:	-	-
+B/,	-	-
+B/.	-	-
+B//	-	-
+B/-	-	-
+B/_	-	-
+B-a	-	-
+B-0	-	-
+B-=	-	-
+B-+	-	-
+B-:	-	-
+B-,	-	-
+B-.	-	-
+B-/	-	-
+B--	-	-
+B-_	-	-
+B_a	-	-
+B_0	-	-
+B_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+B_+	-	-
+B_:	-	-
+B_,	-	-
+B_.	-	-
+B_/	-	-
+B_-	-	-
+B__	-	-
+Caa	-	-
+Ca0	-	-
+Ca=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Ca+	-	-
+Ca:	-	-
+Ca,	-	-
+Ca.	-	-
+Ca/	-	-
+Ca-	-	-
+Ca_	-	-
+C0a	-	-
+C00	-	-
+C0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+C0+	-	-
+C0:	-	-
+C0,	-	-
+C0.	-	-
+C0/	-	-
+C0-	-	-
+C0_	-	-
+C=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+C=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+C==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+C=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+C=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+C=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+C=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+C=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+C=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+C=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+C+a	-	-
+C+0	-	-
+C+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+C+:	-	-
+C+,	-	-
+C+.	-	-
+C+/	-	-
+C+-	-	-
+C+_	-	-
+C:a	-	-
+C:0	-	-
+C:=	-	-
+C:+	-	-
+C::	-	-
+C:,	-	-
+C:.	-	-
+C:/	-	-
+C:-	-	-
+C:_	-	-
+C,a	-	-
+C,0	-	-
+C,=	-	-
+C,+	-	-
+C,:	-	-
+C,,	-	-
+C,.	-	-
+C,/	-	-
+C,-	-	-
+C,_	-	-
+C.a	-	-
+C.0	-	-
+C.=	-	ksh93
+C.+	-	-
+C.:	-	-
+C.,	-	-
+C..	-	-
+C./	-	-
+C.-	-	-
+C._	-	-
+C/a	-	-
+C/0	-	-
+C/=	-	-
+C/+	-	-
+C/:	-	-
+C/,	-	-
+C/.	-	-
+C//	-	-
+C/-	-	-
+C/_	-	-
+C-a	-	-
+C-0	-	-
+C-=	-	-
+C-+	-	-
+C-:	-	-
+C-,	-	-
+C-.	-	-
+C-/	-	-
+C--	-	-
+C-_	-	-
+C_a	-	-
+C_0	-	-
+C_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+C_+	-	-
+C_:	-	-
+C_,	-	-
+C_.	-	-
+C_/	-	-
+C_-	-	-
+C__	-	-
+Daa	-	-
+Da0	-	-
+Da=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Da+	-	-
+Da:	-	-
+Da,	-	-
+Da.	-	-
+Da/	-	-
+Da-	-	-
+Da_	-	-
+D0a	-	-
+D00	-	-
+D0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+D0+	-	-
+D0:	-	-
+D0,	-	-
+D0.	-	-
+D0/	-	-
+D0-	-	-
+D0_	-	-
+D=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+D=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+D==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+D=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+D=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+D=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+D=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+D=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+D=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+D=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+D+a	-	-
+D+0	-	-
+D+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+D++	-	-
+D+:	-	-
+D+,	-	-
+D+.	-	-
+D+/	-	-
+D+-	-	-
+D+_	-	-
+D:a	-	-
+D:0	-	-
+D:=	-	-
+D:+	-	-
+D::	-	-
+D:,	-	-
+D:.	-	-
+D:/	-	-
+D:-	-	-
+D:_	-	-
+D,a	-	-
+D,0	-	-
+D,=	-	-
+D,+	-	-
+D,:	-	-
+D,,	-	-
+D,.	-	-
+D,/	-	-
+D,-	-	-
+D,_	-	-
+D.a	-	-
+D.0	-	-
+D.=	-	ksh93
+D.+	-	-
+D.:	-	-
+D.,	-	-
+D..	-	-
+D./	-	-
+D.-	-	-
+D._	-	-
+D/a	-	-
+D/0	-	-
+D/=	-	-
+D/+	-	-
+D/:	-	-
+D/,	-	-
+D/.	-	-
+D//	-	-
+D/-	-	-
+D/_	-	-
+D-a	-	-
+D-0	-	-
+D-=	-	-
+D-+	-	-
+D-:	-	-
+D-,	-	-
+D-.	-	-
+D-/	-	-
+D--	-	-
+D-_	-	-
+D_a	-	-
+D_0	-	-
+D_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+D_+	-	-
+D_:	-	-
+D_,	-	-
+D_.	-	-
+D_/	-	-
+D_-	-	-
+D__	-	-
+Eaa	-	-
+Ea0	-	-
+Ea=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Ea+	-	-
+Ea:	-	-
+Ea,	-	-
+Ea.	-	-
+Ea/	-	-
+Ea-	-	-
+Ea_	-	-
+E0a	-	-
+E00	-	-
+E0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+E0+	-	-
+E0:	-	-
+E0,	-	-
+E0.	-	-
+E0/	-	-
+E0-	-	-
+E0_	-	-
+E=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+E=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+E==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+E=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+E=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+E=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+E=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+E=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+E=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+E=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+E+a	-	-
+E+0	-	-
+E+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+E++	-	-
+E+:	-	-
+E+,	-	-
+E+.	-	-
+E+/	-	-
+E+-	-	-
+E+_	-	-
+E:a	-	-
+E:0	-	-
+E:=	-	-
+E:+	-	-
+E::	-	-
+E:,	-	-
+E:.	-	-
+E:/	-	-
+E:-	-	-
+E:_	-	-
+E,a	-	-
+E,0	-	-
+E,=	-	-
+E,+	-	-
+E,:	-	-
+E,,	-	-
+E,.	-	-
+E,/	-	-
+E,-	-	-
+E,_	-	-
+E.a	-	-
+E.0	-	-
+E.=	-	ksh93
+E.+	-	-
+E.:	-	-
+E.,	-	-
+E..	-	-
+E./	-	-
+E.-	-	-
+E._	-	-
+E/a	-	-
+E/0	-	-
+E/=	-	-
+E/+	-	-
+E/:	-	-
+E/,	-	-
+E/.	-	-
+E//	-	-
+E/-	-	-
+E/_	-	-
+E-a	-	-
+E-0	-	-
+E-=	-	-
+E-+	-	-
+E-:	-	-
+E-,	-	-
+E-.	-	-
+E-/	-	-
+E--	-	-
+E-_	-	-
+E_a	-	-
+E_0	-	-
+E_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+E_+	-	-
+E_:	-	-
+E_,	-	-
+E_.	-	-
+E_/	-	-
+E_-	-	-
+E__	-	-
+Faa	-	-
+Fa0	-	-
+Fa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Fa+	-	-
+Fa:	-	-
+Fa,	-	-
+Fa.	-	-
+Fa/	-	-
+Fa-	-	-
+Fa_	-	-
+F0a	-	-
+F00	-	-
+F0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+F0+	-	-
+F0:	-	-
+F0,	-	-
+F0.	-	-
+F0/	-	-
+F0-	-	-
+F0_	-	-
+F=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+F=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+F==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+F=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+F=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+F=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+F=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+F=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+F=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+F=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+F+a	-	-
+F+0	-	-
+F+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+F++	-	-
+F+:	-	-
+F+,	-	-
+F+.	-	-
+F+/	-	-
+F+-	-	-
+F+_	-	-
+F:a	-	-
+F:0	-	-
+F:=	-	-
+F:+	-	-
+F::	-	-
+F:,	-	-
+F:.	-	-
+F:/	-	-
+F:-	-	-
+F:_	-	-
+F,a	-	-
+F,0	-	-
+F,=	-	-
+F,+	-	-
+F,:	-	-
+F,,	-	-
+F,.	-	-
+F,/	-	-
+F,-	-	-
+F,_	-	-
+F.a	-	-
+F.0	-	-
+F.=	-	ksh93
+F.+	-	-
+F.:	-	-
+F.,	-	-
+F..	-	-
+F./	-	-
+F.-	-	-
+F._	-	-
+F/a	-	-
+F/0	-	-
+F/=	-	-
+F/+	-	-
+F/:	-	-
+F/,	-	-
+F/.	-	-
+F//	-	-
+F/-	-	-
+F/_	-	-
+F-a	-	-
+F-0	-	-
+F-=	-	-
+F-+	-	-
+F-:	-	-
+F-,	-	-
+F-.	-	-
+F-/	-	-
+F--	-	-
+F-_	-	-
+F_a	-	-
+F_0	-	-
+F_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+F_+	-	-
+F_:	-	-
+F_,	-	-
+F_.	-	-
+F_/	-	-
+F_-	-	-
+F__	-	-
+Gaa	-	-
+Ga0	-	-
+Ga=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Ga+	-	-
+Ga:	-	-
+Ga,	-	-
+Ga.	-	-
+Ga/	-	-
+Ga-	-	-
+Ga_	-	-
+G0a	-	-
+G00	-	-
+G0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+G0+	-	-
+G0:	-	-
+G0,	-	-
+G0.	-	-
+G0/	-	-
+G0-	-	-
+G0_	-	-
+G=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+G=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+G==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+G=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+G=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+G=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+G=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+G=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+G=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+G=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+G+a	-	-
+G+0	-	-
+G+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+G++	-	-
+G+:	-	-
+G+,	-	-
+G+.	-	-
+G+/	-	-
+G+-	-	-
+G+_	-	-
+G:a	-	-
+G:0	-	-
+G:=	-	-
+G:+	-	-
+G::	-	-
+G:,	-	-
+G:.	-	-
+G:/	-	-
+G:-	-	-
+G:_	-	-
+G,a	-	-
+G,0	-	-
+G,=	-	-
+G,+	-	-
+G,:	-	-
+G,,	-	-
+G,.	-	-
+G,/	-	-
+G,-	-	-
+G,_	-	-
+G.a	-	-
+G.0	-	-
+G.=	-	ksh93
+G.+	-	-
+G.:	-	-
+G.,	-	-
+G..	-	-
+G./	-	-
+G.-	-	-
+G._	-	-
+G/a	-	-
+G/0	-	-
+G/=	-	-
+G/+	-	-
+G/:	-	-
+G/,	-	-
+G/.	-	-
+G//	-	-
+G/-	-	-
+G/_	-	-
+G-a	-	-
+G-0	-	-
+G-=	-	-
+G-+	-	-
+G-:	-	-
+G-,	-	-
+G-.	-	-
+G-/	-	-
+G--	-	-
+G-_	-	-
+G_a	-	-
+G_0	-	-
+G_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+G_+	-	-
+G_:	-	-
+G_,	-	-
+G_.	-	-
+G_/	-	-
+G_-	-	-
+G__	-	-
+Haa	-	-
+Ha0	-	-
+Ha=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Ha+	-	-
+Ha:	-	-
+Ha,	-	-
+Ha.	-	-
+Ha/	-	-
+Ha-	-	-
+Ha_	-	-
+H0a	-	-
+H00	-	-
+H0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+H0+	-	-
+H0:	-	-
+H0,	-	-
+H0.	-	-
+H0/	-	-
+H0-	-	-
+H0_	-	-
+H=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+H=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+H==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+H=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+H=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+H=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+H=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+H=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+H=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+H=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+H+a	-	-
+H+0	-	-
+H+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+H++	-	-
+H+:	-	-
+H+,	-	-
+H+.	-	-
+H+/	-	-
+H+-	-	-
+H+_	-	-
+H:a	-	-
+H:0	-	-
+H:=	-	-
+H:+	-	-
+H::	-	-
+H:,	-	-
+H:.	-	-
+H:/	-	-
+H:-	-	-
+H:_	-	-
+H,a	-	-
+H,0	-	-
+H,=	-	-
+H,+	-	-
+H,:	-	-
+H,,	-	-
+H,.	-	-
+H,/	-	-
+H,-	-	-
+H,_	-	-
+H.a	-	-
+H.0	-	-
+H.=	-	ksh93
+H.+	-	-
+H.:	-	-
+H.,	-	-
+H..	-	-
+H./	-	-
+H.-	-	-
+H._	-	-
+H/a	-	-
+H/0	-	-
+H/=	-	-
+H/+	-	-
+H/:	-	-
+H/,	-	-
+H/.	-	-
+H//	-	-
+H/-	-	-
+H/_	-	-
+H-a	-	-
+H-0	-	-
+H-=	-	-
+H-+	-	-
+H-:	-	-
+H-,	-	-
+H-.	-	-
+H-/	-	-
+H--	-	-
+H-_	-	-
+H_a	-	-
+H_0	-	-
+H_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+H_+	-	-
+H_:	-	-
+H_,	-	-
+H_.	-	-
+H_/	-	-
+H_-	-	-
+H__	-	-
+Iaa	-	-
+Ia0	-	-
+Ia=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Ia+	-	-
+Ia:	-	-
+Ia,	-	-
+Ia.	-	-
+Ia/	-	-
+Ia-	-	-
+Ia_	-	-
+I0a	-	-
+I00	-	-
+I0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+I0+	-	-
+I0:	-	-
+I0,	-	-
+I0.	-	-
+I0/	-	-
+I0-	-	-
+I0_	-	-
+I=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+I=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+I==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+I=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+I=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+I=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+I=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+I=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+I=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+I=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+I+a	-	-
+I+0	-	-
+I+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+I++	-	-
+I+:	-	-
+I+,	-	-
+I+.	-	-
+I+/	-	-
+I+-	-	-
+I+_	-	-
+I:a	-	-
+I:0	-	-
+I:=	-	-
+I:+	-	-
+I::	-	-
+I:,	-	-
+I:.	-	-
+I:/	-	-
+I:-	-	-
+I:_	-	-
+I,a	-	-
+I,0	-	-
+I,=	-	-
+I,+	-	-
+I,:	-	-
+I,,	-	-
+I,.	-	-
+I,/	-	-
+I,-	-	-
+I,_	-	-
+I.a	-	-
+I.0	-	-
+I.=	-	ksh93
+I.+	-	-
+I.:	-	-
+I.,	-	-
+I..	-	-
+I./	-	-
+I.-	-	-
+I._	-	-
+I/a	-	-
+I/0	-	-
+I/=	-	-
+I/+	-	-
+I/:	-	-
+I/,	-	-
+I/.	-	-
+I//	-	-
+I/-	-	-
+I/_	-	-
+I-a	-	-
+I-0	-	-
+I-=	-	-
+I-+	-	-
+I-:	-	-
+I-,	-	-
+I-.	-	-
+I-/	-	-
+I--	-	-
+I-_	-	-
+I_a	-	-
+I_0	-	-
+I_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+I_+	-	-
+I_:	-	-
+I_,	-	-
+I_.	-	-
+I_/	-	-
+I_-	-	-
+I__	-	-
+Jaa	-	-
+Ja0	-	-
+Ja=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Ja+	-	-
+Ja:	-	-
+Ja,	-	-
+Ja.	-	-
+Ja/	-	-
+Ja-	-	-
+Ja_	-	-
+J0a	-	-
+J00	-	-
+J0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+J0+	-	-
+J0:	-	-
+J0,	-	-
+J0.	-	-
+J0/	-	-
+J0-	-	-
+J0_	-	-
+J=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+J=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+J==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+J=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+J=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+J=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+J=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+J=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+J=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+J=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+J+a	-	-
+J+0	-	-
+J+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+J++	-	-
+J+:	-	-
+J+,	-	-
+J+.	-	-
+J+/	-	-
+J+-	-	-
+J+_	-	-
+J:a	-	-
+J:0	-	-
+J:=	-	-
+J:+	-	-
+J::	-	-
+J:,	-	-
+J:.	-	-
+J:/	-	-
+J:-	-	-
+J:_	-	-
+J,a	-	-
+J,0	-	-
+J,=	-	-
+J,+	-	-
+J,:	-	-
+J,,	-	-
+J,.	-	-
+J,/	-	-
+J,-	-	-
+J,_	-	-
+J.a	-	-
+J.0	-	-
+J.=	-	ksh93
+J.+	-	-
+J.:	-	-
+J.,	-	-
+J..	-	-
+J./	-	-
+J.-	-	-
+J._	-	-
+J/a	-	-
+J/0	-	-
+J/=	-	-
+J/+	-	-
+J/:	-	-
+J/,	-	-
+J/.	-	-
+J//	-	-
+J/-	-	-
+J/_	-	-
+J-a	-	-
+J-0	-	-
+J-=	-	-
+J-+	-	-
+J-:	-	-
+J-,	-	-
+J-.	-	-
+J-/	-	-
+J--	-	-
+J-_	-	-
+J_a	-	-
+J_0	-	-
+J_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+J_+	-	-
+J_:	-	-
+J_,	-	-
+J_.	-	-
+J_/	-	-
+J_-	-	-
+J__	-	-
+Kaa	-	-
+Ka0	-	-
+Ka=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Ka+	-	-
+Ka:	-	-
+Ka,	-	-
+Ka.	-	-
+Ka/	-	-
+Ka-	-	-
+Ka_	-	-
+K0a	-	-
+K00	-	-
+K0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+K0+	-	-
+K0:	-	-
+K0,	-	-
+K0.	-	-
+K0/	-	-
+K0-	-	-
+K0_	-	-
+K=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+K=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+K==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+K=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+K=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+K=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+K=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+K=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+K=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+K=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+K+a	-	-
+K+0	-	-
+K+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+K++	-	-
+K+:	-	-
+K+,	-	-
+K+.	-	-
+K+/	-	-
+K+-	-	-
+K+_	-	-
+K:a	-	-
+K:0	-	-
+K:=	-	-
+K:+	-	-
+K::	-	-
+K:,	-	-
+K:.	-	-
+K:/	-	-
+K:-	-	-
+K:_	-	-
+K,a	-	-
+K,0	-	-
+K,=	-	-
+K,+	-	-
+K,:	-	-
+K,,	-	-
+K,.	-	-
+K,/	-	-
+K,-	-	-
+K,_	-	-
+K.a	-	-
+K.0	-	-
+K.=	-	ksh93
+K.+	-	-
+K.:	-	-
+K.,	-	-
+K..	-	-
+K./	-	-
+K.-	-	-
+K._	-	-
+K/a	-	-
+K/0	-	-
+K/=	-	-
+K/+	-	-
+K/:	-	-
+K/,	-	-
+K/.	-	-
+K//	-	-
+K/-	-	-
+K/_	-	-
+K-a	-	-
+K-0	-	-
+K-=	-	-
+K-+	-	-
+K-:	-	-
+K-,	-	-
+K-.	-	-
+K-/	-	-
+K--	-	-
+K-_	-	-
+K_a	-	-
+K_0	-	-
+K_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+K_+	-	-
+K_:	-	-
+K_,	-	-
+K_.	-	-
+K_/	-	-
+K_-	-	-
+K__	-	-
+Laa	-	-
+La0	-	-
+La=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+La+	-	-
+La:	-	-
+La,	-	-
+La.	-	-
+La/	-	-
+La-	-	-
+La_	-	-
+L0a	-	-
+L00	-	-
+L0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+L0+	-	-
+L0:	-	-
+L0,	-	-
+L0.	-	-
+L0/	-	-
+L0-	-	-
+L0_	-	-
+L=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+L=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+L==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+L=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+L=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+L=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+L=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+L=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+L=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+L=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+L+a	-	-
+L+0	-	-
+L+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+L++	-	-
+L+:	-	-
+L+,	-	-
+L+.	-	-
+L+/	-	-
+L+-	-	-
+L+_	-	-
+L:a	-	-
+L:0	-	-
+L:=	-	-
+L:+	-	-
+L::	-	-
+L:,	-	-
+L:.	-	-
+L:/	-	-
+L:-	-	-
+L:_	-	-
+L,a	-	-
+L,0	-	-
+L,=	-	-
+L,+	-	-
+L,:	-	-
+L,,	-	-
+L,.	-	-
+L,/	-	-
+L,-	-	-
+L,_	-	-
+L.a	-	-
+L.0	-	-
+L.=	-	ksh93
+L.+	-	-
+L.:	-	-
+L.,	-	-
+L..	-	-
+L./	-	-
+L.-	-	-
+L._	-	-
+L/a	-	-
+L/0	-	-
+L/=	-	-
+L/+	-	-
+L/:	-	-
+L/,	-	-
+L/.	-	-
+L//	-	-
+L/-	-	-
+L/_	-	-
+L-a	-	-
+L-0	-	-
+L-=	-	-
+L-+	-	-
+L-:	-	-
+L-,	-	-
+L-.	-	-
+L-/	-	-
+L--	-	-
+L-_	-	-
+L_a	-	-
+L_0	-	-
+L_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+L_+	-	-
+L_:	-	-
+L_,	-	-
+L_.	-	-
+L_/	-	-
+L_-	-	-
+L__	-	-
+Maa	-	-
+Ma0	-	-
+Ma=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Ma+	-	-
+Ma:	-	-
+Ma,	-	-
+Ma.	-	-
+Ma/	-	-
+Ma-	-	-
+Ma_	-	-
+M0a	-	-
+M00	-	-
+M0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+M0+	-	-
+M0:	-	-
+M0,	-	-
+M0.	-	-
+M0/	-	-
+M0-	-	-
+M0_	-	-
+M=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+M=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+M==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+M=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+M=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+M=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+M=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+M=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+M=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+M=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+M+a	-	-
+M+0	-	-
+M+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+M++	-	-
+M+:	-	-
+M+,	-	-
+M+.	-	-
+M+/	-	-
+M+-	-	-
+M+_	-	-
+M:a	-	-
+M:0	-	-
+M:=	-	-
+M:+	-	-
+M::	-	-
+M:,	-	-
+M:.	-	-
+M:/	-	-
+M:-	-	-
+M:_	-	-
+M,a	-	-
+M,0	-	-
+M,=	-	-
+M,+	-	-
+M,:	-	-
+M,,	-	-
+M,.	-	-
+M,/	-	-
+M,-	-	-
+M,_	-	-
+M.a	-	-
+M.0	-	-
+M.=	-	ksh93
+M.+	-	-
+M.:	-	-
+M.,	-	-
+M..	-	-
+M./	-	-
+M.-	-	-
+M._	-	-
+M/a	-	-
+M/0	-	-
+M/=	-	-
+M/+	-	-
+M/:	-	-
+M/,	-	-
+M/.	-	-
+M//	-	-
+M/-	-	-
+M/_	-	-
+M-a	-	-
+M-0	-	-
+M-=	-	-
+M-+	-	-
+M-:	-	-
+M-,	-	-
+M-.	-	-
+M-/	-	-
+M--	-	-
+M-_	-	-
+M_a	-	-
+M_0	-	-
+M_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+M_+	-	-
+M_:	-	-
+M_,	-	-
+M_.	-	-
+M_/	-	-
+M_-	-	-
+M__	-	-
+Naa	-	-
+Na0	-	-
+Na=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Na+	-	-
+Na:	-	-
+Na,	-	-
+Na.	-	-
+Na/	-	-
+Na-	-	-
+Na_	-	-
+N0a	-	-
+N00	-	-
+N0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+N0+	-	-
+N0:	-	-
+N0,	-	-
+N0.	-	-
+N0/	-	-
+N0-	-	-
+N0_	-	-
+N=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+N=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+N==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+N=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+N=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+N=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+N=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+N=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+N=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+N=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+N+a	-	-
+N+0	-	-
+N+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+N++	-	-
+N+:	-	-
+N+,	-	-
+N+.	-	-
+N+/	-	-
+N+-	-	-
+N+_	-	-
+N:a	-	-
+N:0	-	-
+N:=	-	-
+N:+	-	-
+N::	-	-
+N:,	-	-
+N:.	-	-
+N:/	-	-
+N:-	-	-
+N:_	-	-
+N,a	-	-
+N,0	-	-
+N,=	-	-
+N,+	-	-
+N,:	-	-
+N,,	-	-
+N,.	-	-
+N,/	-	-
+N,-	-	-
+N,_	-	-
+N.a	-	-
+N.0	-	-
+N.=	-	ksh93
+N.+	-	-
+N.:	-	-
+N.,	-	-
+N..	-	-
+N./	-	-
+N.-	-	-
+N._	-	-
+N/a	-	-
+N/0	-	-
+N/=	-	-
+N/+	-	-
+N/:	-	-
+N/,	-	-
+N/.	-	-
+N//	-	-
+N/-	-	-
+N/_	-	-
+N-a	-	-
+N-0	-	-
+N-=	-	-
+N-+	-	-
+N-:	-	-
+N-,	-	-
+N-.	-	-
+N-/	-	-
+N--	-	-
+N-_	-	-
+N_a	-	-
+N_0	-	-
+N_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+N_+	-	-
+N_:	-	-
+N_,	-	-
+N_.	-	-
+N_/	-	-
+N_-	-	-
+N__	-	-
+Oaa	-	-
+Oa0	-	-
+Oa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Oa+	-	-
+Oa:	-	-
+Oa,	-	-
+Oa.	-	-
+Oa/	-	-
+Oa-	-	-
+Oa_	-	-
+O0a	-	-
+O00	-	-
+O0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+O0+	-	-
+O0:	-	-
+O0,	-	-
+O0.	-	-
+O0/	-	-
+O0-	-	-
+O0_	-	-
+O=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+O=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+O==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+O=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+O=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+O=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+O=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+O=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+O=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+O=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+O+a	-	-
+O+0	-	-
+O+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+O++	-	-
+O+:	-	-
+O+,	-	-
+O+.	-	-
+O+/	-	-
+O+-	-	-
+O+_	-	-
+O:a	-	-
+O:0	-	-
+O:=	-	-
+O:+	-	-
+O::	-	-
+O:,	-	-
+O:.	-	-
+O:/	-	-
+O:-	-	-
+O:_	-	-
+O,a	-	-
+O,0	-	-
+O,=	-	-
+O,+	-	-
+O,:	-	-
+O,,	-	-
+O,.	-	-
+O,/	-	-
+O,-	-	-
+O,_	-	-
+O.a	-	-
+O.0	-	-
+O.=	-	ksh93
+O.+	-	-
+O.:	-	-
+O.,	-	-
+O..	-	-
+O./	-	-
+O.-	-	-
+O._	-	-
+O/a	-	-
+O/0	-	-
+O/=	-	-
+O/+	-	-
+O/:	-	-
+O/,	-	-
+O/.	-	-
+O//	-	-
+O/-	-	-
+O/_	-	-
+O-a	-	-
+O-0	-	-
+O-=	-	-
+O-+	-	-
+O-:	-	-
+O-,	-	-
+O-.	-	-
+O-/	-	-
+O--	-	-
+O-_	-	-
+O_a	-	-
+O_0	-	-
+O_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+O_+	-	-
+O_:	-	-
+O_,	-	-
+O_.	-	-
+O_/	-	-
+O_-	-	-
+O__	-	-
+Paa	-	-
+Pa0	-	-
+Pa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Pa+	-	-
+Pa:	-	-
+Pa,	-	-
+Pa.	-	-
+Pa/	-	-
+Pa-	-	-
+Pa_	-	-
+P0a	-	-
+P00	-	-
+P0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+P0+	-	-
+P0:	-	-
+P0,	-	-
+P0.	-	-
+P0/	-	-
+P0-	-	-
+P0_	-	-
+P=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+P=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+P==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+P=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+P=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+P=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+P=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+P=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+P=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+P=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+P+a	-	-
+P+0	-	-
+P+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+P++	-	-
+P+:	-	-
+P+,	-	-
+P+.	-	-
+P+/	-	-
+P+-	-	-
+P+_	-	-
+P:a	-	-
+P:0	-	-
+P:=	-	-
+P:+	-	-
+P::	-	-
+P:,	-	-
+P:.	-	-
+P:/	-	-
+P:-	-	-
+P:_	-	-
+P,a	-	-
+P,0	-	-
+P,=	-	-
+P,+	-	-
+P,:	-	-
+P,,	-	-
+P,.	-	-
+P,/	-	-
+P,-	-	-
+P,_	-	-
+P.a	-	-
+P.0	-	-
+P.=	-	ksh93
+P.+	-	-
+P.:	-	-
+P.,	-	-
+P..	-	-
+P./	-	-
+P.-	-	-
+P._	-	-
+P/a	-	-
+P/0	-	-
+P/=	-	-
+P/+	-	-
+P/:	-	-
+P/,	-	-
+P/.	-	-
+P//	-	-
+P/-	-	-
+P/_	-	-
+P-a	-	-
+P-0	-	-
+P-=	-	-
+P-+	-	-
+P-:	-	-
+P-,	-	-
+P-.	-	-
+P-/	-	-
+P--	-	-
+P-_	-	-
+P_a	-	-
+P_0	-	-
+P_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+P_+	-	-
+P_:	-	-
+P_,	-	-
+P_.	-	-
+P_/	-	-
+P_-	-	-
+P__	-	-
+Qaa	-	-
+Qa0	-	-
+Qa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Qa+	-	-
+Qa:	-	-
+Qa,	-	-
+Qa.	-	-
+Qa/	-	-
+Qa-	-	-
+Qa_	-	-
+Q0a	-	-
+Q00	-	-
+Q0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Q0+	-	-
+Q0:	-	-
+Q0,	-	-
+Q0.	-	-
+Q0/	-	-
+Q0-	-	-
+Q0_	-	-
+Q=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Q=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Q==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Q=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Q=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Q=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Q=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Q=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Q=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Q=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Q+a	-	-
+Q+0	-	-
+Q+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+Q++	-	-
+Q+:	-	-
+Q+,	-	-
+Q+.	-	-
+Q+/	-	-
+Q+-	-	-
+Q+_	-	-
+Q:a	-	-
+Q:0	-	-
+Q:=	-	-
+Q:+	-	-
+Q::	-	-
+Q:,	-	-
+Q:.	-	-
+Q:/	-	-
+Q:-	-	-
+Q:_	-	-
+Q,a	-	-
+Q,0	-	-
+Q,=	-	-
+Q,+	-	-
+Q,:	-	-
+Q,,	-	-
+Q,.	-	-
+Q,/	-	-
+Q,-	-	-
+Q,_	-	-
+Q.a	-	-
+Q.0	-	-
+Q.=	-	ksh93
+Q.+	-	-
+Q.:	-	-
+Q.,	-	-
+Q..	-	-
+Q./	-	-
+Q.-	-	-
+Q._	-	-
+Q/a	-	-
+Q/0	-	-
+Q/=	-	-
+Q/+	-	-
+Q/:	-	-
+Q/,	-	-
+Q/.	-	-
+Q//	-	-
+Q/-	-	-
+Q/_	-	-
+Q-a	-	-
+Q-0	-	-
+Q-=	-	-
+Q-+	-	-
+Q-:	-	-
+Q-,	-	-
+Q-.	-	-
+Q-/	-	-
+Q--	-	-
+Q-_	-	-
+Q_a	-	-
+Q_0	-	-
+Q_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Q_+	-	-
+Q_:	-	-
+Q_,	-	-
+Q_.	-	-
+Q_/	-	-
+Q_-	-	-
+Q__	-	-
+Raa	-	-
+Ra0	-	-
+Ra=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Ra+	-	-
+Ra:	-	-
+Ra,	-	-
+Ra.	-	-
+Ra/	-	-
+Ra-	-	-
+Ra_	-	-
+R0a	-	-
+R00	-	-
+R0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+R0+	-	-
+R0:	-	-
+R0,	-	-
+R0.	-	-
+R0/	-	-
+R0-	-	-
+R0_	-	-
+R=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+R=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+R==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+R=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+R=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+R=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+R=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+R=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+R=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+R=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+R+a	-	-
+R+0	-	-
+R+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+R++	-	-
+R+:	-	-
+R+,	-	-
+R+.	-	-
+R+/	-	-
+R+-	-	-
+R+_	-	-
+R:a	-	-
+R:0	-	-
+R:=	-	-
+R:+	-	-
+R::	-	-
+R:,	-	-
+R:.	-	-
+R:/	-	-
+R:-	-	-
+R:_	-	-
+R,a	-	-
+R,0	-	-
+R,=	-	-
+R,+	-	-
+R,:	-	-
+R,,	-	-
+R,.	-	-
+R,/	-	-
+R,-	-	-
+R,_	-	-
+R.a	-	-
+R.0	-	-
+R.=	-	ksh93
+R.+	-	-
+R.:	-	-
+R.,	-	-
+R..	-	-
+R./	-	-
+R.-	-	-
+R._	-	-
+R/a	-	-
+R/0	-	-
+R/=	-	-
+R/+	-	-
+R/:	-	-
+R/,	-	-
+R/.	-	-
+R//	-	-
+R/-	-	-
+R/_	-	-
+R-a	-	-
+R-0	-	-
+R-=	-	-
+R-+	-	-
+R-:	-	-
+R-,	-	-
+R-.	-	-
+R-/	-	-
+R--	-	-
+R-_	-	-
+R_a	-	-
+R_0	-	-
+R_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+R_+	-	-
+R_:	-	-
+R_,	-	-
+R_.	-	-
+R_/	-	-
+R_-	-	-
+R__	-	-
+Saa	-	-
+Sa0	-	-
+Sa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Sa+	-	-
+Sa:	-	-
+Sa,	-	-
+Sa.	-	-
+Sa/	-	-
+Sa-	-	-
+Sa_	-	-
+S0a	-	-
+S00	-	-
+S0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+S0+	-	-
+S0:	-	-
+S0,	-	-
+S0.	-	-
+S0/	-	-
+S0-	-	-
+S0_	-	-
+S=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+S=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+S==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+S=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+S=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+S=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+S=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+S=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+S=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+S=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+S+a	-	-
+S+0	-	-
+S+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+S++	-	-
+S+:	-	-
+S+,	-	-
+S+.	-	-
+S+/	-	-
+S+-	-	-
+S+_	-	-
+S:a	-	-
+S:0	-	-
+S:=	-	-
+S:+	-	-
+S::	-	-
+S:,	-	-
+S:.	-	-
+S:/	-	-
+S:-	-	-
+S:_	-	-
+S,a	-	-
+S,0	-	-
+S,=	-	-
+S,+	-	-
+S,:	-	-
+S,,	-	-
+S,.	-	-
+S,/	-	-
+S,-	-	-
+S,_	-	-
+S.a	-	-
+S.0	-	-
+S.=	-	ksh93
+S.+	-	-
+S.:	-	-
+S.,	-	-
+S..	-	-
+S./	-	-
+S.-	-	-
+S._	-	-
+S/a	-	-
+S/0	-	-
+S/=	-	-
+S/+	-	-
+S/:	-	-
+S/,	-	-
+S/.	-	-
+S//	-	-
+S/-	-	-
+S/_	-	-
+S-a	-	-
+S-0	-	-
+S-=	-	-
+S-+	-	-
+S-:	-	-
+S-,	-	-
+S-.	-	-
+S-/	-	-
+S--	-	-
+S-_	-	-
+S_a	-	-
+S_0	-	-
+S_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+S_+	-	-
+S_:	-	-
+S_,	-	-
+S_.	-	-
+S_/	-	-
+S_-	-	-
+S__	-	-
+Taa	-	-
+Ta0	-	-
+Ta=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Ta+	-	-
+Ta:	-	-
+Ta,	-	-
+Ta.	-	-
+Ta/	-	-
+Ta-	-	-
+Ta_	-	-
+T0a	-	-
+T00	-	-
+T0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+T0+	-	-
+T0:	-	-
+T0,	-	-
+T0.	-	-
+T0/	-	-
+T0-	-	-
+T0_	-	-
+T=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+T=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+T==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+T=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+T=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+T=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+T=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+T=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+T=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+T=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+T+a	-	-
+T+0	-	-
+T+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+T++	-	-
+T+:	-	-
+T+,	-	-
+T+.	-	-
+T+/	-	-
+T+-	-	-
+T+_	-	-
+T:a	-	-
+T:0	-	-
+T:=	-	-
+T:+	-	-
+T::	-	-
+T:,	-	-
+T:.	-	-
+T:/	-	-
+T:-	-	-
+T:_	-	-
+T,a	-	-
+T,0	-	-
+T,=	-	-
+T,+	-	-
+T,:	-	-
+T,,	-	-
+T,.	-	-
+T,/	-	-
+T,-	-	-
+T,_	-	-
+T.a	-	-
+T.0	-	-
+T.=	-	ksh93
+T.+	-	-
+T.:	-	-
+T.,	-	-
+T..	-	-
+T./	-	-
+T.-	-	-
+T._	-	-
+T/a	-	-
+T/0	-	-
+T/=	-	-
+T/+	-	-
+T/:	-	-
+T/,	-	-
+T/.	-	-
+T//	-	-
+T/-	-	-
+T/_	-	-
+T-a	-	-
+T-0	-	-
+T-=	-	-
+T-+	-	-
+T-:	-	-
+T-,	-	-
+T-.	-	-
+T-/	-	-
+T--	-	-
+T-_	-	-
+T_a	-	-
+T_0	-	-
+T_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+T_+	-	-
+T_:	-	-
+T_,	-	-
+T_.	-	-
+T_/	-	-
+T_-	-	-
+T__	-	-
+Uaa	-	-
+Ua0	-	-
+Ua=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Ua+	-	-
+Ua:	-	-
+Ua,	-	-
+Ua.	-	-
+Ua/	-	-
+Ua-	-	-
+Ua_	-	-
+U0a	-	-
+U00	-	-
+U0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+U0+	-	-
+U0:	-	-
+U0,	-	-
+U0.	-	-
+U0/	-	-
+U0-	-	-
+U0_	-	-
+U=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+U=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+U==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+U=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+U=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+U=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+U=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+U=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+U=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+U=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+U+a	-	-
+U+0	-	-
+U+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+U++	-	-
+U+:	-	-
+U+,	-	-
+U+.	-	-
+U+/	-	-
+U+-	-	-
+U+_	-	-
+U:a	-	-
+U:0	-	-
+U:=	-	-
+U:+	-	-
+U::	-	-
+U:,	-	-
+U:.	-	-
+U:/	-	-
+U:-	-	-
+U:_	-	-
+U,a	-	-
+U,0	-	-
+U,=	-	-
+U,+	-	-
+U,:	-	-
+U,,	-	-
+U,.	-	-
+U,/	-	-
+U,-	-	-
+U,_	-	-
+U.a	-	-
+U.0	-	-
+U.=	-	ksh93
+U.+	-	-
+U.:	-	-
+U.,	-	-
+U..	-	-
+U./	-	-
+U.-	-	-
+U._	-	-
+U/a	-	-
+U/0	-	-
+U/=	-	-
+U/+	-	-
+U/:	-	-
+U/,	-	-
+U/.	-	-
+U//	-	-
+U/-	-	-
+U/_	-	-
+U-a	-	-
+U-0	-	-
+U-=	-	-
+U-+	-	-
+U-:	-	-
+U-,	-	-
+U-.	-	-
+U-/	-	-
+U--	-	-
+U-_	-	-
+U_a	-	-
+U_0	-	-
+U_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+U_+	-	-
+U_:	-	-
+U_,	-	-
+U_.	-	-
+U_/	-	-
+U_-	-	-
+U__	-	-
+Vaa	-	-
+Va0	-	-
+Va=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Va+	-	-
+Va:	-	-
+Va,	-	-
+Va.	-	-
+Va/	-	-
+Va-	-	-
+Va_	-	-
+V0a	-	-
+V00	-	-
+V0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+V0+	-	-
+V0:	-	-
+V0,	-	-
+V0.	-	-
+V0/	-	-
+V0-	-	-
+V0_	-	-
+V=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+V=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+V==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+V=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+V=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+V=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+V=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+V=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+V=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+V=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+V+a	-	-
+V+0	-	-
+V+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+V++	-	-
+V+:	-	-
+V+,	-	-
+V+.	-	-
+V+/	-	-
+V+-	-	-
+V+_	-	-
+V:a	-	-
+V:0	-	-
+V:=	-	-
+V:+	-	-
+V::	-	-
+V:,	-	-
+V:.	-	-
+V:/	-	-
+V:-	-	-
+V:_	-	-
+V,a	-	-
+V,0	-	-
+V,=	-	-
+V,+	-	-
+V,:	-	-
+V,,	-	-
+V,.	-	-
+V,/	-	-
+V,-	-	-
+V,_	-	-
+V.a	-	-
+V.0	-	-
+V.=	-	ksh93
+V.+	-	-
+V.:	-	-
+V.,	-	-
+V..	-	-
+V./	-	-
+V.-	-	-
+V._	-	-
+V/a	-	-
+V/0	-	-
+V/=	-	-
+V/+	-	-
+V/:	-	-
+V/,	-	-
+V/.	-	-
+V//	-	-
+V/-	-	-
+V/_	-	-
+V-a	-	-
+V-0	-	-
+V-=	-	-
+V-+	-	-
+V-:	-	-
+V-,	-	-
+V-.	-	-
+V-/	-	-
+V--	-	-
+V-_	-	-
+V_a	-	-
+V_0	-	-
+V_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+V_+	-	-
+V_:	-	-
+V_,	-	-
+V_.	-	-
+V_/	-	-
+V_-	-	-
+V__	-	-
+Waa	-	-
+Wa0	-	-
+Wa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Wa+	-	-
+Wa:	-	-
+Wa,	-	-
+Wa.	-	-
+Wa/	-	-
+Wa-	-	-
+Wa_	-	-
+W0a	-	-
+W00	-	-
+W0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+W0+	-	-
+W0:	-	-
+W0,	-	-
+W0.	-	-
+W0/	-	-
+W0-	-	-
+W0_	-	-
+W=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+W=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+W==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+W=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+W=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+W=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+W=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+W=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+W=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+W=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+W+a	-	-
+W+0	-	-
+W+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+W++	-	-
+W+:	-	-
+W+,	-	-
+W+.	-	-
+W+/	-	-
+W+-	-	-
+W+_	-	-
+W:a	-	-
+W:0	-	-
+W:=	-	-
+W:+	-	-
+W::	-	-
+W:,	-	-
+W:.	-	-
+W:/	-	-
+W:-	-	-
+W:_	-	-
+W,a	-	-
+W,0	-	-
+W,=	-	-
+W,+	-	-
+W,:	-	-
+W,,	-	-
+W,.	-	-
+W,/	-	-
+W,-	-	-
+W,_	-	-
+W.a	-	-
+W.0	-	-
+W.=	-	ksh93
+W.+	-	-
+W.:	-	-
+W.,	-	-
+W..	-	-
+W./	-	-
+W.-	-	-
+W._	-	-
+W/a	-	-
+W/0	-	-
+W/=	-	-
+W/+	-	-
+W/:	-	-
+W/,	-	-
+W/.	-	-
+W//	-	-
+W/-	-	-
+W/_	-	-
+W-a	-	-
+W-0	-	-
+W-=	-	-
+W-+	-	-
+W-:	-	-
+W-,	-	-
+W-.	-	-
+W-/	-	-
+W--	-	-
+W-_	-	-
+W_a	-	-
+W_0	-	-
+W_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+W_+	-	-
+W_:	-	-
+W_,	-	-
+W_.	-	-
+W_/	-	-
+W_-	-	-
+W__	-	-
+Xaa	-	-
+Xa0	-	-
+Xa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Xa+	-	-
+Xa:	-	-
+Xa,	-	-
+Xa.	-	-
+Xa/	-	-
+Xa-	-	-
+Xa_	-	-
+X0a	-	-
+X00	-	-
+X0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+X0+	-	-
+X0:	-	-
+X0,	-	-
+X0.	-	-
+X0/	-	-
+X0-	-	-
+X0_	-	-
+X=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+X=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+X==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+X=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+X=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+X=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+X=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+X=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+X=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+X=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+X+a	-	-
+X+0	-	-
+X+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+X++	-	-
+X+:	-	-
+X+,	-	-
+X+.	-	-
+X+/	-	-
+X+-	-	-
+X+_	-	-
+X:a	-	-
+X:0	-	-
+X:=	-	-
+X:+	-	-
+X::	-	-
+X:,	-	-
+X:.	-	-
+X:/	-	-
+X:-	-	-
+X:_	-	-
+X,a	-	-
+X,0	-	-
+X,=	-	-
+X,+	-	-
+X,:	-	-
+X,,	-	-
+X,.	-	-
+X,/	-	-
+X,-	-	-
+X,_	-	-
+X.a	-	-
+X.0	-	-
+X.=	-	ksh93
+X.+	-	-
+X.:	-	-
+X.,	-	-
+X..	-	-
+X./	-	-
+X.-	-	-
+X._	-	-
+X/a	-	-
+X/0	-	-
+X/=	-	-
+X/+	-	-
+X/:	-	-
+X/,	-	-
+X/.	-	-
+X//	-	-
+X/-	-	-
+X/_	-	-
+X-a	-	-
+X-0	-	-
+X-=	-	-
+X-+	-	-
+X-:	-	-
+X-,	-	-
+X-.	-	-
+X-/	-	-
+X--	-	-
+X-_	-	-
+X_a	-	-
+X_0	-	-
+X_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+X_+	-	-
+X_:	-	-
+X_,	-	-
+X_.	-	-
+X_/	-	-
+X_-	-	-
+X__	-	-
+Yaa	-	-
+Ya0	-	-
+Ya=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Ya+	-	-
+Ya:	-	-
+Ya,	-	-
+Ya.	-	-
+Ya/	-	-
+Ya-	-	-
+Ya_	-	-
+Y0a	-	-
+Y00	-	-
+Y0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Y0+	-	-
+Y0:	-	-
+Y0,	-	-
+Y0.	-	-
+Y0/	-	-
+Y0-	-	-
+Y0_	-	-
+Y=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Y=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Y==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Y=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Y=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Y=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Y=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Y=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Y=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Y=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Y+a	-	-
+Y+0	-	-
+Y+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+Y++	-	-
+Y+:	-	-
+Y+,	-	-
+Y+.	-	-
+Y+/	-	-
+Y+-	-	-
+Y+_	-	-
+Y:a	-	-
+Y:0	-	-
+Y:=	-	-
+Y:+	-	-
+Y::	-	-
+Y:,	-	-
+Y:.	-	-
+Y:/	-	-
+Y:-	-	-
+Y:_	-	-
+Y,a	-	-
+Y,0	-	-
+Y,=	-	-
+Y,+	-	-
+Y,:	-	-
+Y,,	-	-
+Y,.	-	-
+Y,/	-	-
+Y,-	-	-
+Y,_	-	-
+Y.a	-	-
+Y.0	-	-
+Y.=	-	ksh93
+Y.+	-	-
+Y.:	-	-
+Y.,	-	-
+Y..	-	-
+Y./	-	-
+Y.-	-	-
+Y._	-	-
+Y/a	-	-
+Y/0	-	-
+Y/=	-	-
+Y/+	-	-
+Y/:	-	-
+Y/,	-	-
+Y/.	-	-
+Y//	-	-
+Y/-	-	-
+Y/_	-	-
+Y-a	-	-
+Y-0	-	-
+Y-=	-	-
+Y-+	-	-
+Y-:	-	-
+Y-,	-	-
+Y-.	-	-
+Y-/	-	-
+Y--	-	-
+Y-_	-	-
+Y_a	-	-
+Y_0	-	-
+Y_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Y_+	-	-
+Y_:	-	-
+Y_,	-	-
+Y_.	-	-
+Y_/	-	-
+Y_-	-	-
+Y__	-	-
+Zaa	-	-
+Za0	-	-
+Za=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Za+	-	-
+Za:	-	-
+Za,	-	-
+Za.	-	-
+Za/	-	-
+Za-	-	-
+Za_	-	-
+Z0a	-	-
+Z00	-	-
+Z0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Z0+	-	-
+Z0:	-	-
+Z0,	-	-
+Z0.	-	-
+Z0/	-	-
+Z0-	-	-
+Z0_	-	-
+Z=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Z=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Z==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Z=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Z=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Z=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Z=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Z=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Z=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Z=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Z+a	-	-
+Z+0	-	-
+Z+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+Z++	-	-
+Z+:	-	-
+Z+,	-	-
+Z+.	-	-
+Z+/	-	-
+Z+-	-	-
+Z+_	-	-
+Z:a	-	-
+Z:0	-	-
+Z:=	-	-
+Z:+	-	-
+Z::	-	-
+Z:,	-	-
+Z:.	-	-
+Z:/	-	-
+Z:-	-	-
+Z:_	-	-
+Z,a	-	-
+Z,0	-	-
+Z,=	-	-
+Z,+	-	-
+Z,:	-	-
+Z,,	-	-
+Z,.	-	-
+Z,/	-	-
+Z,-	-	-
+Z,_	-	-
+Z.a	-	-
+Z.0	-	-
+Z.=	-	ksh93
+Z.+	-	-
+Z.:	-	-
+Z.,	-	-
+Z..	-	-
+Z./	-	-
+Z.-	-	-
+Z._	-	-
+Z/a	-	-
+Z/0	-	-
+Z/=	-	-
+Z/+	-	-
+Z/:	-	-
+Z/,	-	-
+Z/.	-	-
+Z//	-	-
+Z/-	-	-
+Z/_	-	-
+Z-a	-	-
+Z-0	-	-
+Z-=	-	-
+Z-+	-	-
+Z-:	-	-
+Z-,	-	-
+Z-.	-	-
+Z-/	-	-
+Z--	-	-
+Z-_	-	-
+Z_a	-	-
+Z_0	-	-
+Z_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+Z_+	-	-
+Z_:	-	-
+Z_,	-	-
+Z_.	-	-
+Z_/	-	-
+Z_-	-	-
+Z__	-	-
+0aa	-	-
+0a0	-	-
+0a=	-	-
+0a+	-	-
+0a:	-	-
+0a,	-	-
+0a.	-	-
+0a/	-	-
+0a-	-	-
+0a_	-	-
+00a	-	-
+000	-	-
+00=	-	zsh,zsh --emulate sh
+00+	-	-
+00:	-	-
+00,	-	-
+00.	-	-
+00/	-	-
+00-	-	-
+00_	-	-
+0=a	-	zsh,zsh --emulate sh
+0=0	-	zsh,zsh --emulate sh
+0==	-	zsh,zsh --emulate sh
+0=+	-	zsh,zsh --emulate sh
+0=:	-	zsh,zsh --emulate sh
+0=,	-	zsh,zsh --emulate sh
+0=.	-	zsh,zsh --emulate sh
+0=/	-	zsh,zsh --emulate sh
+0=-	-	zsh,zsh --emulate sh
+0=_	-	zsh,zsh --emulate sh
+0+a	-	-
+0+0	-	-
+0+=	-	zsh,zsh --emulate sh
+0++	-	-
+0+:	-	-
+0+,	-	-
+0+.	-	-
+0+/	-	-
+0+-	-	-
+0+_	-	-
+0:a	-	-
+0:0	-	-
+0:=	-	-
+0:+	-	-
+0::	-	-
+0:,	-	-
+0:.	-	-
+0:/	-	-
+0:-	-	-
+0:_	-	-
+0,a	-	-
+0,0	-	-
+0,=	-	-
+0,+	-	-
+0,:	-	-
+0,,	-	-
+0,.	-	-
+0,/	-	-
+0,-	-	-
+0,_	-	-
+0.a	-	-
+0.0	-	-
+0.=	-	-
+0.+	-	-
+0.:	-	-
+0.,	-	-
+0..	-	-
+0./	-	-
+0.-	-	-
+0._	-	-
+0/a	-	-
+0/0	-	-
+0/=	-	-
+0/+	-	-
+0/:	-	-
+0/,	-	-
+0/.	-	-
+0//	-	-
+0/-	-	-
+0/_	-	-
+0-a	-	-
+0-0	-	-
+0-=	-	-
+0-+	-	-
+0-:	-	-
+0-,	-	-
+0-.	-	-
+0-/	-	-
+0--	-	-
+0-_	-	-
+0_a	-	-
+0_0	-	-
+0_=	-	-
+0_+	-	-
+0_:	-	-
+0_,	-	-
+0_.	-	-
+0_/	-	-
+0_-	-	-
+0__	-	-
+1aa	-	-
+1a0	-	-
+1a=	-	-
+1a+	-	-
+1a:	-	-
+1a,	-	-
+1a.	-	-
+1a/	-	-
+1a-	-	-
+1a_	-	-
+10a	-	-
+100	-	-
+10=	-	zsh,zsh --emulate sh
+10+	-	-
+10:	-	-
+10,	-	-
+10.	-	-
+10/	-	-
+10-	-	-
+10_	-	-
+1=a	-	zsh,zsh --emulate sh
+1=0	-	zsh,zsh --emulate sh
+1==	-	zsh,zsh --emulate sh
+1=+	-	zsh,zsh --emulate sh
+1=:	-	zsh,zsh --emulate sh
+1=,	-	zsh,zsh --emulate sh
+1=.	-	zsh,zsh --emulate sh
+1=/	-	zsh,zsh --emulate sh
+1=-	-	zsh,zsh --emulate sh
+1=_	-	zsh,zsh --emulate sh
+1+a	-	-
+1+0	-	-
+1+=	-	zsh,zsh --emulate sh
+1++	-	-
+1+:	-	-
+1+,	-	-
+1+.	-	-
+1+/	-	-
+1+-	-	-
+1+_	-	-
+1:a	-	-
+1:0	-	-
+1:=	-	-
+1:+	-	-
+1::	-	-
+1:,	-	-
+1:.	-	-
+1:/	-	-
+1:-	-	-
+1:_	-	-
+1,a	-	-
+1,0	-	-
+1,=	-	-
+1,+	-	-
+1,:	-	-
+1,,	-	-
+1,.	-	-
+1,/	-	-
+1,-	-	-
+1,_	-	-
+1.a	-	-
+1.0	-	-
+1.=	-	-
+1.+	-	-
+1.:	-	-
+1.,	-	-
+1..	-	-
+1./	-	-
+1.-	-	-
+1._	-	-
+1/a	-	-
+1/0	-	-
+1/=	-	-
+1/+	-	-
+1/:	-	-
+1/,	-	-
+1/.	-	-
+1//	-	-
+1/-	-	-
+1/_	-	-
+1-a	-	-
+1-0	-	-
+1-=	-	-
+1-+	-	-
+1-:	-	-
+1-,	-	-
+1-.	-	-
+1-/	-	-
+1--	-	-
+1-_	-	-
+1_a	-	-
+1_0	-	-
+1_=	-	-
+1_+	-	-
+1_:	-	-
+1_,	-	-
+1_.	-	-
+1_/	-	-
+1_-	-	-
+1__	-	-
+2aa	-	-
+2a0	-	-
+2a=	-	-
+2a+	-	-
+2a:	-	-
+2a,	-	-
+2a.	-	-
+2a/	-	-
+2a-	-	-
+2a_	-	-
+20a	-	-
+200	-	-
+20=	-	zsh,zsh --emulate sh
+20+	-	-
+20:	-	-
+20,	-	-
+20.	-	-
+20/	-	-
+20-	-	-
+20_	-	-
+2=a	-	zsh,zsh --emulate sh
+2=0	-	zsh,zsh --emulate sh
+2==	-	zsh,zsh --emulate sh
+2=+	-	zsh,zsh --emulate sh
+2=:	-	zsh,zsh --emulate sh
+2=,	-	zsh,zsh --emulate sh
+2=.	-	zsh,zsh --emulate sh
+2=/	-	zsh,zsh --emulate sh
+2=-	-	zsh,zsh --emulate sh
+2=_	-	zsh,zsh --emulate sh
+2+a	-	-
+2+0	-	-
+2+=	-	zsh,zsh --emulate sh
+2++	-	-
+2+:	-	-
+2+,	-	-
+2+.	-	-
+2+/	-	-
+2+-	-	-
+2+_	-	-
+2:a	-	-
+2:0	-	-
+2:=	-	-
+2:+	-	-
+2::	-	-
+2:,	-	-
+2:.	-	-
+2:/	-	-
+2:-	-	-
+2:_	-	-
+2,a	-	-
+2,0	-	-
+2,=	-	-
+2,+	-	-
+2,:	-	-
+2,,	-	-
+2,.	-	-
+2,/	-	-
+2,-	-	-
+2,_	-	-
+2.a	-	-
+2.0	-	-
+2.=	-	-
+2.+	-	-
+2.:	-	-
+2.,	-	-
+2..	-	-
+2./	-	-
+2.-	-	-
+2._	-	-
+2/a	-	-
+2/0	-	-
+2/=	-	-
+2/+	-	-
+2/:	-	-
+2/,	-	-
+2/.	-	-
+2//	-	-
+2/-	-	-
+2/_	-	-
+2-a	-	-
+2-0	-	-
+2-=	-	-
+2-+	-	-
+2-:	-	-
+2-,	-	-
+2-.	-	-
+2-/	-	-
+2--	-	-
+2-_	-	-
+2_a	-	-
+2_0	-	-
+2_=	-	-
+2_+	-	-
+2_:	-	-
+2_,	-	-
+2_.	-	-
+2_/	-	-
+2_-	-	-
+2__	-	-
+3aa	-	-
+3a0	-	-
+3a=	-	-
+3a+	-	-
+3a:	-	-
+3a,	-	-
+3a.	-	-
+3a/	-	-
+3a-	-	-
+3a_	-	-
+30a	-	-
+300	-	-
+30=	-	zsh,zsh --emulate sh
+30+	-	-
+30:	-	-
+30,	-	-
+30.	-	-
+30/	-	-
+30-	-	-
+30_	-	-
+3=a	-	zsh,zsh --emulate sh
+3=0	-	zsh,zsh --emulate sh
+3==	-	zsh,zsh --emulate sh
+3=+	-	zsh,zsh --emulate sh
+3=:	-	zsh,zsh --emulate sh
+3=,	-	zsh,zsh --emulate sh
+3=.	-	zsh,zsh --emulate sh
+3=/	-	zsh,zsh --emulate sh
+3=-	-	zsh,zsh --emulate sh
+3=_	-	zsh,zsh --emulate sh
+3+a	-	-
+3+0	-	-
+3+=	-	zsh,zsh --emulate sh
+3++	-	-
+3+:	-	-
+3+,	-	-
+3+.	-	-
+3+/	-	-
+3+-	-	-
+3+_	-	-
+3:a	-	-
+3:0	-	-
+3:=	-	-
+3:+	-	-
+3::	-	-
+3:,	-	-
+3:.	-	-
+3:/	-	-
+3:-	-	-
+3:_	-	-
+3,a	-	-
+3,0	-	-
+3,=	-	-
+3,+	-	-
+3,:	-	-
+3,,	-	-
+3,.	-	-
+3,/	-	-
+3,-	-	-
+3,_	-	-
+3.a	-	-
+3.0	-	-
+3.=	-	-
+3.+	-	-
+3.:	-	-
+3.,	-	-
+3..	-	-
+3./	-	-
+3.-	-	-
+3._	-	-
+3/a	-	-
+3/0	-	-
+3/=	-	-
+3/+	-	-
+3/:	-	-
+3/,	-	-
+3/.	-	-
+3//	-	-
+3/-	-	-
+3/_	-	-
+3-a	-	-
+3-0	-	-
+3-=	-	-
+3-+	-	-
+3-:	-	-
+3-,	-	-
+3-.	-	-
+3-/	-	-
+3--	-	-
+3-_	-	-
+3_a	-	-
+3_0	-	-
+3_=	-	-
+3_+	-	-
+3_:	-	-
+3_,	-	-
+3_.	-	-
+3_/	-	-
+3_-	-	-
+3__	-	-
+4aa	-	-
+4a0	-	-
+4a=	-	-
+4a+	-	-
+4a:	-	-
+4a,	-	-
+4a.	-	-
+4a/	-	-
+4a-	-	-
+4a_	-	-
+40a	-	-
+400	-	-
+40=	-	zsh,zsh --emulate sh
+40+	-	-
+40:	-	-
+40,	-	-
+40.	-	-
+40/	-	-
+40-	-	-
+40_	-	-
+4=a	-	zsh,zsh --emulate sh
+4=0	-	zsh,zsh --emulate sh
+4==	-	zsh,zsh --emulate sh
+4=+	-	zsh,zsh --emulate sh
+4=:	-	zsh,zsh --emulate sh
+4=,	-	zsh,zsh --emulate sh
+4=.	-	zsh,zsh --emulate sh
+4=/	-	zsh,zsh --emulate sh
+4=-	-	zsh,zsh --emulate sh
+4=_	-	zsh,zsh --emulate sh
+4+a	-	-
+4+0	-	-
+4+=	-	zsh,zsh --emulate sh
+4++	-	-
+4+:	-	-
+4+,	-	-
+4+.	-	-
+4+/	-	-
+4+-	-	-
+4+_	-	-
+4:a	-	-
+4:0	-	-
+4:=	-	-
+4:+	-	-
+4::	-	-
+4:,	-	-
+4:.	-	-
+4:/	-	-
+4:-	-	-
+4:_	-	-
+4,a	-	-
+4,0	-	-
+4,=	-	-
+4,+	-	-
+4,:	-	-
+4,,	-	-
+4,.	-	-
+4,/	-	-
+4,-	-	-
+4,_	-	-
+4.a	-	-
+4.0	-	-
+4.=	-	-
+4.+	-	-
+4.:	-	-
+4.,	-	-
+4..	-	-
+4./	-	-
+4.-	-	-
+4._	-	-
+4/a	-	-
+4/0	-	-
+4/=	-	-
+4/+	-	-
+4/:	-	-
+4/,	-	-
+4/.	-	-
+4//	-	-
+4/-	-	-
+4/_	-	-
+4-a	-	-
+4-0	-	-
+4-=	-	-
+4-+	-	-
+4-:	-	-
+4-,	-	-
+4-.	-	-
+4-/	-	-
+4--	-	-
+4-_	-	-
+4_a	-	-
+4_0	-	-
+4_=	-	-
+4_+	-	-
+4_:	-	-
+4_,	-	-
+4_.	-	-
+4_/	-	-
+4_-	-	-
+4__	-	-
+5aa	-	-
+5a0	-	-
+5a=	-	-
+5a+	-	-
+5a:	-	-
+5a,	-	-
+5a.	-	-
+5a/	-	-
+5a-	-	-
+5a_	-	-
+50a	-	-
+500	-	-
+50=	-	zsh,zsh --emulate sh
+50+	-	-
+50:	-	-
+50,	-	-
+50.	-	-
+50/	-	-
+50-	-	-
+50_	-	-
+5=a	-	zsh,zsh --emulate sh
+5=0	-	zsh,zsh --emulate sh
+5==	-	zsh,zsh --emulate sh
+5=+	-	zsh,zsh --emulate sh
+5=:	-	zsh,zsh --emulate sh
+5=,	-	zsh,zsh --emulate sh
+5=.	-	zsh,zsh --emulate sh
+5=/	-	zsh,zsh --emulate sh
+5=-	-	zsh,zsh --emulate sh
+5=_	-	zsh,zsh --emulate sh
+5+a	-	-
+5+0	-	-
+5+=	-	zsh,zsh --emulate sh
+5++	-	-
+5+:	-	-
+5+,	-	-
+5+.	-	-
+5+/	-	-
+5+-	-	-
+5+_	-	-
+5:a	-	-
+5:0	-	-
+5:=	-	-
+5:+	-	-
+5::	-	-
+5:,	-	-
+5:.	-	-
+5:/	-	-
+5:-	-	-
+5:_	-	-
+5,a	-	-
+5,0	-	-
+5,=	-	-
+5,+	-	-
+5,:	-	-
+5,,	-	-
+5,.	-	-
+5,/	-	-
+5,-	-	-
+5,_	-	-
+5.a	-	-
+5.0	-	-
+5.=	-	-
+5.+	-	-
+5.:	-	-
+5.,	-	-
+5..	-	-
+5./	-	-
+5.-	-	-
+5._	-	-
+5/a	-	-
+5/0	-	-
+5/=	-	-
+5/+	-	-
+5/:	-	-
+5/,	-	-
+5/.	-	-
+5//	-	-
+5/-	-	-
+5/_	-	-
+5-a	-	-
+5-0	-	-
+5-=	-	-
+5-+	-	-
+5-:	-	-
+5-,	-	-
+5-.	-	-
+5-/	-	-
+5--	-	-
+5-_	-	-
+5_a	-	-
+5_0	-	-
+5_=	-	-
+5_+	-	-
+5_:	-	-
+5_,	-	-
+5_.	-	-
+5_/	-	-
+5_-	-	-
+5__	-	-
+6aa	-	-
+6a0	-	-
+6a=	-	-
+6a+	-	-
+6a:	-	-
+6a,	-	-
+6a.	-	-
+6a/	-	-
+6a-	-	-
+6a_	-	-
+60a	-	-
+600	-	-
+60=	-	zsh,zsh --emulate sh
+60+	-	-
+60:	-	-
+60,	-	-
+60.	-	-
+60/	-	-
+60-	-	-
+60_	-	-
+6=a	-	zsh,zsh --emulate sh
+6=0	-	zsh,zsh --emulate sh
+6==	-	zsh,zsh --emulate sh
+6=+	-	zsh,zsh --emulate sh
+6=:	-	zsh,zsh --emulate sh
+6=,	-	zsh,zsh --emulate sh
+6=.	-	zsh,zsh --emulate sh
+6=/	-	zsh,zsh --emulate sh
+6=-	-	zsh,zsh --emulate sh
+6=_	-	zsh,zsh --emulate sh
+6+a	-	-
+6+0	-	-
+6+=	-	zsh,zsh --emulate sh
+6++	-	-
+6+:	-	-
+6+,	-	-
+6+.	-	-
+6+/	-	-
+6+-	-	-
+6+_	-	-
+6:a	-	-
+6:0	-	-
+6:=	-	-
+6:+	-	-
+6::	-	-
+6:,	-	-
+6:.	-	-
+6:/	-	-
+6:-	-	-
+6:_	-	-
+6,a	-	-
+6,0	-	-
+6,=	-	-
+6,+	-	-
+6,:	-	-
+6,,	-	-
+6,.	-	-
+6,/	-	-
+6,-	-	-
+6,_	-	-
+6.a	-	-
+6.0	-	-
+6.=	-	-
+6.+	-	-
+6.:	-	-
+6.,	-	-
+6..	-	-
+6./	-	-
+6.-	-	-
+6._	-	-
+6/a	-	-
+6/0	-	-
+6/=	-	-
+6/+	-	-
+6/:	-	-
+6/,	-	-
+6/.	-	-
+6//	-	-
+6/-	-	-
+6/_	-	-
+6-a	-	-
+6-0	-	-
+6-=	-	-
+6-+	-	-
+6-:	-	-
+6-,	-	-
+6-.	-	-
+6-/	-	-
+6--	-	-
+6-_	-	-
+6_a	-	-
+6_0	-	-
+6_=	-	-
+6_+	-	-
+6_:	-	-
+6_,	-	-
+6_.	-	-
+6_/	-	-
+6_-	-	-
+6__	-	-
+7aa	-	-
+7a0	-	-
+7a=	-	-
+7a+	-	-
+7a:	-	-
+7a,	-	-
+7a.	-	-
+7a/	-	-
+7a-	-	-
+7a_	-	-
+70a	-	-
+700	-	-
+70=	-	zsh,zsh --emulate sh
+70+	-	-
+70:	-	-
+70,	-	-
+70.	-	-
+70/	-	-
+70-	-	-
+70_	-	-
+7=a	-	zsh,zsh --emulate sh
+7=0	-	zsh,zsh --emulate sh
+7==	-	zsh,zsh --emulate sh
+7=+	-	zsh,zsh --emulate sh
+7=:	-	zsh,zsh --emulate sh
+7=,	-	zsh,zsh --emulate sh
+7=.	-	zsh,zsh --emulate sh
+7=/	-	zsh,zsh --emulate sh
+7=-	-	zsh,zsh --emulate sh
+7=_	-	zsh,zsh --emulate sh
+7+a	-	-
+7+0	-	-
+7+=	-	zsh,zsh --emulate sh
+7++	-	-
+7+:	-	-
+7+,	-	-
+7+.	-	-
+7+/	-	-
+7+-	-	-
+7+_	-	-
+7:a	-	-
+7:0	-	-
+7:=	-	-
+7:+	-	-
+7::	-	-
+7:,	-	-
+7:.	-	-
+7:/	-	-
+7:-	-	-
+7:_	-	-
+7,a	-	-
+7,0	-	-
+7,=	-	-
+7,+	-	-
+7,:	-	-
+7,,	-	-
+7,.	-	-
+7,/	-	-
+7,-	-	-
+7,_	-	-
+7.a	-	-
+7.0	-	-
+7.=	-	-
+7.+	-	-
+7.:	-	-
+7.,	-	-
+7..	-	-
+7./	-	-
+7.-	-	-
+7._	-	-
+7/a	-	-
+7/0	-	-
+7/=	-	-
+7/+	-	-
+7/:	-	-
+7/,	-	-
+7/.	-	-
+7//	-	-
+7/-	-	-
+7/_	-	-
+7-a	-	-
+7-0	-	-
+7-=	-	-
+7-+	-	-
+7-:	-	-
+7-,	-	-
+7-.	-	-
+7-/	-	-
+7--	-	-
+7-_	-	-
+7_a	-	-
+7_0	-	-
+7_=	-	-
+7_+	-	-
+7_:	-	-
+7_,	-	-
+7_.	-	-
+7_/	-	-
+7_-	-	-
+7__	-	-
+8aa	-	-
+8a0	-	-
+8a=	-	-
+8a+	-	-
+8a:	-	-
+8a,	-	-
+8a.	-	-
+8a/	-	-
+8a-	-	-
+8a_	-	-
+80a	-	-
+800	-	-
+80=	-	zsh,zsh --emulate sh
+80+	-	-
+80:	-	-
+80,	-	-
+80.	-	-
+80/	-	-
+80-	-	-
+80_	-	-
+8=a	-	zsh,zsh --emulate sh
+8=0	-	zsh,zsh --emulate sh
+8==	-	zsh,zsh --emulate sh
+8=+	-	zsh,zsh --emulate sh
+8=:	-	zsh,zsh --emulate sh
+8=,	-	zsh,zsh --emulate sh
+8=.	-	zsh,zsh --emulate sh
+8=/	-	zsh,zsh --emulate sh
+8=-	-	zsh,zsh --emulate sh
+8=_	-	zsh,zsh --emulate sh
+8+a	-	-
+8+0	-	-
+8+=	-	zsh,zsh --emulate sh
+8++	-	-
+8+:	-	-
+8+,	-	-
+8+.	-	-
+8+/	-	-
+8+-	-	-
+8+_	-	-
+8:a	-	-
+8:0	-	-
+8:=	-	-
+8:+	-	-
+8::	-	-
+8:,	-	-
+8:.	-	-
+8:/	-	-
+8:-	-	-
+8:_	-	-
+8,a	-	-
+8,0	-	-
+8,=	-	-
+8,+	-	-
+8,:	-	-
+8,,	-	-
+8,.	-	-
+8,/	-	-
+8,-	-	-
+8,_	-	-
+8.a	-	-
+8.0	-	-
+8.=	-	-
+8.+	-	-
+8.:	-	-
+8.,	-	-
+8..	-	-
+8./	-	-
+8.-	-	-
+8._	-	-
+8/a	-	-
+8/0	-	-
+8/=	-	-
+8/+	-	-
+8/:	-	-
+8/,	-	-
+8/.	-	-
+8//	-	-
+8/-	-	-
+8/_	-	-
+8-a	-	-
+8-0	-	-
+8-=	-	-
+8-+	-	-
+8-:	-	-
+8-,	-	-
+8-.	-	-
+8-/	-	-
+8--	-	-
+8-_	-	-
+8_a	-	-
+8_0	-	-
+8_=	-	-
+8_+	-	-
+8_:	-	-
+8_,	-	-
+8_.	-	-
+8_/	-	-
+8_-	-	-
+8__	-	-
+9aa	-	-
+9a0	-	-
+9a=	-	-
+9a+	-	-
+9a:	-	-
+9a,	-	-
+9a.	-	-
+9a/	-	-
+9a-	-	-
+9a_	-	-
+90a	-	-
+900	-	-
+90=	-	zsh,zsh --emulate sh
+90+	-	-
+90:	-	-
+90,	-	-
+90.	-	-
+90/	-	-
+90-	-	-
+90_	-	-
+9=a	-	zsh,zsh --emulate sh
+9=0	-	zsh,zsh --emulate sh
+9==	-	zsh,zsh --emulate sh
+9=+	-	zsh,zsh --emulate sh
+9=:	-	zsh,zsh --emulate sh
+9=,	-	zsh,zsh --emulate sh
+9=.	-	zsh,zsh --emulate sh
+9=/	-	zsh,zsh --emulate sh
+9=-	-	zsh,zsh --emulate sh
+9=_	-	zsh,zsh --emulate sh
+9+a	-	-
+9+0	-	-
+9+=	-	zsh,zsh --emulate sh
+9++	-	-
+9+:	-	-
+9+,	-	-
+9+.	-	-
+9+/	-	-
+9+-	-	-
+9+_	-	-
+9:a	-	-
+9:0	-	-
+9:=	-	-
+9:+	-	-
+9::	-	-
+9:,	-	-
+9:.	-	-
+9:/	-	-
+9:-	-	-
+9:_	-	-
+9,a	-	-
+9,0	-	-
+9,=	-	-
+9,+	-	-
+9,:	-	-
+9,,	-	-
+9,.	-	-
+9,/	-	-
+9,-	-	-
+9,_	-	-
+9.a	-	-
+9.0	-	-
+9.=	-	-
+9.+	-	-
+9.:	-	-
+9.,	-	-
+9..	-	-
+9./	-	-
+9.-	-	-
+9._	-	-
+9/a	-	-
+9/0	-	-
+9/=	-	-
+9/+	-	-
+9/:	-	-
+9/,	-	-
+9/.	-	-
+9//	-	-
+9/-	-	-
+9/_	-	-
+9-a	-	-
+9-0	-	-
+9-=	-	-
+9-+	-	-
+9-:	-	-
+9-,	-	-
+9-.	-	-
+9-/	-	-
+9--	-	-
+9-_	-	-
+9_a	-	-
+9_0	-	-
+9_=	-	-
+9_+	-	-
+9_:	-	-
+9_,	-	-
+9_.	-	-
+9_/	-	-
+9_-	-	-
+9__	-	-
+@aa	-	-
+@a0	-	-
+@a=	-	-
+@a+	-	-
+@a:	-	-
+@a,	-	-
+@a.	-	-
+@a/	-	-
+@a-	-	-
+@a_	-	-
+@0a	-	-
+@00	-	-
+@0=	-	-
+@0+	-	-
+@0:	-	-
+@0,	-	-
+@0.	-	-
+@0/	-	-
+@0-	-	-
+@0_	-	-
+@=a	-	-
+@=0	-	-
+@==	-	-
+@=+	-	-
+@=:	-	-
+@=,	-	-
+@=.	-	-
+@=/	-	-
+@=-	-	-
+@=_	-	-
+@+a	-	-
+@+0	-	-
+@+=	-	-
+@++	-	-
+@+:	-	-
+@+,	-	-
+@+.	-	-
+@+/	-	-
+@+-	-	-
+@+_	-	-
+@:a	-	-
+@:0	-	-
+@:=	-	-
+@:+	-	-
+@::	-	-
+@:,	-	-
+@:.	-	-
+@:/	-	-
+@:-	-	-
+@:_	-	-
+@,a	-	-
+@,0	-	-
+@,=	-	-
+@,+	-	-
+@,:	-	-
+@,,	-	-
+@,.	-	-
+@,/	-	-
+@,-	-	-
+@,_	-	-
+@.a	-	-
+@.0	-	-
+@.=	-	-
+@.+	-	-
+@.:	-	-
+@.,	-	-
+@..	-	-
+@./	-	-
+@.-	-	-
+@._	-	-
+@/a	-	-
+@/0	-	-
+@/=	-	-
+@/+	-	-
+@/:	-	-
+@/,	-	-
+@/.	-	-
+@//	-	-
+@/-	-	-
+@/_	-	-
+@-a	-	-
+@-0	-	-
+@-=	-	-
+@-+	-	-
+@-:	-	-
+@-,	-	-
+@-.	-	-
+@-/	-	-
+@--	-	-
+@-_	-	-
+@_a	-	-
+@_0	-	-
+@_=	-	-
+@_+	-	-
+@_:	-	-
+@_,	-	-
+@_.	-	-
+@_/	-	-
+@_-	-	-
+@__	-	-
+%aa	-	zsh,zsh --emulate sh
+%a0	-	zsh,zsh --emulate sh
+%a=	-	zsh,zsh --emulate sh
+%a+	-	zsh,zsh --emulate sh
+%a:	-	zsh,zsh --emulate sh
+%a,	-	zsh,zsh --emulate sh
+%a.	-	zsh,zsh --emulate sh
+%a/	-	zsh,zsh --emulate sh
+%a-	-	zsh,zsh --emulate sh
+%a_	-	zsh,zsh --emulate sh
+%0a	-	zsh,zsh --emulate sh
+%00	-	zsh,zsh --emulate sh
+%0=	-	zsh,zsh --emulate sh
+%0+	-	zsh,zsh --emulate sh
+%0:	-	zsh,zsh --emulate sh
+%0,	-	zsh,zsh --emulate sh
+%0.	-	zsh,zsh --emulate sh
+%0/	-	zsh,zsh --emulate sh
+%0-	-	zsh,zsh --emulate sh
+%0_	-	zsh,zsh --emulate sh
+%=a	-	zsh,zsh --emulate sh
+%=0	-	zsh,zsh --emulate sh
+%==	-	zsh,zsh --emulate sh
+%=+	-	zsh,zsh --emulate sh
+%=:	-	zsh,zsh --emulate sh
+%=,	-	zsh,zsh --emulate sh
+%=.	-	zsh,zsh --emulate sh
+%=/	-	zsh,zsh --emulate sh
+%=-	-	zsh,zsh --emulate sh
+%=_	-	zsh,zsh --emulate sh
+%+a	-	zsh,zsh --emulate sh
+%+0	-	zsh,zsh --emulate sh
+%+=	-	zsh,zsh --emulate sh
+%++	-	zsh,zsh --emulate sh
+%+:	-	zsh,zsh --emulate sh
+%+,	-	zsh,zsh --emulate sh
+%+.	-	zsh,zsh --emulate sh
+%+/	-	zsh,zsh --emulate sh
+%+-	-	zsh,zsh --emulate sh
+%+_	-	zsh,zsh --emulate sh
+%:a	-	zsh,zsh --emulate sh
+%:0	-	zsh,zsh --emulate sh
+%:=	-	zsh,zsh --emulate sh
+%:+	-	zsh,zsh --emulate sh
+%::	-	zsh,zsh --emulate sh
+%:,	-	zsh,zsh --emulate sh
+%:.	-	zsh,zsh --emulate sh
+%:/	-	zsh,zsh --emulate sh
+%:-	-	zsh,zsh --emulate sh
+%:_	-	zsh,zsh --emulate sh
+%,a	-	zsh,zsh --emulate sh
+%,0	-	zsh,zsh --emulate sh
+%,=	-	zsh,zsh --emulate sh
+%,+	-	zsh,zsh --emulate sh
+%,:	-	zsh,zsh --emulate sh
+%,,	-	zsh,zsh --emulate sh
+%,.	-	zsh,zsh --emulate sh
+%,/	-	zsh,zsh --emulate sh
+%,-	-	zsh,zsh --emulate sh
+%,_	-	zsh,zsh --emulate sh
+%.a	-	zsh,zsh --emulate sh
+%.0	-	zsh,zsh --emulate sh
+%.=	-	zsh,zsh --emulate sh
+%.+	-	zsh,zsh --emulate sh
+%.:	-	zsh,zsh --emulate sh
+%.,	-	zsh,zsh --emulate sh
+%..	-	zsh,zsh --emulate sh
+%./	-	zsh,zsh --emulate sh
+%.-	-	zsh,zsh --emulate sh
+%._	-	zsh,zsh --emulate sh
+%/a	-	zsh,zsh --emulate sh
+%/0	-	zsh,zsh --emulate sh
+%/=	-	zsh,zsh --emulate sh
+%/+	-	zsh,zsh --emulate sh
+%/:	-	zsh,zsh --emulate sh
+%/,	-	zsh,zsh --emulate sh
+%/.	-	zsh,zsh --emulate sh
+%//	-	zsh,zsh --emulate sh
+%/-	-	zsh,zsh --emulate sh
+%/_	-	zsh,zsh --emulate sh
+%-a	-	zsh,zsh --emulate sh
+%-0	-	zsh,zsh --emulate sh
+%-=	-	zsh,zsh --emulate sh
+%-+	-	zsh,zsh --emulate sh
+%-:	-	zsh,zsh --emulate sh
+%-,	-	zsh,zsh --emulate sh
+%-.	-	zsh,zsh --emulate sh
+%-/	-	zsh,zsh --emulate sh
+%--	-	zsh,zsh --emulate sh
+%-_	-	zsh,zsh --emulate sh
+%_a	-	zsh,zsh --emulate sh
+%_0	-	zsh,zsh --emulate sh
+%_=	-	zsh,zsh --emulate sh
+%_+	-	zsh,zsh --emulate sh
+%_:	-	zsh,zsh --emulate sh
+%_,	-	zsh,zsh --emulate sh
+%_.	-	zsh,zsh --emulate sh
+%_/	-	zsh,zsh --emulate sh
+%_-	-	zsh,zsh --emulate sh
+%__	-	zsh,zsh --emulate sh
++aa	-	-
++a0	-	-
++a=	-	-
++a+	-	-
++a:	-	-
++a,	-	-
++a.	-	-
++a/	-	-
++a-	-	-
++a_	-	-
++0a	-	-
++00	-	-
++0=	-	-
++0+	-	-
++0:	-	-
++0,	-	-
++0.	-	-
++0/	-	-
++0-	-	-
++0_	-	-
++=a	-	zsh,zsh --emulate sh
++=0	-	zsh,zsh --emulate sh
++==	-	zsh,zsh --emulate sh
++=+	-	zsh,zsh --emulate sh
++=:	-	zsh,zsh --emulate sh
++=,	-	zsh,zsh --emulate sh
++=.	-	zsh,zsh --emulate sh
++=/	-	zsh,zsh --emulate sh
++=-	-	zsh,zsh --emulate sh
++=_	-	zsh,zsh --emulate sh
+++a	-	-
+++0	-	-
+++=	-	-
++++	-	-
+++:	-	-
+++,	-	-
+++.	-	-
+++/	-	-
+++-	-	-
+++_	-	-
++:a	-	-
++:0	-	-
++:=	-	-
++:+	-	-
++::	-	-
++:,	-	-
++:.	-	-
++:/	-	-
++:-	-	-
++:_	-	-
++,a	-	-
++,0	-	-
++,=	-	-
++,+	-	-
++,:	-	-
++,,	-	-
++,.	-	-
++,/	-	-
++,-	-	-
++,_	-	-
++.a	-	-
++.0	-	-
++.=	-	-
++.+	-	-
++.:	-	-
++.,	-	-
++..	-	-
++./	-	-
++.-	-	-
++._	-	-
++/a	-	-
++/0	-	-
++/=	-	-
++/+	-	-
++/:	-	-
++/,	-	-
++/.	-	-
++//	-	-
++/-	-	-
++/_	-	-
++-a	-	-
++-0	-	-
++-=	-	-
++-+	-	-
++-:	-	-
++-,	-	-
++-.	-	-
++-/	-	-
++--	-	-
++-_	-	-
++_a	-	-
++_0	-	-
++_=	-	-
++_+	-	-
++_:	-	-
++_,	-	-
++_.	-	-
++_/	-	-
++_-	-	-
++__	-	-
+=aa	zsh	zsh
+=a0	zsh	zsh
+=a=	zsh	zsh
+=a+	zsh	zsh
+=a:	zsh	zsh
+=a,	zsh	zsh
+=a.	zsh	zsh
+=a/	zsh	zsh
+=a-	zsh	zsh
+=a_	zsh	zsh
+=0a	zsh	zsh
+=00	zsh	zsh
+=0=	zsh	zsh
+=0+	zsh	zsh
+=0:	zsh	zsh
+=0,	zsh	zsh
+=0.	zsh	zsh
+=0/	zsh	zsh
+=0-	zsh	zsh
+=0_	zsh	zsh
+==a	zsh	zsh
+==0	zsh	zsh
+==+	zsh	zsh
+==:	zsh	zsh
+==,	zsh	zsh
+==.	zsh	zsh
+==/	zsh	zsh
+==-	zsh	zsh
+==_	zsh	zsh
+=+a	zsh	zsh
+=+0	zsh	zsh
+=+=	zsh	zsh
+=++	zsh	zsh
+=+:	zsh	zsh
+=+,	zsh	zsh
+=+.	zsh	zsh
+=+/	zsh	zsh
+=+-	zsh	zsh
+=+_	zsh	zsh
+=:a	zsh	zsh
+=:0	zsh	zsh
+=:=	zsh	zsh
+=:+	zsh	zsh
+=::	zsh	zsh
+=:,	zsh	zsh
+=:.	zsh	zsh
+=:/	zsh	zsh
+=:-	zsh	zsh
+=:_	zsh	zsh
+=,a	zsh	zsh
+=,0	zsh	zsh
+=,=	zsh	zsh
+=,+	zsh	zsh
+=,:	zsh	zsh
+=,,	zsh	zsh
+=,.	zsh	zsh
+=,/	zsh	zsh
+=,-	zsh	zsh
+=,_	zsh	zsh
+=.a	zsh	zsh
+=.0	zsh	zsh
+=.=	zsh	zsh
+=.+	zsh	zsh
+=.:	zsh	zsh
+=.,	zsh	zsh
+=..	zsh	zsh
+=./	zsh	zsh
+=.-	zsh	zsh
+=._	zsh	zsh
+=/a	zsh	zsh
+=/0	zsh	zsh
+=/=	zsh	zsh
+=/+	zsh	zsh
+=/:	zsh	zsh
+=/,	zsh	zsh
+=/.	zsh	zsh
+=//	zsh	zsh
+=/-	zsh	zsh
+=/_	zsh	zsh
+=-a	zsh	zsh
+=-0	zsh	zsh
+=-=	zsh	zsh
+=-+	zsh	zsh
+=-:	zsh	zsh
+=-,	zsh	zsh
+=-.	zsh	zsh
+=-/	zsh	zsh
+=--	zsh	zsh
+=-_	zsh	zsh
+=_a	zsh	zsh
+=_0	zsh	zsh
+=_=	zsh	zsh
+=_+	zsh	zsh
+=_:	zsh	zsh
+=_,	zsh	zsh
+=_.	zsh	zsh
+=_/	zsh	zsh
+=_-	zsh	zsh
+=__	zsh	zsh
+:aa	-	-
+:a0	-	-
+:a=	-	-
+:a+	-	-
+:a:	-	-
+:a,	-	-
+:a.	-	-
+:a/	-	-
+:a-	-	-
+:a_	-	-
+:0a	-	-
+:00	-	-
+:0=	-	-
+:0+	-	-
+:0:	-	-
+:0,	-	-
+:0.	-	-
+:0/	-	-
+:0-	-	-
+:0_	-	-
+:=a	-	-
+:=0	-	-
+:==	-	-
+:=+	-	-
+:=:	-	-
+:=,	-	-
+:=.	-	-
+:=/	-	-
+:=-	-	-
+:=_	-	-
+:+a	-	-
+:+0	-	-
+:+=	-	-
+:++	-	-
+:+:	-	-
+:+,	-	-
+:+.	-	-
+:+/	-	-
+:+-	-	-
+:+_	-	-
+::a	-	-
+::0	-	-
+::=	-	-
+::+	-	-
+:::	-	-
+::,	-	-
+::.	-	-
+::/	-	-
+::-	-	-
+::_	-	-
+:,a	-	-
+:,0	-	-
+:,=	-	-
+:,+	-	-
+:,:	-	-
+:,,	-	-
+:,.	-	-
+:,/	-	-
+:,-	-	-
+:,_	-	-
+:.a	-	-
+:.0	-	-
+:.=	-	-
+:.+	-	-
+:.:	-	-
+:.,	-	-
+:..	-	-
+:./	-	-
+:.-	-	-
+:._	-	-
+:/a	-	-
+:/0	-	-
+:/=	-	-
+:/+	-	-
+:/:	-	-
+:/,	-	-
+:/.	-	-
+://	-	-
+:/-	-	-
+:/_	-	-
+:-a	-	-
+:-0	-	-
+:-=	-	-
+:-+	-	-
+:-:	-	-
+:-,	-	-
+:-.	-	-
+:-/	-	-
+:--	-	-
+:-_	-	-
+:_a	-	-
+:_0	-	-
+:_=	-	-
+:_+	-	-
+:_:	-	-
+:_,	-	-
+:_.	-	-
+:_/	-	-
+:_-	-	-
+:__	-	-
+,aa	-	-
+,a0	-	-
+,a=	-	-
+,a+	-	-
+,a:	-	-
+,a,	-	-
+,a.	-	-
+,a/	-	-
+,a-	-	-
+,a_	-	-
+,0a	-	-
+,00	-	-
+,0=	-	-
+,0+	-	-
+,0:	-	-
+,0,	-	-
+,0.	-	-
+,0/	-	-
+,0-	-	-
+,0_	-	-
+,=a	-	-
+,=0	-	-
+,==	-	-
+,=+	-	-
+,=:	-	-
+,=,	-	-
+,=.	-	-
+,=/	-	-
+,=-	-	-
+,=_	-	-
+,+a	-	-
+,+0	-	-
+,+=	-	-
+,++	-	-
+,+:	-	-
+,+,	-	-
+,+.	-	-
+,+/	-	-
+,+-	-	-
+,+_	-	-
+,:a	-	-
+,:0	-	-
+,:=	-	-
+,:+	-	-
+,::	-	-
+,:,	-	-
+,:.	-	-
+,:/	-	-
+,:-	-	-
+,:_	-	-
+,,a	-	-
+,,0	-	-
+,,=	-	-
+,,+	-	-
+,,:	-	-
+,,,	-	-
+,,.	-	-
+,,/	-	-
+,,-	-	-
+,,_	-	-
+,.a	-	-
+,.0	-	-
+,.=	-	-
+,.+	-	-
+,.:	-	-
+,.,	-	-
+,..	-	-
+,./	-	-
+,.-	-	-
+,._	-	-
+,/a	-	-
+,/0	-	-
+,/=	-	-
+,/+	-	-
+,/:	-	-
+,/,	-	-
+,/.	-	-
+,//	-	-
+,/-	-	-
+,/_	-	-
+,-a	-	-
+,-0	-	-
+,-=	-	-
+,-+	-	-
+,-:	-	-
+,-,	-	-
+,-.	-	-
+,-/	-	-
+,--	-	-
+,-_	-	-
+,_a	-	-
+,_0	-	-
+,_=	-	-
+,_+	-	-
+,_:	-	-
+,_,	-	-
+,_.	-	-
+,_/	-	-
+,_-	-	-
+,__	-	-
+.aa	-	-
+.a0	-	-
+.a=	-	ksh93
+.a+	-	-
+.a:	-	-
+.a,	-	-
+.a.	-	-
+.a/	-	-
+.a-	-	-
+.a_	-	-
+.0a	-	-
+.00	-	-
+.0=	-	-
+.0+	-	-
+.0:	-	-
+.0,	-	-
+.0.	-	-
+.0/	-	-
+.0-	-	-
+.0_	-	-
+.=a	-	ksh93
+.=0	-	ksh93
+.==	-	ksh93
+.=+	-	ksh93
+.=:	-	ksh93
+.=,	-	ksh93
+.=.	-	ksh93
+.=/	-	ksh93
+.=-	-	ksh93
+.=_	-	ksh93
+.+a	-	-
+.+0	-	-
+.+=	-	-
+.++	-	-
+.+:	-	-
+.+,	-	-
+.+.	-	-
+.+/	-	-
+.+-	-	-
+.+_	-	-
+.:a	-	-
+.:0	-	-
+.:=	-	-
+.:+	-	-
+.::	-	-
+.:,	-	-
+.:.	-	-
+.:/	-	-
+.:-	-	-
+.:_	-	-
+.,a	-	-
+.,0	-	-
+.,=	-	-
+.,+	-	-
+.,:	-	-
+.,,	-	-
+.,.	-	-
+.,/	-	-
+.,-	-	-
+.,_	-	-
+..a	-	-
+..0	-	-
+..=	-	ksh93
+..+	-	-
+..:	-	-
+..,	-	-
+...	-	-
+../	-	-
+..-	-	-
+.._	-	-
+./a	-	-
+./0	-	-
+./=	-	-
+./+	-	-
+./:	-	-
+./,	-	-
+./.	-	-
+.//	-	-
+./-	-	-
+./_	-	-
+.-a	-	-
+.-0	-	-
+.-=	-	-
+.-+	-	-
+.-:	-	-
+.-,	-	-
+.-.	-	-
+.-/	-	-
+.--	-	-
+.-_	-	-
+._a	-	-
+._0	-	-
+._=	-	ksh93
+._+	-	-
+._:	-	-
+._,	-	-
+._.	-	-
+._/	-	-
+._-	-	-
+.__	-	-
+/aa	-	-
+/a0	-	-
+/a=	-	-
+/a+	-	-
+/a:	-	-
+/a,	-	-
+/a.	-	-
+/a/	-	-
+/a-	-	-
+/a_	-	-
+/0a	-	-
+/00	-	-
+/0=	-	-
+/0+	-	-
+/0:	-	-
+/0,	-	-
+/0.	-	-
+/0/	-	-
+/0-	-	-
+/0_	-	-
+/=a	-	-
+/=0	-	-
+/==	-	-
+/=+	-	-
+/=:	-	-
+/=,	-	-
+/=.	-	-
+/=/	-	-
+/=-	-	-
+/=_	-	-
+/+a	-	-
+/+0	-	-
+/+=	-	-
+/++	-	-
+/+:	-	-
+/+,	-	-
+/+.	-	-
+/+/	-	-
+/+-	-	-
+/+_	-	-
+/:a	-	-
+/:0	-	-
+/:=	-	-
+/:+	-	-
+/::	-	-
+/:,	-	-
+/:.	-	-
+/:/	-	-
+/:-	-	-
+/:_	-	-
+/,a	-	-
+/,0	-	-
+/,=	-	-
+/,+	-	-
+/,:	-	-
+/,,	-	-
+/,.	-	-
+/,/	-	-
+/,-	-	-
+/,_	-	-
+/.a	-	-
+/.0	-	-
+/.=	-	-
+/.+	-	-
+/.:	-	-
+/.,	-	-
+/..	-	-
+/./	-	-
+/.-	-	-
+/._	-	-
+//a	-	-
+//0	-	-
+//=	-	-
+//+	-	-
+//:	-	-
+//,	-	-
+//.	-	-
+///	-	-
+//-	-	-
+//_	-	-
+/-a	-	-
+/-0	-	-
+/-=	-	-
+/-+	-	-
+/-:	-	-
+/-,	-	-
+/-.	-	-
+/-/	-	-
+/--	-	-
+/-_	-	-
+/_a	-	-
+/_0	-	-
+/_=	-	-
+/_+	-	-
+/_:	-	-
+/_,	-	-
+/_.	-	-
+/_/	-	-
+/_-	-	-
+/__	-	-
+-aa	-	-
+-a0	-	-
+-a=	-	-
+-a+	-	-
+-a:	-	-
+-a,	-	-
+-a.	-	-
+-a/	-	-
+-a-	-	-
+-a_	-	-
+-0a	-	-
+-00	-	-
+-0=	-	-
+-0+	-	-
+-0:	-	-
+-0,	-	-
+-0.	-	-
+-0/	-	-
+-0-	-	-
+-0_	-	-
+-=a	-	-
+-=0	-	-
+-==	-	-
+-=+	-	-
+-=:	-	-
+-=,	-	-
+-=.	-	-
+-=/	-	-
+-=-	-	-
+-=_	-	-
+-+a	-	-
+-+0	-	-
+-+=	-	-
+-++	-	-
+-+:	-	-
+-+,	-	-
+-+.	-	-
+-+/	-	-
+-+-	-	-
+-+_	-	-
+-:a	-	-
+-:0	-	-
+-:=	-	-
+-:+	-	-
+-::	-	-
+-:,	-	-
+-:.	-	-
+-:/	-	-
+-:-	-	-
+-:_	-	-
+-,a	-	-
+-,0	-	-
+-,=	-	-
+-,+	-	-
+-,:	-	-
+-,,	-	-
+-,.	-	-
+-,/	-	-
+-,-	-	-
+-,_	-	-
+-.a	-	-
+-.0	-	-
+-.=	-	-
+-.+	-	-
+-.:	-	-
+-.,	-	-
+-..	-	-
+-./	-	-
+-.-	-	-
+-._	-	-
+-/a	-	-
+-/0	-	-
+-/=	-	-
+-/+	-	-
+-/:	-	-
+-/,	-	-
+-/.	-	-
+-//	-	-
+-/-	-	-
+-/_	-	-
+--a	-	-
+--0	-	-
+--=	-	-
+--+	-	-
+--:	-	-
+--,	-	-
+--.	-	-
+--/	-	-
+---	-	-
+--_	-	-
+-_a	-	-
+-_0	-	-
+-_=	-	-
+-_+	-	-
+-_:	-	-
+-_,	-	-
+-_.	-	-
+-_/	-	-
+-_-	-	-
+-__	-	-
+_aa	-	-
+_a0	-	-
+_a=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_a+	-	-
+_a:	-	-
+_a,	-	-
+_a.	-	-
+_a/	-	-
+_a-	-	-
+_a_	-	-
+_0a	-	-
+_00	-	-
+_0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_0+	-	-
+_0:	-	-
+_0,	-	-
+_0.	-	-
+_0/	-	-
+_0-	-	-
+_0_	-	-
+_=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=:	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=,	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=/	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=-	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_+a	-	-
+_+0	-	-
+_+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+_++	-	-
+_+:	-	-
+_+,	-	-
+_+.	-	-
+_+/	-	-
+_+-	-	-
+_+_	-	-
+_:a	-	-
+_:0	-	-
+_:=	-	-
+_:+	-	-
+_::	-	-
+_:,	-	-
+_:.	-	-
+_:/	-	-
+_:-	-	-
+_:_	-	-
+_,a	-	-
+_,0	-	-
+_,=	-	-
+_,+	-	-
+_,:	-	-
+_,,	-	-
+_,.	-	-
+_,/	-	-
+_,-	-	-
+_,_	-	-
+_.a	-	-
+_.0	-	-
+_.=	-	ksh93
+_.+	-	-
+_.:	-	-
+_.,	-	-
+_..	-	-
+_./	-	-
+_.-	-	-
+_._	-	-
+_/a	-	-
+_/0	-	-
+_/=	-	-
+_/+	-	-
+_/:	-	-
+_/,	-	-
+_/.	-	-
+_//	-	-
+_/-	-	-
+_/_	-	-
+_-a	-	-
+_-0	-	-
+_-=	-	-
+_-+	-	-
+_-:	-	-
+_-,	-	-
+_-.	-	-
+_-/	-	-
+_--	-	-
+_-_	-	-
+__a	-	-
+__0	-	-
+__=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+__+	-	-
+__:	-	-
+__,	-	-
+__.	-	-
+__/	-	-
+__-	-	-
+___	-	-
+aaaa	-	-
+aaa0	-	-
+aaa_	-	-
+aaa.	-	-
+aaa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+aaa+	-	-
+aa0a	-	-
+aa00	-	-
+aa0_	-	-
+aa0.	-	-
+aa0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+aa0+	-	-
+aa_a	-	-
+aa_0	-	-
+aa__	-	-
+aa_.	-	-
+aa_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+aa_+	-	-
+aa.a	-	-
+aa.0	-	-
+aa._	-	-
+aa..	-	-
+aa.=	-	ksh93
+aa.+	-	-
+aa=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+aa=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+aa=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+aa=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+aa==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+aa=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+aa+a	-	-
+aa+0	-	-
+aa+_	-	-
+aa+.	-	-
+aa+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+aa++	-	-
+a0aa	-	-
+a0a0	-	-
+a0a_	-	-
+a0a.	-	-
+a0a=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a0a+	-	-
+a00a	-	-
+a000	-	-
+a00_	-	-
+a00.	-	-
+a00=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a00+	-	-
+a0_a	-	-
+a0_0	-	-
+a0__	-	-
+a0_.	-	-
+a0_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a0_+	-	-
+a0.a	-	-
+a0.0	-	-
+a0._	-	-
+a0..	-	-
+a0.=	-	ksh93
+a0.+	-	-
+a0=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a0=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a0=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a0=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a0==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a0=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a0+a	-	-
+a0+0	-	-
+a0+_	-	-
+a0+.	-	-
+a0+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+a0++	-	-
+a_aa	-	-
+a_a0	-	-
+a_a_	-	-
+a_a.	-	-
+a_a=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a_a+	-	-
+a_0a	-	-
+a_00	-	-
+a_0_	-	-
+a_0.	-	-
+a_0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a_0+	-	-
+a__a	-	-
+a__0	-	-
+a___	-	-
+a__.	-	-
+a__=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a__+	-	-
+a_.a	-	-
+a_.0	-	-
+a_._	-	-
+a_..	-	-
+a_.=	-	ksh93
+a_.+	-	-
+a_=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a_=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a_=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a_=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a_==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a_=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a_+a	-	-
+a_+0	-	-
+a_+_	-	-
+a_+.	-	-
+a_+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+a_++	-	-
+a.aa	-	-
+a.a0	-	-
+a.a_	-	-
+a.a.	-	-
+a.a=	-	ksh93
+a.a+	-	-
+a.0a	-	-
+a.00	-	-
+a.0_	-	-
+a.0.	-	-
+a.0=	-	-
+a.0+	-	-
+a._a	-	-
+a._0	-	-
+a.__	-	-
+a._.	-	-
+a._=	-	ksh93
+a._+	-	-
+a..a	-	-
+a..0	-	-
+a.._	-	-
+a...	-	-
+a..=	-	ksh93
+a..+	-	-
+a.=a	-	ksh93
+a.=0	-	ksh93
+a.=_	-	ksh93
+a.=.	-	ksh93
+a.==	-	ksh93
+a.=+	-	ksh93
+a.+a	-	-
+a.+0	-	-
+a.+_	-	-
+a.+.	-	-
+a.+=	-	-
+a.++	-	-
+a=aa	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=a0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=a_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=a.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=a=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=a+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=0a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=00	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=0_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=0.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=0+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=_a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=_0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=__	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=_.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=_+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=.a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=.0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=._	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=..	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=.=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=.+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a==a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a==0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a==_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a==.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a===	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a==+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=+a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=+0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=+_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=+.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=+=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a=++	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+a+aa	-	-
+a+a0	-	-
+a+a_	-	-
+a+a.	-	-
+a+a=	-	-
+a+a+	-	-
+a+0a	-	-
+a+00	-	-
+a+0_	-	-
+a+0.	-	-
+a+0=	-	-
+a+0+	-	-
+a+_a	-	-
+a+_0	-	-
+a+__	-	-
+a+_.	-	-
+a+_=	-	-
+a+_+	-	-
+a+.a	-	-
+a+.0	-	-
+a+._	-	-
+a+..	-	-
+a+.=	-	-
+a+.+	-	-
+a+=a	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+a+=0	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+a+=_	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+a+=.	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+a+==	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+a+=+	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+a++a	-	-
+a++0	-	-
+a++_	-	-
+a++.	-	-
+a++=	-	-
+a+++	-	-
+0aaa	-	-
+0aa0	-	-
+0aa_	-	-
+0aa.	-	-
+0aa=	-	-
+0aa+	-	-
+0a0a	-	-
+0a00	-	-
+0a0_	-	-
+0a0.	-	-
+0a0=	-	-
+0a0+	-	-
+0a_a	-	-
+0a_0	-	-
+0a__	-	-
+0a_.	-	-
+0a_=	-	-
+0a_+	-	-
+0a.a	-	-
+0a.0	-	-
+0a._	-	-
+0a..	-	-
+0a.=	-	-
+0a.+	-	-
+0a=a	-	-
+0a=0	-	-
+0a=_	-	-
+0a=.	-	-
+0a==	-	-
+0a=+	-	-
+0a+a	-	-
+0a+0	-	-
+0a+_	-	-
+0a+.	-	-
+0a+=	-	-
+0a++	-	-
+00aa	-	-
+00a0	-	-
+00a_	-	-
+00a.	-	-
+00a=	-	-
+00a+	-	-
+000a	-	-
+0000	-	-
+000_	-	-
+000.	-	-
+000=	-	zsh,zsh --emulate sh
+000+	-	-
+00_a	-	-
+00_0	-	-
+00__	-	-
+00_.	-	-
+00_=	-	-
+00_+	-	-
+00.a	-	-
+00.0	-	-
+00._	-	-
+00..	-	-
+00.=	-	-
+00.+	-	-
+00=a	-	zsh,zsh --emulate sh
+00=0	-	zsh,zsh --emulate sh
+00=_	-	zsh,zsh --emulate sh
+00=.	-	zsh,zsh --emulate sh
+00==	-	zsh,zsh --emulate sh
+00=+	-	zsh,zsh --emulate sh
+00+a	-	-
+00+0	-	-
+00+_	-	-
+00+.	-	-
+00+=	-	zsh,zsh --emulate sh
+00++	-	-
+0_aa	-	-
+0_a0	-	-
+0_a_	-	-
+0_a.	-	-
+0_a=	-	-
+0_a+	-	-
+0_0a	-	-
+0_00	-	-
+0_0_	-	-
+0_0.	-	-
+0_0=	-	-
+0_0+	-	-
+0__a	-	-
+0__0	-	-
+0___	-	-
+0__.	-	-
+0__=	-	-
+0__+	-	-
+0_.a	-	-
+0_.0	-	-
+0_._	-	-
+0_..	-	-
+0_.=	-	-
+0_.+	-	-
+0_=a	-	-
+0_=0	-	-
+0_=_	-	-
+0_=.	-	-
+0_==	-	-
+0_=+	-	-
+0_+a	-	-
+0_+0	-	-
+0_+_	-	-
+0_+.	-	-
+0_+=	-	-
+0_++	-	-
+0.aa	-	-
+0.a0	-	-
+0.a_	-	-
+0.a.	-	-
+0.a=	-	-
+0.a+	-	-
+0.0a	-	-
+0.00	-	-
+0.0_	-	-
+0.0.	-	-
+0.0=	-	-
+0.0+	-	-
+0._a	-	-
+0._0	-	-
+0.__	-	-
+0._.	-	-
+0._=	-	-
+0._+	-	-
+0..a	-	-
+0..0	-	-
+0.._	-	-
+0...	-	-
+0..=	-	-
+0..+	-	-
+0.=a	-	-
+0.=0	-	-
+0.=_	-	-
+0.=.	-	-
+0.==	-	-
+0.=+	-	-
+0.+a	-	-
+0.+0	-	-
+0.+_	-	-
+0.+.	-	-
+0.+=	-	-
+0.++	-	-
+0=aa	-	zsh,zsh --emulate sh
+0=a0	-	zsh,zsh --emulate sh
+0=a_	-	zsh,zsh --emulate sh
+0=a.	-	zsh,zsh --emulate sh
+0=a=	-	zsh,zsh --emulate sh
+0=a+	-	zsh,zsh --emulate sh
+0=0a	-	zsh,zsh --emulate sh
+0=00	-	zsh,zsh --emulate sh
+0=0_	-	zsh,zsh --emulate sh
+0=0.	-	zsh,zsh --emulate sh
+0=0=	-	zsh,zsh --emulate sh
+0=0+	-	zsh,zsh --emulate sh
+0=_a	-	zsh,zsh --emulate sh
+0=_0	-	zsh,zsh --emulate sh
+0=__	-	zsh,zsh --emulate sh
+0=_.	-	zsh,zsh --emulate sh
+0=_=	-	zsh,zsh --emulate sh
+0=_+	-	zsh,zsh --emulate sh
+0=.a	-	zsh,zsh --emulate sh
+0=.0	-	zsh,zsh --emulate sh
+0=._	-	zsh,zsh --emulate sh
+0=..	-	zsh,zsh --emulate sh
+0=.=	-	zsh,zsh --emulate sh
+0=.+	-	zsh,zsh --emulate sh
+0==a	-	zsh,zsh --emulate sh
+0==0	-	zsh,zsh --emulate sh
+0==_	-	zsh,zsh --emulate sh
+0==.	-	zsh,zsh --emulate sh
+0===	-	zsh,zsh --emulate sh
+0==+	-	zsh,zsh --emulate sh
+0=+a	-	zsh,zsh --emulate sh
+0=+0	-	zsh,zsh --emulate sh
+0=+_	-	zsh,zsh --emulate sh
+0=+.	-	zsh,zsh --emulate sh
+0=+=	-	zsh,zsh --emulate sh
+0=++	-	zsh,zsh --emulate sh
+0+aa	-	-
+0+a0	-	-
+0+a_	-	-
+0+a.	-	-
+0+a=	-	-
+0+a+	-	-
+0+0a	-	-
+0+00	-	-
+0+0_	-	-
+0+0.	-	-
+0+0=	-	-
+0+0+	-	-
+0+_a	-	-
+0+_0	-	-
+0+__	-	-
+0+_.	-	-
+0+_=	-	-
+0+_+	-	-
+0+.a	-	-
+0+.0	-	-
+0+._	-	-
+0+..	-	-
+0+.=	-	-
+0+.+	-	-
+0+=a	-	zsh,zsh --emulate sh
+0+=0	-	zsh,zsh --emulate sh
+0+=_	-	zsh,zsh --emulate sh
+0+=.	-	zsh,zsh --emulate sh
+0+==	-	zsh,zsh --emulate sh
+0+=+	-	zsh,zsh --emulate sh
+0++a	-	-
+0++0	-	-
+0++_	-	-
+0++.	-	-
+0++=	-	-
+0+++	-	-
+_aaa	-	-
+_aa0	-	-
+_aa_	-	-
+_aa.	-	-
+_aa=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_aa+	-	-
+_a0a	-	-
+_a00	-	-
+_a0_	-	-
+_a0.	-	-
+_a0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_a0+	-	-
+_a_a	-	-
+_a_0	-	-
+_a__	-	-
+_a_.	-	-
+_a_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_a_+	-	-
+_a.a	-	-
+_a.0	-	-
+_a._	-	-
+_a..	-	-
+_a.=	-	ksh93
+_a.+	-	-
+_a=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_a=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_a=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_a=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_a==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_a=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_a+a	-	-
+_a+0	-	-
+_a+_	-	-
+_a+.	-	-
+_a+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+_a++	-	-
+_0aa	-	-
+_0a0	-	-
+_0a_	-	-
+_0a.	-	-
+_0a=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_0a+	-	-
+_00a	-	-
+_000	-	-
+_00_	-	-
+_00.	-	-
+_00=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_00+	-	-
+_0_a	-	-
+_0_0	-	-
+_0__	-	-
+_0_.	-	-
+_0_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_0_+	-	-
+_0.a	-	-
+_0.0	-	-
+_0._	-	-
+_0..	-	-
+_0.=	-	ksh93
+_0.+	-	-
+_0=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_0=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_0=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_0=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_0==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_0=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_0+a	-	-
+_0+0	-	-
+_0+_	-	-
+_0+.	-	-
+_0+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+_0++	-	-
+__aa	-	-
+__a0	-	-
+__a_	-	-
+__a.	-	-
+__a=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+__a+	-	-
+__0a	-	-
+__00	-	-
+__0_	-	-
+__0.	-	-
+__0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+__0+	-	-
+___a	-	-
+___0	-	-
+____	-	-
+___.	-	-
+___=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+___+	-	-
+__.a	-	-
+__.0	-	-
+__._	-	-
+__..	-	-
+__.=	-	ksh93
+__.+	-	-
+__=a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+__=0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+__=_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+__=.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+__==	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+__=+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+__+a	-	-
+__+0	-	-
+__+_	-	-
+__+.	-	-
+__+=	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+__++	-	-
+_.aa	-	-
+_.a0	-	-
+_.a_	-	-
+_.a.	-	-
+_.a=	-	ksh93
+_.a+	-	-
+_.0a	-	-
+_.00	-	-
+_.0_	-	-
+_.0.	-	-
+_.0=	-	-
+_.0+	-	-
+_._a	-	-
+_._0	-	-
+_.__	-	-
+_._.	-	-
+_._=	-	ksh93
+_._+	-	-
+_..a	-	-
+_..0	-	-
+_.._	-	-
+_...	-	-
+_..=	-	ksh93
+_..+	-	-
+_.=a	-	ksh93
+_.=0	-	ksh93
+_.=_	-	ksh93
+_.=.	-	ksh93
+_.==	-	ksh93
+_.=+	-	ksh93
+_.+a	-	-
+_.+0	-	-
+_.+_	-	-
+_.+.	-	-
+_.+=	-	-
+_.++	-	-
+_=aa	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=a0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=a_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=a.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=a=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=a+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=0a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=00	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=0_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=0.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=0=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=0+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=_a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=_0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=__	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=_.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=_=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=_+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=.a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=.0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=._	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=..	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=.=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=.+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_==a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_==0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_==_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_==.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_===	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_==+	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=+a	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=+0	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=+_	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=+.	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=+=	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_=++	-	dash,bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh,busybox sh,yash
+_+aa	-	-
+_+a0	-	-
+_+a_	-	-
+_+a.	-	-
+_+a=	-	-
+_+a+	-	-
+_+0a	-	-
+_+00	-	-
+_+0_	-	-
+_+0.	-	-
+_+0=	-	-
+_+0+	-	-
+_+_a	-	-
+_+_0	-	-
+_+__	-	-
+_+_.	-	-
+_+_=	-	-
+_+_+	-	-
+_+.a	-	-
+_+.0	-	-
+_+._	-	-
+_+..	-	-
+_+.=	-	-
+_+.+	-	-
+_+=a	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+_+=0	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+_+=_	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+_+=.	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+_+==	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+_+=+	-	bash,bash --posix,zsh,zsh --emulate sh,ksh93,mksh
+_++a	-	-
+_++0	-	-
+_++_	-	-
+_++.	-	-
+_++=	-	-
+_+++	-	-
+.aaa	-	-
+.aa0	-	-
+.aa_	-	-
+.aa.	-	-
+.aa=	-	ksh93
+.aa+	-	-
+.a0a	-	-
+.a00	-	-
+.a0_	-	-
+.a0.	-	-
+.a0=	-	ksh93
+.a0+	-	-
+.a_a	-	-
+.a_0	-	-
+.a__	-	-
+.a_.	-	-
+.a_=	-	ksh93
+.a_+	-	-
+.a.a	-	-
+.a.0	-	-
+.a._	-	-
+.a..	-	-
+.a.=	-	ksh93
+.a.+	-	-
+.a=a	-	ksh93
+.a=0	-	ksh93
+.a=_	-	ksh93
+.a=.	-	ksh93
+.a==	-	ksh93
+.a=+	-	ksh93
+.a+a	-	-
+.a+0	-	-
+.a+_	-	-
+.a+.	-	-
+.a+=	-	ksh93
+.a++	-	-
+.0aa	-	-
+.0a0	-	-
+.0a_	-	-
+.0a.	-	-
+.0a=	-	-
+.0a+	-	-
+.00a	-	-
+.000	-	-
+.00_	-	-
+.00.	-	-
+.00=	-	-
+.00+	-	-
+.0_a	-	-
+.0_0	-	-
+.0__	-	-
+.0_.	-	-
+.0_=	-	-
+.0_+	-	-
+.0.a	-	-
+.0.0	-	-
+.0._	-	-
+.0..	-	-
+.0.=	-	-
+.0.+	-	-
+.0=a	-	-
+.0=0	-	-
+.0=_	-	-
+.0=.	-	-
+.0==	-	-
+.0=+	-	-
+.0+a	-	-
+.0+0	-	-
+.0+_	-	-
+.0+.	-	-
+.0+=	-	-
+.0++	-	-
+._aa	-	-
+._a0	-	-
+._a_	-	-
+._a.	-	-
+._a=	-	ksh93
+._a+	-	-
+._0a	-	-
+._00	-	-
+._0_	-	-
+._0.	-	-
+._0=	-	ksh93
+._0+	-	-
+.__a	-	-
+.__0	-	-
+.___	-	-
+.__.	-	-
+.__=	-	ksh93
+.__+	-	-
+._.a	-	-
+._.0	-	-
+._._	-	-
+._..	-	-
+._.=	-	ksh93
+._.+	-	-
+._=a	-	ksh93
+._=0	-	ksh93
+._=_	-	ksh93
+._=.	-	ksh93
+._==	-	ksh93
+._=+	-	ksh93
+._+a	-	-
+._+0	-	-
+._+_	-	-
+._+.	-	-
+._+=	-	ksh93
+._++	-	-
+..aa	-	-
+..a0	-	-
+..a_	-	-
+..a.	-	-
+..a=	-	ksh93
+..a+	-	-
+..0a	-	-
+..00	-	-
+..0_	-	-
+..0.	-	-
+..0=	-	-
+..0+	-	-
+.._a	-	-
+.._0	-	-
+..__	-	-
+.._.	-	-
+.._=	-	ksh93
+.._+	-	-
+...a	-	-
+...0	-	-
+..._	-	-
+....	-	-
+...=	-	-
+...+	-	-
+..=a	-	ksh93
+..=0	-	ksh93
+..=_	-	ksh93
+..=.	-	ksh93
+..==	-	ksh93
+..=+	-	ksh93
+..+a	-	-
+..+0	-	-
+..+_	-	-
+..+.	-	-
+..+=	-	-
+..++	-	-
+.=aa	-	ksh93
+.=a0	-	ksh93
+.=a_	-	ksh93
+.=a.	-	ksh93
+.=a=	-	ksh93
+.=a+	-	ksh93
+.=0a	-	ksh93
+.=00	-	ksh93
+.=0_	-	ksh93
+.=0.	-	ksh93
+.=0=	-	ksh93
+.=0+	-	ksh93
+.=_a	-	ksh93
+.=_0	-	ksh93
+.=__	-	ksh93
+.=_.	-	ksh93
+.=_=	-	ksh93
+.=_+	-	ksh93
+.=.a	-	ksh93
+.=.0	-	ksh93
+.=._	-	ksh93
+.=..	-	ksh93
+.=.=	-	ksh93
+.=.+	-	ksh93
+.==a	-	ksh93
+.==0	-	ksh93
+.==_	-	ksh93
+.==.	-	ksh93
+.===	-	ksh93
+.==+	-	ksh93
+.=+a	-	ksh93
+.=+0	-	ksh93
+.=+_	-	ksh93
+.=+.	-	ksh93
+.=+=	-	ksh93
+.=++	-	ksh93
+.+aa	-	-
+.+a0	-	-
+.+a_	-	-
+.+a.	-	-
+.+a=	-	-
+.+a+	-	-
+.+0a	-	-
+.+00	-	-
+.+0_	-	-
+.+0.	-	-
+.+0=	-	-
+.+0+	-	-
+.+_a	-	-
+.+_0	-	-
+.+__	-	-
+.+_.	-	-
+.+_=	-	-
+.+_+	-	-
+.+.a	-	-
+.+.0	-	-
+.+._	-	-
+.+..	-	-
+.+.=	-	-
+.+.+	-	-
+.+=a	-	-
+.+=0	-	-
+.+=_	-	-
+.+=.	-	-
+.+==	-	-
+.+=+	-	-
+.++a	-	-
+.++0	-	-
+.++_	-	-
+.++.	-	-
+.++=	-	-
+.+++	-	-
+=aaa	zsh	zsh
+=aa0	zsh	zsh
+=aa_	zsh	zsh
+=aa.	zsh	zsh
+=aa=	zsh	zsh
+=aa+	zsh	zsh
+=a0a	zsh	zsh
+=a00	zsh	zsh
+=a0_	zsh	zsh
+=a0.	zsh	zsh
+=a0=	zsh	zsh
+=a0+	zsh	zsh
+=a_a	zsh	zsh
+=a_0	zsh	zsh
+=a__	zsh	zsh
+=a_.	zsh	zsh
+=a_=	zsh	zsh
+=a_+	zsh	zsh
+=a.a	zsh	zsh
+=a.0	zsh	zsh
+=a._	zsh	zsh
+=a..	zsh	zsh
+=a.=	zsh	zsh
+=a.+	zsh	zsh
+=a=a	zsh	zsh
+=a=0	zsh	zsh
+=a=_	zsh	zsh
+=a=.	zsh	zsh
+=a==	zsh	zsh
+=a=+	zsh	zsh
+=a+a	zsh	zsh
+=a+0	zsh	zsh
+=a+_	zsh	zsh
+=a+.	zsh	zsh
+=a+=	zsh	zsh
+=a++	zsh	zsh
+=0aa	zsh	zsh
+=0a0	zsh	zsh
+=0a_	zsh	zsh
+=0a.	zsh	zsh
+=0a=	zsh	zsh
+=0a+	zsh	zsh
+=00a	zsh	zsh
+=000	zsh	zsh
+=00_	zsh	zsh
+=00.	zsh	zsh
+=00=	zsh	zsh
+=00+	zsh	zsh
+=0_a	zsh	zsh
+=0_0	zsh	zsh
+=0__	zsh	zsh
+=0_.	zsh	zsh
+=0_=	zsh	zsh
+=0_+	zsh	zsh
+=0.a	zsh	zsh
+=0.0	zsh	zsh
+=0._	zsh	zsh
+=0..	zsh	zsh
+=0.=	zsh	zsh
+=0.+	zsh	zsh
+=0=a	zsh	zsh
+=0=0	zsh	zsh
+=0=_	zsh	zsh
+=0=.	zsh	zsh
+=0==	zsh	zsh
+=0=+	zsh	zsh
+=0+a	zsh	zsh
+=0+0	zsh	zsh
+=0+_	zsh	zsh
+=0+.	zsh	zsh
+=0+=	zsh	zsh
+=0++	zsh	zsh
+=_aa	zsh	zsh
+=_a0	zsh	zsh
+=_a_	zsh	zsh
+=_a.	zsh	zsh
+=_a=	zsh	zsh
+=_a+	zsh	zsh
+=_0a	zsh	zsh
+=_00	zsh	zsh
+=_0_	zsh	zsh
+=_0.	zsh	zsh
+=_0=	zsh	zsh
+=_0+	zsh	zsh
+=__a	zsh	zsh
+=__0	zsh	zsh
+=___	zsh	zsh
+=__.	zsh	zsh
+=__=	zsh	zsh
+=__+	zsh	zsh
+=_.a	zsh	zsh
+=_.0	zsh	zsh
+=_._	zsh	zsh
+=_..	zsh	zsh
+=_.=	zsh	zsh
+=_.+	zsh	zsh
+=_=a	zsh	zsh
+=_=0	zsh	zsh
+=_=_	zsh	zsh
+=_=.	zsh	zsh
+=_==	zsh	zsh
+=_=+	zsh	zsh
+=_+a	zsh	zsh
+=_+0	zsh	zsh
+=_+_	zsh	zsh
+=_+.	zsh	zsh
+=_+=	zsh	zsh
+=_++	zsh	zsh
+=.aa	zsh	zsh
+=.a0	zsh	zsh
+=.a_	zsh	zsh
+=.a.	zsh	zsh
+=.a=	zsh	zsh
+=.a+	zsh	zsh
+=.0a	zsh	zsh
+=.00	zsh	zsh
+=.0_	zsh	zsh
+=.0.	zsh	zsh
+=.0=	zsh	zsh
+=.0+	zsh	zsh
+=._a	zsh	zsh
+=._0	zsh	zsh
+=.__	zsh	zsh
+=._.	zsh	zsh
+=._=	zsh	zsh
+=._+	zsh	zsh
+=..a	zsh	zsh
+=..0	zsh	zsh
+=.._	zsh	zsh
+=...	zsh	zsh
+=..=	zsh	zsh
+=..+	zsh	zsh
+=.=a	zsh	zsh
+=.=0	zsh	zsh
+=.=_	zsh	zsh
+=.=.	zsh	zsh
+=.==	zsh	zsh
+=.=+	zsh	zsh
+=.+a	zsh	zsh
+=.+0	zsh	zsh
+=.+_	zsh	zsh
+=.+.	zsh	zsh
+=.+=	zsh	zsh
+=.++	zsh	zsh
+==aa	zsh	zsh
+==a0	zsh	zsh
+==a_	zsh	zsh
+==a.	zsh	zsh
+==a=	zsh	zsh
+==a+	zsh	zsh
+==0a	zsh	zsh
+==00	zsh	zsh
+==0_	zsh	zsh
+==0.	zsh	zsh
+==0=	zsh	zsh
+==0+	zsh	zsh
+==_a	zsh	zsh
+==_0	zsh	zsh
+==__	zsh	zsh
+==_.	zsh	zsh
+==_=	zsh	zsh
+==_+	zsh	zsh
+==.a	zsh	zsh
+==.0	zsh	zsh
+==._	zsh	zsh
+==..	zsh	zsh
+==.=	zsh	zsh
+==.+	zsh	zsh
+===a	zsh	zsh
+===0	zsh	zsh
+===_	zsh	zsh
+===.	zsh	zsh
+====	zsh	zsh
+===+	zsh	zsh
+==+a	zsh	zsh
+==+0	zsh	zsh
+==+_	zsh	zsh
+==+.	zsh	zsh
+==+=	zsh	zsh
+==++	zsh	zsh
+=+aa	zsh	zsh
+=+a0	zsh	zsh
+=+a_	zsh	zsh
+=+a.	zsh	zsh
+=+a=	zsh	zsh
+=+a+	zsh	zsh
+=+0a	zsh	zsh
+=+00	zsh	zsh
+=+0_	zsh	zsh
+=+0.	zsh	zsh
+=+0=	zsh	zsh
+=+0+	zsh	zsh
+=+_a	zsh	zsh
+=+_0	zsh	zsh
+=+__	zsh	zsh
+=+_.	zsh	zsh
+=+_=	zsh	zsh
+=+_+	zsh	zsh
+=+.a	zsh	zsh
+=+.0	zsh	zsh
+=+._	zsh	zsh
+=+..	zsh	zsh
+=+.=	zsh	zsh
+=+.+	zsh	zsh
+=+=a	zsh	zsh
+=+=0	zsh	zsh
+=+=_	zsh	zsh
+=+=.	zsh	zsh
+=+==	zsh	zsh
+=+=+	zsh	zsh
+=++a	zsh	zsh
+=++0	zsh	zsh
+=++_	zsh	zsh
+=++.	zsh	zsh
+=++=	zsh	zsh
+=+++	zsh	zsh
++aaa	-	-
++aa0	-	-
++aa_	-	-
++aa.	-	-
++aa=	-	-
++aa+	-	-
++a0a	-	-
++a00	-	-
++a0_	-	-
++a0.	-	-
++a0=	-	-
++a0+	-	-
++a_a	-	-
++a_0	-	-
++a__	-	-
++a_.	-	-
++a_=	-	-
++a_+	-	-
++a.a	-	-
++a.0	-	-
++a._	-	-
++a..	-	-
++a.=	-	-
++a.+	-	-
++a=a	-	-
++a=0	-	-
++a=_	-	-
++a=.	-	-
++a==	-	-
++a=+	-	-
++a+a	-	-
++a+0	-	-
++a+_	-	-
++a+.	-	-
++a+=	-	-
++a++	-	-
++0aa	-	-
++0a0	-	-
++0a_	-	-
++0a.	-	-
++0a=	-	-
++0a+	-	-
++00a	-	-
++000	-	-
++00_	-	-
++00.	-	-
++00=	-	-
++00+	-	-
++0_a	-	-
++0_0	-	-
++0__	-	-
++0_.	-	-
++0_=	-	-
++0_+	-	-
++0.a	-	-
++0.0	-	-
++0._	-	-
++0..	-	-
++0.=	-	-
++0.+	-	-
++0=a	-	-
++0=0	-	-
++0=_	-	-
++0=.	-	-
++0==	-	-
++0=+	-	-
++0+a	-	-
++0+0	-	-
++0+_	-	-
++0+.	-	-
++0+=	-	-
++0++	-	-
++_aa	-	-
++_a0	-	-
++_a_	-	-
++_a.	-	-
++_a=	-	-
++_a+	-	-
++_0a	-	-
++_00	-	-
++_0_	-	-
++_0.	-	-
++_0=	-	-
++_0+	-	-
++__a	-	-
++__0	-	-
++___	-	-
++__.	-	-
++__=	-	-
++__+	-	-
++_.a	-	-
++_.0	-	-
++_._	-	-
++_..	-	-
++_.=	-	-
++_.+	-	-
++_=a	-	-
++_=0	-	-
++_=_	-	-
++_=.	-	-
++_==	-	-
++_=+	-	-
++_+a	-	-
++_+0	-	-
++_+_	-	-
++_+.	-	-
++_+=	-	-
++_++	-	-
++.aa	-	-
++.a0	-	-
++.a_	-	-
++.a.	-	-
++.a=	-	-
++.a+	-	-
++.0a	-	-
++.00	-	-
++.0_	-	-
++.0.	-	-
++.0=	-	-
++.0+	-	-
++._a	-	-
++._0	-	-
++.__	-	-
++._.	-	-
++._=	-	-
++._+	-	-
++..a	-	-
++..0	-	-
++.._	-	-
++...	-	-
++..=	-	-
++..+	-	-
++.=a	-	-
++.=0	-	-
++.=_	-	-
++.=.	-	-
++.==	-	-
++.=+	-	-
++.+a	-	-
++.+0	-	-
++.+_	-	-
++.+.	-	-
++.+=	-	-
++.++	-	-
++=aa	-	zsh,zsh --emulate sh
++=a0	-	zsh,zsh --emulate sh
++=a_	-	zsh,zsh --emulate sh
++=a.	-	zsh,zsh --emulate sh
++=a=	-	zsh,zsh --emulate sh
++=a+	-	zsh,zsh --emulate sh
++=0a	-	zsh,zsh --emulate sh
++=00	-	zsh,zsh --emulate sh
++=0_	-	zsh,zsh --emulate sh
++=0.	-	zsh,zsh --emulate sh
++=0=	-	zsh,zsh --emulate sh
++=0+	-	zsh,zsh --emulate sh
++=_a	-	zsh,zsh --emulate sh
++=_0	-	zsh,zsh --emulate sh
++=__	-	zsh,zsh --emulate sh
++=_.	-	zsh,zsh --emulate sh
++=_=	-	zsh,zsh --emulate sh
++=_+	-	zsh,zsh --emulate sh
++=.a	-	zsh,zsh --emulate sh
++=.0	-	zsh,zsh --emulate sh
++=._	-	zsh,zsh --emulate sh
++=..	-	zsh,zsh --emulate sh
++=.=	-	zsh,zsh --emulate sh
++=.+	-	zsh,zsh --emulate sh
++==a	-	zsh,zsh --emulate sh
++==0	-	zsh,zsh --emulate sh
++==_	-	zsh,zsh --emulate sh
++==.	-	zsh,zsh --emulate sh
++===	-	zsh,zsh --emulate sh
++==+	-	zsh,zsh --emulate sh
++=+a	-	zsh,zsh --emulate sh
++=+0	-	zsh,zsh --emulate sh
++=+_	-	zsh,zsh --emulate sh
++=+.	-	zsh,zsh --emulate sh
++=+=	-	zsh,zsh --emulate sh
++=++	-	zsh,zsh --emulate sh
+++aa	-	-
+++a0	-	-
+++a_	-	-
+++a.	-	-
+++a=	-	-
+++a+	-	-
+++0a	-	-
+++00	-	-
+++0_	-	-
+++0.	-	-
+++0=	-	-
+++0+	-	-
+++_a	-	-
+++_0	-	-
+++__	-	-
+++_.	-	-
+++_=	-	-
+++_+	-	-
+++.a	-	-
+++.0	-	-
+++._	-	-
+++..	-	-
+++.=	-	-
+++.+	-	-
+++=a	-	-
+++=0	-	-
+++=_	-	-
+++=.	-	-
+++==	-	-
+++=+	-	-
++++a	-	-
++++0	-	-
++++_	-	-
++++.	-	-
++++=	-	-
+++++	-	-

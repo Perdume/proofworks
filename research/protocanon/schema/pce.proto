@@ -1,0 +1,37 @@
+// Edition 2023 torture schema for the protocanon differential.
+// Field features that change the wire format: delimited (group) encoding of
+// a message field, expanded repeated, implicit presence, closed enum,
+// unverified UTF-8.
+edition = "2023";
+package pce;
+
+enum Open {
+  OPEN_ZERO = 0;
+  OPEN_ONE = 1;
+}
+
+enum Shut {
+  option features.enum_type = CLOSED;
+  SHUT_ONE = 1;
+  SHUT_TWO = 2;
+}
+
+message Leaf {
+  int32 a = 1;
+}
+
+message Ed {
+  int32 explicit_i32 = 1;
+  int32 implicit_i32 = 2 [features.field_presence = IMPLICIT];
+  Leaf delimited = 3 [features.message_encoding = DELIMITED];
+  repeated Leaf r_delimited = 4 [features.message_encoding = DELIMITED];
+  repeated int32 packed = 5;
+  repeated int32 expanded = 6 [features.repeated_field_encoding = EXPANDED];
+  Shut shut = 7;
+  repeated Shut r_shut = 8;
+  Open open = 9;
+  string checked = 10;
+  string unchecked = 11 [features.utf8_validation = NONE];
+  Leaf leaf = 12;
+  int32 required_i32 = 13 [features.field_presence = LEGACY_REQUIRED];
+}

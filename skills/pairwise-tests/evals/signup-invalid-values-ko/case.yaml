@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: signup-invalid-values-ko
+expected_outcome: |
+  Answers in Korean. Writes a model in which the four values that must be rejected are marked
+  invalid with ~, generates the cases with covarr gen (about 16 instead of 96), checks them
+  with covarr check, and shows the table. Explains that each case has at most one invalid
+  value so that a rejection has one known cause, and that every invalid value is still paired
+  with every valid value of the other fields.

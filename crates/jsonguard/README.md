@@ -20,6 +20,8 @@ testing (research/round17) of Go `encoding/json`, Python `json.loads` and Node
 | `NaN` / `Infinity`           | **reject**   | **accept**  | **reject**   |
 | `"\ud800"` (lone surrogate)  | `U+FFFD`     | preserved   | preserved    |
 | `-0`                         | `-0.0`       | `0`         | `0`          |
+| `[[[…` 9,999 levels deep     | read         | **error**   | read         |
+| `[[[…` 10,001 levels deep    | **error**    | **error**   | read         |
 
 A large id or amount that one service reads exactly and another rounds can route
 an action to the wrong record; a `NaN` one service rejects and another accepts
@@ -49,6 +51,13 @@ assert_eq!(hazards(br#"{"n": 1e999}"#), vec![Hazard::Overflow]);
 assert_eq!(hazards(br#"{"n": NaN}"#), vec![Hazard::NanInfinityLiteral]); // Python accepts
 assert!(is_divergent(br#"{"id": 9007199254740993}"#));
 assert!(!is_divergent(br#"{"ok": true, "n": 0.1}"#));
+
+// Depth is a hazard of its own past the deepest nesting all three read.
+use jsonguard::{nesting, NESTING_ALL_READ};
+let deep = ["[".repeat(10_000), "]".repeat(10_000)].concat();
+assert_eq!(nesting(deep.as_bytes()), 10_000);
+assert_eq!(hazards(deep.as_bytes()), vec![Hazard::DeepNesting]); // Python: RecursionError
+assert_eq!(NESTING_ALL_READ, 9_998);
 ```
 
 CLI (`std` feature):
@@ -59,14 +68,52 @@ $ jsonguard detect '{"n": 1e999}'
 HAZARD	Overflow                      # exit 1
 ```
 
+## Nesting
+
+How deep a document may nest is not in RFC 8259 (section 9 leaves it to the
+implementation), and the three parsers part on it:
+
+| reader | reads | then |
+|---|---|---|
+| Python `json` (CPython 3.13) | 9,998 levels | `RecursionError` from 9,999 |
+| Go `encoding/json` | 10,000 levels | "exceeded max depth" from 10,001 |
+| Node `JSON.parse` | every document tried, the deepest 1,048,576 levels | |
+
+A level is an array or an object open around the value; arrays, objects and
+the two in turn count alike, and an empty innermost array counts as much as a
+full one. `hazards()` reports `DeepNesting` for a document deeper than 9,998
+levels (`NESTING_ALL_READ`), and `nesting()` tells how deep a document goes.
+The detector itself reads any depth: it keeps the open arrays and objects in a
+list, not on the call stack, so a document of a million brackets is answered
+on a thread with 256 KiB of stack.
+
+Python's number is the most it ever reads: `json.loads` called from the top of
+a script on Linux. Other CPython builds stop earlier, and that is not in the
+detector: CPython sets its limit on C recursion to 3,000 on Windows where it is
+10,000 on Linux and macOS, CPython 3.12.3 read 9,997 levels, and CPython
+3.11.18 read 995, because up to 3.11 the limit is the interpreter's own
+recursion limit (1,000) less the depth of the calling code. To try an
+interpreter: `python3.11 -I research/round17/json/nesting_py.py /tmp/out.tsv`.
+
+The strict parser has a limit of its own: `parse` reads at most 128 arrays and
+objects open at once (`MAX_DEPTH`) and answers `DepthLimit` at the bracket
+that would open one more, since it builds a tree that is as deep as the
+document. A document inside that limit is inside every limit above.
+
 ## Guarantees (`make verify`)
 
 - zero external dependencies, `no_std` + `alloc`, `forbid(unsafe_code)`, builds for `wasm32-unknown-unknown`;
 - the number classifier is exact at the 2^53 safe-integer boundary;
 - `hazards()` flags exactly the 8 corpus documents the three reference parsers
   read differently, and none of the convergent ones;
-- the strict parser's accept/reject matches RFC 8259 on every corpus case, with
-  a recursion-depth cap against adversarial nesting.
+- `DeepNesting` is reported for exactly the recorded documents the three do not
+  all read: 50 documents, five shapes at ten depths around the two limits, with
+  the first depth each parser refuses (`tests/data/nesting-record.tsv`;
+  `make verify-full` runs the three parsers again and compares);
+- the detector reads any depth without the call stack: 11 documents nested
+  1,000,000 deep are answered on a thread with 256 KiB of stack;
+- the strict parser's accept/reject matches RFC 8259 on every corpus case, and
+  it reads 128 levels of nesting and answers `DepthLimit` at the next bracket.
 
 Scope: general JSON parsers abound (`serde_json`, etc.) and JSONTestSuite covers
 conformance; Bishop Fox's "JSON interoperability vulnerabilities" (2017)

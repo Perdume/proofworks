@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="euc-kr"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Styles><Style ss:ID="Default"><NumberFormat ss:Format="yyyy-mm-dd"/></Style></Styles>
+ <ExcelWorkbook xmlns="urn:schemas-microsoft-com:office:excel"><Date1904/></ExcelWorkbook>
+ <Worksheet ss:Name="날짜">
+  <Table><Row><Cell><Data ss:Type="DateTime">2024-01-15T00:00:00</Data></Cell><Cell><Data ss:Type="String">한글</Data></Cell></Row></Table>
+ </Worksheet>
+</Workbook>

@@ -152,7 +152,13 @@ rows off the large ones: 463 to 446 rows for CA(N;2,25,17), 427 to 419 at 24
 columns, and one row off most 7-symbol arrays (CA(123;2,129,7) to 122).
 Alternating the two (one `covarr extend` step, then the reducer alone, keep
 the smaller) carries CA(122;2,129,7) to CA(126;2,139,7), at least 2 rows
-under the table at every k from 129 to 139 (4 at k = 132, 133). The 32 records are listed in
+under the table at every k from 129 to 139 (4 at k = 132, 133). Chains
+from the table's 7-symbol arrays with 500 to 700 columns and 9-symbol
+arrays with about 1300 columns stay under the table for many columns;
+from CA(252;2,1311,9) the reducer even takes rows off while columns are
+added, giving CA(249;2,1323,9) where the table has 256, and CA(151;2,744,7)
+is 4 rows under the table. The 21 records over
+50,000 cells have no Lean copy (lean/Covarr/README.md). The 57 records are listed in
 `crates/covarr/records.toml` with certificates in
 `crates/covarr/catalog/records/` (both verifiers, and a Lean kernel proof
 each in `lean/Covarr/Catalog/`):
@@ -163,7 +169,7 @@ each in `lean/Covarr/Catalog/`):
 | CA(26;2,297,3) | 27 | CA(26;2,296,3) |
 | CA(27;2,446,3) | 28 | CA(27;2,436,3), 10 columns at 27 rows |
 | CA(28;2,489,3) | 29 | CA(27;2,436,3) |
-| CA(30;2,1016,3) | 31 | CA(30;2,975,3), 41 columns at 30 rows |
+| CA(30;2,1035,3) | 31 | CA(30;2,975,3), 60 columns at 30 rows |
 | CA(31;2,1260,3) | 32 | CA(31;2,1252,3), 8 columns at 31 rows |
 | CA(36;2,69,4) | 37 | CA(36;2,66,4) |
 | CA(37;2,73,4) | 38 | CA(37;2,72,4) |
@@ -184,7 +190,28 @@ each in `lean/Covarr/Catalog/`):
 | CA(126;2,139,7) | 128 | CA(121;2,128,7), `covarr extend`, the reducer alone |
 | CA(127;2,142,7) | 128 | CA(127;2,135,7), 7 columns at 127 rows |
 | CA(128;2,147,7) | 129 | CA(127;2,135,7), `covarr extend`, the reducer alone |
+| CA(133;2,518,7) | 136 | CA(134;2,504,7), fewer rows than the start |
+| CA(134;2,520,7) | 136 | CA(134;2,504,7), 16 columns at 134 rows |
+| CA(135;2,524,7) | 136 | CA(134;2,504,7) |
+| CA(136;2,525,7) | 139 | CA(133;2,502,7) |
+| CA(137;2,527,7) | 139 | CA(134;2,504,7) |
+| CA(138;2,530,7) | 139 | CA(133;2,502,7) |
+| CA(141;2,536,7) | 142 | CA(133;2,502,7) |
+| CA(143;2,603,7) | 145 | CA(143;2,568,7), 35 columns at 143 rows |
+| CA(144;2,605,7) | 145 | CA(143;2,568,7) |
+| CA(145;2,667,7) | 149 | CA(145;2,625,7), 42 columns at 145 rows |
+| CA(146;2,670,7) | 149 | CA(145;2,625,7) |
+| CA(147;2,672,7) | 149 | CA(145;2,625,7) |
+| CA(148;2,675,7) | 149 | CA(145;2,625,7) |
+| CA(151;2,744,7) | 155 | CA(151;2,693,7), 51 columns at 151 rows |
+| CA(152;2,747,7) | 155 | CA(151;2,693,7) |
+| CA(153;2,749,7) | 155 | CA(151;2,693,7) |
+| CA(154;2,753,7) | 155 | CA(151;2,693,7) |
 | CA(177;2,130,9) | 178 | CA(177;2,129,9) |
+| CA(249;2,1323,9) | 256 | CA(252;2,1311,9), fewer rows than the start |
+| CA(252;2,1324,9) | 256 | CA(254;2,1313,9), fewer rows than the start |
+| CA(253;2,1326,9) | 256 | CA(252;2,1311,9) |
+| CA(255;2,1327,9) | 256 | CA(250;2,1305,9) |
 | CA(258;2,20,14) | 272 | CA(246;2,18,14), the reducer alone |
 | CA(352;2,21,17) | 353 | CA(350;2,20,17), the reducer alone |
 | CA(356;2,22,17) | 357 | CA(353;2,21,17) |
@@ -212,5 +239,6 @@ table: one column on CA(528;2,25,22) gives 649 rows (table 609), on
 CA(624;2,27,24) 878 (713), on CA(288;2,19,16) 345 (337); a column on the
 26-column 17-symbol array gives 490 (473), and on CA(457;2,23,18) 491, 490
 after 1.5e8 more reducer moves (483). These arrays have no slack: the new column
-leaves hundreds of (group, symbol) pairs uncovered. The chains are still
-running on the larger starts; new entries go to follow-up pull requests.
+leaves hundreds of (group, symbol) pairs uncovered. The search stopped on
+2026-12-09 with several 7- to 9-symbol starts not yet run; `hunt/README.md`
+has the scripts and the steps to resume it and turn results into records.

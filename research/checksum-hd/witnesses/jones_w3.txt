@@ -1,0 +1,6 @@
+# jones: a weight-3 multiple of the CRC polynomial at Koopman's HD=4 length (12296205748 + 64)
+# found by: python3 -I dlog.py 0xad93d23594c935a9 12296205812   (a = log_x(1 + x^D) < D)
+# exhaustive so far: no weight-3 multiple of degree < 2000000000 (logs/jones_w3.log). Koopman's table
+# gives this degree as the minimum; until the search reaches it, this file is an upper bound only.
+poly=0xad93d23594c935a9 width=64 weight=3 degree=12296205812 bound=2000000000
+exps=0,11773565661,12296205812

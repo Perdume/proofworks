@@ -26,7 +26,7 @@ import Covarr.Catalog.CA_26_2_297_3
 import Covarr.Catalog.CA_27_2_446_3
 import Covarr.Catalog.CA_27_3_4_3
 import Covarr.Catalog.CA_28_2_489_3
-import Covarr.Catalog.CA_30_2_1016_3
+import Covarr.Catalog.CA_30_2_1035_3
 import Covarr.Catalog.CA_31_2_1260_3
 import Covarr.Catalog.CA_32_4_13_2
 import Covarr.Catalog.CA_352_2_21_17

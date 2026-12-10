@@ -1,6 +1,9 @@
-# Runs every crate's quick gate (`make verify.<crate>`) on each pull request
-# and on main, one job per crate so a failure names the crate, and the agent
-# skills gate (`make skills`, skills/README.md) as its own job.
+# Runs the crates' quick gates (`make verify.<crate>`), one job per crate so a
+# failure names the crate: on main every crate, on a pull request the crates it
+# can affect (scripts/ci-affected.py: the crates it touches, the crates that
+# use a file it touches, and their dependents), so the runner queue stays short.
+# The agent skills gate (`make skills`, skills/README.md) and the CLI gate run
+# as their own jobs.
 name: verify
 
 on:
@@ -23,11 +26,22 @@ jobs:
       crates: ${{ steps.list.outputs.crates }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2  # the pull request's merge commit and the base it merges into
       - id: list
-        run: echo "crates=$(make -s list | python3 -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))')" >> "$GITHUB_OUTPUT"
+        run: |
+          all=$(make -s list | python3 -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))')
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            crates=$(python3 scripts/ci-affected.py HEAD^1 HEAD) || crates=$all
+          else
+            crates=$all
+          fi
+          echo "verify: $crates"
+          echo "crates=$crates" >> "$GITHUB_OUTPUT"
 
   verify:
     needs: list
+    if: needs.list.outputs.crates != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:

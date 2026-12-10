@@ -14,9 +14,9 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use super::Loaded;
 use super::re::{Flavor, Regex, Scratch};
 use super::tables::{go_is_space, go_letter_or_number};
+use super::{Budget, Loaded, MAX_EXPANSION, TOO_LARGE};
 
 /// `template.DefaultPattern`, verbatim from compose-go v2.17.0 `template/template.go`.
 pub(crate) const TEMPLATE: &str = r"\$(?i:(?P<escaped>\$)|(?P<named>[_a-z][_a-z0-9]*)|{(?:(?P<braced>[_a-z][_a-z0-9]*(?::?[-+?](.*))?)}|(?P<invalid>)))";
@@ -33,10 +33,17 @@ fn is_space(r: char) -> bool {
 /// Following the recursion level by level re-reads the rest of the value at every level, so
 /// the model's time would grow with the square of the depth; real files stay in single
 /// digits. A value with this many `${NAME:-...}`-style references is refused before any work.
+///
+/// Fewer references around a long text cost as much: every level reads the text again, and
+/// holds its copy while the levels below it work. So what the nested calls read is charged
+/// to the allowance that the fetched values are charged to
+/// ([`MAX_EXPANSION`](super::MAX_EXPANSION)), and the model gives up in the same way when
+/// it is spent.
 pub(crate) const MAX_SUBSTITUTION_DEPTH: u32 = 256;
 
-/// The error the model reports when [`MAX_SUBSTITUTION_DEPTH`] is exceeded.
-pub(crate) const TOO_DEEP: &str = "interpolation too deep to model: 256 or more ${NAME:-...}-style references in one value (the model's time would grow with the square of their nesting)";
+/// The error the model reports when [`MAX_SUBSTITUTION_DEPTH`] is exceeded, or when the
+/// nested calls have read more text again than the allowance holds.
+pub const TOO_DEEP: &str = "interpolation too deep to model: ${NAME:-...}-style references, 256 or more in one value or with more than 1 MiB of text to read again inside them (the model's time grows with their number times the length of the text)";
 
 struct Ctx<'r> {
     re: &'r Regex,
@@ -46,6 +53,10 @@ struct Ctx<'r> {
     depth: u32,
     /// Set when the depth limit stopped the model.
     too_deep: bool,
+    /// What the references may still fetch.
+    budget: &'r mut Budget,
+    /// Set when the budget stopped the model.
+    too_large: bool,
     /// The first error of the current `substitute` level (Go keeps the first one).
     detail: Option<Detail>,
     /// Variables looked up as plain references (`$NAME`, `${NAME}`) and not found, in order:
@@ -61,8 +72,46 @@ pub enum Detail {
     Invalid { template: String },
     /// `MissingRequiredError` from `${NAME:?reason}` / `${NAME?reason}`.
     MissingRequired { variable: String, reason: String },
-    /// The model's own depth limit ([`MAX_SUBSTITUTION_DEPTH`]).
+    /// The model's own depth limit: [`MAX_SUBSTITUTION_DEPTH`] references that can recurse
+    /// in one value, or more text to read again inside such references than is left of
+    /// the allowance.
     TooDeep,
+    /// The model's own size limit: the references fetched more variable text than the
+    /// allowance of the call ([`MAX_EXPANSION`](super::MAX_EXPANSION)) or of the
+    /// interpolator ([`Interpolator::with_allowance`](crate::interpolation::Interpolator::with_allowance)).
+    TooLarge,
+}
+
+impl Ctx<'_> {
+    /// The limit that stopped the model, if one did.
+    fn limit(&self) -> Option<Detail> {
+        if self.too_deep {
+            Some(Detail::TooDeep)
+        } else if self.too_large {
+            Some(Detail::TooLarge)
+        } else {
+            None
+        }
+    }
+
+    /// Charge a value that a reference fetched to the allowance.
+    fn charge(&mut self, bytes: usize) -> Result<(), Bad> {
+        if self.budget.take(bytes) {
+            return Ok(());
+        }
+        self.too_large = true;
+        self.detail = Some(Detail::TooLarge);
+        Err(Bad)
+    }
+
+    /// The value of a variable for a reference, charged to the allowance.
+    fn fetch(&mut self, env: Lookup<'_>, name: &str) -> Result<Option<String>, Bad> {
+        let value = env(name);
+        if let Some(v) = &value {
+            self.charge(v.len())?;
+        }
+        Ok(value)
+    }
 }
 
 /// A variable lookup: `Some(value)` when the variable is set.
@@ -315,6 +364,14 @@ fn substitute(ctx: &mut Ctx<'_>, template: &str, env: Lookup<'_>) -> Result<Stri
         ctx.detail = Some(Detail::TooDeep);
         return Err(Bad);
     }
+    // A nested call reads text that the level above it has read, and that level keeps its
+    // own copy until the call returns: 255 references around a megabyte were 8 seconds and
+    // 4 GB. What is read again is charged like a value that is fetched.
+    if ctx.depth > 0 && !ctx.budget.take(template.len()) {
+        ctx.too_deep = true;
+        ctx.detail = Some(Detail::TooDeep);
+        return Err(Bad);
+    }
     ctx.depth += 1;
     let r = substitute_at_depth(ctx, template, env);
     ctx.depth -= 1;
@@ -361,7 +418,7 @@ fn substitute_at_depth(ctx: &mut Ctx<'_>, template: &str, env: Lookup<'_>) -> Re
                     first = d;
                 }
                 err = true;
-                if ctx.too_deep {
+                if ctx.too_deep || ctx.too_large {
                     break;
                 }
             }
@@ -371,7 +428,7 @@ fn substitute_at_depth(ctx: &mut Ctx<'_>, template: &str, env: Lookup<'_>) -> Re
     }
     out.push_str(&template[off[last]..]);
     if err {
-        ctx.detail = if ctx.too_deep { Some(Detail::TooDeep) } else { first };
+        ctx.detail = ctx.limit().or(first);
         Err(Bad)
     } else {
         Ok(out)
@@ -409,10 +466,9 @@ fn replacement(ctx: &mut Ctx<'_>, substring: &str, env: Lookup<'_>) -> Result<St
     }
     if braced {
         let sub = substitution.as_str();
-        let look = |n: &str| env(n);
         let applied: Option<String> = if sub.contains(sep.text()) {
             let (name, arg) = partition(sub, sep.text());
-            let value = look(name);
+            let value = ctx.fetch(env, name)?;
             Some(match sep {
                 Sep::DefEmptyOrUnset | Sep::DefUnset => {
                     let use_default = match &value {
@@ -451,7 +507,7 @@ fn replacement(ctx: &mut Ctx<'_>, substring: &str, env: Lookup<'_>) -> Result<St
             return Ok(r);
         }
     }
-    match env(&substitution) {
+    match ctx.fetch(env, &substitution)? {
         Some(v) => Ok(v),
         None => {
             ctx.unset.push(substitution);
@@ -533,6 +589,8 @@ fn parse_into(ctx: &mut Ctx<'_>, src: &str, lookup: Lookup<'_>, mut out: Env, in
                 None => None,
             };
             if let Some(v) = v {
+                // a key alone on its line copies a value too
+                ctx.charge(v.len())?;
                 out.insert(String::from(key), v);
             }
             cutset = left;
@@ -555,13 +613,21 @@ pub(crate) fn compile() -> Regex {
     Regex::new(TEMPLATE, Flavor::Go)
 }
 
+impl<'r> Ctx<'r> {
+    fn new(re: &'r Regex, sc: &'r mut Scratch, budget: &'r mut Budget) -> Ctx<'r> {
+        let caps = vec![None; re.slots()];
+        Ctx { re, sc, caps, depth: 0, too_deep: false, budget, too_large: false, detail: None, unset: Vec::new() }
+    }
+}
+
 pub(super) fn load(re: &Regex, sc: &mut Scratch, text: &str) -> Loaded {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let caps = vec![None; re.slots()];
-    let mut ctx = Ctx { re, sc, caps, depth: 0, too_deep: false, detail: None, unset: Vec::new() };
+    let mut budget = Budget::new(MAX_EXPANSION);
+    let mut ctx = Ctx::new(re, sc, &mut budget);
     match parse(&mut ctx, text, &|_| None) {
         Ok(vars) => Loaded { vars, error: None },
         Err(Bad) if ctx.too_deep => Loaded { vars: BTreeMap::new(), error: Some(TOO_DEEP) },
+        Err(Bad) if ctx.too_large => Loaded { vars: BTreeMap::new(), error: Some(TOO_LARGE) },
         Err(Bad) => Loaded { vars: BTreeMap::new(), error: Some("parse error") },
     }
 }
@@ -571,11 +637,11 @@ pub(super) fn load(re: &Regex, sc: &mut Scratch, text: &str) -> Loaded {
 pub(crate) fn substitute_with(
     re: &Regex,
     sc: &mut Scratch,
+    budget: &mut Budget,
     template: &str,
     lookup: Lookup<'_>,
 ) -> (Result<String, Detail>, Vec<String>) {
-    let caps = vec![None; re.slots()];
-    let mut ctx = Ctx { re, sc, caps, depth: 0, too_deep: false, detail: None, unset: Vec::new() };
+    let mut ctx = Ctx::new(re, sc, budget);
     let r = substitute(&mut ctx, template, lookup);
     let unset = core::mem::take(&mut ctx.unset);
     match r {
@@ -589,24 +655,25 @@ pub(crate) fn substitute_with(
 pub(crate) fn parse_with(
     re: &Regex,
     sc: &mut Scratch,
+    budget: &mut Budget,
     text: &str,
     lookup: Lookup<'_>,
 ) -> (Result<Env, Option<Detail>>, Vec<String>) {
-    parse_into_with(re, sc, text, lookup, Env::new(), false)
+    parse_into_with(re, sc, budget, text, lookup, Env::new(), false)
 }
 
 /// [`parse_with`] writing over `vars` (see [`parse_into`]).
 pub(crate) fn parse_into_with(
     re: &Regex,
     sc: &mut Scratch,
+    budget: &mut Budget,
     text: &str,
     lookup: Lookup<'_>,
     vars: Env,
     inherit_out: bool,
 ) -> (Result<Env, Option<Detail>>, Vec<String>) {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let caps = vec![None; re.slots()];
-    let mut ctx = Ctx { re, sc, caps, depth: 0, too_deep: false, detail: None, unset: Vec::new() };
+    let mut ctx = Ctx::new(re, sc, budget);
     let r = parse_into(&mut ctx, text, lookup, vars, inherit_out);
     let unset = core::mem::take(&mut ctx.unset);
     match r {

@@ -11,8 +11,11 @@
 //! 3. covarr's reducer (row deletion with annealing repair, MOVES moves).
 //!
 //! The result is extended again while b_j are left. A result with fewer
-//! rows than b_j is verified and written to OUTDIR. Prints one TSV line per
-//! step: `path t v k+j N_start uncovered extra N_ext N_final b_j tag secs`.
+//! rows than b_j is verified and written to OUTDIR as `CA_N_t_k_v_L.ca`, L
+//! being its line of LIST (from 1); every step is also written as
+//! `ext_N_t_k_v_L_sSEED.ca`, so chains never overwrite each other. Prints one
+//! TSV line per step:
+//! `path t v k+j N_start uncovered extra N_ext N_final b_j tag secs`.
 use covarr::anneal::NoStop;
 use covarr::array::{Array, Sym};
 use covarr::engine::{Options, Problem, reduce};
@@ -301,12 +304,12 @@ fn main() {
                         assert!(ok);
                         let tag = if res.rows() < target { "RECORD" } else { "-" };
                         let _ = std::fs::write(
-                            format!("{outdir}/ext_{}_{t}_{}_{v}_s{seed}.ca", res.rows(), k + 1),
+                            format!("{outdir}/ext_{}_{t}_{}_{v}_{}_s{seed}.ca", res.rows(), k + 1, li + 1),
                             res.to_certificate(t, &[format!("extend2 from {path}, seed {seed}")]),
                         );
                         if tag == "RECORD" {
                             std::fs::write(
-                                format!("{outdir}/CA_{}_{t}_{}_{v}.ca", res.rows(), k + 1),
+                                format!("{outdir}/CA_{}_{t}_{}_{v}_{}.ca", res.rows(), k + 1, li + 1),
                                 res.to_certificate(t, &[format!("extend2 from {path} ({} column(s) added; best known for k={}: {target})", j + 1, k + 1)]),
                             )
                             .unwrap();

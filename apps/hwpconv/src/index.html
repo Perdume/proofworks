@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한글(.hwp) 문서를 HWPX·워드·텍스트로</title>
+<meta name="claude:search" content="한컴오피스 없이 한글 .hwp 파일을 HWPX(.hwpx), 워드(.docx), 마크다운(.md), 텍스트(.txt)로 바꾸고 문서 속 그림을 zip으로 모아 받는 도구. 여러 파일을 한 번에 zip 하나로. 표(합친 칸 포함), 굵게·기울임·밑줄·크기·글꼴, 정렬, 번호, 각주, 그림을 옮기고 빠지는 것(수식·도형·쪽 배치)은 변환 보고서로 알려 줌. 암호·배포용 문서는 이유를 알려 줌. 인터넷 없이 이 컴퓨터 안에서만 동작, 맥·리눅스에서도.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top band">
+  <div class="brand"><span class="suite">안올림</span><span class="sep" aria-hidden="true">·</span><h1>한글(.hwp) 문서를 HWPX·워드·텍스트로</h1></div>
+  <p class="promise"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="9" width="12" height="9" rx="2" fill="currentColor"/></svg>파일이 이 컴퓨터 밖으로 나가지 않아요</p>
+</header>
+
+<main class="band work">
+  <section class="left" aria-label="파일 넣기와 받기">
+    <div class="drop" id="drop">
+      <label class="drop-in" for="file">
+        <svg class="art" viewBox="0 0 250 92" aria-hidden="true">
+          <rect x="8" y="6" width="64" height="80" rx="6" class="paper"/>
+          <path d="M52 6 v18 h20" class="fold"/>
+          <text x="20" y="62" class="ext">.hwp</text>
+          <path d="M84 46 h34" class="arrow"/><path d="M112 39 l8 7 l-8 7" class="arrow"/>
+          <rect x="132" y="8" width="34" height="42" rx="4" class="out o1"/><text x="137" y="34" class="tag">HWPX</text>
+          <rect x="172" y="8" width="34" height="42" rx="4" class="out o2"/><text x="176" y="34" class="tag">DOCX</text>
+          <rect x="212" y="8" width="34" height="42" rx="4" class="out o3"/><text x="221" y="34" class="tag">MD</text>
+          <rect x="132" y="56" width="34" height="30" rx="4" class="out o4"/><text x="139" y="75" class="tag">TXT</text>
+          <rect x="172" y="56" width="74" height="30" rx="4" class="out o5"/><text x="186" y="75" class="tag">그림 zip</text>
+        </svg>
+        <span class="big">.hwp 파일을 여기에 놓으세요</span>
+        <span class="small">여러 개도 돼요 · 한컴오피스가 없어도, 맥·리눅스·휴대폰에서도</span>
+        <span class="pick">파일 고르기</span>
+      </label>
+      <input type="file" id="file" accept=".hwp,application/x-hwp,application/haansofthwp,application/vnd.hancom.hwp" multiple>
+    </div>
+
+    <div id="files-box" hidden>
+      <div class="files-head"><h2>넣은 파일 <span id="files-count"></span></h2><button type="button" class="link" id="clear">모두 지우기</button></div>
+      <ul class="files" id="files" role="listbox" aria-label="넣은 파일"></ul>
+    </div>
+
+    <div id="out" hidden>
+      <div class="diag">
+        <h2 id="diag-title"></h2>
+        <ul class="facts" id="facts"></ul>
+      </div>
+
+      <div id="locked" class="locked" hidden>
+        <h3 id="locked-title"></h3>
+        <p id="locked-why"></p>
+        <ol id="locked-steps"></ol>
+      </div>
+
+      <div id="get-one">
+        <div class="get">
+          <button id="get-hwpx" class="primary" data-f="hwpx">한글 HWPX 받기 <small>.hwpx · 한글 2014 이후</small></button>
+          <button id="get-docx" class="primary alt" data-f="docx">워드 받기 <small>.docx · 워드, 구글 문서, 리브레오피스</small></button>
+          <button id="get-md" class="second" data-f="md">마크다운 <small>.md</small></button>
+          <button id="get-txt" class="second" data-f="txt">텍스트 <small>.txt</small></button>
+          <button id="get-images" class="second" data-f="images">그림 모음 <small id="img-count">.zip</small></button>
+          <button id="copy-text" class="second">글만 복사 <small>붙여넣기용</small></button>
+        </div>
+        <p class="status" id="status" role="status"></p>
+      </div>
+
+      <div id="get-all" class="all" hidden>
+        <h3>모두 한 번에 받기 <span class="hint-in" id="all-hint"></span></h3>
+        <div class="all-row">
+          <label><input type="radio" name="all" value="hwpx" checked> HWPX</label>
+          <label><input type="radio" name="all" value="docx"> 워드</label>
+          <label><input type="radio" name="all" value="md"> 마크다운</label>
+          <label><input type="radio" name="all" value="txt"> 텍스트</label>
+          <label><input type="radio" name="all" value="images"> 그림</label>
+          <button id="get-zip" class="primary small-btn">zip 하나로 받기</button>
+        </div>
+        <p class="status" id="status-all" role="status"></p>
+      </div>
+
+      <div id="report" class="report" hidden>
+        <h3>변환 보고서</h3>
+        <ul id="report-lines"></ul>
+      </div>
+
+      <details class="tech">
+        <summary>자세히 (기술 정보)</summary>
+        <ul id="tech"></ul>
+      </details>
+    </div>
+  </section>
+
+  <section class="right" aria-label="미리보기">
+    <div class="pv-head"><h2>미리보기</h2><span class="hint" id="pv-hint">받을 문서에 들어갈 글과 표예요</span></div>
+    <div class="sheet" id="preview"><p class="empty">.hwp 파일을 넣으면 문단과 표가 여기에 보여요.</p></div>
+  </section>
+</main>
+
+<section class="band how">
+  <div>
+    <h2>어떤 파일로 받나요</h2>
+    <p><b>HWPX</b>는 한글 2014 이후에서 열고 고칠 수 있는 한글의 새 형식이에요. <b>워드(.docx)</b>는 워드·구글 문서·리브레오피스·Pages에서 열려요. <b>마크다운</b>과 <b>텍스트</b>는 메모나 다른 프로그램에 붙여 넣기 좋고, <b>그림 모음</b>은 문서 속 사진을 원래 파일 그대로 모아요.</p>
+  </div>
+  <div>
+    <h2>무엇이 그대로 가나요</h2>
+    <p>문단, 정렬, 번호, <b>굵게·기울임·밑줄·취소선·크기·글꼴</b>, <b>합친 칸이 있는 표</b>, 그림, 각주는 옮겨요. 쪽 배치와 간격은 비슷하게만 맞추고, 수식·도형·글자 색은 빠져요. 파일마다 <b>변환 보고서</b>에 무엇이 빠졌는지 적어 드려요.</p>
+  </div>
+  <div>
+    <h2>파일은 어디로 가나요</h2>
+    <p>어디로도 가지 않아요. 이 페이지는 인터넷 연결 없이 이 컴퓨터 안에서 파일을 읽고 바꿔요. 내부 문서나 개인정보가 든 문서도 올리지 않고 바꿀 수 있어요. 인터넷을 끄고 써도 똑같이 동작해요.</p>
+  </div>
+</section>
+<script>/*JS*/</script>
+</body>
+</html>

@@ -15,6 +15,8 @@ pub enum Format {
     Hwp,
     Odt,
     Txt,
+    /// A PDF file, read by pdftext (paragraphs and ruled tables rebuilt from its lines).
+    Pdf,
     /// Text pasted into the page.
     Paste,
 }
@@ -27,6 +29,7 @@ impl Format {
             Format::Hwp => "hwp",
             Format::Odt => "odt",
             Format::Txt => "txt",
+            Format::Pdf => "pdf",
             Format::Paste => "paste",
         }
     }
@@ -38,6 +41,7 @@ impl Format {
             Format::Hwp => "한글 문서(HWP)",
             Format::Odt => "ODT 문서",
             Format::Txt => "텍스트 파일",
+            Format::Pdf => "PDF",
             Format::Paste => "붙여넣은 글",
         }
     }
@@ -53,7 +57,14 @@ pub enum LoadError {
     Locked(String),
     /// Old binary Word file (.doc).
     Doc,
-    Pdf,
+    /// A PDF whose pages are pictures only (a scan): no text to compare.
+    PdfScanned,
+    /// A PDF with no text and no pictures.
+    PdfEmpty,
+    /// A PDF protected with a password.
+    PdfLocked,
+    /// A PDF that pdfpages cannot read (its reason).
+    PdfBroken(String),
     /// An Office file protected with a password.
     Encrypted,
     Spreadsheet,
@@ -76,7 +87,10 @@ impl LoadError {
             LoadError::Hwp3 => "hwp3",
             LoadError::Locked(_) => "locked",
             LoadError::Doc => "doc",
-            LoadError::Pdf => "pdf",
+            LoadError::PdfScanned => "pdf-scanned",
+            LoadError::PdfEmpty => "pdf-empty",
+            LoadError::PdfLocked => "pdf-locked",
+            LoadError::PdfBroken(_) => "pdf-broken",
             LoadError::Encrypted => "encrypted",
             LoadError::Spreadsheet => "spreadsheet",
             LoadError::Presentation => "presentation",
@@ -102,8 +116,15 @@ impl LoadError {
             LoadError::Doc => {
                 "옛 워드 파일(.doc)은 아직 읽지 못해요. 워드에서 [파일 → 다른 이름으로 저장]을 눌러 'Word 문서(.docx)'로 저장한 뒤, 그 파일을 놓아 주세요."
             }
-            LoadError::Pdf => {
-                "PDF는 아직 비교하지 못해요. PDF에서 글을 모두 선택해 복사한 뒤 붙여넣기 칸에 넣고, '줄바꿈 차이 무시'를 켜 보세요."
+            LoadError::PdfScanned => {
+                "글자가 없는 PDF예요(종이를 스캔한 그림). 비교할 글자가 없어서 뺐어요. 원본 문서(한글·워드)나 글자로 저장한 PDF를 놓아 주세요."
+            }
+            LoadError::PdfEmpty => "글자가 하나도 없는 PDF예요. 다른 파일을 놓아 주세요.",
+            LoadError::PdfLocked => {
+                "암호가 걸린 PDF예요. PDF를 암호를 넣어 연 뒤 [인쇄 → PDF로 저장] 등으로 암호 없이 저장해서 놓아 주세요."
+            }
+            LoadError::PdfBroken(_) => {
+                "PDF를 읽지 못했어요. 파일이 손상됐을 수 있어요. PDF를 다시 받거나, 원본 문서(한글·워드)를 놓아 주세요."
             }
             LoadError::Encrypted => {
                 "암호가 걸린 문서예요. 문서를 연 프로그램에서 암호를 풀고 다시 저장한 뒤 놓아 주세요."
@@ -111,11 +132,13 @@ impl LoadError {
             LoadError::Spreadsheet => "엑셀 같은 표 계산 파일이에요. 이 도구는 워드·한글 문서와 글을 비교해요.",
             LoadError::Presentation => "발표 자료 파일이에요. 이 도구는 워드·한글 문서와 글을 비교해요.",
             LoadError::Rtf => "RTF 문서예요. 워드에서 열어 'Word 문서(.docx)'로 저장한 뒤 놓아 주세요.",
-            LoadError::Image => "사진이나 그림 파일이에요. 글자가 담긴 문서(워드, 한글, ODT, 텍스트)를 놓아 주세요.",
+            LoadError::Image => {
+                "사진이나 그림 파일이에요. 글자가 담긴 문서(워드, 한글, ODT, PDF, 텍스트)를 놓아 주세요."
+            }
             LoadError::Zip => "압축파일이에요. 압축을 풀고 안의 문서를 놓아 주세요.",
             LoadError::Broken(_) => "파일이 손상되어 읽을 수 없어요. 문서를 만든 프로그램에서 다시 저장해 보세요.",
             LoadError::Binary => {
-                "글자를 읽을 수 없는 파일이에요. 워드(.docx), 한글(.hwp, .hwpx), ODT, 텍스트(.txt) 파일을 놓아 주세요."
+                "글자를 읽을 수 없는 파일이에요. 워드(.docx), 한글(.hwp, .hwpx), ODT, PDF, 텍스트(.txt) 파일을 놓아 주세요."
             }
             LoadError::TooBig => "파일이 너무 커요(풀면 256MB 넘음).",
         })
@@ -296,7 +319,22 @@ pub fn load(bytes: &[u8], pasted: bool, tracked: Tracked, line_breaks: bool) -> 
         return Err(LoadError::Hwp3);
     }
     if contains(&bytes[..bytes.len().min(1024)], b"%PDF-") {
-        return Err(LoadError::Pdf);
+        let r = crate::pdf::read(bytes)?;
+        let mut warnings = Vec::new();
+        if r.scanned > 0 {
+            warnings
+                .push(format!("{}쪽 가운데 {}쪽은 글자가 없는 그림(스캔)이라 비교에서 뺐어요.", r.pages, r.scanned));
+        }
+        if r.running > 0 {
+            warnings.push(format!("쪽마다 되풀이되는 머리말·꼬리말·쪽 번호 {}줄은 빼고 읽었어요.", r.running));
+        }
+        if r.unmapped > 0 {
+            warnings.push(format!(
+                "PDF에 글자로 바꿀 수 없는 글자 {}개가 있어 빼고 비교했어요(글꼴에 글자 정보가 없음).",
+                r.unmapped
+            ));
+        }
+        return Ok(plain(Format::Pdf, r.doc, None, warnings));
     }
     if bytes.starts_with(b"{\\rtf") {
         return Err(LoadError::Rtf);

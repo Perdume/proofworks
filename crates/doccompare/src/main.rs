@@ -9,7 +9,7 @@ mod cli;
 use doccompare::{Input, Options, Tracked, compare, csv, json, lin, read_side, report};
 
 const USAGE: &str = "\
-doccompare: what changed between two versions of a document (.docx, .hwp, .hwpx, .odt, .txt)
+doccompare: what changed between two versions of a document (.docx, .hwp, .hwpx, .odt, .pdf, .txt)
 
 usage:
   doccompare OLD NEW                  the changes, one per line: number, class, where, old → new
@@ -26,7 +26,7 @@ options:
   --exact                also spacing changes (띄어쓰기)
   --numbers              ignore how a number is written (1,000,000 = 1000000)
   --ignore-line-breaks   a single line break is a space; paragraphs end at blank lines
-                         (text copied out of a PDF)
+                         (text copied out of a PDF or a web page)
   --reject               read tracked changes as rejected (default: accepted)
   --no-moves             a moved paragraph is a deletion and an insertion
   --date TEXT            report: the date line (default: none)

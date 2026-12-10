@@ -1,0 +1,26 @@
+[package]
+name = "photofit"
+version = "0.1.0"
+description = "사진 용량·규격 맞추기: ID-photo specs (cm, DPI, pixels, head-size guide), metadata removal without re-encoding and batch ZIP for the offline single-file web app (engines: jpegmeta, zipkit)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/photofit"
+publish = false
+keywords = ["photo", "passport", "exif", "korean", "wasm"]
+categories = ["multimedia::images", "command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jpegmeta = { version = "0.1.0", path = "../jpegmeta" }
+zipkit = { version = "0.1.0", path = "../zipkit" }
+
+[[bin]]
+name = "photofit"
+path = "src/main.rs"

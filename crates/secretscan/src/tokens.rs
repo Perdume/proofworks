@@ -750,6 +750,13 @@ const EXAMPLES: [&str; 3] = [
     ),
 ];
 
+/// After a run came out Invalid as a PyPI token, how many of the `pypi-Ag…`
+/// starts inside it are checked in full. The body of a PyPI token is read to
+/// the end of its run, so checking every start of a run built for it would be
+/// quadratic; the start after the last checked one is reported Unverifiable
+/// instead: hidden, not passed unchecked.
+const PYPI_TRIES: u8 = 4;
+
 /// Find every prefixed token and JWT.
 pub fn scan(text: &str, out: &mut Vec<Cand>) {
     let b = text.as_bytes();
@@ -758,11 +765,40 @@ pub fn scan(text: &str, out: &mut Vec<Cand>) {
     let mut ahead = Runs::new(b);
     let mut i = 0;
     let mut aws_done = 0usize;
+    // the end of a run that came out Invalid as a PyPI token, and the full
+    // checks left for the starts inside it
+    let mut pypi_until = 0usize;
+    let mut pypi_tries = 0u8;
     while i < b.len() {
         let c = b[i];
         if !c.is_ascii_alphanumeric() || (i > 0 && b[i - 1].is_ascii_alphanumeric()) {
             i += 1;
             continue;
+        }
+        if i < pypi_until && starts(b, i, b"pypi-") {
+            // Inside a run that is no PyPI token from its start, as in
+            // `pypi-token=pypi-Ag…`: only what begins as a macaroon can be
+            // one from here.
+            if !starts(b, i + 5, b"Ag") {
+                i += 1;
+                continue;
+            }
+            if pypi_tries == 0 {
+                out.push(Cand {
+                    start: i,
+                    end: pypi_until,
+                    kind: Kind::Pypi,
+                    verdict: Verdict::Unverifiable,
+                    code: "format",
+                    why: String::from(
+                        "PyPI 토큰 모양이 한 덩어리에 여러 번 겹쳐 있어 끝까지 확인하지 않음 (그래도 가림)",
+                    ),
+                    prio: 90,
+                });
+                i = pypi_until;
+                continue;
+            }
+            pypi_tries -= 1;
         }
         if let Some((kind, (end, mut verdict, mut code, mut why))) = at(b, i, &mut runs) {
             if EXAMPLES.iter().any(|e| e.as_bytes() == &b[i..end]) {
@@ -817,7 +853,20 @@ pub fn scan(text: &str, out: &mut Vec<Cand>) {
                     aws_done = e;
                 }
             }
-            i = end.max(i + 1);
+            if verdict == Verdict::Invalid {
+                // An Invalid candidate says that its own text is no secret,
+                // not that nothing inside it is one: `pypi-upload-token=ghp_…`
+                // is no PyPI token and holds a GitHub token. The scan goes on
+                // inside it; a secret that begins there is kept (see
+                // `resolve`).
+                if kind == Kind::Pypi && i >= pypi_until {
+                    pypi_until = end;
+                    pypi_tries = PYPI_TRIES;
+                }
+                i += 1;
+            } else {
+                i = end.max(i + 1);
+            }
         } else {
             i += 1;
         }

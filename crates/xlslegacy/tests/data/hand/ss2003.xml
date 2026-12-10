@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:html="http://www.w3.org/TR/REC-html40">
+ <Styles>
+  <Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Bottom"/></Style>
+  <Style ss:ID="sAmt"><NumberFormat ss:Format="#,##0"/></Style>
+  <Style ss:ID="sAmtBold" ss:Parent="sAmt"><Font ss:Bold="1"/></Style>
+  <Style ss:ID="sDate"><NumberFormat ss:Format="Short Date"/></Style>
+  <Style ss:ID="sFixed"><NumberFormat ss:Format="Fixed"/></Style>
+  <Style ss:ID="sPct"><NumberFormat ss:Format="Percent"/></Style>
+  <Style ss:ID="sText"><NumberFormat ss:Format="@"/></Style>
+  <Style ss:ID="sKor"><NumberFormat ss:Format="yyyy&quot;년&quot; m&quot;월&quot; d&quot;일&quot;"/></Style>
+ </Styles>
+ <Worksheet ss:Name="거래 내역">
+  <Table ss:ExpandedColumnCount="6" ss:ExpandedRowCount="20">
+   <Column ss:Index="4" ss:StyleID="sAmt" ss:Span="1"/>
+   <Row>
+    <Cell ss:MergeAcross="2"><Data ss:Type="String">제목: 3월 거래</Data></Cell>
+    <Cell ss:Index="5"><Data ss:Type="String">E1</Data></Cell>
+   </Row>
+   <Row ss:Index="3" ss:StyleID="sFixed">
+    <Cell><Data ss:Type="Number">1.5</Data></Cell>
+    <Cell ss:StyleID="sDate"><Data ss:Type="DateTime">2024-01-15T00:00:00.000</Data></Cell>
+    <Cell ss:StyleID="sKor"><Data ss:Type="DateTime">2024-02-29T13:30:00.000</Data></Cell>
+    <Cell><Data ss:Type="Number">1234567</Data></Cell>
+    <Cell ss:StyleID="sAmtBold"><Data ss:Type="Number">-42</Data></Cell>
+   </Row>
+   <Row>
+    <Cell ss:StyleID="sText"><Data ss:Type="String">00123</Data></Cell>
+    <Cell><Data ss:Type="Boolean">1</Data></Cell>
+    <Cell><Data ss:Type="Error">#DIV/0!</Data></Cell>
+    <Cell ss:Formula="=R[-1]C*2"><Data ss:Type="Number">2469134</Data></Cell>
+    <Cell ss:Formula="=SUM(R3C1:R[-1]C[-3])" ss:StyleID="sPct"><Data ss:Type="Number">1.5</Data></Cell>
+    <Cell ss:Formula="='다른 시트'!R1C1&amp;&quot;R1C1&quot;"><Data ss:Type="String">x</Data></Cell>
+   </Row>
+   <Row ss:Span="1"/>  <!-- Span="1": this row and one more, so the next row is row 7 -->
+   <Row>
+    <Cell ss:MergeDown="1"><ss:Data ss:Type="String" xmlns="http://www.w3.org/TR/REC-html40"><B>굵게</B> 보통<Font html:Color="#FF0000">빨강</Font></ss:Data><Comment ss:Author="me"><ss:Data xmlns="http://www.w3.org/TR/REC-html40">메모 내용</ss:Data></Comment></Cell>
+    <Cell><Data ss:Type="String">줄1&#10;줄2</Data></Cell>
+    <Cell ss:Formula="=ROUND(R[-3]C[2]/7,2)"/>
+   </Row>
+  </Table>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><Selected/></WorksheetOptions>
+ </Worksheet>
+ <Worksheet ss:Name="다른 시트">
+  <Table><Row><Cell><Data ss:Type="String">숨은 값</Data></Cell></Row></Table>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><Visible>SheetHidden</Visible></WorksheetOptions>
+ </Worksheet>
+ <Worksheet ss:Name="Macro">
+  <Table/>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><Visible>SheetVeryHidden</Visible></WorksheetOptions>
+ </Worksheet>
+</Workbook>

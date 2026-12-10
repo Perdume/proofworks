@@ -1,0 +1,6 @@
+# nvme: shortest weight-11 multiple of the CRC polynomial
+# found by: hdsearch mitm 0xad93d23594c93659 64 11 407  (2026-12-09T18:39:41Z, 416.0 s)
+# exhaustive: every weight-11 multiple with lowest term x^0 and degree < 407 was enumerated;
+# the minimum degree among them is 401, so a 11-bit error is undetected from data length 338 bits
+poly=0xad93d23594c93659 width=64 weight=11 degree=401 bound=407
+exps=0,3,13,37,84,148,197,204,213,375,401

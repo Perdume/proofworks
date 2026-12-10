@@ -358,8 +358,16 @@ impl Prepared {
         let mut best = match g {
             Some(a) => (a, format!("greedy ({} candidates per row)", o.greedy_candidates)),
             None => {
-                if !seeds.is_empty() {
-                    return Err(Error::BadSeed(0));
+                // Name the first seed row that cannot be completed on its own
+                // (a fresh generator, so successful runs are unaffected).
+                if let Some(cs) = cons {
+                    let mut probe = Rng::new(o.seed);
+                    for (i, s) in seeds.iter().enumerate() {
+                        let mut row = s.clone();
+                        if !cs.complete(&mut row, None, &mut probe, 100_000) {
+                            return Err(Error::BadSeed(i));
+                        }
+                    }
                 }
                 return Err(Error::Unsatisfiable);
             }

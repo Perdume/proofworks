@@ -41,6 +41,17 @@ time from the syndrome `crc(body) xor checksum` shows whether some `d` fits at
 each position (`src/check.rs`, `crc62_check`). 0 of 220,000 random look-alikes
 were one edit away by chance.
 
+`Invalid` is a verdict on that string, not on what stands inside it. A key
+block that does not parse, the shape of a JWT that does not decode and a name
+that starts like a token's prefix (`pypi-upload-token=…`, a path with
+`/pypi-simple/`) are all Invalid, and each can hold a real secret: a token
+pasted between a BEGIN and an END line, the value after the name. A secret
+that begins inside an Invalid finding is reported with the span, kind and
+verdict it has alone, and the Invalid finding is reported only where nothing
+was found in it. A finding that begins where the Invalid one begins is the
+same string under another name (`GITHUB_TOKEN=<documented example>`) and
+stays behind it, so a documented example is still one Invalid finding.
+
 ## Formats
 
 A new prefix for an existing provider is one entry in that provider's prefix
@@ -79,6 +90,28 @@ list in `src/tokens.rs` (and, for a nicer preview, in `PREFIXES` in
 | `url_password` | any other `scheme://user:password@host` | none | Unverifiable | [RFC 3986 §3.2.1](https://www.rfc-editor.org/rfc/rfc3986#section-3.2.1) |
 | `password` `secret` | `.env`, YAML, JSON, XML, INI, CLI flags, `Authorization:` headers, Korean labels (`비밀번호:`): names such as `password`, `passwd`, `pwd`, `secret`, `token`, `api_key`, `client_secret`, `private_key`, split on `_`, `-`, `.` and camelCase | references (`${VAR}`, `process.env.X`, `{{ }}`), status words (`required`, `optional`, `N/A`, `TBD`, `none`), code (`String password`, `password: str`), types and lengths after the name (`password_length`, `token_type`) are skipped; `secret`-like names need entropy | Unverifiable | |
 
+### Key blocks in other text
+
+- An END line closes the nearest BEGIN line of a private key before it. A
+  BEGIN line that is followed by another one before any END line (a sentence
+  that names the line, a copy that was cut off) is a block without its end.
+  It does not take the key after it as its own body.
+- A block without its END line is Unverifiable and hidden as far as its
+  base64 lines go, and no further than the next BEGIN line of a private key.
+- A key is the same key in the lines of other text: the `+` and `-` of a
+  diff, the `> ` of quoted mail, a comment marker, the time and level a
+  logger writes, line numbers, `grep -n`, `git blame`, and the name a log
+  tool gives each line (`docker compose logs`, `kubectl logs --prefix`,
+  `journalctl`), also when the first line holds the program's own words
+  before the BEGIN line. What stands before the BEGIN line on its own line,
+  or before the END line on its own, is taken off the lines of the block only
+  when every one of them starts with it. Digits stand for any digits (a time,
+  a line number), blanks for any blanks. In a block without its END line the
+  start a line shares with the BEGIN line's own is taken off where a line of
+  base64 is left.
+- JSON strings with `\n`, YAML block scalars, quoted `.env` values and a key
+  on one line with spaces for line ends are read as they always were.
+
 ## Measured (`make verify`, 4 vCPU)
 
 | gate | result |
@@ -89,7 +122,10 @@ list in `src/tokens.rs` (and, for a nicer preview, in `PREFIXES` in
 | round trip | `restore(mask(x)) == x` on 100,000 documents in all modes, also after tokens are rewritten as `[GITHUB TOKEN 1]`, `\[GITHUB_TOKEN_1\]`, `［GITHUB_TOKEN_1］` or bare `GITHUB_TOKEN_1`; a million in `verify-full` |
 | reference agreement | 1,440 values from CPython `zlib`, the RFC 4880 CRC-24 routine, every BIP-173/350 test vector, CPython integers (190 bignum operations), CPython `base64` and pymacaroons 0.13.0 PyPI macaroons: 0 mismatches |
 | live keys (`verify-full`) | 51 keys made by OpenSSL through pyca/cryptography 50.0.1 in every container, plus RSA keys with one CRT field changed (which OpenSSL refuses to load) and DSA keys with `x` changed: 0 mismatches. This check found that X448 keys (56 bytes, not 57) were reported Invalid; fixed |
-| robustness | 300,000 random texts and 20,000 random key blocks, no panic; 30 adversarial patterns grow at most ~4.5x for 4x input; 1 MB worst case under 100 ms |
+| inside Invalid | 2,707 generated secrets of every format inside 7 kinds of Invalid finding (key blocks that do not parse, names and paths that start like a PyPI token, a placeholder in the form of a Slack token, a JWT shape): all found with the span, kind and verdict they have alone; a documented example under a name, in an `Authorization` header or as a URL password is still one Invalid finding. Before this gate such a secret was neither reported nor masked |
+| key blocks in other text | 2,400 keys after a BEGIN line that is not theirs, 1,666 keys behind 17 kinds of line start (diff, quote, comment, log time, line number, `grep -n`, `git blame`, syslog) with LF and CRLF, 492 behind what a log tool puts before each line with the program's words before the BEGIN line: every one found with the verdict it has alone (RSA and DSA arithmetic included) and hidden whole; 360 cut off before the END line hidden as far as they go. Before this gate each of these was Invalid and left in the text |
+| key previews | 109,476 key blocks in 60,000 texts of mixed line ends and header lines with dashes and END words: every partial preview is one of 28 written texts |
+| robustness | 300,000 random texts and 20,000 random key blocks, no panic; 42 adversarial patterns grow at most ~5x for 4x input (a quadratic scan gives 16x); 1 MB worst case about 100 ms. Four of the patterns (BEGIN lines without an END line) took 2.4 to 14.6 s per MiB before a block without its end was read no further than the next BEGIN line |
 | throughput | scan 34-39 MB/s, token mask 60-88 MB/s (8 MB corpus, native) |
 
 The test fixtures are generated at run time. The repository holds no string
@@ -100,9 +136,13 @@ documented examples are assembled with `concat!`.
 ## Masking
 
 `mask(text, findings, mode)` with `Mode::Partial` (`ghp_********Ab12`, a JWT
-keeps its header, a PEM block keeps its BEGIN and END lines, passwords become
-`********`), `Mode::Full` (`[GITHUB_TOKEN]`) or `Mode::Token` (`[GITHUB_TOKEN_1]`
-with a `Map`). `mask_with(text, findings, mode, &base)` continues the numbering
+keeps its header, a key block becomes a BEGIN line, `********` and an END
+line, passwords become `********`), `Mode::Full` (`[GITHUB_TOKEN]`) or
+`Mode::Token` (`[GITHUB_TOKEN_1]` with a `Map`). The preview of a key block is
+written, not cut out of the block: the label of its BEGIN line when it is one
+of the seven the scan checks (`PRIVATE KEY` otherwise), the END line when the
+block has its own, a line break or a literal `\n` between them. That is 28
+possible texts, and no layout of a block puts a part of the key into one. `mask_with(text, findings, mode, &base)` continues the numbering
 of an existing map, so the same secret gets the same token across messages.
 Token numbers that already occur in the text are skipped, so `restore` is exact
 for any input that does not itself contain a token the base map knows.
@@ -135,6 +175,22 @@ check.
 - EC and Edwards private keys are checked for structure, not against their
   public half (that needs curve arithmetic).
 - Passwords under unusual names, or in prose without a label, are not found.
+- A token starts at a letter or digit that does not follow another letter or
+  digit. One glued to a word before it (`tokenghp_…`) is not found; after
+  `=`, `:`, `_`, `-`, `/`, a quote, a blank or a letter outside ASCII it is.
+- A password or an assigned value that holds a docs word (`example`, `dummy`,
+  `placeholder`, `redacted`, `your-`, `insert`) or is mostly one character is
+  taken for a placeholder, so a real password with such a word in it is
+  Invalid.
+- A key block that has its BEGIN and END line and does not parse (a character
+  changed, a line lost in the middle) is Invalid like a documented example,
+  and is hidden only with `mask_invalid`.
+- Lines of another program between the lines of a key (two containers
+  writing at once), or a line start that changes in more than its digits,
+  leave a block that does not parse.
+- secretscan finds secrets as tools and people write them by accident. It is
+  no defence against someone who hides one on purpose (encoded, split across
+  lines, glued to other text).
 
 ## Gate
 

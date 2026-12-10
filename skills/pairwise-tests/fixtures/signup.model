@@ -1,0 +1,6 @@
+# Sign-up form. Values marked ~ are invalid input: each row gets at most one,
+# so a rejected row is rejected for that one reason.
+Email:    plain, plus-tag, ~no-at, ~too-long
+Password: 12-chars, 64-chars, ~11-chars, ~no-digit
+Country:  KR, US, DE
+Plan:     free, pro

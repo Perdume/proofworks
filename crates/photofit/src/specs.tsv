@@ -1,0 +1,13 @@
+# 사진 규격 (photofit). 이 파일 하나가 CLI, WebAssembly 모듈, 웹 화면 모두의 규격 목록이다.
+# 열은 탭으로 나눈다. 길이는 mm(소수 한 자리까지), px가 0이면 mm와 DPI로 계산한다(반올림).
+# kb: 용량 상한 기본값(사용자가 바꿀 수 있음). top_mm: 정수리 안내선의 위치(위에서부터).
+# head_min_mm..head_max_mm: 정수리부터 턱까지의 길이. guide: official(규정 수치), advice(참고 안내선), none.
+# 출처는 crates/photofit/README.md "규격과 출처"에 날짜와 함께 옮겨 적는다.
+id	name	w_mm	h_mm	w_px	h_px	dpi	kb	top_mm	head_min_mm	head_max_mm	guide	rule	source
+passport	여권	35	45	0	0	300	200	4	32	36	official	정수리부터 턱까지 3.2~3.6cm, 흰색 배경, 6개월 이내 촬영. 온라인 신청은 413×531픽셀 권장	외교부 여권 사진 규정(광진구청 여권 안내) https://www.gwangjin.go.kr/portal/main/contents.do?menuNo=201501
+idcard	주민등록증	35	45	0	0	300	200	4	32	36	advice	6개월 이내 촬영한, 모자를 쓰지 않은 상반신. 얼굴 크기 규정이 따로 없어 여권 기준을 안내선으로 씀	대한민국 정책브리핑(행정안전부) https://www.korea.kr/news/policyNewsView.do?newsId=148918984
+driver	운전면허증	35	45	0	0	300	200	4	32	36	advice	모자 벗은 상반신, 배경 없이, 6개월 이내 촬영. 얼굴 크기 규정이 따로 없어 여권 기준을 안내선으로 씀	도로교통법 시행규칙 별지 제55호의2서식 https://www.law.go.kr/LSW/flDownload.do?flSeq=168841365
+foreign	외국인등록증	35	45	0	0	300	200	5	25	35	official	정수리부터 턱까지 2.5~3.5cm, 6개월 이내 촬영	법무부 출입국·외국인정책본부 사진규격 안내 https://www.immigration.go.kr/sites/immigration/file/photo-size.html
+half	반명함판(이력서)	30	40	0	0	300	200	3.5	28.5	32	advice	이력서·원서용. 공식 규정이 없어 여권 비율을 안내선으로 씀	관행 규격(3×4cm)
+card	명함판	50	70	0	0	300	300	0	0	0	none	상반신이 들어가는 큰 증명사진	관행 규격(5×7cm)
+usvisa	미국 비자(DS-160)	50.8	50.8	600	600	300	240	5	25.4	35	official	정사각형 600×600~1200×1200픽셀, JPEG, 240KB 이하, 정수리부터 턱까지 사진 높이의 50~69%	미국 국무부 Digital Image Requirements https://travel.state.gov/content/travel/en/us-visas/visa-information-resources/photos/digital-image-requirements.html

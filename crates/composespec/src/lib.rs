@@ -151,6 +151,16 @@ pub struct Options {
     pub project_dir: String,
 }
 
+/// How many bytes of variable values the references of one project may fetch in all: its
+/// `.env` and `env_file` files and every string of its compose files. Beyond that the
+/// result is [`ErrorKind::Unsupported`].
+///
+/// docker compose has no such limit. A reference copies a value, and a value may refer to
+/// an earlier one, so a few lines of `.env` can ask for gigabytes (compose-go was measured
+/// to build 100 MB from 392 bytes), and a compose file that names one long variable in
+/// every string asks for a copy each time.
+pub const MAX_EXPANSION: usize = 16 << 20;
+
 /// What went wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ErrorKind {
@@ -159,7 +169,8 @@ pub enum ErrorKind {
     /// `${VAR:?err}` / `${VAR?err}` with the variable missing (also a `Config` error
     /// for docker compose): the variable and the model path.
     MissingRequired { variable: String, path: String },
-    /// A feature this engine does not implement (`include`, `jobs`, stdin, …).
+    /// A feature this engine does not implement (`include`, `jobs`, stdin, …), or a project
+    /// beyond what it follows ([`MAX_EXPANSION`]): nothing is said about docker compose.
     Unsupported,
 }
 
@@ -281,6 +292,12 @@ pub fn config(o: &Options, fs: &dyn Fs) -> Result<Project, Error> {
     let mut cx = loader::Ctx::new(fs, &schema, o.env.clone(), o.cwd.clone());
     let mut warnings = Vec::new();
     let r = run(&mut cx, o, fs, &mut warnings);
+    // A limit of the interpolation model is not an error of docker compose, and what the
+    // model did not follow is not a result either.
+    let r = match cx.it.beyond_model() {
+        Some(limit) => Err(Error::unsupported(interp::limit_text(limit))),
+        None => r,
+    };
     warnings.append(&mut cx.warnings);
     let warnings: Vec<Warning> = warnings.into_iter().map(warning).collect();
     match r {

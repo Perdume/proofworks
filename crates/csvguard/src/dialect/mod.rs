@@ -54,14 +54,31 @@ pub struct Reading {
     /// readers that return nothing on an error).
     pub rows: Vec<Vec<Option<String>>>,
     /// `Some(kind)` if the reader reported an error (or, for papaparse, any problem in its
-    /// `errors` list: codes sorted and joined by `+`).
+    /// `errors` list: codes sorted and joined by `+`). [`RUNAWAY`] is not the reader's
+    /// error but the model's limit: see [`Reading::beyond_model`].
     pub error: Option<String>,
 }
+
+/// The `error` of a [`Reading`] that the model did not follow to its end.
+///
+/// pandas reads a line that starts with blanks, after a line ended by a lone carriage
+/// return, by going back in its input, and can read the same lines again (the 262,145
+/// rows of FINDINGS 2). The model follows that exactly while reading again stays within an
+/// allowance of 128 MiB (64 bytes for a row, 24 for a field, one for a byte of a value or
+/// a step of the tokenizer), which every document of the oracle corpus does. Past it the
+/// model stops with this error and no rows: it says nothing about what pandas returns.
+pub const RUNAWAY: &str = "runaway";
 
 impl Reading {
     /// The rows as strings, with `None` read as an empty string.
     pub fn table(&self) -> Vec<Vec<&str>> {
         self.rows.iter().map(|r| r.iter().map(|f| f.as_deref().unwrap_or("")).collect()).collect()
+    }
+
+    /// The model stopped at a limit of its own ([`RUNAWAY`]): this is neither what the
+    /// reader returns nor an error it reports.
+    pub fn beyond_model(&self) -> bool {
+        self.error.as_deref() == Some(RUNAWAY)
     }
 }
 
