@@ -179,11 +179,12 @@ const BOM: &[u8] = b"\xEF\xBB\xBF";
 
 /// Read `src` as CSV. Never fails; see the module documentation.
 pub fn parse(src: &[u8]) -> Document<'_> {
-    let mut p = Parser { src, pos: 0, line: 1, line_start: 0, issues: Vec::new() };
+    let mut p = Parser { src, pos: 0, line: 1, line_start: 0, counted: (0, 0), issues: Vec::new() };
     let bom = src.starts_with(BOM);
     if bom {
         p.pos = 3;
         p.line_start = 3;
+        p.counted = (3, 0);
     }
     let mut records = Vec::new();
     while p.pos < src.len() {
@@ -211,12 +212,20 @@ struct Parser<'a> {
     pos: usize,
     line: u32,
     line_start: usize,
+    /// An offset on the current line and the characters from the line's start to it: a
+    /// line with many issues is counted once, not once per issue.
+    counted: (usize, usize),
     issues: Vec<Issue>,
 }
 
 impl Parser<'_> {
-    fn column(&self, offset: usize) -> u32 {
-        let chars = self.src[self.line_start..offset].iter().filter(|&&b| b & 0xC0 != 0x80).count();
+    fn column(&mut self, offset: usize) -> u32 {
+        let (mut from, mut chars) = self.counted;
+        if offset < from {
+            (from, chars) = (self.line_start, 0);
+        }
+        chars += self.src[from..offset].iter().filter(|&&b| b & 0xC0 != 0x80).count();
+        self.counted = (offset, chars);
         chars as u32 + 1
     }
 
@@ -229,6 +238,7 @@ impl Parser<'_> {
     fn newline(&mut self, after: usize) {
         self.line += 1;
         self.line_start = after;
+        self.counted = (after, 0);
     }
 
     fn record(&mut self) -> Record {
