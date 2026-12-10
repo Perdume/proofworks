@@ -127,3 +127,35 @@ pub fn contexto_ok(label: &[char], i: usize) -> bool {
         _ => false,
     }
 }
+
+/// [`contexto_ok`] for the CONTEXTO code points of one label, one after the
+/// other. Rules A.7 - A.9 ask a question about the whole label; it is
+/// answered once per label, not once per code point (which was quadratic in
+/// the length of a label made of such code points).
+#[derive(Default)]
+pub(crate) struct Contexto {
+    kana_or_han: Option<bool>,
+    arabic_indic: Option<bool>,
+    extended_arabic_indic: Option<bool>,
+}
+
+impl Contexto {
+    /// [`contexto_ok`]`(label, i)`; `label` is the same on every call.
+    pub(crate) fn ok(&mut self, label: &[char], i: usize) -> bool {
+        match label[i] as u32 {
+            0x30FB => *self.kana_or_han.get_or_insert_with(|| {
+                label.iter().any(|&x| {
+                    x != '\u{30FB}'
+                        && matches!(script(x), Script::Hiragana | Script::Katakana | Script::Han)
+                })
+            }),
+            0x0660..=0x0669 => !*self
+                .extended_arabic_indic
+                .get_or_insert_with(|| label.iter().any(|&x| ('\u{6F0}'..='\u{6F9}').contains(&x))),
+            0x06F0..=0x06F9 => !*self
+                .arabic_indic
+                .get_or_insert_with(|| label.iter().any(|&x| ('\u{660}'..='\u{669}').contains(&x))),
+            _ => contexto_ok(label, i),
+        }
+    }
+}

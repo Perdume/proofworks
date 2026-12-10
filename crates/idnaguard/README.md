@@ -97,16 +97,20 @@ parser and ends-in-a-number check, so it can sit in front of an IPv4 parser.
   RFC 3491 requires). Upgrading Unicode is `make tables` with new pins.
 - Speed, one thread on the test machine: browser `domain_to_ascii` 296 ns per
   IDN and 40 ns per ASCII domain; the `idna` crate (ICU4X normalizer) is 257 ns
-  and 45 ns on the same inputs. Punycode decoding is quadratic in one label's
-  length, like RFC 3492's reference decoder.
+  and 45 ns on the same inputs. Time grows with the input, also for one label
+  far longer than DNS allows: Punycode (both ways), NFC and the IDNA2008
+  CONTEXTO rules take O(n log n) or less where the textbook steps are quadratic
+  (RFC 3492's sample decoder and encoder), with the same answers.
 
 ## Gates
 
-`make verify` (about 10 s): unsafe audit, `no_std` and wasm32 builds, all tests
+`make verify` (about 15 s): unsafe audit, `no_std` and wasm32 builds, all tests
 (IdnaTestV2, WPT, every code point of `IdnaMappingTable.txt` and
 `Idna2008.txt`, `NormalizationTest.txt` NFC columns plus every unlisted code
-point, RFC 3492 samples, ToASCII/ToUnicode fixed point, a 4,000-input Python
-oracle sample, detector, CLI), a 200k-input stress run, a speed floor.
+point, RFC 3492 samples, long labels against the RFC's own Punycode steps,
+ToASCII/ToUnicode fixed point, a 4,000-input Python oracle sample, detector,
+CLI, linear time on one label of 2^18 code points), a 200k-input stress run, a
+speed floor.
 `make verify-full` adds the 1.35M-input Python differential, a 5M-input
 stress run, and regenerates the tables and test data from the pinned sources
 and diffs them. `make oracle` builds the `idna`-crate differential.

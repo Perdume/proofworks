@@ -97,7 +97,10 @@ impl Data for U32 {
 /// Canonical ordering (stable sort of each run of non-starters by class) and
 /// canonical composition, in place. `buf` must already be fully decomposed.
 pub(crate) fn reorder_and_compose<D: Data>(buf: &mut Vec<char>) {
-    // Canonical ordering: insertion sort inside each run of non-starters (runs are short).
+    // Canonical ordering: a stable sort of each run of non-starters by class.
+    // Runs in real text are short and take an insertion sort; a long one (only
+    // made up text has one, and the insertion sort is quadratic in its length)
+    // takes the library's stable sort, which puts it in the same order.
     let n = buf.len();
     let mut i = 0;
     while i < n {
@@ -110,6 +113,10 @@ pub(crate) fn reorder_and_compose<D: Data>(buf: &mut Vec<char>) {
             i += 1;
         }
         let run = &mut buf[start..i];
+        if run.len() > 32 {
+            run.sort_by_key(|&c| D::ccc(c));
+            continue;
+        }
         for j in 1..run.len() {
             let mut k = j;
             while k > 0 && D::ccc(run[k - 1]) > D::ccc(run[k]) {

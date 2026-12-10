@@ -1,4 +1,7 @@
-//! Punycode: RFC 3492 section 7.1 samples, error cases, and round trips.
+//! Punycode: RFC 3492 section 7.1 samples, error cases, round trips, and long
+//! labels against the RFC's own steps.
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use idnaguard::punycode::{PunycodeError, decode, encode};
 
 // RFC 3492 7.1 (A)-(S): (code points, punycode).
@@ -220,4 +223,232 @@ fn round_trip_random() {
         assert!(p.is_ascii());
         assert_eq!(decode(&p).unwrap(), s, "{s:?} -> {p}");
     }
+}
+
+// RFC 3492's own steps (sections 6.2 and 6.3, with the overflow checks of 6.4), as
+// the library took them for every length before it took a faster way for labels
+// longer than 64 code points: the decoder inserts each code point where it goes,
+// the encoder passes over the whole input once per distinct code point.
+
+fn adapt(mut delta: u32, numpoints: u32, first: bool) -> u32 {
+    delta = if first { delta / 700 } else { delta / 2 };
+    delta += delta / numpoints;
+    let mut k = 0;
+    while delta > 35 * 26 / 2 {
+        delta /= 35;
+        k += 36;
+    }
+    k + 36 * delta / (delta + 38)
+}
+
+fn threshold(k: u32, bias: u32) -> u32 {
+    if k <= bias {
+        1
+    } else if k >= bias + 26 {
+        26
+    } else {
+        k - bias
+    }
+}
+
+fn rfc_decode(input: &str, out: &mut Vec<char>) -> Result<(), PunycodeError> {
+    if !input.is_ascii() {
+        return Err(PunycodeError::BadInput);
+    }
+    let input = input.as_bytes();
+    let b = input.iter().rposition(|&c| c == b'-').unwrap_or(0);
+    let start = out.len();
+    out.extend(input[..b].iter().map(|&c| c as char));
+    let (mut n, mut i, mut bias) = (128u32, 0u32, 72u32);
+    let mut pos = if b > 0 { b + 1 } else { 0 };
+    while pos < input.len() {
+        let (oldi, mut w, mut k) = (i, 1u32, 36u32);
+        loop {
+            let c = *input.get(pos).ok_or(PunycodeError::Truncated)?;
+            let digit = match c {
+                b'0'..=b'9' => (c - b'0') as u32 + 26,
+                b'A'..=b'Z' => (c - b'A') as u32,
+                b'a'..=b'z' => (c - b'a') as u32,
+                _ => return Err(PunycodeError::BadInput),
+            };
+            pos += 1;
+            i = digit
+                .checked_mul(w)
+                .and_then(|x| i.checked_add(x))
+                .ok_or(PunycodeError::Overflow)?;
+            let t = threshold(k, bias);
+            if digit < t {
+                break;
+            }
+            w = w.checked_mul(36 - t).ok_or(PunycodeError::Overflow)?;
+            k += 36;
+        }
+        let count = (out.len() - start) as u32 + 1;
+        bias = adapt(i - oldi, count, oldi == 0);
+        n = n.checked_add(i / count).ok_or(PunycodeError::Overflow)?;
+        i %= count;
+        out.insert(
+            start + i as usize,
+            char::from_u32(n).ok_or(PunycodeError::NotScalar)?,
+        );
+        i += 1;
+    }
+    Ok(())
+}
+
+/// How many times `rfc_encode` overflowed while stepping over a smaller code point.
+static STEPPED_OVER: AtomicUsize = AtomicUsize::new(0);
+
+fn rfc_encode(input: &[char], out: &mut String) -> Result<(), PunycodeError> {
+    let basic = input.iter().filter(|c| c.is_ascii()).count() as u32;
+    out.extend(input.iter().filter(|c| c.is_ascii()));
+    if basic > 0 {
+        out.push('-');
+    }
+    let (mut n, mut delta, mut bias, mut h) = (128u32, 0u32, 72u32, basic);
+    while (h as usize) < input.len() {
+        let m = input
+            .iter()
+            .map(|&c| c as u32)
+            .filter(|&c| c >= n)
+            .min()
+            .unwrap();
+        delta = (m - n)
+            .checked_mul(h + 1)
+            .and_then(|x| delta.checked_add(x))
+            .ok_or(PunycodeError::Overflow)?;
+        n = m;
+        for &c in input {
+            if (c as u32) < n {
+                delta = delta.checked_add(1).ok_or_else(|| {
+                    STEPPED_OVER.fetch_add(1, Ordering::Relaxed);
+                    PunycodeError::Overflow
+                })?;
+            }
+            if c as u32 == n {
+                let (mut q, mut k) = (delta, 36u32);
+                loop {
+                    let t = threshold(k, bias);
+                    if q < t {
+                        break;
+                    }
+                    let d = t + (q - t) % (36 - t);
+                    out.push(if d < 26 {
+                        (b'a' + d as u8) as char
+                    } else {
+                        (b'0' + (d - 26) as u8) as char
+                    });
+                    q = (q - t) / (36 - t);
+                    k += 36;
+                }
+                out.push(if q < 26 {
+                    (b'a' + q as u8) as char
+                } else {
+                    (b'0' + (q - 26) as u8) as char
+                });
+                bias = adapt(delta, h + 1, h == basic);
+                delta = 0;
+                h += 1;
+            }
+        }
+        delta = delta.checked_add(1).ok_or(PunycodeError::Overflow)?;
+        n += 1;
+    }
+    Ok(())
+}
+
+#[test]
+fn long_labels_take_the_rfc_steps() {
+    use idnaguard::punycode::{decode_chars, decode_to_vec, encode_into, encode_slice};
+    let mut rng = Rng(0x2026_1210_1D4A_0001);
+    let (mut decoded, mut failed, mut overflowed) = (0, 0, 0);
+    for case in 0..6_000 {
+        // Decoding, around and well past 64 characters: what is returned, and what
+        // is left after the code points already in the buffer, also on an error.
+        let len = (rng.next() % 400) as usize;
+        let alphabet: &[u8] = match case % 4 {
+            0 => b"abcdefghijk",
+            1 => b"abcdefghijklmnopqrstuvwxyz0123456789-",
+            2 => b"ab-9zB",
+            _ => b"aaaaab-",
+        };
+        let s: String = (0..len)
+            .map(|_| alphabet[(rng.next() % alphabet.len() as u64) as usize] as char)
+            .collect();
+        let (mut got, mut want) = (vec!['Q'], vec!['Q']);
+        let r = decode_to_vec(&s, &mut got);
+        assert_eq!(
+            (r, &got),
+            (rfc_decode(&s, &mut want), &want),
+            "decode_to_vec {s}"
+        );
+        if r.is_ok() && got.len() > 65 {
+            decoded += 1;
+        } else if r.is_err() && got.len() > 65 {
+            failed += 1;
+        }
+        let chars: Vec<char> = s.chars().collect();
+        let (mut got, mut want) = (vec!['Z', 'Y'], vec!['Z', 'Y']);
+        let r = decode_chars(&chars, &mut got);
+        assert_eq!(
+            (r, &got),
+            (rfc_decode(&s, &mut want), &want),
+            "decode_chars {s}"
+        );
+
+        // Encoding: few or many distinct code points, sometimes a jump so large
+        // that `delta` overflows after part of the output is written.
+        let len = (rng.next() % 400) as usize;
+        let distinct = 1 + (rng.next() % if case % 2 == 0 { 4 } else { 400 }) as usize;
+        let pool: Vec<char> = (0..distinct).map(|_| rng.char()).collect();
+        let mut v: Vec<char> = (0..len)
+            .map(|_| pool[(rng.next() % pool.len() as u64) as usize])
+            .collect();
+        if case % 5 == 0 {
+            // `basic` letters, an é, and a code point c so high that the pass for c
+            // starts with `delta` just under 2^32: (c - U+00EA) * (basic + 2) plus
+            // what is left of the pass for é. Stepping over the code points before
+            // c overflows it, or not, or the start of the pass does.
+            let basic = 3_900 + (rng.next() % 2_000) as u32;
+            let c = u32::MAX / (basic + 2) + 0xEA - (rng.next() % 3) as u32;
+            v = vec!['a'; basic as usize];
+            v.insert((rng.next() % (basic as u64 + 1)) as usize, '\u{E9}');
+            v.insert(
+                (rng.next() % (basic as u64 + 2)) as usize,
+                char::from_u32(c).unwrap(),
+            );
+        }
+        let mut want = String::from("x");
+        let wr = rfc_encode(&v, &mut want);
+        overflowed += usize::from(wr.is_err());
+        let mut got = String::from("x");
+        assert_eq!(
+            (encode_slice(&v, &mut got), &got),
+            (wr, &want),
+            "encode_slice {v:?}"
+        );
+        let mut got = String::from("x");
+        assert_eq!(
+            (encode_into(v.iter().copied(), &mut got), &got),
+            (wr, &want),
+            "encode_into {v:?}"
+        );
+        // And back. Near 2^32 the decoder can overflow where the encoder did not
+        // (its sum starts at the last insertion point): RFC 3492 section 6.4.
+        let p = &want[1..];
+        let (mut got, mut back) = (Vec::new(), Vec::new());
+        let r = decode_to_vec(p, &mut got);
+        assert_eq!((r, &got), (rfc_decode(p, &mut back), &back), "decode {p}");
+        if wr.is_ok() && r.is_ok() {
+            assert_eq!(got, v);
+        }
+    }
+    // long labels that decode, long ones that fail part of the way, encodings that
+    // overflow, some of them while stepping over code points (which the faster
+    // way adds up in one step)
+    let stepped_over = STEPPED_OVER.load(Ordering::Relaxed);
+    assert!(
+        decoded > 500 && failed > 100 && overflowed > 100 && stepped_over > 50,
+        "{decoded} {failed} {overflowed} {stepped_over}"
+    );
 }

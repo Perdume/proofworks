@@ -9,6 +9,7 @@
 //! (an allowlist, a blocklist, a same-site test, a certificate name) is about a
 //! different host than the request made with the other.
 
+use alloc::collections::BTreeSet;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -303,12 +304,11 @@ fn single_uts46(c: char, transitional: bool) -> Option<String> {
 
 fn notes_for(input: &str) -> Vec<Note> {
     let mut notes = Vec::new();
-    let mut seen: Vec<char> = Vec::new();
+    let mut seen: BTreeSet<char> = BTreeSet::new();
     for c in input.chars() {
-        if c.is_ascii() || seen.contains(&c) {
+        if c.is_ascii() || !seen.insert(c) {
             continue;
         }
-        seen.push(c);
         let u = single_uts46(c, false);
         if let Status::Deviation(m) = uts46::status(c) {
             notes.push(Note {
