@@ -1,0 +1,2 @@
+# fixture bytes are the test: never convert them
+fixtures/* -text
