@@ -119,6 +119,13 @@ proof of its regular binary64 path in August 2026 (with `extra_shift = 9`);
 the Rust port keeps `extra_shift = 6` and also has f32, subnormal and
 power-of-two paths, which these certificates cover.
 
+The bits-to-decimal step is also a Lean 4 theorem: `zmij_f64_correct` and
+`zmij_f32_correct` in [`lean/Floatproof.lean`](../../lean/Floatproof.lean)
+state that for every positive finite bit pattern the decimal the model returns
+is the shortest one that round-trips and the correctly rounded one among
+those, checked by the Lean kernel alone (no Mathlib, no `native_decide`;
+`make lean`, about 95 s on 4 cores). [PROOF.md §14](PROOF.md) explains it.
+
 ### yyjson 0.13.0 and yy_double.c (the yy algorithm)
 
 yy is ibireme's double-to-decimal algorithm, used by yyjson and described in
