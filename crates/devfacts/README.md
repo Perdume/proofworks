@@ -245,12 +245,13 @@ Safari	macOS	ko
 Chrome	macOS	ko
 ```
 
-Each missing combination is a partial row: pass the `missing` list back as `existing_rows` to force exactly those cases in. PICT model text works as well as `parameters` (sub-models such as `{A, B, C} @ 3`, `~invalid` values, `IN`, `LIKE`, parameter-to-parameter comparisons). Constraint mistakes do not fail silently: a contradiction names the constraints involved, and a value no row can hold or a constraint that excludes nothing is a warning:
+Each missing combination is a partial row: pass the `missing` list back as `existing_rows` to force exactly those cases in. PICT model text works as well as `parameters` (sub-models such as `{A, B, C} @ 3`, `~invalid` values, `IN`, `LIKE`, parameter-to-parameter comparisons). Constraint mistakes do not fail silently: a contradiction names the constraints involved, and a constraint value the parameter does not have, a value no row can hold, or a constraint that excludes nothing is a warning:
 
 ```console
 $ devfacts call --summary test_matrix '{"mode":"generate","parameters":{"Retries":[0,1,3],"Timeout":["1s","30s"],"Cache":["on","off"]},"constraints":["IF [Retries] > 0 THEN [Timeout] = \"30s\"","[Cache] = \"on\"","[Retries] >= 1","[Timeout] = \"1s\""]}'
 devfacts: no row satisfies the constraints: these 3 contradict each other (removing any one of them makes a row possible): constraints[0]: IF [Retries] > 0 THEN [Timeout] = "30s" | constraints[2]: [Retries] >= 1 | constraints[3]: [Timeout] = "1s"
 $ devfacts call test_matrix '{"mode":"generate","parameters":{"OS":["Linux","macOS","Windows"],"Browser":["Chrome","Edge","Safari"]},"constraints":["IF [OS] <> \"macOS\" THEN [Browser] <> \"Safari\"","IF [OS] = \"Mac OS\" THEN [Browser] <> \"Edge\""]}' | python3 -c 'import json,sys; print(*json.load(sys.stdin)["warnings"], sep="\n")'
+constraints[1]: "Mac OS" is not a value of [OS]
 constraints[1]: IF [OS] = "Mac OS" THEN [Browser] <> "Edge" excludes no row: it holds for every combination (is a value or parameter in its condition misspelled?)
 ```
 

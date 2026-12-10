@@ -18,6 +18,7 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | [email-validation](email-validation/SKILL.md) | writing or reviewing an email regex or validator, sign-up and invitation code, a domain allow-list (only `@company.com` may join, SSO domain restriction), code that splits an address at the `@`; "a valid address is rejected" (`+`, apostrophes, new TLDs, IDN) | `proofkit emailguard` ([emailguard](../crates/emailguard)) |
 | [http-caching](http-caching/SKILL.md) | writing or reviewing `Cache-Control`, `Expires`, `ETag` or `Vary`, setting up a CDN (Cloudflare, CloudFront, Fastly, Vercel, Netlify) or nginx `proxy_cache`; "users still get the old JS after a deploy", "the login page got cached", "another user's data showed up", "no-cache still caches" | `proofkit httpcache` ([httpcache](../crates/httpcache)) |
 | [version-ranges](version-ranges/SKILL.md) | writing, reviewing or widening a dependency range in `package.json`, `Cargo.toml`, `requirements.txt`, `pyproject.toml` or `go.mod`; "does this version satisfy the range", `^0.x`, `~=`, pre-releases, "is 1.7.0-1 past the fix", whether a `python_version` marker applies, ranges copied between ecosystems | `proofkit semverreq`, `proofkit verdiff`, `proofkit check version` ([semverreq](../crates/semverreq), [verdiff](../crates/verdiff), [proofkit](../crates/proofkit)), MCP `semver_check`, `python_requirement_check` |
+| [pairwise-tests](pairwise-tests/SKILL.md) | designing combination tests (browser x OS x locale, config and feature-flag matrices, table-driven and parametrized tests), finding the combinations an existing test table misses, cutting an oversized suite; "too many combinations", "pairwise", PICT models | `proofkit covarr` ([covarr](../crates/covarr)), MCP `test_matrix` |
 
 ## Install
 
@@ -73,6 +74,12 @@ developers (`cargo install --git https://github.com/Perdume/proofworks neiscount
   filter file lists; `gitignore-doctor` says which file and line decide, that a tracked file
   is never ignored, which `!` lines git never applies, and which files an edit would newly
   ignore or expose, before it is written.
+- **Coverage recounted, not assumed.** Pairwise skills and servers generate a table and
+  trust it ([PictMCP](https://github.com/takeyaqa/pictmcp), archived in March 2026, says its
+  cases "do not guarantee complete coverage"), or have the model write it. `pairwise-tests`
+  recounts every pair of any table with `covarr check`, names the combinations an existing
+  test table misses and the rows that break a constraint, and extends the table with only
+  the missing rows instead of replacing the suite.
 - **Nothing to install but one binary.** No Python or Node runtime, no network at run time.
 
 ## Writing a skill here

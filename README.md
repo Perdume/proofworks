@@ -139,6 +139,8 @@ devfacts의 도구는 proofkit MCP 서버에 그대로 들어 있다. `proofkit 
   도메인 제한)을 쓰거나 리뷰할 때 새 정규식을 만들지 않고, 형식 확인·수신 확인·도메인 허가를 나눈 뒤 `emailguard`로
   RFC·HTML 판정과 실제 라이브러리 12개의 해석을 확인. 허용목록에는 모든 라이브러리가 같은 주소로 읽는 평범한 주소만
   받는 6개 언어 코드(코퍼스 110,618건으로 검증)를 씀
+- [pairwise-tests](skills/pairwise-tests/SKILL.md): 조합 테스트 표를 손으로 쓰지 않고 `covarr`로 만들고 모든 쌍을
+  다시 세며, 기존 테스트 표가 놓친 조합과 제약을 어긴 행을 줄 번호로 찾아 빠진 행만 덧붙임(3원 상호작용은 하위 모델로만)
 
 skill이 부르는 도구(`cronspec`, `globdiff`, `lockdiff`, `textmeasure`, `emailguard` …)는 모두 `proofkit <도구>` 하위
 명령으로 들어 있어서, 플러그인과 함께 설치할 바이너리는 proofkit 하나다(생기부 바이트용 `neiscount`만 따로).

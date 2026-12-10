@@ -1,0 +1,13 @@
+# Service start-up options. Driver x Pool x TLS have broken together before,
+# so those three get every 3-way combination; the rest stay pairwise.
+Driver:   postgres, mysql, sqlite
+Pool:     off, 5, 50
+TLS:      off, on, verify-full
+Cache:    none, memory, redis
+LogLevel: error, info, debug
+Metrics:  off, on
+Locale:   en, ko
+
+{ Driver, Pool, TLS } @ 3
+
+IF [Driver] = "sqlite" THEN [TLS] = "off" AND [Pool] = "off";

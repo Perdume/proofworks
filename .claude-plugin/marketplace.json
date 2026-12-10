@@ -9,7 +9,7 @@
     {
       "name": "proofworks",
       "source": "./skills",
-      "description": "Skills backed by zero-dependency, conformance-checked tools: cron schedules as each scheduler reads them (GitHub Actions, Kubernetes, crontab, Quartz, EventBridge), glob patterns as the tool that reads them does (.gitignore, .dockerignore, ESLint, Jest, tsconfig, CODEOWNERS, npm files), why git ignores a file and how to fix .gitignore, dependency version ranges as npm, Cargo, pip and Go read them, security reviews that prove where two parsers read the same URL, address, cookie, JSON, upload or archive differently, dependency update reviews that summarise a lockfile change and flag tampering, date format strings rendered as each library prints them, text lengths counted in the unit each program, database and SMS gateway uses, email address checks and domain allow-lists tested against twelve real mail libraries, and HTTP caching headers judged as browsers and CDNs apply them. One binary (proofkit) runs every tool and serves them as one MCP server.",
+      "description": "Skills backed by zero-dependency, conformance-checked tools: cron schedules as each scheduler reads them (GitHub Actions, Kubernetes, crontab, Quartz, EventBridge), glob patterns as the tool that reads them does (.gitignore, .dockerignore, ESLint, Jest, tsconfig, CODEOWNERS, npm files), why git ignores a file and how to fix .gitignore, dependency version ranges as npm, Cargo, pip and Go read them, security reviews that prove where two parsers read the same URL, address, cookie, JSON, upload or archive differently, dependency update reviews that summarise a lockfile change and flag tampering, date format strings rendered as each library prints them, text lengths counted in the unit each program, database and SMS gateway uses, email address checks and domain allow-lists tested against twelve real mail libraries, HTTP caching headers judged as browsers and CDNs apply them, and pairwise test tables whose every combination is recounted. One binary (proofkit) runs every tool and serves them as one MCP server.",
       "category": "development",
       "tags": [
         "cron",
@@ -26,7 +26,9 @@
         "date-format",
         "text-length",
         "http-caching",
-        "cdn"
+        "cdn",
+        "testing",
+        "pairwise"
       ]
     }
   ]

@@ -569,13 +569,16 @@ fn seed_problem(inp: &Input, i: usize) -> Option<String> {
     })
 }
 
-/// Constraint mistakes that change the table without failing: a value that
+/// Constraint mistakes that change the table without failing: a value the
+/// parameter does not have named in a constraint, a value that
 /// no valid row can hold (often a misspelled value in a constraint, or
 /// constraints that together rule it out), and a constraint that excludes
 /// nothing (often a misspelled value in its condition).
 fn warnings(inp: &Input, prep: &Prepared) -> Vec<String> {
     let m = &inp.model;
-    let mut out = Vec::new();
+    // The parser's own notes first: a constraint value the parameter does not
+    // have, a value with a `#` in it (a comment on the wrong line).
+    let mut out: Vec<String> = m.warnings.iter().take(MAX_WARNINGS).map(|(line, w)| format!("{}: {w}", inp.origin.place(*line))).collect();
     if prep.cons.is_empty() {
         return out;
     }

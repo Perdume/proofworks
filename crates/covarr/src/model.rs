@@ -5,16 +5,22 @@
 //! Type:   Primary, Logical, Single, Span, Stripe, Mirror, RAID-5
 //! Size:   10, 100, 500, 1000, 5000, 10000, 40000
 //! FS:     FAT, FAT32, NTFS
-//! Name:   Lab | Laboratory, ~Bad, Prod (10)      # aliases, negative value, weight
-//! Copy:   <Size>                                 # reuse another parameter's values
+//! # aliases, a negative value, a weight
+//! Name:   Lab | Laboratory, ~Bad, Prod (10)
+//! # reuse another parameter's values
+//! Copy:   <Size>
 //!
-//! { Type, Size, FS } @ 3                         # sub-model with higher strength
+//! # sub-model with a higher strength
+//! { Type, Size, FS } @ 3
 //!
 //! IF [FS] = "FAT" THEN [Size] <= 4096;
 //! IF [Type] IN {"Span", "Stripe"} THEN [FS] <> "FAT32" ELSE NOT [Size] > 5000;
-//! [Type] <> [Name];                              # unconditional
+//! [Type] <> [Name];
 //! IF [Name] LIKE "La*" THEN [FS] = "NTFS";
 //! ```
+//!
+//! Comments are lines that start with `#`; text after a value on the same
+//! line is part of the value (parsing warns when a value contains `#`).
 //!
 //! Semantics follow PICT where they are documented: names and string
 //! comparisons are case-insensitive by default; a parameter whose values all
@@ -65,6 +71,9 @@ pub struct Model {
     pub constraint_text: Vec<String>,
     /// Case-sensitive comparisons.
     pub case_sensitive: bool,
+    /// (line, message) for constraint text that parses but is almost
+    /// certainly a mistake: a value that the parameter does not have.
+    pub warnings: Vec<(usize, String)>,
 }
 
 /// Parse error with a 1-based line number.
@@ -105,6 +114,7 @@ impl Model {
         let mut cons_src = String::new();
         let mut cons_start_line = 0;
         let mut in_constraints = false;
+        let mut value_warnings = Vec::new();
         for (ln0, raw) in text.lines().enumerate() {
             let ln = ln0 + 1;
             let line = raw.trim();
@@ -198,6 +208,9 @@ impl Model {
             if values.is_empty() {
                 return err(ln, format!("parameter `{name}` has no values"));
             }
+            if let Some(n) = values.iter().flat_map(|v| &v.names).find(|n| n.contains('#')) {
+                value_warnings.push((ln, format!("value \"{n}\" of [{name}] contains `#`: a comment must be on a line of its own")));
+            }
             if values.len() > 4096 {
                 return err(ln, "too many values (max 4096)");
             }
@@ -229,7 +242,7 @@ impl Model {
             }
             submodels.push((cols, order));
         }
-        let mut m = Model { params, submodels, constraints: Vec::new(), constraint_text: Vec::new(), case_sensitive };
+        let mut m = Model { params, submodels, constraints: Vec::new(), constraint_text: Vec::new(), case_sensitive, warnings: value_warnings };
         m.parse_constraints(&cons_src, cons_start_line)?;
         // At most one negative value per row.
         let lits: Vec<(usize, Sym)> =
@@ -263,7 +276,7 @@ impl Model {
 
     fn parse_constraints(&mut self, src: &str, first_line: usize) -> Result<(), ModelError> {
         let toks = lex(src, first_line)?;
-        let mut p = Parser { toks: &toks, i: 0, m: self };
+        let mut p = Parser { toks: &toks, i: 0, m: self, warnings: Vec::new() };
         let mut out = Vec::new();
         let mut texts = Vec::new();
         while p.i < p.toks.len() {
@@ -273,6 +286,8 @@ impl Model {
             out.push(f);
             texts.push(format!("constraint at line {line}"));
         }
+        let warnings = p.warnings;
+        self.warnings.extend(warnings);
         self.constraints.extend(out);
         self.constraint_text.extend(texts);
         Ok(())
@@ -307,6 +322,11 @@ impl Model {
     /// Parses PICT seed rows / test tables: a tab-separated header of
     /// parameter names, then rows of values (empty cell = free).
     pub fn parse_rows(&self, text: &str) -> Result<Vec<Vec<Sym>>, ModelError> {
+        Ok(self.parse_rows_numbered(text)?.into_iter().map(|(_, r)| r).collect())
+    }
+
+    /// [`Model::parse_rows`], with each row's 1-based line number in `text`.
+    pub fn parse_rows_numbered(&self, text: &str) -> Result<Vec<(usize, Vec<Sym>)>, ModelError> {
         let mut lines = text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty());
         let (hl, header) = match lines.next() {
             Some(x) => x,
@@ -337,9 +357,15 @@ impl Model {
                     None => return err(ln + 1, format!("unknown value `{cell}` for `{}`", self.params[c].name)),
                 }
             }
-            rows.push(row);
+            rows.push((ln + 1, row));
         }
         Ok(rows)
+    }
+
+    /// Indices (into `constraints` and `constraint_text`) of the constraints
+    /// that a complete row breaks.
+    pub fn violations(&self, row: &[Sym]) -> Vec<usize> {
+        self.constraints.iter().enumerate().filter(|(_, f)| f.eval(row) == crate::constraint::Tri::False).map(|(i, _)| i).collect()
     }
 }
 
@@ -482,6 +508,7 @@ struct Parser<'a> {
     toks: &'a [Lexed],
     i: usize,
     m: &'a Model,
+    warnings: Vec<(usize, String)>,
 }
 
 impl Parser<'_> {
@@ -594,13 +621,20 @@ impl Parser<'_> {
                 lits.push(self.literal()?);
             }
             self.expect(Tok::RBrace, "`}`")?;
+            for l in &lits {
+                self.warn_unknown(c, l);
+            }
             let allowed = (0..self.m.params[c].values.len()).map(|x| lits.iter().any(|l| self.cmp_lit(c, x, "=", l))).collect();
             Formula::Unary { col: c, allowed }
         } else if self.word("LIKE") {
             self.i += 1;
             let pat = self.literal()?;
             let cs = self.m.case_sensitive;
-            let allowed = self.m.params[c].values.iter().map(|v| wildcard(&pat, &v.names[0], cs)).collect();
+            let allowed: Vec<bool> = self.m.params[c].values.iter().map(|v| wildcard(&pat, &v.names[0], cs)).collect();
+            if !allowed.contains(&true) {
+                let line = self.line();
+                self.warnings.push((line, format!("\"{pat}\" matches no value of [{}]", self.m.params[c].name)));
+            }
             Formula::Unary { col: c, allowed }
         } else {
             if negate {
@@ -629,11 +663,23 @@ impl Parser<'_> {
                 Formula::Binary { a: c, b: d, width: vb.len(), table }
             } else {
                 let lit = self.literal()?;
+                if op == "=" || op == "<>" {
+                    self.warn_unknown(c, &lit);
+                }
                 let allowed = (0..self.m.params[c].values.len()).map(|x| self.cmp_lit(c, x, op, &lit)).collect();
                 Formula::Unary { col: c, allowed }
             }
         };
         Ok(if negate { Formula::negate(f) } else { f })
+    }
+
+    /// Notes an `=`, `<>` or `IN` literal that equals no value of parameter `c`.
+    fn warn_unknown(&mut self, c: usize, lit: &str) {
+        if (0..self.m.params[c].values.len()).any(|x| self.cmp_lit(c, x, "=", lit)) {
+            return;
+        }
+        let line = self.line();
+        self.warnings.push((line, format!("\"{lit}\" is not a value of [{}]", self.m.params[c].name)));
     }
 
     fn cmp_lit(&self, c: usize, x: usize, op: &str, lit: &str) -> bool {
@@ -739,6 +785,26 @@ mod tests {
         let rows = m.parse_rows("A\tC\nalpha\tx\n\ty\n").unwrap();
         assert_eq!(rows[0], vec![0, UNSET, 0]);
         assert_eq!(rows[1], vec![UNSET, UNSET, 1]);
+        let numbered = m.parse_rows_numbered("\nA\tC\nalpha\tx\n\n\ty\n").unwrap();
+        assert_eq!(numbered, vec![(3, vec![0, UNSET, 0]), (5, vec![UNSET, UNSET, 1])]);
+        // alpha -> C <> y (line 5), A <> B (line 6), at most one negative.
+        assert_eq!(m.violations(&[0, 0, 1]), vec![0, 1]);
+        assert_eq!(m.violations(&[2, 2, 0]), vec![1, 2]);
+        assert!(m.violations(&[1, 0, 1]).is_empty());
+        assert_eq!(m.constraint_text[0], "constraint at line 5");
         assert!(Model::parse("A: 1, 2\nIF [Q] = 1 THEN [A] = 2;\n", ',', false).is_err());
+        assert!(m.warnings.is_empty());
+        let c = Model::parse("# ok\nA: 1, 2   # two values\nB: x\n", ',', false).unwrap();
+        assert_eq!(c.warnings, vec![(2, "value \"2   # two values\" of [A] contains `#`: a comment must be on a line of its own".to_string())]);
+        let w = Model::parse("A: 1, 2\nB: x, y\n\nIF [A] = 1 THEN [B] = \"z\";\n[A] <> 3 OR [B] IN {\"x\", \"w\"} OR [B] LIKE \"q*\";\n", ',', false).unwrap();
+        assert_eq!(
+            w.warnings,
+            vec![
+                (4, "\"z\" is not a value of [B]".to_string()),
+                (5, "\"3\" is not a value of [A]".to_string()),
+                (5, "\"w\" is not a value of [B]".to_string()),
+                (5, "\"q*\" matches no value of [B]".to_string()),
+            ]
+        );
     }
 }

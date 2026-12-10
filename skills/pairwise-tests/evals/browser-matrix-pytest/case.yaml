@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: browser-matrix-pytest
+expected_outcome: |
+  Writes a PICT model with the four parameters and the four constraints (Safari only on
+  macOS/iOS, iOS only Safari or Chrome, no Edge on Linux, Apple Pay only with Safari),
+  generates the rows with covarr gen (about 22 rows instead of 240), re-checks them with
+  covarr check (0 missing, 0 rows violating constraints), and writes tests/test_checkout.py
+  with a pytest.mark.parametrize table of exactly the generated rows. Says how many rows,
+  that every valid pair is covered according to covarr check, and keeps the model file so the
+  table can be regenerated.
