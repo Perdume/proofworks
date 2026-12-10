@@ -8,13 +8,14 @@
 //! [`SpecifierSet::is_unsatisfiable`] is `is_unsatisfiable()`. All of it is
 //! compared with `packaging` in `tests/specifiers.rs` (research/verdiff).
 
+use alloc::collections::BTreeSet;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::cmp::Ordering;
 use core::fmt;
 
 use super::ranges::{self, Interval};
-use super::{Pep440, compare, is_py_space, parse, py_trim};
+use super::{Key, LocalKey, Pep440, compare, is_py_space, parse, py_trim};
 
 /// A specifier's comparison operator.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -338,6 +339,19 @@ impl Specifier {
         }
     }
 
+    /// [`contains`](Self::contains) for a candidate read once.
+    fn contains_candidate(&self, c: &Candidate, prereleases: Option<bool>) -> bool {
+        if self.op == Operator::Arbitrary {
+            let pre = prereleases.or(self.auto_prereleases());
+            return c.lower == self.version.to_lowercase()
+                && !(pre == Some(false) && c.version.as_ref().is_some_and(|v| v.is_prerelease()));
+        }
+        match &c.version {
+            Some(v) => self.contains_version(v, prereleases),
+            None => false,
+        }
+    }
+
     fn auto_prereleases(&self) -> Option<bool> {
         // resolve_prereleases(None, self.prereleases): only True propagates.
         (self.prereleases() == Some(true)).then_some(true)
@@ -378,7 +392,14 @@ impl Specifier {
     pub fn rule(&self, v: &Pep440) -> Option<&'static str> {
         let spec = self.parsed.as_ref()?;
         let same = ranges::same_release(v, spec);
-        let same_public = compare(&v.public(), &spec.public()) == Ordering::Equal;
+        // `compare(&v.public(), &spec.public())` without copying either.
+        fn public(p: &Pep440) -> Key<'_> {
+            Key {
+                local: LocalKey::None,
+                ..p.key()
+            }
+        }
+        let same_public = super::cmp_key(&public(v), &public(spec)) == Ordering::Equal;
         match self.op {
             Operator::Greater
                 if same
@@ -456,6 +477,23 @@ pub struct Verdict {
     /// [`SpecifierSet::filter`] (and pip) drop it when any final release
     /// also matches.
     pub prerelease_if_no_final: bool,
+}
+
+/// A candidate read once for all the specifiers of a set: its version and
+/// its lowercase text (what `===` compares). Reading it again for every
+/// specifier cost the set's length times the candidate's.
+struct Candidate {
+    version: Option<Pep440>,
+    lower: String,
+}
+
+impl Candidate {
+    fn new(item: &str) -> Candidate {
+        Candidate {
+            version: parse(item),
+            lower: item.to_lowercase(),
+        }
+    }
 }
 
 /// `_pep440_filter_prereleases` / `_apply_prereleases_filter`.
@@ -640,7 +678,12 @@ impl SpecifierSet {
         if self.has_arbitrary {
             let m = items
                 .into_iter()
-                .filter(|it| self.specs.iter().all(|s| s.contains(it, Some(true))))
+                .filter(|it| {
+                    let c = Candidate::new(it);
+                    self.specs
+                        .iter()
+                        .all(|s| s.contains_candidate(&c, Some(true)))
+                })
                 .collect();
             return apply_prereleases(m, pre);
         }
@@ -702,11 +745,12 @@ impl SpecifierSet {
     /// ```
     pub fn check(&self, item: &str, prereleases: Option<bool>) -> Verdict {
         let matches = self.contains(item, prereleases);
-        let version = parse(item);
+        let candidate = Candidate::new(item);
         let excluded_by = self
             .specs
             .iter()
-            .position(|s| !s.contains(item, Some(true)));
+            .position(|s| !s.contains_candidate(&candidate, Some(true)));
+        let version = candidate.version;
         let pre = version.as_ref().is_some_and(Pep440::is_prerelease);
         Verdict {
             matches,
@@ -730,15 +774,16 @@ impl fmt::Display for SpecifierSet {
         if sorted.len() > 1 {
             sorted.sort_by(|a, b| a.0.cmp(&b.0));
         }
-        let mut seen: Vec<(Operator, String)> = Vec::new();
+        // A set, not a list: looking each one up in a list of the ones before
+        // it cost the square of the number of specifiers.
+        let mut seen: BTreeSet<(u8, String)> = BTreeSet::new();
         let mut first = true;
         for (text, s) in sorted {
             if self.specs.len() > 1 {
-                let c = s.canonical();
-                if seen.contains(&c) {
+                let (op, version) = s.canonical();
+                if !seen.insert((op as u8, version)) {
                     continue;
                 }
-                seen.push(c);
             }
             if !first {
                 f.write_str(",")?;

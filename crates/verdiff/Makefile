@@ -19,6 +19,8 @@
 #               environments (55056 evaluations), all == packaging 26.3
 #             - robustness: 300k random strings, 200k random specifier
 #               sets and 200k requirement/marker strings never panic; accepts deterministic; orders antisymmetric
+#             - robustness: linear time on the shapes that took the square of
+#               their size (long numbers, many `!=`, value==value markers)
 #
 # verify-full also runs oracle-drift (scripts/oracle-drift.sh verdiff): the pinned
 # oracle re-derives the committed corpus in a scratch directory and any byte

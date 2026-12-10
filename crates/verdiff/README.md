@@ -176,7 +176,10 @@ Measured against the three reference implementations (research/round25):
 them, and `compare()` matches node-semver's ordering on 112 pairs — 0
 mismatches. A further 400k random strings were checked against packaging
 (research/round25/ver/LOG.txt). A 300k-string robustness fuzz guards against
-panics.
+panics, and a time test guards the inputs that once took the square of their
+size (a long number after `1.2.3-`, `a`, `.post` or `.dev`; thousands of `!=`
+specifiers in one set; many value-to-value marker comparisons): twice the
+input must take less than three times as long.
 
 ## API
 
