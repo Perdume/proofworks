@@ -13,6 +13,7 @@ use crate::ast::*;
 use crate::nfc::nfc;
 use crate::num::{Accuracy, BigFloat};
 use alloc::boxed::Box;
+use alloc::collections::BTreeMap;
 use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::vec;
@@ -21,6 +22,18 @@ use core::cmp::Ordering;
 
 /// Largest binary exponent rendered exactly when a number is formatted.
 const MAX_BITS: u64 = crate::canon::MAX_RENDER_BITS;
+
+/// Index of `name` in a list of `(name, _)` pairs sorted by name with no
+/// name twice, as every list of object attributes and every list derived
+/// from one in order is here: object values are built only by
+/// [`object_val`], and object types only from those values, in the order
+/// of another object type, or in the order of the first of the types being
+/// unified. It is the index the linear search for the first `name` would
+/// find, without walking the list: done for every attribute of an object,
+/// that walk took the square of the object's size.
+fn find_sorted<T>(list: &[(Vec<u8>, T)], name: &[u8]) -> Option<usize> {
+    list.binary_search_by(|(k, _)| k.as_slice().cmp(name)).ok()
+}
 
 /// cty types. Object attributes are kept sorted by name.
 #[derive(Clone, Debug, PartialEq)]
@@ -52,7 +65,7 @@ impl Type {
     }
     fn attr(&self, name: &[u8]) -> Option<&Type> {
         match self {
-            Type::Object(a) => a.iter().find(|(k, _)| k == name).map(|(_, t)| t),
+            Type::Object(a) => find_sorted(a, name).map(|i| &a[i].1),
             _ => None,
         }
     }
@@ -194,12 +207,18 @@ fn unknown_nn(t: Type) -> Value {
 }
 
 /// `ObjectVal`: keys sorted; a later duplicate replaces an earlier one.
+///
+/// A stable sort keeps duplicates in their order, so the last of each run
+/// of equal keys is the value that stays. (Inserting each key into the
+/// sorted list moved the whole list for keys written in descending order:
+/// 14 s for an object of 768 KiB.)
 fn object_val(mut items: Vec<(Vec<u8>, Value)>) -> Value {
-    let mut out: Vec<(Vec<u8>, Value)> = Vec::new();
-    for (k, v) in items.drain(..) {
-        match out.binary_search_by(|(x, _)| x.as_slice().cmp(&k)) {
-            Ok(i) => out[i].1 = v,
-            Err(i) => out.insert(i, (k, v)),
+    items.sort_by(|(a, _), (b, _)| a.cmp(b));
+    let mut out: Vec<(Vec<u8>, Value)> = Vec::with_capacity(items.len());
+    for (k, v) in items {
+        match out.last_mut() {
+            Some((last, x)) if *last == k => *x = v,
+            _ => out.push((k, v)),
         }
     }
     Value::Object(out)
@@ -451,7 +470,8 @@ fn conv_object_to_object(inp: &Type, out: &Type, unsafe_: bool) -> Option<Conv> 
         };
         let mut res = Vec::new();
         for (name, val) in kv {
-            let Some((_, c)) = convs.iter().find(|(n, _)| n == name) else {
+            // `convs` is in the order of `oa`
+            let Some((_, c)) = find_sorted(&convs, name).map(|i| &convs[i]) else {
                 continue;
             };
             let val = match c {
@@ -612,8 +632,9 @@ fn conv_object_to_map(inp: &Type, map_ety: &Type, unsafe_: bool) -> Option<Conv>
         };
         let mut elems = Vec::new();
         for (k, x) in kv {
-            let x = match convs.iter().find(|(n, _)| n == k) {
-                Some((_, c)) => c(x)?,
+            // `convs` is a part of `atys`, in its order
+            let x = match find_sorted(&convs, k) {
+                Some(i) => (convs[i].1)(x)?,
                 None => x.clone(),
             };
             elems.push((k.clone(), x));
@@ -640,19 +661,21 @@ fn conv_map_to_object(inp: &Type, out: &Type, unsafe_: bool) -> Option<Conv> {
         let Value::Map(_, kv) = v else {
             return Err(Fail::Panic);
         };
+        // `names` and `convs` are in the order of `oa`, `kv` and so `elems`
+        // in key order
         let mut elems = Vec::new();
         for (k, x) in kv {
-            if !names.contains(k) {
+            if names.binary_search(k).is_err() {
                 continue;
             }
-            let x = match convs.iter().find(|(n, _)| n == k) {
-                Some((_, c)) => c(x)?,
+            let x = match find_sorted(&convs, k) {
+                Some(i) => (convs[i].1)(x)?,
                 None => x.clone(),
             };
             elems.push((k.clone(), x));
         }
         for n in &names {
-            if !elems.iter().any(|(k, _)| k == n) {
+            if find_sorted(&elems, n).is_none() {
                 return Err(Fail::Error);
             }
         }
@@ -739,7 +762,22 @@ fn unify(types: &[Type], unsafe_: bool) -> Unified {
     } else if obj_c > 0 && tup_c > 0 {
         return (None, Vec::new());
     }
-    'pref: for want_idx in sort_types(types) {
+    let classes = type_classes(types);
+    let order = classes
+        .as_ref()
+        .and_then(|(reps, class)| sort_type_classes(types, reps, class))
+        .unwrap_or_else(|| sort_types(types));
+    // A candidate that one of the types cannot be converted to fails the
+    // same way as every later candidate of the same type: tried once, not
+    // once per element (a thousand numbers and one bool tried each number
+    // against all the others).
+    let mut failed = vec![false; classes.as_ref().map_or(0, |(reps, _)| reps.len())];
+    'pref: for want_idx in order {
+        if let Some((_, class)) = &classes {
+            if failed[class[want_idx]] {
+                continue;
+            }
+        }
         let want = &types[want_idx];
         let mut convs: Vec<Option<Conv>> = Vec::new();
         for (i, t) in types.iter().enumerate() {
@@ -748,13 +786,103 @@ fn unify(types: &[Type], unsafe_: bool) -> Unified {
                 continue;
             }
             match get_conversion(t, want, unsafe_) {
-                None => continue 'pref,
+                None => {
+                    if let Some((_, class)) = &classes {
+                        failed[class[want_idx]] = true;
+                    }
+                    continue 'pref;
+                }
                 Some(c) => convs.push(Some(c)),
             }
         }
         return (Some(want.clone()), convs);
     }
     (None, Vec::new())
+}
+
+/// Distinct types that [`type_classes`] tells apart, at most: past them
+/// [`unify`] compares every type with every other, as `sortTypes` does.
+const MAX_TYPE_CLASSES: usize = 64;
+
+/// The distinct types of `tys` (the index of the first of each, in order)
+/// and the class of every type, or `None` past [`MAX_TYPE_CLASSES`].
+fn type_classes(tys: &[Type]) -> Option<(Vec<usize>, Vec<usize>)> {
+    let mut reps: Vec<usize> = Vec::new();
+    let mut class = Vec::with_capacity(tys.len());
+    for (i, t) in tys.iter().enumerate() {
+        match reps.iter().position(|&r| tys[r] == *t) {
+            Some(c) => class.push(c),
+            None if reps.len() == MAX_TYPE_CLASSES => return None,
+            None => {
+                class.push(reps.len());
+                reps.push(i);
+            }
+        }
+    }
+    Some((reps, class))
+}
+
+/// [`sort_types`] computed on the classes of identical types: the same
+/// order, without comparing every type with every other (the square of the
+/// number of elements in time, and in memory for the edges).
+///
+/// `compare_types` gives the same answer for identical types, so an edge
+/// runs from every type of one class to every type of another or none does,
+/// and a type has the same in-degree as the others of its class. Each one
+/// taken from the queue lowers the in-degree of the classes after its own by
+/// one; the types of the classes that reach zero join the queue together, in
+/// the order of their indices, as Go's loop over the edges adds them. That
+/// needs `compare_types(a, b) == -compare_types(b, a)` (so an edge does not
+/// depend on which index comes first): `None` if two classes break it.
+fn sort_type_classes(tys: &[Type], reps: &[usize], class: &[usize]) -> Option<Vec<usize>> {
+    let m = reps.len();
+    // before[a * m + b]: an edge from every type of class a to every type of b
+    let mut before = vec![false; m * m];
+    for a in 0..m {
+        let ta = &tys[reps[a]];
+        if compare_types(ta, ta) != 0 {
+            return None;
+        }
+        for b in a + 1..m {
+            let tb = &tys[reps[b]];
+            let c = compare_types(ta, tb);
+            if compare_types(tb, ta) != -c {
+                return None;
+            }
+            if c < 0 {
+                before[a * m + b] = true;
+            } else if c > 0 {
+                before[b * m + a] = true;
+            }
+        }
+    }
+    let mut members: Vec<Vec<usize>> = vec![Vec::new(); m];
+    for (i, &c) in class.iter().enumerate() {
+        members[c].push(i);
+    }
+    let mut indeg: Vec<usize> = (0..m)
+        .map(|b| (0..m).filter(|&a| before[a * m + b]).map(|a| members[a].len()).sum())
+        .collect();
+    let mut result: Vec<usize> = (0..tys.len()).filter(|&i| indeg[class[i]] == 0).collect();
+    let mut freed = Vec::new();
+    let mut head = 0;
+    while head < result.len() {
+        let a = class[result[head]];
+        head += 1;
+        for b in 0..m {
+            if before[a * m + b] {
+                indeg[b] -= 1;
+                if indeg[b] == 0 {
+                    freed.extend_from_slice(&members[b]);
+                }
+            }
+        }
+        freed.sort_unstable();
+        result.append(&mut freed);
+    }
+    // Go's result slice is pre-sized; unfilled slots hold index 0.
+    result.resize(tys.len(), 0);
+    Some(result)
 }
 
 #[derive(Clone, Copy)]
@@ -818,7 +946,7 @@ fn unify_object_types(types: &[Type], unsafe_: bool, has_dyn: bool) -> Unified {
         let Type::Object(a) = t else {
             return (None, Vec::new());
         };
-        if a.len() != first.len() || a.iter().any(|(k, _)| !first.iter().any(|(f, _)| f == k)) {
+        if a.len() != first.len() || a.iter().any(|(k, _)| find_sorted(first, k).is_none()) {
             return unify_object_types_to_map(types, unsafe_);
         }
     }
@@ -2029,6 +2157,10 @@ impl Ev {
         if let Some(key) = key {
             let mut vals: Vec<(Vec<u8>, Value)> = Vec::new();
             let mut groups: Vec<(Vec<u8>, Vec<Value>)> = Vec::new();
+            // Where each key of `vals` or `groups` is (no key is there
+            // twice): a linear search for it at every element took the
+            // square of the number of keys.
+            let mut seen: BTreeMap<Vec<u8>, usize> = BTreeMap::new();
             for (k, v) in cv.elements() {
                 let c = self.child(ctx, Some(bind(k, v)));
                 if let Some(cond) = cond {
@@ -2088,13 +2220,17 @@ impl Ev {
                 let (vv, verr) = self.eval(val, Some(c))?;
                 err |= verr;
                 if *group {
-                    match groups.iter_mut().find(|(k, _)| *k == ks) {
-                        Some((_, g)) => g.push(vv),
-                        None => groups.push((ks, vec![vv])),
+                    match seen.get(&ks) {
+                        Some(&i) => groups[i].1.push(vv),
+                        None => {
+                            seen.insert(ks.clone(), groups.len());
+                            groups.push((ks, vec![vv]));
+                        }
                     }
-                } else if vals.iter().any(|(k, _)| *k == ks) {
+                } else if seen.contains_key(&ks) {
                     err = true;
                 } else {
+                    seen.insert(ks.clone(), vals.len());
                     vals.push((ks, vv));
                 }
             }
@@ -2375,4 +2511,60 @@ pub fn json_string(b: &[u8]) -> String {
     let mut s = String::new();
     json_str(&mut s, b);
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `sort_types` on the classes of identical types gives the order of
+    /// comparing every type with every other, on random lists drawn from a
+    /// few types of every kind.
+    #[test]
+    fn sorting_classes_of_types_keeps_the_order() {
+        let obj = |a: &[(&str, Type)]| {
+            Type::Object(a.iter().map(|(k, t)| (k.as_bytes().to_vec(), t.clone())).collect())
+        };
+        let list = |t: Type| Type::List(Box::new(t));
+        let pool = [
+            Type::Dynamic,
+            Type::String,
+            Type::Number,
+            Type::Bool,
+            list(Type::Number),
+            list(Type::String),
+            list(Type::Dynamic),
+            Type::Map(Box::new(Type::Number)),
+            Type::Map(Box::new(Type::String)),
+            Type::Set(Box::new(Type::Bool)),
+            Type::Tuple(Vec::new()),
+            Type::Tuple(vec![Type::Number]),
+            Type::Tuple(vec![Type::String]),
+            Type::Tuple(vec![Type::Number, Type::String]),
+            Type::Tuple(vec![Type::String, Type::Number]),
+            Type::Tuple(vec![Type::Dynamic, Type::Bool]),
+            obj(&[]),
+            obj(&[("a", Type::Number)]),
+            obj(&[("a", Type::String)]),
+            obj(&[("a", Type::Number), ("b", Type::String)]),
+            obj(&[("a", Type::String), ("b", Type::Number)]),
+            obj(&[("a", Type::Dynamic), ("b", list(Type::Bool))]),
+        ];
+        let mut x: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut next = |k: usize| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x % k as u64) as usize
+        };
+        for _ in 0..30_000 {
+            let len = 1 + next(14);
+            let kinds = 1 + next(pool.len());
+            let first = next(pool.len() - kinds + 1);
+            let tys: Vec<Type> = (0..len).map(|_| pool[first + next(kinds)].clone()).collect();
+            let (reps, class) = type_classes(&tys).expect("few types");
+            let order = sort_type_classes(&tys, &reps, &class).expect("antisymmetric");
+            assert_eq!(order, sort_types(&tys), "{tys:?}");
+        }
+    }
 }

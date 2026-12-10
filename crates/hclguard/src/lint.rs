@@ -116,15 +116,55 @@ pub fn line_col(src: &[u8], off: usize) -> (usize, usize) {
     (line, col)
 }
 
+/// [`line_col`] of offsets that only grow, each counted on from the one
+/// before. `lint` reports its findings in source order; counting every one
+/// from the start of the input took the square of the input's length on a
+/// file with a finding on every line, or many on one long line.
+struct Lines<'a> {
+    src: &'a [u8],
+    /// Offset counted up to.
+    at: usize,
+    /// 1-based line of `at`.
+    line: usize,
+    /// Offset of the first byte of that line.
+    line_start: usize,
+}
+
+impl<'a> Lines<'a> {
+    fn new(src: &'a [u8]) -> Self {
+        Lines {
+            src,
+            at: 0,
+            line: 1,
+            line_start: 0,
+        }
+    }
+
+    fn line_col(&mut self, off: usize) -> (usize, usize) {
+        let off = off.min(self.src.len());
+        if off < self.at {
+            return line_col(self.src, off);
+        }
+        for (i, &b) in self.src[self.at..off].iter().enumerate() {
+            if b == b'\n' {
+                self.line += 1;
+                self.line_start = self.at + i + 1;
+            }
+        }
+        self.at = off;
+        (self.line, off - self.line_start + 1)
+    }
+}
+
 fn finding(
-    src: &[u8],
+    lines: &mut Lines,
     rule: Rule,
     start: usize,
     end: usize,
     detail: &'static str,
     fix: Option<Fix>,
 ) -> Finding {
-    let (line, column) = line_col(src, start);
+    let (line, column) = lines.line_col(start);
     Finding {
         rule,
         start,
@@ -165,7 +205,7 @@ pub fn parse_finding(src: &[u8], e: &ParseError) -> Finding {
     } else {
         Rule::Syntax
     };
-    finding(src, rule, e.span.0, e.span.1, e.summary, None)
+    finding(&mut Lines::new(src), rule, e.span.0, e.span.1, e.summary, None)
 }
 
 /// Run all rules. A file Terraform rejects yields a single HG000 finding
@@ -176,12 +216,13 @@ pub fn lint(src: &[u8]) -> Vec<Finding> {
     }
     let toks = lex(src);
     let mut out = Vec::new();
+    let mut lines = Lines::new(src);
     for (i, t) in toks.iter().enumerate() {
         let text = &src[t.start..t.end];
         match t.ty {
             T::NumberLit if text.iter().any(|&b| b == b'e' || b == b'E') => {
                 out.push(finding(
-                    src,
+                    &mut lines,
                     Rule::ExponentNumber,
                     t.start,
                     t.end,
@@ -197,7 +238,7 @@ pub fn lint(src: &[u8]) -> Vec<Finding> {
                         replacement: b"\"\"".to_vec(),
                     };
                     out.push(finding(
-                        src,
+                        &mut lines,
                         Rule::EmptyHeredoc,
                         t.start,
                         close.end,
@@ -207,10 +248,10 @@ pub fn lint(src: &[u8]) -> Vec<Finding> {
                 }
             }
             T::TemplateInterp | T::TemplateControl if text.ends_with(b"~") => {
-                out.push(finding(src, Rule::StripMarker, t.start, t.end, "", None));
+                out.push(finding(&mut lines, Rule::StripMarker, t.start, t.end, "", None));
             }
             T::TemplateSeqEnd if text.starts_with(b"~") => {
-                out.push(finding(src, Rule::StripMarker, t.start, t.end, "", None));
+                out.push(finding(&mut lines, Rule::StripMarker, t.start, t.end, "", None));
             }
             _ => {}
         }

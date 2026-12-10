@@ -219,7 +219,13 @@ fn number_len(d: &[u8], p: usize) -> usize {
 }
 
 /// Length of the `Comment` rule at `p`, or 0.
-fn comment_len(d: &[u8], p: usize) -> usize {
+///
+/// `no_close_from` is where a search for `*/` already reached the end of
+/// the input without finding one: no `*/` starts at or after it, so a later
+/// `/*` (the scanner only moves forward) is not a comment either, without
+/// walking to the end again. Without it, `/*` and a line break repeated
+/// took the square of the input's length.
+fn comment_len(d: &[u8], p: usize, no_close_from: &mut usize) -> usize {
     let rest = &d[p..];
     if rest.first() == Some(&b'#') || rest.starts_with(b"//") {
         // up to and including the first '\n', or to the end of input
@@ -229,10 +235,16 @@ fn comment_len(d: &[u8], p: usize) -> usize {
         }
     } else if rest.starts_with(b"/*") {
         // the '*' of the opener is not reused: "/*/" is not a comment
-        let body = &rest[2..];
-        match body.windows(2).position(|w| w == b"*/") {
+        let from = p + 2;
+        if from >= *no_close_from {
+            return 0;
+        }
+        match d[from..].windows(2).position(|w| w == b"*/") {
             Some(i) => 2 + i + 2,
-            None => 0,
+            None => {
+                *no_close_from = from;
+                0
+            }
         }
     } else {
         0
@@ -313,7 +325,8 @@ enum MainAction {
 }
 
 /// Longest match over the expression-mode rules, earliest rule winning ties.
-fn scan_main(d: &[u8], p: usize) -> (MainAction, usize) {
+/// `no_close_from` is [`comment_len`]'s memory, kept across calls.
+fn scan_main(d: &[u8], p: usize, no_close_from: &mut usize) -> (MainAction, usize) {
     use MainAction::*;
     use TokenType as T;
     let mut best: (MainAction, usize) = (Tok(T::Invalid), 0);
@@ -331,7 +344,7 @@ fn scan_main(d: &[u8], p: usize) -> (MainAction, usize) {
     offer(Skip, sp, &mut best);
     offer(Tok(T::NumberLit), number_len(d, p), &mut best);
     offer(Tok(T::Ident), ident_len(d, p), &mut best);
-    offer(Tok(T::Comment), comment_len(d, p), &mut best);
+    offer(Tok(T::Comment), comment_len(d, p, no_close_from), &mut best);
     offer(Tok(T::Newline), newline_len(d, p), &mut best);
     let two = d.get(p + 1).copied();
     let two_tok = match (b, two) {
@@ -451,6 +464,8 @@ pub fn lex(src: &[u8]) -> Vec<Token> {
     let mut ret_braces: Vec<i64> = Vec::new();
     let mut heredocs: Vec<HeredocState> = Vec::new();
     let mut p = 0usize;
+    // no "*/" starts at or after this offset (see `comment_len`)
+    let mut no_close_from = usize::MAX;
 
     macro_rules! fret {
         () => {
@@ -461,7 +476,7 @@ pub fn lex(src: &[u8]) -> Vec<Token> {
     'scan: while p < d.len() {
         match mode {
             Mode::Main => {
-                let (act, n) = scan_main(d, p);
+                let (act, n) = scan_main(d, p, &mut no_close_from);
                 let (s, e) = (p, p + n);
                 p = e;
                 match act {
