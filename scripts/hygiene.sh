@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Workspace-wide hygiene rule shared by every crate (CANDIDATES.md §2):
+# Workspace-wide hygiene rule shared by every crate (candidates/CANDIDATES.md §2):
 # `cargo tree -e normal -p <crate>` must print the crate itself and nothing else.
 # Crate-specific rules (no_std, forbid(unsafe_code), wasm32 build) live in each
 # crate's own `make verify`, because SIMD crates isolate unsafe differently.

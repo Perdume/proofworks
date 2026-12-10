@@ -16,6 +16,8 @@
 #   make skills          agent skills in skills/: build the binaries their examples run,
 #                        then check format, links, evals and every console example
 #                        (scripts/skills-check.py, skills/README.md)
+#   make layout          candidate reports (CANDIDATES*.md) sit only in candidates/
+#                        (scripts/layout.sh, candidates/README.md); part of `make verify`
 #
 # A crate takes part by shipping crates/<crate>/Makefile with `verify` and
 # `verify-full` targets. Those targets run from inside the crate directory.
@@ -23,8 +25,8 @@
 
 CRATES := $(sort $(patsubst crates/%/Makefile,%,$(wildcard crates/*/Makefile)))
 
-.PHONY: verify verify-full hygiene list toolchain publish-check cli skills lean
-verify: $(CRATES:%=verify.%)
+.PHONY: verify verify-full hygiene list toolchain publish-check cli skills layout lean
+verify: layout $(CRATES:%=verify.%)
 verify-full: $(CRATES:%=verify-full.%)
 hygiene: $(CRATES:%=hygiene.%)
 
@@ -33,6 +35,9 @@ list:
 
 hygiene.%:
 	@scripts/hygiene.sh $*
+
+layout:
+	@scripts/layout.sh
 
 lean:
 	@$(MAKE) --no-print-directory -C lean verify

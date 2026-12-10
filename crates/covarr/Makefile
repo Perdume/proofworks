@@ -1,4 +1,4 @@
-# covarr gates (CANDIDATES.md §2.2). Run from crates/covarr (the root Makefile does).
+# covarr gates (candidates/CANDIDATES.md §2.2). Run from crates/covarr (the root Makefile does).
 #
 #   make verify       quick gate (<= 60 s of checks on 4 vCPU after the build)
 #   make verify-full  verify + full benchmark re-run (60 s per instance, ~12 min on 4 vCPU)

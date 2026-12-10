@@ -1,4 +1,4 @@
-# ipresolve gates (CANDIDATES-9.md §4). Run from the repository root as
+# ipresolve gates (candidates/CANDIDATES-9.md §4). Run from the repository root as
 # `make verify.ipresolve`, or here as `make verify`.
 #
 # verify (quick, no network; ~40 s on 4 vCPU from a cold build; x86_64 or

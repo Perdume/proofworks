@@ -10,7 +10,7 @@ floatproof는 외부 의존성 없는 실수 출력 라이브러리이자 검사
 
 코드는 `crates/floatproof/`, 실제 crate를 돌리는 하네스와 오라클은 `research/floatproof/`에 있다. 증명 방법은 [crates/floatproof/PROOF.md](../../crates/floatproof/PROOF.md).
 
-## 게이트 결과 (CANDIDATES-3.md §1)
+## 게이트 결과 (candidates/CANDIDATES-3.md §1)
 
 | # | 게이트 | 결과 | 근거 |
 |---|---|---|---|
@@ -77,7 +77,7 @@ libstdc++의 "정확한 정수"는 C++ 표준의 최소 문자 수 규칙(`[char
 
 ## 정정: 업스트림 Lean 증명
 
-CANDIDATES-3.md는 "Żmij의 증명은 공개되지 않았다"고 썼다. 구현 중 확인해 보니 C++ zmij 저장소에 2026년 8월 25일 Lean 증명(`test/Zmij.lean`, 커밋 ba6e574)이 들어갔다. 대상은 binary64 정칙 경로이고 `extra_shift = 9`(7월 22일 커밋 45e20ca에서 바뀜)다. 그 전의 Python 검증 스크립트(`verify.py`, `EXTRA_SHIFT = 6`)는 11월 29일에 삭제됐다.
+candidates/CANDIDATES-3.md는 "Żmij의 증명은 공개되지 않았다"고 썼다. 구현 중 확인해 보니 C++ zmij 저장소에 2026년 8월 25일 Lean 증명(`test/Zmij.lean`, 커밋 ba6e574)이 들어갔다. 대상은 binary64 정칙 경로이고 `extra_shift = 9`(7월 22일 커밋 45e20ca에서 바뀜)다. 그 전의 Python 검증 스크립트(`verify.py`, `EXTRA_SHIFT = 6`)는 11월 29일에 삭제됐다.
 
 serde_json이 쓰는 Rust 포트 zmij 1.0.23(7월 13일 배포)은 `extra_shift = 6` 상수를 유지하고 f32, 비정규, 2의 거듭제곱 경로를 따로 가진다. 그래서 업스트림 증명은 이 바이너리의 상수를 덮지 않고, floatproof 인증서가 덮는다. 명성 축은 "최초 증명"에서 "배포된 Rust 포트와 그 f32·비정규·비정칙 경로에 대한 독립 인증서"로 좁혀 기록한다.
 

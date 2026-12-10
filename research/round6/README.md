@@ -1,4 +1,4 @@
-# Phase 0 6차 발굴 프로브 (CANDIDATES-6.md의 실측 근거)
+# Phase 0 6차 발굴 프로브 (candidates/CANDIDATES-6.md의 실측 근거)
 
 2026-12-09, 같은 컨테이너. 오라클은 외부 테스트 스위트/표준이라 저장소에 넣지 않고 fetch 명령만 둔다. 원문 수치는 각 폴더 `LOG.txt`.
 

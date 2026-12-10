@@ -1,4 +1,4 @@
-# patchguard gates (CANDIDATES-2.md §2.4). Run from the repository root as
+# patchguard gates (candidates/CANDIDATES-2.md §2.4). Run from the repository root as
 # `make verify.patchguard`, or here as `make verify`.
 #
 # verify (quick, no network, no oracles; ~30 s on 4 vCPU from a cold build):

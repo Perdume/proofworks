@@ -1,6 +1,6 @@
 # mimeguard research harness
 
-Scripts behind `crates/mimeguard` (CANDIDATES-7.md ①). The round-7 probe
+Scripts behind `crates/mimeguard` (candidates/CANDIDATES-7.md ①). The round-7 probe
 that selected the candidate is in `research/round7/mime/`; this folder holds
 the oracles the implementation is measured against. Raw outputs: `LOG.txt`.
 

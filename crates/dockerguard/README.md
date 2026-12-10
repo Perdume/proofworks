@@ -9,7 +9,7 @@ Python, JavaScript or Rust. Those parsers disagree with buildkit on heredocs,
 line continuation, parser directives and Unicode, and every disagreement is a
 line the scanner checks that `docker build` never runs, or a line `docker
 build` runs that the scanner never sees. The best-known case is in
-[CANDIDATES-5.md](../../CANDIDATES-5.md): a `USER 1000` written inside a
+[CANDIDATES-5.md](../../candidates/CANDIDATES-5.md): a `USER 1000` written inside a
 `RUN <<END` heredoc is shell text to buildkit, so the image runs as root, but
 Checkov 3.4.14 reads it as a USER instruction and passes its root-user check.
 dockerguard parses with buildkit's rules, so it sees the image buildkit
