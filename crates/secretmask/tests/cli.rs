@@ -38,7 +38,11 @@ fn run(dir: &Path, args: &[&str], stdin: &[u8]) -> Output {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    c.stdin.take().unwrap().write_all(stdin).unwrap();
+    // a run that fails before it reads its input (a bad map) may close the
+    // pipe first: that is its answer, not an error of the test
+    if let Err(e) = c.stdin.take().unwrap().write_all(stdin) {
+        assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "{e}");
+    }
     c.wait_with_output().unwrap()
 }
 
@@ -83,7 +87,7 @@ fn check_report_matches_the_record_and_fails() {
     let report = out(&o);
     no_secret_in(&report, &pairs);
     assert!(
-        err(&o).contains("진짜형 6건, 검증 불가 22건, 예시·변조 11건 → 실패"),
+        err(&o).contains("진짜형 11건, 검증 불가 23건, 예시·변조 14건 → 실패"),
         "{}",
         err(&o)
     );
@@ -163,7 +167,7 @@ fn check_json_counts_and_skips_binary_files() {
     // One JSON line per file with secrets (CLI.md).
     let text = out(&o);
     let files: Vec<Json> = text.lines().map(|l| json::parse(l).unwrap()).collect();
-    assert_eq!(files.len(), 6);
+    assert_eq!(files.len(), 7);
     assert!(
         files
             .iter()
@@ -178,7 +182,7 @@ fn check_json_counts_and_skips_binary_files() {
             .filter(|x| x.get("severity").and_then(Json::as_str) == Some(sev))
             .count()
     };
-    assert_eq!((n("high"), n("medium"), n("low")), (6, 22, 11));
+    assert_eq!((n("high"), n("medium"), n("low")), (11, 23, 14));
     let f0 = files[0].get("findings").unwrap().as_arr().unwrap()[0].clone();
     assert!(
         f0.get("rule")
