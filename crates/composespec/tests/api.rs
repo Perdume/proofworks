@@ -127,6 +127,84 @@ fn raw_env_file_format() {
     assert_eq!(parse_kvfile(&long[1..], &none).unwrap(), Vec::<String>::new());
 }
 
+/// A `.env` of `levels` lines after the first, each `times` references to the line before:
+/// its last value is `10 * times^levels` bytes long.
+fn chain(levels: usize, times: usize) -> String {
+    let mut text = String::from("V0=aaaaaaaaaa\n");
+    for i in 1..=levels {
+        text += &format!("V{i}={}\n", format!("${{V{}}}", i - 1).repeat(times));
+    }
+    text
+}
+
+#[test]
+fn references_beyond_the_allowance_are_unsupported_not_a_result() {
+    use std::time::{Duration, Instant};
+    let limit = composespec::MAX_EXPANSION;
+    let unsupported = |fs: &MemFs, cwd: &str, env: &[(&str, &str)], what: &str| {
+        let t = Instant::now();
+        let e = config(&opts(cwd, env), fs).expect_err(what);
+        assert_eq!(e.kind, ErrorKind::Unsupported, "{what}: {}", e.message);
+        assert!(e.message.starts_with("unsupported: ") && e.message.contains("docker compose has no such limit"), "{what}: {}", e.message);
+        assert!(e.message.len() < 250, "{what}: {} bytes of message", e.message.len());
+        assert!(t.elapsed() < Duration::from_secs(5), "{what}: {:?}", t.elapsed());
+        e.message
+    };
+
+    // a project `.env` of 446 bytes whose last value is a gigabyte
+    let mut fs = MemFs::new();
+    fs.insert("/w/x/compose.yaml", "services:\n  web:\n    image: x${V0}\n");
+    fs.insert("/w/x/.env", chain(8, 10));
+    assert!(unsupported(&fs, "/w/x", &[], "chain in .env").contains("16 MiB"));
+    // a shorter chain is read like any file
+    fs.insert("/w/x/.env", chain(4, 10));
+    let p = config(&opts("/w/x", &[]), &fs).expect("short chain");
+    assert!(p.yaml.contains("image: xaaaaaaaaaa\n"), "{}", p.yaml);
+
+    // the same file as a service's env_file
+    let mut fs = MemFs::new();
+    fs.insert("/w/y/compose.yaml", "services:\n  web:\n    image: x\n    env_file: [big.env]\n");
+    fs.insert("/w/y/big.env", chain(8, 10));
+    unsupported(&fs, "/w/y", &[], "chain in env_file");
+
+    // one long variable of the shell, named in string after string of the compose file:
+    // the allowance is for the project, not for one string
+    let long = "v".repeat(1 << 20);
+    let services = |n: usize| {
+        let mut text = String::from("services:\n");
+        for i in 0..n {
+            text += &format!("  s{i}:\n    image: x\n    labels:\n      l: ${{V}}\n");
+        }
+        text
+    };
+    let mut fs = MemFs::new();
+    fs.insert("/w/z/compose.yaml", services(limit / long.len()));
+    let p = config(&opts("/w/z", &[("V", &long)]), &fs).expect("at the allowance");
+    assert_eq!(p.variables.len(), limit / long.len());
+    assert!(p.yaml.len() > limit);
+    fs.insert("/w/z/compose.yaml", services(limit / long.len() + 1));
+    unsupported(&fs, "/w/z", &[("V", &long)], "one string more than the allowance");
+    // far beyond it, the answer is as short and as quick
+    fs.insert("/w/z/compose.yaml", services(20_000));
+    unsupported(&fs, "/w/z", &[("V", &long)], "20,000 strings");
+
+    // the other limit of the interpolation model: 256 references that can recurse
+    let mut fs = MemFs::new();
+    fs.insert("/w/d/compose.yaml", format!("services:\n  web:\n    image: x{}\n", "${A:-y}".repeat(256)));
+    assert!(unsupported(&fs, "/w/d", &[], "256 defaults").contains("256 in one value"));
+    fs.insert("/w/d/compose.yaml", format!("services:\n  web:\n    image: x{}\n", "${A:-y}".repeat(255)));
+    let p = config(&opts("/w/d", &[]), &fs).expect("255 defaults");
+    assert!(p.yaml.contains(&format!("image: x{}\n", "y".repeat(255))), "{}", p.yaml);
+    // and fewer references around a long text: every level reads it again
+    let around = |k: usize, text: usize| format!("services:\n  web:\n    image: x{}{}{}\n", "${A:-".repeat(k), "y".repeat(text), "}".repeat(k));
+    fs.insert("/w/d/compose.yaml", around(200, 1 << 20));
+    assert!(unsupported(&fs, "/w/d", &[], "200 levels around a megabyte").contains("256 in one value"));
+    fs.insert("/w/d/compose.yaml", around(15, 1 << 20));
+    let p = config(&opts("/w/d", &[]), &fs).expect("15 levels around a megabyte");
+    let rest = "name: d\nservices:\n  web:\n    image: x\n    networks:\n      default: null\nnetworks:\n  default:\n    name: d_default\n";
+    assert_eq!(p.yaml.len(), rest.len() + (1 << 20));
+}
+
 fn scratch(name: &str) -> std::path::PathBuf {
     let d = std::env::temp_dir().join(format!("composespec-cli-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();

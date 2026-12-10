@@ -54,7 +54,7 @@ proofkit lockdiff --git origin/main package-lock.json
 예외는 git과 똑같이 동작하는 것이 목적인 두 도구다. [gitconfig](crates/gitconfig)는 git config의 결과 코드(0, 1, 3, 128)를,
 [ignorespec](crates/ignorespec)의 `check`/`why`는 git check-ignore의 결과 코드(0 무시됨, 1 하나도 무시 안 됨, 128 오류)를
 그대로 쓴다. 두 도구도 사용 오류만은 git의 129 대신 2로 통일했다. [satkit](crates/satkit)은 SAT 대회 관례(`solve` 10 sat,
-20 unsat, 0 unknown, `maxsat` 30 optimum)를 따르고 사용 오류만 2다. [seatplan](crates/seatplan) `solve`는 시간 안에 배치를 못 찾으면 3이다. [proctor](crates/proctor) `solve`도 같다(0 배정, 1 규칙 충돌, 3 작업량 초과; `check`는 0 모두 지킴, 1 어김). [hwp5read](crates/hwp5read)는 암호·배포용·보안(DRM) 문서를 3으로 따로 알린다(손상·한글 문서 아님은 1).
+20 unsat, 0 unknown, `maxsat` 30 optimum)를 따르고 사용 오류만 2다. [seatplan](crates/seatplan) `solve`는 시간 안에 배치를 못 찾으면 3이다. [locarr](crates/locarr) `gen --rows N`도 예산 안에 N행에 닿지 못하면 3이다. [proctor](crates/proctor) `solve`도 같다(0 배정, 1 규칙 충돌, 3 작업량 초과; `check`는 0 모두 지킴, 1 어김). [hwp5read](crates/hwp5read)는 암호·배포용·보안(DRM) 문서를 3으로 따로 알린다(손상·한글 문서 아님은 1). 이 문서를 바꾸는 [hwpconv](crates/hwpconv)도 같다(여러 파일 중 하나라도 손상이면 1, 그렇지 않고 잠긴 문서가 있으면 3).
 
 ## 오류 메시지
 

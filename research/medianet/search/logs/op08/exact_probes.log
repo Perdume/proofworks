@@ -5,3 +5,7 @@
 # group-prefix rest with h = 11 (maj_cnf.py 9 11 --heights ...), kissat 4.0.4 -q, no proof
 # 4,3,2 sha256 8867283eb600d34b: exit 124 after 3000s 
 # 5,1,1,1,1 sha256 7631571d6fec792f: s UNSATISFIABLE exit 20 after 1499s 
+# 2026-12-09 20:35-21:24 UTC (restart after a container restart at 19:09 killed the 18:57 runs)
+# 5,1,1,1,1 h=11 with DRAT: s UNSATISFIABLE, kissat --unsat 981 s, drat-trim 1,586 s, s VERIFIED (GRP_5_1_1_1_1_lb12.cert)
+# 5,1,1,1,1 h=1..10 with DRAT: all UNSAT and VERIFIED in 211 s
+# 4,3,2 sha256 8867283eb600d34b: kissat --sat --seed=1 and --seed=2 stopped after 2,944 s each, kissat --unsat stopped after 2,481 s (6-hour stop rule); no answer

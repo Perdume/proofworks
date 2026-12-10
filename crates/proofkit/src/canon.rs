@@ -12,7 +12,7 @@ pub struct Form {
 
 /// Every canonical form, in the order `proofkit list` prints them.
 pub const FORMS: &[Form] = &[
-    Form { name: "json", about: "RFC 8785 JSON Canonicalization Scheme (sorted keys, shortest numbers)", run: |t| jcs::canonicalize(t).map_err(|_| "not well-formed JSON".to_string()) },
+    Form { name: "json", about: "RFC 8785 JSON Canonicalization Scheme (sorted keys, shortest numbers)", run: |t| jcs::canonicalize(t).map_err(|e| e.to_string()) },
     Form { name: "url", about: "WHATWG URL serialization, as a browser's location.href", run: |t| urlguard::Url::parse(t).map(|u| u.href()).map_err(|e| e.to_string()) },
     Form { name: "ip", about: "RFC 5952 text of an IPv6 address; strict dotted-quad IPv4", run: |t| ipcanon::canonical(t).ok_or_else(|| "not an IP address in strict form".to_string()) },
     Form { name: "cidr", about: "address/prefix with the address in canonical text", run: |t| ipcanon::canonical_prefix(t).ok_or_else(|| "not an address/prefix with a network address".to_string()) },
@@ -53,6 +53,18 @@ mod tests {
             let once = canonicalize(form, input).unwrap();
             assert_eq!(canonicalize(form, &once).as_deref(), Ok(once.as_str()), "{form}");
         }
+    }
+
+    #[test]
+    fn json_nested_too_deep_is_an_error_and_says_so() {
+        let nested = |levels: usize| format!("{}{}", "[".repeat(levels), "]".repeat(levels));
+        assert_eq!(canonicalize("json", &nested(128)).as_deref(), Ok(nested(128).as_str()));
+        for levels in [129, 130, 1_000, 3_000_000] {
+            assert_eq!(canonicalize("json", &nested(levels)).unwrap_err(), "json: nested deeper than 128 levels", "{levels}");
+        }
+        // Without the closing brackets it is still the depth that stops the reading.
+        assert!(canonicalize("json", &"[".repeat(3_000_000)).unwrap_err().contains("nested deeper"));
+        assert_eq!(canonicalize("json", "[NaN]").unwrap_err(), "json: not well-formed JSON");
     }
 
     #[test]

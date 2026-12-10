@@ -1,0 +1,28 @@
+python 3.13.18 json.loads: reads 9998 levels, refuses 9999 (RecursionError; sys.getrecursionlimit() is 1000)
+go1.24.7 json.Unmarshal: reads 10000 levels, refuses 10001 (invalid character '[' exceeded max depth)
+node v22.23.5 JSON.parse: reads 50000000 levels (no limit found)
+python 3.13.18 json.loads: a wrong byte inside a string: refuses (UnicodeDecodeError)
+python 3.13.18 json.loads: a truncated sequence inside a string: refuses (UnicodeDecodeError)
+python 3.13.18 json.loads: a wrong byte outside a string: refuses (UnicodeDecodeError)
+python 3.13.18 json.loads: a byte order mark, as bytes: reads {'a': 1}
+python 3.13.18 json.loads: a byte order mark, as text: refuses (JSONDecodeError)
+go1.24.7 json.Unmarshal: a wrong byte inside a string: reads "[a�b]"
+go1.24.7 json.Unmarshal: a truncated sequence inside a string: reads "[a��]"
+go1.24.7 json.Unmarshal: a wrong byte outside a string: refuses (invalid character 'ÿ' looking for beginning of value)
+go1.24.7 json.Unmarshal: a byte order mark: refuses (invalid character 'ï' looking for beginning of value)
+node v22.23.5 JSON.parse(buffer.toString()): a wrong byte inside a string: reads ["a�b"]
+node v22.23.5 JSON.parse(buffer.toString()): a truncated sequence inside a string: reads ["a�"]
+node v22.23.5 JSON.parse(buffer.toString()): a wrong byte outside a string: refuses (SyntaxError)
+node v22.23.5 JSON.parse(buffer.toString()): a byte order mark: refuses (SyntaxError)
+node v22.23.5 new Response(bytes).json(): a wrong byte inside a string: reads ["a�b"]
+node v22.23.5 new Response(bytes).json(): a truncated sequence inside a string: reads ["a�"]
+node v22.23.5 new Response(bytes).json(): a wrong byte outside a string: refuses (SyntaxError)
+node v22.23.5 new Response(bytes).json(): a byte order mark: reads {"a":1}
+node v22.23.5 JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes)): a wrong byte inside a string: refuses (TypeError)
+node v22.23.5 JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes)): a truncated sequence inside a string: refuses (TypeError)
+node v22.23.5 JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes)): a wrong byte outside a string: refuses (TypeError)
+node v22.23.5 JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes)): a byte order mark: reads {"a":1}
+node v22.23.5 require() of a .json file: a wrong byte inside a string: reads ["a�b"]
+node v22.23.5 require() of a .json file: a truncated sequence inside a string: reads ["a�"]
+node v22.23.5 require() of a .json file: a wrong byte outside a string: refuses (SyntaxError)
+node v22.23.5 require() of a .json file: a byte order mark: reads {"a":1}

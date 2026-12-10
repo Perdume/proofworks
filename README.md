@@ -187,6 +187,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [ramsey](crates/ramsey) | 램지 그래프 검증기, RUP 증명을 남기는 한 정점 확장 탐색, 정규 표지, 대칭 램지 CNF 생성기, DRAT 검사기. R(5,5) 부분 결과의 인증서 |
 | [fastdate](crates/fastdate) | Joffe 64비트 날짜 알고리즘의 전범위 증명 + Joffe 날짜·시각 시리즈의 범위 주장 309개 판정(64비트는 증명서) + 엄격한 RFC 3339/HTTP-date 커널 |
 | [floatproof](crates/floatproof) | f16·bf16·FP8 최단 왕복 출력(전 비트 패턴 증명) + serde_json 실수 출력기 인증서(비트에서 텍스트까지, 실제 zmij 소스와 기계적 연결) |
+| [srscert](crates/srscert) | 재작성 시스템 종료성 증명서(자연수·arctic 행렬 해석) 검사기 + 콜라츠 잔여류 정리의 정확 판정기. Yolcu–Aaronson–Heule 재현, 새 mod 16·32 정리(그래프 정리 45건 전부 Lean 4 검증) |
 | [checkdigit](crates/checkdigit) | 검사 숫자 28종(Luhn·Verhoeff·Damm·GS1·ISBN·ISO 7064 전부·IBAN·사업자/법인/주민등록번호 등) 계산·검증 + 오류 종류별 미검출률 정확 계산. Verhoeff(1969) 미해결 질문의 답: 한 자리·자리바꿈·쌍둥이 오류를 모두 잡는 4자리 10진 코드(`q10-l4`, SAT 발견) |
 
 ### 파서 불일치 보안 도구 (같은 입력을 레이어마다 다르게 읽는 문제)
@@ -201,6 +202,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [mimeguard](crates/mimeguard) | WHATWG Content-Type 파서 + 브라우저/백엔드 charset 불일치 탐지 |
 | [dataurlguard](crates/dataurlguard) | WHATWG data: URL 파서 + 백엔드가 다르게 디코드하는 data: URL 탐지 |
 | [b64strict](crates/b64strict) | 정규형 전용 base64(전단사 증명) + 실제 디코더 25종 모델로 malleability 측정 |
+| [protocanon](crates/protocanon) | 스키마(FileDescriptorSet) 기반 protobuf 정규 바이트 검사기: 정규형 전단사(전수·무작위 검증) + 고정 파서 11종(Go·C++·Java·Python 각 2종, protobuf-es, protobuf.js, prost)이 다르게 읽는 입력을 ambiguous로 판정 |
 | [qsguard](crates/qsguard) | 쿼리스트링/form 파서 + HTTP 파라미터 폴루션 불일치 탐지 |
 | [cookieguard](crates/cookieguard) | RFC 6265bis 쿠키 저장·전송 알고리즘 + `__Host-`/`__Secure-` 강제 + 서버 스택 10종 Cookie 헤더 불일치 탐지 |
 | [cspguard](crates/cspguard) | Chromium과 같은 CSP Level 3 판정: 파서·폴백·소스 매칭·nonce/hash·`'strict-dynamic'`·다중/report-only 정책, 효과 없는 조합 린트 (Chromium 158 실측 6,750건 일치) |
@@ -310,6 +312,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [fairdraw](crates/fairdraw) | **공정한 추첨기**: 경품·주차·동호수·발표 순서·조 편성 추첨을 아무도 미리 정할 수 없고 누구나 다시 확인하게. 약속 번호를 먼저 공지하고, 추첨일 로또 번호와 주최자의 비밀을 섞어 뽑고, 검증 기록을 이 파일 하나에 붙이면 같은 결과인지·약속과 같은지 확인하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/fairdraw/dist/fairdraw.html)) + CLI. 엑셀 명단, 전화번호 뒤 4자리, 등수별·대기 순번. [drawproof](crates/drawproof) 엔진 |
 | [img2pdf](crates/img2pdf) | **사진을 PDF로**: 서류 사진·스캔·캡처 여러 장을 PDF 하나로. JPEG은 그림 데이터를 한 바이트도 바꾸지 않고 넣고(화질 손실 0), 휴대폰 EXIF 방향대로 바로 세우고, 위치정보·촬영 정보는 빼고, 용량 상한을 주면 그 안으로 줄이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/img2pdf/dist/img2pdf.html)) + CLI. 자르기·비스듬한 문서 펴기, pypdf·poppler로 검증 |
 | [gongmun](crates/gongmun) | 공문서 표기 점검·자동 수정 엔진: 날짜 `2026. 12. 9.`·틀린 요일, 24시각제 시각, 금액 `금113,560원(금일십일만삼천오백육십원)`과 한글 불일치, 항목 기호 1.→가.→1)→가)→(1)→(가)→①→㉮, `끝.`·붙임, 쌍점·쉼표·괄호와 괄호 뒤 조사, 맞춤법·띄어쓰기·다듬은 말·극존칭. 규칙마다 2025 행정업무운영 편람 쪽수 |
+| [hangulkit](crates/hangulkit) | 한글 처리 엔진(es-hangul 2.4.0과 같은 결과): 자모 분해·조합, 초성 검색(`ㄱㅅ`→`검색`), 받침, 조사(`URL`+으로/로→`URL로`), 숫자·금액 읽기와 되읽기, 공문서 금액 `금113,560원(금일십일만삼천오백육십원)`, 표준 발음, 로마자 표기, 두벌식 자판 변환. es-hangul 자체 테스트 965건·무작위 9,000건 차분 일치, 로마자 표기법 공식 예시 94건 대조, C 헤더·WASM·JS 래퍼 |
 | [dutyroster](crates/dutyroster) | **근무표 짜기**: 병동 3교대·2교대·당직 근무표를 조건(필요 인원, 경력자, 금지 순서, 연속 제한, 휴무 수, 요청, 공정성)을 [rostermodel](crates/rostermodel) 규칙으로 바꿔 MaxSAT([satkit](crates/satkit))으로 짜고, 사람이 모자라면 부족한 자리를 알려 주며, 손으로 고친 칸을 다시 점검하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/dutyroster/dist/dutyroster.html)) + CLI |
 | [gongmunapp](crates/gongmunapp) | **공문서 점검기**: 공문 본문을 붙여 넣으면 편람 표기 위반마다 밑줄과 이유·근거 쪽수를 보여 주고, 하나씩·종류별·전부 고쳐 처음 글과 비교한 뒤 복사하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/gongmun/dist/gongmun.html)) + CLI. 금액 한글 변환, 날짜·시각 변환, 민원 문서 모드 |
 | [neiscount](crates/neiscount) | 학교생활기록부 글자수 엔진: 나이스 바이트(기재요령 각주대로 한글 3·영문·숫자 1·엔터 1), 학교급·학년도별 영역 한도(2024 고, 2025·2026 초·중·고), 한도에 맞춰 문장 끝에서 자르기, 기재요령이 금지한 표현 16개 범주(공인어학시험·교외대회·대학명·부모 직업 등)를 근거 쪽수와 함께 찾음. 규칙은 학년도별 데이터 파일 |
@@ -323,6 +326,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [pseudocheck](crates/pseudocheck) | **가명처리 적정성 검사**: 엑셀·CSV 자료에서 나이·성별·지역·날짜 조합으로 혼자 드러나는 사람과 k명 미만 무리를 세고, 어디까지 뭉개면 k-익명성(과 l-다양성)을 맞추는지 최소 통과 조합을 모두 표로 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/pseudocheck/dist/pseudocheck.html)) + CLI. 식별자 열 지우기, 생년월일→나이, 주소 표기 흔들림, 읽지 못한 값 보고, 처리 내역 시트가 든 엑셀과 검토 보고서(.hwpx/.docx). 적정 여부는 판정하지 않음 |
 | [doccompare](crates/doccompare) | **문서 비교**: 계약서·규정·보도자료의 옛 판과 새 판(워드 .docx, 한글 .hwp·.hwpx, ODT, TXT, 붙여넣은 글을 섞어도 됨)에서 바뀐 곳을 낱말·글자 단위로 짚고, 금액·날짜·기간·비율·조항 번호 변경을 맨 위에 모아 "제5조(대금 지급) · 표 1 · 2행 3열"처럼 위치와 함께 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/doccompare/dist/doccompare.html)) + CLI. 나란히·한 줄 보기, 옮긴 문단, 변경 추적 수락·거부, 인쇄용 보고서·CSV. `wdiff`·`doctext`·`hwp5read`·`zipkit`·`hanenc` 묶음 |
 | [hwp5read](crates/hwp5read) | 한글 **.hwp(HWP 5.0) 본문 읽기** 엔진: 문단(개요 번호 1.·가.·글머리표 재구성), 표(합친 칸·캡션·표 안의 표), 머리말·꼬리말, 각주·미주, 글상자, 그림 참조를 doctext와 같은 블록 모형으로, 굵게·기울임·크기·정렬까지. 암호·배포용·DRM 문서는 판별해 안내만. 옛한글 PUA는 그대로 두고 경고. pyhwp 샘플과 옛한글 자리 뺀 일치 1.0000, 보도자료 23건 pdftotext 대조 가중 평균 0.992 |
+| [hwpconv](crates/hwpconv) | **한글(.hwp) 문서를 HWPX·워드·텍스트로**: 한컴오피스 없이 .hwp를 한글 HWPX(.hwpx), 워드(.docx), 마크다운, 텍스트로 바꾸고 문서 속 그림을 원래 파일 그대로 zip으로. 여러 파일은 zip 하나로. 표(합친 칸·표 안의 표·캡션), 굵게·기울임·밑줄·취소선·크기·글꼴, 정렬, 번호, 각주, 그림을 옮기고 빠지는 것(수식·도형·쪽 배치)은 파일마다 변환 보고서로. 암호·배포용·DRM 문서는 이유와 푸는 방법을 알리고 멈춤. 보도자료 23건을 앱 경로로 바꿔 LibreOffice·doctext로 다시 읽은 글자가 원문과 1.0000, 표 257개 행·열 일치. 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/hwpconv/dist/hwpconv.html)) + CLI. `hwp5read`·`docxwrite`·`hwpxwrite`·`zipkit` 묶음 |
 | [mp4kit](crates/mp4kit) | 동영상 그릇(MP4·MOV) 엔진: 프레임·소리 조각마다 위치·크기·시각·키프레임을 표에서 읽고(B 프레임, 회전, 편집 목록, 조각 MP4·크롬 녹화 파일, HEVC .mov), 재생 시각을 ffprobe와 패킷 단위로 똑같이 계산. 브라우저가 다시 부호화한 H.264와 원본 AAC를 목차(moov)가 앞에 오는 MP4로 담는다(4GB 넘으면 co64). 압축을 풀거나 부호화하지는 않음 |
 | [vidshrink](crates/vidshrink) | **동영상 용량 줄이기**: 휴대폰 동영상을 과제·공모전·보험 청구·메신저의 "n MB 이하"에 맞게. 브라우저 WebCodecs로 다시 압축(H.264)하고 소리(AAC)는 다시 압축하지 않고 원본 그대로 복사, 세로 영상의 회전과 장면 시각(가변 프레임 포함)을 지키는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/vidshrink/dist/vidshrink.html)) + 계획·점검 CLI. 아이폰 HEVC는 브라우저가 풀 수 있을 때만, ffprobe·ffmpeg로 검증 |
 | [chatlog](crates/chatlog) | **카톡 대화 정리**: 카카오톡 대화 내보내기 파일(PC·안드로이드·아이폰 .txt, .csv, 휴대폰 .zip)을 사람·기간·낱말·종류로 찾고 참여도를 보며, 원래 줄 번호와 원본 SHA-256·만든 시각이 붙은 증거용 문서(인쇄용 HTML, 엑셀)로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/chatlog/dist/chatlog.html)) + CLI. 붙여 넣은 대화일 수 있는 메시지는 지우지 않고 "원본 N번째 줄 확인"으로 표시, 이름·전화번호 가리기 |
@@ -360,6 +364,10 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 #### AI 답변을 한글·워드 문서로
 
 AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`](apps/aidoc/dist/aidoc.html)을 내려받아 더블클릭하고, 답변 아래 "복사" 단추로 복사한 글(또는 답변을 끌어 선택해 복사한 화면)을 위 칸에 붙여넣는다. 미리보기에서 기본·보고서·공문 양식을 고르고 **한글 문서 받기**(.hwpx)나 **워드 문서 받기**(.docx)를 누른다. 표는 표로, 목록은 목록으로, 코드는 고정폭 글꼴로 들어가고 `**`, `#`, `|---|` 같은 기호는 남지 않는다. 공문 양식은 제목을 1. 가. 1) 항목으로 바꾸고 끝에 "끝."을 붙이며 날짜·시각·금액 표기를 고친다. 메일이나 메신저에는 **깨끗한 글로 복사**. 명령줄에서는 `aidoc hwpx 답변.md --form gongmun`.
+
+#### 한글(.hwp) 파일을 HWPX·워드로
+
+한컴오피스가 없는 맥·리눅스·휴대폰에서 받은 .hwp를 고치거나 붙여 넣어야 할 때 [`apps/hwpconv/dist/hwpconv.html`](apps/hwpconv/dist/hwpconv.html)을 내려받아 더블클릭하고 .hwp 파일을 끌어 놓는다(여러 개도 된다). 미리보기로 문단과 표를 확인하고 **한글 HWPX 받기**(.hwpx, 한글 2014 이후)나 **워드 받기**(.docx)를 누른다. 마크다운·텍스트·그림 모음(.zip)도 받을 수 있고, 여러 파일은 **모두 한 번에 받기**로 zip 하나에 담긴다. 변환 보고서가 옮긴 것과 빠진 것(수식·도형·쪽 배치)을 알려 주고, 암호·배포용 문서는 푸는 방법을 알려 준다. 파일은 이 컴퓨터 밖으로 나가지 않는다. 명령줄에서는 `hwpconv docx 보고서.hwp`, `hwpconv report --json *.hwp`.
 
 #### 신분증 사본 보내기 전
 

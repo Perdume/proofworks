@@ -1,0 +1,6 @@
+# ecma: shortest weight-4 multiple of the CRC polynomial
+# found by: crtlog 0x42f0e1eba9ea3693 4 126800 4 1 64  (2026-12-09T16:45:12Z, 0.2 s)
+# exhaustive: every weight-4 multiple with lowest term x^0 and degree < 126800 was enumerated;
+# the minimum degree among them is 126765, so a 4-bit error is undetected from data length 126702 bits
+poly=0x42f0e1eba9ea3693 width=64 weight=4 degree=126765 bound=126800
+exps=0,28464,32767,126765

@@ -1,0 +1,14 @@
+### 2026-12-09T15:51:18Z $ hdsearch mitm 0xad93d23594c935a9 64 7 4400
+mitm w=7 N=4400 a=3 (1+2) b=3 (1+2) kbits=12 |A|=1.418e10 |B|=1.418e10 |A_t|~3461421 U-overhead=1.80e7 mode=sorted-list threads=4
+tables built in 0.4s (U_a=1, V_a=9673401, U_b=4399, V_b=9673401)
+RESULT poly=0xad93d23594c935a9 width=64 w=7 N=4400 L_w>=4400 (none of degree < 4400) secs=63.2 probes=14177981399
+### 2026-12-09T15:52:21Z $ hdsearch mitm 0xad93d23594c935a9 64 7 4929
+mitm w=7 N=4929 a=3 (1+2) b=3 (1+2) kbits=13 |A|=1.993e10 |B|=1.993e10 |A_t|~2433361 U-overhead=4.04e7 mode=sorted-list threads=4
+tables built in 0.6s (U_a=1, V_a=12140128, U_b=4928, V_b=12140128)
+RESULT poly=0xad93d23594c935a9 width=64 w=7 N=4929 L_w>=4929 (none of degree < 4929) secs=74.9 probes=19934090176
+### 2026-12-09T15:53:36Z $ hdsearch mitm 0xad93d23594c935a9 64 7 5521
+mitm w=7 N=5521 a=3 (1+2) b=3 (1+2) kbits=13 |A|=2.802e10 |B|=2.802e10 |A_t|~3420109 U-overhead=4.52e7 mode=sorted-list threads=4
+tables built in 0.7s (U_a=1, V_a=15232440, U_b=5520, V_b=15232440)
+HIT w=7 D=5002 exps=0,1956,2380,2654,4647,4800,5002
+FOUND weight=7 count=2 min_degree=5002
+RESULT poly=0xad93d23594c935a9 width=64 w=7 N=5521 L_w=5002 (exact: every weight-7 multiple of degree < 5521 enumerated) secs=125.5 probes=28017534640

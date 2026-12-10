@@ -10,7 +10,7 @@ Search, proof and benchmark tooling behind `crates/medianet`. Results: [RESULTS.
 | `exact/decode_circuit.py` | SAT model -> `.mm` program, re-checked on all 2^n inputs |
 | `exact/prove_lower_bound.sh` | refutes every h < G with kissat + DRAT and checks each proof with drat-trim; writes `certs/MAJ<n>_lb<G>.cert` (other instances: `ENC_ARGS`, `CERT`, `TITLE`) |
 | `exact/thr_exact.sh` | exact size of THR_k^n (k-th largest of n): refutes h = 1, 2, ... until a circuit appears; optional cube-and-conquer steps; writes `certs/THR<k>_<n>.cert` |
-| `exact/cube_prove.py` | cube-and-conquer refutation: cubes on the first gates, kissat --unsat + drat-trim per cube, a cover proof, and automatic re-splitting of cubes that run past `--split` seconds |
+| `exact/cube_prove.py` | cube-and-conquer refutation: cubes on the first gates, kissat --unsat + drat-trim per cube (`--lrat`: CaDiCaL + lrat-check, about 3x faster end to end on MAJ_7), a cover proof, automatic re-splitting of cubes that run past `--split` seconds, and `--resume` from a journal |
 | `exact/check_certs.py` | rebuilds every CNF named in `certs/MANIFEST.txt` and compares hashes, re-solves short steps and sample cubes, checks `exact/circuits/` on all inputs (`make certs`) |
 | `exact/LEMMAS.md` | proofs of the encoding rules: slice principle, duality, normal form, restriction counting, cube cover |
 | `exact/naive_cnf.py` | independent cross-check encoder (no symmetry breaking, full truth table) |
@@ -53,7 +53,8 @@ ENC_ARGS="--heights 2,2,3" CERT=SEL3x3_lb12 TITLE="median of 7 on sorted columns
   research/medianet/exact/prove_lower_bound.sh 7 10 /tmp/sel3   # ... >= 10, so sel3x3 >= 12, ~3.5 min
 research/medianet/exact/check_certs.py --solve 10 --cubes 3   # all records vs the encoder, ~1 min
 # MAJ_7 >= 17 from scratch (THR table first, then the restricted MAJ_7 chain), ~10 min on 4 cores
-# (MAJ_7 >= 18 needs s(3,6) = 15 first, ~5 h on 4 cores: make -C crates/medianet certs-maj7):
+# (MAJ_7 >= 18 needs s(3,6) = 15 first, ~5 h on 4 cores; MAJ_7 >= 19 another ~5 h of cubes;
+#  both: make -C crates/medianet certs-maj7):
 cd research/medianet/exact/certs
 for nk in "3 2" "4 2" "4 3" "5 2" "5 3" "5 4"; do ../thr_exact.sh $nk /tmp/thr; done
 RESTRICT=table6.txt RDEPTH=1 STRUCTURAL=1 CUBES=13 HMAX=13 ../thr_exact.sh 6 3 /tmp/thr

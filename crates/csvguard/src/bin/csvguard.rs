@@ -280,6 +280,13 @@ fn cmd_read(args: &Args) -> Result<bool, String> {
                 }
                 o.push_str("]\n");
             }
+            if reading.beyond_model() {
+                eprintln!(
+                    "{}: not followed to its end: the reader reads the same lines again and again, and the model stops there (runaway)",
+                    d.id()
+                );
+                return Ok(false);
+            }
             if let Some(e) = &reading.error {
                 print!("{o}");
                 eprintln!("{}: error: {e}", d.id());

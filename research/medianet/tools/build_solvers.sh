@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build the SAT tool chain used by research/medianet (and usable by other crates):
-# kissat (solver, DRAT output), CaDiCaL (second solver), drat-trim (proof checker).
+# kissat (solver, DRAT output), CaDiCaL (second solver, LRAT output), drat-trim and lrat-check
+# (proof checkers, both from the drat-trim repository).
 # Pinned commits so certificates are reproducible. Installs into ${PREFIX:-/tmp}.
 #
 #   tools/build_solvers.sh            # builds into /tmp/{kissat,cadical,drat-trim}
@@ -24,4 +25,4 @@ fetch drat-trim https://github.com/marijnheule/drat-trim.git "$DRATTRIM_REV"
 (cd "$PREFIX/drat-trim" && make >/dev/null)
 echo "kissat:    $PREFIX/kissat/build/kissat ($("$PREFIX/kissat/build/kissat" --version))"
 echo "cadical:   $PREFIX/cadical/build/cadical ($("$PREFIX/cadical/build/cadical" --version))"
-echo "drat-trim: $PREFIX/drat-trim/drat-trim"
+echo "drat-trim: $PREFIX/drat-trim/drat-trim, $PREFIX/drat-trim/lrat-check"

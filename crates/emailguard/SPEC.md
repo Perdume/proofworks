@@ -38,6 +38,10 @@ words of a display name (one word's trailing `[CFWS]`, the next one's leading) a
 the last word and `<`. There the strict grammar allows two folds in a row, which one CFWS
 does not, and the parser consumes two.
 
+Comments nest (`ccontent = ctext / quoted-pair / comment`) and the RFC sets no limit on how
+deep. The parser keeps the comments that are open in a list, not on the call stack, so a
+comment inside a comment costs it eight bytes of memory and no stack.
+
 ### HTML "valid email address" (`html::is_valid_email`)
 
 The HTML Standard's ABNF (4.10.5.1.5), which equals its regular expression on every corpus
@@ -66,8 +70,8 @@ bytes (or code points with the `u` flag).
 
 | id | call | kind | notes |
 |---|---|---|---|
-| `python` | `email.utils.parseaddr(s)`, CPython 3.13.18 | parser | the CVE-2023-27043 fix: rejects unbalanced parentheses, more than one address, `[` in the result |
-| `python-legacy` | `email.utils.parseaddr(s, strict=False)` | parser | the parser of Python <= 3.12.5 |
+| `python` | `email.utils.parseaddr(s)`, CPython 3.13.18 | parser | the CVE-2023-27043 fix: rejects unbalanced parentheses, more than one address, `[` in the result; comments and groups nested at most 100 deep (see below) |
+| `python-legacy` | `email.utils.parseaddr(s, strict=False)` | parser | the parser of Python <= 3.12.5; the same limit on nesting |
 | `email-validator` | `validate_email(s, check_deliverability=False).normalized`, 2.4.0 | validator | only ASCII inputs without `xn--` are modeled (`Reading::Unmodeled` otherwise): Unicode input goes through NFC and IDNA 2008 (`idna` 3.21) |
 | `django` | `EmailValidator()(s)`, Django 6.1.4 | validator | Python `re` semantics, including its case folding |
 | `go` | `net/mail.ParseAddress(s).Address`, Go 1.24.7 | parser | RFC 2047 words in display names, including the charset errors that reject |
@@ -82,6 +86,32 @@ bytes (or code points with the `u` flag).
 `tests/models.rs` requires every model to give the real library's result on every corpus
 string; `make verify-full` re-runs the real libraries.
 
+### Nesting in the Python models
+
+CPython's parser calls itself for every comment inside a comment (two frames) and for every
+group inside a group (one frame). Past the interpreter's recursion limit `parseaddr` does
+not return: it raises `RecursionError` (CVE-2023-36632; the CPython developers regard the
+exception as the intended answer to such input). Where that happens depends on the limit
+and on how deep the caller already is. Measured with CPython 3.13.18 at the default limit
+of 1,000 frames, called from the top of a script: from the 497th comment, or the 992nd
+group.
+
+The models therefore answer up to `python::MAX_NESTING` = 100 comments inside one another
+and 100 groups inside one another, and return `Reading::Unmodeled` beyond. An address with
+both at 100 takes CPython 300 frames more than a plain one (which takes 9), so CPython
+returns an answer for everything the models answer from any caller less than 690 frames
+deep. Comments or groups next to one another are not nesting, whatever their number.
+[`research/emailguard/oracles/nesting.py`](../../research/emailguard/oracles/nesting.py)
+measures the three figures and records CPython's answers for 205 addresses nested 1 to 100
+deep or with up to 500 comments or groups in a row (`tests/data/nesting-record.tsv`);
+`tests/nesting.rs` requires the models to give those answers.
+
+The other parsers do not recurse: Go counts comment depth in a loop and reads a group only
+at the top, Jakarta Mail counts nesting in a loop, and the validators are regular
+expressions or single passes. No model, judgment or scan in this crate uses more stack for
+one input than for another (`tests/nesting.rs`: 200,000 repetitions of each character that
+opens something, on a 256 KiB stack).
+
 ## desync
 
 `desync::analyze` runs every model and splits each accepted address into a local part and a
@@ -92,7 +122,16 @@ brackets. Domains are compared ASCII case-insensitively, local parts by value (c
 quoted strings unquoted). The verdict is `DomainSplit` when two accepting libraries read
 different domains (or one a domain and the other none), `LocalSplit` when only local parts
 differ, `Agree` otherwise. For parsers, `View::stable` says whether parsing the returned
-address again gives the same mailbox.
+address again gives the same mailbox; it is `None` when the returned address is outside
+that parser's model.
+
+A model that does not cover the string (`Analysis::unmodeled`) takes no part in the verdict.
+For email-validator that is every address with a non-ASCII character or an `xn--` label, so
+the command line reports it and goes on. For a parser it is only an address built to nest
+deeper than any person writes one, and a parser that was not run is not a parser that
+agrees: `emailguard desync` adds the finding `emailguard/parser-not-modeled` and exits 1.
+Every such address also has a hazard of at least medium severity (a comment, a `:`, a
+bracket or a line break), which `tests/nesting.rs` checks on generated addresses.
 
 ## Limits
 

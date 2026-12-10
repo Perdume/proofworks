@@ -6,8 +6,12 @@
 
 pub use jcs::Json;
 
-/// Parse a JSON document. `None` when it is not well-formed.
+/// Parse a JSON document. `None` when it is not well-formed, and when it is
+/// nested deeper than 128 levels, where the strict parser of `jsonguard` and
+/// `jcs::parse` both stop. `jcs::parse` is only handed what that strict
+/// parser has read.
 pub fn parse(text: &str) -> Option<Json> {
+    jsonguard::parse(text.as_bytes()).ok()?;
     jcs::parse(text).ok()
 }
 
@@ -184,6 +188,16 @@ mod tests {
             to_string_pretty(&v),
             "{\n  \"a\": 1,\n  \"b\": [\n    \"x\\n\\\"y\\\"\",\n    null,\n    true\n  ],\n  \"c\": {}\n}"
         );
+    }
+
+    #[test]
+    fn nesting_is_read_to_128_levels_and_no_further() {
+        let nested = |levels: usize| format!("{}{}", "[".repeat(levels), "]".repeat(levels));
+        assert!(parse(&nested(128)).is_some());
+        assert!(parse(&nested(130)).is_none());
+        // Deep enough to exhaust the stack of a parser without a limit.
+        assert!(parse(&nested(3_000_000)).is_none());
+        assert!(parse(&"{\"a\":".repeat(3_000_000)).is_none());
     }
 
     #[test]

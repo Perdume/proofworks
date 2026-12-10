@@ -65,7 +65,7 @@ impl<'a> Ctx<'a> {
         Ctx {
             fs,
             schema,
-            it: Interpolator::new(),
+            it: Interpolator::with_allowance(crate::MAX_EXPANSION),
             casts: interp::casts(),
             env: Env::new(),
             env_source: BTreeMap::new(),

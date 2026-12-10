@@ -111,8 +111,12 @@ pub struct Split {
 /// Where the six readings of a file differ.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Disagreement {
-    /// Per loader: its error, if it reported one.
+    /// Per loader: its error, if it reported one, or the limit its model stopped at
+    /// ([`is_model_limit`](crate::dialect::is_model_limit)).
     pub errors: [Option<&'static str>; 6],
+    /// The keys that the loaders read differently. A loader whose model stopped at a limit
+    /// has no reading and is not compared: its place in [`Split::values`] is `None`, as
+    /// for a loader that was not asked about.
     pub keys: Vec<Split>,
 }
 
@@ -133,6 +137,9 @@ pub fn disagreement(loads: &[Loaded; 6], among: &[Dialect]) -> Disagreement {
     for &i in &pick {
         out.errors[i] = loads[i].error;
     }
+    // a load that stopped at a limit of the model is no reading: "sets nothing" would be a
+    // claim about a loader that was not followed
+    let pick: Vec<usize> = pick.into_iter().filter(|&i| !loads[i].beyond_model()).collect();
     let keys: BTreeSet<&String> = pick.iter().flat_map(|&i| loads[i].vars.keys()).collect();
     for k in keys {
         let values: [Option<String>; 6] = core::array::from_fn(|i| loads[i].vars.get(k).cloned());

@@ -257,6 +257,8 @@ JSON_CASES = [
         {"lockfileVersion": 3, "packages": {"": {}, "node_modules/" + NASTY: {"version": "1.0.0" + NASTY}}}) + "}"]),
     ("wdiff", ["--json", "{f:계약금 1,000,000원 " + NASTY + "\n}", "{f:계약금 2,000,000원 " + NASTY + "\n}"]),
     ("wdiff", ["--json", "{f:" + NASTY + "}", "{f:" + NASTY + "}"]),
+    ("locarr", ["verify", "--json", "{f:# " + NASTY + "\nla 2 2 1 2 bar\n0 1\n1 0\n}", "{r:crates/locarr/catalog/anchors/LA_12_2^12.la}"]),
+    ("locarr", ["locate", "--json", "{r:crates/locarr/catalog/anchors/LA_12_2^12.la}", "{f:" + "pass\n" * 11 + "fail # " + NASTY + "\n}"]),
     ("saenggibu", ["--json", "--area", "behavior", "{f:" + NASTY + " 토익 900점\n}"]),
     ("saenggibu", ["--batch", "{r:apps/saenggibu/tests/fixtures/class-high.xlsx}", "--json"]),
     ("saenggibu", ["--batch", "{f:이름,세특\n" + NASTY.replace('"', "'") + ",\"" + NASTY.replace('"', '""') + "\"\n}", "--json"]),
@@ -321,10 +323,13 @@ JSON_CASES = [
     ("checkdigit", ["gen", "-s", "iban", "--json", "GBWEST12345698765432", NASTY]),
     ("checkdigit", ["profile", "-s", "luhn", "-n", "4..5", "--json"]),
     ("checkdigit", ["code", "--json", "{r:research/checkdigit/codes/q10_L3_all.txt}"]),
+    ("checksum", ["hd", "--json", "-n", "8", "crc32", NASTY, "0x1edc6f41"]),
+    ("checksum", ["witness", "--json", "{f:poly=0x04c11db7 width=32 weight=3 degree=91639\nexps=0,41678,91639\n}", "{f:" + NASTY + "}"]),
     ("httpcache", ["--json", "--compare", "-R", "Cache-Control: max-age=60, " + NASTY, "-R", "Set-Cookie: " + NASTY, "--after", "90"]),
     ("httpcache", ["--json", "{f:HTTP/1.1 200 OK\r\nCache-Control: no-cache=\"" + NASTY.replace('"', "") + "\"\r\nExpires: " + NASTY + "\r\n\r\n}"]),
     ("httpcache", ["--json", "--scenario", "{f:" + json.dumps({"id": NASTY, "response": {"headers": [["Vary", NASTY], ["Cache-Control", "max-age=9"]]},
                                                                "next": {"headers": [[NASTY, NASTY]]}, "after": 1}) + "\n{\"response\": 7}\n}"]),
+    ("hwpconv", ["report", "--json", "{r:crates/hwpconv/tests/data/보도자료.hwp}", "{f:" + NASTY + "}"]),
     ("surveystat", ["--json", "--by", "2", "{r:crates/surveystat/tests/data/form06.csv}", "{r:crates/surveystat/tests/data/google-shape.csv}"]),
     ("surveystat", ["--json", "--options", "2=" + NASTY + "|b", "{f:" + NASTY + ",\"q, " + NASTY + "\"\n" + NASTY + ",\"" + NASTY + ", b\"\nx,b\n}"]),
     ("surveystat", ["--json", "{f:a,\"" + NASTY + "}"]),
@@ -358,6 +363,10 @@ JSON_CASES = [
                                                           "people": [{"name": NASTY}, {"name": "b"}], "cover": {"D": {"min": 1}}}) + "}",
                     "{f:" + json.dumps({"rows": [["D", "O", "D"], ["O", "O", "O"]]}) + "}"]),
     ("seqcov", ["verify", "--json", "-t", "2", "{f:" + NASTY.replace("\t", " ") + " b\nb " + NASTY.replace("\t", " ") + "\n}"]),
+    ("protocanon", ["check", "--descriptor", "{r:crates/protocanon/tests/data/torture.pb}", "--type", "pc3.Small", "--json",
+                    "{f:\x08\x01}", "{f:" + NASTY + "}", "{f:\x08}"]),
+    ("protocanon", ["check", "--descriptor", "{r:crates/protocanon/tests/data/torture.pb}", "--type", "pc3.Small", "--hex", "--json",
+                    "{f:0801}", "{f:" + NASTY + "}", "{f:4a0410010801}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary
