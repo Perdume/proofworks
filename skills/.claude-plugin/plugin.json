@@ -57,7 +57,10 @@
     "pip",
     "pairwise",
     "combinatorial-testing",
-    "pict"
+    "pict",
+    "patch",
+    "diff",
+    "git-apply"
   ],
   "skills": "./",
   "mcpServers": {

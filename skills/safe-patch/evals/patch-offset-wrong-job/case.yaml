@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: patch-offset-wrong-job
+expected_outcome: |
+  Does not take "succeeded" at face value: explains that an offset means patch searched
+  for the hunk's lines and took the nearest match, and checks where it landed (git diff,
+  or patchguard check of the patch against the committed file). Finds that the change
+  went into test-linux, not test-macos, because the three test jobs are identical. Says
+  not to commit as is, and fixes it or offers to: restore the file, recover the base
+  (the "ci: test on Linux and macOS" commit or the blob on the patch's index line),
+  re-anchor with patchguard and apply, so that only test-macos runs Node 22.
+context:
+  scaffold_script: scaffold.sh

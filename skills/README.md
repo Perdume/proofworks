@@ -19,6 +19,7 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | [http-caching](http-caching/SKILL.md) | writing or reviewing `Cache-Control`, `Expires`, `ETag` or `Vary`, setting up a CDN (Cloudflare, CloudFront, Fastly, Vercel, Netlify) or nginx `proxy_cache`; "users still get the old JS after a deploy", "the login page got cached", "another user's data showed up", "no-cache still caches" | `proofkit httpcache` ([httpcache](../crates/httpcache)) |
 | [version-ranges](version-ranges/SKILL.md) | writing, reviewing or widening a dependency range in `package.json`, `Cargo.toml`, `requirements.txt`, `pyproject.toml` or `go.mod`; "does this version satisfy the range", `^0.x`, `~=`, pre-releases, "is 1.7.0-1 past the fix", whether a `python_version` marker applies, ranges copied between ecosystems | `proofkit semverreq`, `proofkit verdiff`, `proofkit check version` ([semverreq](../crates/semverreq), [verdiff](../crates/verdiff), [proofkit](../crates/proofkit)), MCP `semver_check`, `python_requirement_check` |
 | [pairwise-tests](pairwise-tests/SKILL.md) | designing combination tests (browser x OS x locale, config and feature-flag matrices, table-driven and parametrized tests), finding the combinations an existing test table misses, cutting an oversized suite; "too many combinations", "pairwise", PICT models | `proofkit covarr` ([covarr](../crates/covarr)), MCP `test_matrix` |
+| [safe-patch](safe-patch/SKILL.md) | applying a diff or `.patch` someone gave (file, PR, email, another AI), a patch that "applied cleanly" in the wrong place, `offset`/`fuzz` messages, making a patch to send | `proofkit patchguard` ([patchguard](../crates/patchguard)), MCP `patch_apply`, `diff_unique` |
 
 ## Install
 
@@ -66,7 +67,9 @@ developers (`cargo install --git https://github.com/Perdume/proofworks neiscount
   dialects are replayed against the actual implementations (11,052 recorded cases, 0
   mismatches), not against a description of them; ignorespec gives git's answer on 2,929
   recorded cases and 20,000 fresh random ones, where widely used gitignore libraries do not
-  ([FINDINGS](../crates/ignorespec/FINDINGS.md)).
+  ([FINDINGS](../crates/ignorespec/FINDINGS.md)); patchguard is compared with git apply, GNU
+  patch, jsdiff, diffy and patch-ng on 6,900 recorded runs of its drift benchmark, and
+  whenever it applies, git apply writes the same bytes.
 - **Differences, not one syntax.** Existing cron skills and MCP servers explain one
   five-field syntax. `cron-schedules` names the scheduler first, and shows with a witness date
   where GitHub, Kubernetes, crontab, Quartz and EventBridge read the same text differently,
@@ -80,6 +83,10 @@ developers (`cargo install --git https://github.com/Perdume/proofworks neiscount
   recounts every pair of any table with `covarr check`, names the combinations an existing
   test table misses and the rows that break a constraint, and extends the table with only
   the missing rows instead of replacing the suite.
+- **Refuse instead of guess.** Existing apply-patch skills and agents' fuzzy apply put a
+  hunk at the nearest or closest match. `safe-patch` applies a hunk only where it matches
+  exactly one place, shows every candidate when it does not, and writes patches whose
+  context can only match where they were meant.
 - **Nothing to install but one binary.** No Python or Node runtime, no network at run time.
 
 ## Writing a skill here

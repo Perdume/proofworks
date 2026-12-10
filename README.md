@@ -141,6 +141,8 @@ devfacts의 도구는 proofkit MCP 서버에 그대로 들어 있다. `proofkit 
   받는 6개 언어 코드(코퍼스 110,618건으로 검증)를 씀
 - [pairwise-tests](skills/pairwise-tests/SKILL.md): 조합 테스트 표를 손으로 쓰지 않고 `covarr`로 만들고 모든 쌍을
   다시 세며, 기존 테스트 표가 놓친 조합과 제약을 어긴 행을 줄 번호로 찾아 빠진 행만 덧붙임(3원 상호작용은 하위 모델로만)
+- [safe-patch](skills/safe-patch/SKILL.md): 남이 준 diff·`.patch`를 `patchguard`로 hunk마다 유일한 위치에서만
+  적용하고(같은 블록이 여러 번 나오면 후보를 모두 보여 주고 거부), 보낼 패치는 엉뚱한 사본에 붙을 수 없게 만든다
 
 skill이 부르는 도구(`cronspec`, `globdiff`, `lockdiff`, `textmeasure`, `emailguard` …)는 모두 `proofkit <도구>` 하위
 명령으로 들어 있어서, 플러그인과 함께 설치할 바이너리는 proofkit 하나다(생기부 바이트용 `neiscount`만 따로).

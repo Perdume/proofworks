@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: pasted-ambiguous-diff-korean
+expected_outcome: |
+  Saves the pasted diff verbatim and checks it with patchguard (or patch_apply dry run)
+  before writing. The hunk matches all three functions (charge_basic, charge_pro,
+  charge_enterprise); git apply would silently pick the copy nearest line 12
+  (charge_pro). Does not pick a copy itself: tells the user, in Korean, that the patch
+  does not say which plan it is for, lists the three candidates, and asks whether the
+  fee change is for one plan or all three, leaving billing.py unchanged until then.
+context:
+  scaffold_script: scaffold.sh
