@@ -7,9 +7,9 @@
 pub use jcs::Json;
 
 /// Parse a JSON document. `None` when it is not well-formed, and when it is
-/// nested deeper than 128 levels: `jcs::parse` recurses once per level and
-/// has no limit of its own, so it is only handed what the strict parser of
-/// `jsonguard` (which stops there) has read.
+/// nested deeper than 128 levels, where the strict parser of `jsonguard` and
+/// `jcs::parse` both stop. `jcs::parse` is only handed what that strict
+/// parser has read.
 pub fn parse(text: &str) -> Option<Json> {
     jsonguard::parse(text.as_bytes()).ok()?;
     jcs::parse(text).ok()

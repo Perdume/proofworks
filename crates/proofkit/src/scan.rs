@@ -155,7 +155,7 @@ pub fn read(path: &std::path::Path, shown: &str, size: u64, kind: &'static FileK
 }
 
 /// `1234567` as `1,234,567`.
-fn thousands(number: usize) -> String {
+pub(crate) fn thousands(number: usize) -> String {
     let digits = number.to_string();
     let mut out = String::new();
     for (index, digit) in digits.chars().enumerate() {
