@@ -15,7 +15,7 @@ import argparse, hashlib, json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run
 
-VERSIONS = ("Python 3.13.18 csv | pandas 3.0.5 | Go 1.24.7 encoding/csv | Rust csv 1.3.1 | "
+VERSIONS = ("Python 3.13.18 csv | pandas 3.1.2 | Go 1.24.7 encoding/csv | Rust csv 1.3.1 | "
             "papaparse 5.7.1 | csv-parse 6.1.0 | Ruby 3.3.6 csv 3.2.8 | PHP 8.3.6 fgetcsv")
 CHUNK = 1024
 
