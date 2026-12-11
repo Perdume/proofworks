@@ -1,0 +1,32 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//python icalendar//oracle//KO
+BEGIN:VEVENT
+SUMMARY:a😀é∑가🎄Z뷁뷁
+DTSTART:20260112T180000
+DTEND:20260113T040000
+DTSTAMP:20261201T000000Z
+UID:py-20261211-1-0
+CATEGORIES:한뷁\,
+DESCRIPTION:글\\"é😀뷁가뷁a∑ \n·회의학부모 총회·0🎄–
+ 😀–~한\,회의🎄🎄0\,–글한한뷁\,\;\; –글a똠\\–
+ ∑é \n):∑\\뷁🎄학부모 총회0똠학부모 총회학부모 총회
+ 한글한한본관 3층"한🎄)학부모 총회 본관 
+ 3층~똠학부모 총회🎄"회의
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:∑\;∑(""(한éZZ가회의본관 3층"a(~)똠🎄뷁😀\;)"똠
+ 한\;\\회의\\학부모 총회:\,가"() \n)학부모 총회~\,🎄
+DTSTART:20260123T094500
+DTEND:20260123T194500
+DTSTAMP:20261201T000000Z
+UID:py-20261211-1-1
+CATEGORIES:~🎄:,가Z
+DESCRIPTION:é:~(– \n학부모 총회학부모 총회0–회의본관 3
+ 층\,\\)–(가한학부모 총회가~·Z("똠) \n가뷁a본관 3층
+ \\ \n( \n똠🎄 \n🎄한한)\\가한한😀회의a· \n🎄Z
+ –∑회의"학부모 총회똠(
+LOCATION:\;é: \n" 똠Z–∑(한🎄a 🎄🎄가한0·0) 똠
+ 🎄Za
+END:VEVENT
+END:VCALENDAR

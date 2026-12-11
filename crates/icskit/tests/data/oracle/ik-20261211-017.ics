@@ -1,0 +1,40 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//proofworks//icskit 0.1.0//KO
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:∑😀학부모 총회🎄 ~)
+BEGIN:VEVENT
+UID:80d471fa-d1f2-89f0-8c40-82cbdef7911d
+DTSTAMP:20261201T000000Z
+DTSTART:20261019T070000
+SUMMARY:뷁Z학부모 총회학부모 총회Za👨‍👩‍👧학부모 
+ 총회
+DESCRIPTION:😀~🎄\,–a\n\na 가\n본관 3층é학부모 총회é한:·
+ \n~a🎄회의é😀(👨‍👩‍👧🎄Z\n·\;~한·(Z(Z👨‍👩‍
+ 👧"글\,한가\\🎄한a\,
+TRANSP:OPAQUE
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:뷁Z학부모 총회학부모 총회Za👨‍👩‍👧학부
+ 모 총회
+TRIGGER:-P1D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:d79b2a57-6573-8594-bf34-a95e3cb2e517
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20261203
+DTEND;VALUE=DATE:20261206
+SUMMARY:∑–회의)한)~a\\é∑–학부모 총회∑\\(회의é~~
+ 회의한∑👨‍👩‍👧😀("\,똠한0\,회의한똠–∑본관 3
+ 층)글뷁뷁∑회의회의👨‍👩‍👧똠\,회의(éZ뷁~본관 3
+ 층\,
+DESCRIPTION:~한·한\,🎄~)–회의👨‍👩‍👧\,:\;é–본
+ 관 3층 똠∑👨‍👩‍👧 가)\n0한뷁~∑~)한학부
+ 모 총회∑\,\\글é\\본관 3층\\글a(글 가\n가·é\,뷁\,\n😀똠
+ 뷁뷁(\,("본관 3층글
+RRULE:FREQ=DAILY;INTERVAL=3;UNTIL=20270110
+TRANSP:TRANSPARENT
+END:VEVENT
+END:VCALENDAR

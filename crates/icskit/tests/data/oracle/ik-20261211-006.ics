@@ -1,0 +1,78 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//proofworks//icskit 0.1.0//KO
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:·
+BEGIN:VEVENT
+UID:cd50c5e7-f08f-87a8-ac1e-60452f994eab
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20260112
+DTEND;VALUE=DATE:20260117
+SUMMARY:회의\,\,가회의뷁🎄본관 3층😀 글0∑~회의🎄 \,0 \;
+ 🎄본관 3층\,é0
+LOCATION:éé\;é\;\,뷁–글🎄똠회의🎄∑한\\∑
+DESCRIPTION:본관 3층––뷁\n\,😀한0"\;😀똠\;한\,··😀Zᄒ
+ ᅡᆫ:Z~뷁0 똠\, ~회의\,회의😀∑똠본관 3층0Z 한–학
+ 부모 총회똠한∑Z👨‍👩‍👧)~\\한Z(a가가")\;한\\
+ 🎄😀é본관 3층\,👨‍👩‍👧–가é–똠한🎄~가a
+ 똠0·\\:∑)"뷁한·)–(\n0\,한\n\\)(:·é   \n😀Z하
+ ᆫZ 한)∑뷁"
+CATEGORIES::,(é,학부모 총회학부모 총회(
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:48bc0324-ed4a-8611-9b23-7f8beccd1a62
+DTSTAMP:20261201T000000Z
+DTSTART:20260219T164500
+DTEND:20260219T181500
+SUMMARY:한a)\;·가∑가\,~∑뷁é😀가∑똠: 한)·–a–Z ·
+ 글😀😀\\🎄👨‍👩‍👧한·\n~\;)\na \n–\,éé–가:\n👨
+ ‍👩‍👧é)
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:98d6065b-4bba-8984-928b-610c6cf7f57b
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20270507
+DTEND;VALUE=DATE:20270512
+SUMMARY:~0Z0똠회의:\;😀뷁\;회의\n–~(0 Z:"회의한 \;a∑\;
+ " :뷁학부모 총회\\가)(한·한🎄학부모 총회😀a\n\,
+ ∑·é똠😀한
+LOCATION:"한\n(\n))0본관 3층~Z🎄뷁한👨‍👩‍👧"
+ \\😀
+DESCRIPTION:👨‍👩‍👧🎄\;\;뷁–·a\,🎄)\n본관 3층:한\\"Z
+ 한00한\\회의:😀한é"글:똠한Z)본관 3층)똠 
+ ·가~Z👨‍👩‍👧회의\\학부모 총회가\,a글학부모 총회
+ 한\\: 학부모 총회a👨‍👩‍👧)aé"😀:본관 3층\\학부모
+  총회:\n"회의뷁 학부모 총회글한뷁"글\n\,글\n👨‍👩‍
+ 👧학부모 총회본관 3층😀–글뷁∑a∑\n본관 3층\n가éé\
+ n·👨‍👩‍👧한학부모 총회🎄뷁
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:~0Z0똠회의:\;😀뷁\;회의\n–~(0 Z:"회의한 \;a
+ ∑\;" :뷁학부모 총회\\가)(한·한🎄학부모 총회😀a\
+ n\,∑·é똠😀한
+TRIGGER:-PT1H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:11774477-c894-87e7-bd01-efa15ab85748
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20270213
+DTEND;VALUE=DATE:20270214
+SUMMARY:"Z(본관 3층가)학부모 총회
+DESCRIPTION:∑🎄한\;: )Z한똠:뷁글글\,0\;∑0∑–\n"\
+ ,:a\\a회의~😀👨‍👩‍👧\,\n\\👨‍👩‍👧\;👨‍👩
+ ‍👧\n(\n\n\;똠\\한\n∑\\"😀🎄: \n뷁Z👨‍👩‍👧가:(똠
+ 0\n·회의😀Z가똠∑é한학부모 총회)본관 3층
+RRULE:FREQ=YEARLY;INTERVAL=3;UNTIL=20271128
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:"Z(본관 3층가)학부모 총회
+TRIGGER:-PT1H
+END:VALARM
+END:VEVENT
+END:VCALENDAR

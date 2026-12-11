@@ -1,0 +1,140 @@
+//! Calendars written by icskit read back exactly, with no finding.
+mod common;
+
+use common::*;
+use icskit::{Check, Clock, Date, NewCalendar, NewEvent, Span, Time, When, Zone};
+
+fn norm(s: &str) -> String {
+    s.replace("\r\n", "\n").replace('\r', "\n")
+}
+
+fn clean(s: &str) -> String {
+    norm(&s.chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t')).collect::<String>())
+}
+
+#[test]
+fn random_calendars_read_back_exactly() {
+    let seeds: u64 = std::env::var("ICSKIT_SEEDS").ok().and_then(|v| v.parse().ok()).unwrap_or(3000);
+    let mut events = 0usize;
+    let mut octets = 0usize;
+    for seed in 0..seeds {
+        let mut rng = Rng(seed);
+        let cal = calendar(&mut rng, seed as usize);
+        let ics = icskit::write(&cal).unwrap_or_else(|e| panic!("seed {seed}: {e:?}"));
+        octets += ics.len();
+        // Byte-level: CRLF only, 75 octets, UTF-8 on every physical line.
+        assert!(!ics.replace("\r\n", "").contains(['\r', '\n']), "seed {seed}: a bare CR or LF");
+        for l in ics.split("\r\n") {
+            assert!(l.len() <= 75, "seed {seed}: {} octets", l.len());
+        }
+        let r = icskit::read(ics.as_bytes());
+        let floating = cal.clock == Clock::Floating;
+        for f in &r.findings {
+            assert!(floating && f.check == Check::FloatingTime, "seed {seed}: {f:?}\n{ics}");
+        }
+        assert_eq!(r.calendars.len(), 1);
+        let got = &r.calendars[0];
+        assert_eq!(got.name.as_deref().map(norm), cal.name.as_deref().map(clean), "seed {seed}");
+        assert_eq!(got.events.len(), cal.events.len());
+        let mut uids = std::collections::BTreeSet::new();
+        for (want, ev) in cal.events.iter().zip(&got.events) {
+            assert!(uids.insert(ev.uid.clone().unwrap()), "seed {seed}: UID repeated");
+            assert_eq!(ev.summary.as_deref().map(norm), Some(clean(&want.summary)), "seed {seed}");
+            let opt = |s: &str| if s.trim().is_empty() { None } else { Some(clean(s)) };
+            assert_eq!(ev.location.as_deref().map(norm), opt(&want.location), "seed {seed}");
+            assert_eq!(ev.description.as_deref().map(norm), opt(&want.description), "seed {seed}");
+            let cats: Vec<String> = want.categories.iter().map(|c| clean(c)).filter(|c| !c.trim().is_empty()).collect();
+            assert_eq!(ev.categories, cats, "seed {seed}");
+            assert_eq!(ev.alarms.len(), want.alarms.len());
+            match want.span {
+                Span::Days { first, last } => {
+                    assert!(ev.all_day());
+                    assert_eq!(ev.start, Some(When::date(first)));
+                    assert_eq!(ev.last_day(), Some(last), "seed {seed}");
+                    assert_eq!(ev.end, Some(When::date(last.add_days(1).unwrap())));
+                }
+                Span::Timed { start, end } => {
+                    let zone = match &cal.clock {
+                        Clock::Fixed { tzid, .. } => Zone::Tzid(tzid.clone()),
+                        Clock::Utc => Zone::Utc,
+                        Clock::Floating => Zone::Floating,
+                    };
+                    assert_eq!(ev.start, Some(When::at(start.0, start.1, zone.clone())));
+                    assert_eq!(ev.end, end.map(|(d, t)| When::at(d, t, zone.clone())));
+                }
+            }
+            let rule = want.rrule.as_ref().map(|r| icskit::parse_rrule(r).unwrap().canonical());
+            assert_eq!(ev.rrule_canonical, rule);
+            events += 1;
+        }
+        // The same input always gives the same bytes.
+        assert_eq!(icskit::write(&cal).unwrap(), ics);
+    }
+    println!("roundtrip: {seeds} random calendars, {events} events, {} KB read back exactly with no finding", octets / 1024);
+}
+
+#[test]
+fn uids_do_not_move_when_other_events_are_added() {
+    let d = |m, d| Date::new(2026, m, d).unwrap();
+    let stamp = (d(1, 1), Time::new(0, 0, 0).unwrap());
+    let a = NewEvent::new(Span::Days { first: d(3, 2), last: d(3, 2) }, "개학식");
+    let b = NewEvent::new(Span::Days { first: d(3, 2), last: d(3, 2) }, "개학식"); // same day and title
+    let c = NewEvent::new(Span::Days { first: d(4, 1), last: d(4, 3) }, "중간고사");
+    let uids = |evs: Vec<NewEvent>| -> Vec<String> {
+        let mut cal = NewCalendar::new(Clock::seoul(), stamp);
+        cal.events = evs;
+        let r = icskit::read(icskit::write(&cal).unwrap().as_bytes());
+        assert!(r.findings.is_empty(), "{:?}", r.findings);
+        r.events().map(|e| e.uid.clone().unwrap()).collect()
+    };
+    let one = uids(vec![a.clone(), b.clone()]);
+    let two = uids(vec![c.clone(), a.clone(), b.clone()]);
+    assert_ne!(one[0], one[1], "two equal events get two UIDs");
+    assert_eq!(one, two[1..], "adding an event in front keeps the others' UIDs");
+}
+
+#[test]
+fn write_refuses_what_cannot_be_written() {
+    let d = |m, d| Date::new(2026, m, d).unwrap();
+    let t = |h| Time::new(h, 0, 0).unwrap();
+    let mut cal = NewCalendar::new(Clock::seoul(), (d(1, 1), t(0)));
+    cal.events.push(NewEvent::new(Span::Days { first: d(3, 5), last: d(3, 4) }, "거꾸로"));
+    cal.events.push(NewEvent::new(Span::Timed { start: (d(3, 5), t(15)), end: Some((d(3, 5), t(14))) }, "거꾸로 시각"));
+    let mut bad_rule = NewEvent::new(Span::Days { first: d(3, 6), last: d(3, 6) }, "반복");
+    bad_rule.rrule = Some(String::from("FREQ=WEEKLY;UNTIL=20260401T000000Z"));
+    cal.events.push(bad_rule);
+    let mut bad_url = NewEvent::new(Span::Days { first: d(3, 7), last: d(3, 7) }, "링크");
+    bad_url.url = Some(String::from("https://a.example/x y"));
+    cal.events.push(bad_url);
+    cal.events.push(NewEvent::new(Span::Days { first: d(3, 8), last: d(3, 8) }, "괜찮음"));
+    let errs = icskit::write(&cal).unwrap_err();
+    let idx: Vec<usize> = errs.iter().map(|e| e.event).collect();
+    assert_eq!(idx, vec![0, 1, 2, 3]);
+    assert!(errs[0].message.contains("앞이에요"));
+    assert!(errs[2].message.contains("UNTIL"));
+}
+
+#[test]
+fn alarms_and_zones_are_written_as_apps_expect() {
+    let d = Date::new(2026, 3, 9).unwrap();
+    let mut cal = NewCalendar::new(Clock::named("Asia/Tokyo").unwrap(), (d, Time::new(0, 0, 0).unwrap()));
+    let mut ev = NewEvent::new(Span::Timed { start: (d, Time::new(9, 30, 0).unwrap()), end: None }, "알림");
+    ev.alarms = vec![0, 10, 1440, 2880 + 90];
+    cal.events.push(ev);
+    let ics = icskit::write(&cal).unwrap();
+    for want in [
+        "TZID:Asia/Tokyo\r\n",
+        "TZOFFSETTO:+0900\r\n",
+        "TZNAME:JST\r\n",
+        "DTSTART;TZID=Asia/Tokyo:20260309T093000\r\n",
+        "TRIGGER:PT0S\r\n",
+        "TRIGGER:-PT10M\r\n",
+        "TRIGGER:-P1D\r\n",
+        "TRIGGER:-P2DT1H30M\r\n",
+    ] {
+        assert!(ics.contains(want), "missing {want:?} in\n{ics}");
+    }
+    assert!(!ics.contains("DTEND"));
+    assert!(Clock::named("Europe/Paris").is_none(), "zones with daylight time are refused");
+    assert_eq!(Clock::named("UTC"), Some(Clock::Utc));
+}

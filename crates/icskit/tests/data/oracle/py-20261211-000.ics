@@ -1,0 +1,52 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//python icalendar//oracle//KO
+BEGIN:VEVENT
+SUMMARY:)a"Z뷁–"본관 3층Z:·본관 3층 본관 3층)(🎄)뷁
+DTSTART;VALUE=DATE:20260531
+DTEND;VALUE=DATE:20260603
+DTSTAMP:20261201T000000Z
+UID:py-20261211-0-0
+DESCRIPTION:·é·😀한é한~·😀)학부모 총회(뷁본관 3
+ 층":학부모 총회😀  )éZa 본관 3층a🎄–"글\,😀·~ 회의(
+ ·회의 🎄–한글😀é본관 3층가회의\\:0·😀a)🎄Z \n
+ 본관 3층0–~뷁Z\\글:학부모 총회"")글한😀한0((
+ 회의··)한회의) \n–∑한"~∑\,가회의~\,Z(a:\;본관 3
+ 층본관 3층(🎄가회의\,한
+LOCATION:" \n∑~글
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:(😀 \n😀글 \n한~∑\\a" \n😀∑a글뷁a:"(\;
+DTSTART:20260307T143000Z
+DTEND:20260307T160000Z
+DTSTAMP:20261201T000000Z
+UID:py-20261211-0-1
+DESCRIPTION:한가\,)🎄한가"한학부모 총회∑(:회의– 
+ ∑\\0회의회의가é–뷁)🎄\\∑똠뷁–\\~:(:((Z ∑–😀가가
+ 회의\\😀\; \n" 회의:한"·∑é·학부모 총회😀뷁"뷁\,
+ Z∑ ( )똠(🎄(\\\\뷁)뷁똠"😀"\\\,글\\뷁∑한
+LOCATION:본관 3층회의한–
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:본관 3층글회의 ))\;:∑é글(한éa한–∑가∑\\\;
+ 뷁:본관 3층é한·🎄\;글가\;–:가학부모 총회\,\;
+DTSTART:20270423T121500
+DURATION:PT1H30M
+DTSTAMP:20261201T000000Z
+UID:py-20261211-0-2
+LOCATION:글똠"–뷁\\a한0한
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:∑학부모 총회🎄똠∑ \n뷁 \n회의본관 3층😀뷁é 
+ \n 똠:0Z–😀회의🎄0😀\,\,회의\\)본관 3층😀똠~회의학
+ 부모 총회:(–한–0한)학부모 총회가– \n)글"
+DTSTART:20260111T201500
+DURATION:PT30M
+DTSTAMP:20261201T000000Z
+UID:py-20261211-0-3
+DESCRIPTION:(학부모 총회\, 가\,한본관 3층글:가~🎄a학부모 
+ 총회0한
+LOCATION:(\,éaZ한é한학부모 총회∑)a(한(😀(Z
+ 똠
+END:VEVENT
+END:VCALENDAR

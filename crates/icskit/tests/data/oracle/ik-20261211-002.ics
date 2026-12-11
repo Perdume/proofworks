@@ -1,0 +1,58 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//proofworks//icskit 0.1.0//KO
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-TIMEZONE:Asia/Seoul
+BEGIN:VTIMEZONE
+TZID:Asia/Seoul
+X-LIC-LOCATION:Asia/Seoul
+BEGIN:STANDARD
+TZOFFSETFROM:+0900
+TZOFFSETTO:+0900
+TZNAME:KST
+DTSTART:19700101T000000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:ik-2-0@example.com
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20271212
+DTEND;VALUE=DATE:20271213
+SUMMARY:·\n본관 3층:é한본관 3층\,\n👨‍👩‍👧본관 
+ 3층\n한é똠글–학부모 총회글
+LOCATION::) \\\,😀😀\n한\;\n본관 3층Z한🎄
+DESCRIPTION:(Z학부모 총회 회의\n한é·\n본관 3층\;\n)0ᄒ
+ ᅡᆫ∑–Z–0∑"é0한a\;:éZ))본관 3층0\n∑뷁 😀é·\\é😀
+ 가~Z∑–"👨‍👩‍👧가\;)Z본관 3층é😀·\,회의"é\\(~가
+ \n글 뷁본관 3층–·\;\\Z똠\\가😀\\é:–👨‍👩‍👧–\,\
+ ;한"~글🎄:본관 3층\\글Z한Z\né–0)본관 3층–é🎄a학
+ 부모 총회회의 )
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ik-2-1@example.com
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20260402
+DTEND;VALUE=DATE:20260408
+SUMMARY:"학부모 총회)글\,학부모 총회(é회의"한뷁\\–"회의
+ \\👨‍👩‍👧👨‍👩‍👧\né(0글00본관 3층\n👨‍👩
+ ‍👧 가)회의 \;가한"글é👨‍👩‍👧:Z뷁
+LOCATION:회의
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:"학부모 총회)글\,학부모 총회(é회의"한뷁\\–"
+ 회의\\👨‍👩‍👧👨‍👩‍👧\né(0글00본관 3층\n👨
+ ‍👩‍👧 가)회의 \;가한"글é👨‍👩‍👧:Z뷁
+TRIGGER:-PT30M
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:"학부모 총회)글\,학부모 총회(é회의"한뷁\\–"
+ 회의\\👨‍👩‍👧👨‍👩‍👧\né(0글00본관 3층\n👨
+ ‍👩‍👧 가)회의 \;가한"글é👨‍👩‍👧:Z뷁
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

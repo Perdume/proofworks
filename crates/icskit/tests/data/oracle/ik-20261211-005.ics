@@ -1,0 +1,59 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//proofworks//icskit 0.1.0//KO
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:한 👨‍👩‍👧0–0😀글·
+BEGIN:VEVENT
+UID:5a0242fc-63ff-805b-85b4-1ed3ba860b66
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20271012
+DTEND;VALUE=DATE:20271013
+SUMMARY:"·\\똠\n😀·"똠회의\n∑뷁본관 3층–한가\n😀똠학
+ 부모 총회본관 3층é\n뷁0\,·\;\n(–\\"
+DESCRIPTION:aZ)본관 3층\n👨‍👩‍👧 뷁본관 3층(한 글:글
+ 🎄(:a한👨‍👩‍👧0~가Z·\\한
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:6b411fa8-c9a3-8513-a0a6-eda028f421cc
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20280216
+DTEND;VALUE=DATE:20280220
+SUMMARY:👨‍👩‍👧Z\,\na\;∑"\n똠한회의)~글한\;"\;)\\글\\
+ 본관 3층a"∑회의학부모 총회학부모 총회é본관 3층·ᄒ
+ ᅡᆫaZ–학부모 총회a:·)👨‍👩‍👧\,😀:\;본관 3층)
+ 😀학부모 총회 é~🎄(\,)
+DESCRIPTION:회의 뷁한가👨‍👩‍👧똠é(\;
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:8eb50a3d-6528-818d-9640-d18c8c25235a
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20260327
+DTEND;VALUE=DATE:20260329
+SUMMARY:\\Z∑\;\;éé~ZZ😀~😀본관 3층🎄회의0😀a😀본관 3
+ 층본관 3층∑\,가회의글학부모 총회👨‍👩‍👧
+LOCATION:\,0본관 3층~)":(a–∑·👨‍👩‍👧🎄본관 3층\n0
+ 가~ (é"한
+DESCRIPTION:)–00회의글\n본관 3층🎄:뷁Z👨‍👩‍👧
+RRULE:FREQ=YEARLY;COUNT=6
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:\\Z∑\;\;éé~ZZ😀~😀본관 3층🎄회의0😀a😀본관
+  3층본관 3층∑\,가회의글학부모 총회👨‍👩‍👧
+TRIGGER:PT0S
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:340a8f27-3259-8644-8040-979a659f2ef3
+DTSTAMP:20261201T000000Z
+DTSTART:20280120T201500
+SUMMARY:~\\\n~:뷁é똠🎄한0\;\n\;"Zé\,é\;🎄–\,:\\똠"똠é"
+ (\,🎄·\n∑\\)Z똠é🎄é회의 가–👨‍👩‍👧\,é·하
+ ᆫ\n\;~
+LOCATION:a:학부모 총회)🎄(–(∑\n0\\~··\\😀~한가
+TRANSP:OPAQUE
+END:VEVENT
+END:VCALENDAR

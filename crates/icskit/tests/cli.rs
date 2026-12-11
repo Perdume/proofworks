@@ -1,0 +1,131 @@
+//! The `icskit` command line: check, show, make, checks and exit codes.
+mod common;
+
+use common::data;
+use std::process::{Command, Stdio};
+
+fn bin() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_icskit"))
+}
+
+fn run(args: &[&str], stdin: Option<&[u8]>) -> (i32, String, String) {
+    let mut c = bin();
+    c.args(args).stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() });
+    c.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = c.spawn().unwrap();
+    if let Some(b) = stdin {
+        use std::io::Write;
+        child.stdin.take().unwrap().write_all(b).unwrap();
+    }
+    let o = child.wait_with_output().unwrap();
+    (o.status.code().unwrap_or(-1), String::from_utf8_lossy(&o.stdout).into(), String::from_utf8_lossy(&o.stderr).into())
+}
+
+fn p(rel: &str) -> String {
+    data(rel).to_string_lossy().into_owned()
+}
+
+#[test]
+fn check_exit_codes_follow_fail_on() {
+    let (code, out, _) = run(&["check", &p("export/google.ics")], None);
+    assert_eq!(code, 0);
+    assert!(out.contains("문제 없음 (달력 1개, 일정 3개)"));
+    // Only low findings: passes at the default level, fails at low.
+    assert_eq!(run(&["check", &p("export/school-site.ics")], None).0, 0);
+    assert_eq!(run(&["check", "--fail-on", "low", &p("export/school-site.ics")], None).0, 1);
+    let (code, out, _) = run(&["check", &p("lint/split-utf8.ics")], None);
+    assert_eq!(code, 1);
+    assert!(out.contains(":10: high: ") && out.contains("[icskit/split-utf8]"));
+    assert_eq!(run(&["check", "--fail-on", "never", &p("lint/split-utf8.ics")], None).0, 0);
+    assert_eq!(run(&["check", "--fail-on", "sometimes", &p("lint/split-utf8.ics")], None).0, 2);
+    assert_eq!(run(&["check", "/no/such/file.ics"], None).0, 2);
+    assert_eq!(run(&["check"], None).0, 2);
+}
+
+#[test]
+fn check_json_is_one_line_per_file() {
+    let (code, out, _) = run(&["check", "--json", &p("lint/structure.ics"), &p("export/apple.ics")], None);
+    assert_eq!(code, 1);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 2);
+    assert!(lines[0].starts_with(&format!("{{\"input\":{:?},\"ok\":false,\"findings\":[{{\"rule\":\"icskit/missing-version\"", p("lint/structure.ics"))));
+    assert!(lines[0].contains("\"line\":1,\"count\":1}"));
+    assert!(lines[0].ends_with(",\"calendars\":1,\"events\":5,\"todos\":1,\"journals\":0}"));
+    assert!(lines[1].contains("\"ok\":true,\"findings\":[],\"calendars\":1,\"events\":2"));
+    // Standard input, and a file that cannot be read.
+    let (code, out, _) = run(&["check", "--json", "-", "/no/such.ics"], Some(b"BEGIN:VCARD\r\nEND:VCARD\r\n"));
+    assert_eq!(code, 2);
+    assert!(out.lines().next().unwrap().starts_with("{\"input\":\"-\",\"ok\":false,\"findings\":[{\"rule\":\"icskit/no-calendar\""));
+    assert!(out.lines().nth(1).unwrap().contains("\"error\":"));
+}
+
+#[test]
+fn show_lists_events_by_their_last_day() {
+    let (code, out, _) = run(&["show", &p("export/google.ics")], None);
+    assert_eq!(code, 0);
+    let rows: Vec<&str> = out.lines().collect();
+    assert_eq!(rows[0], "2026-03-02\t2026-03-02\t개학식\t");
+    assert_eq!(rows[1], "2026-03-09 15:00:00\t2026-03-09 16:30:00\t학부모 총회\t본관 3층 시청각실, 서울 중구");
+    assert_eq!(rows[2], "2026-07-23\t2026-08-26\t여름방학\t");
+    let (code, out, _) = run(&["show", "--json", &p("export/apple.ics")], None);
+    assert_eq!(code, 0);
+    assert!(out.starts_with("{\"input\":") && out.contains("\"calendars\":[{\"line\":1,\"name\":\"가족\""));
+    assert!(out.contains("\"summary\":\"엄마 생신\"") && out.contains("\"categories\":[\"가족\",\"기념일\"]"));
+    assert_eq!(out.lines().count(), 1);
+    let (code, _, err) = run(&["show", &p("lint/not-calendar.ics")], None);
+    assert_eq!(code, 1);
+    assert!(err.contains("not an iCalendar file"));
+}
+
+#[test]
+fn make_writes_what_check_passes() {
+    let table = "시작\t끝\t제목\t장소\t메모\n\
+2026-03-02\t2026-03-04\t입학식, 적응 주간\t강당\t첫째 줄\\n둘째 줄\n\
+2026-03-09 15:00\t16:30\t학부모 총회\t본관\t\n\
+2026-03-10 09:00\t\t시험 시작\t\t\n";
+    let (code, ics, err) =
+        run(&["make", "--name", "학사일정", "--stamp", "20261201T000000Z", "--alarm", "30", "-"], Some(table.as_bytes()));
+    assert_eq!(code, 0, "{err}");
+    for want in [
+        "X-WR-CALNAME:학사일정\r\n",
+        "DTSTART;VALUE=DATE:20260302\r\n",
+        "DTEND;VALUE=DATE:20260305\r\n",
+        "SUMMARY:입학식\\, 적응 주간\r\n",
+        "DESCRIPTION:첫째 줄\\n둘째 줄\r\n",
+        "DTEND;TZID=Asia/Seoul:20260309T163000\r\n",
+        "TRIGGER:-PT30M\r\n",
+        "DTSTAMP:20261201T000000Z\r\n",
+    ] {
+        assert!(ics.contains(want), "missing {want:?}");
+    }
+    let (code, out, _) = run(&["check", "--fail-on", "low", "-"], Some(ics.as_bytes()));
+    assert_eq!(code, 0, "{out}");
+    // Same input, same bytes.
+    let again = run(&["make", "--name", "학사일정", "--stamp", "20261201T000000Z", "--alarm", "30"], Some(table.as_bytes())).1;
+    assert_eq!(again, ics);
+    // Bad rows are all reported, nothing is written.
+    let bad = "start\tend\ttitle\n2026-02-30\t\t없는 날\n2026-03-05\t2026-03-04\t거꾸로\n2026-03-06 10:00\t09:00\t시각 거꾸로\n";
+    let (code, out, err) = run(&["make", "--stamp", "20261201T000000Z"], Some(bad.as_bytes()));
+    assert_eq!((code, out.as_str()), (1, ""));
+    assert_eq!(err.lines().count(), 3, "{err}");
+    assert!(err.contains("row 2: start") && err.contains("row 3: ") && err.contains("row 4: "));
+    assert_eq!(run(&["make", "--tz", "Europe/Paris"], Some(table.as_bytes())).0, 2);
+    assert_eq!(run(&["make", "--stamp", "20261201T000000"], Some(table.as_bytes())).0, 2);
+    let (code, ics, _) = run(&["make", "--tz", "floating", "--stamp", "20261201T000000Z"], Some(table.as_bytes()));
+    assert_eq!(code, 0);
+    assert!(ics.contains("DTSTART:20260309T150000\r\n"));
+}
+
+#[test]
+fn checks_lists_every_check() {
+    let (code, out, _) = run(&["checks"], None);
+    assert_eq!(code, 0);
+    assert_eq!(out.lines().count(), icskit::Check::ALL.len());
+    assert!(out.starts_with("high\ticskit/not-utf8\t"));
+    assert_eq!(run(&["checks", "x"], None).0, 2);
+    assert_eq!(run(&["frobnicate"], None).0, 2);
+    assert_eq!(run(&["--no-such-option"], None).0, 2);
+    let (code, out, _) = run(&["--help"], None);
+    assert!(code == 0 && out.starts_with("usage:\n  icskit check"));
+    println!("cli: check, show, make, checks, exit codes");
+}
