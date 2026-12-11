@@ -68,7 +68,9 @@ test:
 	$(CARGO) test -q --release -p pdfpages -- --nocapture --test-threads 2 > $(T)/test.log 2>&1 || { tail -60 $(T)/test.log; exit 1; }
 	@sed -nE 's/^\.*((fixtures|revisions|assemble|images|encryption|filters|robustness|traps): .*)/\1/p' $(T)/test.log
 
-has_oracle = $(PY) -c 'import pypdf, PIL' 2>/dev/null && command -v pdftotext >/dev/null && command -v pdfunite >/dev/null
+# One command for `!`: written as `a && b && c`, `! $(has_oracle)` negated only the
+# first test, so without pypdf (the GitHub runner) the oracle ran anyway and died.
+has_oracle = { $(PY) -c 'import pypdf, PIL' && command -v pdftotext && command -v pdfunite; } >/dev/null 2>&1
 
 oracle:
 	@if ! $(has_oracle); then echo 'pdfpages: python3 with pypdf + Pillow, or poppler-utils, not found: live reader oracle skipped'; exit 0; fi; \
