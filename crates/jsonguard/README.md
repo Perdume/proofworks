@@ -113,7 +113,10 @@ document. A document inside that limit is inside every limit above.
 - the detector reads any depth without the call stack: 11 documents nested
   1,000,000 deep are answered on a thread with 256 KiB of stack;
 - the strict parser's accept/reject matches RFC 8259 on every corpus case, and
-  it reads 128 levels of nesting and answers `DepthLimit` at the next bracket.
+  it reads 128 levels of nesting and answers `DepthLimit` at the next bracket;
+- the strict parser takes the bytes of a string exactly when they are UTF-8
+  (RFC 3629): 1,337,472 strings of four bytes from 0x80 up are accepted or
+  refused as Rust's `str::from_utf8` judges them.
 
 Scope: general JSON parsers abound (`serde_json`, etc.) and JSONTestSuite covers
 conformance; Bishop Fox's "JSON interoperability vulnerabilities" (2017)

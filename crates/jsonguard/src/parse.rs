@@ -295,14 +295,15 @@ fn decode_utf8(d: &[u8]) -> Option<(u32, usize)> {
     if b0 < 0x80 {
         return Some((b0 as u32, 1));
     }
-    let (len, init) = if b0 >= 0xF0 {
-        (4, (b0 & 0x07) as u32)
-    } else if b0 >= 0xE0 {
-        (3, (b0 & 0x0F) as u32)
-    } else if b0 >= 0xC0 {
-        (2, (b0 & 0x1F) as u32)
-    } else {
-        return None; // stray continuation byte
+    // The lead bytes of RFC 3629. A continuation byte cannot start a
+    // character, and neither can F5 to FF: F8 to FD led the five- and
+    // six-byte forms of the old UTF-8, and with only three bits taken from
+    // F8 to FC (`b0 & 0x07`) they would decode to a scalar in range.
+    let (len, init) = match b0 {
+        0xC0..=0xDF => (2, (b0 & 0x1F) as u32),
+        0xE0..=0xEF => (3, (b0 & 0x0F) as u32),
+        0xF0..=0xF4 => (4, (b0 & 0x07) as u32),
+        _ => return None,
     };
     if d.len() < len {
         return None;
