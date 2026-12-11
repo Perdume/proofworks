@@ -21,6 +21,8 @@
 #               sets and 200k requirement/marker strings never panic; accepts deterministic; orders antisymmetric
 #             - robustness: linear time on the shapes that took the square of
 #               their size (long numbers, many `!=`, value==value markers)
+#             - memory: PEP 440 parse, accepts and hazards on a number of 1 MiB
+#               peak at a few bytes per input byte (counting allocator)
 #
 # verify-full also runs oracle-drift (scripts/oracle-drift.sh verdiff): the pinned
 # oracle re-derives the committed corpus in a scratch directory and any byte
@@ -51,7 +53,7 @@ LOG := $(ROOT)/target/verdiff-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p verdiff -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(oracle|compare|robustness):.*' $(LOG)
+	@grep -oE '(oracle|compare|robustness|memory):.*' $(LOG)
 
 verify-full: verify oracle-drift
 
