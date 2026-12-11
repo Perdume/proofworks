@@ -17,7 +17,7 @@ models of eight readers, each checked against the real one:
 | `pandas` | pandas 3.0 `read_csv(path, header=None, dtype=str, na_filter=False)`, C engine |
 | `go` | Go 1.24 `encoding/csv` `NewReader(f).Read()` |
 | `rust` | Rust `csv` 1.3 `ReaderBuilder::new().has_headers(false)` `.records()` |
-| `papaparse` | papaparse 5.5 `Papa.parse(text)` |
+| `papaparse` | papaparse 5.7 `Papa.parse(text)` |
 | `csv-parse` | csv-parse 6.1 `parse(text)` (`csv-parse/sync`) |
 | `ruby` | Ruby 3.3 `csv` 3.2 `CSV.new(text).each` |
 | `php` | PHP 8.3 `fgetcsv($stream)` |
@@ -83,7 +83,7 @@ dependencies and builds for `wasm32-unknown-unknown`; the binary needs `std`.
 * **Portable means portable.** A document that passes `check` is read as its RFC 4180
   table by all eight: checked on the models for every document of up to 6 characters over
   12 symbols (3,257,437 documents) and all corpus documents, and on the real readers for
-  the 230,591 portable short documents and 15,000 `fmt` outputs. [SPEC.md](SPEC.md) states
+  the 230,567 portable short documents and 15,000 `fmt` outputs. [SPEC.md](SPEC.md) states
   the profile and the argument.
 * **fmt is safe.** Its output passes `check` (it is checked before it is returned), is read
   back as the input table by all eight models, and is canonical.
