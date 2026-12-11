@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="비밀번호 강도 검사: 한국 사람이 자주 만드는 비밀번호 모양(영문 자판으로 친 한글 dkssud=안녕, 이름과 생일, 휴대전화·주민등록번호, 1q2w3e4r 같은 자판 따라 치기)까지 찾아 0~4점으로 매기고 한국어로 고칠 점을 알려 주는 오프라인 도구. 유출된 비밀번호 목록은 쓰지 않아요.">
+<title>비밀번호 강도 검사 · 안올림</title>
+<meta name="claude:search" content="An offline password strength checker for Korean users: zxcvbn's estimate (dictionary words, keyboard patterns, repeats, sequences, dates) plus Hangul typed with the keyboard in English mode, Korean names romanized or in Hangul, birthdays, phone and resident registration numbers, and Korean keyboard walks, with the score, guesses, crack times and Korean feedback. No leaked-password list is used and nothing leaves the page.">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="suite">안올림 <span>파일을 올리지 않는 사무 도구</span></p>
+    <h1>비밀번호 강도 검사</h1>
+    <p class="promise"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 5a3 3 0 0 1 6 0v3H9V7Z"/></svg>비밀번호가 이 컴퓨터 밖으로 나가지 않아요</p>
+    <p class="lede">비밀번호를 몇 번 만에 맞힐 수 있는지 어림해 0점부터 4점까지 매겨요. 한국 사람이 자주 만드는 모양까지 찾아요: 영문 자판으로 친 한글(<code>dkssud</code> = 안녕), 이름과 생일(<code>rlaalstn950315</code>), 휴대전화·주민등록번호, <code>1q2w3e4r</code> 같은 자판 따라 치기. 유출된 비밀번호 목록은 쓰지 않아요.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" id="step-input" aria-labelledby="h-input">
+    <h2 id="h-input"><span class="num">1</span>비밀번호를 넣어 보세요</h2>
+    <div class="pwrow">
+      <input id="pw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="pw-hint" placeholder="비밀번호를 치면 바로 검사해요">
+      <button type="button" id="show" aria-pressed="false">보이기</button>
+    </div>
+    <p id="pw-hint" class="hint">친 글자는 이 페이지 안에서만 검사하고 어디에도 저장하거나 보내지 않아요. 앞의 100글자까지 검사해요.</p>
+    <div class="opts">
+      <label>통과 기준 <select id="min">
+        <option value="0">0점</option><option value="1">1점</option><option value="2">2점</option>
+        <option value="3" selected>3점 (권장)</option><option value="4">4점</option>
+      </select></label>
+      <label class="check"><input type="checkbox" id="zx"> 한국 패턴 끄기 (zxcvbn과 같게)</label>
+    </div>
+    <p class="examples">예시:
+      <button type="button" class="link ex">dkssud1234</button>
+      <button type="button" class="link ex">rlaalstn950315</button>
+      <button type="button" class="link ex">ㅂㅈㄷㄱ1234</button>
+      <button type="button" class="link ex">tkfkdgo♡0315</button>
+      <button type="button" class="link ex">010-1234-5678</button>
+      <button type="button" class="link ex">검은 고양이가 2시에 우산을 샀다</button>
+    </p>
+  </section>
+
+  <section class="card" id="result" aria-labelledby="h-result" hidden>
+    <h2 id="h-result"><span class="num">2</span>결과</h2>
+    <div class="score" id="score" aria-live="polite">
+      <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <p id="verdict" class="verdict"></p>
+      <p id="guesses" class="muted"></p>
+    </div>
+    <p id="warning" class="warning" hidden></p>
+    <ul id="suggestions" class="suggestions"></ul>
+    <h3>찾은 모양</h3>
+    <p class="hint" id="mask-note">가린 상태에서는 조각을 ●로 보여 드려요. ‘보이기’를 누르면 글자가 보여요.</p>
+    <div id="parts" class="parts" aria-label="비밀번호를 나눈 조각"></div>
+    <ul id="findings" class="findings"></ul>
+    <p id="typed" class="typed" hidden></p>
+    <h3>맞히는 데 걸리는 시간</h3>
+    <table class="times">
+      <tbody>
+        <tr><th scope="row">로그인 시도를 막는 사이트 (시간당 100번)</th><td id="t-online_throttled"></td></tr>
+        <tr><th scope="row">막지 않는 사이트 (초당 10번)</th><td id="t-online"></td></tr>
+        <tr><th scope="row">털린 서버, 느린 해시 (초당 1만 번)</th><td id="t-offline_slow"></td></tr>
+        <tr><th scope="row">털린 서버, 빠른 해시 (초당 100억 번)</th><td id="t-offline_fast"></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card" id="convert" aria-labelledby="h-convert">
+    <h2 id="h-convert"><span class="num">3</span>한/영 자판 바꿔 보기</h2>
+    <p class="hint">영문 상태로 친 글자를 한글로(<code>dkssud</code> → 안녕), 한글을 영문 자판 글쇠로(안녕 → <code>dkssud</code>) 바꿔 보여 줘요. 두벌식 표준 자판 기준이에요.</p>
+    <div class="convrow">
+      <input id="conv" type="text" autocomplete="off" spellcheck="false" placeholder="gksrmf 또는 한글" aria-label="바꿀 글자">
+      <output id="conv-out" for="conv" class="convout"></output>
+    </div>
+  </section>
+
+  <details class="card about">
+    <summary>어떻게 재나요</summary>
+    <p>Dropbox가 공개한 비밀번호 강도 어림법 zxcvbn(MIT)을 그대로 옮겨, 비밀번호를 사전 낱말·자판 무늬·되풀이·차례·날짜 같은 조각으로 나누고, 공격자가 그 조각들을 맞히려면 몇 번을 시도해야 하는지 가장 적게 드는 나눔을 찾아요. 점수는 zxcvbn과 같은 기준이에요: 10<sup>3</sup>번 미만 0점, 10<sup>6</sup> 미만 1점, 10<sup>8</sup> 미만 2점, 10<sup>10</sup> 미만 3점, 그 이상 4점.</p>
+    <p>여기에 한국 사람이 쓰는 모양을 더했어요.</p>
+    <ul>
+      <li>영문 상태로 친 한글: 글쇠를 두벌식으로 풀어 한국어 낱말·이름을 찾아요(<code>tkfkdgo</code> = 사랑해). 한/영 전환은 공격자도 똑같이 해 보므로 두 배만 더 어렵게 봐요.</li>
+      <li>한글 상태로 친 영문: <code>ㅂㅈㄷㄱ</code> = qwer처럼 글쇠로 되돌려 자판 무늬와 영어 낱말을 찾아요.</li>
+      <li>한국 이름: 한글(김민수)과 로마자(kimminsu, minsukim, gim·lee·yi·park·bak 같은 여러 표기), 영문 자판으로 친 이름(<code>rlaalstn</code>).</li>
+      <li>생일·기념일: 950315, 19950315, 1995.03.15, 0315, 95년3월15일, 3월15일.</li>
+      <li>전화번호(010-1234-5678, 지역번호), 주민등록번호 모양: 주변 사람이 알거나 여러 곳에 저장된 번호라 사실상 알려진 값으로 봐요.</li>
+      <li>자판 따라 치기: 1q2w3e4r, 1qaz2wsx, qwer1234, asdfqwer, !@#$qwer.</li>
+      <li>한글 차례와 되풀이: 가나다라, ㄱㄴㄷㄹ, 일이삼사, ㅋㅋㅋ, 하하하.</li>
+      <li>한글 비밀번호: 한글 한 글자를 치는 글쇠 수만큼 어렵게 봐요.</li>
+    </ul>
+    <p>쓰는 자료: zxcvbn이 영어 위키백과에서 센 낱말 빈도(3만 개)와 미국 인구조사 이름 목록, 이 도구를 위해 손으로 쓴 한국어 낱말·성·이름 목록. <b>유출된 비밀번호 목록은 쓰지 않아요</b>(zxcvbn의 passwords 목록도 빼요). 그래서 <code>iloveyou</code>처럼 비밀번호로만 흔한 문구는 조각으로만 찾아 2점까지 나올 수 있어요. 통과 기준 3점이면 여전히 미달이에요.</p>
+    <p>점수는 어림값이에요. 사이트가 비밀번호를 어떻게 저장하는지, 다른 곳에 같은 비밀번호를 쓰는지에 따라 실제 위험은 달라요. 가장 좋은 방법은 사이트마다 다른, 길고 흔하지 않은 문장을 쓰고 비밀번호 관리자를 쓰는 거예요.</p>
+    <h3>찾는 항목</h3>
+    <table class="rules"><thead><tr><th>코드</th><th>심각도</th><th>뜻</th></tr></thead><tbody id="rules"></tbody></table>
+    <h3>개발자라면</h3>
+    <p>같은 검사를 명령줄 도구 <code>pwko check</code>로 쓸 수 있어요(<code>pwko check --json --min-score 3 &lt; list.txt</code>). 엔진은 오픈소스 Rust 크레이트 pwko(no_std, 의존성 없음)예요. <span id="about"></span></p>
+  </details>
+</main>
+
+<footer class="wrap foot">안올림 · 비밀번호 강도 검사 · 인터넷 연결 없이 동작해요</footer>
+
+<script id="glue">/*GLUE*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

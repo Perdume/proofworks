@@ -1,0 +1,104 @@
+# Syllables of Korean given names for pwko, written by hand for this crate
+# (MIT OR Apache-2.0). Hangul, tab, spellings in Latin letters (the ones
+# people write most first). The line order is the rank, a rough judgement of
+# how common the syllable is in given names, old and new; not a count.
+민	min
+수	su soo
+지	ji jee
+현	hyun hyeon
+준	jun joon
+서	seo suh
+영	young yeong yung
+진	jin
+우	woo
+은	eun
+연	yeon yun
+윤	yoon yun
+하	ha
+성	sung seong
+재	jae
+희	hee hui
+정	jung jeong
+동	dong
+호	ho
+혜	hye
+경	kyung kyeong gyeong
+승	seung
+태	tae
+원	won
+상	sang
+유	yu yoo
+아	ah
+예	ye
+도	do
+주	joo ju
+석	seok suk
+철	chul cheol
+훈	hoon hun
+혁	hyuk hyeok
+채	chae
+소	so
+다	da
+미	mi
+나	na
+시	si shi
+빈	bin
+규	kyu gyu
+용	yong
+환	hwan
+건	gun geon
+한	han
+형	hyung hyeong
+선	sun seon
+린	rin lin
+율	yul
+온	on
+별	byul byeol
+솔	sol
+찬	chan
+대	dae
+광	kwang gwang
+명	myung myeong
+기	ki gi
+인	in
+일	il
+근	geun keun
+숙	sook suk
+순	soon sun
+옥	ok
+자	ja
+애	ae
+란	ran
+화	hwa
+국	kook guk
+식	sik shik
+남	nam
+덕	deok duk
+만	man
+문	moon mun
+병	byung byeong
+세	se
+신	shin sin
+웅	woong ung
+종	jong
+창	chang
+춘	chun
+택	taek
+필	pil
+해	hae
+효	hyo
+휘	hwi
+범	beom bum
+람	ram
+결	gyeol kyul
+라	ra
+리	ri
+비	bi
+가	ga ka
+보	bo
+래	rae
+담	dam
+겸	gyeom kyum
+설	seol sul
+엽	yeop yup
+송	song
