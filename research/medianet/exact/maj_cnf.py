@@ -71,7 +71,7 @@ def col_ranges(cols):
 
 def build(n, g, distinct=True, input_order=True, cube=None, k=None, restrict=None, rdepth=1,
           structural=False, cols=None, ranks=None, col_order=True, col_pairs=True, dual_count=True,
-          reread=True):
+          reread=True, comparator=False):
     maj = cols is None and ranks is None           # symmetric target: MAJ_n, or THR_k^n with -k
     if maj:
         if k is None:
@@ -342,6 +342,27 @@ def build(n, g, distinct=True, input_order=True, cube=None, k=None, restrict=Non
                         add([-d[row], x[i][row], x[a][row]])
                         add([-d[row], -x[i][row], -x[a][row]])
                     add(d)
+    if comparator:
+        # Input comparator normal form (LEMMAS.md L7, symmetric targets only): if some gate is
+        # AND(x_a, x_b) and some gate is OR(x_a, x_b), no other gate reads x_a or x_b. HA/HO are
+        # only implied by the gate patterns; the solver may leave them false when a pattern is absent.
+        assert maj, "--comparator needs a symmetric target (MAJ_n or THR_k^n)"
+        for a in range(n):
+            for b in range(a + 1, n):
+                HA, HO = new(), new()
+                for i in gates:
+                    if a in l[i] and b in r[i]:
+                        add([-l[i][a], -r[i][b], t[i], HA])       # gate i = AND(x_a, x_b)
+                        add([-l[i][a], -r[i][b], -t[i], HO])      # gate i = OR(x_a, x_b)
+                for j in gates:
+                    if a in l[j]:                                 # j reads x_a on the left: right is x_b
+                        add([-HA, -HO, -l[j][a]] + ([r[j][b]] if b in r[j] else []))
+                    if a in r[j]:                                 # left operand < a: not the pair
+                        add([-HA, -HO, -r[j][a]])
+                    if b in r[j]:                                 # j reads x_b on the right: left is x_a
+                        add([-HA, -HO, -r[j][b]] + ([l[j][a]] if a in l[j] else []))
+                    if b in l[j]:                                 # right operand > b: not the pair
+                        add([-HA, -HO, -l[j][b]])
     if cube:
         for lit in cube:
             add([lit])
@@ -481,6 +502,8 @@ if __name__ == "__main__":
     ap.add_argument("--heights", help="comma-separated column heights (sorted columns of "
                     "unequal height, e.g. 1,3,3); replaces --cols")
     ap.add_argument("--ranks", help="comma-separated output ranks (default: the median)")
+    ap.add_argument("--comparator", action="store_true", help="input comparator normal form (LEMMAS.md "
+                    "L7): when AND(x_a,x_b) and OR(x_a,x_b) are both gates, nothing else reads x_a or x_b")
     ap.add_argument("--no-extra", action="store_true", help="drop the column-order, same-column, "
                     "AND-count and re-read rules (cross-check that the bound does not rest on them)")
     a = ap.parse_args()
@@ -492,7 +515,7 @@ if __name__ == "__main__":
     nvars, cls, meta = build(a.n, a.g, distinct=not a.no_distinct, input_order=not a.no_input_order,
                              k=a.k, restrict=table, rdepth=a.rdepth, structural=a.structural,
                              cols=cols, ranks=ranks, col_order=not a.no_extra, col_pairs=not a.no_extra,
-                             dual_count=not a.no_extra, reread=not a.no_extra)
+                             dual_count=not a.no_extra, reread=not a.no_extra, comparator=a.comparator)
     out = open(a.out, "w") if a.out else sys.stdout
     if cols is not None or ranks is not None:
         head = (f"n={a.n} cols={cols} ranks={ranks or 'median'} exact synthesis, AND/OR fan-in 2, "
@@ -504,7 +527,7 @@ if __name__ == "__main__":
         else:
             title = f"THR_{meta['k']}^{a.n} exact synthesis"
         extra = (f", restrict={os.path.basename(a.restrict)} depth {a.rdepth}" + (" structural" if a.structural else "")
-                 if table else "")
+                 if table else "") + (", comparator" if a.comparator else "")
         head = (f"{title}, AND/OR fan-in 2, exactly {a.g} gates, "
                 f"distinct={not a.no_distinct}, input_order={not a.no_input_order}, care rows={meta['rows']}{extra}")
     write_dimacs(out, nvars, cls, head)
