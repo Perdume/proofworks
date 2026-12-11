@@ -18,7 +18,7 @@ on 11 events? (Bounds and sources: [`research/seqcov/bounds.tsv`](../../research
 **Not decided within the 4-hour budget.** No 9-row array was found, and the
 search that would prove there is none was split into pieces whose cost was
 measured: one half of the split (case B below) is about 80 CPU hours with DRAT
-checks, and 341 of its 4,741 pieces were refuted with checked certificates; the other half (case A) is estimated at
+checks, and 361 of its 4,741 pieces were refuted with checked certificates; the other half (case A) is estimated at
 thousands of CPU hours with this method. All evidence points to
 SeqCAN(3, 11) = 10, but none of it is a proof.
 A proof that no 9-row array exists for 11 events would settle
@@ -30,7 +30,7 @@ v = 16, Chee et al. 2013).
 | plain SAT (brief, 2026-12-09) | 4 solver configurations x 40 min, no answer |
 | simulated annealing, 9 rows | 10 events: a full array in 9 to 70 s (3 of 4 seeds). 11 events: best 4 or 5 uncovered triples in every run (4 seeds x 5 min, 1 x 2 min; brief: 4 and 6) |
 | large-neighbourhood search | from the best 11-event state (4 uncovered), keep row 0 and all but k rows, SAT-solve the k free rows: UNSAT for every choice with k = 3 (56), 4 (70) and 5 (56): no 9-row array shares 4 rows with it |
-| case B: some pair splits 3/6 | 3 of 22 tight-pair positions fully refuted, 341 of 4,741 cubes, every one UNSAT with a DRAT proof drat-trim verified; none satisfiable (section 5) |
+| case B: some pair splits 3/6 | 3 of 22 tight-pair positions fully refuted, 361 of 4,741 cubes, every one UNSAT with a DRAT proof drat-trim verified; none satisfiable (section 5) |
 | case A: every pair splits 4/5 | not run to completion; a single 4-column cube took over 900 s, and its 37 five-column sub-cubes take about 5 min each |
 
 ## 3. Encoding
@@ -87,16 +87,18 @@ remaining regions it takes in row 1 (row 2 gets the last): 22 cases (i, j), 4,74
 cubes, sampled at 6 to 62 s each.
 
 Run of 2026-12-09 (kissat 4.0.4 with DRAT output, then drat-trim on every
-proof, 3 workers on 4 vCPU, 600 s cap per cube, stopped at 17:43 UTC):
+proof, 3 workers on 4 vCPU, 600 s cap per cube, stopped at 17:43 UTC;
+resumed 2026-12-11 07:55 UTC with the same pinned tools and a 1,800 s cap,
+stopped on request at 07:58 UTC after 20 more cubes of (2, 6)):
 
 | case (i, j) | cubes | refuted (DRAT checked) | open | seconds (kissat + drat-trim) |
 |---|---|---|---|---|
 | (3, 7) | 28 | 28 | 0 | 1,783 |
 | (2, 5) | 86 | 86 | 0 | 5,856 |
 | (1, 3) | 127 | 127 | 0 | 7,757 |
-| (2, 6) | 146 | 100 | 46 | 6,153 |
+| (2, 6) | 146 | 120 | 26 | 7,213 |
 | 18 others | 4,354 | 0 | 4,354 | - |
-| **total** | **4,741** | **341** | **4,400** | 21,549 |
+| **total** | **4,741** | **361** | **4,380** | 22,609 |
 
 No cube hit the 600 s cap and none was satisfiable. Per cube: 27 s kissat and
 36 s drat-trim on average. Hashes of each case's CNF and cube file:
@@ -121,7 +123,7 @@ this split.
 ## 6. What a longer run needs
 
 1. Case B: `research/seqcov/run_cubes.sh` is resumable; the job list is every
-   line of every `b_<i>_<j>.cubes`. At the measured 63 s per cube the 4,400
+   line of every `b_<i>_<j>.cubes`. At the measured 63 s per cube the 4,380
    open cubes are about 77 CPU hours with DRAT checks (33 without).
 2. Case A needs a better idea than column cubes, for example a canonical choice
    of the identity row that cuts the 18 symmetric copies, or a lemma proved on
