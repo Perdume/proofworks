@@ -23,6 +23,11 @@
 //! pre-rounded to `f64`) and flags any document that would diverge across those
 //! three parsers, so a defender can reject it before two services disagree.
 //!
+//! A document arrives as bytes, and each reader first turns the bytes into text
+//! its own way (research/round17/json/bytes, `tests/data/bytes-record.tsv`):
+//! Python's `json.loads` of bytes and Node's `Response.json()` drop a UTF-8
+//! byte order mark that Go refuses ([`Hazard::ByteOrderMark`]).
+//!
 //! The parser itself does not accept `NaN`/`Infinity` (they are not JSON); the
 //! *detector* recognizes them so it can warn that Python would.
 
@@ -34,6 +39,7 @@ extern crate alloc;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+mod bytes;
 mod parse;
 pub use parse::{parse, Error, ErrorKind, Number, Value, MAX_DEPTH};
 
@@ -142,6 +148,13 @@ pub enum Hazard {
     /// Python raises `RecursionError`, Go reads 10,000 levels and refuses the
     /// next, Node reads any depth.
     DeepNesting,
+    /// A UTF-8 byte order mark (`EF BB BF`) before a document that is JSON
+    /// after it. Python's `json.loads` of the bytes, a `TextDecoder`, fetch's
+    /// `Response.json()` and Node's `require()` drop the mark and read the
+    /// rest; Go's `encoding/json`, `JSON.parse` of `buffer.toString()` and
+    /// Python's `json.loads` of a `str` refuse the document. Of two marks,
+    /// `Response.json()` drops both and is the only one to read it.
+    ByteOrderMark,
 }
 
 /// The deepest nesting Go, Python and Node all read: this many arrays and
@@ -174,11 +187,20 @@ pub const NESTING_ALL_READ: usize = 9_998;
 /// its length and without using the call stack for it: [`MAX_DEPTH`] is the
 /// strict parser's limit, not the detector's. Past [`NESTING_ALL_READ`] levels
 /// the depth is itself a hazard.
+///
+/// The document is bytes, and before any of it is JSON each reader turns the
+/// bytes into text its own way. A byte order mark that some readers drop
+/// ([`Hazard::ByteOrderMark`]) is dropped here too, and what follows it is
+/// scanned as they read it.
 pub fn hazards(doc: &[u8]) -> Vec<Hazard> {
     let mut found: Vec<Hazard> = Vec::new();
-    let mut s = Scanner { d: doc, i: 0, deepest: 0 };
-    s.skip_ws();
-    s.scan_value(&mut found);
+    let boms = bytes::leading_boms(doc);
+    let s = Scanner::read(&doc[boms * bytes::BOM.len()..], &mut found);
+    // Who reads the document after its marks: after one, Python (which also
+    // takes NaN and Infinity) and Node; after two, only fetch in Node.
+    if boms > 0 && s.complete() && (boms == 1 || !found.contains(&Hazard::NanInfinityLiteral)) {
+        found.push(Hazard::ByteOrderMark);
+    }
     if s.deepest > NESTING_ALL_READ {
         found.push(Hazard::DeepNesting);
     }
@@ -191,10 +213,8 @@ pub fn hazards(doc: &[u8]) -> Vec<Hazard> {
 /// document that is one scalar. Read as [`hazards`] reads it, so a document
 /// that is not well-formed has the depth of what was read of it.
 pub fn nesting(doc: &[u8]) -> usize {
-    let mut s = Scanner { d: doc, i: 0, deepest: 0 };
-    s.skip_ws();
-    s.scan_value(&mut Vec::new());
-    s.deepest
+    let boms = bytes::leading_boms(doc);
+    Scanner::read(&doc[boms * bytes::BOM.len()..], &mut Vec::new()).deepest
 }
 
 /// True if any Go/Python/Node parser would read `doc` differently from another.
@@ -216,9 +236,30 @@ struct Scanner<'a> {
     i: usize,
     /// The most arrays and objects that were open at once.
     deepest: usize,
+    /// Something was seen that no reader takes (where the scan goes on, it
+    /// goes on as if it had not been there).
+    broken: bool,
 }
 
 impl<'a> Scanner<'a> {
+    /// Scan the value at the start of `d` (after white space), and the white
+    /// space after it.
+    fn read(d: &'a [u8], out: &mut Vec<Hazard>) -> Self {
+        let mut s = Scanner { d, i: 0, deepest: 0, broken: false };
+        s.skip_ws();
+        s.scan_value(out);
+        s.skip_ws();
+        s
+    }
+
+    /// The text was one value with nothing but white space after it, as far
+    /// as this scanner sees: JSON, or JSON with `NaN`, `Infinity` and
+    /// `-Infinity` where a value stands (which Python's json module reads).
+    /// The scanner does not look at depth or at whether bytes are UTF-8.
+    fn complete(&self) -> bool {
+        !self.broken && self.i == self.d.len()
+    }
+
     fn skip_ws(&mut self) {
         while self.i < self.d.len() && matches!(self.d[self.i], b' ' | b'\t' | b'\n' | b'\r') {
             self.i += 1;
@@ -250,10 +291,11 @@ impl<'a> Scanner<'a> {
         enum Next {
             /// A value: a container to open, or a scalar.
             Value,
-            /// A member of the innermost object, or its closing brace.
-            Member,
+            /// A member of the innermost object, or its closing brace (which
+            /// after a comma is a trailing comma, that no reader takes).
+            Member { first: bool },
             /// An element of the innermost array, or its closing bracket.
-            Element,
+            Element { first: bool },
             /// A value has ended: go on in the container it stands in.
             After,
         }
@@ -268,9 +310,9 @@ impl<'a> Scanner<'a> {
                         open.push(if c == b'{' { b'}' } else { b']' });
                         self.deepest = self.deepest.max(open.len());
                         if c == b'{' {
-                            Next::Member
+                            Next::Member { first: true }
                         } else {
-                            Next::Element
+                            Next::Element { first: true }
                         }
                     }
                     _ => {
@@ -278,8 +320,9 @@ impl<'a> Scanner<'a> {
                         Next::After
                     }
                 },
-                Next::Member => match self.peek() {
+                Next::Member { first } => match self.peek() {
                     Some(b'}') => {
+                        self.broken |= !first;
                         self.i += 1;
                         open.pop();
                         Next::After
@@ -292,16 +335,19 @@ impl<'a> Scanner<'a> {
                             Next::Value
                         } else {
                             open.pop(); // malformed: stop
+                            self.broken = true;
                             Next::After
                         }
                     }
                     _ => {
                         open.pop(); // malformed: stop
+                        self.broken = true;
                         Next::After
                     }
                 },
-                Next::Element => {
+                Next::Element { first } => {
                     if self.peek() == Some(b']') {
+                        self.broken |= !first;
                         self.i += 1;
                         open.pop();
                         Next::After
@@ -315,9 +361,9 @@ impl<'a> Scanner<'a> {
                         Some(b',') => {
                             self.i += 1;
                             if close == b'}' {
-                                Next::Member
+                                Next::Member { first: false }
                             } else {
-                                Next::Element
+                                Next::Element { first: false }
                             }
                         }
                         Some(c) if c == close => {
@@ -327,6 +373,7 @@ impl<'a> Scanner<'a> {
                         }
                         _ => {
                             open.pop(); // malformed: stop
+                            self.broken = true;
                             Next::After
                         }
                     }
@@ -339,23 +386,21 @@ impl<'a> Scanner<'a> {
     fn scan_scalar(&mut self, out: &mut Vec<Hazard>) {
         match self.peek() {
             Some(b'"') => self.scan_string(out),
-            Some(b't') => {
-                self.eat(b"true");
-            }
-            Some(b'f') => {
-                self.eat(b"false");
-            }
-            Some(b'n') => {
-                self.eat(b"null");
-            }
+            Some(b't') => self.literal(b"true"),
+            Some(b'f') => self.literal(b"false"),
+            Some(b'n') => self.literal(b"null"),
             Some(b'N') => {
                 if self.eat(b"NaN") {
                     out.push(Hazard::NanInfinityLiteral);
+                } else {
+                    self.broken = true;
                 }
             }
             Some(b'I') => {
                 if self.eat(b"Infinity") {
                     out.push(Hazard::NanInfinityLiteral);
+                } else {
+                    self.broken = true;
                 }
             }
             Some(b'-') if self.d[self.i..].starts_with(b"-Infinity") => {
@@ -363,7 +408,13 @@ impl<'a> Scanner<'a> {
                 out.push(Hazard::NanInfinityLiteral);
             }
             Some(c) if c == b'-' || c.is_ascii_digit() => self.scan_number(out),
-            _ => {}
+            _ => self.broken = true,
+        }
+    }
+
+    fn literal(&mut self, lit: &[u8]) {
+        if !self.eat(lit) {
+            self.broken = true;
         }
     }
 
@@ -373,10 +424,12 @@ impl<'a> Scanner<'a> {
         }
         self.i += 1;
         let mut pending_high = false;
+        let mut closed = false;
         while self.i < self.d.len() {
             match self.d[self.i] {
                 b'"' => {
                     self.i += 1;
+                    closed = true;
                     break;
                 }
                 b'\\' => {
@@ -408,17 +461,21 @@ impl<'a> Scanner<'a> {
                         out.push(Hazard::LoneSurrogate);
                         pending_high = false;
                     }
+                    // `\u` without four hex digits is wrong too.
+                    self.broken |= !matches!(self.d.get(self.i + 1), Some(b'"' | b'\\' | b'/' | b'b' | b'f' | b'n' | b'r' | b't'));
                     self.i += 2; // skip escape
                 }
-                _ => {
+                byte => {
                     if pending_high {
                         out.push(Hazard::LoneSurrogate);
                         pending_high = false;
                     }
+                    self.broken |= byte < 0x20; // a control character
                     self.i += 1;
                 }
             }
         }
+        self.broken |= !closed;
         if pending_high {
             out.push(Hazard::LoneSurrogate);
         }
@@ -435,6 +492,7 @@ impl<'a> Scanner<'a> {
             self.i += 1;
         }
         let tok = &self.d[start..self.i];
+        self.broken |= !is_json_number(tok);
         if tok.is_empty() || tok == b"-" {
             return;
         }
@@ -445,6 +503,41 @@ impl<'a> Scanner<'a> {
             NumberKind::SafeInteger | NumberKind::Float => {}
         }
     }
+}
+
+/// `tok` is a number as JSON writes one (RFC 8259, section 6).
+fn is_json_number(tok: &[u8]) -> bool {
+    let digits = |i: &mut usize| {
+        let start = *i;
+        while tok.get(*i).is_some_and(u8::is_ascii_digit) {
+            *i += 1;
+        }
+        *i > start
+    };
+    let mut i = usize::from(tok.first() == Some(&b'-'));
+    match tok.get(i) {
+        Some(b'0') => i += 1,
+        Some(b'1'..=b'9') => {
+            digits(&mut i);
+        }
+        _ => return false,
+    }
+    if tok.get(i) == Some(&b'.') {
+        i += 1;
+        if !digits(&mut i) {
+            return false;
+        }
+    }
+    if matches!(tok.get(i), Some(b'e' | b'E')) {
+        i += 1;
+        if matches!(tok.get(i), Some(b'+' | b'-')) {
+            i += 1;
+        }
+        if !digits(&mut i) {
+            return false;
+        }
+    }
+    i == tok.len()
 }
 
 fn read_hex4(d: &[u8]) -> Option<u16> {
@@ -476,6 +569,27 @@ mod tests {
         assert_eq!(classify_number(b"-9007199254740993"), NumberKind::UnsafeInteger);
         assert_eq!(classify_number(b"100000000000000000001"), NumberKind::UnsafeInteger);
         assert_eq!(classify_number(b"999999999999999"), NumberKind::SafeInteger); // 15 digits
+    }
+
+    #[test]
+    fn json_numbers() {
+        for tok in ["0", "-0", "1", "-12", "0.5", "1e5", "1E+5", "-1.25e-3", "9007199254740993"] {
+            assert!(is_json_number(tok.as_bytes()), "{tok}");
+        }
+        for tok in ["", "-", "01", "-01", "1.", ".5", "1e", "1e+", "1.5.3", "1e5e5", "+1", "1-2", "--1", "0x1"] {
+            assert!(!is_json_number(tok.as_bytes()), "{tok}");
+        }
+    }
+
+    #[test]
+    fn complete_is_one_value_and_nothing_else() {
+        let complete = |doc: &str| Scanner::read(doc.as_bytes(), &mut Vec::new()).complete();
+        for doc in ["1", " {} ", "[]", "[1,[2,{\"a\":null}],\"x\\n\\u00e9\"]", "{\"a\":NaN,\"b\":-Infinity}", "\"\\ud800\""] {
+            assert!(complete(doc), "{doc}");
+        }
+        for doc in ["", " ", "{", "[1,]", "{\"a\":1,}", "[1 2]", "{\"a\"}", "{1:2}", "tru", "nul", "NaNx", "1.5.3", "01", "\"a", "\"\\x\"", "\"\\u12\"", "\"a\tb\"", "1 2", "[1]]", "{}x"] {
+            assert!(!complete(doc), "{doc}");
+        }
     }
 
     #[test]

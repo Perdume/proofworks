@@ -26,12 +26,14 @@ const CASES: &[(&str, &[Hazard])] = &[
     ("ls_in_string", &[]),
     ("nul_in_string", &[]),
     ("nbsp_as_ws", &[]),
-    ("utf8_bom", &[]),
-    ("bom_then_ws", &[]),
-    ("bom_scalar", &[]),
-    ("bom_unsafe_int", &[]),
-    ("bom_nan", &[]),
-    ("bom_twice", &[]),
+    ("utf8_bom", &[Hazard::ByteOrderMark]),
+    ("bom_then_ws", &[Hazard::ByteOrderMark]),
+    ("bom_scalar", &[Hazard::ByteOrderMark]),
+    // Python reads the integer exactly and Node rounds it; Go refuses the document.
+    ("bom_unsafe_int", &[Hazard::UnsafeInteger, Hazard::ByteOrderMark]),
+    ("bom_nan", &[Hazard::NanInfinityLiteral, Hazard::ByteOrderMark]),
+    // Only fetch's Response.json() drops two marks, and none drops three.
+    ("bom_twice", &[Hazard::ByteOrderMark]),
     ("bom_thrice", &[]),
     ("bom_only", &[]),
     ("bom_broken", &[]),
@@ -97,15 +99,6 @@ const CASES: &[(&str, &[Hazard])] = &[
 /// what is left of GAPS.md G29. A document leaves this list when the detector
 /// learns what parts the readers.
 const NOT_FLAGGED_YET: &[&str] = &[
-    // A byte order mark: Python's json.loads(bytes), a TextDecoder, fetch and
-    // require() drop it; Go, JSON.parse of the plain text and Python's
-    // json.loads(str) refuse the document.
-    "utf8_bom",
-    "bom_then_ws",
-    "bom_scalar",
-    "bom_unsafe_int",
-    "bom_nan",
-    "bom_twice",
     // UTF-16 and UTF-32: only Python's json.loads(bytes) reads them.
     "utf16le_bom",
     "utf16be_bom",
