@@ -565,6 +565,15 @@ fn identity_against_git() {
                 checked += 1;
                 continue;
             }
+            if code != 0 && String::from_utf8_lossy(&err).contains("empty ident name") {
+                // No name is set and git took the machine's: the GECOS field of
+                // the user's passwd entry, which is empty for the GitHub runner
+                // user (and "root" in a container, where git var succeeds). The
+                // tool cannot see that field and leaves the name null.
+                assert!(guessed("name"), "seed {seed} {var}: {}", mcpserve::json::to_string(id));
+                checked += 1;
+                continue;
+            }
             if code != 0 {
                 // This identity cannot be made: the tool has no person for
                 // it, and git commit dies (with this message when it is the
