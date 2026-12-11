@@ -58,6 +58,12 @@ let deep = ["[".repeat(10_000), "]".repeat(10_000)].concat();
 assert_eq!(nesting(deep.as_bytes()), 10_000);
 assert_eq!(hazards(deep.as_bytes()), vec![Hazard::DeepNesting]); // Python: RecursionError
 assert_eq!(NESTING_ALL_READ, 9_998);
+
+// Still JSON: `parse` stops at 128 levels, `validate` judges any depth.
+use jsonguard::{validate, ErrorKind};
+assert_eq!(parse(deep.as_bytes()).unwrap_err().kind, ErrorKind::DepthLimit);
+assert_eq!(validate(deep.as_bytes()), Ok(()));
+assert_eq!(validate(b"[1,]").unwrap_err().pos, 3); // where parse says it is wrong
 ```
 
 CLI (`std` feature):
@@ -100,6 +106,13 @@ objects open at once (`MAX_DEPTH`) and answers `DepthLimit` at the bracket
 that would open one more, since it builds a tree that is as deep as the
 document. A document inside that limit is inside every limit above.
 
+`validate` is the same judgement without the tree, and so without the limit:
+whether a document is strict JSON however deep it goes, with the open arrays
+and objects kept in a list and not on the call stack, like the detector. It
+reads scalars with `parse`'s own code, so the two agree on every document
+`parse` judges, error kind and byte included; a document `parse` stops at its
+limit is read on. The `jsonguard parse` command is `validate`.
+
 ## Guarantees (`make verify`)
 
 - zero external dependencies, `no_std` + `alloc`, `forbid(unsafe_code)`, builds for `wasm32-unknown-unknown`;
@@ -113,7 +126,16 @@ document. A document inside that limit is inside every limit above.
 - the detector reads any depth without the call stack: 11 documents nested
   1,000,000 deep are answered on a thread with 256 KiB of stack;
 - the strict parser's accept/reject matches RFC 8259 on every corpus case, and
-  it reads 128 levels of nesting and answers `DepthLimit` at the next bracket.
+  it reads 128 levels of nesting and answers `DepthLimit` at the next bracket;
+- the strict parser takes the bytes of a string exactly when they are UTF-8
+  (RFC 3629): 1,337,472 strings of four bytes from 0x80 up are accepted or
+  refused as Rust's `str::from_utf8` judges them;
+- `validate` gives `parse`'s answer, error kind and byte, on every document
+  `parse` judges, and on those it stops at for depth the answer of a separate
+  recursive parser without a limit (150,000 generated documents, a quarter of
+  them deeper than 128 levels, every kind of error among them, and 200,000
+  random byte strings); 12 documents nested 1,000,000 deep are validated on
+  a thread with 256 KiB of stack.
 
 Scope: general JSON parsers abound (`serde_json`, etc.) and JSONTestSuite covers
 conformance; Bishop Fox's "JSON interoperability vulnerabilities" (2017)

@@ -24,7 +24,9 @@
 //! three parsers, so a defender can reject it before two services disagree.
 //!
 //! The parser itself does not accept `NaN`/`Infinity` (they are not JSON); the
-//! *detector* recognizes them so it can warn that Python would.
+//! *detector* recognizes them so it can warn that Python would. [`parse`]
+//! builds a value and reads [`MAX_DEPTH`] levels of nesting; [`validate`]
+//! gives its verdict on a document of any depth without building one.
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -35,7 +37,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 mod parse;
-pub use parse::{parse, Error, ErrorKind, Number, Value, MAX_DEPTH};
+pub use parse::{parse, validate, Error, ErrorKind, Number, Value, MAX_DEPTH};
 
 /// How a numeric literal behaves across Go/Python/Node.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -160,8 +162,9 @@ pub enum Hazard {
 /// 3,000; CPython 3.12.3 read 9,997 levels and CPython 3.11.18 read 995 (up to
 /// 3.11 the limit is the interpreter's recursion limit, 1,000, less the depth
 /// of the caller). A document meant for every reader should stay far below
-/// this line: [`parse`] refuses past [`MAX_DEPTH`] levels, and [`nesting`]
-/// tells how deep a document goes.
+/// this line: [`parse`] refuses past [`MAX_DEPTH`] levels, [`validate`]
+/// says whether a deeper document is JSON, and [`nesting`] tells how deep a
+/// document goes.
 pub const NESTING_ALL_READ: usize = 9_998;
 
 /// Scan a document for cross-parser divergence hazards. Deduplicated and sorted.

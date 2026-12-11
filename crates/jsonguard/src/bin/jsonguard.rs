@@ -6,7 +6,7 @@
 //!
 //! With no document argument, reads all of stdin.
 
-use jsonguard::{hazards, parse, Hazard};
+use jsonguard::{hazards, validate, Hazard};
 
 #[path = "../cli_std.rs"]
 mod cli;
@@ -21,6 +21,8 @@ usage:
 
 Without VALUE, the document is read from all of standard input.
 Put '--' before a VALUE that starts with '--'.
+parse reads any depth (RFC 8259 sets no limit); detect says when a document
+nests deeper than Go, Python and Node all read.
 
 options:
   --json         print one JSON object: {\"input\", \"ok\", \"error\", \"pos\" when rejected}
@@ -75,9 +77,10 @@ pub fn main() {
     };
     let input = cli::json_bytes(&s);
     let ok = if cmd == "parse" {
-        match parse(&s) {
-            Ok(v) => {
-                let _ = v;
+        // The verdict of the strict parser without its tree, so without its
+        // limit of 128 levels: RFC 8259 sets none.
+        match validate(&s) {
+            Ok(()) => {
                 if json {
                     println!("{{\"input\":{input},\"ok\":true}}");
                 } else {
