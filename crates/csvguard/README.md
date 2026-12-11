@@ -17,7 +17,7 @@ models of eight readers, each checked against the real one:
 | `pandas` | pandas 3.0 `read_csv(path, header=None, dtype=str, na_filter=False)`, C engine |
 | `go` | Go 1.24 `encoding/csv` `NewReader(f).Read()` |
 | `rust` | Rust `csv` 1.3 `ReaderBuilder::new().has_headers(false)` `.records()` |
-| `papaparse` | papaparse 5.5 `Papa.parse(text)` |
+| `papaparse` | papaparse 5.7 `Papa.parse(text)` |
 | `csv-parse` | csv-parse 6.1 `parse(text)` (`csv-parse/sync`) |
 | `ruby` | Ruby 3.3 `csv` 3.2 `CSV.new(text).each` |
 | `php` | PHP 8.3 `fgetcsv($stream)` |

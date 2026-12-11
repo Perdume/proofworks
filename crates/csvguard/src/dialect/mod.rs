@@ -37,7 +37,7 @@ pub enum Dialect {
     /// Rust `csv` 1.3 (csv-core 0.1), a default `ReaderBuilder` with
     /// `has_headers(false)` (the header row is reported as a row), `records()`.
     Rust,
-    /// papaparse 5.5 `Papa.parse(text)` with no configuration.
+    /// papaparse 5.7 `Papa.parse(text)` with no configuration.
     Papaparse,
     /// Node.js `csv-parse` 6.1, the synchronous `parse(text)` with no options.
     CsvParse,
@@ -116,7 +116,7 @@ impl Dialect {
             Dialect::Pandas => "pandas 3.0 read_csv(path, header=None, dtype=str, na_filter=False)",
             Dialect::Go => "Go 1.24 encoding/csv NewReader(f).Read()",
             Dialect::Rust => "Rust csv 1.3 ReaderBuilder::new().has_headers(false) .records()",
-            Dialect::Papaparse => "papaparse 5.5 Papa.parse(text)",
+            Dialect::Papaparse => "papaparse 5.7 Papa.parse(text)",
             Dialect::CsvParse => "csv-parse 6.1 parse(text) (csv-parse/sync)",
             Dialect::Ruby => "Ruby 3.3 csv 3.2 CSV.new(text).each",
             Dialect::Php => "PHP 8.3 fgetcsv($stream)",
