@@ -1,19 +1,15 @@
 #!/usr/bin/env bash
-# What the bytes-to-text step of each JSON reader does: a byte order mark,
-# UTF-16 and UTF-32, bytes that are not UTF-8, and what follows the value.
-# Writes RESULTS.txt next to this file. Not part of oracle-drift: this is the
-# measurement behind GAPS.md G29, kept so that it can be run again.
+# Record again what each JSON reader makes of the documents in cases.py: a
+# byte order mark, UTF-16 and UTF-32, bytes that are not UTF-8, and what
+# follows the value (GAPS.md G29). Writes cases.json, b_go.tsv, b_py.tsv and
+# b_node.tsv here, and crates/jsonguard/tests/data/bytes-record.tsv.
+# `make oracle-drift.jsonguard` runs the same steps in a scratch copy and fails
+# when any of those files would change (scripts/oracle-drift.sh; the Go,
+# CPython and Node lines are pinned in scripts/oracle-pins.env).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
-tmp="$(mktemp -d)"
-python3 -I cases.py > "$tmp/cases.json"
-{
-  echo "# $(python3 -c 'import platform; print("CPython", platform.python_version())'), $(go version | cut -d' ' -f3), Node $(node --version)"
-  echo "# python: json.loads(bytes) | json.loads(bytes.decode()) | json.loads(bytes.decode(errors=replace))"
-  python3 -I probe.py "$tmp/cases.json"
-  echo "# go: json.Unmarshal | json.NewDecoder(...).Decode"
-  go run probe.go "$tmp/cases.json"
-  echo "# node: JSON.parse(buffer) | JSON.parse(new TextDecoder(utf-8, fatal, ignoreBOM).decode(buffer)) | await new Response(buffer).json()"
-  node probe.js "$tmp/cases.json"
-} > RESULTS.txt
-echo "wrote RESULTS.txt ($(wc -l < RESULTS.txt) lines)"
+python3 -I cases.py
+python3 -I probe.py
+go run probe.go
+node probe.js
+python3 -I compare.py

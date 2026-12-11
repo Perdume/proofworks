@@ -100,6 +100,22 @@ objects open at once (`MAX_DEPTH`) and answers `DepthLimit` at the bracket
 that would open one more, since it builds a tree that is as deep as the
 document. A document inside that limit is inside every limit above.
 
+## Bytes
+
+The table above hands every parser the same text. A service gets bytes, and
+how they become text is a step of its own that the readers take differently:
+Python's `json.loads` of bytes drops a byte order mark and reads UTF-16 and
+UTF-32 where Go refuses both and Node depends on how the bytes were decoded;
+Go and Node put U+FFFD where bytes in a string are not UTF-8, in different
+numbers when a sequence is cut short, and Python refuses them; one `Decode`
+call of Go's `json.Decoder` reads the first value and leaves what follows.
+What eight ways of reading JSON in the three languages did with 70 such
+documents is recorded in `tests/data/bytes-record.tsv`
+(research/round17/json/bytes; `make verify-full` runs them again and
+compares). The detector does not model this step yet: `tests/bytes.rs` lists
+the recorded documents the readers part on that it does not flag (GAPS.md
+G29).
+
 ## Guarantees (`make verify`)
 
 - zero external dependencies, `no_std` + `alloc`, `forbid(unsafe_code)`, builds for `wasm32-unknown-unknown`;
@@ -113,7 +129,10 @@ document. A document inside that limit is inside every limit above.
 - the detector reads any depth without the call stack: 11 documents nested
   1,000,000 deep are answered on a thread with 256 KiB of stack;
 - the strict parser's accept/reject matches RFC 8259 on every corpus case, and
-  it reads 128 levels of nesting and answers `DepthLimit` at the next bracket.
+  it reads 128 levels of nesting and answers `DepthLimit` at the next bracket;
+- of the 70 documents in the bytes record, a document is flagged exactly when
+  the eight readers part on it, but for those `tests/bytes.rs` still lists as
+  not flagged yet.
 
 Scope: general JSON parsers abound (`serde_json`, etc.) and JSONTestSuite covers
 conformance; Bishop Fox's "JSON interoperability vulnerabilities" (2017)
