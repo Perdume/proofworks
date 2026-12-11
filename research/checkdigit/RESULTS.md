@@ -88,6 +88,24 @@ are deterministic; anyone can resume them with `sym_cnf.py` (hashes are of the f
 A length-4 decimal code catching all five classes would also answer the stronger form of Verhoeff's question; the
 length-3 one exists (`codes/q10_L3_all.txt`). Length 5 with T and W is the next step after §1.
 
+### 2-1. Work in progress (2026-12-11, stopped at the user's request)
+
+- The three instances above (hashes checked) were re-run with kissat 4.0.4 `--seed=2` (`--sat` for the two Z9 ones):
+  still undecided after 683 s each when stopped.
+- **Reversal cannot work for T, W at length 4, for any q ≥ 2** (explains the UNSAT runs of §1): in a code invariant
+  under `abcd ↔ dcba`, fix `a = d`; the middle permutation `μ` (`c = μ(b)` for the codewords `(a, b, c, a)`) satisfies
+  `μ = μ⁻¹`, so with no 2-cycle (T at 2-3) it is the identity, but W at 2-3 needs exactly one fixed point. With
+  `abcd ↦ π(d)π(c)π(b)π(a)` the same slice gives `πμ` an involution, so `π` must fix `μ`'s fixed point; kissat still
+  refutes Z9 + this map with `π = −x` in 6.4 s and Z3×Z3 + it in 5.0 s (606 orbit variables each).
+- **All five classes at length 4 have two more symmetries**: the pairs at distance ≤ 2 form K4 minus the edge {1,4},
+  so swapping positions 2 and 3, or 1 and 4 (`abcd ↦ dbca`, i.e. every `a ↦ f(a, b, c)` an involution), maps every
+  error class onto one. A pure 2-3 swap is impossible (T at 2-3). `gsym.py` (orbit CNF for groups that may also
+  permute positions) gives: Z9 + (1 4) UNSAT 1.9 s; Z9 + (2 3)∘(−x), Z9 + (1 4)∘(−x), Z3×Z3 + (1 4),
+  Z5×Z5 + (1 4)∘(i ↔ i+5) UNSAT under 0.1 s; **(1 4) alone (5,500 vars) undecided at 300 s, Z5×Z5 + (1 4)
+  (1,100 vars) undecided at 120 s**. These two are the next candidates.
+- Another thread ran 29 symbol groups for all five classes at 300 s each: all UNSAT within a second except Z9, Z3×Z3
+  and Z5×Z5 = `(0 1 2 3 4)(5 6 7 8 9)` (2,000 vars), undecided.
+
 ## 3. Alphanumeric codes with one check symbol: all five classes at every length
 
 For an alphabet of `q` symbols read as a ring `R` and a check `Σ wⱼ xⱼ = 0` (`j` counted from the right, `w₀`
