@@ -100,12 +100,38 @@ objects open at once (`MAX_DEPTH`) and answers `DepthLimit` at the bracket
 that would open one more, since it builds a tree that is as deep as the
 document. A document inside that limit is inside every limit above.
 
+## Bytes
+
+The table above hands every parser the same text. A service gets bytes, and
+how they become text is a step of its own that the readers take differently.
+What eight ways of reading JSON in the three languages did with 70 documents
+is recorded in `tests/data/bytes-record.tsv` (research/round17/json/bytes;
+`make verify-full` runs them again and compares):
+
+| reader | byte order mark | UTF-16, UTF-32 | a byte in a string that is not UTF-8 | a sequence cut short | a surrogate in UTF-8 form (`ED A0 80`) | more after the value |
+|---|---|---|---|---|---|---|
+| Go `json.Unmarshal` | refused | refused | U+FFFD | U+FFFD a byte | U+FFFD a byte | refused |
+| Go `json.Decoder`, one `Decode` | refused | refused | U+FFFD | U+FFFD a byte | U+FFFD a byte | **first value** |
+| Python `json.loads` of bytes | **dropped** | **read** | refused | refused | **the surrogate** | refused |
+| Python `json.loads(b.decode())` | refused | refused | refused | refused | refused | refused |
+| Node `JSON.parse(b.toString())` | refused | refused | U+FFFD | U+FFFD a sequence | U+FFFD a byte | refused |
+| Node fatal `TextDecoder` | **dropped** | refused | refused | refused | refused | refused |
+| Node `Response.json()` | **two dropped** | refused | U+FFFD | U+FFFD a sequence | U+FFFD a byte | refused |
+| Node `require()` | **dropped** | refused | U+FFFD | U+FFFD a sequence | U+FFFD a byte | refused |
+
+`hazards()` drops a byte order mark as those readers do and reads on:
+`ByteOrderMark` is a document that starts with one (or two) and is JSON after
+it, and the hazards of that JSON are reported with it. The other columns are
+not modelled yet: `tests/bytes.rs` lists the recorded documents the readers
+part on that the detector does not flag (GAPS.md G29).
+
 ## Guarantees (`make verify`)
 
 - zero external dependencies, `no_std` + `alloc`, `forbid(unsafe_code)`, builds for `wasm32-unknown-unknown`;
 - the number classifier is exact at the 2^53 safe-integer boundary;
 - `hazards()` flags exactly the 8 corpus documents the three reference parsers
-  read differently, and none of the convergent ones;
+  read differently, and none of the convergent ones but `bom_prefix`, which
+  they read alike as text and differently as bytes (`ByteOrderMark`);
 - `DeepNesting` is reported for exactly the recorded documents the three do not
   all read: 50 documents, five shapes at ten depths around the two limits, with
   the first depth each parser refuses (`tests/data/nesting-record.tsv`;
@@ -113,7 +139,10 @@ document. A document inside that limit is inside every limit above.
 - the detector reads any depth without the call stack: 11 documents nested
   1,000,000 deep are answered on a thread with 256 KiB of stack;
 - the strict parser's accept/reject matches RFC 8259 on every corpus case, and
-  it reads 128 levels of nesting and answers `DepthLimit` at the next bracket.
+  it reads 128 levels of nesting and answers `DepthLimit` at the next bracket;
+- of the 70 documents in the bytes record, a document is flagged exactly when
+  the eight readers part on it, but for those `tests/bytes.rs` still lists as
+  not flagged yet.
 
 Scope: general JSON parsers abound (`serde_json`, etc.) and JSONTestSuite covers
 conformance; Bishop Fox's "JSON interoperability vulnerabilities" (2017)

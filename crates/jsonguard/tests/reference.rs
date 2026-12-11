@@ -43,9 +43,12 @@ const CASES: &[Case] = &[
         hazards: &[], strict_ok: false },
     Case { name: "trailing_data", doc: b"{\"a\": 1}x",
         hazards: &[], strict_ok: false },
-    // A UTF-8 BOM before the document: all three reference parsers reject it.
+    // A UTF-8 BOM before the document. As text, which is what this oracle
+    // hands the three parsers, all of them reject it; as bytes, Python's
+    // json.loads and fetch in Node drop the mark and read the rest
+    // (tests/bytes.rs).
     Case { name: "bom_prefix", doc: b"\xef\xbb\xbf{\"a\": 1}",
-        hazards: &[], strict_ok: false },
+        hazards: &[Hazard::ByteOrderMark], strict_ok: false },
     Case { name: "neg_zero", doc: b"{\"n\": -0}",
         hazards: &[Hazard::NegativeZero], strict_ok: true },
     Case { name: "frac_precision", doc: b"{\"n\": 0.1}",
@@ -58,19 +61,30 @@ const CASES: &[Case] = &[
         hazards: &[], strict_ok: true },
 ];
 
+/// A hazard of the step that turns bytes into text. The oracle here hands
+/// every parser text, so the readers' part in these is checked against the
+/// bytes record instead (tests/bytes.rs).
+fn byte_stage(hazard: &Hazard) -> bool {
+    matches!(hazard, Hazard::ByteOrderMark)
+}
+
+/// The hazards of a case that the text oracle can see.
+fn text_stage(c: &Case) -> bool {
+    c.hazards.iter().any(|h| !byte_stage(h))
+}
+
 #[test]
 fn detector_matches_recorded_divergence() {
     let mut divergent = 0;
     for c in CASES {
         assert_eq!(hazards(c.doc), c.hazards.to_vec(), "hazards for {}", c.name);
-        let want_div = !c.hazards.is_empty();
-        assert_eq!(is_divergent(c.doc), want_div, "is_divergent for {}", c.name);
-        if want_div {
+        assert_eq!(is_divergent(c.doc), !c.hazards.is_empty(), "is_divergent for {}", c.name);
+        if text_stage(c) {
             divergent += 1;
         }
     }
     assert_eq!(divergent, 8, "expected 8 divergent corpus cases");
-    println!("detector: hazards() flags exactly the 8/{} cases Go/Python/Node read differently", CASES.len());
+    println!("detector: hazards() flags exactly the 8/{} cases Go/Python/Node read differently as text (and the byte order mark, which parts them as bytes)", CASES.len());
 }
 
 #[test]
@@ -106,7 +120,7 @@ fn cases_match_recorded_oracle() {
     assert_eq!(CASES.len(), oracle::ORACLE.len(), "case count vs oracle");
     for (c, &(name, doc, divergent)) in CASES.iter().zip(oracle::ORACLE) {
         assert_eq!((c.name, c.doc), (name, doc), "case order / bytes vs oracle");
-        assert_eq!(!c.hazards.is_empty(), divergent, "oracle divergence for {}", name);
+        assert_eq!(text_stage(c), divergent, "oracle divergence for {}", name);
     }
     println!("oracle: {} documents match the recorded Go/Python/Node divergence", CASES.len());
 }

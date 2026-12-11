@@ -372,26 +372,30 @@ proofkit에 `check email`을 넣으며 한 내구 시험과, 같은 시험을 JS
 ### G29. JSON의 바이트 단계 (열림)
 
 jsonguard의 오라클은 문서를 문자열로 넘긴다(`research/round17/json/cases.json`). 실제 서비스는 바이트를
-받고, 바이트를 글자로 바꾸는 방식이 리더마다 다르다. `research/round17/json/bytes/run.sh`로 잰 결과
-(`RESULTS.txt`, CPython 3.13.18 / Go 1.24.7 / Node 22.23.5):
+받고, 바이트를 글자로 바꾸는 방식이 리더마다 다르다. `research/round17/json/bytes`로 잰 결과(문서 70개를
+읽는 방법 8가지로 읽음, `crates/jsonguard/tests/data/bytes-record.tsv`, CPython 3.13.18 / Go 1.24.7 / Node 22.23.5):
 
 | 문서 | Go `Unmarshal` | Python `json.loads(bytes)` | Node `JSON.parse(buffer)` | Node `Response.json()` |
 |---|---|---|---|---|
 | UTF-8 BOM + `{"a":1}` | 거부 | **읽음** | 거부 | **읽음** |
-| UTF-16(BOM 유무 무관), BOM 없는 UTF-32 | 거부 | **읽음** | 거부 | 거부 |
+| UTF-16, UTF-32(BOM 유무 무관) | 거부 | **읽음** | 거부 | 거부 |
 | 문자열 안의 `0xFF` | **U+FFFD로 읽음** | 거부 | **U+FFFD로 읽음** | **U+FFFD로 읽음** |
 | 잘린 시퀀스 `E2 82` | U+FFFD 2개 | 거부 | U+FFFD 1개 | U+FFFD 1개 |
 | CESU-8 서러게이트 `ED A0 80` | U+FFFD 3개 | **`\ud800`로 읽음** | U+FFFD 3개 | U+FFFD 3개 |
 | `{"a":1}` 뒤에 `0xFF` | 거부 | 거부 | 거부 | 거부 |
 
 같은 표에서 Go `json.NewDecoder(r).Decode`는 값 뒤의 쓰레기를 보지 않고 첫 값을 돌려준다(HTTP 핸들러에서
-흔한 호출). Node의 `Response.json()`은 BOM 두 개도 읽는다. 지금 `hazards()`는 이 문서들에 아무것도 내지 않고,
+흔한 호출). Node의 `Response.json()`은 BOM 두 개도 읽는다. `hazards()`는 BOM 말고는 이 문서들에 아무것도 내지 않고,
 엄격 파서는 전부 거부한다. proofkit은 UTF-8이 아닌 입력을 `json/not-checked`로 표시해 "문제없음"으로
 보이지 않게만 해 두었다.
 
-할 일: (1) 바이트 문서용 오라클(16진 케이스, 리더별 진입점 열)을 고정 버전으로 기록하고 drift 검사에 넣는다.
-(2) `Hazard`에 BOM, UTF-8 아닌 인코딩, 문자열 안의 잘못된 UTF-8(치환 개수가 Go와 WHATWG 디코더에서 다른
-경우 포함)을 추가한다. (3) Go `Decoder`의 뒤따르는 데이터는 리더 모델 열을 하나 더 두는 문제라 따로 판단한다.
+할 일: (1) 바이트 문서용 오라클(16진 케이스, 리더별 진입점 열)을 고정 버전으로 기록하고 drift 검사에 넣는다:
+했음. 리더 열은 Go `Unmarshal`·`Decoder`, Python `json.loads`의 bytes·str, Node `JSON.parse(buffer)`·fatal `TextDecoder`·
+`Response.json()`·`require()`이고 `make oracle-drift.jsonguard`가 다시 재서 비교한다. 리더가 갈리는 문서 50개 중
+`hazards()`가 아직 표시하지 못하는 것은 `crates/jsonguard/tests/bytes.rs`의 `NOT_FLAGGED_YET`에 있다.
+(2) `Hazard`에 BOM(했음: `ByteOrderMark`. BOM 뒤가 JSON인 문서, BOM 두 개는 `Response.json()`만 읽음), UTF-8 아닌
+인코딩, 문자열 안의 잘못된 UTF-8(치환 개수가 Go와 WHATWG 디코더에서 다른 경우 포함)을 추가한다. (3) Go `Decoder`의
+뒤따르는 데이터는 리더 모델 열을 하나 더 두는 문제라 따로 판단한다.
 (4) proofkit `check json`의 `json/not-checked`를 실제 판정으로 바꾼다.
 
 ### G30. dotenv-canon·composespec: 변수 치환 폭발과 남은 제곱 경로 (수정됨)

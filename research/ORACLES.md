@@ -79,7 +79,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | imgref | Go distribution/reference v0.6.0, containerd v1.7.36, go-containerregistry v0.22.1 | `golden.tsv`, `tests/golden.rs` |
 | ipcanon | CPython `ipaddress` | `tests/corpus.rs`, `tests/prefix_corpus.rs` |
 | jcs | RFC 8785 vectors, cyberphone/json-canonicalization@32a4819; Node number formatting | 12 suite files, `numbers.tsv`, `tests/corpus.rs` |
-| jsonguard | Go `encoding/json`, Python `json`, Node `JSON.parse` | `cases.json`, `o_{go,py,node}.json`, `tests/oracle.rs`; nesting: `n_{go,py,node}.tsv`, `tests/data/nesting-record.tsv` |
+| jsonguard | Go `encoding/json`, Python `json`, Node `JSON.parse`; for documents as bytes also Go's `json.Decoder`, Python `json.loads` of bytes, Node `TextDecoder`, `Response.json()` and `require()` | `cases.json`, `o_{go,py,node}.json`, `tests/oracle.rs`; nesting: `n_{go,py,node}.tsv`, `tests/data/nesting-record.tsv`; bytes: `bytes/cases.json`, `bytes/b_{go,py,node}.tsv`, `tests/data/bytes-record.tsv` |
 | jsonpatch | RFC 6902 suite, json-patch/json-patch-tests@2a928f9; npm json-merge-patch 1.0.2 | 2 suite files, `out.json`, `tests/corpus.rs`, `tests/merge_corpus.rs` |
 | lockdiff | npm 12.2.3 (`@npmcli/arborist` loadVirtual, bundled node-semver 7.8.6) | 25 `tests/data/oracle/*/*.tsv`, 13 `tests/data/signals/*`, `changes.tsv`, `semver.tsv` |
 | maildate | CPython `email.utils`; Go `net/mail` cross-check | `tests/corpus.rs` |

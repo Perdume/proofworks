@@ -722,6 +722,15 @@ recipe() {
       run "$dir" python3 -I nesting_py.py
       run "$dir" node nesting_node.js
       run "$dir" go run nesting_go.go
+      # What eight ways of reading JSON make of a document's bytes (a byte
+      # order mark, UTF-16 and UTF-32, bytes that are not UTF-8, data after
+      # the value); bytes/compare.py puts them side by side for tests/bytes.rs.
+      expect "$dir/bytes/cases.json" "$dir/bytes/b_go.tsv" "$dir/bytes/b_py.tsv" "$dir/bytes/b_node.tsv" "crates/jsonguard/tests/data/bytes-record.tsv"
+      run "$dir/bytes" python3 -I cases.py
+      run "$dir/bytes" python3 -I probe.py
+      run "$dir/bytes" go run probe.go
+      run "$dir/bytes" node probe.js
+      run "$dir/bytes" python3 -I compare.py
     fi
     run "$dir" python3 -I compare.py
     ;;
