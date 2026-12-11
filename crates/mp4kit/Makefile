@@ -71,7 +71,9 @@ test:
 	MP4KIT_DUMP=$(abspath $(T))/dump $(CARGO) test -q -p mp4kit -- --nocapture > $(T)/test.log 2>&1 || { tail -60 $(T)/test.log; exit 1; }
 	@grep -oE '(fixtures|large|robustness|cli): .*' $(T)/test.log
 
-has_ff = command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null
+# One command for `!` and `||`: written as `a && b`, `! $(has_ff)` negated only the
+# first test, so without ffmpeg the oracle ran anyway and died looking for ffprobe.
+has_ff = { command -v ffmpeg && command -v ffprobe; } >/dev/null
 
 oracle:
 	@if ! $(has_ff); then echo 'mp4kit: ffmpeg / ffprobe not found, live oracle skipped'; exit 0; fi; \
