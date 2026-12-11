@@ -1,0 +1,16 @@
+findings:
+  low single-record-object line 0 x1: 결과가 1건이라 목록(rows.row) 대신 객체 하나로 왔어요: 1행으로 읽었어요
+  low bare-ampersand line 1 x1: 이스케이프하지 않은 &(&amp;로 써야 해요): 그대로 두었어요
+  low bare-ampersand line 1 x1: 이스케이프하지 않은 &(&amp;로 써야 해요): 그대로 두었어요
+format: xml
+encoding: utf-8
+declared: -
+record path: rows.row
+records: 1
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+columns:
+  name	text
+  q	text
+rows: 1
+| name	q
+| R&D 센터	a & b

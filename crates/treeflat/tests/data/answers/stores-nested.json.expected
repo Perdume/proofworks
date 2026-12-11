@@ -1,0 +1,26 @@
+findings:
+format: json
+encoding: utf-8
+declared: -
+record path: stores
+records: 2
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: stores (2)
+columns:
+  id	text (code-like)
+  name	text
+  addr.road	text
+  addr.zip	text (leading-zero)
+  tags[0]	text
+  tags[1]	text
+  menus[0].name	text
+  menus[0].price	number
+  menus[1].name	text
+  menus[1].price	number
+  open	text
+  rating	number
+  menus[0].hot	text
+rows: 2
+| id	name	addr.road	addr.zip	tags[0]	tags[1]	menus[0].name	menus[0].price	menus[1].name	menus[1].price	open	rating	menus[0].hot
+| 1	김밥천국 종로점	서울특별시 종로구 종로 1	03154	분식	포장	김밥	3500	라면	4500	true	4.5	
+| 2	"Cafe ""Q"""	부산광역시 해운대구 해운대로 2	48058			아메리카노	4000			false		true

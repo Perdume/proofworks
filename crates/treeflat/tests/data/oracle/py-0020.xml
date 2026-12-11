@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rows xmlns="urn:d" xmlns:ns1="urn:x"><row ns1:kind="0.1000">
+<dealAmount>-3.5E-7</dealAmount>
+<x>0</x>
+</row><row id="줄
+바꿈">true</row><row>
+  <item>
+<addr>null</addr>
+<ns1:val><![CDATA[-0]]></ns1:val>
+<pm10Value lang="강수없음" ns1:kind="20240101">12345678901234567890<!-- c --></pm10Value>
+<data>12345678901234567890</data>
+<data>42</data>
+</item>
+  <nodeid><![CDATA[007]]></nodeid>
+  </row></rows>

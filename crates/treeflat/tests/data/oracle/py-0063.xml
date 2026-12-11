@@ -1,0 +1,10 @@
+<response xmlns:ns1="urn:x"><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item>
+<floor/>
+<x></x>
+<baseDate/>
+<data>
+<nodeid></nodeid>
+<floor><![CDATA[0.1000]]></floor>
+<x>-0</x><![CDATA[섞인 글]]>
+</data>섞인 글
+</item><item>1e999</item><item>1e999</item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>8</totalCount></body></response>

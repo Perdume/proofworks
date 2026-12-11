@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<response xmlns:ns1="urn:x">
+  <header>
+  <resultCode>00</resultCode>
+  <resultMsg>NORMAL SERVICE.</resultMsg>
+  </header>
+  <body>
+  <items>
+  <item>0</item>
+  <item> 7 </item>
+  <item>a"b</item>
+  <item>
+  <법정동코드/>
+  <법정동코드>
+  <item>가</item>
+  <sggCd>00123</sggCd>
+  <item ns1:kind="한글" lang="00123">-0</item>
+  <item>007</item>
+  <item>-3.5E-7</item>
+  </법정동코드>
+  </item>
+  <item>
+<name>
+  </name>
+<code id=" 7 " lang="x y">
+<fcstValue>  82,500</fcstValue>섞인 글
+</code>
+<val>
+  <data>한글</data>
+  </val>
+</item>
+  </items>
+  <numOfRows>10</numOfRows>
+  <pageNo>1</pageNo>
+  <totalCount>5</totalCount>
+  </body>
+  </response>

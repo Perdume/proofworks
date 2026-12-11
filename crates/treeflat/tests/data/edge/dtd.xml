@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<!DOCTYPE rows [
+  <!ENTITY co "주식회사">
+]>
+<rows><row><name>&co; 가나</name></row></rows>

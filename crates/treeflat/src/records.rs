@@ -1,0 +1,494 @@
+//! Where the rows are, and what the answer says about itself: the record
+//! list of the usual API shapes (공공데이터포털 data.go.kr, 서울 열린데이터광장,
+//! odcloud), header fields and API errors explained in Korean.
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
+use crate::findings::{Check, Sink};
+use crate::node::{Node, Path, Seg};
+use crate::xml::is_ws;
+
+/// The header fields of a data.go.kr-style answer, as written. Found
+/// outside the record list: `response.header` and `response.body` in
+/// data.go.kr answers, `list_total_count` and `RESULT.CODE`/`MESSAGE` in
+/// Seoul ones, `totalCount`, `page` and `perPage` in odcloud ones.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Header {
+    pub result_code: Option<String>,
+    pub result_msg: Option<String>,
+    pub total_count: Option<String>,
+    pub page_no: Option<String>,
+    pub num_of_rows: Option<String>,
+}
+
+impl Header {
+    /// `totalCount` as a number (digits only, white space around allowed).
+    pub fn total(&self) -> Option<u64> {
+        let t = trim_ws(self.total_count.as_deref()?);
+        if t.is_empty() || !t.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        Some(t.parse().unwrap_or(u64::MAX))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        *self == Header::default()
+    }
+}
+
+/// An API that answered with an error instead of data.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ApiError {
+    /// The code as the API wrote it: `30`, `INFO-100`, or the error name
+    /// when there is no code (`SERVICE_KEY_IS_NOT_REGISTERED_ERROR`).
+    pub code: String,
+    /// The API's own words (`returnAuthMsg`, `errMsg`, `resultMsg`).
+    pub message: String,
+    /// What it means and what to do, in Korean.
+    pub explain: &'static str,
+}
+
+/// data.go.kr's common error codes (공공데이터포털 OpenAPI 에러 코드).
+const DATA_GO_KR: &[(u32, &str, &str)] = &[
+    (
+        1,
+        "APPLICATION_ERROR",
+        "제공기관 서버의 애플리케이션 오류예요. 잠시 뒤 다시 요청하고, 계속되면 제공기관에 문의해 주세요",
+    ),
+    (2, "DB_ERROR", "제공기관 데이터베이스 오류예요. 잠시 뒤 다시 요청해 주세요"),
+    (3, "NODATA_ERROR", "조건에 맞는 데이터가 없어요"),
+    (4, "HTTP_ERROR", "제공기관 서버와 통신하지 못했어요(HTTP 오류). 잠시 뒤 다시 요청해 주세요"),
+    (5, "SERVICETIME_OUT", "제공기관 서버가 제때 응답하지 않았어요. 잠시 뒤 다시 요청해 주세요"),
+    (
+        10,
+        "INVALID_REQUEST_PARAMETER_ERROR",
+        "요청 변수 값이 잘못됐어요. 날짜 형식(YYYYMMDD 등), 코드 값, numOfRows·pageNo 값을 활용 가이드와 맞춰 주세요",
+    ),
+    (
+        11,
+        "NO_MANDATORY_REQUEST_PARAMETERS_ERROR",
+        "꼭 넣어야 하는 요청 변수가 빠졌어요. 활용 가이드의 필수 항목을 확인해 주세요",
+    ),
+    (12, "NO_OPENAPI_SERVICE_ERROR", "요청한 오픈API 서비스가 없거나 폐기됐어요. 요청 주소를 확인해 주세요"),
+    (20, "SERVICE_ACCESS_DENIED_ERROR", "서비스 접근이 거부됐어요. 이 API의 활용 신청이 승인됐는지 확인해 주세요"),
+    (
+        21,
+        "TEMPORARILY_DISABLE_THE_SERVICEKEY_ERROR",
+        "인증키가 일시적으로 사용 중지됐어요. 공공데이터포털 마이페이지에서 상태를 확인해 주세요",
+    ),
+    (
+        22,
+        "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR",
+        "하루 요청 한도(트래픽)를 넘었어요. 내일 다시 요청하거나 활용 신청에서 트래픽 늘리기를 신청해 주세요",
+    ),
+    (
+        30,
+        "SERVICE_KEY_IS_NOT_REGISTERED_ERROR",
+        "등록되지 않은 인증키예요. 키를 빠짐없이 복사했는지, 인코딩 키와 디코딩 키를 바꿔 넣지 않았는지, 승인 뒤 1~2시간이 지났는지 확인해 주세요",
+    ),
+    (
+        31,
+        "DEADLINE_HAS_EXPIRED_ERROR",
+        "활용 기간이 끝난 인증키예요. 공공데이터포털에서 활용 기간 연장을 신청해 주세요",
+    ),
+    (32, "UNREGISTERED_IP_ERROR", "등록되지 않은 IP에서 요청했어요. 활용 신청에 등록한 IP를 확인해 주세요"),
+    (33, "UNSIGNED_CALL_ERROR", "서명되지 않은 호출이에요. 요청 방식을 활용 가이드와 맞춰 주세요"),
+    (99, "UNKNOWN_ERROR", "알 수 없는 오류예요. 잠시 뒤 다시 요청하고, 계속되면 제공기관에 문의해 주세요"),
+];
+
+const SEOUL: &[(&str, &str)] = &[
+    ("INFO-100", "인증키가 유효하지 않아요. 서울 열린데이터광장에서 발급한 인증키를 확인해 주세요"),
+    ("INFO-300", "관리자가 이 인증키의 사용을 제한했어요"),
+];
+
+const OTHER: &str = "API가 데이터 대신 오류를 돌려줬어요. 아래 메시지와 활용 가이드의 오류 코드를 확인해 주세요";
+
+/// What an error code or name means: data.go.kr's table, then Seoul's.
+pub fn explain(code: &str, message: &str) -> &'static str {
+    let c = trim_ws(code);
+    if let Ok(n) = c
+        .parse::<u32>()
+        .map_err(|_| ())
+        .and_then(|n| if c.bytes().all(|b| b.is_ascii_digit()) { Ok(n) } else { Err(()) })
+    {
+        if let Some(e) = DATA_GO_KR.iter().find(|e| e.0 == n) {
+            return e.2;
+        }
+    }
+    for (_, name, why) in DATA_GO_KR {
+        if c.contains(name) || message.contains(name) {
+            return why;
+        }
+    }
+    if let Some(e) = SEOUL.iter().find(|e| e.0 == c) {
+        return e.1;
+    }
+    if c.starts_with("ERROR-3") {
+        return "요청 주소의 값(서비스 이름, 시작·끝 위치, 파일 형식 등)이 잘못됐어요. 아래 메시지를 확인해 주세요";
+    }
+    if c.starts_with("ERROR-") {
+        return "제공기관 서버 오류예요. 잠시 뒤 다시 요청해 주세요";
+    }
+    OTHER
+}
+
+/// `s` without the white space XML and JSON know (space, tab, CR, LF).
+pub(crate) fn trim_ws(s: &str) -> &str {
+    s.trim_matches(|c| matches!(c, ' ' | '\t' | '\n' | '\r'))
+}
+
+/// Is `code` a "no error" code (`00`, `0`, `INFO-000`)?
+fn code_ok(code: &str) -> bool {
+    let c = trim_ws(code);
+    c.is_empty() || c == "INFO-000" || (c.bytes().all(|b| b.is_ascii_digit()) && c.bytes().all(|b| b == b'0'))
+}
+
+/// Is `code` the "no data" code (`03`, `INFO-200`)?
+fn code_no_data(code: &str) -> bool {
+    let c = trim_ws(code);
+    c == "INFO-200" || (!c.is_empty() && c.bytes().all(|b| b.is_ascii_digit()) && c.trim_start_matches('0') == "3")
+}
+
+/// The data.go.kr error names that may come as the whole answer, in plain
+/// text, when the gateway refuses a request.
+pub(crate) fn error_in_text(text: &str) -> Option<ApiError> {
+    let t = text.trim();
+    for (n, name, why) in DATA_GO_KR {
+        if t.contains(name) {
+            return Some(ApiError { code: format!("{n:02}"), message: short(t), explain: why });
+        }
+    }
+    if t.len() < 200 && (t.contains("Unauthorized") || t.contains("Forbidden")) {
+        return Some(ApiError {
+            code: String::from(if t.contains("Unauthorized") { "Unauthorized" } else { "Forbidden" }),
+            message: short(t),
+            explain: "인증키가 맞지 않거나 이 API를 쓸 권한이 없어요. 인증키(인코딩·디코딩 키)와 활용 신청 상태를 확인해 주세요",
+        });
+    }
+    None
+}
+
+fn short(t: &str) -> String {
+    let mut s: String = t.chars().take(160).collect();
+    if s.len() < t.len() {
+        s.push('…');
+    }
+    s
+}
+
+/// How the record list was found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Shape {
+    /// An array: each element is a record.
+    List,
+    /// One record.
+    Single,
+    /// The list is there but holds nothing (`"items": ""`, `<items/>`).
+    Empty,
+}
+
+pub(crate) struct Located<'a> {
+    pub path: Option<Path>,
+    pub records: Vec<&'a Node>,
+    pub candidates: Vec<(Path, usize)>,
+    pub header: Header,
+    pub api_error: Option<ApiError>,
+}
+
+/// Keys that hold records in answers this reader does not know by shape.
+const RECORDISH: &[&str] =
+    &["item", "items", "row", "rows", "record", "records", "list", "data", "result", "results", "entry", "entries"];
+
+pub(crate) fn locate<'a>(root: &'a Node, want: Option<&Path>, sink: &mut Sink) -> Located<'a> {
+    let (mut candidates, mut objects) = (Vec::new(), Vec::new());
+    arrays(root, &mut Path::root(), &mut candidates, &mut objects);
+    let mut found =
+        Located { path: None, records: Vec::new(), candidates: Vec::new(), header: Header::default(), api_error: None };
+
+    // The data.go.kr gateway's own error answer.
+    if let Some(gw) = root.get("OpenAPI_ServiceResponse") {
+        let h = gw.get("cmmMsgHeader").unwrap_or(gw);
+        let text = |k: &str| h.get(k).and_then(Node::scalar_text).map(|s| trim_ws(s).to_string());
+        let (err, auth, reason) = (text("errMsg"), text("returnAuthMsg"), text("returnReasonCode"));
+        let code = reason.clone().or_else(|| auth.clone()).unwrap_or_else(|| String::from("?"));
+        let message = match (&auth, &err) {
+            (Some(a), Some(e)) => format!("{a} ({e})"),
+            (Some(a), None) => a.clone(),
+            (None, Some(e)) => e.clone(),
+            (None, None) => String::new(),
+        };
+        found.header.result_code = reason;
+        found.header.result_msg = auth.or(err);
+        let explain = explain(&code, &message);
+        found.api_error = Some(ApiError { code, message, explain });
+        found.candidates = candidates;
+        return found;
+    }
+
+    let (path, shape) = match want {
+        Some(p) => match p.find(root) {
+            Some(n) => (Some(p.clone()), shape_of(n)),
+            None => {
+                let list: Vec<String> = candidates.iter().take(5).map(|(p, n)| format!("{p} ({n}개)")).collect();
+                let hint = if list.is_empty() {
+                    String::from("배열이 없어요")
+                } else {
+                    format!("찾은 목록: {}", list.join(", "))
+                };
+                sink.add(Check::PathNotFound, 0, format!("문서에 이 경로가 없어요: {p}. {hint}"));
+                (None, Shape::Empty)
+            }
+        },
+        None => auto(root, &candidates, &objects),
+    };
+    if let Some(p) = &path {
+        if let Some(n) = p.find(root) {
+            match shape {
+                Shape::List => {
+                    if let Node::Arr(items) = n {
+                        found.records = items.iter().collect();
+                    }
+                }
+                Shape::Single => {
+                    found.records.push(n);
+                    if want.is_none() && n.is_obj() && known_list(p) {
+                        sink.add(
+                            Check::SingleRecordObject,
+                            0,
+                            format!("결과가 1건이라 목록({p}) 대신 객체 하나로 왔어요: 1행으로 읽었어요"),
+                        );
+                    }
+                }
+                Shape::Empty => {}
+            }
+        }
+    }
+    let skip = path.as_ref().and_then(|p| p.find(root));
+    found.header = header(root, skip);
+    if let Some(code) = &found.header.result_code {
+        if code_no_data(code) {
+            // Reported below as no data.
+        } else if !code_ok(code) {
+            let message = found.header.result_msg.clone().unwrap_or_default();
+            found.api_error =
+                Some(ApiError { code: trim_ws(code).to_string(), explain: explain(code, &message), message });
+        }
+    }
+    if found.api_error.is_none() && found.records.is_empty() && !sink.has(Check::PathNotFound) {
+        let total = found.header.total();
+        let why = match (&found.header.result_code, total) {
+            (Some(c), _) if code_no_data(c) => format!("(결과 코드 {})", trim_ws(c)),
+            (_, Some(t)) => format!("(totalCount {t})"),
+            _ => String::new(),
+        };
+        sink.add(Check::NoData, 0, format!("결과가 0건이에요{why}"));
+    }
+    found.path = path;
+    found.candidates = candidates;
+    found
+}
+
+impl Node {
+    fn is_obj(&self) -> bool {
+        matches!(self, Node::Obj(_))
+    }
+}
+
+/// Was this list found by its known place (`items.item`, Seoul `row`)?
+fn known_list(p: &Path) -> bool {
+    matches!(p.last_key(), Some("item" | "row" | "items"))
+}
+
+fn shape_of(n: &Node) -> Shape {
+    match n {
+        Node::Arr(_) => Shape::List,
+        Node::Null => Shape::Empty,
+        Node::Str(s) if is_ws(s) => Shape::Empty,
+        _ => Shape::Single,
+    }
+}
+
+/// The record list of an answer of a known shape, else the largest array.
+fn auto(root: &Node, candidates: &[(Path, usize)], objects: &[usize]) -> (Option<Path>, Shape) {
+    // data.go.kr: {response: {header, body: {items: {item: [...]}, totalCount, ...}}}
+    let (base, bp) = match root.get("response") {
+        Some(r @ Node::Obj(_)) => (r, Path::root().key("response")),
+        _ => (root, Path::root()),
+    };
+    if let Some(body) = base.get("body") {
+        let bodyp = bp.key("body");
+        return match body.get("items") {
+            Some(items) => items_rule(items, bodyp.key("items")),
+            None => match body {
+                Node::Obj(_) => {
+                    // Some services put the item list straight in the body.
+                    match body.get("item") {
+                        Some(item) => item_rule(item, bodyp.key("item")),
+                        None => (None, Shape::Empty),
+                    }
+                }
+                _ => (None, Shape::Empty),
+            },
+        };
+    }
+    if base.get("header").is_some() && !matches!(base, Node::Arr(_)) && base.entries().len() <= 2 {
+        // A header and nothing else: an error or an empty answer.
+        if candidates.is_empty() {
+            return (None, Shape::Empty);
+        }
+    }
+    // Seoul: {ServiceName: {list_total_count, RESULT: {CODE, MESSAGE}, row: [...]}}
+    if let Node::Obj(_) = root {
+        let e = root.entries();
+        if e.len() == 1 {
+            let (k, v) = e[0];
+            if v.get("row").is_some() || v.get("RESULT").is_some() || v.get("list_total_count").is_some() {
+                return match v.get("row") {
+                    Some(row) => item_rule(row, Path::root().key(k).key("row")),
+                    None => (None, Shape::Empty),
+                };
+            }
+        }
+        if root.get("RESULT").is_some() && e.len() <= 2 && candidates.is_empty() {
+            return (None, Shape::Empty);
+        }
+        // odcloud: {currentCount, data: [...], matchCount, page, perPage, totalCount}
+        if let Some(Node::Arr(_)) = root.get("data") {
+            if ["totalCount", "currentCount", "matchCount", "perPage"].iter().any(|k| root.get(k).is_some()) {
+                return (Some(Path::root().key("data")), Shape::List);
+            }
+        }
+    }
+    if let Node::Arr(_) = root {
+        return (Some(Path::root()), Shape::List);
+    }
+    // The largest array, preferring arrays of objects, then the shallowest.
+    if let Some((p, _)) = best_array(candidates, objects) {
+        return (Some(p), Shape::List);
+    }
+    // No array: one object under a record-like key, else the whole document.
+    let mut at = root;
+    let mut path = Path::root();
+    // An XML document is {root element: ...}: look inside the root element.
+    if let Node::Obj(pairs) = root {
+        if pairs.len() == 1 && matches!(pairs[0].1, Node::Obj(_)) {
+            at = &pairs[0].1;
+            path = path.key(&pairs[0].0);
+        }
+    }
+    for (k, v) in at.entries() {
+        if RECORDISH.contains(&k) && matches!(v, Node::Obj(_)) {
+            return (Some(path.key(k)), Shape::Single);
+        }
+    }
+    (Some(Path::root()), Shape::Single)
+}
+
+fn items_rule(items: &Node, p: Path) -> (Option<Path>, Shape) {
+    match items {
+        Node::Arr(_) => (Some(p), Shape::List),
+        Node::Obj(pairs) if pairs.is_empty() => (None, Shape::Empty),
+        Node::Obj(_) => {
+            if let Some(item) = items.get("item") {
+                return item_rule(item, p.key("item"));
+            }
+            let e = items.entries();
+            if e.len() == 1 && !e[0].0.starts_with('@') {
+                return item_rule(e[0].1, p.key(e[0].0));
+            }
+            (Some(p), Shape::Single)
+        }
+        Node::Null => (None, Shape::Empty),
+        Node::Str(s) if is_ws(s) => (None, Shape::Empty),
+        _ => (Some(p), Shape::Single),
+    }
+}
+
+fn item_rule(item: &Node, p: Path) -> (Option<Path>, Shape) {
+    match item {
+        Node::Arr(_) => (Some(p), Shape::List),
+        Node::Null => (None, Shape::Empty),
+        Node::Str(s) if is_ws(s) => (None, Shape::Empty),
+        _ => (Some(p), Shape::Single),
+    }
+}
+
+/// Every array reached through object keys only (not inside another
+/// array), with its length, in document order; and how many of its
+/// elements are objects.
+fn arrays(n: &Node, at: &mut Path, out: &mut Vec<(Path, usize)>, objects: &mut Vec<usize>) {
+    match n {
+        Node::Arr(items) => {
+            out.push((at.clone(), items.len()));
+            objects.push(items.iter().filter(|i| matches!(i, Node::Obj(_))).count());
+        }
+        Node::Obj(_) => {
+            for (k, v) in n.entries() {
+                at.0.push(Seg::Key(k.to_string()));
+                arrays(v, at, out, objects);
+                at.0.pop();
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Mostly objects first, then the longest, then the shallowest.
+type Rank = (bool, usize, core::cmp::Reverse<usize>);
+
+fn best_array(candidates: &[(Path, usize)], objects: &[usize]) -> Option<(Path, usize)> {
+    let mut best: Option<(Rank, &(Path, usize))> = None;
+    for (c, &objects) in candidates.iter().zip(objects) {
+        if c.1 == 0 {
+            continue;
+        }
+        let key = (objects * 2 >= c.1, c.1, core::cmp::Reverse(c.0.0.len()));
+        if best.as_ref().is_none_or(|(k, _)| key > *k) {
+            best = Some((key, c));
+        }
+    }
+    best.map(|(_, c)| c.clone())
+}
+
+/// Header fields, breadth first over objects outside `skip` (the records)
+/// and outside arrays; the first found wins. Keys are compared without a
+/// namespace prefix.
+fn header(root: &Node, skip: Option<&Node>) -> Header {
+    let mut h = Header::default();
+    let mut level: Vec<(&Node, Option<&str>, usize)> = alloc::vec![(root, None, 0)];
+    while !level.is_empty() {
+        let mut next = Vec::new();
+        for (n, parent, depth) in level {
+            if skip.is_some_and(|s| core::ptr::eq(s, n)) {
+                continue;
+            }
+            for (k, v) in n.entries() {
+                // A namespace prefix does not change the field (`ns2:resultCode`).
+                let k = k.rsplit(':').next().unwrap_or(k);
+                if let Node::Obj(_) = v {
+                    next.push((v, Some(k), depth + 1));
+                    continue;
+                }
+                let Some(t) = v.scalar_text() else { continue };
+                let slot = match k {
+                    "resultCode" => &mut h.result_code,
+                    "resultMsg" => &mut h.result_msg,
+                    "totalCount" | "list_total_count" => &mut h.total_count,
+                    "pageNo" => &mut h.page_no,
+                    "numOfRows" => &mut h.num_of_rows,
+                    "CODE" if parent == Some("RESULT") => &mut h.result_code,
+                    "MESSAGE" if parent == Some("RESULT") => &mut h.result_msg,
+                    "page" if depth == 0 => &mut h.page_no,
+                    "perPage" if depth == 0 => &mut h.num_of_rows,
+                    _ => continue,
+                };
+                if slot.is_none() {
+                    *slot = Some(t.to_string());
+                }
+            }
+        }
+        level = next;
+    }
+    h
+}

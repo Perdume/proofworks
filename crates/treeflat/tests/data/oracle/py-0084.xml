@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><response xmlns="urn:d" xmlns:ns1="urn:x"><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item><pm10Value>가</pm10Value><pm10Value>0.1000</pm10Value><dealAmount><![CDATA[True]]></dealAmount><fcstValue id="&lt;&amp;>" unit='1,234'>&#49436;울특별시 종로구</fcstValue></item><item lang="한글">0</item><item lang=' 7 ' id="a&quot;b">
+<data lang="back\slash" ns1:kind='NORMAL SERVICE.'>20240101</data>
+<x></x>
+<x lang="가" unit="true">-0</x>
+<fcstValue>0.1000</fcstValue>
+<fcstValue lang='1,234'>a"b</fcstValue>
+</item><item>12345678901234567890</item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>4</totalCount></body></response>

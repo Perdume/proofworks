@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 합성 예시 -->
+<ns2:response xmlns:ns2="http://example.go.kr/api" xmlns="http://example.go.kr/default">
+  <ns2:header><ns2:resultCode>00</ns2:resultCode></ns2:header>
+  <list count="2">
+    <row id="r1" kind='a&amp;b'><title><![CDATA[<b>굵게</b> & 그대로]]></title><memo>줄1&#10;줄2 &lt;태그&gt; &#x1F600;</memo><?pi skip?></row>
+    <row id="r2"><title lang="ko">둘째</title><memo/>섞인 글</row>
+  </list>
+</ns2:response>

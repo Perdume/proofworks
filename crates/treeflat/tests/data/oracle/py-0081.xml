@@ -1,0 +1,8 @@
+<response xmlns="urn:d" xmlns:ns1="urn:x"><header><resultCode>INFO-000</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item>서울특별&#xC2DC; 종로구</item><item ns1:kind="null">
+  <ns1:val lang="가" id='true'>1e999</ns1:val>
+  <ns1:val><![CDATA[]]></ns1:val>
+  <이름>
+<pm10Value></pm10Value>
+<ns1:val>강수없음</ns1:val>섞인 글
+</이름>
+  </item><item>00123x</item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>3</totalCount></body></response>

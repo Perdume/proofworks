@@ -1,0 +1,18 @@
+findings:
+format: json
+encoding: utf-8
+declared: -
+record path: data
+records: 2
+header: resultCode=- resultMsg=- totalCount=2 pageNo=1 numOfRows=10
+lists: data (2)
+columns:
+  사업자등록번호	text (code-like)
+  상호	text
+  우편번호	text (leading-zero)
+  전화번호	text
+  종업원수	number
+rows: 2
+| 사업자등록번호	상호	우편번호	전화번호	종업원수
+| 1234567890	가나상사	03154	02-123-4567	12
+| 2208162517	다라마트	48058	051-765-4321	3

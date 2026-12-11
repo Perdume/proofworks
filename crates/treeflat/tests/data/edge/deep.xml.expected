@@ -1,0 +1,11 @@
+findings:
+  high too-deep line 1 x1: 1번째 줄: 요소가 256단계 넘게 겹쳐 있어 읽지 않았어요
+format: xml
+encoding: utf-8
+declared: -
+record path: -
+records: 0
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+columns:
+rows: 0
+| 

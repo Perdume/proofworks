@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><rows xmlns="urn:d" xmlns:ns1="urn:x"><row id="서울특별시 종로구">42</row><row>
+  <pm10Value></pm10Value>
+  <pm10Value/>
+  <name lang="-0" unit="😀"><x>a"b</x><fcstValue id='1e999'/><name>00123x</name><name>-0</name></name>
+  <dealAmount unit="한글"><![CDATA[0.1000]]></dealAmount>
+  <tags unit="-">
+<addr><![CDATA[]]></addr>
+<code>true</code>
+</tags>
+  </row><row lang='강수없음' ns1:kind='null'>true</row></rows>

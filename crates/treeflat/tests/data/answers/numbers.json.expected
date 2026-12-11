@@ -1,0 +1,24 @@
+findings:
+format: json
+encoding: utf-8
+declared: -
+record path: items
+records: 2
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: items (2)
+columns:
+  big	text (long-number)
+  huge	text (long-number)
+  tenths	number
+  negzero	number
+  code	text (leading-zero)
+  small	number
+  int	number
+  flag	text
+  none	text
+  amount	number
+  pct	text
+rows: 2
+| big	huge	tenths	negzero	code	small	int	flag	none	amount	pct
+| 12345678901234567890	1e999	0.1000	-0	00123	-3.5E-7	42	true		1,234,567	12%
+| 1	2.5	0.25	0	00456	1	7	false		89	3%

@@ -1,0 +1,14 @@
+findings:
+  medium bad-utf16 line 0 x1: UTF-16으로 읽을 수 없는 부분 1곳을 �로 바꿨어요
+format: json
+encoding: utf-16le
+declared: -
+record path: $
+records: 1
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: $ (1)
+columns:
+  a	text
+rows: 1
+| a
+| �

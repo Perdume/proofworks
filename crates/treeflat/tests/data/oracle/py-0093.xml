@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><response xmlns:ns1="urn:x"><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item></item><item>
+<x>
+<list>007</list>
+<list>&#xC904;
+바꿈<!-- c --></list>
+<item ns1:kind='back\slash' id='12345678901234567890'>😀</item>
+</x>
+<x>&lt;&amp;></x>
+<이름 ns1:kind="&lt;&amp;>">+3</이름>섞인 글
+</item><item>-</item><item>-0</item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>21</totalCount></body></response>

@@ -1,0 +1,1 @@
+{"response":{"header":{"resultCode":"00","resultMsg":"NORMAL SERVICE."},"body":{"items":{"item":[{"addr":false,"val":"1,234","floor":[{},"x y",{"floor":{},"floor":12345678901234567890,"x":"1e999"}],"nodeid":"x y","baseDate":[true,0.1000,["1,234",true]],"sggCd":null}]},"numOfRows":10,"pageNo":1,"totalCount":10}}}

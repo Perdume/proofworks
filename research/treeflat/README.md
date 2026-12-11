@@ -1,0 +1,259 @@
+# treeflat: the spec both readers implement
+
+`crates/treeflat` (Rust, no dependencies) and `oracle.py` (Python's `json`
+and `xml.etree.ElementTree`, written from this page) each read an API answer
+and print the same "dump" (§9). `compare.sh` and the quick gate hold them to
+the same lines. Every fixture is synthetic: the shapes are those public data
+APIs document (공공데이터포털 data.go.kr, 서울 열린데이터광장, odcloud), no
+request was made and no real key is used.
+
+## 1. Bytes to text
+
+1. `EF BB BF`: UTF-8 after the mark. `FF FE` / `FE FF`: UTF-16 LE / BE
+   after the mark.
+2. No mark, at least 4 bytes: `00 xx 00` with `xx` < 0x80 is UTF-16 BE;
+   `xx 00 ?? 00` with `xx` < 0x80 is UTF-16 LE (ASCII text in UTF-16).
+3. Otherwise strict UTF-8. Bytes that are not UTF-8 are not read
+   (`not-utf8`, high, with the line of the first bad byte); the message names
+   the encoding the XML declaration gives, or says EUC-KR/CP949 when most
+   non-ASCII bytes pair up as CP949 (lead 0x81-0xFE, trail 0x41-0xFE). The
+   caller decodes such files (hanenc) and passes text (`read_str`).
+4. UTF-16: an unpaired surrogate and a last odd byte each become U+FFFD
+   (`bad-utf16`, medium, with the count).
+5. A U+FEFF at the very start of the text is dropped.
+6. An XML declaration's `encoding` is reported as written. When it is not
+   UTF-8 (nor UTF-16 for a UTF-16 file), `declared-encoding` (low) says the
+   text was read as it is: all ASCII, or UTF-8 (UTF-16) anyway.
+
+## 2. Which format
+
+Skip leading space, tab, LF and CR (only these four, everywhere below where
+"white space" is said). Nothing left: `empty` (high). `<`: XML. `{` or `[`:
+JSON. Anything else is plain text: when it contains one of the data.go.kr
+error names (§5.4) or, under 200 bytes, `Unauthorized` / `Forbidden`, it is
+an API error (`api-error`, high); otherwise `not-json-xml` (high).
+
+## 3. JSON
+
+RFC 8259 structure; anything else is `parse-error` (high) with line and
+column. Numbers are kept as the exact text written (`1.50`, `1e999`,
+`-0`). Read anyway, with a low finding, and kept as written:
+
+| input | finding | kept as |
+|---|---|---|
+| `00123` (leading zeros) | `leading-zero-number` | the number text `00123` |
+| `NaN`, `Infinity`, `-Infinity` | `non-standard-number` | the number text |
+| a raw control character inside a string | `control-char` | the character |
+| an unknown escape `\x` | `bad-escape` | the two characters `\x` |
+| an unpaired `\uD800`-`\uDFFF` | `lone-surrogate` | U+FFFD |
+| a key twice in one object | `duplicate-key` | the last value, in the first key's place |
+
+More than 256 nested arrays and objects: `too-deep` (high); nothing deeper is
+built, so no walk can overflow a stack.
+
+## 4. XML to the same tree
+
+The document is `{root element name: root element}`. An element is:
+
+* its text, exactly as written, when it has neither attributes nor child
+  elements (`<amt>    82,500</amt>` is `"    82,500"`, `<a/>` is `""`);
+* otherwise an object: attributes first as `@name` (in document order),
+  then child elements by name in the order each name first appears (a name
+  that appears more than once is an array of those elements, in document
+  order), then `#text` when the element's own text (its text pieces between
+  children, joined) is not only white space: as written when there are no
+  child elements, trimmed of white space otherwise.
+
+Names keep their prefixes as written (`ns2:item`); namespace declarations are
+not attributes and are listed apart (prefix, URI). CR LF and CR become LF
+before anything else; in attribute values a literal tab or LF becomes a space.
+CDATA is text. Comments and processing instructions are skipped. The five
+predefined entities and character references are decoded; an undefined
+entity (`&nbsp;`, `unknown-entity`) or a bare `&` (`bare-ampersand`) is kept
+as written; a character XML does not allow (`U+0001`) is kept
+(`control-char`); a DOCTYPE is skipped and an internal subset is not used
+(`dtd`). A DOCTYPE `html` or a root element `html` (any case) is
+`html-page` (high). More than 256 open elements: `too-deep` (high).
+
+## 5. Where the records are
+
+### 5.1 The gateway's own error
+
+A root `OpenAPI_ServiceResponse` (data.go.kr's gateway) is an API error: the
+code is `returnReasonCode`, else `returnAuthMsg`; the message is
+`returnAuthMsg (errMsg)`. Its fields may sit in `cmmMsgHeader` or directly
+below the root. No records.
+
+### 5.2 A path from the caller
+
+`--path P` / `Options::path`: `response.body.items.item`, `data[0].list`,
+`$` (the whole document; `$.a` and `$[0]` are read as `a` and `[0]`). In a
+key, `\` escapes `.`, `[`, `]`, `\` and a leading `$`. A key step finds the
+key's last value in an object, an index step the element of an array; a path
+that finds nothing is `path-not-found` (high) with the arrays that exist. An
+array found is the record list; `null` or a white-space string is no
+records; anything else is one record.
+
+### 5.3 Found by shape, first rule that applies
+
+1. **data.go.kr**: `base` is the root's `response` object if there is one,
+   else the root. If `base` has `body`:
+   * `body.items` an array: the records.
+   * `body.items` an object: its `item` (by the item rule below), else its
+     only key when it has exactly one and that key does not start with `@`
+     (by the item rule), else `items` itself is one record. `{}`, `null` or
+     a white-space string: no records (`"items": ""` is how some services
+     say "none").
+   * no `items`: `body.item` by the item rule; no `item` either: no records.
+
+   The item rule: an array is the records; `null` or a white-space string is
+   none; anything else is one record. One record where a list was expected
+   (the last key is `item`, `row` or `items`) is reported as
+   `single-record-object` (low): many services send one result as an object.
+2. `base` has `header`, at most 2 keys, and the document has no array
+   reachable through keys: no records (an error or an empty answer).
+3. **Seoul**: the root is an object with one key whose value has `row`,
+   `RESULT` or `list_total_count`: its `row` by the item rule, else no
+   records. A root with `RESULT`, at most 2 keys and no array: no records.
+4. **odcloud**: the root's `data` is an array and the root has `totalCount`,
+   `currentCount`, `matchCount` or `perPage`: `data`.
+5. The root is an array: the records.
+6. **The best array** among those reachable from the root through object
+   keys only (not inside another array), non-empty: first those whose
+   elements are at least half objects, then the longest, then the
+   shallowest, then the first in document order.
+7. **No array**: one record. If the root is an object with one key whose
+   value is an object (every XML document), look inside that value: its
+   first key (in document order) among `item items row rows record records
+   list data result results entry entries` whose value is an object is the
+   record; else the whole document is the record.
+
+A record that is not an object (`["a", "b"]`) gives one cell, named by the
+list's last key, else `value`.
+
+### 5.4 Header and result codes
+
+Header fields are looked for breadth first over the objects of the document,
+not inside arrays and not inside the record list; the first one found wins;
+keys are compared without a namespace prefix (`ns2:resultCode`):
+`resultCode`, `resultMsg`, `totalCount` or `list_total_count`, `pageNo`,
+`numOfRows`, `CODE` and `MESSAGE` inside a `RESULT` object, and at the root
+only `page` (as pageNo) and `perPage` (as numOfRows). Values are kept as
+written.
+
+A result code (white space trimmed) is fine when it is empty, all zeros or
+`INFO-000`; it means "no data" when it is `INFO-200` or digits whose value is
+3 (`03`). Any other code is an API error (`api-error`, high), explained from
+data.go.kr's table (01 APPLICATION_ERROR, 02 DB_ERROR, 03 NODATA_ERROR, 04
+HTTP_ERROR, 05 SERVICETIME_OUT, 10 INVALID_REQUEST_PARAMETER_ERROR, 11
+NO_MANDATORY_REQUEST_PARAMETERS_ERROR, 12 NO_OPENAPI_SERVICE_ERROR, 20
+SERVICE_ACCESS_DENIED_ERROR, 21 TEMPORARILY_DISABLE_THE_SERVICEKEY_ERROR, 22
+LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR, 30
+SERVICE_KEY_IS_NOT_REGISTERED_ERROR, 31 DEADLINE_HAS_EXPIRED_ERROR, 32
+UNREGISTERED_IP_ERROR, 33 UNSIGNED_CALL_ERROR, 99 UNKNOWN_ERROR; a name in
+the code or message counts too), then Seoul's (`INFO-100`, `INFO-300`,
+`ERROR-3xx`, other `ERROR-`).
+
+No records and no error: `no-data` (low). Some records, but fewer than
+`totalCount` (digits only, white space around allowed): `partial-page`
+(medium) with pageNo and numOfRows.
+
+## 6. Records to rows
+
+A cell's column is its path below the record: keys joined with `.`, array
+elements as `[i]` (`addr.road`, `photos[0].url`); a record that is a bare
+value is named as in §5.3. Strings, numbers, `true`/`false` and `null` are
+cells (null is an empty cell that is not missing). Empty objects and arrays
+give no cell. An array inside a record, by mode:
+
+* **index** (default): numbered, `tags[0]`, `tags[1]`.
+* **join SEP**: each element is flattened the same way (nested arrays joined
+  too; a column repeated inside one element keeps its last value in its
+  first place). One element: its cells as they are. Several: the columns are
+  the union in first-appearance order, and each is one text cell of the
+  elements' values joined with SEP, an element without the column giving an
+  empty part (`menus.name` = `김밥;라면`, `menus.price` = `3500;4500`). When
+  columns × elements is over 10,000 and over twice the values in the
+  elements (mostly empty parts), that array is numbered as in index mode,
+  nested arrays included, and `join-capped` (medium) is reported.
+* **explode**: a row per element, the record's other cells repeated in each;
+  several arrays multiply (every combination, in document order: the first
+  key's elements vary slowest). An array or element that would take a
+  record past 10,000 rows is numbered as in index mode instead, nested
+  arrays included, and `explode-capped` (medium) is reported.
+
+A column name that appears twice in one row (`"a.b": 1` next to
+`"a": {"b": 2}`) keeps the last value in the first place (`same-column`,
+low). The table's columns are in the order they first appear, row by row;
+a missing cell is distinct from an empty one.
+
+## 7. Column kinds
+
+A column is **number** or **text**, and text says why when the values look
+like numbers. Cells that are null, empty or `-` (after trimming white space)
+say nothing. A value is a number when, white space trimmed, it is an optional
+sign, then digits or 1-3 digits followed by `,ddd` groups, then optionally
+`.` and digits, then optionally `e`/`E`, a sign and digits. The first that
+applies:
+
+1. no value is a number: text;
+2. numbers and other values (or `true`/`false`): text, `mixed`;
+3. a number whose integer part (separators dropped) has more than one digit
+   and starts with `0` (`00123`, `0500`): text, `leading-zero`;
+4. more than 15 significant digits, or an exponent beyond ±300: text,
+   `long-number` (a spreadsheet would round it);
+5. the column's name says identifier: text, `code-like`. The name's last
+   part (after the last `.`, before `[`, without `@`), ASCII letters
+   lowercased, ends with `cd code id no seq dong tel phone fax zip date dt
+   ymd`, starts with `tel zip phone`, or contains `code jibun bonbun bubun
+   regno bizno serial ymd postno zipno 코드 번호 우편 전화 팩스 휴대 법정동
+   지번 본번 부번 사업자 주민 계좌 카드 일자 날짜 연월일 아이디`;
+6. number.
+
+A number cell is handed to a spreadsheet normalized: white space, `,` and a
+`+` sign dropped (`"    82,500"` → `82500`); its text stays as written.
+
+## 8. Pages
+
+Several answers make one table: rows in file order, columns joined by name in
+first-appearance order, kinds worked out over all rows. One answer reports
+its own `partial-page`; several are judged together against the largest
+`totalCount` of the answers that are not errors. Record lists found at
+different paths are reported (`different-paths`, low).
+
+## 9. The dump (`oracle.py dump`, `tests/common/mod.rs`)
+
+For each file: `=== NAME`, then `!error` when the file is not read into a
+tree (not UTF-8, not JSON or XML, a syntax error, too deep, an HTML page);
+otherwise `format`, `path` (`-` for none; `$` for the root), `records`,
+`header` (five fields, `~` for absent), `error` (the API error code or `-`),
+`rules` (the sorted subset of `api-error duplicate-key no-data partial-page
+same-column single-record-object` found, `same-column` in index mode), then
+for each mode `index`, `join` with `;`, `explode`: `mode`, `columns`, `kinds`
+(`number`, `text` or `text:WHY`) and one `row` line per row with each cell
+`~` (missing) or `s:` / `n:` / `b:` / `z:` (string, number, boolean, null)
+and the text with `\`, tab, LF and CR escaped.
+
+## 10. Where the two readers differ on purpose
+
+`crates/treeflat/tests/data/edge/` holds what treeflat reads and Python
+refuses, so it is out of the oracle corpus: leading-zero numbers and unknown
+escapes (`json` refuses), unknown entities, bare `&` and control characters
+(expat refuses), and internal DTD entities (expat expands them; treeflat
+does not use a DTD). Python keeps an unpaired `\uD800` as a lone surrogate
+where treeflat writes U+FFFD; the random generators do not write one. The
+depth limit is treeflat's (`deep.json`, `deep.xml`).
+
+pandas (`json_normalize`, pinned in `requirements.txt`) is compared on JSON
+answers whose records hold no arrays: it puts a record's top-level values
+before nested ones (treeflat keeps document order), so columns are compared
+as sets; it cannot tell a missing key from `null`, so both count as missing.
+
+## 11. Known limits
+
+* EUC-KR/CP949 bytes are reported, not decoded (no dependency); decode with
+  hanenc and use `read_str`.
+* Namespace prefixes are kept as written, not resolved: the same URI under
+  two prefixes gives two names.
+* Arrays inside arrays (`pages[0].items`) are not candidates for the record
+  list; name them with `--path`.

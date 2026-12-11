@@ -1,0 +1,11 @@
+findings:
+  high not-utf8 line 1 x1: 선언한 인코딩(EUC-KR)으로 저장된 파일이라(1번째 줄부터 UTF-8이 아님) 읽지 않았어요. UTF-8로 바꾸거나(hanenc 등), 요청할 때 UTF-8로 받아 주세요
+format: -
+encoding: -
+declared: EUC-KR
+record path: -
+records: 0
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+columns:
+rows: 0
+| 

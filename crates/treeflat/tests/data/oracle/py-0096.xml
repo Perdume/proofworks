@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  <response xmlns:ns1="urn:x">
+  <header>
+  <resultCode>00</resultCode>
+  <resultMsg>NORMAL SERVICE.</resultMsg>
+  </header>
+  <body>
+  <items/>
+  <numOfRows>10</numOfRows>
+  <pageNo>1</pageNo>
+  <totalCount>14</totalCount>
+  </body>
+  </response>

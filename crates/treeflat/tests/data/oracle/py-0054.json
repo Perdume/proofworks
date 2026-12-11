@@ -1,0 +1,1 @@
+﻿{"SvcName":{"list_total_count":2,"RESULT":{"CODE":"INFO-000","MESSAGE":"정상 처리되었습니다"},"row":[{"row":"+3","pm10Value":42,"nodeid":{"list":{"sggCd":{"addr":null}}}},{"x":{"item":{"이름":{"floor":1.5,"pm10Value":null,"item":"NORMAL SERVICE."},"fcstValue":-0,"sggCd":-3.5E-7}},"item":{"a.b":"20240101"}}]}}

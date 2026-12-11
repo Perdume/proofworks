@@ -1,0 +1,14 @@
+findings:
+  low lone-surrogate line 1 x1: 짝 없는 서로게이트 \uD800: �(U+FFFD)로 바꿨어요
+format: json
+encoding: utf-8
+declared: -
+record path: $
+records: 1
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: $ (1)
+columns:
+  s	text
+rows: 1
+| s
+| a�b

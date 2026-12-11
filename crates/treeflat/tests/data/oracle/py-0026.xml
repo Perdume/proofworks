@@ -1,0 +1,8 @@
+<rows xmlns="urn:d" xmlns:ns1="urn:x"><row>
+<item id="-"/>
+<code>&lt;&amp;&gt;</code>
+</row><row ns1:kind='가' unit="한글">
+  <addr>
+  <fcstValue lang="back\slash" unit="-">-3.5E-7</fcstValue>섞인 글
+  </addr>
+  </row></rows>

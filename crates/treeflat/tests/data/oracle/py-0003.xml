@@ -1,0 +1,5 @@
+<response xmlns="urn:d" xmlns:ns1="urn:x"><header><resultCode>03</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item><![CDATA[-3.5E-7]]></item><item>&#xAC15;수없음</item><item>True</item><item>1e999</item><item>
+<item id="강수없음">
+<pm10Value>12345678901234567890</pm10Value>
+</item>
+</item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>5</totalCount></body></response>

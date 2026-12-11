@@ -1,0 +1,11 @@
+findings:
+  low no-data line 0 x1: 결과가 0건이에요(결과 코드 INFO-200)
+format: json
+encoding: utf-8
+declared: -
+record path: -
+records: 0
+header: resultCode=INFO-200 resultMsg=해당하는 데이터가 없습니다. totalCount=- pageNo=- numOfRows=-
+columns:
+rows: 0
+| 

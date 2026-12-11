@@ -1,0 +1,11 @@
+findings:
+  low no-data line 0 x1: 결과가 0건이에요(결과 코드 03)
+format: xml
+encoding: utf-8
+declared: UTF-8
+record path: -
+records: 0
+header: resultCode=03 resultMsg=NODATA_ERROR totalCount=- pageNo=- numOfRows=-
+columns:
+rows: 0
+| 

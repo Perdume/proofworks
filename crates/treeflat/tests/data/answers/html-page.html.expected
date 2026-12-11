@@ -1,0 +1,11 @@
+findings:
+  high html-page line 1 x1: 데이터(JSON·XML) 대신 웹 페이지(HTML)가 왔어요: 요청 주소, 인증키, 서비스 신청 상태를 확인해 주세요
+format: -
+encoding: utf-8
+declared: -
+record path: -
+records: 0
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+columns:
+rows: 0
+| 

@@ -1,0 +1,11 @@
+findings:
+  high empty line 0 x1: 빈 파일이에요(내용 없음)
+format: -
+encoding: utf-8
+declared: -
+record path: -
+records: 0
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+columns:
+rows: 0
+| 

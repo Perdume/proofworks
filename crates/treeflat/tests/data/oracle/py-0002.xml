@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><response xmlns:ns1="urn:x"><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item>
+<addr><![CDATA[1e999]]></addr>
+<이름>null</이름>
+<x>1e999<!-- c --></x>
+<x ns1:kind='back\slash'>
+  <법정동코드>-3.5E-7</법정동코드>
+  </x>
+<tags/>
+<tags ns1:kind="가" id=" 7 "><x>12345678901234567890</x><addr id="  82,500" unit='1,234'>&#51460;
+&#48148;꿈</addr><fcstValue>42<!-- c --></fcstValue></tags>섞인 글
+</item><item>
+  <nodeid>back\slash</nodeid><![CDATA[]]>
+  </item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>9</totalCount></body></response>

@@ -1,0 +1,15 @@
+findings:
+  low duplicate-key line 1 x1: 한 객체에 같은 키가 두 번 이상 있어요("a"): 마지막 값을 썼어요
+format: json
+encoding: utf-8
+declared: -
+record path: data
+records: 1
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: data (1)
+columns:
+  a	number
+  b.x	number
+rows: 1
+| a	b.x
+| 2	3

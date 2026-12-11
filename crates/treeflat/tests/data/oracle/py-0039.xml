@@ -1,0 +1,10 @@
+<response xmlns:ns1="urn:x"><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item><data>
+<name>-</name>섞인 글
+</data><법정동코드><sggCd>0.1000</sggCd><nodeid>12345678901234567890</nodeid></법정동코드><dealAmount>
+<ns1:val>12345678901234567890</ns1:val>
+<ns1:val>-3.5E-7</ns1:val>
+<이름>서울특별시 &#51333;로구</이름>
+<dealAmount ns1:kind="  82,500" unit="가">True</dealAmount>
+<dealAmount></dealAmount>
+<ns1:val/>
+</dealAmount><code> 7 <!-- c --></code>&#49438;인 글</item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>1</totalCount></body></response>

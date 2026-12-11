@@ -1,0 +1,16 @@
+findings:
+  low bad-escape line 1 x1: JSON에 없는 이스케이프 \U: 글자 그대로 두었어요
+  low bad-escape line 1 x1: JSON에 없는 이스케이프 \x: 글자 그대로 두었어요
+format: json
+encoding: utf-8
+declared: -
+record path: $
+records: 1
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: $ (1)
+columns:
+  path	text
+  n	number
+rows: 1
+| path	n
+| C:\Users\x	1

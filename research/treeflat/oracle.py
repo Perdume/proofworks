@@ -1,0 +1,868 @@
+#!/usr/bin/env python3
+"""An independent reading of research/treeflat/README.md (the spec of
+treeflat), in Python: JSON through the standard `json` module (numbers kept
+as written with parse_int/parse_float/parse_constant), XML through
+`xml.etree.ElementTree` (expat). It finds the record list, flattens it in
+the three array modes and works out the column kinds, and prints the same
+"dump" lines as crates/treeflat/tests/common/mod.rs, so the two can be
+compared line for line.
+
+    oracle.py dump FILE...           the dump of each file (name = last path part)
+    oracle.py gen DIR N SEED         N random answers (JSON and XML) into DIR
+    oracle.py pandas FILE...         pandas.json_normalize against this flattener
+                                     on the JSON files where its rules are the same
+"""
+
+import io
+import json
+import os
+import random
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+MAX_EXPLODE = 10_000
+XML_NS = "http://www.w3.org/XML/1998/namespace"
+WS = " \t\n\r"
+
+
+class Num(str):
+    """A JSON number exactly as written."""
+
+
+class Obj(list):
+    """A JSON object or XML element: (key, value) pairs in document order."""
+
+
+class Fail(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- reading
+
+
+def decode(b):
+    if b.startswith(b"\xef\xbb\xbf"):
+        text = b[3:].decode("utf-8")
+    elif b.startswith(b"\xff\xfe"):
+        text = b[2:].decode("utf-16-le", "replace")
+    elif b.startswith(b"\xfe\xff"):
+        text = b[2:].decode("utf-16-be", "replace")
+    elif len(b) >= 4 and b[0] == 0 and b[1] != 0 and b[2] == 0 and b[1] < 0x80:
+        text = b.decode("utf-16-be", "replace")
+    elif len(b) >= 4 and b[0] != 0 and b[1] == 0 and b[3] == 0 and b[0] < 0x80:
+        text = b.decode("utf-16-le", "replace")
+    else:
+        text = b.decode("utf-8")  # UnicodeDecodeError: not UTF-8
+    return text[1:] if text.startswith("\ufeff") else text
+
+
+def parse_json(text, notes):
+    def const(s):
+        notes.add("non-standard-number")
+        return Num(s)
+
+    def pairs(ps):
+        keys = [k for k, _ in ps]
+        if len(set(keys)) != len(keys):
+            notes.add("duplicate-key")
+        return Obj(ps)
+
+    return json.loads(text, parse_int=Num, parse_float=Num, parse_constant=const,
+                      object_pairs_hook=pairs, strict=False)
+
+
+def parse_xml(text):
+    if re.match(r"[ \t\r\n]*(<\?xml[^>]*\?>[ \t\r\n]*)?(<!--.*?-->[ \t\r\n]*)*<!DOCTYPE[ \t\r\n]+html", text, re.I | re.S):
+        raise Fail("html")
+    parser = ET.XMLPullParser(events=("start", "start-ns"))
+    parser.feed(text)
+    parser.close()
+    prefix_of = {XML_NS: "xml"}
+    root = None
+    for ev, x in parser.read_events():
+        if ev == "start-ns":
+            prefix_of.setdefault(x[1], x[0])
+        elif root is None:
+            root = x
+
+    def qname(n):
+        if n.startswith("{"):
+            uri, local = n[1:].split("}", 1)
+            p = prefix_of[uri]
+            return p + ":" + local if p else local
+        return n
+
+    def conv(el):
+        attrs = [("@" + qname(k), v) for k, v in el.attrib.items()]
+        kids = list(el)
+        text = (el.text or "") + "".join(c.tail or "" for c in kids)
+        if not attrs and not kids:
+            return text
+        out = Obj(attrs)
+        groups = {}
+        for c in kids:
+            groups.setdefault(qname(c.tag), []).append(conv(c))
+        for k, vs in groups.items():
+            out.append((k, vs[0] if len(vs) == 1 else list(vs)))
+        if text.strip(WS):
+            out.append(("#text", text if not kids else text.strip(WS)))
+        return out
+
+    name = qname(root.tag)
+    if name.lower() == "html":
+        raise Fail("html")
+    return Obj([(name, conv(root))])
+
+
+def read_doc(b):
+    """(format, tree, notes) or raises: not UTF-8, not JSON/XML, a syntax error."""
+    text = decode(b)
+    body = text.lstrip(WS)
+    notes = set()
+    if not body:
+        raise Fail("empty")
+    if body[0] == "<":
+        return "xml", parse_xml(text), notes
+    if body[0] in "{[":
+        return "json", parse_json(text, notes), notes
+    raise Fail("not json or xml")
+
+
+# ---------------------------------------------------------------- tree
+
+
+def entries(n):
+    """Each key once, first place, last value."""
+    if not isinstance(n, Obj):
+        return []
+    out, at = [], {}
+    for k, v in n:
+        if k in at:
+            out[at[k]] = (k, v)
+        else:
+            at[k] = len(out)
+            out.append((k, v))
+    return out
+
+
+def get(n, k):
+    if isinstance(n, Obj):
+        for kk, v in reversed(n):
+            if kk == k:
+                return v
+    return None
+
+
+def has(n, k):
+    return isinstance(n, Obj) and any(kk == k for kk, _ in n)
+
+
+def scalar_text(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, str):
+        return v
+    return None
+
+
+def is_ws(v):
+    return isinstance(v, str) and not isinstance(v, Num) and v.strip(WS) == ""
+
+
+def show_path(p):
+    if not p:
+        return "$"
+    out = []
+    for i, s in enumerate(p):
+        if isinstance(s, int):
+            out.append("[%d]" % s)
+            continue
+        k = "".join("\\" + c if c in ".[]\\" or (i == 0 and j == 0 and c == "$") else c for j, c in enumerate(s))
+        out.append(("." if i > 0 else "") + k)
+    return "".join(out)
+
+
+def find(root, p):
+    at = root
+    for s in p:
+        if isinstance(s, int):
+            if not isinstance(at, list) or isinstance(at, Obj) or s >= len(at):
+                return None
+            at = at[s]
+        else:
+            if not isinstance(at, Obj) or not has(at, s):
+                return None
+            at = get(at, s)
+    return at
+
+
+def is_arr(v):
+    return isinstance(v, list) and not isinstance(v, Obj)
+
+
+# ---------------------------------------------------------------- records
+
+RECORDISH = ["item", "items", "row", "rows", "record", "records", "list", "data", "result", "results", "entry", "entries"]
+
+
+def arrays(n, at, out):
+    if is_arr(n):
+        out.append((list(at), len(n)))
+    elif isinstance(n, Obj):
+        for k, v in entries(n):
+            arrays(v, at + [k], out)
+
+
+def items_rule(items, p):
+    if is_arr(items):
+        return p, "list"
+    if isinstance(items, Obj):
+        if not items:
+            return None, "empty"
+        if has(items, "item"):
+            return item_rule(get(items, "item"), p + ["item"])
+        e = entries(items)
+        if len(e) == 1 and not e[0][0].startswith("@"):
+            return item_rule(e[0][1], p + [e[0][0]])
+        return p, "single"
+    if items is None or is_ws(items):
+        return None, "empty"
+    return p, "single"
+
+
+def item_rule(item, p):
+    if is_arr(item):
+        return p, "list"
+    if item is None or is_ws(item):
+        return None, "empty"
+    return p, "single"
+
+
+def auto(root, cands):
+    r = get(root, "response") if isinstance(root, Obj) else None
+    base, bp = (r, ["response"]) if isinstance(r, Obj) else (root, [])
+    if has(base, "body"):
+        body = get(base, "body")
+        if has(body, "items"):
+            return items_rule(get(body, "items"), bp + ["body", "items"])
+        if isinstance(body, Obj) and has(body, "item"):
+            return item_rule(get(body, "item"), bp + ["body", "item"])
+        return None, "empty"
+    if has(base, "header") and len(entries(base)) <= 2 and not cands:
+        return None, "empty"
+    if isinstance(root, Obj):
+        e = entries(root)
+        if len(e) == 1:
+            k, v = e[0]
+            if has(v, "row") or has(v, "RESULT") or has(v, "list_total_count"):
+                if has(v, "row"):
+                    return item_rule(get(v, "row"), [k, "row"])
+                return None, "empty"
+        if has(root, "RESULT") and len(e) <= 2 and not cands:
+            return None, "empty"
+        if is_arr(get(root, "data")) and any(has(root, k) for k in ("totalCount", "currentCount", "matchCount", "perPage")):
+            return ["data"], "list"
+    if is_arr(root):
+        return [], "list"
+    best = None
+    for p, n in cands:
+        if n == 0:
+            continue
+        a = find(root, p)
+        objs = sum(1 for x in a if isinstance(x, Obj))
+        key = (objs * 2 >= len(a), len(a), -len(p))
+        if best is None or key > best[0]:
+            best = (key, p)
+    if best:
+        return best[1], "list"
+    at, path = root, []
+    if isinstance(root, Obj) and len(root) == 1 and isinstance(root[0][1], Obj):
+        at, path = root[0][1], [root[0][0]]
+    if isinstance(at, Obj):
+        for k, v in entries(at):
+            if k in RECORDISH and isinstance(v, Obj):
+                return path + [k], "single"
+    return [], "single"
+
+
+def header(root, skip):
+    h = {}
+    level = [(root, None, 0)]
+    while level:
+        nxt = []
+        for n, parent, depth in level:
+            if n is skip:
+                continue
+            for k, v in entries(n):
+                k = k.split(":")[-1]
+                if isinstance(v, Obj):
+                    nxt.append((v, k, depth + 1))
+                    continue
+                t = scalar_text(v)
+                if t is None:
+                    continue
+                slot = {"resultCode": "resultCode", "resultMsg": "resultMsg", "totalCount": "totalCount",
+                        "list_total_count": "totalCount", "pageNo": "pageNo", "numOfRows": "numOfRows"}.get(k)
+                if slot is None and parent == "RESULT":
+                    slot = {"CODE": "resultCode", "MESSAGE": "resultMsg"}.get(k)
+                if slot is None and depth == 0:
+                    slot = {"page": "pageNo", "perPage": "numOfRows"}.get(k)
+                if slot and slot not in h:
+                    h[slot] = t
+        level = nxt
+    return h
+
+
+def code_ok(c):
+    c = c.strip(WS)
+    return c == "" or c == "INFO-000" or (c.isascii() and c.isdigit() and set(c) == {"0"})
+
+
+def code_no_data(c):
+    c = c.strip(WS)
+    return c == "INFO-200" or (c.isascii() and c.isdigit() and int(c) == 3)
+
+
+def locate(root, want):
+    """(path, records, header, api error code, rules)"""
+    rules = set()
+    cands = []
+    arrays(root, [], cands)
+    gw = get(root, "OpenAPI_ServiceResponse") if isinstance(root, Obj) else None
+    if has(root, "OpenAPI_ServiceResponse"):
+        h = get(gw, "cmmMsgHeader") if has(gw, "cmmMsgHeader") else gw
+
+        def text(k):
+            t = scalar_text(get(h, k)) if has(h, k) else None
+            return t.strip(WS) if t is not None else None
+        err, auth, reason = text("errMsg"), text("returnAuthMsg"), text("returnReasonCode")
+        code = reason if reason is not None else (auth if auth is not None else "?")
+        hd = {}
+        if reason is not None:
+            hd["resultCode"] = reason
+        if auth is not None or err is not None:
+            hd["resultMsg"] = auth if auth is not None else err
+        return None, [], hd, code, {"api-error"}
+    if want is not None:
+        node = find(root, want)
+        if node is None:
+            raise Fail("path not found")
+        path = want
+        shape = "list" if is_arr(node) else ("empty" if node is None or is_ws(node) else "single")
+    else:
+        path, shape = auto(root, cands)
+    records = []
+    node = find(root, path) if path is not None else None
+    if path is not None:
+        if shape == "list":
+            records = list(node)
+        elif shape == "single":
+            records = [node]
+            if want is None and isinstance(node, Obj) and [s for s in path if not isinstance(s, int)][-1:] in (["item"], ["row"], ["items"]):
+                rules.add("single-record-object")
+    hd = header(root, node if path is not None else None)
+    err = None
+    code = hd.get("resultCode")
+    if code is not None and not code_no_data(code) and not code_ok(code):
+        err = code.strip(WS)
+        rules.add("api-error")
+    if err is None and not records:
+        rules.add("no-data")
+    if err is None and records and "totalCount" in hd:
+        t = hd["totalCount"].strip(WS)
+        if t.isascii() and t.isdigit() and len(records) < int(t):
+            rules.add("partial-page")
+    return path, records, hd, err, rules
+
+
+# ---------------------------------------------------------------- flattening
+
+
+def cell(v):
+    if v is None:
+        return ("z", "")
+    if isinstance(v, bool):
+        return ("b", "true" if v else "false")
+    if isinstance(v, Num):
+        return ("n", str(v))
+    return ("s", v)
+
+
+def join_key(prefix, k):
+    return prefix + "." + k if prefix else k
+
+
+class Flat:
+    def __init__(self, mode, bare):
+        self.mode, self.bare = mode, bare
+        self.rules = set()
+
+    def name(self, prefix):
+        return prefix if prefix else self.bare
+
+    def one(self, n, prefix, row):
+        if isinstance(n, Obj):
+            for k, v in entries(n):
+                self.one(v, join_key(prefix, k), row)
+        elif is_arr(n):
+            if self.mode == "join":
+                self.join(n, prefix, row)
+            else:
+                for i, v in enumerate(n):
+                    self.one(v, prefix + "[%d]" % i, row)
+        else:
+            row.append((self.name(prefix), cell(n)))
+
+    def join(self, items, prefix, row):
+        if not items:
+            return
+        parts = []
+        for v in items:
+            r = []
+            self.one(v, prefix, r)
+            d = {}
+            for c, x in r:
+                d[c] = x  # dict: first place, last value
+            parts.append(d)
+        if len(parts) == 1:
+            row.extend(parts[0].items())
+            return
+        order = list(dict.fromkeys(c for p in parts for c in p))
+        slots = len(order) * len(parts)
+        if slots > MAX_EXPLODE and slots > 2 * sum(len(p) for p in parts):
+            # Mostly empty parts: the array is numbered as in index mode.
+            self.rules.add("join-capped")
+            mode, self.mode = self.mode, "index"
+            for i, v in enumerate(items):
+                self.one(v, prefix + "[%d]" % i, row)
+            self.mode = mode
+            return
+        for c in order:
+            row.append((c, ("s", ";".join(p[c][1] if c in p else "" for p in parts))))
+
+    def count(self, n):
+        if isinstance(n, Obj):
+            p = 1
+            for _, v in entries(n):
+                p *= self.count(v)
+                if p > MAX_EXPLODE:
+                    return MAX_EXPLODE + 1
+            return p
+        if is_arr(n) and n:
+            s = 0
+            for v in n:
+                s += self.count(v)
+                if s > MAX_EXPLODE:
+                    return MAX_EXPLODE + 1
+            return s
+        return 1
+
+    def capped(self, n, prefix):
+        self.rules.add("explode-capped")
+        r = []
+        mode, self.mode = self.mode, "index"
+        self.one(n, prefix, r)
+        self.mode = mode
+        return r
+
+    def many(self, n, prefix):
+        if isinstance(n, Obj):
+            acc = [[]]
+            for k, v in entries(n):
+                p = join_key(prefix, k)
+                if len(acc) * self.count(v) > MAX_EXPLODE:
+                    child = [self.capped(v, p)]
+                else:
+                    child = self.many(v, p)
+                acc = [a + c for a in acc for c in child]
+            return acc
+        if is_arr(n):
+            if not n:
+                return [[]]
+            if self.count(n) > MAX_EXPLODE:
+                return [self.capped(n, prefix)]
+            out = []
+            for v in n:
+                out.extend(self.many(v, prefix))
+            return out
+        return [[(self.name(prefix), cell(n))]]
+
+
+def flatten(records, mode, bare):
+    f = Flat(mode, bare)
+    rows = []
+    for r in records:
+        if mode == "explode":
+            many = f.many(r, "")
+        else:
+            one = []
+            f.one(r, "", one)
+            many = [one]
+        for row in many:
+            d = {}
+            for c, x in row:
+                if c in d:
+                    f.rules.add("same-column")
+                d[c] = x
+            rows.append(d)
+    columns = []
+    seen = set()
+    for d in rows:
+        for c in d:
+            if c not in seen:
+                seen.add(c)
+                columns.append(c)
+    return columns, rows, f.rules
+
+
+# ---------------------------------------------------------------- kinds
+
+NUM = re.compile(r"[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?", re.ASCII)
+ENDS = ("cd", "code", "id", "no", "seq", "dong", "tel", "phone", "fax", "zip", "date", "dt", "ymd")
+STARTS = ("tel", "zip", "phone")
+HAS = ("code", "jibun", "bonbun", "bubun", "regno", "bizno", "serial", "ymd", "postno", "zipno", "코드", "번호", "우편",
+       "전화", "팩스", "휴대", "법정동", "지번", "본번", "부번", "사업자", "주민", "계좌", "카드", "일자", "날짜", "연월일", "아이디")
+
+
+def code_like(name):
+    last = name.split(".")[-1].split("[")[0].lstrip("@")
+    s = "".join(c.lower() if c.isascii() else c for c in last)
+    return s.endswith(ENDS) or s.startswith(STARTS) or any(h in s for h in HAS)
+
+
+def kind(name, cells):
+    num = text = zero = long_ = False
+    for k, t in cells:
+        t = t.strip(WS)
+        if k == "z" or t == "" or t == "-":
+            continue
+        if k == "b":
+            text = True
+            continue
+        m = NUM.fullmatch(t)
+        if not m:
+            text = True
+            continue
+        num = True
+        body = t.lstrip("+-")
+        if re.search("[eE]", body):
+            mant, exp = re.split("[eE]", body, maxsplit=1)
+        else:
+            mant, exp = body, ""
+        ip, _, fp = mant.partition(".")
+        ip = ip.replace(",", "")
+        if len(ip) > 1 and ip.startswith("0"):
+            zero = True
+        sig = len(ip.lstrip("0")) + len(fp) if ip.lstrip("0") else len(fp.lstrip("0"))
+        e = exp.lstrip("+-").lstrip("0")
+        if sig > 15 or len(e) > 3 or (e and int(e) > 300):
+            long_ = True
+    if not num:
+        return "text"
+    if text:
+        return "text:mixed"
+    if zero:
+        return "text:leading-zero"
+    if long_:
+        return "text:long-number"
+    if code_like(name):
+        return "text:code-like"
+    return "number"
+
+
+# ---------------------------------------------------------------- dump
+
+
+def esc(s):
+    return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
+
+
+def dump(name, b):
+    out = ["=== " + name]
+    try:
+        fmt, root, notes = read_doc(b)
+        path, records, hd, err, rules = locate(root, None)
+    except (Fail, ValueError, ET.ParseError, UnicodeDecodeError, RecursionError):
+        out.append("!error")
+        return out
+    out.append("format\t" + fmt)
+    out.append("path\t" + (show_path(path) if path is not None else "-"))
+    out.append("records\t%d" % len(records))
+    out.append("header\t" + "\t".join(esc(hd[k]) if k in hd else "~" for k in ("resultCode", "resultMsg", "totalCount", "pageNo", "numOfRows")))
+    out.append("error\t" + (esc(err) if err is not None else "-"))
+    bare = next((s for s in reversed(path or []) if not isinstance(s, int)), "value")
+    all_rules = set(rules) | (notes & {"duplicate-key"})
+    tables = []
+    for mode in ("index", "join", "explode"):
+        cols, rows, frules = flatten(records, mode, bare)
+        if mode == "index":
+            all_rules |= frules & {"same-column"}
+        tables.append((mode, cols, rows))
+    out.append("rules\t" + (",".join(sorted(all_rules)) if all_rules else "-"))
+    for mode, cols, rows in tables:
+        out.append("mode\t" + mode)
+        out.append("columns" + "".join("\t" + esc(c) for c in cols))
+        out.append("kinds" + "".join("\t" + kind(c, [r[c] for r in rows if c in r]) for c in cols))
+        for r in rows:
+            out.append("row" + "".join("\t" + ("%s:%s" % (r[c][0], esc(r[c][1])) if c in r else "~") for c in cols))
+    return out
+
+
+# ---------------------------------------------------------------- random answers
+
+WORDS = ["가", "한글", "서울특별시 종로구", "  82,500", "00123", "1e999", "12345678901234567890", "0.1000", "-", "",
+         "강수없음", "a\"b", "back\\slash", "tab\there", "줄\n바꿈", "😀", "é", "<&>", "x y", "NORMAL SERVICE.", "-0",
+         "1,234", "+3", "0500", "20240101", " 7 ", "true", "null"]
+KEYS = ["item", "addr", "code", "sggCd", "dealAmount", "법정동코드", "fcstValue", "name", "a.b", "pm10Value", "x", "tags",
+        "nodeid", "baseDate", "floor", "list", "val", "이름", "data", "row"]
+NUMS = ["0", "-0", "42", "00123x", "1e999", "12345678901234567890", "0.1000", "-3.5E-7", "1.5", "007"]
+
+
+def rnd_scalar(rng):
+    r = rng.random()
+    if r < 0.5:
+        return rng.choice(WORDS)
+    if r < 0.8:
+        n = rng.choice(NUMS)
+        return Num(n) if n.replace("-", "").replace(".", "").replace("e", "").replace("E", "").isdigit() and not n.startswith("00") and not n.startswith("-00") else n
+    if r < 0.9:
+        return rng.choice([True, False])
+    return None
+
+
+def rnd_value(rng, depth, arrays=True):
+    r = rng.random()
+    if depth > 3 or r < 0.55:
+        return rnd_scalar(rng)
+    if r < 0.8 or not arrays:
+        return Obj((rng.choice(KEYS), rnd_value(rng, depth + 1, arrays)) for _ in range(rng.randint(0 if arrays else 1, 4)))
+    return [rnd_value(rng, depth + 1) for _ in range(rng.randint(0, 3))]
+
+
+def rnd_record(rng, arrays=True):
+    """A record; without arrays (and empty objects), pandas flattens it by the same rules."""
+    return Obj((rng.choice(KEYS if arrays else [k for k in KEYS if "." not in k]), rnd_value(rng, 1, arrays))
+               for _ in range(rng.randint(1, 6)))
+
+
+def to_json(v, rng):
+    if isinstance(v, Obj):
+        return "{" + ",".join(json.dumps(k, ensure_ascii=rng.random() < 0.3) + ":" + to_json(x, rng) for k, x in v) + "}"
+    if isinstance(v, list):
+        return "[" + ",".join(to_json(x, rng) for x in v) + "]"
+    if isinstance(v, Num):
+        return str(v)
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if v is None:
+        return "null"
+    s = json.dumps(v, ensure_ascii=rng.random() < 0.3)
+    if "\\" not in v and rng.random() < 0.1:
+        s = s.replace("\\t", "\t")  # a raw tab: not JSON, read anyway
+    return s
+
+
+def xml_text(s, rng):
+    out = []
+    for c in s:
+        if c == "&":
+            out.append("&amp;")
+        elif c == "<":
+            out.append("&lt;")
+        elif c == ">" and (rng.random() < 0.5 or "]]>" in s):
+            out.append("&gt;")
+        elif c == "\r":
+            out.append("&#13;")
+        elif ord(c) > 0x7f and rng.random() < 0.1:
+            out.append("&#%d;" % ord(c) if rng.random() < 0.5 else "&#x%X;" % ord(c))
+        else:
+            out.append(c)
+    t = "".join(out)
+    if "]]>" not in s and "\r" not in s and rng.random() < 0.15:
+        return "<![CDATA[" + s + "]]>"
+    return t
+
+
+XML_KEYS = ["item", "addr", "code", "sggCd", "dealAmount", "법정동코드", "fcstValue", "name", "pm10Value", "x", "tags",
+            "nodeid", "baseDate", "floor", "list", "val", "이름", "data", "ns1:val"]
+
+
+def rnd_xml(rng, name, depth):
+    """An element: (text of it, without the namespace declarations)."""
+    attrs = ""
+    if rng.random() < 0.2:
+        for a in rng.sample(["id", "unit", "ns1:kind", "lang"], rng.randint(1, 2)):
+            v = rng.choice(WORDS).replace("\r", "")
+            q = '"' if rng.random() < 0.7 else "'"
+            vv = v.replace("&", "&amp;").replace("<", "&lt;").replace(q, "&quot;" if q == '"' else "&apos;").replace("\t", "&#9;").replace("\n", "&#10;" if rng.random() < 0.5 else "\n")
+            attrs += " %s=%s%s%s" % (a, q, vv, q)
+    if depth > 2 or rng.random() < 0.6:
+        if rng.random() < 0.1:
+            return "<%s%s/>" % (name, attrs)
+        body = xml_text(str(rnd_scalar(rng) or ""), rng)
+        if rng.random() < 0.05:
+            body = body + "<!-- c -->" if "CDATA" not in body else body
+        return "<%s%s>%s</%s>" % (name, attrs, body, name)
+    kids = []
+    for _ in range(rng.randint(1, 4)):
+        k = rng.choice(XML_KEYS)
+        kids.append(rnd_xml(rng, k, depth + 1))
+        if rng.random() < 0.2:
+            kids.append(rnd_xml(rng, k, depth + 1))
+    sep = rng.choice(["", "\n", "\n  ", "\r\n"])
+    mixed = xml_text(rng.choice(["", "", "", "섞인 글"]), rng)
+    return "<%s%s>%s%s%s</%s>" % (name, attrs, sep, sep.join(kids), mixed + sep, name)
+
+
+def gen_json(rng, i):
+    shape = rng.randint(0, 5)
+    arrays = rng.random() < 0.6
+    recs = [rnd_record(rng, arrays) for _ in range(rng.randint(0, 6))]
+    total = len(recs) + (rng.randint(0, 20) if rng.random() < 0.3 else 0)
+    code = rng.choice(["00"] * 8 + ["03", "30", "22", "INFO-000"])
+    if shape <= 2:
+        if len(recs) == 1 and rng.random() < 0.6:
+            items = Obj([("item", recs[0])])
+        elif not recs and rng.random() < 0.5:
+            items = ""
+        else:
+            items = Obj([("item", recs)]) if rng.random() < 0.8 else recs
+        body = Obj([("items", items), ("numOfRows", Num("10")), ("pageNo", Num("1")), ("totalCount", Num(str(total)))])
+        v = Obj([("response", Obj([("header", Obj([("resultCode", code), ("resultMsg", "NORMAL SERVICE.")])), ("body", body)]))])
+    elif shape == 3:
+        v = Obj([("currentCount", Num(str(len(recs)))), ("data", recs), ("page", Num("1")), ("perPage", Num("10")),
+                 ("totalCount", Num(str(total)))])
+    elif shape == 4:
+        v = Obj([("SvcName", Obj([("list_total_count", Num(str(total))),
+                                  ("RESULT", Obj([("CODE", "INFO-000"), ("MESSAGE", "정상 처리되었습니다")])),
+                                  ("row", recs)]))])
+    else:
+        v = recs if rng.random() < 0.5 else Obj([("meta", Obj([("n", Num(str(len(recs))))])), ("list", recs)])
+    text = to_json(v, rng)
+    if rng.random() < 0.2:
+        text = text.replace(",", ", ").replace(":", ": ")
+    return text
+
+
+def gen_xml(rng, i):
+    n = rng.randint(0, 5)
+    total = n + (rng.randint(0, 20) if rng.random() < 0.3 else 0)
+    code = rng.choice(["00"] * 8 + ["03", "30", "INFO-000"])
+    items = "".join(rnd_xml(rng, "item", 1) for _ in range(n))
+    ns = rng.choice([' xmlns:ns1="urn:x"', ' xmlns="urn:d" xmlns:ns1="urn:x"'])
+    decl = rng.choice(["", '<?xml version="1.0" encoding="UTF-8"?>\n', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'])
+    items_el = "<items>%s</items>" % items if n or rng.random() < 0.5 else "<items/>"
+    if rng.random() < 0.5:
+        doc = ("%s<response%s><header><resultCode>%s</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header>"
+               "<body>%s<numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>%d</totalCount></body></response>"
+               % (decl, ns, code, items_el, total))
+    else:
+        doc = "%s<rows%s>%s</rows>" % (decl, ns, "".join(rnd_xml(rng, "row", 1) for _ in range(n)))
+    if rng.random() < 0.2:
+        doc = doc.replace("><", ">\n  <")
+    return doc
+
+
+def gen(d, n, seed):
+    rng = random.Random(seed)
+    os.makedirs(d, exist_ok=True)
+    for i in range(n):
+        if rng.random() < 0.5:
+            name, text = "py-%04d.json" % i, gen_json(rng, i)
+        else:
+            name, text = "py-%04d.xml" % i, gen_xml(rng, i)
+        b = text.encode("utf-8")
+        r = rng.random()
+        if r < 0.05:
+            b = b"\xef\xbb\xbf" + b
+        elif r < 0.08:
+            b = b"\xff\xfe" + text.encode("utf-16-le")
+        with open(os.path.join(d, name), "wb") as f:
+            f.write(b)
+
+
+# ---------------------------------------------------------------- pandas
+
+
+def plain(v):
+    if isinstance(v, Obj):
+        return {k: plain(x) for k, x in entries(v)}
+    if isinstance(v, list):
+        return [plain(x) for x in v]
+    if isinstance(v, Num):
+        return str(v)
+    return v
+
+
+def pandas_ok(v, top=True):
+    """Records pandas.json_normalize flattens by the same rules: objects of
+    scalars and non-empty objects, no arrays, no '.' in keys."""
+    if isinstance(v, Obj):
+        if not v and not top:
+            return False
+        return all("." not in k and pandas_ok(x, False) for k, x in entries(v))
+    return not isinstance(v, list)
+
+
+def compare_pandas(files):
+    import math
+    import numpy as np
+    import pandas as pd
+    checked = cells = 0
+    for path in files:
+        with open(path, "rb") as f:
+            b = f.read()
+        try:
+            fmt, root, _ = read_doc(b)
+            p, records, _, err, _ = locate(root, None)
+        except Exception:
+            continue
+        if fmt != "json" or err is not None or not records or not all(isinstance(r, Obj) and pandas_ok(r) for r in records):
+            continue
+        cols, rows, _ = flatten(records, "index", "value")
+        df = pd.json_normalize([plain(r) for r in records], sep=".")
+        # pandas puts a record's top-level values before its nested ones;
+        # treeflat keeps document order. The columns and cells must match.
+        if sorted(df.columns) != sorted(cols):
+            sys.exit("pandas: %s: columns %s, oracle %s" % (path, list(df.columns), cols))
+        for i, r in enumerate(rows):
+            for c in cols:
+                x = df[c].iloc[i]
+                mine = r.get(c)
+                # pandas (3.x stores text as str with NaN for missing) cannot
+                # tell a missing key from null: both are NA here.
+                if x is None or (isinstance(x, float) and math.isnan(x)):
+                    want = "NA"
+                elif isinstance(x, (bool, np.bool_)):
+                    want = ("b", "true" if x else "false")
+                else:
+                    want = str(x)
+                got = "NA" if mine is None or mine[0] == "z" else (mine if mine[0] == "b" else mine[1])
+                if want != got:
+                    sys.exit("pandas: %s row %d column %s: pandas %r, oracle %r" % (path, i, c, want, got))
+                cells += 1
+        checked += 1
+    print("pandas %s: json_normalize agrees on %d files, %d cells" % (pd.__version__, checked, cells))
+
+
+def main():
+    cmd, args = sys.argv[1], sys.argv[2:]
+    if cmd == "dump":
+        out = io.StringIO()
+        for p in args:
+            with open(p, "rb") as f:
+                b = f.read()
+            for line in dump(os.path.basename(p), b):
+                out.write(line + "\n")
+        sys.stdout.buffer.write(out.getvalue().encode("utf-8"))
+    elif cmd == "gen":
+        gen(args[0], int(args[1]), int(args[2]))
+    elif cmd == "pandas":
+        compare_pandas(args)
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

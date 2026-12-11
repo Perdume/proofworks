@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><rows xmlns:ns1="urn:x"><row>
+<floor unit="강수없음"><![CDATA[-]]></floor>
+<tags lang='a"b' id=" 7 ">
+  <data>1.5</data>섞인 글
+  </tags>
+</row><row>
+  <fcstValue>42</fcstValue>
+  <법정동코드></법정동코드>
+  <법정동코드>
+  <name>tab	here</name>
+  <name>12345678901234567890</name>
+  <tags>가</tags>
+  <fcstValue>42</fcstValue>
+  </법정동코드>
+  <addr>1e999</addr>
+  <item>1e999</item>
+  </row><row>-3.5E-7</row><row ns1:kind='null'>서울특별시 종로구</row><row>1e999</row></rows>

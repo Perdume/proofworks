@@ -1,0 +1,14 @@
+findings:
+  low single-record-object line 0 x1: 결과가 1건이라 목록(rows.row) 대신 객체 하나로 왔어요: 1행으로 읽었어요
+  low control-char line 1 x1: XML 글 안에 쓸 수 없는 제어 문자(U+0001)가 있어요: 그대로 두었어요
+format: xml
+encoding: utf-8
+declared: -
+record path: rows.row
+records: 1
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+columns:
+  memo	text
+rows: 1
+| memo
+| ab

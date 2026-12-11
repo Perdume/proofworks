@@ -1,0 +1,15 @@
+<rows xmlns:ns1="urn:x">
+  <row>0.1000</row>
+  <row unit='x y' id="a&quot;b">
+  </row>
+  <row>
+<dealAmount>true</dealAmount>
+<dealAmount>
+<name>
+  <![CDATA[back\slash]]>
+  </name>
+</dealAmount>섞인 글
+</row>
+  <row id="0500">서울특별시 종로구</row>
+  <row>0.1000</row>
+  </rows>

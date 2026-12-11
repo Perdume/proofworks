@@ -1,0 +1,29 @@
+[package]
+name = "treeflat"
+version = "0.1.0"
+description = "Zero-dependency no_std reader that turns JSON and XML API answers (공공데이터포털 data.go.kr and similar) into one table: lossless numbers, the record list found even when one result comes as an object or no result as \"\", header fields and API errors explained in Korean, column kinds for a spreadsheet writer, TSV/CSV/JSON out"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/treeflat"
+publish = false
+keywords = ["json", "xml", "flatten", "open-data", "no_std"]
+categories = ["parser-implementations", "encoding", "no-std"]
+
+[dependencies]
+
+[dev-dependencies]
+# Cross-check only: every number jsonguard reads must come out of treeflat as
+# the same text (tests/oracle.rs). Not a normal dependency (make hygiene.treeflat).
+jsonguard = { path = "../jsonguard" }
+
+[features]
+default = ["std"]
+# `std` adds the command line tool.
+std = []
+
+[[bin]]
+name = "treeflat"
+path = "src/main.rs"
+required-features = ["std"]

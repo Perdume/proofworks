@@ -1,0 +1,16 @@
+findings:
+format: json
+encoding: utf-8
+declared: -
+record path: $
+records: 2
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: $ (2)
+columns:
+  시도명	text
+  인구	number
+  비고	text
+rows: 2
+| 시도명	인구	비고
+| 서울특별시	9386034	
+| 부산광역시	3293362	광역시

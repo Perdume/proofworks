@@ -1,0 +1,22 @@
+findings:
+format: xml
+encoding: utf-8
+declared: UTF-8
+record path: response.body.items.item
+records: 3
+header: resultCode=00 resultMsg=NORMAL SERVICE. totalCount=3 pageNo=1 numOfRows=10
+lists: response.body.items.item (3)
+columns:
+  arrprevstationcnt	number
+  arrtime	number
+  nodeid	text
+  nodenm	text
+  routeid	text
+  routeno	text (mixed)
+  routetp	text
+  vehicletp	text
+rows: 3
+| arrprevstationcnt	arrtime	nodeid	nodenm	routeid	routeno	routetp	vehicletp
+| 3	235	DJB8001793	북대전IC	DJB30300002	5	간선버스	저상버스
+| 7	611	DJB8001793	북대전IC	DJB30300128	급행2	급행버스	일반차량
+| 12	1048	DJB8001793	북대전IC	DJB30300019	102	지선버스	일반차량

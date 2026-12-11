@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<response xmlns="urn:d" xmlns:ns1="urn:x"><header><resultCode>03</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item>a"b</item><item id="tab&#9;here">42</item><item><!-- c --></item><item ns1:kind="&lt;&amp;>" unit='-0'><pm10Value id='00123' ns1:kind='0500'>x y</pm10Value><pm10Value id="true" unit='-'>
+  <data ns1:kind="  82,500" unit='1,234'><![CDATA[a"b]]></data>
+  <data>True</data>
+  <ns1:val></ns1:val>
+  <법정동코드 unit="12345678901234567890">  82,500<!-- c --></법정동코드>
+  <x unit="한글">00123</x>섞인 &#44544;
+  </pm10Value></item><item><![CDATA[0.1000]]></item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>17</totalCount></body></response>

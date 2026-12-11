@@ -1,0 +1,5 @@
+<response xmlns:ns1="urn:x"><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item></item><item>가</item><item><nodeid><![CDATA[ 7 ]]></nodeid><addr><ns1:val>-0</ns1:val><data>1.5</data><data></data><name>42</name><name ns1:kind="null" lang="x y">007</name><![CDATA[섞인 글]]></addr><baseDate>
+  <data lang=" 7 ">0500</data>
+  <code unit='서울특별시 종로구'>1e999</code>
+  <fcstValue>  82,500</fcstValue>섞인 글
+  </baseDate>섞인 글</item><item>0.1000</item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>5</totalCount></body></response>

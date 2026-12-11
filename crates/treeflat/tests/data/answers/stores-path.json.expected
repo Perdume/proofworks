@@ -1,0 +1,15 @@
+findings:
+format: json
+encoding: utf-8
+declared: -
+record path: stores[0].menus
+records: 2
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: stores (2)
+columns:
+  name	text
+  price	number
+rows: 2
+| name	price
+| 김밥	3500
+| 라면	4500
