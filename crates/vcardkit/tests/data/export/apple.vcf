@@ -1,0 +1,51 @@
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//Apple Inc.//iPhone OS 18.2//EN
+N:홍;길동;;;
+FN:홍길동
+ORG:가람초등학교;교무부;
+TITLE:교사
+EMAIL;type=INTERNET;type=WORK;type=pref:gildong.hong@garam.es.kr
+item1.TEL;type=pref:010-1234-5678
+item1.X-ABLabel:학교
+TEL;type=CELL;type=VOICE:010-2345-6789
+TEL;type=WORK;type=VOICE:02-123-4567
+item2.ADR;type=WORK;type=pref:;;세종대로 110;중구;서울특별시;045
+ 24;대한민국
+item2.X-ABADR:kr
+NOTE:학부모 상담은 화요일\, 목요일 오후 3시~5시에 합니
+ 다.\n교무실 내선 123. 급한 일은 문자로 남겨 주세요.
+BDAY;X-APPLE-OMIT-YEAR=1604:1604-05-15
+item3.URL;type=pref:https://garam.es.kr
+item3.X-ABLabel:_$!<HomePage>!$_
+CATEGORIES:학교,동료
+PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJ
+ CQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wA
+ ALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/
+ 2gAIAQEAAD8AKp//2Q==
+X-ABUID:5D3B4C2A-1F0E-4D8C-9B7A-6E5F4D3C2B1A:ABPerson
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//Apple Inc.//iPhone OS 18.2//EN
+N:남궁;민수;;;
+FN:남궁민수
+NICKNAME:하늘이 아빠
+TEL;type=CELL;type=VOICE;type=pref:+82 10-9876-5432
+EMAIL;type=INTERNET;type=HOME;type=pref:minsu.namgung@example.com
+item2.EMAIL;type=INTERNET:minsu@example.org
+item2.X-ABLabel:_$!<Other>!$_
+item1.X-ABRELATEDNAMES;type=pref:남궁하늘
+item1.X-ABLabel:_$!<Child>!$_
+CATEGORIES:학부모
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//Apple Inc.//iPhone OS 18.2//EN
+N:;;;;
+FN:가람초등학교 행정실
+ORG:가람초등학교;행정실
+TEL;type=WORK;type=VOICE;type=pref:02-987-6543
+TEL;type=WORK;type=FAX:02-987-6544
+X-ABShowAs:COMPANY
+END:VCARD

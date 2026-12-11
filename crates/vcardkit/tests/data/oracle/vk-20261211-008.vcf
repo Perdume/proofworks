@@ -1,0 +1,46 @@
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;(한Zé|똠((;;;
+FN:(한Zé|똠((
+ORG:;글)
+EMAIL;TYPE=INTERNET:a.b+80x0@mail.example.co.kr
+EMAIL;TYPE=INTERNET:u80.1@example.com
+NOTE:가\n\,\n🎄00(–\\)(\;\;가람초등학교"\n학부모)한~a
+ é–=|)1학년 2반한👨‍👩‍👧:👨‍👩‍👧\;한1
+ 학년 2반👨‍👩‍👧1학년 2반"–
+URL:https://example.com/경로/80?q=1,2&x=a;b
+UID:263d929d-b39f-8114-9db4-1034033f5f43
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;);;;
+FN:)
+ORG:학부모🎄\\글:
+TITLE:가람초등학교
+TEL;TYPE=HOME:+82-64-123-4567
+TEL;TYPE=HOME:+82-10-1720-9109
+TEL;TYPE=WORK:+82-10-7488-5947
+NOTE:글👨‍👩‍👧–(🎄~\n글뷁|1학년 2반가뷁\,–👨‍
+ 👩‍👧~똠\n~뷁\nZ학부모\n 가람초등학교
+CATEGORIES:\; |,a🎄👨‍👩‍👧
+URL:https://example.com/경로/81?q=1,2&x=a;b
+UID:0c5e2879-3a72-86dc-863d-b4c3c6b4c43d
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;;;;
+FN:é가\;"a뷁(🎄
+ORG:é가\;"a뷁(🎄
+TEL:+82-10-0368-1141
+TEL;TYPE=CELL:+82-10-9876-5432
+TEL;TYPE=CELL:+82-10-4444-5555
+EMAIL;TYPE=INTERNET:홍길동82.0@회사.한국
+NOTE:한학부모):=\n뷁01학년 2반\\"\;Z\\한👨‍👩‍👧–: (
+ 한·
+BDAY:--03-31
+URL:https://example.com/경로/82?q=1,2&x=a;b
+UID:cf8ff3f4-4d74-849b-86df-288126d04394
+END:VCARD

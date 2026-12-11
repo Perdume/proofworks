@@ -1,0 +1,30 @@
+BEGIN:VCARD
+VERSION:3.0
+UID:py-0@example.com
+ADR;TYPE=HOME:;;\\:0·;a);Z;24684;대한민국
+EMAIL;TYPE=INTERNET:u0.0@example.com
+FN:박민수
+N:박;민수;;;
+NOTE:한é한~·😀)학부모(뷁가람초등학교":학부모😀  
+ 👨‍👩‍👧)éZa 가람초등학교a🎄–"글\,😀·~ 1학년 2
+ 반(·1학년 2반
+ORG:😀한
+item1.TEL:+82 10-2222-3333
+TEL;TYPE=HOME:+1 202-555-0123
+TEL;TYPE=HOME:070.1234.5678
+URL:https://example.com/0?q=362
+item1.X-ABLABEL:)뷁
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-1@example.com
+BDAY:1968-02-22
+CATEGORIES:👨‍👩‍👧",😀|a,뷁
+EMAIL;TYPE=INTERNET:u1.0@example.com
+FN:\\글:학부모"")
+N:Smith;예린;;;
+NOTE:~👨‍👩‍👧\,Z(a:\;가람초등학교가람초등학교(🎄
+ 가1학년 2반\,한👨‍👩‍👧1학년 2반:글é0한
+ 👨‍👩‍👧)éZ(é(
+ORG:1학년 2반··)한1학년 2반;"
+END:VCARD

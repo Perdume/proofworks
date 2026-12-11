@@ -1,0 +1,13 @@
+BEGIN:VCARD
+VERSION:3.0
+UID:py-190@example.com
+ADR;TYPE=HOME:;;🎄한;–;한0;48033;대한민국
+EMAIL;TYPE=INTERNET:u190.0@example.com
+EMAIL;TYPE=INTERNET:u190.1@example.com
+FN:박John
+N:박;John;;;
+NOTE:–
+ORG:한\;\,"Z–;\,:글"
+TEL;TYPE=WORK:+1 202-555-0123
+TITLE:Z)
+END:VCARD

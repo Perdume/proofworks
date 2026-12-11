@@ -1,0 +1,3 @@
+high bad-qp 11 2
+medium no-charset 3 2
+low qp-split-char 18 1

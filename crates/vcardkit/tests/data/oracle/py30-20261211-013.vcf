@@ -1,0 +1,43 @@
+BEGIN:VCARD
+VERSION:3.0
+UID:py-130@example.com
+ADR;TYPE=HOME:;;(학부모)🎄;)🎄;:\n);86296;대한민국
+CATEGORIES:🎄|😀
+EMAIL;TYPE=INTERNET:u130.0@example.com
+EMAIL;TYPE=INTERNET:u130.1@example.com
+FN:한한한\; 글
+N:이;길동;;;
+NOTE:")·한👨‍👩‍👧a"·01학년 2반–Z글~\,–한(–~ 
+ \nZ학부모|a)Zé가\;(가\\\,
+item1.TEL:01098765432
+TEL;TYPE=WORK:+1 202-555-0123
+TEL;TYPE=WORK:031)987-6543
+TITLE::–글가a한
+item1.X-ABLABEL:\,
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-131@example.com
+EMAIL;TYPE=INTERNET:u131.0@example.com
+EMAIL;TYPE=INTERNET:u131.1@example.com
+FN:황보서연
+N:황보;서연;;;
+NOTE:·🎄글~한😀0~\,Z\,\n한1학년 2반학부모éé글 
+ :|·–\nZ👨‍👩‍👧a\\\n👨‍👩‍👧(학부모\;:한\
+ ;
+ORG:\\é1학년 2반\;1학년 2반Za
+TEL;TYPE=WORK:031)987-6543
+TEL;TYPE=HOME:01098765432
+TEL;TYPE=WORK:1588-1234
+TITLE:)가👨‍👩‍👧1학년 2반(학부모
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-132@example.com
+ADR;TYPE=HOME:;;:똠(–\\|Z·한😀;글;글똠;05715;대한민국
+EMAIL;TYPE=INTERNET:u132.0@example.com
+FN:뷁\n가람초등학교똠:가똠
+N:이;서연;;;
+ORG:|;:é:
+TITLE:\;0😀
+END:VCARD

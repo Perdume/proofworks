@@ -1,0 +1,20 @@
+BEGIN:VCARD
+VERSION:3.0
+UID:py-120@example.com
+CATEGORIES:학부모,\\:🎄,가람초등학교1학년 2반
+FN:~가\n|Z(
+N:Smith;John;;;
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-121@example.com
+ADR;TYPE=HOME:;;한글a0\;aé;글Z|;🎄;15192;대한민국
+CATEGORIES:가람초등학교,\,|
+FN:최지우
+N:최;지우;;;
+NOTE:):\\~한
+ORG:👨‍👩‍👧a(가람초등학교👨‍👩‍👧;~
+item1.TEL;TYPE=HOME:1588-1234
+TITLE:😀가람초등학교(
+item1.X-ABLABEL:(
+END:VCARD

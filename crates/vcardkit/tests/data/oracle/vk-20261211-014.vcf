@@ -1,0 +1,32 @@
+BEGIN:VCARD
+VERSION:4.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:제갈;하늘;;;
+FN:제갈하늘
+ORG:\\한
+TITLE:\,
+EMAIL:u140.0@example.com
+EMAIL:a.b+140x1@mail.example.co.kr
+CATEGORIES:a,:0
+UID:urn:uuid:966ccb14-fe7e-8c5f-afc7-5a2e07f4cb7c
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;;;;
+FN:Z=:학부모
+ORG:Z=:학부모;😀👨‍👩‍👧
+TITLE:학부모\,
+TEL;TYPE=work:010-6510-6656
+EMAIL:u141.0@example.com
+ADR;TYPE=home:;;0–||"a\,;;;;
+NOTE:가가1학년 2반학부모똠|😀🎄~\;a학부모\\"🎄🎄\n0똠
+ é👨‍👩‍👧뷁뷁글가🎄~\,aé똠한\n글a\n·1학년 2
+ 반:=가=뷁(\n\;0|é 👨‍👩‍👧)·0–한 \nZ\\글·\n가람초
+ 등학교Z)1학년 2반😀:한\,뷁\;:\n😀가 ~\;\;🎄~·🎄\,\
+ n\;가a=""\n한  학부모=뷁똠aé
+CATEGORIES:\\  가람초등학교,\,\;가람초등학교👨‍👩‍👧,
+ "–가람초등학교
+URL:https://example.com/경로/141?q=1,2&x=a;b
+UID:vk-141\;글
+END:VCARD

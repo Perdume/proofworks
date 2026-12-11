@@ -1,0 +1,39 @@
+BEGIN:VCARD
+VERSION:3.0
+UID:py-60@example.com
+ADR;TYPE=HOME:;;한한)\\가한;😀1학년 2반;·;41440;대한민
+ 국
+BDAY:1975-04-19
+FN:Smith지우
+N:Smith;지우;;;
+ORG:한
+TEL;TYPE=HOME:070.1234.5678
+TITLE:("똠)
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-61@example.com
+BDAY:1956-09-16
+EMAIL;TYPE=INTERNET:u61.0@example.com
+FN:학부모똠(한한–a~🎄:
+N:제갈;예린;;;
+NOTE:👨‍👩‍👧🎄🎄00학부모~가|\\뷁학부모한글\\\,"–
+ 뷁\n01학년 2반뷁éaZ가람초등학교🎄:\;::\;🎄\n한👨
+ ‍👩‍👧0한학부모\\(·1학년 2반\,0👨‍👩‍👧\;
+ 똠가Z가람초등학교~뷁가Z
+TITLE:|~
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-62@example.com
+EMAIL;TYPE=INTERNET:u62.0@example.com
+EMAIL;TYPE=INTERNET:u62.1@example.com
+FN:박예린
+N:박;예린;;;
+NOTE:éa–\,~가람초등학교한🎄0(👨‍👩‍👧é가|~뷁
+ a🎄글Zé)한\\1학년 2반😀~(–똠한
+ORG:a)0한~;(학부모뷁~
+TEL;TYPE=CELL:02-123-4567
+TEL;TYPE=WORK:010-1234-5678
+TITLE:\;é🎄학부모–
+END:VCARD

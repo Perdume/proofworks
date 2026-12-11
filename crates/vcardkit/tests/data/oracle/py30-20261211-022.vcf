@@ -1,0 +1,44 @@
+BEGIN:VCARD
+VERSION:3.0
+UID:py-220@example.com
+CATEGORIES:😀👨‍👩‍👧Z,)\\,\;😀글
+EMAIL;TYPE=INTERNET:u220.0@example.com
+EMAIL;TYPE=INTERNET:u220.1@example.com
+FN:\;1학년 2반(:0"0:–
+N:이;John;;;
+NOTE:뷁학부모:Z가람초등학교:0가람초등학교학부모가–\n 
+ 가람초등학교\n😀)👨‍👩‍👧a\\똠 :Z"0🎄\;
+TITLE:Z|
+URL:https://example.com/220?q=829
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-221@example.com
+BDAY:1976-01-05
+EMAIL;TYPE=INTERNET:u221.0@example.com
+EMAIL;TYPE=INTERNET:u221.1@example.com
+FN:박민수
+N:박;민수;;;
+NOTE:|·| 한😀Zéa~😀😀)\\·😀)한 é:뷁a똠🎄aaᄒ
+ ᅡᆫ👨‍👩‍👧가람초등학교학부모👨‍👩‍👧한"Z
+ ":
+ORG:"글:·;\\
+item1.TEL;TYPE=HOME:1588-1234
+TEL:01098765432
+TEL:모름
+item1.X-ABLABEL:~🎄
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-222@example.com
+CATEGORIES:é,é(:
+EMAIL;TYPE=INTERNET:u222.0@example.com
+FN:가|🎄한한👨‍👩‍👧뷁
+N:남궁;하늘;;;
+NOTE:👨‍👩‍👧😀~ 학부모한1학년 2반:\\뷁–:똠가
+ \n"\n·\\)뷁\n👨‍👩‍👧뷁1학년 2반뷁😀(😀\;학부모1
+ 학년 2반똠·\,Za(글학부모👨‍👩‍👧\;–🎄)가·글똠)\
+ n\;
+TEL:010-1234-567
+URL:https://example.com/222?q=588
+END:VCARD

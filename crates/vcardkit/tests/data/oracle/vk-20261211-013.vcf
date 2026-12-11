@@ -1,0 +1,55 @@
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:글;학부모"Z한;;;
+FN:글학부모"Z한
+ORG:;:Z
+TEL;TYPE=WORK,FAX:010-3144-4653
+TEL:010-9089-3690
+EMAIL;TYPE=INTERNET:홍길동130.0@회사.한국
+EMAIL;TYPE=INTERNET:u130.1@example.com
+ADR;TYPE=HOME:;;🎄\,Z\n·학부모–\n학부모😀😀a1학년 2반뷁\
+ \:\nZ\\😀;;;;
+BDAY:2003-04-27
+URL:https://example.com/경로/130?q=1,2&x=a;b
+UID:2fc8070c-ba3b-8e0c-955f-3117ccc91ef3
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;;;;
+FN:🎄\\=똠
+ORG:🎄\\=똠;글🎄0
+EMAIL;TYPE=INTERNET:a.b+131x0@mail.example.co.kr
+EMAIL;TYPE=INTERNET:홍길동131.1@회사.한국
+BDAY:--04-21
+UID:b6e76fbe-9c99-83a7-b087-5633705fb372
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;=·=;;;
+FN:=·=
+ORG::|
+TEL;TYPE=HOME:010-2195-6972
+TEL;TYPE=WORK,FAX:010-8162-0111
+EMAIL;TYPE=INTERNET:홍길동132.0@회사.한국
+EMAIL;TYPE=INTERNET:a.b+132x1@mail.example.co.kr
+ADR;TYPE=HOME:;;)\,é–1학년 2반똠\,글똠;;;;
+NOTE:가똠"\;:~\;가))똠😀가\n·\;글éa뷁\\똠"Z\n\,한똠~~"\\=가
+ 람초등학교0가람초등학교 ~:가람초등학교\\Z=(1학년 2반Z0
+ ·\,)가\;
+BDAY:2019-05-05
+UID:f832d110-29cf-8763-a988-b6616e329cc2
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;;;;
+FN:뷁|가람초등학교
+ORG:뷁|가람초등학교
+EMAIL;TYPE=INTERNET:a.b+133x0@mail.example.co.kr
+ADR;TYPE=HOME:;;1학년 2반😀가람초등학교·0한학부모)\n
+ 가람초등학교Z1학년 2반"\,;;;;
+UID:9b73b44e-2aea-804d-8018-fe58c25b2ce6
+END:VCARD

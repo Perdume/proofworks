@@ -1,0 +1,31 @@
+BEGIN:VCARD
+VERSION:3.0
+UID:py-150@example.com
+EMAIL;TYPE=INTERNET:u150.0@example.com
+EMAIL;TYPE=INTERNET:u150.1@example.com
+FN:Smith길동
+N:Smith;길동;;;
+ORG:👨‍👩‍👧;–Z
+item1.TEL:010-1234-5678
+TEL;TYPE=CELL:070.1234.5678
+TEL;TYPE=HOME:02-123-4567
+item1.X-ABLABEL:한
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-151@example.com
+ADR;TYPE=HOME:;;· (a똠가람초등학교뷁;Z;가;76451;대한민국
+BDAY:1989-09-21
+CATEGORIES:한
+EMAIL;TYPE=INTERNET:u151.0@example.com
+EMAIL;TYPE=INTERNET:u151.1@example.com
+FN:가한
+N:황보;민수;;;
+NOTE:Z한·é뷁학부모1학년 2반|(가람초등학교\; 0뷁똠é
+ |a"\\글0:👨‍👩‍👧👨‍👩‍👧\,😀"1학년 2반0é글\,
+ 한글)(똠Z:한\,·éa가·1학년 2반|(|(\\a\,\;가람초등학
+ 교\;(|글\\🎄가
+TEL:+82 10-2222-3333
+TEL;TYPE=HOME:01098765432
+TITLE:|a
+END:VCARD

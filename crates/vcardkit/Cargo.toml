@@ -1,0 +1,24 @@
+[package]
+name = "vcardkit"
+version = "0.1.0"
+description = "Zero-dependency no_std vCard (.vcf, 2.1/3.0/4.0) writer, reader and checker for Korean contact lists: Korean name and phone number handling, folding and quoted-printable that never split a Hangul character, and Korean findings for the files phones refuse or garble"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/vcardkit"
+publish = false
+keywords = ["vcard", "vcf", "contacts", "rfc6350", "no_std"]
+categories = ["parser-implementations", "encoding", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# `std` adds the command line tool.
+std = []
+
+[[bin]]
+name = "vcardkit"
+path = "src/main.rs"
+required-features = ["std"]
