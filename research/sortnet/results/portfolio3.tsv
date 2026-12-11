@@ -1,0 +1,25 @@
+# 3rd round (2026-12-11, RESULTS.md 9): 20 jobs x 4 h = 80 CPU hours, run as one queue in this order on one 4-vCPU container:
+#   awk -F"\t" '!/^#/' research/sortnet/results/portfolio3.tsv | cut -f1-5 > /tmp/all.tsv && python3 research/sortnet/batch.py /tmp/all.tsv --jobs 4 --log runs3.jsonl
+# Column 6 is a group label only. S1-S3 = portfolio.tsv seeds 1-3. X = same pair prefixes, but the first SAT layer may only cross the two nested parts (--first-nowithin, RESULTS.md 8.10).
+# P = more seeds and the default CaDiCaL setting on the n=32 pair instance (a n=32 network also gives n=29..31 by dropping channels).
+# prefix	suffix depth	encode flags	timeout s	CaDiCaL options	group
+research/sortnet/results/prefixes/54bb718a4e_n32_pair.txt	8	--merge-last	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=1	S1
+research/sortnet/results/prefixes/50b1c56265_n30_o66_pair.txt	8	--merge-last	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=1	S1
+research/sortnet/results/prefixes/381706d539_n30_nest5_n14_d5_k1_r00_o66.txt	8		14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=1	S1
+research/sortnet/results/prefixes/92f57416d1_n30_nest5_k8_k5_o66.txt	8		14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=1	S1
+research/sortnet/results/prefixes/54bb718a4e_n32_pair.txt	8	--merge-last	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=2	S2
+research/sortnet/results/prefixes/50b1c56265_n30_o66_pair.txt	8	--merge-last	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=2	S2
+research/sortnet/results/prefixes/381706d539_n30_nest5_n14_d5_k1_r00_o66.txt	8		14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=2	S2
+research/sortnet/results/prefixes/92f57416d1_n30_nest5_k8_k5_o66.txt	8		14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=2	S2
+research/sortnet/results/prefixes/54bb718a4e_n32_pair.txt	8	--merge-last	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=3	S3
+research/sortnet/results/prefixes/50b1c56265_n30_o66_pair.txt	8	--merge-last	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=3	S3
+research/sortnet/results/prefixes/381706d539_n30_nest5_n14_d5_k1_r00_o66.txt	8		14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=3	S3
+research/sortnet/results/prefixes/92f57416d1_n30_nest5_k8_k5_o66.txt	8		14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=3	S3
+research/sortnet/results/prefixes/50b1c56265_n30_o66_pair.txt	8	--merge-last --first-nowithin 0-7,22-29;8-21	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=1	X
+research/sortnet/results/prefixes/54bb718a4e_n32_pair.txt	8	--merge-last --first-nowithin 0-7,24-31;8-23	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=1	X
+research/sortnet/results/prefixes/50b1c56265_n30_o66_pair.txt	8	--merge-last --first-nowithin 0-7,22-29;8-21	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=2	X
+research/sortnet/results/prefixes/54bb718a4e_n32_pair.txt	8	--merge-last --first-nowithin 0-7,24-31;8-23	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=2	X
+research/sortnet/results/prefixes/54bb718a4e_n32_pair.txt	8	--merge-last	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=4	P
+research/sortnet/results/prefixes/54bb718a4e_n32_pair.txt	8	--merge-last	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=5	P
+research/sortnet/results/prefixes/54bb718a4e_n32_pair.txt	8	--merge-last	14400	seed=1	P
+research/sortnet/results/prefixes/54bb718a4e_n32_pair.txt	8	--merge-last	14400	seed=2	P
