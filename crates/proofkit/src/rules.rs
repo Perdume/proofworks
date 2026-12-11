@@ -543,6 +543,12 @@ pub const RULES: &[Rule] = &[
         title: "Negative zero",
         detail: "Go's float64 keeps the sign (-0); Python reads the integer 0 for \"-0\", and JavaScript prints it as 0. Re-serialized documents and signatures over them differ.",
     },
+    Rule {
+        id: "json/deep-nesting",
+        severity: Medium,
+        title: "Nested deeper than Go, Python and JavaScript all read",
+        detail: "JSON sets no limit on nesting and lets every parser set its own (RFC 8259, section 9), and they differ. Measured for this rule: CPython 3.13 on Linux reads 9,998 levels of arrays and objects and raises RecursionError at the next, Go 1.24 reads 10,000 and refuses the next (\"exceeded max depth\"), and Node 22 read 50,000,000. Past 9,998 levels a document is valid JSON that one service reads and the next one refuses. Python stops far earlier elsewhere (near 3,000 levels on Windows, at 995 in CPython 3.11), so a document meant for every reader should stay far below that line, and code that reads JSON from outside should refuse a document deeper than it needs before parsing it.",
+    },
     // ---- query -------------------------------------------------------------
     Rule {
         id: "query/semicolon-separator",
@@ -632,7 +638,7 @@ pub const RULES: &[Rule] = &[
         id: "json/not-checked",
         severity: Medium,
         title: "The document was not checked",
-        detail: "The parsers compared here may well read this document, and the engine behind the check does not take it in, so nothing in it was compared. It is reported instead of passed: otherwise nesting or padding a document would be a way around the check. Two things lead here. Nesting deeper than 128 levels: JSON sets no limit and lets every parser set its own (RFC 8259, section 9), and they differ. Measured for this rule, Go 1.24 reads 10,000 levels and refuses the next, CPython 3.13 on Linux reads 9,998, and Node 22 read 50,000,000. A document nested that deep is therefore itself one that some programs read and others refuse. And bytes that are not UTF-8: Go puts U+FFFD where a byte inside a string is wrong and reads the rest, JavaScript does the same when the bytes are decoded the usual way (Buffer.toString, Response.json), and Python's json module refuses the bytes. If the document is meant to look like this, leave it out of the check; if it arrived in a change or a request you are reviewing, look at why.",
+        detail: "The parsers compared here may well read this document, and the engine behind the check does not take it in, so nothing in it was compared. It is reported instead of passed: otherwise padding a document would be a way around the check. What leads here is bytes that are not UTF-8: Go puts U+FFFD where a byte inside a string is wrong and reads the rest, JavaScript does the same when the bytes are decoded the usual way (Buffer.toString, Response.json), and Python's json module refuses the bytes. (Depth does not lead here: a document of any depth is compared, and one deeper than all three read is json/deep-nesting.) If the document is meant to look like this, leave it out of the check; if it arrived in a change or a request you are reviewing, look at why.",
     },
     Rule {
         id: "gitconfig/not-checked",

@@ -39,8 +39,10 @@ Go reads 10,000 levels of arrays and refuses 10,001 (`exceeded max depth`). CPyt
 reads 9,998 and raises `RecursionError` at 9,999, whatever `sys.getrecursionlimit()` says
 (1,000 here: the bound is CPython's own limit on recursion in C code, a constant of the
 build). Node read 50,000,000 levels; no limit was
-found. The engine behind proofkit's checks reads 128 levels, so a deeper document is
-reported as not checked (`json/not-checked`), never as valid or as refused.
+found. proofkit's checks read a document of any depth (`jsonguard::validate`), and one
+deeper than all three read (9,998 levels) is reported as `json/deep-nesting`: valid JSON
+that some of them refuse. Until G33 they stopped at 128 levels and reported a deeper
+document as not checked (`json/not-checked`).
 
 **Bytes that are not UTF-8.** Inside a string, Go replaces a wrong byte with U+FFFD and
 reads the document; so does Node when the bytes are decoded the usual way

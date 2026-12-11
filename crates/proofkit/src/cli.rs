@@ -926,7 +926,8 @@ Reads each value the way real parsers do and reports whether they agree.
   DIVERGENT    readers disagree: different values, or some accept what others reject
   REJECTED     not valid input of this kind; nothing to disagree about
   NOT CHECKED  readers may accept it and it is beyond what proofkit reads (JSON
-               nested deeper than 128 levels, or not UTF-8): nothing was compared
+               that is not UTF-8, an email address over 1,024 bytes): nothing
+               was compared
 
 Low-severity findings on an OK verdict are notes: they do not change the exit
 status unless --fail-on low is given. --fail-on high lets medium findings pass.
@@ -1160,13 +1161,22 @@ mod tests {
         assert_eq!(cli(&["check", "hex", "zz", "--fail-on", "high"], "").0, EXIT_FINDINGS);
         // And input that was not checked: its finding is medium, and what
         // was not compared still does not pass.
-        let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
-        let (code, out, _) = cli(&["check", "json", "--json", "--fail-on", "high"], &deep);
+        let long = format!("{}@example.org", "a".repeat(1_100));
+        let (code, out, _) = cli(&["check", "email", "--json", "--fail-on", "high"], &long);
         assert_eq!(code, EXIT_FINDINGS);
-        assert!(out.contains("\"ok\":false,\"kind\":\"json\",\"verdict\":\"not-checked\"") && out.contains("\"rule\":\"json/not-checked\",\"severity\":\"medium\""), "{out}");
+        assert!(out.contains("\"ok\":false,\"kind\":\"email\",\"verdict\":\"not-checked\"") && out.contains("\"rule\":\"email/not-checked\",\"severity\":\"medium\""), "{out}");
+        let (code, out, _) = cli(&["check", "email"], &long);
+        assert_eq!(code, EXIT_FINDINGS);
+        assert!(out.starts_with("NOT CHECKED  email  aaaa") && out.contains("\n    medium  email/not-checked\n            not checked: longer than 1024 bytes\n"), "{out}");
+        // JSON of any depth is compared. Past the depth that Go, Python and
+        // JavaScript all read, some of them refuse it: a medium finding.
+        let deep = format!("{}{}", "[".repeat(10_000), "]".repeat(10_000));
+        assert_eq!(cli(&["check", "json", "--fail-on", "high"], &deep).0, EXIT_OK);
         let (code, out, _) = cli(&["check", "json"], &deep);
         assert_eq!(code, EXIT_FINDINGS);
-        assert!(out.starts_with("NOT CHECKED  json  [[[[") && out.contains("\n    medium  json/not-checked\n            not checked: nested deeper than 128 levels\n"), "{out}");
+        assert!(out.starts_with("DIVERGENT  json  [[[[") && out.contains("\n    medium  json/deep-nesting\n            nested 10,000 levels deep, past the 9,998 that"), "{out}");
+        let shallower = format!("{}{}", "[".repeat(200), "]".repeat(200));
+        assert_eq!(cli(&["check", "json", "--fail-on", "low"], &shallower).0, EXIT_OK);
         assert_eq!(cli(&["check", "hex", "aa", "--fail-on", "never"], "").0, EXIT_USAGE);
         assert_eq!(cli(&["check", "hex", "aa", "--fail-on"], "").0, EXIT_USAGE);
     }

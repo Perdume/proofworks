@@ -215,7 +215,7 @@ fn check_value() -> Tool {
         "Check how parsers read a value",
         "How real parsers read one value, and whether they disagree. Call this instead of reasoning from memory when code validates a value with one parser and uses it with another: an allow-list for URLs or hosts (SSRF, open redirect), a signature or token check over base64 or hex, a numeric limit, cookies or a Content-Type header behind a proxy, JSON passed between services, an image reference or a version compared across tools, an email address that one library validates and another sends to. \
          Returns what each reader reads, findings with rule ids and what they mean, and the spelling every reader agrees on when there is one. \
-         verdict: consistent (the readers agree), divergent (they read different things, or some accept what others reject), rejected (not valid input of this kind), not-checked (the readers may accept it and it is beyond what the engine reads, such as JSON nested deeper than 128 levels: nothing was compared, so do not treat it as safe).",
+         verdict: consistent (the readers agree), divergent (they read different things, or some accept what others reject), rejected (not valid input of this kind), not-checked (the readers may accept it and it is beyond what the engine reads, such as an email address longer than 1,024 bytes: nothing was compared, so do not treat it as safe).",
         &input,
         |args| {
             let (kind, value) = (text(args, "kind"), text(args, "value"));
@@ -963,12 +963,17 @@ mod tests {
         assert_eq!(json::get(&structured, "input"), None);
 
         // What the engine does not read is said, and is not `ok`.
-        let deep = format!(r#"{{"kind":"json","value":"{}{}"}}"#, "[".repeat(300), "]".repeat(300));
-        let unread = call(&server, "check_value", &deep);
-        assert!(!unread.is_error && unread.summary.starts_with("NOT CHECKED: Nested deeper than the 128 levels") && unread.summary.contains("json/not-checked (medium)"), "{}", unread.summary);
+        let long = format!(r#"{{"kind":"email","value":"{}@example.org"}}"#, "a".repeat(1_100));
+        let unread = call(&server, "check_value", &long);
+        assert!(!unread.is_error && unread.summary.starts_with("NOT CHECKED: Longer than the 1024 bytes") && unread.summary.contains("email/not-checked (medium)"), "{}", unread.summary);
         let structured = unread.structured.expect("structured content");
         assert_eq!(json::get(&structured, "verdict").and_then(json::as_str), Some("not-checked"));
         assert_eq!(json::get(&structured, "ok").and_then(json::as_bool), Some(false));
+        // JSON is read at any depth, and a depth that some readers refuse is a finding.
+        let deep = format!(r#"{{"kind":"json","value":"{}{}"}}"#, "[".repeat(10_000), "]".repeat(10_000));
+        let refused = call(&server, "check_value", &deep);
+        assert!(!refused.is_error && refused.summary.starts_with("DIVERGENT: Valid JSON, nested deeper than") && refused.summary.contains("json/deep-nesting (medium)"), "{}", refused.summary);
+        assert_eq!(json::get(refused.structured.as_ref().unwrap(), "verdict").and_then(json::as_str), Some("divergent"));
 
         let agreed = call(&server, "check_value", r#"{"kind":"url","value":"HTTPS://Example.COM:443/a"}"#);
         assert_eq!(agreed.summary, "OK: Browsers and the server-side parsers extract the same host and port. Canonical form: https://example.com/a");

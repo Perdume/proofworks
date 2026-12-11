@@ -482,10 +482,12 @@ fn files_built_to_exhaust_the_stack_end_in_a_report() {
     };
     for depth in [1usize, 31, 32, 33, 63, 64, 65, 127, 128, 129, 1000, 100_000, 1_000_000] {
         // At a limit and just inside it the file is compared; past it, said not to be.
-        run("json", nest("[", "1", "]", depth), Some(depth > 128));
-        run("json", nest("{\"a\":", "1", "}", depth), Some(depth > 128));
-        // Never closed: nobody reads it, but past its limit the engine cannot tell.
-        run("json", nest("[", "", "", depth), None);
+        // JSON has no such limit: a file of any depth is compared (and past
+        // the depth all three read, json/deep-nesting says so; see below).
+        run("json", nest("[", "1", "]", depth), Some(false));
+        run("json", nest("{\"a\":", "1", "}", depth), Some(false));
+        // Never closed: nobody reads it.
+        run("json", nest("[", "", "", depth), Some(false));
         run("env", [b"K=".to_vec(), nest("${A:-", "x", "}", depth)].concat(), Some(depth > 32));
         run("env", format!("A=1\n{}B=2\n", "# c\n".repeat(depth)).into_bytes(), Some(depth > 1000));
         run("toml", format!("{} = 1\n", vec!["a"; depth].join(".")).into_bytes(), Some(depth > 64));
@@ -509,6 +511,12 @@ fn files_built_to_exhaust_the_stack_end_in_a_report() {
         run("gitconfig", format!("[url \"https://e.example/\"]\n{}", (0..depth.min(120_000)).map(|i| format!("\tinsteadOf = x{i}\n")).collect::<String>()).into_bytes(), Some(depth > 2000));
     }
     assert!(not_checked > 50, "{not_checked}");
+    // What the JSON files above came to, on the same stack.
+    for depth in [jsonguard::NESTING_ALL_READ, jsonguard::NESTING_ALL_READ + 1, 1_000_000] {
+        let deep = depth > jsonguard::NESTING_ALL_READ;
+        assert_eq!(on_a_small_stack("json", nest("{\"a\":", "1", "}", depth)), if deep { vec!["json/deep-nesting"] } else { vec![] }, "{depth}");
+        assert_eq!(on_a_small_stack("json", nest("[", "", "", depth)), ["json/invalid"], "{depth}");
+    }
     println!("robustness: {total} files built to exhaust a parser, on a 1 MiB stack: every one ends in a report ({not_checked} as not-checked)");
 }
 
@@ -552,45 +560,50 @@ fn addresses_built_to_exhaust_the_stack_end_in_a_verdict() {
 #[test]
 fn values_built_to_exhaust_the_stack_end_in_a_verdict() {
     // The value check, the canonical form and proofkit's own JSON reader, on
-    // the same 1 MiB stack: what the engine reads at this depth, and whether
-    // each of the three gave an answer rather than the end of the process.
-    fn on_a_small_stack(value: Vec<u8>) -> (Verdict, Result<String, String>, bool) {
+    // the same 1 MiB stack: what each says at this depth, and that each gave
+    // an answer rather than the end of the process.
+    fn on_a_small_stack(value: Vec<u8>) -> (Verdict, Vec<String>, Result<String, String>, bool) {
         let run = move || {
             let text = String::from_utf8(value.clone()).expect("text");
-            (check("json", &value).expect("json takes any bytes").verdict, proofkit::canon::canonicalize("json", &text), json::parse(&text).is_some())
+            let report = check("json", &value).expect("json takes any bytes");
+            let rules = report.findings.iter().map(|f| f.rule.clone()).collect();
+            (report.verdict, rules, proofkit::canon::canonicalize("json", &text), json::parse(&text).is_some())
         };
         std::thread::Builder::new().stack_size(1 << 20).spawn(run).expect("a thread").join().expect("no panic")
     }
     let nest = |open: &str, middle: &str, close: &str, depth: usize| format!("{}{middle}{}", open.repeat(depth), close.repeat(depth)).into_bytes();
-    let (mut total, mut not_checked) = (0, 0);
-    for depth in [1usize, 64, 127, 128, 129, 130, 1000, 100_000, 1_000_000, 5_000_000] {
-        // Read to 128 levels; past them, said not to be compared.
+    let all_read = jsonguard::NESTING_ALL_READ;
+    let (mut total, mut deep) = (0, 0);
+    for depth in [1usize, 64, 127, 128, 129, 130, 1000, all_read, all_read + 1, 100_000, 1_000_000, 5_000_000] {
+        // The check reads any depth; past the depth all three read, some of
+        // them refuse the document, and with NaN in it nobody reads it.
+        // canon and proofkit's own reader build the value: 128 levels.
         for (value, plain) in [(nest("[", "1", "]", depth), true), (nest("{\"a\":", "1", "}", depth), true), (nest("[\"]\",", "1", "]", depth), true), (nest("[", "NaN", "]", depth), false)] {
-            let (verdict, canonical, parsed) = on_a_small_stack(value);
+            let (verdict, rules, canonical, parsed) = on_a_small_stack(value);
+            let want = match (plain, depth > all_read) {
+                (true, false) => (Verdict::Consistent, vec![]),
+                (true, true) => (Verdict::Divergent, vec!["json/deep-nesting".to_string()]),
+                (false, false) => (Verdict::Divergent, vec!["json/nan-infinity-literal".to_string()]),
+                (false, true) => (Verdict::Rejected, vec![]),
+            };
+            assert_eq!((verdict, rules), want, "{depth} levels");
             if depth > 128 {
-                assert_eq!(verdict, Verdict::NotChecked, "{depth} levels");
                 assert!(canonical.is_err_and(|error| error.contains("nested deeper than 128 levels")) && !parsed, "{depth} levels");
-                not_checked += 1;
             } else {
-                assert_eq!(verdict, if plain { Verdict::Consistent } else { Verdict::Divergent }, "{depth} levels");
                 assert_eq!((canonical.is_ok(), parsed), (plain, plain), "{depth} levels");
             }
+            deep += usize::from(depth > all_read && plain);
             total += 1;
         }
-        // Never closed: nobody reads it, and past its limit the engine cannot tell.
+        // Never closed: nobody reads it, at any depth.
         for value in [nest("[", "", "", depth), nest("{\"a\":", "", "", depth), nest("[", "NaN", "", depth)] {
-            let (verdict, canonical, parsed) = on_a_small_stack(value);
-            // The engine stops at the 129th bracket, whatever follows it.
-            match depth {
-                0..=128 => assert_eq!(verdict, Verdict::Rejected, "{depth} levels, never closed"),
-                _ => assert_eq!(verdict, Verdict::NotChecked, "{depth} levels, never closed"),
-            }
+            let (verdict, rules, canonical, parsed) = on_a_small_stack(value);
+            assert_eq!((verdict, rules), (Verdict::Rejected, vec![]), "{depth} levels, never closed");
             assert!(canonical.is_err() && !parsed);
-            not_checked += usize::from(verdict == Verdict::NotChecked);
             total += 1;
         }
     }
-    println!("robustness: {total} JSON values built to exhaust a parser, on a 1 MiB stack: check, canon and proofkit's own reader all answer ({not_checked} as not checked)");
+    println!("robustness: {total} JSON values built to exhaust a parser, on a 1 MiB stack: check, canon and proofkit's own reader all answer ({deep} as deeper than all three read)");
 }
 
 // ---- the MCP server (proofkit mcp) ---------------------------------------------

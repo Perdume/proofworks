@@ -361,7 +361,7 @@ $ proofkit globdiff -d minimatch10,gitignore,fnmatch,gha '*.js' src/app.js
 | `env` | `.env`, `.env.*`, `*.env` | keys that loaders read as different values | python-dotenv 1.2, npm `dotenv` 18, Node.js 22 `--env-file`, godotenv 1.5, Docker Compose, dotenvy 0.15 |
 | `terraform` | `*.tf`, `*.tfvars`, `*.hcl` | valid Terraform that IaC scanners cannot read, and so do not check | Terraform (hashicorp/hcl v2.25) against Checkov's parser, python-hcl2 8 and hcl-rs 0.20 |
 | `toml` | `*.toml` | valid TOML that popular parsers reject or read differently | TOML 1.0 and 1.1 against 14 recorded parsers |
-| `json` | `*.json` | numbers and strings that Go, Python and JavaScript read differently | Go `encoding/json`, Python `json`, JavaScript `JSON.parse` |
+| `json` | `*.json` | numbers, strings and nesting that Go, Python and JavaScript read differently | Go `encoding/json`, Python `json`, JavaScript `JSON.parse` |
 | `csv` | `*.csv` | CSV that readers split into different tables | Python `csv`, pandas 3.0, Go `encoding/csv`, Rust `csv` 1.3, papaparse 5.5, csv-parse 6.1, Ruby `csv` 3.2, PHP `fgetcsv` |
 | `gitconfig` | `.gitmodules`, `.gitconfig`, `.lfsconfig`, `*.gitconfig` | git config that breaks git, or that git and other readers read differently | git 2.45 and later against git 2.44, libgit2, go-git, dulwich, GitPython and gix-config |
 
@@ -424,12 +424,14 @@ What a rule means: proofkit explain <rule>
 
 A file that readers may accept and an engine cannot take in is reported as medium `<kind>/not-checked`. It never passes as clean, so padding or nesting a file is not a way around the check:
 
-- nested deeper than the engine reads: JSON beyond 128 levels, a TOML key of more than 64 dotted parts, `${...}` in a `.env` value more than 32 deep, Terraform beyond hclguard's limits;
+- nested deeper than the engine reads: a TOML key of more than 64 dotted parts, `${...}` in a `.env` value more than 32 deep, Terraform beyond hclguard's limits;
 - a `.env` file whose `$NAME` references fetch more than 1 MiB of values, or wrap a long text in so many `${NAME:-...}` that reading it level by level is more than that: a few hundred bytes can ask a loader for gigabytes, and the engine does not follow them there;
 - text that is not UTF-8 in a `.env`, TOML or JSON file that is otherwise read (some readers refuse such a file, others replace the bytes);
 - a Dockerfile, `.env`, Terraform or git config file over 4 MiB that is found in a directory.
 
-A value is treated the same way: `check json` ends in `NOT CHECKED`, not in `OK` or `REJECTED`, for a document nested deeper than 128 levels or one that is not UTF-8 (see [the verdicts](#what-it-checks)).
+A value is treated the same way: `check json` ends in `NOT CHECKED`, not in `OK` or `REJECTED`, for a document that is not UTF-8 (see [the verdicts](#what-it-checks)).
+
+JSON is read at any depth, in a file and as a value. A document deeper than Go, Python and JavaScript all read (9,998 levels) is one that some of them refuse, and gets a finding of its own, medium `json/deep-nesting`.
 
 Data is allowed to be large. A JSON, TOML or CSV file over 4 MiB, and a CSV file of more than 250,000 cells, is left alone when it is found in a directory and listed on the last line; name the file to check it anyway. A rule that fires thousands of times in one file is listed a hundred times and counted.
 
@@ -671,7 +673,7 @@ A check ends in one of four verdicts:
 | `REJECTED` | not valid input of this kind; there is nothing to disagree about | 1 |
 | `NOT CHECKED` | readers may well accept the value, and it is beyond what the engine reads: nothing was compared, so nothing is claimed | 1 |
 
-`NOT CHECKED` is the answer of `check json` to a document nested deeper than 128 levels, or one whose bytes are not UTF-8. Go reads 10,000 levels, Python about as many and Node far more, so calling such a document invalid would be wrong, and calling it fine would make nesting a way around the check. It is also the answer of `check email` to an address longer than 1,024 bytes, four times what SMTP carries: the libraries are not run on it. Like `REJECTED` it fails at every `--fail-on` level; `proofkit explain json/not-checked` has the measurements.
+`NOT CHECKED` is the answer of `check json` to a document whose bytes are not UTF-8: Go reads it with U+FFFD in place of a wrong byte and Python refuses the bytes, so calling it invalid would be wrong, and calling it fine would make the encoding a way around the check. It is also the answer of `check email` to an address longer than 1,024 bytes, four times what SMTP carries: the libraries are not run on it. Like `REJECTED` it fails at every `--fail-on` level; `proofkit explain json/not-checked` has the measurements. Depth is no reason for it: a JSON document of any depth is compared, and one deeper than the 9,998 levels that Go, Python and JavaScript all read is `DIVERGENT` with `json/deep-nesting` (Python refuses it from 9,999 levels, Go from 10,001, Node reads it).
 
 Every finding has a stable rule id, and `proofkit explain <rule>` describes it:
 
