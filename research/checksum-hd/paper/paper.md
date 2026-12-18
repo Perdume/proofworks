@@ -164,6 +164,18 @@ degree range until both inner tables fit in memory with at most two outer
 positions per side: a run that does not fit gets a third outer position and
 probes about four times more slowly (ECMA-182 weight 16, $[107, 113)$: 3,295 s).
 
+**Several machines.** A run claims nothing beyond its own degree range, so one
+search can be split between machines: `run_range.py` runs a given range and
+appends it to that machine's log, and the logs are merged run by run (a run is
+identified by its start time and command) before `logcov.py` reads them. The
+last searches ran this way on up to nine 4-core machines: ECMA-182 weight 16
+one degree per run, each machine taking every fifth degree, and the weight-15
+searches climbing from below while another machine took single degrees from
+the top down until the two met. A one-degree run enumerates the whole $X$ side
+again, so it costs more per degree than a wider run, but with the degree fixed
+its $V$ table is the smallest, and it is the only run that still fits the fast
+split near the top of the weight-15 ranges.
+
 # 4. How the results are checked
 
 * **Witnesses**, three times: Python integers (`verify_witnesses.py`), the Rust
