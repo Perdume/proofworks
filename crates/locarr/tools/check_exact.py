@@ -10,6 +10,13 @@ SHA-256 with the recorded one (the claim is about exactly that formula).
 with drat-trim. Tools are taken from $KISSAT / $DRAT_TRIM, else /tmp/kissat/build/kissat
 and /tmp/drat-trim/drat-trim (research/medianet/tools/build_solvers.sh builds both).
 
+A claim whose solver column is "cubes=<record>" was proved by cube and conquer on the
+--minrow formula (research/locarr/RESULTS.md section 5 gives the normal form that makes it
+equivalent): its cnf_sha256 is that of encode_la.py k N --minrow, and the record (a
+research/locarr/check_cubes.py file, path relative to the repository root) must have the
+same k, N and base hash and pass check_cubes.py with no open cube. --solve re-solves the
+cover and five cubes of the record (check_cubes.py --solve 5) instead of the whole formula.
+
 usage: check_exact.py claims.tsv encode_la.py [--solve]
 """
 import hashlib
@@ -18,6 +25,34 @@ import subprocess
 import sys
 import tempfile
 import time
+
+
+def check_cube_claim(k, n, result, sha, record, encoder, cnf, solve):
+    """A cube-and-conquer claim: minrow formula hash, record header, no open cube."""
+    subprocess.run([sys.executable, encoder, str(k), str(n), "--minrow", "-o", cnf], check=True)
+    got = hashlib.sha256(open(cnf, "rb").read()).hexdigest()
+    os.remove(cnf)
+    if result != "UNSAT" or got != sha:
+        print(f"FAIL k={k} N={n}: minrow CNF hash {got[:16]} != recorded {sha[:16]} (or result {result})")
+        return 1
+    head = {}
+    for line in open(record, encoding="utf-8"):
+        if line.startswith("#") and "=" in line:
+            key, val = line[1:].split("=", 1)
+            head[key.strip()] = val.strip()
+    if head.get("k") != str(k) or head.get("N") != str(n) or head.get("base_minrow_sha256") != sha:
+        print(f"FAIL k={k} N={n}: the header of {record} is for another formula")
+        return 1
+    checker = os.path.join(os.path.dirname(os.path.abspath(encoder)), "check_cubes.py")
+    out = subprocess.run([sys.executable, checker, record] + (["--solve", "5"] if solve else []),
+                         capture_output=True, text=True)
+    if out.returncode != 0 or " open: 0 of " not in out.stdout:
+        print(out.stdout + out.stderr)
+        print(f"FAIL k={k} N={n}: the cube record does not refute every cube")
+        return 1
+    how = "cover and 5 cubes re-solved, LRAT re-checked" if solve else "every cube closed"
+    print(f"ok   k={k} N={n} {result}: minrow CNF {sha[:16]} matches; cube record: {how}")
+    return 0
 
 
 def main():
@@ -32,9 +67,14 @@ def main():
         rows.append(line.rstrip("\n").split("\t"))
     fail = 0
     tmp = tempfile.mkdtemp(prefix="locarr-exact-")
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(encoder))))
     for r in rows:
         k, n, result, sha = int(r[0]), int(r[1]), r[2], r[3]
         cnf = os.path.join(tmp, f"k{k}n{n}.cnf")
+        if r[4].startswith("cubes="):
+            fail += check_cube_claim(k, n, result, sha, os.path.join(root, r[4][len("cubes="):]),
+                                     encoder, cnf, solve)
+            continue
         subprocess.run([sys.executable, encoder, str(k), str(n), "-o", cnf], check=True)
         got = hashlib.sha256(open(cnf, "rb").read()).hexdigest()
         if got != sha:

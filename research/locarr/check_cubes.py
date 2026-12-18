@@ -67,6 +67,20 @@ def cube_cnf(base, units):
     return f"p cnf {nv} {nc + len(units)}\n".encode() + body + "".join(f"{u} 0\n" for u in units).encode()
 
 
+def cube_sha256(base, units, cache):
+    """SHA-256 of cube_cnf(base, units) without building it: the header and the base clauses
+    are hashed once per (base, number of units) and the hash state is copied for each cube."""
+    _, nv, nc, body = base
+    key = (id(base), len(units))
+    if key not in cache:
+        h = hashlib.sha256(f"p cnf {nv} {nc + len(units)}\n".encode())
+        h.update(body)
+        cache[key] = h
+    h = cache[key].copy()
+    h.update("".join(f"{u} 0\n" for u in units).encode())
+    return h.hexdigest()
+
+
 def colstr(cols):
     return " ".join("".join(map(str, c)) for c in cols)
 
@@ -104,7 +118,8 @@ def main():
             print(f"FAIL depth-{d} cube list: {len(lists[d])} cubes, hash {got[:16]}")
             fail += 1
     closed2, closed3, cover = set(), set(), None
-    work = []
+    work = []  # (solve_s, split, index, base): formulas are rebuilt only for --solve
+    hcache = {}
     for r in rows:
         split, idx, cols, base, result = r[0], r[1], r[2], r[3], r[4]
         if split == "cover":
@@ -115,21 +130,20 @@ def main():
                 continue
             if result == "UNSATISFIABLE" and r[8] == "VERIFIED":
                 cover = "UNSAT, LRAT verified"
-                work.append((-1.0, "cover", 0, base, data))
+                work.append((-1.0, "cover", 0, base))
             continue
         d, i = int(split[1]), int(idx)
         if colstr(lists[d][i]) != cols:
             print(f"FAIL {split} {i}: columns {cols} are not cube {i} ({colstr(lists[d][i])})")
             fail += 1
             continue
-        data = cube_cnf(bases[base], units_of(lists[d][i], k, N))
-        if hashlib.sha256(data).hexdigest() != r[10]:
+        if cube_sha256(bases[base], units_of(lists[d][i], k, N), hcache) != r[10]:
             print(f"FAIL {split} {i}: formula hash differs from the recorded {r[10][:16]}")
             fail += 1
             continue
         if result == "UNSATISFIABLE" and r[8] == "VERIFIED":
             (closed2 if d == 2 else closed3).add(i)
-            work.append((float(r[5]), split, i, base, data))
+            work.append((float(r[5]), split, i, base))
         elif result == "SATISFIABLE":
             print(f"NOTE {split} {i}: SATISFIABLE, an array exists")
     parent = {colstr(c[:2]): j for j, c in enumerate(lists[2])}
@@ -142,7 +156,7 @@ def main():
     print(f"k={k} N={N}: depth-2 prefixes {len(lists[2])}, depth-3 cubes {n3}; cover proof: {cover or 'none'}")
     print(f"closed: {len(closed3)} depth-3 cubes solved, {len(closed2)} depth-2 prefixes solved "
           f"({n3 - len(open3) - len(closed3)} more depth-3 cubes closed through them); open: {len(open3)} of {n3}")
-    print("open cubes per depth-2 prefix: " + ", ".join(f"{p}:{c}" for p, c in sorted(by_parent.items())))
+    print("open cubes per depth-2 prefix: " + (", ".join(f"{p}:{c}" for p, c in sorted(by_parent.items())) or "none"))
     if "--write-open" in sys.argv:
         # a cubes.txt of the open cubes only, for run_cubes.sh (collect_cubes.py maps them back)
         with open(sys.argv[sys.argv.index("--write-open") + 1], "w") as f:
@@ -153,7 +167,11 @@ def main():
     if solve:
         cadical = os.environ.get("CADICAL", "/tmp/cadical/build/cadical")
         lrat = os.environ.get("LRAT_CHECK", "/tmp/drat-trim/lrat-check")
-        for secs, split, i, base, data in sorted(work, key=lambda w: w[0])[: solve + (cover is not None)]:
+        for secs, split, i, base in sorted(work, key=lambda w: w[0])[: solve + (cover is not None)]:
+            if split == "cover":
+                data = cover_cnf(raw[base], [units_of(c, k, N) for c in lists[3]])
+            else:
+                data = cube_cnf(bases[base], units_of(lists[int(split[1])][i], k, N))
             cnf, proof = os.path.join(tmp, "c.cnf"), os.path.join(tmp, "c.lrat")
             open(cnf, "wb").write(data)
             t0 = time.time()
