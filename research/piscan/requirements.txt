@@ -1,0 +1,6 @@
+# gen_cases.py (verify-full: cases, bulk). Also needs Info-ZIP `zip` and LibreOffice `soffice`.
+openpyxl==3.1.5
+reportlab>=4.0
+pypdf>=4.0
+cryptography>=41
+Pillow>=10
