@@ -363,12 +363,19 @@ it. Dually $\THR^5_5$ is an $\AND$.
 
 With budget $17$ the search is far harder: the prefixes that took no measurable time at budget
 $16$ take minutes to hours, and a sample of four prefixes needed $105$ times the nodes of budget
-$16$. The $442$ prefix orbits are independent cases (E1), so we ran them as separate jobs,
-\texttt{msearch3 5 17 -t TABLE.txt -D 4 -P p:p+1}, over \SearchMachines{} containers with four
-virtual CPUs each, and merged the logs: a prefix counts as refuted only when its log ends with
-the search's own completion line and exit status. All \PrefixesDone{} prefix orbits were refuted
-and no circuit was found: \SearchNodes{} nodes and \SearchCPUHours{} CPU hours in all, a median
-of \SearchMedianPrefix{} and a maximum of \SearchMaxPrefix{} per prefix. Hence $M(5)\ge 18$, and
+$16$. The $442$ prefix orbits are independent cases (E1). The first $111$ were refuted in one run
+with four threads ($11{,}800$\,s of wall-clock time on a shared machine with four virtual CPUs,
+\path{fsearch/logs/sort5_N17_partial.log}) and four more in two shorter runs
+(\path{sort5_N17_partial2.log}). The remaining \PrefixesSingle{} ran as separate
+single-threaded jobs, \texttt{msearch3 5 17 -t TABLE.txt -j 1 -D 4 -P p:p+1}, on cloud machines with
+four virtual CPUs (Intel Xeon at $2.1$ or $2.3$\,GHz), one job per virtual CPU
+(\path{sort5_N17_2026-12-18.log}). A prefix counts as refuted only when its log has the
+search's completion line for it, and for a single-prefix job also the exit status that means ``no
+circuit''. All \PrefixesDone{} prefix orbits were refuted and no circuit was found. The
+single-prefix jobs took \SearchCPUHours{} CPU hours and visited \SearchNodes{} nodes, a median of
+\SearchMedianPrefix{} and a maximum of \SearchMaxPrefix{} per orbit. With one thread the search is
+deterministic: run again on another machine, an orbit gives the same node count and the same
+statistics line as its log (\path{fsearch/rerun_prefixes.py}). Hence $M(5)\ge 18$, and
 the network with $9$ comparators gives $M(5)=18$.
 
 Unlike $M(5)\ge17$, this bound has no second proof: it rests on the correctness of the search
@@ -417,7 +424,9 @@ All code, logs and certificates are in \texttt{research/minmax-sort} of the repo
 replays the budget-$16$ refutation from the full table in a fraction of a second;
 \texttt{prove\_lower\_bound.sh} and \texttt{prove\_sort5\_lb17.sh} rebuild the DRAT certificates
 (kissat 4.0.4, drat-trim at a fixed commit); \texttt{msearch3 5 17 -t TABLE.txt -D 4 -P a:b} reruns
-any range of prefix orbits, and \texttt{done\_ranges.py} merges logs. The Lean library builds with
+any range of prefix orbits, \texttt{done\_ranges.py} merges logs (on the three
+\texttt{sort5\_N17} logs it reports all $442$ orbits refuted), and \texttt{rerun\_prefixes.py}
+re-runs chosen orbits of the single-prefix log and compares the output. The Lean library builds with
 \texttt{make lean}.
 
 \section{Open questions}
