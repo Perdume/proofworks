@@ -148,6 +148,8 @@ depositmatch robustness: 8255 runs on mutated statements, rosters and options, n
 command line: help, usage errors, findings, unreadable file, inspect, files, all clear
 depositmatch timing: 20,000 deposits x 1,000 people in 0.47 s (JSON and workbook included); 40,000 in 0.94 s
 depositmatch readers: openpyxl 3.1.5 read both workbooks as the report says (22 people, 20 deposits, 4 learned names)
+depositmatch app: dist is fresh: depositmatch.html 1,337,151 B, depositmatch.artifact.html 1,336,965 B (WASM 971,704 B, budget 1,500,000 B)
+app engine (dist/depositmatch.html WASM + glue in Node v22.23.5): 35 reports identical to the CLI, 4 files byte-identical; garbage refused
 ```
 
 The fixtures (`research/depositmatch/make_fixtures.py`) render one month of a class's fees,
@@ -171,7 +173,11 @@ and requires the same outcome for every deposit.
 
 `make verify-full.depositmatch` adds LibreOffice (both workbooks, every sheet exported "as
 shown", must agree with the report), rebuilds the WASM and the pages, and runs
-`apps/depositmatch/tests/e2e.mjs` in Chromium from `file://`.
+`apps/depositmatch/tests/e2e.mjs` in Chromium from `file://`, both editions: drop the bank's
+HTML `.xls` and the roster, take the suggestion on every 확인 필요 card and mark one deposit
+unrelated, and both downloads equal the CLI's files with the same `--decide`, byte for byte;
+undo that one and give it to someone with "다른 사람…", roster copy = CLI; paste a roster as
+text with a CP949 statement; the example; 0 network requests, 0 console errors.
 
 ## License
 

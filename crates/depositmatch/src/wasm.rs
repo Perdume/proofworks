@@ -9,7 +9,7 @@
 //! `{"error": code, "message": ...}` with no binary part.
 #![allow(unsafe_code)]
 
-use crate::json::{self, Json};
+use crate::json;
 use crate::{Error, Options, report};
 
 #[unsafe(no_mangle)]

@@ -101,5 +101,8 @@ elif os.environ.get('DEPOSITMATCH_NO_SOFFICE') != '1':
 if fails:
     print('\n'.join(fails[:40]))
     sys.exit(1)
+if not readers:
+    print('depositmatch readers: no reader installed (openpyxl, LibreOffice), skipped')
+    sys.exit(0)
 print(f'depositmatch readers: {", ".join(readers)} read both workbooks as the report says '
       f'({len(rep["people"])} people, {len(rep["deposits"])} deposits, {len(learned)} learned names)')
