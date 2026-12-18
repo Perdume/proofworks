@@ -587,7 +587,7 @@ fn scan_text() -> Tool {
 fn canonical_form() -> Tool {
     let input = format!(
         r#"{{"type":"object","properties":{{
-            "form":{{"type":"string","enum":[{forms}],"description":"json: RFC 8785 JSON Canonicalization Scheme. url: WHATWG serialization, as a browser's location.href. ip: RFC 5952 text for IPv6, strict dotted quad for IPv4. cidr: address/prefix with the address in canonical text. image: a container image reference as distribution resolves it."}},
+            "form":{{"type":"string","enum":[{forms}],"description":"json: RFC 8785 JSON Canonicalization Scheme. url: WHATWG serialization, as a browser's location.href. ip: RFC 5952 text for IPv6, strict dotted quad for IPv4. cidr: address/prefix with the address in canonical text. image: a container image reference as distribution resolves it. email: RFC 5321 preferred form with the domain in lowercase, for an address that twelve mail libraries read as one mailbox (refused, with the reason, where they part ways)."}},
             "text":{{"type":"string","maxLength":{MAX_VALUE_CHARS},"description":"The value to rewrite."}}
         }},"required":["form","text"],"additionalProperties":false}}"#,
         forms = quoted(canon::FORMS.iter().map(|form| form.name)),
@@ -595,7 +595,7 @@ fn canonical_form() -> Tool {
     Tool::new(
         "canonical_form",
         "Canonical spelling of a value",
-        "The one spelling of a value that every reader agrees on. Use it before comparing, signing, hashing, caching or de-duplicating values that can be written in more than one way (two URLs, two IP addresses, two JSON documents, two image references), instead of normalising by hand. Fails with the reason when the text has no canonical form.",
+        "The one spelling of a value that every reader agrees on. Use it before comparing, signing, hashing, caching or de-duplicating values that can be written in more than one way (two URLs, two IP addresses, two JSON documents, two image references, two email addresses), instead of normalising by hand. Fails with the reason when the text has no canonical form.",
         &input,
         |args| {
             let (form, value) = (text(args, "form"), text(args, "text"));

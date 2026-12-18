@@ -218,6 +218,46 @@ fn a_canonical_form_is_consistent_and_stable() {
     println!("robustness: {total} canonical forms re-checked: each is consistent and its own canonical form");
 }
 
+#[test]
+fn canon_email_is_the_canonical_form_of_check_email() {
+    let example = KINDS.iter().find(|k| k.name == "email").expect("the email kind").example;
+    let mut texts: Vec<String> = inputs("email", example, 6000).into_iter().filter_map(|input| String::from_utf8(input).ok()).collect();
+    // Addresses as people write them, in either case, sometimes with quotes
+    // around a local part that needs none, an A-label or a one-label domain.
+    let mut rng = Rng(0x0E3A_11CA_5E0F_D0E5);
+    let word = |rng: &mut Rng, letters: &[u8], least: usize| -> String { (0..least + rng.below(7)).map(|_| letters[rng.below(letters.len())] as char).collect() };
+    for _ in 0..1500 {
+        let mut local = word(&mut rng, b"abcdeXYZ0189", 1);
+        for _ in 0..rng.below(3) {
+            local.push(['.', '+', '_', '-', '\'', '%', '!'][rng.below(7)]);
+            local.push_str(&word(&mut rng, b"abcdeXYZ0189", 1));
+        }
+        if rng.below(5) == 0 {
+            local = format!("\"{local}\"");
+        }
+        let mut domain: Vec<String> = (0..1 + rng.below(3)).map(|_| word(&mut rng, b"abcdeXYZ0189-", 1)).collect();
+        domain.push(["com", "ORG", "example", "xn--bcher-kva", "c"][rng.below(5)].to_string());
+        texts.push(format!("{local}@{}", domain.join(".")));
+    }
+    let (mut given, mut refused) = (0, 0);
+    for text in texts {
+        let report = check("email", text.as_bytes()).expect("text");
+        match (proofkit::canon::canonicalize("email", &text), report.canonical) {
+            (Ok(canonical), Some(reported)) => {
+                assert_eq!(canonical, reported, "{text:?}");
+                given += 1;
+            }
+            (Err(reason), None) => {
+                assert!(reason.starts_with("email: ") && printable(&reason) && reason.len() < 600, "{text:?}: {reason:?}");
+                refused += 1;
+            }
+            (canon, check) => panic!("{text:?}: canon email says {canon:?}, check email {check:?}"),
+        }
+    }
+    assert!(given > 300 && refused > 1000, "too few addresses exercised: {given} given, {refused} refused");
+    println!("robustness: {} addresses: canon email gives the canonical form of check email for {given} and the check's reason for the other {refused}", given + refused);
+}
+
 // ---- files (proofkit scan) ---------------------------------------------------
 
 use proofkit::scan::{self, FileReport, FILE_KINDS};
@@ -673,7 +713,7 @@ fn any_tool_call_is_answered_within_its_schema() {
     }
 
     // canonical_form gives a form or a reason.
-    for (form, kind) in [("json", "json"), ("url", "url"), ("ip", "ip"), ("cidr", "ip"), ("image", "image")] {
+    for (form, kind) in [("json", "json"), ("url", "url"), ("ip", "ip"), ("cidr", "ip"), ("image", "image"), ("email", "email")] {
         let example = KINDS.iter().find(|k| k.name == kind).expect("a kind").example;
         for input in inputs(kind, example, 1200) {
             let Ok(mut value) = String::from_utf8(input) else { continue };

@@ -388,3 +388,14 @@ library calls reads: Python `email.utils` (before and after the fix of CVE-2023-
 `URI::MailTo`, Chromium `<input type=email>`; and what RFC 5321, RFC 5322 and the HTML
 Standard say. The first two strings are published cases (CVE-2023-27043, and PortSwigger's
 "Splitting the email atom"). An address longer than 1,024 bytes is `NOT CHECKED`.
+
+To store or compare addresses, pass on the form all twelve read alike. `proofkit canon
+email` gives it (the domain in lowercase, the local part as written) and refuses, with the
+reason, an address they part ways on:
+
+```console
+$ proofkit canon email 'User.Name+tag@Example.COM'
+User.Name+tag@example.com
+$ proofkit canon email INFO@example.com
+proofkit: email: libraries read different mailboxes of the same domain in this address (email/local-split)
+```

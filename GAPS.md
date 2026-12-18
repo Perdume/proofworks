@@ -510,8 +510,12 @@ G31을 고치며 실제 리더를 다시 설치했다가 알게 됐다. csvguard
   읽음)을 낸다. NaN이 든 문서가 그보다 깊으면 Python도 거부하므로 아무도 읽지 않는 문서(`REJECTED`)다.
   `json/not-checked`는 UTF-8이 아닌 바이트에만 남는다(G29). 정규형(jcs)과 MCP 메시지 파서는 값을 만들므로
   128단계 한도를 그대로 둔다.
+- **`canon email` (수정됨, 2026-12-18)**: `check email`이 보고하던 정규형(RFC 5321 Mailbox의 권장 표기,
+  도메인은 소문자, 로컬 부분은 쓴 그대로)을 `canon email`과 MCP `canonical_form`으로도 낸다. 라이브러리
+  열두 개가 모두 받아 같은 메일함으로 읽는 주소에만 주고, 갈리면 check의 요약과 규칙으로 거절한다
+  (`INFO@example.com`은 email-validator가 `info`로 읽어 거절).
 - **하지 않은 기능**: 요청 단위 `http` 검사(지금은 값 단위), `scan`이 파일에서 비밀값을 찾는 일, 셸 단어
-  분리 MCP 도구, `canon email`, JSON의 바이트 단계(G29).
+  분리 MCP 도구, JSON의 바이트 단계(G29).
 - **리더 모델 갱신**: G32.
 
 ### G34. main의 CI가 완주하지 못한다 (열림)
