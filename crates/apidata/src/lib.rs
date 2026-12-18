@@ -243,9 +243,6 @@ fn korean_legacy(name: &str) -> bool {
 }
 
 fn page_of(name: &str, mut r: Report) -> (Page, Table, Vec<treeflat::Finding>) {
-    if let Some(e) = &mut r.api_error {
-        e.explain = explain_more(&e.code, &e.message, e.explain);
-    }
     for f in &mut r.findings {
         if f.check == Check::ApiError {
             if let Some(e) = &r.api_error {
@@ -271,19 +268,6 @@ fn page_of(name: &str, mut r: Report) -> (Page, Table, Vec<treeflat::Finding>) {
         ok: r.ok(),
     };
     (page, table, r.findings)
-}
-
-/// data.go.kr answers this crate explains better than the engine's table: code 23 (too many
-/// requests in one second) and code 20, which the portal also sends when the key is missing.
-fn explain_more(code: &str, message: &str, engine: &'static str) -> &'static str {
-    let c = code.trim();
-    if c == "23" || message.contains("PER_SECOND") || code.contains("PER_SECOND") {
-        return "1초에 보낼 수 있는 요청 수를 넘었어요. 요청 사이에 잠깐 쉬었다가(1초에 한두 번) 다시 받아 주세요";
-    }
-    if c == "20" || code.contains("SERVICE_ACCESS_DENIED") || message.contains("SERVICE_ACCESS_DENIED") {
-        return "서비스 접근이 거부됐어요. 요청 주소에 인증키(serviceKey)를 넣었는지, 이 API의 활용 신청이 승인됐는지 확인해 주세요";
-    }
-    engine
 }
 
 /// Describes `table`'s columns; `forced` names the ones kept as text on request.

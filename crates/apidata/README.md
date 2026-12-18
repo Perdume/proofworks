@@ -52,7 +52,7 @@ $ apidata check 버스도착_1.xml 버스도착_2.xml
   주의: 전체 6건 중 3건만 들어 있어요(pageNo 1, numOfRows 3). 나머지 페이지도 받아 함께 넣으면 모두 모여요 [apidata/partial-page]
 버스도착_2.xml:
   형식: XML UTF-8
-  문제: API 오류 23: 1초에 보낼 수 있는 요청 수를 넘었어요. 요청 사이에 잠깐 쉬었다가(1초에 한두 번) 다시 받아 주세요 [LIMITED_NUMBER_OF_SERVICE_REQUESTS_PER_SECOND_EXCEEDS_ERROR (SERVICE ERROR)] [apidata/api-error]
+  문제: API 오류 23: 1초에 보낼 수 있는 요청 수를 넘었어요. 잠시 뒤 요청 사이에 간격을 두고 다시 받아 주세요 [LIMITED_NUMBER_OF_SERVICE_REQUESTS_PER_SECOND_EXCEEDS_ERROR (SERVICE ERROR)] [apidata/api-error]
 $ apidata convert 아파트매매_p1.xml 아파트매매_p2.xml 아파트매매_p3.xml
 apidata: 아파트매매_p1 외 2개.xlsx 씀: 8행 × 16열 (파일 3개, 숫자 칸 56개, 글자로 둔 열 9개)
 ```
