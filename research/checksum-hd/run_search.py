@@ -1,13 +1,19 @@
-"""Drive hdsearch: for each (poly, weight) grow the bound N until the shortest
-weight-w multiple is found, keep the log, and write the witness file.
+"""Drive a search program: for each (poly, weight) grow the bound N until the
+shortest weight-w multiple is found, keep the log, and write the witness file.
 
-    python3 run_search.py HDSEARCH NAME POLY WIDTH W N0 [growth] [max_N]
+    python3 run_search.py PROGRAM NAME POLY WIDTH W N0 [growth] [max_N]
 
-N0 is the first bound tried; on "none below N" the bound grows by `growth`
-(default 1.15) up to max_N. The witness file witnesses/<NAME>_w<W>.txt gets
-the exponent list of the minimum-degree multiple and the exhaustive bound.
+PROGRAM is hdsearch, crtlog, zech or hdfast (by its file name). N0 is the
+first bound tried; on "none below N" the bound grows by `growth` (default
+1.15) up to max_N. The witness file witnesses/<NAME>_w<W>.txt gets the
+exponent list of the minimum-degree multiple and the exhaustive bound.
 Every run is appended to logs/<NAME>_w<W>.log, misses included: a miss is a
 lower bound (no weight-W multiple of degree < N).
+
+hdfast continues from what the log already proves (logcov.coverage): each
+run enumerates only the new degrees [LO, N) with --lo LO, so a long search
+is a chain of short runs that each leave a log entry. Its witness file is
+written only when the logged runs together cover every degree below N.
 """
 import datetime
 import os
@@ -15,6 +21,8 @@ import subprocess
 import sys
 
 here = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, here)
+from logcov import coverage  # noqa: E402
 
 
 def main():
@@ -26,9 +34,21 @@ def main():
     log = os.path.join(here, "logs", f"{name}_w{w}.log")
     crt = os.path.basename(exe).startswith("crtlog")
     zech = os.path.basename(exe).startswith("zech")
-    mode = "crtlog" if crt else "zech" if zech else ("tri" if w == 3 else "mitm")
+    fast = os.path.basename(exe).startswith("hdfast")
+    mode = "crtlog" if crt else "zech" if zech else "hdfast" if fast else ("tri" if w == 3 else "mitm")
+    lo = w - 1
+    if fast:
+        lo, best = coverage(log, w)
+        if best is not None and lo >= best:
+            print(f"{name} w={w}: already exact in the log (L_w={best})", flush=True)
+            return
+        n = max(n, lo + 1)
     while True:
-        if zech:
+        if fast:
+            cmd = [exe, poly, width, str(w), str(n)] + (["--lo", str(lo)] if lo > w - 1 else [])
+            if os.environ.get("HD_FAST_ARGS"):
+                cmd += os.environ["HD_FAST_ARGS"].split()
+        elif zech:
             cmd = [exe, poly, str(w), str(n), "4"]
         elif mode == "tri":
             cmd = [exe, "tri", poly, width, str(n), "4", os.environ.get("HD_TRI_MEM", "3")]
@@ -54,9 +74,14 @@ def main():
             d = int(res.split("L_w=")[1].split()[0])
             hits = [l for l in p.stdout.splitlines() if l.startswith(f"HIT w={w} D={d} ")]
             secs = res.split("secs=")[1].split()[0]
+            if fast:
+                cov, best = coverage(log, w)
+                assert best == d and cov == d, f"log coverage {cov} does not reach the found degree {d}"
             with open(os.path.join(here, "witnesses", f"{name}_w{w}.txt"), "w") as f:
                 f.write(f"# {name}: shortest weight-{w} multiple of the CRC polynomial\n")
                 f.write(f"# found by: {' '.join(os.path.basename(c) if i == 0 else c for i, c in enumerate(cmd))}  ({start}, {secs} s)\n")
+                if fast and lo > w - 1:
+                    f.write(f"# degrees below {lo} were covered by the earlier runs in logs/{name}_w{w}.log (none found there)\n")
                 f.write(f"# exhaustive: every weight-{w} multiple with lowest term x^0 and degree < {n} was enumerated;\n")
                 f.write(f"# the minimum degree among them is {d}, so a {w}-bit error is undetected from data length {d - int(width) + 1} bits\n")
                 f.write(f"poly={poly} width={width} weight={w} degree={d} bound={n}\n")
@@ -66,6 +91,8 @@ def main():
         if n >= nmax:
             print(f"{name} w={w}: stopped at N={n} (lower bound only)", flush=True)
             return
+        if fast:
+            lo = n
         n = min(nmax, int(n * growth) + 1)
 
 

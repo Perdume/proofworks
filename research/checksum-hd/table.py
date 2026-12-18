@@ -8,8 +8,12 @@ For each generator, L_w (smallest degree of a weight-w multiple with lowest
 term x^0) is known as an interval [lo, hi]:
   w = 2        the order of x (orders.py), exact;
   witness      witnesses/<name>_w<w>.txt: hi = its degree, and lo = hi because
-               the search that found it enumerated every degree below its bound;
-  log only     logs/<name>_w<w>.log "none of degree < N": lo = N, hi = inf;
+               the search that found it enumerated every degree below its bound
+               (or the logged runs together cover every degree below it);
+  log only     logs/<name>_w<w>.log: lo = the largest N such that the logged
+               runs together enumerated every degree below N (logcov.py; a run
+               reports "none of degree < N" or, continuing an earlier one,
+               "none of degree in [LO, N)"), hi = inf;
   odd w        impossible when (x+1) divides g: lo = hi = inf;
   proof        PROVEN below (ECMA weight 6, see RESULTS.md);
   nothing      lo = w - 1 (a weight-w polynomial has degree >= w - 1).
@@ -23,6 +27,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gf2  # noqa: E402
+from logcov import coverage  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 INF = float("inf")
@@ -62,11 +67,12 @@ def witness(name, w):
 
 
 def logbound(name, w):
+    """Every degree below this was enumerated by the logged runs (None: no log)."""
     p = os.path.join(HERE, "logs", f"{name}_w{w}.log")
     if not os.path.exists(p):
         return None
-    ns = [int(m.group(1)) for m in re.finditer(r"\(none of degree < (\d+)\)", open(p).read())]
-    return max(ns) if ns else None
+    lo, _ = coverage(p, w)
+    return lo if lo > w - 1 else None
 
 
 def lengths(name, poly):
@@ -78,15 +84,16 @@ def lengths(name, poly):
             out[w] = (INF, INF, "odd weight: x+1 divides g")
             continue
         wb = witness(name, w)
-        if wb is not None and wb[1] > wb[0]:
-            out[w] = (wb[0], wb[0], f"[witness](witnesses/{name}_w{w}.txt), exhaustive below {wb[1]:,}")
+        lb = logbound(name, w)
+        if wb is not None and (wb[1] > wb[0] or (lb or 0) >= wb[0]):
+            out[w] = (wb[0], wb[0], f"[witness](witnesses/{name}_w{w}.txt), exhaustive below {max(wb[1], lb or 0):,}")
         elif wb is not None:  # a witness, but the search has not reached its degree
-            b = logbound(name, w) or (w - 1)
+            b = lb or (w - 1)
             out[w] = (b, wb[0], f"[witness](witnesses/{name}_w{w}.txt); [search](logs/{name}_w{w}.log) none below {b:,}")
         elif (name, w) in PROVEN:
             out[w] = (PROVEN[(name, w)], INF, "proof")
         else:
-            b = logbound(name, w)
+            b = lb
             if b is not None:
                 out[w] = (b, INF, f"[search](logs/{name}_w{w}.log), none below {b:,}")
             else:
@@ -172,10 +179,13 @@ def render_runlog():
                 r = res[-1]
                 n = int(r.split(" N=")[1].split()[0])
                 secs = float(r.split("secs=")[1].split()[0])
-                if "L_w>=" in r:
-                    out = f"none below {n:,}"
-                else:
+                rng = re.search(r"of degree in \[(\d+), (\d+)\)", r)
+                if "L_w=" in r:
                     out = f"**L = {int(r.split('L_w=')[1].split()[0]):,}**"
+                elif rng:
+                    out = f"none in [{int(rng.group(1)):,}, {n:,})"
+                else:
+                    out = f"none below {n:,}"
                 runs.append((start, name, w, cmd.split()[0], n, out, secs))
     runs.sort()
     md = ["| started (UTC) | generator | w | program | N | result | seconds |", "|---|---|---:|---|---:|---|---:|"]
@@ -184,7 +194,7 @@ def render_runlog():
         total += secs
         md.append(f"| {start[:16].replace('T', ' ')} | {name} | {w} | {prog} | {n:,} | {out} | {secs:,.0f} |")
     md.append("")
-    md.append(f"{len(runs)} runs; their wall times add up to {total / 3600:.1f} hours, but runs overlapped (and some were paused while another ran), so the searching took about 7 hours of elapsed time on 4 cores.")
+    md.append(f"{len(runs)} runs; their wall times add up to {total / 3600:.1f} hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time.")
     return "\n".join(md)
 
 
@@ -193,23 +203,30 @@ TARGETS = [  # file, marker, renderer
     (os.path.join(HERE, "RESULTS.md"), "runlog", render_runlog),
     (os.path.join(HERE, "..", "..", "crates", "checksum", "README.md"), "table.py", render_readme),
 ]
-stale = []
-for path, marker, fn in TARGETS:
-    BEGIN, END = f"<!-- {marker} begin -->", f"<!-- {marker} end -->"
-    text = fn().strip()
-    cur = open(path).read()
-    head, rest = cur.split(BEGIN, 1)
-    got, tail = rest.split(END, 1)
-    if "--write" in sys.argv:
-        open(path, "w").write(head + BEGIN + "\n\n" + text + "\n\n" + END + tail)
-        print(f"wrote the table in {os.path.relpath(path, HERE)}")
-    elif "--check" in sys.argv:
-        if got.strip() != text:
-            stale.append(os.path.relpath(path, HERE))
-    else:
-        print(text + "\n")
-if stale:
-    print("stale tables in " + ", ".join(stale) + ": run python3 -I research/checksum-hd/table.py --write")
-    sys.exit(1)
-if "--check" in sys.argv:
-    print("the HD tables in RESULTS.md and crates/checksum/README.md match the witness files and logs")
+
+
+def main():
+    stale = []
+    for path, marker, fn in TARGETS:
+        BEGIN, END = f"<!-- {marker} begin -->", f"<!-- {marker} end -->"
+        text = fn().strip()
+        cur = open(path).read()
+        head, rest = cur.split(BEGIN, 1)
+        got, tail = rest.split(END, 1)
+        if "--write" in sys.argv:
+            open(path, "w").write(head + BEGIN + "\n\n" + text + "\n\n" + END + tail)
+            print(f"wrote the table in {os.path.relpath(path, HERE)}")
+        elif "--check" in sys.argv:
+            if got.strip() != text:
+                stale.append(os.path.relpath(path, HERE))
+        else:
+            print(text + "\n")
+    if stale:
+        print("stale tables in " + ", ".join(stale) + ": run python3 -I research/checksum-hd/table.py --write")
+        sys.exit(1)
+    if "--check" in sys.argv:
+        print("the HD tables in RESULTS.md and crates/checksum/README.md match the witness files and logs")
+
+
+if __name__ == "__main__":
+    main()

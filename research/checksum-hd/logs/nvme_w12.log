@@ -2,3 +2,11 @@
 mitm w=12 N=213 a=5 (1+4) b=6 (2+4) kbits=16 |A|=3.403e9 |B|=1.174e11 |A_t|~51926 U-overhead=1.48e9 mode=hash-probe threads=4
 tables built in 6.2s (U_a=212, V_a=81803645, U_b=22366, V_b=81803645)
 RESULT poly=0xad93d23594c93659 width=64 w=12 N=213 L_w>=213 (none of degree < 213) secs=229.7 probes=117404591304
+### 2026-12-18T01:18:59Z $ hdfast 0xad93d23594c93659 64 12 230 --lo 213
+hdfast w=12 N=230 lo=213 a=5 (1+4) b=6 (2+4) kbits=17 slots=2^17 |X|=5.022e9 |Y|=7.010e10 |X_t|~38317 threads=4 avx512
+tables in 8.3s: U=26106 V=29803856 P=229 Q=111607501
+RESULT poly=0xad93d23594c93659 width=64 w=12 N=230 lo=213 (none of degree in [213, 230)) secs=120.1 probes=70096010376 inserts=5022337545 candidates=1593253 kbits=17 split=1+4/2+4
+### 2026-12-18T01:20:59Z $ hdfast 0xad93d23594c93659 64 12 244 --lo 230
+hdfast w=12 N=244 lo=230 a=5 (1+4) b=6 (2+4) kbits=17 slots=2^17 |X|=6.774e9 |Y|=8.121e10 |X_t|~51684 threads=4 avx512
+tables in 15.6s: U=29403 V=30114959 P=243 Q=141722460
+RESULT poly=0xad93d23594c93659 width=64 w=12 N=244 lo=230 (none of degree in [230, 244)) secs=147.5 probes=81214630644 inserts=6774333588 candidates=5508824 kbits=17 split=1+4/2+4

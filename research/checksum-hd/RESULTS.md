@@ -154,9 +154,9 @@ lists the `L_w` behind the entries and their evidence.
 | 8 | 4,434 | exact | not listed |
 | 9 | 1,015 .. 4,434 | interval | not listed |
 | 10 | 1,015 | exact | not listed |
-| 11 | 337 .. 1,015 | interval | not listed |
+| 11 | 522 | exact | not listed |
 | 12 | 337 | exact | not listed |
-| 13 | 149 .. 337 | interval | not listed |
+| 13 | 180 .. 337 | interval | not listed |
 | 14 | 149 | exact | not listed |
 | 15 | <= 149 | upper bound | not listed |
 | 16 | <= 149 | upper bound | not listed |
@@ -171,9 +171,9 @@ lists the `L_w` behind the entries and their evidence.
 | 7 | 4,498 | [witness](witnesses/nvme_w7.txt), exhaustive below 5,249 |
 | 8 | >= 1,079 | [search](logs/nvme_w8.log), none below 1,079 |
 | 9 | 1,079 | [witness](witnesses/nvme_w9.txt), exhaustive below 1,151 |
-| 10 | >= 401 | [search](logs/nvme_w10.log), none below 401 |
+| 10 | 586 | [witness](witnesses/nvme_w10.txt), exhaustive below 588 |
 | 11 | 401 | [witness](witnesses/nvme_w11.txt), exhaustive below 407 |
-| 12 | >= 213 | [search](logs/nvme_w12.log), none below 213 |
+| 12 | >= 244 | [search](logs/nvme_w12.log), none below 244 |
 | 13 | 213 | [witness](witnesses/nvme_w13.txt), exhaustive below 230 |
 | 14 | >= 13 | not searched |
 | 15 | >= 14 | not searched |
@@ -272,8 +272,15 @@ lower bound for that weight). Commands are in the logs and witness headers;
 | 2026-12-09 19:05 | jones | 10 | hdsearch | 611 | **L = 527** | 9,066 |
 | 2026-12-09 19:41 | ecma | 14 | hdsearch | 176 | **L = 152** | 3,779 |
 | 2026-12-09 21:36 | jones | 12 | hdsearch | 296 | none below 296 | 4,274 |
+| 2026-12-18 01:06 | nvme | 10 | hdfast | 430 | none in [401, 430) | 48 |
+| 2026-12-18 01:07 | nvme | 10 | hdfast | 465 | none in [430, 465) | 73 |
+| 2026-12-18 01:08 | nvme | 10 | hdfast | 503 | none in [465, 503) | 129 |
+| 2026-12-18 01:10 | nvme | 10 | hdfast | 544 | none in [503, 544) | 177 |
+| 2026-12-18 01:13 | nvme | 10 | hdfast | 588 | **L = 586** | 332 |
+| 2026-12-18 01:18 | nvme | 12 | hdfast | 230 | none in [213, 230) | 120 |
+| 2026-12-18 01:20 | nvme | 12 | hdfast | 244 | none in [230, 244) | 148 |
 
-42 runs; their wall times add up to 15.2 hours, but runs overlapped (and some were paused while another ran), so the searching took about 7 hours of elapsed time on 4 cores.
+49 runs; their wall times add up to 15.5 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time.
 
 <!-- runlog end -->
 
