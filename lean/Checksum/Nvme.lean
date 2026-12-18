@@ -58,6 +58,10 @@ theorem w10_witness : MultipleAt p 10 586 :=
 theorem w11_witness : MultipleAt p 11 401 :=
   multipleAt_of_check [0, 3, 13, 37, 84, 148, 197, 204, 213, 375, 401] (by decide +kernel)
 
+/-- `witnesses/nvme_w12.txt`: a weight-12 multiple of degree 283. -/
+theorem w12_witness : MultipleAt p 12 283 :=
+  multipleAt_of_check [0, 11, 15, 23, 39, 101, 113, 178, 184, 191, 213, 283] (by decide +kernel)
+
 /-- `witnesses/nvme_w13.txt`: a weight-13 multiple of degree 213. -/
 theorem w13_witness : MultipleAt p 13 213 :=
   multipleAt_of_check [0, 22, 51, 52, 54, 68, 93, 139, 140, 152, 159, 168, 213] (by decide +kernel)
@@ -86,8 +90,8 @@ structure Searches : Prop where
   w10 : NoneBelow p 10 586
   /-- `logs/nvme_w11.log`: none below 401 (exact: the witness is the shortest). -/
   w11 : NoneBelow p 11 401
-  /-- `logs/nvme_w12.log`: none below 275 (lower bound only). -/
-  w12 : NoneBelow p 12 275
+  /-- `logs/nvme_w12.log`: none below 283 (exact: the witness is the shortest). -/
+  w12 : NoneBelow p 12 283
   /-- `logs/nvme_w13.log`: none below 213 (exact: the witness is the shortest). -/
   w13 : NoneBelow p 13 213
 
@@ -260,7 +264,7 @@ theorem hd12_lower (S : Searches) : HDAtLeast p 401 12 :=
 theorem hd12 (S : Searches) : Entry p 12 337 :=
   ⟨hd12_lower S, not_hdAtLeast w11_witness (by decide)⟩
 
-theorem hd13_lower (S : Searches) : HDAtLeast p 275 13 :=
+theorem hd13_lower (S : Searches) : HDAtLeast p 283 13 :=
   (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
     match v, hv with
     | 0, _ => noneBelow_zero p _
@@ -278,11 +282,9 @@ theorem hd13_lower (S : Searches) : HDAtLeast p 275 13 :=
     | 12, _ => S.w12.mono (by decide)
     | _ + 13, hv => absurd hv (by omega)
 
-/-- HD = 13: between 211 and 337 data bits. -/
-theorem hd13 (S : Searches) : EntryIn p 13 211 337 :=
-  ⟨entry_exists w11_witness (by decide), fun k hk =>
-    ⟨by have := le_entry (hd13_lower S) hk; omega,
-     by have := entry_le w11_witness (by decide) hk; omega⟩⟩
+/-- HD = 13: exactly 219 data bits. -/
+theorem hd13 (S : Searches) : Entry p 13 219 :=
+  ⟨hd13_lower S, not_hdAtLeast w12_witness (by decide)⟩
 
 theorem hd14_lower (S : Searches) : HDAtLeast p 213 14 :=
   (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
@@ -331,7 +333,7 @@ theorem table (S : Searches) :
     Entry p 10 1015 ∧
     Entry p 11 522 ∧
     Entry p 12 337 ∧
-    EntryIn p 13 211 337 ∧
+    Entry p 13 219 ∧
     Entry p 14 149 ∧
     EntryIn p 15 0 149 ∧
     EntryIn p 16 0 149 :=

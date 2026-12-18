@@ -6,3 +6,9 @@ RESULT poly=0xad93d23594c935a9 width=64 w=12 N=217 L_w>=217 (none of degree < 21
 mitm w=12 N=296 a=5 (2+3) b=6 (3+3) kbits=14 |A|=1.799e10 |B|=8.697e11 |A_t|~1098276 U-overhead=7.01e10 mode=hash-probe threads=4
 tables built in 0.3s (U_a=43365, V_a=4235315, U_b=4235315, V_b=4235315)
 RESULT poly=0xad93d23594c935a9 width=64 w=12 N=296 L_w>=296 (none of degree < 296) secs=4274.0 probes=869717699935
+### 2026-12-18T01:51:48Z $ hdfast 0xad93d23594c935a9 64 12 337 --lo 296
+hdfast w=12 N=337 lo=296 a=5 (1+4) b=6 (2+4) kbits=20 slots=2^17 |X|=3.464e10 |Y|=1.041e12 |X_t|~33032 threads=4 avx512
+tables in 107.9s: U=56280 V=212453185 P=336 Q=521631180
+HIT w=12 D=301 exps=0,29,80,84,105,121,151,219,234,277,281,301
+FOUND weight=12 count=3 min_degree=301
+RESULT poly=0xad93d23594c935a9 width=64 w=12 N=337 L_w=301 (exact: every weight-12 multiple of degree in [296, 337) enumerated) secs=2795.4 probes=1041052087817 inserts=34636310352 candidates=15150373 kbits=20 split=1+4/2+4
