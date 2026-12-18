@@ -3,6 +3,7 @@ import Minmax.Upper
 import Minmax.Circuit
 import Minmax.Results
 import Minmax.Three
+import Minmax.Median
 import Minmax.Audit
 
 /-!
@@ -21,5 +22,8 @@ library imports `Medianet` (the min/max straight-line programs of `crates/median
   `THR_1, ..., THR_5`, then `M(5) = 18` (and `minOps3`, `minOps4` from the DRAT bounds).
 * `Minmax.Three`: `minOps3_eq : MinOpsIs 3 6` with no hypothesis: the circuit bound for three
   inputs by an exhaustive search over sets of truth tables, run in the kernel.
+* `Minmax.Median`: the same reduction for any ranks; median programs give `MAJ_n` circuits
+  (OP-01). The median of 3 takes 4 operations (kernel search, no hypothesis), of 5 takes 10
+  and of 7 takes 19 or 20 given the DRAT circuit bounds.
 * `Minmax.Audit`: pinned axioms.
 -/

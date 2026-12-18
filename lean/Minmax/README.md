@@ -1,4 +1,4 @@
-# Minmax: sorting with min/max operations (OP-14)
+# Minmax: sorting and medians with min/max operations (OP-14, OP-01)
 
 Lean 4 proofs for [`research/minmax-sort`](../../research/minmax-sort/README.md). Built by
 `make lean` (root) or `make verify` in `lean/`, with no dependencies beyond core Lean. The
@@ -16,6 +16,12 @@ most of it the kernel search of `check3_true`.
 | `Minmax.minOps5` | `(∀ gs, SortCircuit 5 gs → 18 ≤ gs.length) → MinOpsIs 5 18` | kernel |
 | `Minmax.minOps3`, `minOps4` | the same for `M(3) = 6` and `M(4) = 10` | kernel |
 | `Minmax.minOps3_eq` | `MinOpsIs 3 6`, with no hypothesis: no circuit with at most 5 gates computes `THR_1, THR_2, THR_3` of three inputs | kernel (`check3_true`: `decide +kernel` on a search over 599 + 37,330 sets of truth tables, about 50 s) |
+| `Minmax.circuit_of_program` | the reduction for any ranks: a correct program with no precondition on `n ≥ 1` inputs and `m` operations gives a circuit with exactly `m` gates whose signals include `THR_{n-r}` for every rank `r < n` it returns | kernel |
+| `Minmax.circuit_of_median`, `le_ops_of_maj` | median programs (rank `n / 2`) give circuits computing `THR_{n - n/2}` (`MAJ_n` for odd `n`); a lower bound for those circuits is one for median programs (OP-01) | kernel |
+| `Minmax.medians3_4`, `medians5_10`, `medians7_20` | programs with 4, 10 and 20 operations return the median of 3, 5 and 7 values (the live operations of `median3.mm` and `median7.mm`, and `median5_exact.mm`) | kernel (`decide +kernel` on the 0-1 check) |
+| `Minmax.minMedianOps3_eq` | `MinMedianOpsIs 3 4`, with no hypothesis: no circuit with at most 3 gates computes `MAJ_3` | kernel (`checkMaj3_true`, a second instance of the search of `Three.lean`) |
+| `Minmax.minMedianOps5` | `(∀ gs, MajCircuit 5 gs → 10 ≤ gs.length) → MinMedianOpsIs 5 10` | kernel |
+| `Minmax.median7_bounds` | `(∀ gs, MajCircuit 7 gs → 19 ≤ gs.length) →` some program returns the median of 7 with 20 operations and every one has at least 19 | kernel |
 
 "kernel" means `propext`, `Classical.choice` and `Quot.sound` only; `Minmax/Audit.lean` pins
 the axioms with `#guard_msgs in #print axioms`.
@@ -55,6 +61,13 @@ orbits of 4-gate prefixes ([`fsearch/METHOD.md`](../../research/minmax-sort/fsea
 gives its pruning rules and their proofs on paper). Likewise `minOps4` takes the circuit bound
 that `certs/SORT4_lb10.cert` certifies with DRAT for the CNF of `sort_cnf.py`. Neither the
 search nor the CNF encoding is formalized.
+
+`minMedianOps5` and `median7_bounds` take the circuit bounds for `MAJ_5` and `MAJ_7` as
+hypotheses: `research/medianet/exact/certs/MAJ5_lb10.cert`, and `THR4_7.cert` with
+`THR4_7_g18_r2s_d3.cert` (DRAT proofs; for 18 gates a cube-and-conquer split with every proof
+checked), certify them for the CNF of `research/medianet/exact/maj_cnf.py` together with the
+lemmas of `research/medianet/exact/LEMMAS.md`. Whether the median of 7 needs 19 or 20 operations is
+open (OP-01).
 
 For three inputs the bound is proved in Lean (`Three.lean`): the mask of the signals of a
 circuit with `d` gates is reachable from the mask of the inputs in `d` steps of `expand`
