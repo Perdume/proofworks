@@ -1,0 +1,202 @@
+//! copycheck: find the passages students copied from one another, from the command line.
+use std::io::Write;
+use std::process::ExitCode;
+
+#[rustfmt::skip]
+#[path = "cli_std.rs"]
+mod cli;
+
+use copycheck::{Check, Input, Options, check, excerpt, json, xlsx};
+
+const USAGE: &str = "\
+copycheck: 과제 서로 베낀 곳 찾기. 학생 과제 파일끼리 같은 구간을 찾아요(파일은 이 컴퓨터 밖으로
+나가지 않아요). 띄어쓰기·문장부호와 상관없이 19자 이상 같은 구간은 모두 찾아요(MOSS와 같은 위노잉 지문).
+같은 구간이 있다는 사실과 위치만 보여 주고, 베꼈는지는 판단하지 않아요.
+
+사용법:
+  copycheck [옵션] 파일...       과제끼리 비교: 같은 구간이 있는 짝을 많이 겹친 순서로
+  copycheck [옵션]               파일 경로를 표준입력에서 한 줄에 하나씩 읽음
+  copycheck --text 파일          비교하는 글(파일에서 읽어 낸 본문)을 그대로 씀
+  파일: 한글(.hwp, .hwpx), 워드(.docx), .odt, PDF, 텍스트(.txt), 또는 이 파일들을 담은 .zip
+  (압축파일 안의 파일 하나하나가 과제 하나). -- 뒤는 모두 파일.
+
+옵션:
+  --exclude 파일     모두가 받은 글(과제 안내문, 읽기 자료, 빈 양식): 이 글과 같은 부분은 베낀
+                     곳으로 치지 않음. 여러 번 쓸 수 있음
+  --min-shared N     같은 지문이 N개보다 적고 19자 이상 같은 구간도 없는 짝은 숨김(기본 2: 지문
+                     하나짜리 짧은 일치는 우연일 때가 많음. 1이면 모두 보임)
+  -k N               (고급) 비교 단위 글자 수(기본 12)
+  -w N               (고급) 창 크기, 단위 개수(기본 8). 찾는 기준 길이는 w + k - 1
+  --keep-case        A와 a를 다르게 봄
+  --keep-width       전각 Ａ와 A를 다르게 봄
+  --xlsx 파일        짝, 같은 구간, 과제 파일 목록을 엑셀 파일로 씀
+  --json             결과를 JSON 한 줄로 씀: input(파일), ok(짝도 읽지 못한 파일도 없음),
+                     findings(짝마다 copycheck/shared-passage, 다른 글을 거친 짝은
+                     copycheck/shared-via-other, 읽지 못한 파일마다 copycheck/unreadable, 읽지
+                     못한 안내문은 copycheck/handout-unreadable), 이어서 options, docs, skipped,
+                     handouts, handouts_skipped, ignored, pairs(바이트·UTF-16·정규화 위치와 줄)
+  -h, --help         이 도움말
+  -V, --version      버전
+
+종료 코드: 0 = 같은 구간이 있는 짝이 없고 모든 파일을 읽음, 1 = 같은 구간이 있는 짝이 있거나
+읽지 못한 파일이 있음, 2 = 사용 오류, 열 수 없는 파일, 과제 파일이 둘보다 적음
+";
+
+struct Args {
+    files: Vec<String>,
+    exclude: Vec<String>,
+    opts: Options,
+    json: bool,
+    text: bool,
+    xlsx: Option<String>,
+}
+
+fn number(it: &mut dyn Iterator<Item = String>, name: &str) -> Result<usize, String> {
+    let v = it.next().ok_or_else(|| format!("{name} needs a number"))?;
+    match v.parse::<usize>() {
+        Ok(n) if (1..=10_000).contains(&n) => Ok(n),
+        _ => Err(format!("{name}: '{v}' is not a number from 1 to 10000")),
+    }
+}
+
+fn parse(argv: Vec<String>) -> Result<Args, String> {
+    let mut a = Args { files: Vec::new(), exclude: Vec::new(), opts: Options::default(), json: false, text: false, xlsx: None };
+    let mut it = argv.into_iter();
+    while let Some(s) = it.next() {
+        match s.as_str() {
+            "--" => {
+                a.files.extend(it.by_ref());
+                break;
+            }
+            "--json" => a.json = true,
+            "--text" => a.text = true,
+            "--keep-case" => a.opts.compare.fold_case = false,
+            "--keep-width" => a.opts.compare.fold_width = false,
+            "--exclude" => a.exclude.push(it.next().ok_or("--exclude needs a file")?),
+            "--xlsx" => a.xlsx = Some(it.next().ok_or("--xlsx needs a file name")?),
+            "--min-shared" => a.opts.min_shared = number(&mut it, "--min-shared")?,
+            "-k" => a.opts.compare.k = number(&mut it, "-k")?,
+            "-w" => a.opts.compare.w = number(&mut it, "-w")?,
+            s if s.starts_with('-') && s != "-" => return Err(format!("unknown option '{s}'")),
+            _ => a.files.push(s),
+        }
+    }
+    Ok(a)
+}
+
+fn read(path: &str) -> Result<Vec<u8>, String> {
+    if path == "-" {
+        cli::stdin_or_usage(USAGE);
+        let mut v = Vec::new();
+        std::io::Read::read_to_end(&mut std::io::stdin(), &mut v).map_err(|e| format!("{path}: {e}"))?;
+        return Ok(v);
+    }
+    std::fs::read(path).map_err(|e| format!("{path}: {e}"))
+}
+
+fn text_report(c: &Check, out: &mut dyn Write) -> std::io::Result<()> {
+    let excluded = if c.handouts.is_empty() { String::new() } else { format!("(안내문 {}개는 빼고)", c.handouts.len()) };
+    if c.pairs.is_empty() {
+        writeln!(out, "과제 {}개를 비교했어요{excluded}. 같은 구간이 있는 짝은 없어요.", c.docs.len())?;
+    } else {
+        writeln!(out, "과제 {}개를 비교했어요{excluded}. 같은 구간이 있는 짝 {}쌍:", c.docs.len(), c.pairs.len())?;
+    }
+    for (k, p) in c.pairs.iter().enumerate() {
+        writeln!(out, "\n{}. {}", k + 1, json::pair_message(c, p))?;
+        let (oa, ob) =
+            (simdoc::json::Offsets::new(c.corpus.text(p.a)), simdoc::json::Offsets::new(c.corpus.text(p.b)));
+        for s in &p.spans {
+            writeln!(
+                out,
+                "   {} {}줄 ↔ {} {}줄, {}자: {}",
+                c.docs[p.a].name,
+                oa.at(s.a.start).1,
+                c.docs[p.b].name,
+                ob.at(s.b.start).1,
+                s.len(),
+                excerpt(&c.corpus.text(p.a)[s.a.clone()], 60)
+            )?;
+        }
+    }
+    if !c.skipped.is_empty() {
+        writeln!(out, "\n읽지 못한 파일 {}개:", c.skipped.len())?;
+        for s in &c.skipped {
+            writeln!(out, "   {}: {}", s.name, s.error.message_ko())?;
+        }
+    }
+    for s in &c.handouts_skipped {
+        writeln!(out, "\n안내문을 읽지 못했어요(이 글은 빼지 못했어요): {}: {}", s.name, s.error.message_ko())?;
+    }
+    for d in c.docs.iter().filter(|d| !d.warnings.is_empty()) {
+        writeln!(out, "\n{}: {}", d.name, d.warnings.join(" "))?;
+    }
+    let g = c.corpus.options().guarantee();
+    let hidden = if c.options.min_shared > 1 {
+        format!(" 같은 지문이 {}개보다 적은 짧은 일치는 숨겼어요.", c.options.min_shared)
+    } else {
+        String::new()
+    };
+    writeln!(out, "\n(띄어쓰기·문장부호와 상관없이 {g}자 이상 같은 구간은 모두 찾았어요.{hidden})")
+}
+
+fn run(args: Args) -> Result<bool, String> {
+    if args.files.iter().chain(&args.exclude).filter(|f| *f == "-").count() > 1 {
+        return Err("- (standard input) may be given once".into());
+    }
+    let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+    if args.text {
+        let [f] = args.files.as_slice() else { cli::usage_error("--text takes one file") };
+        return match copycheck::input::load(&read(f)?) {
+            Ok(l) => {
+                writeln!(out, "{}", l.text).map_err(|e| e.to_string())?;
+                Ok(true)
+            }
+            Err(e) => {
+                eprintln!("copycheck: {f}: {}", e.message_ko());
+                Ok(false)
+            }
+        };
+    }
+    let mut bytes = Vec::new();
+    for f in &args.files {
+        bytes.push(read(f)?);
+    }
+    let mut ex = Vec::new();
+    for f in &args.exclude {
+        ex.push(read(f)?);
+    }
+    let inputs: Vec<Input> = args.files.iter().zip(&bytes).map(|(f, b)| Input::new(f, b)).collect();
+    let handouts: Vec<Input> = args.exclude.iter().zip(&ex).map(|(f, b)| Input::new(f, b)).collect();
+    let c = check(&inputs, &handouts, &args.opts);
+    if c.docs.len() + c.skipped.len() < 2 {
+        cli::usage_error(format!("need at least two assignment files, got {}", c.docs.len() + c.skipped.len()));
+    }
+    if let Some(path) = &args.xlsx {
+        std::fs::write(path, xlsx::workbook(&c)).map_err(|e| format!("{path}: {e}"))?;
+    }
+    if args.json {
+        writeln!(out, "{}", json::line(&c, &args.files, false)).map_err(|e| e.to_string())?;
+    } else {
+        text_report(&c, &mut out).map_err(|e| e.to_string())?;
+    }
+    Ok(c.ok())
+}
+
+fn main() -> ExitCode {
+    cli::std_flags(USAGE);
+    let mut args = match parse(cli::args().skip(1).collect()) {
+        Ok(a) => a,
+        Err(e) => cli::usage_error(e),
+    };
+    if args.files.is_empty() {
+        args.files = cli::operands_or_lines(Vec::new(), USAGE);
+    }
+    if args.files.is_empty() {
+        cli::usage_error("no assignment files");
+    }
+    match run(args) {
+        Ok(true) => ExitCode::from(0),
+        Ok(false) => ExitCode::from(1),
+        Err(e) => cli::fatal(e),
+    }
+}
