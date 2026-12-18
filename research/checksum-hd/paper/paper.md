@@ -21,8 +21,8 @@ interval. Each upper bound is an explicit undetected error pattern; each lower
 bound is an exhaustive search, logged, run by one of five search engines that
 are cross-checked against brute force, an independent Python search,
 Koopman's published values and each other. A new meet-in-the-middle engine,
-`hdfast`, enumerates about $10^9$ candidate patterns per second on four cores
-and continues a search from where the log left off. Finally, a Lean 4 library
+`hdfast`, keeps its working tables inside the L2 cache and continues a search
+from where the log left off, so a long search is a chain of short logged runs. Finally, a Lean 4 library
 (core only, no Mathlib) proves the reduction from Hamming distance to minimal
 multiples, checks every witness and the order of x in the kernel, and states each
 table row as a theorem whose only hypotheses are the logged exhaustive searches.
@@ -104,8 +104,9 @@ command line, start time, duration and the number of candidates it enumerated.
 **`hdsearch tri`** (weight 3, any generator). Weight 3 asks for
 $1 + x^a = x^b$, $0 < a < b < N$. The program streams $x^i \bmod g$ for $i < N$
 in passes keyed by the top bits of the value, sorts each pass, and reports
-pairs of values that differ only in bit 0. Cost: $N$ evaluations and sorting
-$8N$ bytes in total; $N = 7.5 \cdot 10^9$ takes about ten minutes.
+pairs of values that differ only in bit 0. Cost: one step of the sequence
+$x^i$ per $i$ and pass, and sorting $8N$ bytes in all; $N = 7.5 \cdot 10^9$ in
+32 passes took ten minutes.
 
 **`hdsearch mitm`** (any generator, $w \ge 4$). Split $S$ into its
 $a = \lfloor (w-1)/2 \rfloor$ smallest elements $X$ and the $b = w - 1 - a$
@@ -151,8 +152,9 @@ with independent code and a different data layout:
    for the range it covered; `logcov.py` merges the ranges, and a lower bound
    is only claimed for degrees that some run covered.
 
-On four cores `hdfast` makes about $10^9$ probes per second; on NVMe weight 10
-below 401 it took 82 s where `hdsearch mitm` took 155 s.
+On four cores `hdfast` makes $2 \cdot 10^8$ to $1.5 \cdot 10^9$ probes per second,
+the rate falling as the weight and the tables grow; the logs record the probe
+count and time of every run.
 
 **Driver.** `run_search.py` grows $N$ by a fixed factor (5–15%) until a
 multiple appears; the first run that finds one has enumerated every degree
@@ -359,7 +361,7 @@ The searches stay hypotheses on purpose: the largest ones enumerate
 $10^{12}$ to $10^{13}$ candidate patterns, far beyond what the kernel can
 evaluate. The division of labour is the usual one for computer-assisted
 proofs: Lean checks the mathematics (the reduction, the witnesses, the orders,
-the parity argument) and states precisely which computational facts the table
+the parity and BCH arguments) and states precisely which computational facts the table
 rests on; the computations are logged, repeatable (`rerun.sh`) and
 cross-checked (Section 4).
 

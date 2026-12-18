@@ -5,9 +5,9 @@ import Checksum.Primes
 /-!
 # ECMA-182: weights 4 and 6, without a search
 
-Koopman's table stops at "HD = 7, 8: ≥ 32,768" for ECMA-182; the exact entry is 65,470,
-and it follows from the factors of `g`, so this file proves it outright (the searches
-agree), and so is the HD 5 and 6 entry, 126,701. `g = (x+1)^2 · m₁ · m₃ · m₅ · p₁₇` with
+Koopman's table stops at "HD = 7, 8: ≥ 32,768" for ECMA-182; the exact entry is 65,470.
+It follows from the factors of `g`, so this file proves it outright (the searches agree),
+and likewise the HD 5 and 6 entry, 126,701. `g = (x+1)^2 · m₁ · m₃ · m₅ · p₁₇` with
 `m₁ = x^15 + x + 1` primitive, `α` a root of `m₁` (order `n = 32767`, `Gf.lean`), `α^3`,
 `α^5` roots of `m₃`, `m₅`, and `p₁₇` of degree 17.
 

@@ -14,6 +14,7 @@ hdfast continues from what the log already proves (logcov.coverage): each
 run enumerates only the new degrees [LO, N) with --lo LO, so a long search
 is a chain of short runs that each leave a log entry. Its witness file is
 written only when the logged runs together cover every degree below N.
+A run's N is also capped (fast_cap) so that hdfast keeps a fast table split.
 """
 import datetime
 import os
@@ -23,6 +24,30 @@ import sys
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 from logcov import coverage  # noqa: E402
+
+
+def fast_cap(w, lo, n):
+    """The largest N' <= n (but > lo) for which hdfast can hold its Y table with all but
+    two of Y's b positions (b2 >= b - 2 in hdfast's sizing: entries of 14 bytes within
+    80% of --mem, default 11 GB). With a third outer position every one of the 2^kbits
+    partitions visits about C(N, 3) buckets instead of C(N, 2): the ECMA weight-16 run
+    [107, 113) fell back to that split and took 3,295 s, 3.7 times longer per probe
+    than [101, 107). Only the chunk size changes; the runs and the log are the same."""
+    from math import comb
+    m = (w - 1 - (w - 1) // 2) - 2
+    if m < 1:
+        return n
+    args = os.environ.get("HD_FAST_ARGS", "").split()
+    mem = float(args[args.index("--mem") + 1]) if "--mem" in args else 11.0
+    vlo = lo if lo > w - 1 else 0
+
+    def fits(k):
+        c = comb(k - 1, m) - (comb(vlo - 1, m) if vlo > 1 else 0)
+        return c < 2**32 - 1 and c * 14 <= 0.8 * mem * 1e9
+
+    while n > lo + 1 and not fits(n):
+        n -= 1
+    return n
 
 
 def main():
@@ -46,6 +71,7 @@ def main():
         n = max(n, int(lo * growth) + 1)
     while True:
         if fast:
+            n = fast_cap(w, lo, n)
             cmd = [exe, poly, width, str(w), str(n)] + (["--lo", str(lo)] if lo > w - 1 else [])
             if os.environ.get("HD_FAST_ARGS"):
                 cmd += os.environ["HD_FAST_ARGS"].split()
