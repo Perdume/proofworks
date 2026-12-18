@@ -164,6 +164,37 @@ def random_table():
     return "\n".join(rows) + note
 
 
+def ordinal(k):
+    return f"{k}{'th' if 10 <= k % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')}"
+
+
+def fit():
+    """Where the exact L_w of the primitive generators fall in the random model: the
+    percentile of L_w is P(L < L_w) = 1 - exp(-C(L_w - 1, w - 1) / 2^64)."""
+    pts = []
+    for name, _, poly, _ in POLYS:
+        if name not in ("jones", "nvme"):
+            continue
+        L = table.lengths(name, poly)
+        for w in range(3, 16):
+            a, b, _ = L[w]
+            if a == b and a != INF:
+                pts.append((1 - math.exp(-math.comb(a - 1, w - 1) / 2**64), name, w))
+    lo, hi = min(pts), max(pts)
+    cv = {}
+    for w in (4, 10):
+        k = w - 1
+        g1, g2 = math.gamma(1 + 1 / k), math.gamma(1 + 2 / k)
+        cv[w] = round(100 * math.sqrt(g2 - g1 * g1) / g1)
+    return (f"Under this model $L_w$ is close to a Weibull law with shape $w - 1$, whose spread "
+            f"narrows with the weight (coefficient of variation {cv[4]}% at $w = 4$, {cv[10]}% at "
+            f"$w = 10$). Jones and NVMe behave like random generators: each of their {len(pts)} "
+            f"exact values of $L_w$ lies between the {ordinal(math.floor(100 * lo[0]))} and "
+            f"{ordinal(math.ceil(100 * hi[0]))} percentiles of the model (lowest {SHORT[lo[1]]} "
+            f"$L_{{{lo[2]}}}$, highest {SHORT[hi[1]]} $L_{{{hi[2]}}}$), as one expects of "
+            f"generators chosen for other reasons.")
+
+
 def counts():
     kp = table.koopman()
     settled = 0
@@ -198,6 +229,9 @@ def main():
         "tables": tables(),
         "open": open_cells(),
         "random": random_table(),
+        "fit": fit(),
+        "m4_63": f"{median_random(4, 63):,}",
+        "m6_63": f"{median_random(6, 63):,}",
         "nsettled": str(settled),
         "nvme_exact": str(nvme_exact),
         "nruns": str(n),

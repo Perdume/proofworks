@@ -12,8 +12,8 @@ and the NVM Express polynomial (CRC-64/NVME, also called Rocksoft). For each
 Hamming distance HD, the useful number is the longest data word over which every
 error of HD − 1 or fewer bits is detected. Koopman's CRC Polynomial Zoo lists
 these numbers, but its 64-bit page has been under construction since 2019:
-the ECMA-182 and Jones rows have blank and lower-bound cells, and the NVMe
-polynomial is absent.
+the ECMA-182 and Jones rows have blank and lower-bound cells, the ISO row one
+lower bound, and the NVMe polynomial is absent.
 
 We fill {{nsettled}} cells of those rows exactly, add the NVMe row
 ({{nvme_exact}} of its 14 cells exact), and confine every remaining cell to an
@@ -199,14 +199,12 @@ wall time on four cores.
 
 {{random}}
 
-Under this model $L_w$ follows a Weibull law with shape $w - 1$, whose relative
-spread is about $1.3/(w-1)$ (43% at $w = 4$, 14% at $w = 10$). Jones and NVMe
-sit within that spread of the medians at every weight from 4 on, as one expects
-of generators chosen for other reasons. The exceptions are structural.
-ECMA-182 is far worse than random at weight 4 (126,765 against a median of
-about four million) and far better at weight 6 (65,534 against 17,269): its
-factors are small, which brings weight-4 multiples early, and its BCH-like
-factors forbid weight 6 below $2 \cdot 32767$ (Section 5.2). It has no
+{{fit}} The exceptions are structural.
+ECMA-182 is far worse than random at weight 4 and far better at weight 6:
+126,765 and 65,534, where a random generator divisible by $x + 1$ (it divides
+each even-weight candidate with probability $2^{-63}$) has medians {{m4_63}}
+and {{m6_63}}. Its factors are small, which brings weight-4 multiples early,
+and its BCH-like factors forbid weight 6 below $2 \cdot 32767$ (Section 5.2). It has no
 odd-weight multiples at all, which is why its HD entries come in pairs. The
 primitive generators reach the largest possible HD 3 length, $2^{64} - 65$ bits;
 ECMA-182's HD 3 length is $2 \cdot 32767 \cdot 131071 - 64$.
