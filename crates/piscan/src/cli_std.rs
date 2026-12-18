@@ -44,8 +44,7 @@ pub fn args_os() -> std::vec::IntoIter<OsString> {
 /// first), without the subcommand word when hosted. Panics, as
 /// `std::env::args()` does, on an argument that is not UTF-8.
 pub fn args() -> std::vec::IntoIter<String> {
-    let all: Vec<String> =
-        args_os().map(|a| a.into_string().unwrap_or_else(|a| panic!("argument is not valid Unicode: {a:?}"))).collect();
+    let all: Vec<String> = args_os().map(|a| a.into_string().unwrap_or_else(|a| panic!("argument is not valid Unicode: {a:?}"))).collect();
     all.into_iter()
 }
 
@@ -82,13 +81,9 @@ pub fn usage_text(usage: &str) -> String {
     for line in usage.split_inclusive('\n') {
         let body = line.trim_start();
         let indent = &line[..line.len() - body.len()];
-        let (prompt, rest) = ["$ ", "usage: ", "Usage: "]
-            .into_iter()
-            .find_map(|p| body.strip_prefix(p).map(|rest| (p, rest)))
-            .unwrap_or(("", body));
-        let named = rest
-            .strip_prefix(tool.as_str())
-            .is_some_and(|after| after.is_empty() || after.starts_with([' ', ':', '\n', '\r']));
+        let (prompt, rest) =
+            ["$ ", "usage: ", "Usage: "].into_iter().find_map(|p| body.strip_prefix(p).map(|rest| (p, rest))).unwrap_or(("", body));
+        let named = rest.strip_prefix(tool.as_str()).is_some_and(|after| after.is_empty() || after.starts_with([' ', ':', '\n', '\r']));
         if named {
             out.push_str(indent);
             out.push_str(prompt);
@@ -289,7 +284,12 @@ pub fn kebab(name: &str) -> String {
 /// One finding as a JSON object, `{"rule", "severity", "message"}`. Severity
 /// is `low`, `medium` or `high`; the rule id is `<tool>/<kebab-name>`.
 pub fn finding_json(rule: &str, severity: &str, message: &str) -> String {
-    format!("{{\"rule\":{},\"severity\":{},\"message\":{}}}", json_str(rule), json_str(severity), json_str(message))
+    format!(
+        "{{\"rule\":{},\"severity\":{},\"message\":{}}}",
+        json_str(rule),
+        json_str(severity),
+        json_str(message)
+    )
 }
 
 /// One `--json` line for one input: `{"input", "ok", "findings": [...]}`
