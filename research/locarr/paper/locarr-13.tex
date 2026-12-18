@@ -1,0 +1,412 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\LA}{\mathrm{LA}}
+\newcommand{\LAN}{\mathrm{LAN}}
+\newcommand{\bone}{\bar{1}}
+\input{numbers}
+
+\title{Binary locating arrays with 13 and 14 factors need 13 tests}
+\author{The proofworks project\thanks{Repository \url{https://github.com/Perdume/proofworks}.
+The searches, the formal proofs and this text were produced with the assistance of
+Claude (Anthropic); every claim is backed by a certificate or a check described in the text.}}
+\date{\DateOfResult}
+
+\begin{document}
+\maketitle
+\Draft
+
+\begin{abstract}
+A $(\bone,2)$-locating array $\LA(N;k,v)$ is an $N\times k$ array over $v$ symbols in which
+any two sets of at most one pairwise interaction occur in different sets of rows, so that a
+single faulty interaction can be identified from the outcomes of the $N$ tests.
+For binary arrays the smallest $N$ was known for $k\le 12$; for $k=13$ and $k=14$ it was
+only known to lie between $12$ and $14$. We show that it is $13$ in both cases. A $13\times 14$
+array found by simulated annealing gives the upper bound, and we prove that no binary
+$\LA(12;13,2)$ exists. The non-existence proof is a SAT computation: a direct encoding with
+symmetry breaking whose soundness we prove, split into $1{,}030$ cubes whose completeness is
+itself certified, every cube refuted by CaDiCaL with an LRAT proof checked by
+\texttt{lrat-check} (\TotalCPUHours{} CPU hours in all). The $13\times 14$ array, its checker
+and the reduction from the non-existence statement to the two exact values are verified in
+Lean~4. Along the way we report binary locating arrays one to five rows smaller than the
+published ones for $k=15,\dots,23,30,40,50,100$, ternary ones for $k=7,\dots,13$, and an
+elementary counting lower bound.
+\end{abstract}
+
+\section{Introduction}
+
+Combinatorial interaction testing chooses a small set of test configurations such that
+every interaction of a few parameter values is exercised. A covering array guarantees that
+every pairwise interaction appears in some test; a \emph{locating array}, introduced by
+Colbourn and McClary~\cite{CM2008}, guarantees in addition that the set of failing tests
+determines which interaction caused the failure, as long as few interactions are faulty.
+
+For $(\bone,2)$-locating arrays (at most one faulty pairwise interaction) Konishi,
+Kojima, Nakagawa and Tsuchiya~\cite{KKNT2019} computed the minimum number of rows with a
+constraint solver. For binary arrays they settled every $k\le 12$; for $k=13,\dots,23$ the
+solver timed out, leaving the lower bound $12$ and upper bounds $14$ to $19$, some of them
+improved by simulated annealing in~\cite{KKNT2020}. In particular the two smallest open
+cases, $k=13$ and $k=14$, were known to lie in $\{12,13,14\}$.
+
+\begin{theorem}\label{thm:main}
+The smallest binary $(\bone,2)$-locating arrays with $13$ factors and with $14$ factors have
+$13$ rows: $\LAN(13,2)=\LAN(14,2)=13$.
+\end{theorem}
+
+Section~\ref{sec:defs} fixes the definitions and the two monotonicity facts that reduce the
+theorem to one array and one non-existence statement. Section~\ref{sec:upper} describes the
+arrays, Section~\ref{sec:count} a counting bound, and Section~\ref{sec:sat} the proof that no
+$\LA(12;13,2)$ exists. Section~\ref{sec:lean} describes the Lean formalisation and
+Section~\ref{sec:repro} how to re-run everything.
+
+\section{Definitions}\label{sec:defs}
+
+Let $A$ be an $N\times k$ array with entries in $\{0,\dots,v-1\}$. A (2-way)
+\emph{interaction} is a set $\{(a,u),(b,w)\}$ of two columns $a<b$ with a symbol for each; its
+\emph{row set} $\rho_A(\{(a,u),(b,w)\})$ is the set of rows $r$ with $A_{r,a}=u$ and $A_{r,b}=w$.
+For a set $T$ of interactions, $\rho_A(T)=\bigcup_{t\in T}\rho_A(t)$, so $\rho_A(\emptyset)=\emptyset$.
+
+\begin{definition}[\cite{CM2008}]
+$A$ is a $(\bone,2)$-locating array, written $\LA(N;k,v)$, if for all sets $T_1,T_2$ of
+interactions with $|T_1|\le 1$ and $|T_2|\le 1$, $\rho_A(T_1)=\rho_A(T_2)$ implies $T_1=T_2$.
+$\LAN(k,v)$ is the smallest $N$ for which an $\LA(N;k,v)$ exists.
+\end{definition}
+
+Equivalently: every interaction occurs in some row (take $T_1=\emptyset$), and distinct
+interactions have distinct row sets. In particular an $\LA(N;k,v)$ is a covering array of
+strength~2.
+
+\begin{lemma}[monotonicity]\label{lem:mono}
+(a) Deleting a column of an $\LA(N;k,v)$ gives an $\LA(N;k-1,v)$.
+(b) Appending any row to an $\LA(N;k,v)$ gives an $\LA(N+1;k,v)$.
+Hence $\LAN(k,v)$ is non-decreasing in $k$, and if no $\LA(N;k,v)$ exists then no
+$\LA(M;k',v)$ exists for $M\le N$ and $k'\ge k$.
+\end{lemma}
+
+\begin{proof}
+(a) Interactions of the smaller array are interactions of the larger one with the same row
+sets. (b) Two row sets that differ in some row of $A$ still differ there.
+\end{proof}
+
+By Lemma~\ref{lem:mono}, Theorem~\ref{thm:main} follows from an $\LA(13;14,2)$ (giving
+$\LAN(13,2)\le\LAN(14,2)\le 13$) and the non-existence of an $\LA(12;13,2)$ (giving
+$\LAN(14,2)\ge\LAN(13,2)\ge 13$).
+
+\section{Upper bounds}\label{sec:upper}
+
+We search for arrays by simulated annealing on the whole array. The cost of an array is
+twice the number of uncovered interactions plus, for every row set shared by $c$
+interactions, $c-1$; a move flips one entry, $30\%$ of moves are aimed at an entry of a
+violated interaction, and the temperature falls geometrically from $1.0$ to $0.05$ per
+sweep of $10^6$ moves, with restarts until the cost is $0$. The cost is maintained exactly and
+incrementally (about $3$ to $4.6$ million moves per second per core for $k\le 23$).
+
+\begin{proposition}\label{prop:la13}
+The array in Table~\ref{tab:la13} is a binary $\LA(13;14,2)$. Its first $13$ columns form an
+$\LA(13;13,2)$.
+\end{proposition}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{c}
+\toprule
+\texttt{0 1 1 0 1 0 1 0 1 1 1 1 1 1}\\
+\texttt{1 1 1 1 1 1 1 1 1 0 0 0 1 1}\\
+\texttt{1 0 1 0 0 0 0 1 1 1 1 0 0 1}\\
+\texttt{1 1 0 1 1 1 0 0 0 1 1 0 0 1}\\
+\texttt{0 0 1 0 1 1 0 0 0 1 0 0 1 0}\\
+\texttt{1 1 0 0 1 0 0 0 1 0 0 1 0 0}\\
+\texttt{0 1 0 0 0 1 0 1 0 0 1 1 1 1}\\
+\texttt{1 1 0 0 0 1 1 1 0 1 0 0 0 0}\\
+\texttt{0 1 1 1 0 0 1 0 0 0 1 0 0 0}\\
+\texttt{0 0 0 1 1 0 1 1 0 1 0 1 0 1}\\
+\texttt{0 0 0 1 0 0 0 1 1 0 0 0 1 0}\\
+\texttt{1 0 1 1 0 0 0 0 0 0 0 1 1 1}\\
+\texttt{0 0 1 0 1 1 1 1 1 0 1 1 0 0}\\
+\bottomrule
+\end{tabular}
+\caption{A binary $(\bone,2)$-locating array with 13 rows and 14 columns
+(\texttt{crates/locarr/catalog/records/LA\_13\_2\^{}14.la}).}
+\label{tab:la13}
+\end{table}
+
+The property is checked by three independent programs: the Rust library of the
+repository, an independent Python checker (\texttt{crates/locarr/tools/verify\_la.py}) that
+recomputes every row set from the definition, and
+the Lean kernel (Section~\ref{sec:lean}). The same search improves the published upper
+bounds in all open binary cells we tried and in every open ternary cell of~\cite{KKNT2020}
+(Table~\ref{tab:records}); all certificates are in the repository and pass both
+non-Lean checkers.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrrl}
+\toprule
+$v^k$ & previous & new & lower & source of the previous value\\
+\midrule
+$2^{13}$ & 14 & \textbf{13} & 13 & \cite{KKNT2019}\\
+$2^{14}$ & 14 & \textbf{13} & 13 & \cite{KKNT2020}\\
+$2^{15}$, $2^{16}$ & 15 & \textbf{14} & 13 & \cite{KKNT2019}\\
+$2^{17}$, $2^{18}$ & 16 & \textbf{15} & 13 & \cite{KKNT2019}\\
+$2^{19}$ & 16 & \textbf{15} & 14 & \cite{KKNT2020}\\
+$2^{20}$ & 17 & \textbf{16} & 14 & \cite{KKNT2019}\\
+$2^{21}$, $2^{22}$ & 17 & \textbf{16} & 14 & \cite{KKNT2020}\\
+$2^{23}$ & 18 & \textbf{17} & 14 & \cite{KKNT2020}\\
+$2^{30}$ & 21 & \textbf{18} & 15 & \cite{DGK2023}\\
+$2^{40}$ & 24 & \textbf{20} & 16 & \cite{DGK2023}\\
+$2^{50}$ & 26 & \textbf{22} & 17 & \cite{DGK2023,SSCS2018}\\
+$2^{100}$ & 31 & \textbf{26} & 20 & \cite{SSCS2018}\\
+\midrule
+$3^{7}$ & 22 & \textbf{21} & 18 & \cite{KKNT2020}\\
+$3^{8}$ & 24 & \textbf{22} & 20 & \cite{KKNT2020}\\
+$3^{9}$ & 25 & \textbf{24} & 21 & \cite{KKNT2020}\\
+$3^{10}$ & 26 & \textbf{25} & 22 & \cite{KKNT2020}\\
+$3^{11}$ & 27 & \textbf{26} & 22 & \cite{KKNT2020}\\
+$3^{12}$ & 28 & \textbf{27} & 23 & \cite{KKNT2020}\\
+$3^{13}$ & 29 & \textbf{28} & 24 & \cite{KKNT2020}\\
+\bottomrule
+\end{tabular}
+\caption{Smallest known $(\bone,2)$-locating arrays. ``Lower'' is the counting bound of
+Section~\ref{sec:count} (for $v=3$ it equals the published lower bounds), except for
+$2^{13}$ and $2^{14}$, where it is Theorem~\ref{thm:main}.}
+\label{tab:records}
+\end{table}
+
+\section{A counting bound}\label{sec:count}
+
+\begin{proposition}\label{prop:count}
+Let $m=v^2\binom{k}{2}$. If an $\LA(N;k,v)$ exists, then $N\binom{k}{2}$ is at least the sum
+of the $m$ smallest sizes of distinct non-empty subsets of an $N$-set.
+\end{proposition}
+
+\begin{proof}
+Every row contains exactly one interaction for each pair of columns, so the $m$ row sets
+have total size $N\binom{k}{2}$. They are non-empty and pairwise distinct, so their total
+size is at least that of the $m$ smallest distinct non-empty subsets.
+\end{proof}
+
+For $v=2$ this gives $12$ for $k=12,13,14$, $13$ for $k=15,\dots,18$ and $14$ for
+$k=19,\dots,24$ (Table~\ref{tab:records}). The argument is elementary and we do not claim it
+as new; we record it because the published binary table~\cite{KKNT2019} lists $12$ as the
+lower bound for all $k=13,\dots,23$.
+
+\section{There is no binary LA(12; 13, 2)}\label{sec:sat}
+
+\subsection{Normal form}
+
+The symmetries of the problem are permutations of the rows, permutations of the columns,
+and renaming the two symbols in any column; each maps an $\LA(N;k,2)$ to an
+$\LA(N;k,2)$. Write a binary array as a $0/1$ matrix and compare rows (and columns) as bit
+strings, column $0$ (row $0$) most significant.
+
+\begin{lemma}[column balance]\label{lem:minside}
+In a binary $\LA(N;k,2)$ every column contains each symbol at least $s$ times, where $s$
+is the least integer with $2^s-2\ge 2(k-1)$. For $k=13$, $s=5$, so with $N=12$ every column
+has weight $5$, $6$ or $7$.
+\end{lemma}
+
+\begin{proof}
+Fix a column $a$ and a symbol $u$, and let $R$ be the set of rows with $A_{r,a}=u$. The
+$2(k-1)$ interactions $\{(a,u),(b,w)\}$ with $b\ne a$ have row sets inside $R$; they are
+non-empty and pairwise distinct, and each is a proper subset of $R$, because
+$\rho(\{(a,u),(b,0)\})$ and $\rho(\{(a,u),(b,1)\})$ are disjoint, non-empty and cover $R$.
+A set of size $|R|$ has $2^{|R|}-2$ non-empty proper subsets.
+\end{proof}
+
+\begin{lemma}[normal form]\label{lem:normal}
+If a binary $\LA(12;13,2)$ exists, then one exists, $B$ say, with
+\begin{enumerate}
+\item[(N1)] row $0$ of $B$ is all zeros;
+\item[(N2)] the rows of $B$ are strictly increasing and the columns of $B$ are strictly increasing;
+\item[(N3)] every column of $B$ has at least $5$ zeros and $5$ ones;
+\item[(N4)] in every row of $B$, the number of ones in columns of weight $5$ is at least the
+number of ones in columns of weight $7$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Let $A$ be an $\LA(12;13,2)$.
+
+\emph{Distinct rows.} If two rows of $A$ are equal, replace one of them by a row that does
+not occur in $A$ (one exists since $12<2^{13}$). The result is still locating: covering is
+unaffected because the twin row remains, and if a row distinguishes two row sets in $A$, then
+either it is unchanged or its twin, which is unchanged, distinguishes them too. Repeating
+this, we may assume the rows of $A$ are distinct. Columns of any locating array are
+distinct: if columns $a\ne b$ were equal, then $\{(a,0),(c,0)\}$ and $\{(b,0),(c,0)\}$ for a
+third column $c$ would have the same row set.
+
+\emph{Choice of the zero row.} By Lemma~\ref{lem:minside} every column of $A$ has weight in
+$\{5,6,7\}$, and this stays true after flipping columns. For a row $r$ let $A^{(r)}$ be $A$
+with the columns in which row $r$ has a $1$ flipped, so that row $r$ of $A^{(r)}$ is zero, and
+let $W(r)$ be the number of columns of weight $7$ in $A^{(r)}$. Choose $r^*$ minimising $W$ and
+put $A'=A^{(r^*)}$. For every row $r$, normalising $A'$ at row $r$ gives $A^{(r)}$ again
+(flips are additions modulo $2$). Normalising $A'$ at $r$ turns each weight-$5$ column with a
+$1$ in row $r$ into a weight-$7$ column and vice versa, so
+\[
+W(r)=W(r^*)-\#\{c:\ A'_{r,c}=1,\ |A'_{\cdot,c}|=7\}+\#\{c:\ A'_{r,c}=1,\ |A'_{\cdot,c}|=5\},
+\]
+and $W(r)\ge W(r^*)$ is exactly (N4) for row $r$ of $A'$.
+
+\emph{Sorting.} Among all arrays obtained from $A'$ by permuting rows and columns, let $B$ be
+the least one when read row by row as a bit string. If two adjacent rows of $B$ were in
+decreasing order, swapping them would give a smaller string. If two adjacent columns $j,j+1$
+were in decreasing order, let $i$ be the first row where they differ (so $B_{i,j}=1$,
+$B_{i,j+1}=0$); swapping the columns leaves rows $0,\dots,i-1$ unchanged and makes row $i$
+smaller. So rows and columns of $B$ are non-decreasing, hence strictly increasing since they
+are distinct. The zero row of $A'$ is the least possible row, so it is row $0$ of $B$.
+Permutations keep the locating property, the column weights, and the multiset of pairs
+(row, weights of the columns where the row has a $1$), so (N3) and (N4) hold in $B$, and (N3)
+holds by Lemma~\ref{lem:minside}.
+\end{proof}
+
+\subsection{Encoding}
+
+The formula $F$ (\texttt{research/locarr/encode\_la.py 13 12 --minrow}) has a variable
+$x_{r,c}$ for each entry ($1$ if the entry is $1$). For each interaction
+$t=\{(a,u),(b,w)\}$ and row $r$ a variable $y_{t,r}$ is defined by three clauses to mean
+``row $r$ shows $t$''. Covering is one clause $\bigvee_r y_{t,r}$ per interaction.
+Distinctness of two interactions $t\ne t'$ is split by how they overlap:
+\begin{itemize}
+\item same pair of columns, or one common column with different symbols: the row sets are
+disjoint, so covering already separates them;
+\item one common column $a$ with the same symbol $u$, other columns $b<c$: the row sets differ
+iff some row has $x_{r,a}=u$ and $x_{r,b}\oplus x_{r,c}=[w=z]$, where $w$ and $z$ are the
+symbols of $t$ and $t'$ in columns $b$ and $c$; we introduce $e_{bc,r}\leftrightarrow
+x_{r,b}\oplus x_{r,c}$ and one witness variable per row for each $(a,u,\{b,c\},[w=z])$;
+\item four distinct columns: one witness variable $h_r$ per row with
+$h_r\to(y_{t,r}\oplus y_{t',r})$ and the clause $\bigvee_r h_r$.
+\end{itemize}
+Conditions (N1)--(N4) are added with the usual chain encoding of strict lexicographic order
+and sequential counters. Every clause of $F$ is satisfied by the matrix $B$ of
+Lemma~\ref{lem:normal} together with the intended values of the auxiliary variables, so:
+
+\begin{corollary}
+If $F$ is unsatisfiable, there is no binary $\LA(12;13,2)$.
+\end{corollary}
+
+$F$ has $465{,}404$ variables and $975{,}215$ clauses (SHA-256 \texttt{48aeb29e151eb84a\dots}).
+An earlier version without (N4), the \emph{plain} formula $F_0$ ($460{,}308$ variables,
+$965{,}203$ clauses, \texttt{ce0cf35bedbb872d\dots}), is a subset of $F$, so an unsatisfiable
+cube of $F_0$ is also unsatisfiable for $F$.
+
+\subsection{Cube and conquer}
+
+The first three columns of a matrix satisfying (N1)--(N3) are strongly constrained: column
+$0$ is $0^{12-w}1^{w}$, column $1$ is sorted inside each block of column $0$, and so on, and
+every interaction among the fixed columns must already be covered with distinct row sets.
+Enumerating the assignments of the first two columns that pass these necessary conditions
+gives $37$ prefixes; six of them admit no third column, and the remaining $31$ give
+$1{,}030$ cubes on the first three columns (\texttt{research/locarr/cubes.py}).
+
+The completeness of this split is not taken on trust: the formula $F_0\wedge\bigwedge_i\neg
+C_i$, where $C_i$ is the conjunction of the unit literals of cube $i$, is unsatisfiable
+(CaDiCaL, $1.5$\,s; LRAT proof of $6.6$\,MB verified by \texttt{lrat-check}). Hence $F$ is
+unsatisfiable if every $F\wedge C_i$ is.
+
+Every cube was solved by CaDiCaL~3.1.0~\cite{CaDiCaL} writing an LRAT proof~\cite{LRAT},
+which \texttt{lrat-check} from the \texttt{drat-trim} repository~\cite{DRATtrim} verified;
+the proofs were then deleted and their sizes and SHA-256 digests kept.
+Table~\ref{tab:cubes} summarises the runs.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lr}
+\toprule
+cubes refuted & \CubesRefuted{} of $1{,}030$ (\CubesViaPrefix{} through a refuted two-column prefix)\\
+satisfiable cubes & $0$\\
+cube formulas solved one by one & \CubesSolved{} (\CubesPlain{} on $F_0$, \CubesMinrow{} on $F$)\\
+solve time per cube & median \MedianSolve\,s, maximum \MaxSolve\,s\\
+LRAT proof size per cube & \MinProof{} to \MaxProof\\
+total CPU time (solving and checking) & \TotalCPUHours{} hours\\
+\bottomrule
+\end{tabular}
+\caption{The refutation of $F$. Per-cube results with formula and proof hashes:
+\texttt{research/locarr/k13n12/results.tsv}.}
+\label{tab:cubes}
+\end{table}
+
+\begin{theorem}\label{thm:no12}
+There is no binary $(\bone,2)$-locating array with $12$ rows and $13$ columns.
+\end{theorem}
+
+Theorem~\ref{thm:main} follows from Theorem~\ref{thm:no12}, Proposition~\ref{prop:la13}
+and Lemma~\ref{lem:mono}.
+
+\section{Formal verification in Lean}\label{sec:lean}
+
+The library \texttt{lean/Locarr} of the repository (Lean~4.36, core library only, no
+Mathlib) contains:
+\begin{itemize}
+\item the definition of $(\bone,2)$-locating arrays, stated literally with sets of at most
+one interaction (\texttt{Locarr.Spec}, about 60 lines, the only file a reader must trust);
+\item a checker computing row sets as bit masks, with a proof that it is sound
+(\texttt{check\_sound});
+\item \texttt{la13x14\_isLA}: the array of Table~\ref{tab:la13} is an $\LA(13;14,2)$,
+proved by running the checker in the Lean kernel (\texttt{decide +kernel}, about 10\,s);
+\item Lemma~\ref{lem:mono} (\texttt{isLA\_take}, \texttt{laExists\_of\_le});
+\item \texttt{lanumber\_13\_14}: if no $\LA(12;13,2)$ exists then
+$\LAN(13,2)=\LAN(14,2)=13$.
+\end{itemize}
+All theorems depend only on the axioms \texttt{propext}, \texttt{Classical.choice} and
+\texttt{Quot.sound}, which the build pins. Theorem~\ref{thm:no12} itself enters as the
+hypothesis of \texttt{lanumber\_13\_14}. Formalising it would need a Lean copy of the
+encoder with a proof that the normal form of Lemma~\ref{lem:normal} satisfies it, and a way
+to check \LRATTotal{} of LRAT proofs inside Lean; the repository does the analogous work for
+small covering array numbers, where the proofs are a few megabytes.
+
+\section{Reproducing the results}\label{sec:repro}
+
+Everything is in the repository. \texttt{make verify.locarr} re-checks the certificates of
+Table~\ref{tab:records}, regenerates both formulas and all cube lists, compares their hashes
+with the record, and rebuilds the SHA-256 of every solved cube formula;
+\texttt{research/locarr/check\_cubes.py --solve M} re-solves the cover and the $M$ fastest
+cubes and re-checks their proofs; \texttt{make lean} builds the Lean proofs. The cube runs
+of this paper used \texttt{research/locarr/run\_cubes.sh} unchanged, on 4-core
+Intel Xeon machines at 2.1--2.3\,GHz.
+
+\section{Open questions}
+
+The smallest open binary cases are now $k=15,16$ (between $13$ and $14$) and $k=17,18$
+(between $13$ and $15$). We have not attempted them with the method of
+Section~\ref{sec:sat}.
+
+\begin{thebibliography}{99}
+\bibitem{CM2008} C.~J. Colbourn and D.~W. McClary, Locating and detecting arrays for
+interaction faults, \emph{J.\ Comb.\ Optim.} 15 (2008) 17--48.
+\bibitem{KKNT2019} T.~Konishi, H.~Kojima, H.~Nakagawa and T.~Tsuchiya, Finding minimum
+locating arrays using a CSP solver, \emph{Fundam.\ Inform.} 174 (2020) 27--42;
+arXiv:1904.07480.
+\bibitem{KKNT2020} T.~Konishi, H.~Kojima, H.~Nakagawa and T.~Tsuchiya, Using simulated
+annealing for locating array construction, \emph{Inf.\ Softw.\ Technol.} 126 (2020) 106346;
+arXiv:1909.13090.
+\bibitem{DGK2023} R.~E. Dougherty, K.~Green and J.~Kim, Faster location in combinatorial
+interaction testing, arXiv:2310.07448.
+\bibitem{SSCS2018} S.~A. Seidel, K.~Sarkar, C.~J. Colbourn and V.~R. Syrotiuk, Separating
+interaction effects using locating and detecting arrays, in \emph{COCOA 2018}, LNCS 11346.
+\bibitem{CaDiCaL} A.~Biere, T.~Faller, K.~Fazekas, M.~Fleury, N.~Froleyks and F.~Pollitt,
+CaDiCaL 2.0, in \emph{CAV 2024}, LNCS 14681, 133--152.
+\bibitem{LRAT} L.~Cruz-Filipe, M.~J.~H. Heule, W.~A. Hunt Jr., M.~Kaufmann and
+P.~Schneider-Kamp, Efficient certified RAT verification, in \emph{CADE-26}, LNCS 10395
+(2017) 220--236.
+\bibitem{DRATtrim} N.~Wetzler, M.~J.~H. Heule and W.~A. Hunt Jr., DRAT-trim: efficient
+checking and trimming using expressive clausal proofs, in \emph{SAT 2014}, LNCS 8561,
+422--429.
+\bibitem{CnC} M.~J.~H. Heule, O.~Kullmann, S.~Wieringa and A.~Biere, Cube and conquer:
+guiding CDCL SAT solvers by lookaheads, in \emph{HVC 2011}, LNCS 7261, 50--65.
+\end{thebibliography}
+
+\end{document}
