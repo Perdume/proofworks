@@ -42,7 +42,8 @@ def main():
         if best is not None and lo >= best:
             print(f"{name} w={w}: already exact in the log (L_w={best})", flush=True)
             return
-        n = max(n, lo + 1)
+        # resume with a full growth step, not a one-degree chunk [lo, lo + 1)
+        n = max(n, int(lo * growth) + 1)
     while True:
         if fast:
             cmd = [exe, poly, width, str(w), str(n)] + (["--lo", str(lo)] if lo > w - 1 else [])

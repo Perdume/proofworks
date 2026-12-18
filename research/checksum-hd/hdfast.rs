@@ -181,12 +181,17 @@ fn build_outer(s: &[u64], n: usize, m: usize, offset: u64) -> Outer {
 
 /// The inner side: every m-subset of [1, n) with largest element >= lo_max,
 /// bucketed by the top k bits of its value; inside a bucket by smallest
-/// position, descending.
+/// position, descending. `rank` is the colex rank minus `base`: the subsets
+/// with largest element >= lo_max are exactly the ranks from
+/// `base = C(lo_max - 1, m)` on, so the offset rank is below the table size
+/// and fits 32 bits whenever the table does (the plain rank need not: a thin
+/// chunk [lo, lo + 1) of a long search has few subsets but ranks up to C(lo, m)).
 struct Inner {
     m: usize,
     start: Vec<u32>,
     val: Vec<u64>,
     min: Vec<u16>,
+    base: u64,
     rank: Vec<u32>,
 }
 
@@ -205,6 +210,7 @@ fn build_inner(s: &[u64], n: usize, m: usize, lo_max: usize, kshift: u32, kbits:
         cnt[b + 1] += cnt[b];
     }
     let total = total as usize;
+    let base = if lo_max > 1 { binom((lo_max - 1) as u64, m as u64) as u64 } else { 0 };
     let mut fill = cnt.clone();
     let mut val = vec![0u64; total];
     let mut min = vec![0u16; total];
@@ -215,8 +221,8 @@ fn build_inner(s: &[u64], n: usize, m: usize, lo_max: usize, kshift: u32, kbits:
         fill[b] += 1;
         val[i] = v;
         min[i] = p[0];
-        assert!(r < u32::MAX as u64);
-        rank[i] = r as u32;
+        assert!(r >= base && r - base < u32::MAX as u64);
+        rank[i] = (r - base) as u32;
     });
     for b in 0..nb {
         let (lo, hi) = (cnt[b] as usize, cnt[b + 1] as usize);
@@ -224,7 +230,7 @@ fn build_inner(s: &[u64], n: usize, m: usize, lo_max: usize, kshift: u32, kbits:
         min[lo..hi].reverse();
         rank[lo..hi].reverse();
     }
-    Inner { m, start: cnt, val, min, rank }
+    Inner { m, start: cnt, val, min, base, rank }
 }
 
 /// Bit layout of a value: [key: k bits][slot index: s bits][fingerprint: f bits][rest].
@@ -400,7 +406,7 @@ impl Side<'_> {
     fn positions(&self, oi: usize, ii: usize) -> Vec<u32> {
         let mut p: Vec<u32> = Vec::with_capacity(self.outer.m + self.inner.m);
         p.extend(unrank(self.outer.rank[oi], self.outer.m).iter().map(|&x| x as u32));
-        p.extend(unrank(self.inner.rank[ii] as u64, self.inner.m).iter().map(|&x| x as u32));
+        p.extend(unrank(self.inner.base + self.inner.rank[ii] as u64, self.inner.m).iter().map(|&x| x as u32));
         p
     }
     fn value(&self, oi: usize, ii: usize) -> u64 {

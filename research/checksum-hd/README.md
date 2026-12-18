@@ -73,7 +73,7 @@ Python search below 2,000 bits on the CRC-64s, CRC-32 and CRC-32C, (3) Koopman's
 published CRC-32 and CRC-32C lists entry by entry, (4) `crtlog` and `zech`
 against `hdsearch` and against Koopman's ECMA HD=5 (126701) and Jones HD=5
 (1626758) values, and (5) `hdfast` against `hdsearch` on 32-bit CRCs, weights
-4 to 12, including its `--lo` continuation. `hdfast_brute.py` compares `hdfast`
+4 to 12, including its `--lo` continuation (also one-degree chunks). `hdfast_brute.py` compares `hdfast`
 with plain enumeration on twelve small CRCs: every minimum-degree multiple, on
 both kernels, with forced partitions and table splits.
 

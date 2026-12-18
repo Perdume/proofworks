@@ -198,8 +198,9 @@ for poly, width, w, n in cases:
     tot5 += 1
     n5 += same(f"hdfast poly={poly:#x} w={w} n={n}", fast_l(poly, width, w, n), want)
     if want is not None and want - 8 > w:
-        tot5 += 2
+        tot5 += 3
         n5 += same(f"hdfast --lo poly={poly:#x} w={w} [{want - 8}, {want + 3})", fast_l(poly, width, w, want + 3, want - 8), want)
+        n5 += same(f"hdfast one-degree chunk poly={poly:#x} w={w} [{want}, {want + 1})", fast_l(poly, width, w, want + 1, want), want)
         n5 += same(f"hdfast below the minimum poly={poly:#x} w={w} n={want}", fast_l(poly, width, w, want), None)
 print(f"hdfast: {n5}/{tot5} agree (vs hdsearch on CRC-32, CRC-32C, (x+1)^2*p15*q15; --lo continuation)")
 sys.exit(1 if fails else 0)
