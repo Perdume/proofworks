@@ -41,7 +41,7 @@ $n = k + 64$ bits, positions $0, \dots, n-1$.
 
 The CRC has Hamming distance at least $h$ at data length $k$ if every nonzero
 error of fewer than $h$ bits inside an $(k + 64)$-bit codeword is detected.
-Koopman's table [1] lists, for each $h$, the largest such $k$; we call it the
+Koopman's table [1, 2] lists, for each $h$, the largest such $k$; we call it the
 entry $k_h$. Larger $h$ means fewer protected bits: $k_3 \ge k_4 \ge \dots$.
 
 All four generators have $p(0) = 1$ (a $+1$ term), as every CRC does. In normal
@@ -171,7 +171,7 @@ it together with the exhaustive bound.
   comparing the full set of minimum-degree multiples on both the AVX-512 and
   scalar paths, with and without `--lo`; against an independent incremental
   Python search below 2,000 bits on the CRC-64s, CRC-32 and CRC-32C; against
-  Koopman's published CRC-32 and CRC-32C rows entry by entry; and engine
+  Koopman's published CRC-32 and CRC-32C [6] rows entry by entry; and engine
   against engine (`crtlog`, `zech` and `hdfast` against `hdsearch`).
 * **Known values**: where Koopman's table has an exact entry, it is
   reproduced (Section 5); none disagrees.
@@ -263,7 +263,7 @@ new idea. At the rates of Section 3 each is a matter of hours on four cores.
 
 # 6. The Lean proof
 
-The library `lean/Checksum` (Lean 4.36, core library only, `lake build --wfail`,
+The library `lean/Checksum` (Lean 4.36 [9], core library only, `lake build --wfail`,
 no `sorry`; the whole library checks in about 40 seconds on four cores) states
 and proves the table rows.
 
