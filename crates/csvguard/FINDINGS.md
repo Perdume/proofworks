@@ -1,7 +1,7 @@
 # Findings: where eight CSV readers read the same file differently
 
 Observed with CPython 3.13.18 `csv`, pandas 3.0.5 (C engine), Go 1.24.7 `encoding/csv`,
-Rust `csv` 1.3.1, papaparse 5.5.3, csv-parse 6.1.0, Ruby 3.3.6 `csv` 3.2.8 and PHP 8.3.6
+Rust `csv` 1.3.1, papaparse 5.7.1, csv-parse 6.1.0, Ruby 3.3.6 `csv` 3.2.8 and PHP 8.3.6
 `fgetcsv`, each called the way most programs call it (see `csvguard readers`). Every
 reproducer below is a case in [conformance/cases.jsonl](conformance/cases.jsonl) or a
 document of the generated corpus, and `make verify-full` re-runs the real readers on all
@@ -61,8 +61,8 @@ the next, with no error on either side.
 `csvguard check` turns the findings into 19 rules (`csvguard explain` lists them with the
 readers each one trips). A file that passes is read as its RFC 4180 table by all eight
 readers. This was checked on the models for every document of up to 6 characters over
-`a , " LF CR space TAB \ ; NUL é U+FEFF` (3,257,437 documents, 230,591 of them portable) and
-on the 320,062 corpus documents, and on the **real readers** for all 230,591 portable short
+`a , " LF CR space TAB \ ; NUL é U+FEFF` (3,257,437 documents, 230,567 of them portable) and
+on the 320,062 corpus documents, and on the **real readers** for all 230,567 portable short
 documents and 15,000 formatter outputs: 0 disagreements. Each rule's examples are misread by
 exactly the readers the rule names, on the real readers too.
 
