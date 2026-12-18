@@ -198,7 +198,7 @@ def render_runlog():
         total += secs
         md.append(f"| {start[:16].replace('T', ' ')} | {name} | {w} | {prog} | {n:,} | {out} | {secs:,.0f} |")
     md.append("")
-    md.append(f"{len(runs)} runs; their wall times add up to {total / 3600:.1f} hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time.")
+    md.append(f"{len(runs)} runs; their wall times add up to {total / 3600:.1f} hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time on each machine (from 2026-12-18 06:00 UTC the NVMe and Jones weight-14 and -15 searches ran on two more 4-core machines).")
     return "\n".join(md)
 
 

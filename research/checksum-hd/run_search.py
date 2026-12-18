@@ -26,26 +26,41 @@ sys.path.insert(0, here)
 from logcov import coverage  # noqa: E402
 
 
-def fast_cap(w, lo, n):
-    """The largest N' <= n (but > lo) for which hdfast can hold its Y table with all but
-    two of Y's b positions (b2 >= b - 2 in hdfast's sizing: entries of 14 bytes within
-    80% of --mem, default 11 GB). With a third outer position every one of the 2^kbits
-    partitions visits about C(N, 3) buckets instead of C(N, 2): the ECMA weight-16 run
-    [107, 113) fell back to that split and took 3,295 s, 3.7 times longer per probe
-    than [101, 107). Only the chunk size changes; the runs and the log are the same."""
+def fast_split(w, lo, n, mem):
+    """(a1, b1): the outer sizes hdfast's own table sizing picks for a run [lo, n) (see its
+    main(): entries of 14 bytes; V, the inner table of Y, gets the largest size within 80%
+    of --mem; Q, the inner table of X, the largest within what V leaves)."""
     from math import comb
-    m = (w - 1 - (w - 1) // 2) - 2
-    if m < 1:
-        return n
+    a = (w - 1) // 2
+    b = w - 1 - a
+    vlo = lo if lo > w - 1 else 0
+    budget = mem * 1e9
+
+    def count(m, low):
+        return comb(n - 1, m) - (comb(low - 1, m) if low > 1 else 0)
+
+    def fits(c, room):
+        return c < 2**32 - 1 and c * 14 <= room
+
+    b2 = b
+    while b2 > 1 and not fits(count(b2, vlo), 0.8 * budget):
+        b2 -= 1
+    vbytes = count(b2, vlo) * 14
+    a2 = a
+    while a2 > 1 and not (a2 == b2 and vlo == 0) and not fits(count(a2, 0), budget - vbytes):
+        a2 -= 1
+    return a - a2, b - b2
+
+
+def fast_cap(w, lo, n):
+    """The largest N' <= n (but > lo) for which hdfast keeps at most two outer positions on
+    each side (a1, b1 <= 2). With a third one every one of the 2^kbits partitions visits
+    about C(N, 3) buckets instead of C(N, 2): the ECMA weight-16 run [107, 113) fell back
+    to b1 = 3 and took 3,295 s, 3.7 times longer per probe than [101, 107), and [122, 125)
+    to a1 = 3. Only the chunk size changes; the runs and the log are the same."""
     args = os.environ.get("HD_FAST_ARGS", "").split()
     mem = float(args[args.index("--mem") + 1]) if "--mem" in args else 11.0
-    vlo = lo if lo > w - 1 else 0
-
-    def fits(k):
-        c = comb(k - 1, m) - (comb(vlo - 1, m) if vlo > 1 else 0)
-        return c < 2**32 - 1 and c * 14 <= 0.8 * mem * 1e9
-
-    while n > lo + 1 and not fits(n):
+    while n > lo + 1 and max(fast_split(w, lo, n, mem)) > 2:
         n -= 1
     return n
 

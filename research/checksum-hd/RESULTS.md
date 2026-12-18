@@ -334,7 +334,7 @@ lower bound for that weight). Commands are in the logs and witness headers;
 | 2026-12-18 04:53 | ecma | 16 | hdfast | 119 | none in [116, 119) | 1,132 |
 | 2026-12-18 05:12 | ecma | 16 | hdfast | 122 | none in [119, 122) | 1,600 |
 
-69 runs; their wall times add up to 19.6 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time.
+69 runs; their wall times add up to 19.6 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time on each machine (from 2026-12-18 06:00 UTC the NVMe and Jones weight-14 and -15 searches ran on two more 4-core machines).
 
 <!-- runlog end -->
 
