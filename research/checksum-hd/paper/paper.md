@@ -24,9 +24,11 @@ Koopman's published values and each other. A new meet-in-the-middle engine,
 `hdfast`, enumerates about $10^9$ candidate patterns per second on four cores
 and continues a search from where the log left off. Finally, a Lean 4 library
 (core only, no Mathlib) proves the reduction from Hamming distance to minimal
-multiples, checks every witness and the order of x in the kernel, proves the
-odd-weight facts for ECMA-182, and states each table row as a theorem whose only
-hypotheses are the logged exhaustive searches.
+multiples, checks every witness and the order of x in the kernel, and states each
+table row as a theorem whose only hypotheses are the logged exhaustive searches.
+For ECMA-182 it needs none up to HD 8: a BCH argument over GF(2^15) and a discrete
+logarithm modulo the generator's factor of degree 17 prove the HD 5–8 entries
+(126,701 and 65,470 bits) outright.
 
 # 1. The question
 
@@ -181,9 +183,10 @@ it together with the exhaustive bound.
 {{tables}}
 
 **What is new.** Against Koopman's 2019 page: the ECMA-182 cells HD 7–16 (blank
-or lower bounds there) are exact; Jones HD 8–12 and 14 are exact; ISO HD 4
-(a lower bound there) is exact; the NVMe row is new. Every cell Koopman lists
-as exact is reproduced exactly.
+or lower bounds there) are exact; Jones HD 8–14 are exact; ISO HD 4 (a lower
+bound there) is exact; the NVMe row is new. Every cell Koopman lists as exact is
+reproduced exactly. ECMA-182's cells up to HD 8 are also proved in Lean without
+any search (Section 5.2).
 
 The searches behind the table are {{nruns}} logged runs, {{hours}} hours of
 wall time on four cores.
@@ -199,15 +202,16 @@ of generators chosen for other reasons. The exceptions are structural.
 ECMA-182 is far worse than random at weight 4 (126,765 against a median of
 about four million) and far better at weight 6 (65,534 against 17,269): its
 factors are small, which brings weight-4 multiples early, and its BCH-like
-factors forbid weights 4 and 6 below $2 \cdot 32767$ (Section 5.2). It has no
+factors forbid weight 6 below $2 \cdot 32767$ (Section 5.2). It has no
 odd-weight multiples at all, which is why its HD entries come in pairs. The
 primitive generators reach the largest possible HD 3 length, $2^{64} - 65$ bits;
 ECMA-182's HD 3 length is $2 \cdot 32767 \cdot 131071 - 64$.
 
-## 5.2 ECMA-182: weight 6 has a proof
+## 5.2 ECMA-182: weights 4 and 6 have proofs
 
 Koopman's table stops at "HD = 7, 8: $\ge$ 32,768" for ECMA-182. The exact value
-is 65,470, and it follows from the structure of $g$, independently of the search.
+is 65,470, and it follows from the structure of $g$, independently of the search;
+so does the HD 5 and 6 value, 126,701.
 
 $g = (x+1)^2 m_1 m_3 m_5 p_{17}$ where $m_1 = x^{15} + x + 1$ is primitive (its
 root $\alpha$ has order $n = 32767$), $m_3$ and $m_5$ are the minimal
@@ -227,8 +231,26 @@ lowest term $x^0$ and degree $D < 2n$.
 
 Hence $L_6 \ge 2n = 65534$. Multiples of degree exactly 65534 exist, and the
 exhaustive `crtlog` search below 65,600 found 4,082 of them, all of the shape the
-proof leaves open, and none shorter. With $L_4 = 126765$ and odd weights
-impossible, HD 7 and 8 both hold up to exactly $65534 - 64 = 65{,}470$ bits.
+proof leaves open, and none shorter.
+
+**Weight 4.** Step 1 pairs four exponents as well, but below $4n$ a pair can be
+$n$, $2n$ or $3n$ apart. So a weight-4 multiple of degree $D < 4n$ is
+$f = 1 + x^{kn} + x^b + x^{b + jn}$ with $k, j \in \{1, 2, 3\}$, and $m_1 m_3 m_5$
+divides it automatically (it divides $1 + x^n$). Since $f(1) = 0$ (even
+weight), $(x+1)^2 \mid f$ exactly
+when the formal derivative of $f$ vanishes at 1, i.e. when the sum of the
+exponents, $(k + j)n + 2b$, is even: when $k + j$ is even. Everything else
+is decided modulo $p_{17}$. There $x$ has order $2^{17} - 1 = 131071$, a prime,
+so $x^b (1 + x^{jn}) = 1 + x^{kn}$ fixes $b$ modulo 131071, and $b < 4n < 131071$:
+$b = 0$ (the terms cancel, no pattern) for $k = j$, $b = 28464$ for
+$(k, j) = (1, 3)$ and $b = 102607$ for $(3, 1)$. The first is the witness, of
+degree $28464 + 3n = 126765$; the second has degree 135,374, beyond $4n$.
+Hence $L_4 = 126765$ without a search.
+
+With odd weights impossible, HD 5 and 6 hold up to exactly
+$126765 - 64 = 126{,}701$ bits and HD 7 and 8 up to $65534 - 64 = 65{,}470$.
+Section 6 proves both in Lean, with no search hypothesis. Weight 8 is out of
+this argument's reach: the BCH code of designed distance 7 has words of weight 8.
 
 ## 5.3 Open cells
 
@@ -242,8 +264,8 @@ the others are $10^{12}$ to $10^{13}$ probes for `hdfast`, hours each.
 # 6. The Lean proof
 
 The library `lean/Checksum` (Lean 4.36, core library only, `lake build --wfail`,
-no `sorry`; the whole library checks in about 25 seconds) states and proves the
-table rows.
+no `sorry`; the whole library checks in about 40 seconds on four cores) states
+and proves the table rows.
 
 **Specification** (`Checksum/Spec.lean`, the only file a reader must trust).
 A remainder is a natural number below $2^{64}$; multiplying by $x$ is
@@ -299,6 +321,18 @@ a search shows) are the two statements about minimal multiples.
 * `noneBelow_odd`: if $p$ has an odd number of set bits (i.e. $(x+1) \mid g$),
   there is no multiple of odd weight. The proof tracks the parity of the 64
   remainder bits, which `mulx` preserves.
+* `Bch.ecma_w6`, `Bch.ecma_w4`: Section 5.2 in Lean. `Gf.F` is
+  $\mathrm{GF}(2^{15}) = \mathrm{GF}(2)[x]/(x^{15} + x + 1)$ as an instance of
+  Lean's `Grind.CommRing` (a kernel walk over the powers of $x$ shows that they
+  reach every nonzero element; $u \cdot v$ applies $x^{\log u}$ to $v$).
+  A remainder is evaluated at a root $\gamma$ of $g$ in any ring where
+  multiplying by $\gamma$ is XOR-linear (`ev_synSum`), so the kernel checks
+  $g(\alpha) = g(\alpha^3) = g(\alpha^5) = 0$, $g(1 + \varepsilon) = 0$ in
+  $\mathrm{GF}(2)[\varepsilon]/\varepsilon^2$ and $g = 0$ modulo $p_{17}$. Instead
+  of the BCH bound, Newton's identities for four and six elements of
+  characteristic 2 (proved by `grind`) pair the positions. For weight 4, the
+  periods of an orbit of multiplication by $x$ modulo $p_{17}$ are closed under
+  gcd, so with $2^{17} - 1$ prime one kernel computation per $(k, j)$ fixes $b$.
 
 **The tables** (`Checksum/{Ecma,Jones,Nvme,Iso}.lean`, generated by
 `gen_lean.py`). Each file defines the generator, checks every witness by
@@ -308,14 +342,16 @@ as the fields of a structure `Searches`. Then, for instance,
 ```lean
 theorem Checksum.Nvme.table (S : Searches) :
     Entry p 3 18446744073709551551 ∧ Entry p 4 3279135603 ∧ ... ∧
-    EntryIn p 9 1015 4434 ∧ Entry p 10 1015 ∧ Entry p 11 522 ∧ ...
+    Entry p 9 1676 ∧ Entry p 10 1015 ∧ Entry p 11 522 ∧ ... ∧ EntryIn p 15 77 149 ∧ ...
+theorem Checksum.Ecma.hd5 : Entry p 5 126701      -- no hypothesis
+theorem Checksum.Ecma.hd7 : Entry p 7 65470       -- no hypothesis
 ```
 
 with `EntryIn p h lo hi` meaning that the entry exists and lies in
 $[lo, hi]$. The upper bound of every cell, the existence of every entry, and the
-cells that depend only on weights 2 and odd weights (HD 3 for all four
-generators, HD 4 for ECMA-182) are proved outright; the lower bounds take
-`Searches` as their only hypothesis. `#print axioms` shows `propext`,
+cells that depend only on weights 2, odd weights and ECMA-182's weights 4 and 6
+(HD 3 for all four generators, HD 3 to 8 for ECMA-182) are proved outright; the
+other lower bounds take `Searches` as their only hypothesis. `#print axioms` shows `propext`,
 `Classical.choice` and `Quot.sound` and nothing else: no `native_decide`, no
 `sorry`.
 
@@ -332,7 +368,7 @@ cross-checked (Section 4).
 ```sh
 make verify.checksum          # witnesses (Python, Rust), orders, ECMA proof
                               # premises, cross-checks, tables up to date
-cd lean && make verify        # the Lean library (about 25 s)
+cd lean && make verify        # the Lean libraries (Checksum: about 40 s)
 research/checksum-hd/rerun.sh quick   # re-run the shorter exact searches
 research/checksum-hd/rerun.sh all     # every search behind the table (hours)
 ```

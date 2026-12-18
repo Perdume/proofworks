@@ -15,12 +15,14 @@ term x^0) is known as an interval [lo, hi]:
                reports "none of degree < N" or, continuing an earlier one,
                "none of degree in [LO, N)"), hi = inf;
   odd w        impossible when (x+1) divides g: lo = hi = inf;
-  proof        PROVEN below (ECMA weight 6, see RESULTS.md);
+  proof        PROVEN below (ECMA weights 4 and 6, proved without a search in
+               RESULTS.md and in Lean, Checksum.Bch; their witnesses meet it);
   nothing      lo = w - 1 (a weight-w polynomial has degree >= w - 1).
 Koopman's entry for HD = h is min(L_2..L_{h-1}) - 64, so it is exact when the
 lower and upper ends agree, and an interval (witness above, search below)
 otherwise.
 """
+import math
 import os
 import re
 import sys
@@ -38,7 +40,7 @@ POLYS = [  # name, title, normal form, highest HD tabulated
     ("iso", "ISO 3309 (CRC-64/GO-ISO)", 0x1B, 5),  # Koopman's row stops at HD=5 too
 ]
 SHORT = {"ecma": "XZ / ECMA-182", "jones": "Redis / Jones", "nvme": "NVMe", "iso": "Go ISO"}
-PROVEN = {("ecma", 6): 65534}
+PROVEN = {("ecma", 4): 126765, ("ecma", 6): 65534}
 MAXW = 16
 
 
@@ -87,6 +89,8 @@ def lengths(name, poly):
         lb = logbound(name, w)
         if wb is not None and (wb[1] > wb[0] or (lb or 0) >= wb[0]):
             out[w] = (wb[0], wb[0], f"[witness](witnesses/{name}_w{w}.txt), exhaustive below {max(wb[1], lb or 0):,}")
+            if PROVEN.get((name, w)) == wb[0]:
+                out[w] = (wb[0], wb[0], out[w][2] + "; also proved (no search)")
         elif wb is not None:  # a witness, but the search has not reached its degree
             b = lb or (w - 1)
             out[w] = (b, wb[0], f"[witness](witnesses/{name}_w{w}.txt); [search](logs/{name}_w{w}.log) none below {b:,}")
@@ -198,9 +202,44 @@ def render_runlog():
     return "\n".join(md)
 
 
+def probes(n, w):
+    """hdfast's work for weight w below degree n: about C(n, b), b = w - 1 - (w-1)//2."""
+    return math.comb(n, w - 1 - (w - 1) // 2)
+
+
+def render_open():
+    """The cells that are not exact yet, and the searches that would settle them."""
+    md = ["| generator | HD | known range (bits) | what settles it |", "|---|---:|---|---|"]
+    for name, title, poly, top in POLYS:
+        L = lengths(name, poly)
+        for h, cell, kind in cells(L, top):
+            if kind == "exact":
+                continue
+            hi = min(L[w][1] for w in range(2, h))
+            needs = []
+            for w in range(3, h):
+                lo_w, hi_w, _ = L[w]
+                if lo_w == hi_w or lo_w >= hi:
+                    continue  # exact, or already above the witness
+                target = min(hi, hi_w)
+                if w > 3:
+                    cost = f"at most {probes(target, w):.1e} `hdfast` probes".replace("e+", "e")
+                else:
+                    cost = "one `hdsearch tri` run"
+                needs.append(f"weight {w} from {lo_w:,} to {target:,} ({cost})")
+            md.append(f"| {SHORT[name]} | {h} | {cell} | {'; '.join(needs)} |")
+    md.append("")
+    md.append("A search \"from a to b\" enumerates the weight-w multiples of degree in [a, b): "
+              "finding none settles the cell at its upper end, finding one lowers the upper end to "
+              "it (and usually ends the search early). Probe counts are worst cases, about "
+              "C(b, ceil((w-1)/2)); `hdfast` does 2 to 3 * 10^8 probes a second on 4 cores.")
+    return "\n".join(md)
+
+
 TARGETS = [  # file, marker, renderer
     (os.path.join(HERE, "RESULTS.md"), "table.py", render),
     (os.path.join(HERE, "RESULTS.md"), "runlog", render_runlog),
+    (os.path.join(HERE, "RESULTS.md"), "open", render_open),
     (os.path.join(HERE, "..", "..", "crates", "checksum", "README.md"), "table.py", render_readme),
 ]
 

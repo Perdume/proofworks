@@ -27,7 +27,7 @@ make lean          # elan fetches the pinned toolchain on first use
 | `Sortnet` | `crates/sortnet` | the 0-1 principle, a sound checker, and that the stored networks for 28 to 32 keys and the 8-, 16- and 32-key kernel networks sort every input of every total preorder ([details](Sortnet/README.md)) | ~17 s |
 | `Covarr` | `crates/covarr` | every certificate in `catalog/` up to 50,000 cells is the covering array its header names; 16 exact covering array numbers ([details](Covarr/README.md)) | under a minute |
 | `Srscert` | `crates/srscert` | 45 residue-class theorems for the Collatz map and the `S` map, from the definition of the maps ([details](../research/collatz/RESULTS.md)) | ~4 min |
-| `Checksum` | `crates/checksum` (research OP-20) | the CRC-64 Hamming distance table rows of ECMA-182, Jones, NVMe and ISO: HD reduces to minimal multiples, every witness and the order of `x` are checked by the kernel, no odd weights for ECMA-182; lower bounds take the logged exhaustive searches as hypotheses ([details](Checksum/README.md)) | ~25 s |
+| `Checksum` | `crates/checksum` (research OP-20) | the CRC-64 Hamming distance table rows of ECMA-182, Jones, NVMe and ISO: HD reduces to minimal multiples, every witness and the order of `x` are checked by the kernel, no odd weights for ECMA-182, and ECMA-182's HD 3 to 8 are proved with no search (a BCH argument in `GF(2^15)` and its degree-17 factor); the other lower bounds take the logged exhaustive searches as hypotheses ([details](Checksum/README.md)) | ~40 s |
 
 Generated sources: `Medianet/Kernels.lean` is generated from the `.mm` files by
 `Medianet/gen_kernels.py`; `make verify` here (target `medianet-sync`) and the medianet

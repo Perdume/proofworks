@@ -54,7 +54,7 @@ and a lower bound is claimed only for degrees some run enumerated.
 python3 -I research/checksum-hd/verify_witnesses.py        # every witness divides (Python)
 cargo run -q -p checksum -- witness research/checksum-hd/witnesses/*.txt   # same, Rust
 python3 -I research/checksum-hd/orders.py                  # HD=3 lengths: order of x, prime certificate
-python3 -I research/checksum-hd/ecma_bch.py               # premises of the ECMA-182 weight-6 proof
+python3 -I research/checksum-hd/ecma_bch.py               # premises of the ECMA-182 weight-4 and -6 proofs
 python3 -I research/checksum-hd/gen_known.py --check       # the crate's built-in table matches
 python3 -I research/checksum-hd/table.py --check           # RESULTS.md and the crate README tables match
 python3 -I research/checksum-hd/gen_lean.py --check        # the Lean table rows match
@@ -82,8 +82,11 @@ both kernels, with forced partitions and table splits.
 `lean/Checksum` (see [its README](../../lean/Checksum/README.md)) proves the
 reduction from Hamming distance to minimal multiples, checks every witness and
 the order of `x` in the kernel, and states each row of the table as a theorem
-whose only hypotheses are the logged searches. `gen_lean.py` writes the four
-table files from the same function as `table.py`.
+whose only hypotheses are the logged searches. For ECMA-182 the weight-4 and
+weight-6 bounds, and so HD 3 to 8, need no search: `Checksum.Bch` proves them
+from the BCH structure of the generator (RESULTS.md, "ECMA-182: weights 4 and
+6"). `gen_lean.py` writes the four table files from the same function as
+`table.py`.
 
 [paper/](paper/) is the write-up (`paper.md`, built into `paper.pdf` by
 `paper/build.py`, which fills the tables from `table.py`).

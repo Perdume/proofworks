@@ -12,27 +12,30 @@ the smallest degree of a weight-`w` multiple of the generator (see
 
 Cells of Koopman's table that were blank (`?`) or only a lower bound (`>=`),
 now settled (data-word lengths in bits; each has a witness file and an
-exhaustive search below it):
+exhaustive search below it, and the ECMA-182 cells up to HD 8 also have a
+search-free proof, checked in Lean):
 
 | generator | HD | now | Koopman 2019 |
 |---|---:|---:|---:|
-| ECMA-182 (xz, Go `crc64.ECMA`) | 7, 8 | **65,470** (also proved, below) | >= 32,768 |
+| ECMA-182 (xz, Go `crc64.ECMA`) | 7, 8 | **65,470** (proved, below) | >= 32,768 |
 | | 9, 10 | **1,339** | ? |
-| | 11, 12 | **460** | >= 168 / ? |
+| | 11, 12 | **460** | ? (>= 168) / ? |
 | | 13, 14 | **171** | ? |
 | | 15, 16 | **88** | ? |
-| Jones (Redis) | 8 | **4,938** | >= 1,024 |
+| Jones (Redis) | 8 | **4,938** | ? (>= 1,024) |
 | | 9 | **1,951** | ? |
 | | 10 | **653** | ? |
-| | 11 | **463** | >= 163 |
-| | 12 | **273** | >= 109 |
-| | 14 | **153** | >= 75 |
+| | 11 | **463** | ? (>= 163) |
+| | 12 | **273** | ? (>= 109) |
+| | 13 | **237** | ? (>= 88) |
+| | 14 | **153** | ? (>= 75) |
 | ISO (Go `crc64.ISO`) | 4 | **2,302,312,099** | >= 500,000,000 |
 
 The NVMe polynomial (CRC-64/NVME, Rocksoft `0xad93d23594c93659`) is not in
-Koopman's table at all; its row is new: HD 3 to 8 exact (HD=4 holds up to
-3,279,135,603 bits, HD=6 up to 142,570, HD=8 up to 4,434), and HD 10, 12 and
-14 exact (1,015, 337 and 149 bits).
+Koopman's table at all; its row is new: HD 3 to 14 exact (HD=4 holds up to
+3,279,135,603 bits, HD=6 up to 142,570, HD=8 up to 4,434, HD=9 up to 1,676,
+HD=10 up to 1,015, HD=11 up to 522, HD=12 up to 337, HD=13 up to 219 and
+HD=14 up to 149), and HD 15 lies between 77 and 149.
 
 Every cell of Koopman's table that this work recomputed agrees with it (see
 the last section). The cells still open are listed under "What was searched,
@@ -44,7 +47,8 @@ and what was not", each with the range it is known to lie in.
 make verify.checksum                                   # everything below, about a minute
 python3 -I research/checksum-hd/verify_witnesses.py    # each witness divides its generator (Python)
 cargo run -q --release -p checksum -- witness research/checksum-hd/witnesses/*.txt   # same, in Rust
-python3 -I research/checksum-hd/ecma_bch.py            # premises of the ECMA weight-6 proof
+python3 -I research/checksum-hd/ecma_bch.py            # premises of the ECMA weight-4 and -6 proofs
+make -C lean checksum-sync && (cd lean && lake build Checksum --wfail)   # the Lean proofs
 python3 -I research/checksum-hd/table.py --check       # the tables below follow from the files
 cargo run -q --release -p checksum -- hd crc64redis -n 5000   # the crate's own HD profile
 ```
@@ -92,9 +96,9 @@ lists the `L_w` behind the entries and their evidence.
 |---:|---:|---|
 | 2 | 8,589,606,914 | order of x |
 | 3 | inf | odd weight: x+1 divides g |
-| 4 | 126,765 | [witness](witnesses/ecma_w4.txt), exhaustive below 126,800 |
+| 4 | 126,765 | [witness](witnesses/ecma_w4.txt), exhaustive below 126,800; also proved (no search) |
 | 5 | inf | odd weight: x+1 divides g |
-| 6 | 65,534 | [witness](witnesses/ecma_w6.txt), exhaustive below 65,600 |
+| 6 | 65,534 | [witness](witnesses/ecma_w6.txt), exhaustive below 65,600; also proved (no search) |
 | 7 | inf | odd weight: x+1 divides g |
 | 8 | 1,403 | [witness](witnesses/ecma_w8.txt), exhaustive below 1,851 |
 | 9 | inf | odd weight: x+1 divides g |
@@ -194,15 +198,20 @@ lists the `L_w` behind the entries and their evidence.
 
 <!-- table.py end -->
 
-## ECMA-182: why weight 6 needs 65,534 bits
+## ECMA-182: weights 4 and 6, proved
 
 Koopman's table stops at "HD=7, HD=8: >= 32,768" for ECMA-182. The exact value
-is 65,470, and it has a short proof as well as the search.
+is 65,470, and it has a short proof as well as the search; so does the HD 5
+and 6 value, 126,701. Both proofs are checked in Lean (`Checksum.Bch.ecma_w6`
+and `ecma_w4`), so the Lean theorems for ECMA-182 HD 3 to 8 have no search
+hypothesis.
 
 `g = (x+1)^2 * m1 * m3 * m5 * p17` where `m1 = x^15 + x + 1` is primitive (its root
 `a` has order `n = 32767`), `m3` and `m5` are the minimal polynomials of `a^3` and
-`a^5`, and `p17` has degree 17 (`ecma_bch.py` checks each of these facts). Let
-`f` be a weight-6 multiple of `g` with lowest term `x^0` and degree `D < 2n`.
+`a^5`, and `p17` has degree 17 and is primitive too: `x` has order
+`2^17 - 1 = 131071`, a prime, modulo `p17` (`ecma_bch.py` checks each of these
+facts). Let `f` be a weight-6 multiple of `g` with lowest term `x^0` and degree
+`D < 2n`.
 
 1. Reduce the exponents of `f` mod `n`. Since `a^n = 1`, the reduced word `f'`
    still vanishes at `a^1 .. a^6`, so it lies in the length-`n` BCH code with
@@ -216,9 +225,34 @@ is 65,470, and it has a short proof as well as the search.
 So every weight-6 multiple has degree at least `2n = 65534`. Multiples of degree
 exactly 65534 exist (`1 + x^n + x^a + x^b` times `1 + x^n`, when `p17` and `x+1`
 divide the second factor); the exhaustive `crtlog` search below 65,600 found
-4,082 of them and none shorter, matching the proof. Weight 4 needs 126,765
-and the odd weights are impossible (`(x+1) | g`), so HD >= 7 and HD >= 8 both
-hold up to exactly `65534 - 64 = 65,470` data bits.
+4,082 of them and none shorter, matching the proof.
+
+**Weight 4.** Step 1 pairs four exponents too, but below `4n` the two
+exponents of a pair can be `n`, `2n` or `3n` apart. So a weight-4 multiple of
+degree `D < 4n` is `f = 1 + x^(k*n) + x^b + x^(b + j*n)` with `k, j` in
+`{1, 2, 3}`, and `m1 * m3 * m5` divides it automatically (it divides
+`1 + x^n`). `(x+1)^2 | f` exactly when the sum of the exponents,
+`(k + j)*n + 2b`, is even, i.e. when `k + j` is even. The rest is decided
+modulo `p17`, where `x` generates every nonzero residue: `x^b * (1 + x^(j*n)) =
+1 + x^(k*n)` fixes `b` modulo 131071, and `b < 4n < 131071`. The solutions are
+`b = 0` for `k = j` (the terms cancel: no pattern), `b = 28464` for
+`(k, j) = (1, 3)` and `b = 102607` for `(3, 1)`. The first is the witness, of
+degree `28464 + 3n = 126765`; the second has degree 135,374 (beyond `4n`). So
+`L_4 = 126765` with no search, and the exhaustive search below 126,800 agrees.
+
+The odd weights are impossible (`(x+1) | g`), so HD >= 5 and HD >= 6 hold up to
+exactly `126765 - 64 = 126,701` data bits, and HD >= 7 and HD >= 8 up to
+exactly `65534 - 64 = 65,470`. Weight 8 is out of this argument's reach: the
+BCH code of designed distance 7 has words of weight 8.
+
+In Lean (`lean/Checksum/Gf.lean`, `Bch.lean`): `GF(2^15)` is built as a
+commutative ring of characteristic 2 on 15-bit words, `ev` evaluates a
+polynomial at a field element and is a ring map on the `mulx` remainders, and
+`grind` checks the Newton identities that force a weight-4 or weight-6 word
+vanishing at `a, a^3, a^5` (hence at `a .. a^6`) to pair up. The order of `x`
+modulo `p17` is a kernel computation plus a primality certificate for 131071;
+`b` is then unique because the period of `x` divides every exponent it fixes
+(a `Nat.gcd` induction).
 
 ## What was searched, and what was not
 
@@ -299,29 +333,34 @@ lower bound for that weight). Commands are in the logs and witness headers;
 
 <!-- runlog end -->
 
-Searching stopped at the 8-hour budget the brief sets (about 7 hours of
-searching on 4 cores, 15:50 to 22:48 UTC). The cells that stay open, with the
-range they are known to lie in (from the tables above) and what would close
-them:
+Round 1 (2026-12-09) stopped at the 8-hour budget the brief set (about 7 hours
+of searching on 4 cores, 15:50 to 22:48 UTC). Round 2 (2026-12-18) added
+`hdfast` and continued the open cells one search at a time. The cells still
+open, with the range they are known to lie in (from the tables above) and the
+search that would settle each:
 
-| generator | HD | known range (bits) | what is missing | estimated cost |
-|---|---:|---|---|---|
-| Jones | 4 | 1,999,999,936 .. 12,296,205,748 | weight-3 search from 2*10^9 to Koopman's 1.23*10^10 (Koopman's value is exact; our witness meets it from above) | ~30 min, `hdsearch tri` |
-| Jones | 13 | 232 .. 273 (Koopman >= 88) | weight 12 from 296 to 337 (the run at 332 was stopped at the budget) | ~10^12 lookups, ~1.5 h |
-| Jones | 15, 16 | <= 153 (Koopman >= 66) | weight 14 below 217 and weight 15 below that | ~4*10^12 lookups, hours |
-| ECMA-182 | 17 | <= 88 (Koopman >= 60) | weight 16 below 152 | ~6*10^12 lookups, hours |
-| NVMe | 9 | 1,015 .. 4,434 | weight 8 from 1,079 to 4,498 (the minimum is probably near 2,000, as for Jones) | ~10^12 lookups, ~1 h |
-| NVMe | 11 | 337 .. 1,015 | weight 10 from 401 to 1,079 | ~7*10^11, ~45 min |
-| NVMe | 13 | 149 .. 337 | weight 12 from 213 to 401 | ~10^12, ~1 h |
-| NVMe | 15, 16 | <= 149 | weights 14 and 15 below 213 | hours |
+<!-- open begin -->
 
-ISO 3309 is tabulated to HD=5 only, as in Koopman's table; its HD=4 cell was
-the open one.
+| generator | HD | known range (bits) | what settles it |
+|---|---:|---|---|
+| XZ / ECMA-182 | 17 | 43 .. 88 | weight 16 from 107 to 152 (at most 5.9e12 `hdfast` probes) |
+| Redis / Jones | 4 | 1,999,999,936 .. 12,296,205,748 | weight 3 from 2,000,000,000 to 12,296,205,812 (one `hdsearch tri` run) |
+| Redis / Jones | 15 | <= 153 | weight 14 from 13 to 217 (at most 4.1e12 `hdfast` probes) |
+| Redis / Jones | 16 | <= 153 | weight 14 from 13 to 217 (at most 4.1e12 `hdfast` probes); weight 15 from 14 to 217 (at most 4.1e12 `hdfast` probes) |
+| NVMe | 15 | 77 .. 149 | weight 14 from 141 to 213 (at most 3.6e12 `hdfast` probes) |
+| NVMe | 16 | <= 149 | weight 14 from 141 to 213 (at most 3.6e12 `hdfast` probes); weight 15 from 14 to 213 (at most 3.6e12 `hdfast` probes) |
 
-Run times in the table above are wall-clock and include time a search spent
-paused: from 18:35 UTC a small scheduler ran one search at a time (SIGSTOP on
-the others), because several 4-thread searches on 4 cores were evicting each
-other's tables and getting less done in total.
+A search "from a to b" enumerates the weight-w multiples of degree in [a, b): finding none settles the cell at its upper end, finding one lowers the upper end to it (and usually ends the search early). Probe counts are worst cases, about C(b, ceil((w-1)/2)); `hdfast` does 2 to 3 * 10^8 probes a second on 4 cores.
+
+<!-- open end -->
+
+None of them needs a new idea, only search time. ISO 3309 is tabulated to
+HD=5 only, as in Koopman's table; its HD=4 cell was the open one.
+
+Run times in the run table are wall-clock and include time a search spent
+paused: on 2026-12-09, from 18:35 UTC, a small scheduler ran one search at a
+time (SIGSTOP on the others), because several 4-thread searches on 4 cores were
+evicting each other's tables and getting less done in total.
 
 ## Agreement with the published values
 
