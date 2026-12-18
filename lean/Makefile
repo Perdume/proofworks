@@ -7,7 +7,7 @@
 #                 medianet-sync).
 LAKE ?= lake
 
-.PHONY: verify deps sortnet-networks floatproof-sync medianet-sync
+.PHONY: verify deps sortnet-networks floatproof-sync medianet-sync locarr-arrays
 
 # No package dependencies: the manifest must list none.
 deps:
@@ -27,6 +27,10 @@ floatproof-sync:
 	@python3 ../crates/floatproof/tools/lean_hits.py --check
 	@python3 ../crates/floatproof/tools/lean_certs.py --check
 
-verify: deps sortnet-networks medianet-sync floatproof-sync
+# Locarr/Arrays.lean copies certificates of crates/locarr/catalog: fail if a copy differs.
+locarr-arrays:
+	@python3 scripts/locarr_arrays.py --check
+
+verify: deps sortnet-networks medianet-sync floatproof-sync locarr-arrays
 	@command -v $(LAKE) >/dev/null || { echo 'lean: lake not found (install elan: https://github.com/leanprover/elan; the toolchain comes from lean/lean-toolchain)'; exit 1; }
 	$(LAKE) build --wfail
