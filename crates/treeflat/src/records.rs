@@ -49,7 +49,9 @@ pub struct ApiError {
     pub explain: &'static str,
 }
 
-/// data.go.kr's common error codes (공공데이터포털 OpenAPI 에러 코드).
+/// data.go.kr's common error codes (공공데이터포털 OpenAPI 에러 코드): the providers' table and
+/// the gateway's (selectErrCodePopupView.do, 2026-12-18), which adds 23, 29, two more names
+/// for 20 and SERVICETIMEOUT_ERROR for 05.
 const DATA_GO_KR: &[(u32, &str, &str)] = &[
     (
         1,
@@ -60,6 +62,7 @@ const DATA_GO_KR: &[(u32, &str, &str)] = &[
     (3, "NODATA_ERROR", "조건에 맞는 데이터가 없어요"),
     (4, "HTTP_ERROR", "제공기관 서버와 통신하지 못했어요(HTTP 오류). 잠시 뒤 다시 요청해 주세요"),
     (5, "SERVICETIME_OUT", "제공기관 서버가 제때 응답하지 않았어요. 잠시 뒤 다시 요청해 주세요"),
+    (5, "SERVICETIMEOUT_ERROR", "제공기관 서버가 제때 응답하지 않았어요. 잠시 뒤 다시 요청해 주세요"),
     (
         10,
         "INVALID_REQUEST_PARAMETER_ERROR",
@@ -71,7 +74,17 @@ const DATA_GO_KR: &[(u32, &str, &str)] = &[
         "꼭 넣어야 하는 요청 변수가 빠졌어요. 활용 가이드의 필수 항목을 확인해 주세요",
     ),
     (12, "NO_OPENAPI_SERVICE_ERROR", "요청한 오픈API 서비스가 없거나 폐기됐어요. 요청 주소를 확인해 주세요"),
-    (20, "SERVICE_ACCESS_DENIED_ERROR", "서비스 접근이 거부됐어요. 이 API의 활용 신청이 승인됐는지 확인해 주세요"),
+    (
+        20,
+        "SERVICE_ACCESS_DENIED_ERROR",
+        "서비스 접근이 거부됐어요. 요청 주소에 인증키(serviceKey)를 넣었는지, 이 API의 활용 신청이 승인됐는지 확인해 주세요",
+    ),
+    (
+        20,
+        "SERVICE_KEY_IS_NULL",
+        "요청에 인증키가 없어요. 요청 주소에 공공데이터포털에서 받은 인증키(serviceKey)를 넣어 주세요",
+    ),
+    (20, "PERMISSION_DENIED", "접근 권한 확인에서 거부됐어요. 이 API의 활용 신청과 승인 상태를 확인해 주세요"),
     (
         21,
         "TEMPORARILY_DISABLE_THE_SERVICEKEY_ERROR",
@@ -81,6 +94,16 @@ const DATA_GO_KR: &[(u32, &str, &str)] = &[
         22,
         "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR",
         "하루 요청 한도(트래픽)를 넘었어요. 내일 다시 요청하거나 활용 신청에서 트래픽 늘리기를 신청해 주세요",
+    ),
+    (
+        23,
+        "LIMITED_NUMBER_OF_SERVICE_REQUESTS_PER_SECOND_EXCEEDS_ERROR",
+        "1초에 보낼 수 있는 요청 수를 넘었어요. 잠시 뒤 요청 사이에 간격을 두고 다시 받아 주세요",
+    ),
+    (
+        29,
+        "BLACKLIST_IP_ACCESS_ERROR",
+        "차단된 IP에서 요청했어요. 요청한 컴퓨터(서버)의 IP를 확인하고, 차단을 풀어야 하면 공공데이터 활용지원센터에 문의해 주세요",
     ),
     (
         30,
@@ -112,8 +135,10 @@ pub fn explain(code: &str, message: &str) -> &'static str {
         .map_err(|_| ())
         .and_then(|n| if c.bytes().all(|b| b.is_ascii_digit()) { Ok(n) } else { Err(()) })
     {
-        if let Some(e) = DATA_GO_KR.iter().find(|e| e.0 == n) {
-            return e.2;
+        // Code 20 comes with three names; prefer the one the answer carries.
+        let mut same = DATA_GO_KR.iter().filter(|e| e.0 == n).peekable();
+        if let Some(first) = same.peek().copied() {
+            return same.find(|e| message.contains(e.1)).unwrap_or(first).2;
         }
     }
     for (_, name, why) in DATA_GO_KR {
