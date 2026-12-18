@@ -4,7 +4,7 @@
 //! {"input":["1반.zip","안내문.hwp"],"ok":false,
 //!  "findings":[{"rule":"copycheck/shared-passage","severity":"medium","message":"…","a":0,"b":3,"shared_chars":120}, …],
 //!  "options":{"k":12,"w":8,"guarantee":19,"min_shared":2,"fold_case":true,"fold_width":true,"unicode":"15.1.0"},
-//!  "docs":[{"id":"김민수/독후감.hwp","format":"hwp","encoding":null,"chars":2191,"own_chars":2150,"fingerprints":332,"warnings":[]}, …],
+//!  "docs":[{"name":"김민수/독후감.hwp","format":"hwp","encoding":null,"chars":2191,"own_chars":2150,"fingerprints":332,"warnings":[]}, …],
 //!  "skipped":[{"name":"박지아/독후감.jpg","reason":"image","message":"…"}],
 //!  "handouts":[{"name":"안내문.hwp","format":"hwp","chars":96}],"handouts_skipped":[],"ignored":2,
 //!  "pairs":[{"a":0,"b":3,"shared_fingerprints":14,"shared_chars":120,"shared_a":120,"shared_b":120,
@@ -99,12 +99,7 @@ pub fn findings(c: &Check) -> Vec<String> {
 }
 
 fn finding(rule: &str, severity: &str, message: &str, extra: &str) -> String {
-    format!(
-        "{{\"rule\":{},\"severity\":{},\"message\":{},{extra}}}",
-        string(rule),
-        string(severity),
-        string(message)
-    )
+    format!("{{\"rule\":{},\"severity\":{},\"message\":{},{extra}}}", string(rule), string(severity), string(message))
 }
 
 fn skipped_list(out: &mut String, list: &[Skipped]) {
@@ -145,7 +140,7 @@ pub fn report(c: &Check, texts: bool) -> String {
         }
         let _ = write!(
             s,
-            "{{\"id\":{},\"format\":\"{}\",\"encoding\":{},\"chars\":{},\"own_chars\":{},\"fingerprints\":{},\"warnings\":[",
+            "{{\"name\":{},\"format\":\"{}\",\"encoding\":{},\"chars\":{},\"own_chars\":{},\"fingerprints\":{},\"warnings\":[",
             string(&d.name),
             d.format.id(),
             d.encoding.map_or(String::from("null"), string),

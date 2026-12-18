@@ -340,9 +340,7 @@ fn starts_item(s: &str) -> bool {
     let t = s.trim_start();
     let mut cs = t.chars();
     let Some(c0) = cs.next() else { return false };
-    if article_heading(t)
-        || t.starts_with('제') && t.chars().nth(1).is_some_and(|c| c.is_ascii_digit())
-    {
+    if article_heading(t) || t.starts_with('제') && t.chars().nth(1).is_some_and(|c| c.is_ascii_digit()) {
         return true;
     }
     if "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉠㉡㉢㉣㉤㉮㉯㉰㉱㉲○◦●□■▪▫◆◇※•·-–*".contains(c0)

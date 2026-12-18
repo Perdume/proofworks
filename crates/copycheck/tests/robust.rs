@@ -91,12 +91,18 @@ fn damaged_files_never_panic() {
             let name = format!("m.{ext}");
             let c = check(&[Input::new(&name, &m), Input::new("s03.txt", &good)], &[], &o);
             assert!(c.docs.len() + c.skipped.len() >= 2);
-            let c = check(&[Input::new("s03.txt", &good), Input::new("s01.txt", &bases[0].1)], &[Input::new(&name, &m)], &o);
+            let c = check(
+                &[Input::new("s03.txt", &good), Input::new("s01.txt", &bases[0].1)],
+                &[Input::new(&name, &m)],
+                &o,
+            );
             assert_eq!(c.docs.len(), 2);
             n += 1;
         }
     }
-    println!("damage: {n} mutated files (10 kinds) read alone, compared and used as the assignment sheet: no panic ({read_ok} read, {refused} refused)");
+    println!(
+        "damage: {n} mutated files (10 kinds) read alone, compared and used as the assignment sheet: no panic ({read_ok} read, {refused} refused)"
+    );
 }
 
 /// Patches the uncompressed size of the entry `name` in a ZIP's central directory and local
@@ -126,11 +132,19 @@ fn an_entry_that_claims_4_gb_is_refused() {
     forge_size(&mut z, "s02.txt", 0xFFFF_FFF0);
     let c = check(&[Input::new("class.zip", &z)], &[], &Options::default());
     let names: Vec<&str> = c.docs.iter().map(|d| d.name.as_str()).collect();
-    assert_eq!(names, ["s01.txt", "s03.txt"], "{:?}", c.skipped.iter().map(|s| (&s.name, s.error.id())).collect::<Vec<_>>());
+    assert_eq!(
+        names,
+        ["s01.txt", "s03.txt"],
+        "{:?}",
+        c.skipped.iter().map(|s| (&s.name, s.error.id())).collect::<Vec<_>>()
+    );
     assert_eq!(c.skipped.len(), 1);
     assert!(matches!(c.skipped[0].error.id(), "too-big" | "broken"), "{}", c.skipped[0].error.id());
     assert_eq!(c.pairs.len(), 1, "s01 and s03 still compared");
-    println!("forged: an archive entry that claims 4 GB is refused ({}), the other two essays compared", c.skipped[0].error.id());
+    println!(
+        "forged: an archive entry that claims 4 GB is refused ({}), the other two essays compared",
+        c.skipped[0].error.id()
+    );
 }
 
 fn random_text(r: &mut Rng, chars: usize) -> String {
@@ -178,7 +192,8 @@ fn speed() {
         let piece: String = essays[k].chars().skip(500).take(300).collect();
         essays[60 + k].push_str(&piece);
     }
-    let bytes: Vec<(String, Vec<u8>)> = essays.iter().enumerate().map(|(i, e)| (format!("{i:03}.txt"), e.as_bytes().to_vec())).collect();
+    let bytes: Vec<(String, Vec<u8>)> =
+        essays.iter().enumerate().map(|(i, e)| (format!("{i:03}.txt"), e.as_bytes().to_vec())).collect();
     let inputs: Vec<Input> = bytes.iter().map(|(n, b)| Input::new(n, b)).collect();
     let t = Instant::now();
     let c = check(&inputs, &[], &o);

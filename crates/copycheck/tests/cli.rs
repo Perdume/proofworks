@@ -129,7 +129,9 @@ fn a_folder_of_the_class() {
     assert_eq!(canon(&c), expected());
     assert_eq!(std::fs::read(&x).unwrap(), xlsx::workbook(&c));
     std::fs::remove_dir_all(&dir).unwrap();
-    println!("cli: a folder per student in 6 formats: the 6 pairs in --json (5 shared-passage, 1 shared-via-other), --xlsx = the library's workbook");
+    println!(
+        "cli: a folder per student in 6 formats: the 6 pairs in --json (5 shared-passage, 1 shared-via-other), --xlsx = the library's workbook"
+    );
 }
 
 #[test]
@@ -151,5 +153,7 @@ fn text_and_options() {
     assert!(field(&k, "options").starts_with("{\"k\":20,\"w\":4"), "{k}");
     let all = out(&run(&["--json", "--min-shared", "1", &a, &b], None));
     assert!(field(&all, "options").contains("\"min_shared\":1"));
-    println!("cli: --text = the library's text for .hwp, PDF, CP949 and ODT, a scanned PDF refused; -k, -w, --min-shared reach the options");
+    println!(
+        "cli: --text = the library's text for .hwp, PDF, CP949 and ODT, a scanned PDF refused; -k, -w, --min-shared reach the options"
+    );
 }

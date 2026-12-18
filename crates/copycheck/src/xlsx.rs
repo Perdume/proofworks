@@ -85,11 +85,14 @@ pub fn workbook(c: &Check) -> Vec<u8> {
     w.start_sheet("같은 구간", SheetOptions { header_rows: 1, text_columns: vec![1, 3], autofilter: true });
     header(&mut w, &["짝 순위", "과제 1", "과제 1 줄", "과제 2", "과제 2 줄", "글자 수", "과제 1의 글", "과제 2의 글"]);
     for (k, p) in c.pairs.iter().enumerate() {
-        let (oa, ob) =
-            (simdoc::json::Offsets::new(c.corpus.text(p.a)), simdoc::json::Offsets::new(c.corpus.text(p.b)));
+        let (oa, ob) = (simdoc::json::Offsets::new(c.corpus.text(p.a)), simdoc::json::Offsets::new(c.corpus.text(p.b)));
         for s in &p.spans {
-            let (rank, la, lb, len) =
-                ((k + 1).to_string(), oa.at(s.a.start).1.to_string(), ob.at(s.b.start).1.to_string(), s.len().to_string());
+            let (rank, la, lb, len) = (
+                (k + 1).to_string(),
+                oa.at(s.a.start).1.to_string(),
+                ob.at(s.b.start).1.to_string(),
+                s.len().to_string(),
+            );
             w.push_row_styled(&[
                 n(&rank),
                 t(name(p.a)),
@@ -123,15 +126,7 @@ pub fn workbook(c: &Check) -> Vec<u8> {
         let top = mine.iter().cloned().fold(0.0f64, f64::max);
         let (chars, count, top) = (c.corpus.own_len(i).to_string(), mine.len().to_string(), pct(top));
         let warn = d.warnings.join(" ");
-        w.push_row_styled(&[
-            t(&d.name),
-            t(d.format.label_ko()),
-            t("비교함"),
-            n(&chars),
-            n(&count),
-            n(&top),
-            t(&warn),
-        ]);
+        w.push_row_styled(&[t(&d.name), t(d.format.label_ko()), t("비교함"), n(&chars), n(&count), n(&top), t(&warn)]);
     }
     for s in &c.skipped {
         let msg = s.error.message_ko();
@@ -163,7 +158,11 @@ pub fn workbook(c: &Check) -> Vec<u8> {
             if c.options.min_shared <= 1 {
                 String::from("같은 지문이 하나라도 있는 짝")
             } else {
-                format!("같은 지문이 {}개 이상이거나 {}자 이상 같은 구간이 있는 짝", c.options.min_shared, o.guarantee())
+                format!(
+                    "같은 지문이 {}개 이상이거나 {}자 이상 같은 구간이 있는 짝",
+                    c.options.min_shared,
+                    o.guarantee()
+                )
             },
         ),
         (

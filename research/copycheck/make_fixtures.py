@@ -84,4 +84,5 @@ def main():
     print(f'make_fixtures: {len(NAMES)} texts written as .cp949.txt, .docx, .odt, .pdf, .hwpx in {out}')
 
 
-main()
+if __name__ == '__main__':
+    main()

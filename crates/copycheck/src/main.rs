@@ -60,7 +60,8 @@ fn number(it: &mut dyn Iterator<Item = String>, name: &str) -> Result<usize, Str
 }
 
 fn parse(argv: Vec<String>) -> Result<Args, String> {
-    let mut a = Args { files: Vec::new(), exclude: Vec::new(), opts: Options::default(), json: false, text: false, xlsx: None };
+    let mut a =
+        Args { files: Vec::new(), exclude: Vec::new(), opts: Options::default(), json: false, text: false, xlsx: None };
     let mut it = argv.into_iter();
     while let Some(s) = it.next() {
         match s.as_str() {
@@ -129,7 +130,8 @@ fn read(path: &str) -> Result<Vec<u8>, String> {
 }
 
 fn text_report(c: &Check, out: &mut dyn Write) -> std::io::Result<()> {
-    let excluded = if c.handouts.is_empty() { String::new() } else { format!("(안내문 {}개는 빼고)", c.handouts.len()) };
+    let excluded =
+        if c.handouts.is_empty() { String::new() } else { format!("(안내문 {}개는 빼고)", c.handouts.len()) };
     if c.pairs.is_empty() {
         writeln!(out, "과제 {}개를 비교했어요{excluded}. 같은 구간이 있는 짝은 없어요.", c.docs.len())?;
     } else {
@@ -137,8 +139,7 @@ fn text_report(c: &Check, out: &mut dyn Write) -> std::io::Result<()> {
     }
     for (k, p) in c.pairs.iter().enumerate() {
         writeln!(out, "\n{}. {}", k + 1, json::pair_message(c, p))?;
-        let (oa, ob) =
-            (simdoc::json::Offsets::new(c.corpus.text(p.a)), simdoc::json::Offsets::new(c.corpus.text(p.b)));
+        let (oa, ob) = (simdoc::json::Offsets::new(c.corpus.text(p.a)), simdoc::json::Offsets::new(c.corpus.text(p.b)));
         for s in &p.spans {
             writeln!(
                 out,

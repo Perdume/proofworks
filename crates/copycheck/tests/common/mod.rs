@@ -62,7 +62,11 @@ pub fn canon(c: &Check) -> Vec<String> {
 
 /// The expected pairs of the class (tests/data/class/expected.tsv), comments left out.
 pub fn expected() -> Vec<String> {
-    text("class/expected.tsv").lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).map(String::from).collect()
+    text("class/expected.tsv")
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .map(String::from)
+        .collect()
 }
 
 /// A Hangul 5.0 file with one paragraph per non-empty line (hwp5read's format writer).
@@ -156,8 +160,7 @@ pub fn class_file(name: &str, ext: &str) -> Vec<u8> {
 
 /// The class in one format, with the assignment sheet in `handout_ext` (or none).
 pub fn class_check(ext: &str, handout_ext: Option<&str>, opts: &Options) -> Check {
-    let files: Vec<(String, Vec<u8>)> =
-        STUDENTS.iter().map(|s| (format!("{s}.{ext}"), class_file(s, ext))).collect();
+    let files: Vec<(String, Vec<u8>)> = STUDENTS.iter().map(|s| (format!("{s}.{ext}"), class_file(s, ext))).collect();
     let inputs: Vec<Input> = files.iter().map(|(n, b)| Input::new(n, b)).collect();
     let h = handout_ext.map(|e| (format!("handout.{e}"), class_file("handout", e)));
     let handouts: Vec<Input> = h.iter().map(|(n, b)| Input::new(n, b)).collect();

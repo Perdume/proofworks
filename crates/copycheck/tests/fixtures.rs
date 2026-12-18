@@ -80,7 +80,11 @@ fn an_archive_of_the_class() {
         let c = check(&[Input::new("3반.zip", &z)], &[Input::new("안내문.hwpx", &sheet)], &o);
         assert_eq!(canon(&c), expected(), "utf8 names: {utf8}");
         assert_eq!(c.ignored, junk.len());
-        assert!(c.docs.iter().all(|d| d.name.starts_with("2학년 3반/")), "{:?}", c.docs.iter().map(|d| &d.name).collect::<Vec<_>>());
+        assert!(
+            c.docs.iter().all(|d| d.name.starts_with("2학년 3반/")),
+            "{:?}",
+            c.docs.iter().map(|d| &d.name).collect::<Vec<_>>()
+        );
         assert_eq!(c.docs[3].name, "2학년 3반/04번 학생(s04)/기후 위기 s04.pdf");
     }
     // the archive and two of its files dropped again: the copies of the same file are one
@@ -101,7 +105,9 @@ fn an_archive_of_the_class() {
     );
     assert_eq!(c.docs.len(), 9);
     assert!(c.docs.iter().any(|d| d.name == "2학년 3반/01번 학생(s01)/기후 위기 s01.hwp (2)"));
-    println!("archive: a folder per student in 6 formats, UTF-8 and CP949 names, 3 macOS/Windows leftovers left out: the 6 pairs");
+    println!(
+        "archive: a folder per student in 6 formats, UTF-8 and CP949 names, 3 macOS/Windows leftovers left out: the 6 pairs"
+    );
 }
 
 /// Files that cannot be compared, each with its reason, among the class.
@@ -111,7 +117,13 @@ fn refused() -> Vec<(&'static str, Vec<u8>, &'static str)> {
     let mut cfb_enc = BTreeMap::new();
     cfb_enc.insert(String::from("EncryptedPackage"), vec![1u8; 600]);
     cfb_enc.insert(String::from("EncryptionInfo"), vec![2u8; 100]);
-    let xlsx = zip(&[(String::from("[Content_Types].xml"), b"<Types/>".to_vec()), (String::from("xl/workbook.xml"), b"<workbook/>".to_vec())], true);
+    let xlsx = zip(
+        &[
+            (String::from("[Content_Types].xml"), b"<Types/>".to_vec()),
+            (String::from("xl/workbook.xml"), b"<workbook/>".to_vec()),
+        ],
+        true,
+    );
     let pptx = zip(&[(String::from("ppt/presentation.xml"), b"<p/>".to_vec())], true);
     let mut broken = class_file("s01", "docx");
     broken.truncate(broken.len() / 2);
@@ -199,7 +211,10 @@ fn refused_files_do_not_stop_the_class() {
     assert_eq!(c.handouts_skipped.len(), 1);
     assert_eq!(canon(&c).len(), 15);
     assert!(json::line(&c, &[], false).contains("\"rule\":\"copycheck/handout-unreadable\""));
-    println!("refusals: {} kinds of file refused with their reason, the class around them still gives the 6 pairs", want.len());
+    println!(
+        "refusals: {} kinds of file refused with their reason, the class around them still gives the 6 pairs",
+        want.len()
+    );
 }
 
 #[test]
@@ -247,5 +262,7 @@ fn json_and_excel_agree() {
     assert_eq!(spans.rows.len(), 1 + c.pairs.iter().map(|p| p.spans.len()).sum::<usize>());
     let files = wb.read(2).unwrap();
     assert_eq!(files.rows.len(), 1 + 8);
-    println!("outputs: JSON line valid with 6 findings and UTF-16 offsets; the workbook (4 sheets) reads back with xlsxread");
+    println!(
+        "outputs: JSON line valid with 6 findings and UTF-16 offsets; the workbook (4 sheets) reads back with xlsxread"
+    );
 }

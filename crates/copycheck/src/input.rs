@@ -126,9 +126,7 @@ impl LoadError {
                 "글자가 없는 PDF예요(종이를 스캔한 그림). 비교할 글자가 없어서 뺐어요. 원본 파일(한글·워드)을 받아 주세요."
             }
             LoadError::PdfEmpty => "글자가 하나도 없는 PDF예요.",
-            LoadError::PdfLocked => {
-                "암호가 걸린 PDF예요. 암호를 넣어 연 뒤 암호 없이 다시 저장하면 비교할 수 있어요."
-            }
+            LoadError::PdfLocked => "암호가 걸린 PDF예요. 암호를 넣어 연 뒤 암호 없이 다시 저장하면 비교할 수 있어요.",
             LoadError::PdfBroken(_) => "PDF를 읽지 못했어요. 파일이 손상됐을 수 있어요.",
             LoadError::Encrypted => "암호가 걸린 문서예요. 암호를 풀고 다시 저장하면 비교할 수 있어요.",
             LoadError::Spreadsheet => "엑셀 같은 표 계산 파일이에요. 과제 문서(한글·워드·PDF·텍스트)만 비교해요.",
@@ -278,7 +276,8 @@ pub fn load(bytes: &[u8]) -> Result<Loaded, LoadError> {
         let r = crate::pdf::read(bytes)?;
         let mut warnings = Vec::new();
         if r.scanned > 0 {
-            warnings.push(format!("{}쪽 가운데 {}쪽은 글자가 없는 그림(스캔)이라 비교에서 뺐어요.", r.pages, r.scanned));
+            warnings
+                .push(format!("{}쪽 가운데 {}쪽은 글자가 없는 그림(스캔)이라 비교에서 뺐어요.", r.pages, r.scanned));
         }
         if r.running > 0 {
             warnings.push(format!("쪽마다 되풀이되는 머리말·꼬리말·쪽 번호 {}줄은 빼고 읽었어요.", r.running));

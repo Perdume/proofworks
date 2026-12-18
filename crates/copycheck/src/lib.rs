@@ -35,9 +35,9 @@
 pub mod input;
 pub mod json;
 pub mod pdf;
-pub mod xlsx;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
+pub mod xlsx;
 
 pub use input::{Format, LoadError, Loaded};
 pub use simdoc;

@@ -47,8 +47,7 @@ fn shape(names: &[String], pairs: &[simdoc::Pair]) -> Vec<String> {
     pairs
         .iter()
         .map(|p| {
-            let spans: Vec<String> =
-                p.spans.iter().map(|s| format!("{:?}{:?}", s.a_norm, s.b_norm)).collect();
+            let spans: Vec<String> = p.spans.iter().map(|s| format!("{:?}{:?}", s.a_norm, s.b_norm)).collect();
             format!(
                 "{} {} fp={} chars={} a={} b={} via={:?} also={} spans={}",
                 names[p.a],
@@ -93,8 +92,7 @@ fn p25_in_every_format_is_simdoc_on_the_raw_texts() {
             })
             .collect();
         // a third of the essays in an archive (the second round: all of them)
-        let (zipped, loose): (Vec<_>, Vec<_>) =
-            files.iter().cloned().partition(|_| round == 1 || r.below(3) == 0);
+        let (zipped, loose): (Vec<_>, Vec<_>) = files.iter().cloned().partition(|_| round == 1 || r.below(3) == 0);
         let z = zip(&zipped, r.below(2) == 0);
         let mut inputs: Vec<Input> = loose.iter().map(|(n, b)| Input::new(n, b)).collect();
         if !zipped.is_empty() {
@@ -107,7 +105,9 @@ fn p25_in_every_format_is_simdoc_on_the_raw_texts() {
         assert_eq!(shape(&doc_names(&c), &c.pairs), want, "round {round}");
         runs += 1;
     }
-    println!("properties: P25 (40 essays) in random formats and archives, {runs} rounds: the 24 pairs of simdoc on the raw texts, passage for passage");
+    println!(
+        "properties: P25 (40 essays) in random formats and archives, {runs} rounds: the 24 pairs of simdoc on the raw texts, passage for passage"
+    );
 }
 
 const PUNCT: [&str; 6] = [".", ",", "!", "?", "…", ";"];
@@ -139,7 +139,9 @@ fn class(r: &mut Rng) -> Class {
     let handout_lines: Vec<String> = (0..r.range(2, 5)).map(|_| sentence(r)).collect();
     let n = r.range(4, 14);
     let mut paras: Vec<Vec<String>> = (0..n)
-        .map(|_| (0..r.range(3, 7)).map(|_| (0..r.range(2, 5)).map(|_| sentence(r)).collect::<Vec<_>>().join(" ")).collect())
+        .map(|_| {
+            (0..r.range(3, 7)).map(|_| (0..r.range(2, 5)).map(|_| sentence(r)).collect::<Vec<_>>().join(" ")).collect()
+        })
         .collect();
     let mut order: Vec<usize> = (0..n).collect();
     for i in (1..n).rev() {
@@ -213,18 +215,22 @@ fn random_classes_give_exactly_the_planted_pairs() {
         let c = check(&inputs, &[Input::new(&hname, &hb)], &o);
         assert!(c.skipped.is_empty() && c.handouts.len() == 1);
         let dn = doc_names(&c);
-        let mut want: Vec<(String, String)> = cl
-            .plants
-            .iter()
-            .map(|&(a, b, _)| (names[a.min(b)].clone(), names[a.max(b)].clone()))
-            .collect();
+        let mut want: Vec<(String, String)> =
+            cl.plants.iter().map(|&(a, b, _)| (names[a.min(b)].clone(), names[a.max(b)].clone())).collect();
         want.sort();
         let got: Vec<(String, String)> = c.pairs.iter().map(|p| (dn[p.a].clone(), dn[p.b].clone())).collect();
         let mut got_sorted = got.clone();
         got_sorted.sort();
         assert_eq!(got_sorted, want, "class {classes}");
         for (from, to, piece) in &cl.plants {
-            let p = c.pairs.iter().find(|p| (dn[p.a] == names[*from] && dn[p.b] == names[*to]) || (dn[p.b] == names[*from] && dn[p.a] == names[*to])).unwrap();
+            let p = c
+                .pairs
+                .iter()
+                .find(|p| {
+                    (dn[p.a] == names[*from] && dn[p.b] == names[*to])
+                        || (dn[p.b] == names[*from] && dn[p.a] == names[*to])
+                })
+                .unwrap();
             assert!(p.via.is_none());
             let to_i = dn.iter().position(|n| n == &names[*to]).unwrap();
             let norm = simdoc::normalize(piece, &o.compare).0;
