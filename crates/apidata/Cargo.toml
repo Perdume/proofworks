@@ -1,0 +1,35 @@
+[package]
+name = "apidata"
+version = "0.1.0"
+description = "Public data API answers (data.go.kr JSON and XML, EUC-KR too) to one Excel table: finds the list of records, joins the pages, keeps codes and leading zeros as text and numbers as numbers, explains API errors in Korean; CLI and WebAssembly"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/apidata"
+publish = false
+keywords = ["open-data", "json", "xml", "xlsx", "korean"]
+categories = ["command-line-utilities", "parser-implementations"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` is also a name on crates.io, and a caret range would let the publish
+# dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
+treeflat = { version = "=0.1.0", path = "../treeflat", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+
+[dev-dependencies]
+# Cross-check only (tests/cases.rs): every number jsonguard reads in a JSON answer reaches
+# the workbook as the same number.
+jsonguard = { path = "../jsonguard" }
+
+[[bin]]
+name = "apidata"
+path = "src/bin/apidata.rs"

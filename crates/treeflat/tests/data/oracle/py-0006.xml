@@ -1,0 +1,18 @@
+<rows xmlns="urn:d" xmlns:ns1="urn:x"><row><![CDATA[1,234]]></row><row>True</row><row>
+  <baseDate>20240101<!-- c --></baseDate>
+  <val><![CDATA[가]]></val>
+  <item>00123x</item>
+  </row><row>
+<name><![CDATA[00123x]]></name>
+<pm10Value ns1:kind="&lt;&amp;>" id="12345678901234567890"> 7 </pm10Value>
+<list></list>섞인 글
+</row><row>
+<item>1,234</item>
+<item unit='  82,500'><tags><![CDATA[1.5]]></tags>섞인 글</item>
+<code unit='  82,500'>
+<pm10Value><![CDATA[1.5]]></pm10Value>
+<x unit="null">1.5</x>
+<dealAmount>+3</dealAmount>&#xC11E;인 글
+</code>
+<name>-3.5E-7</name>섞인 글
+</row></rows>

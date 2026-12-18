@@ -1,0 +1,12 @@
+findings:
+  high api-error line 0 x1: API 오류 22: 하루 요청 한도(트래픽)를 넘었어요. 내일 다시 요청하거나 활용 신청에서 트래픽 늘리기를 신청해 주세요 [LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR]
+format: json
+encoding: utf-8
+declared: -
+record path: -
+records: 0
+header: resultCode=22 resultMsg=LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR totalCount=0 pageNo=- numOfRows=-
+api error: 22 | LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR | 하루 요청 한도(트래픽)를 넘었어요. 내일 다시 요청하거나 활용 신청에서 트래픽 늘리기를 신청해 주세요
+columns:
+rows: 0
+| 

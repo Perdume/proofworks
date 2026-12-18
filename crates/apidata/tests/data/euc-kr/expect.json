@@ -1,0 +1,16 @@
+{
+ "findings": [
+  "apidata/decoded-cp949"
+ ],
+ "kinds": {
+  "dataTime": "text",
+  "khaiGrade": "number",
+  "mangName": "text",
+  "pm10Value": "number",
+  "pm25Value": "number",
+  "stationName": "text"
+ },
+ "ok": true,
+ "records": 3,
+ "rows": 3
+}

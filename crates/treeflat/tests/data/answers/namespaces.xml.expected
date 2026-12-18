@@ -1,0 +1,22 @@
+findings:
+format: xml
+encoding: utf-8
+declared: utf-8
+record path: ns2:response.list.row
+records: 2
+header: resultCode=00 resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: ns2:response.list.row (2)
+namespaces: ns2=http://example.go.kr/api, =http://example.go.kr/default
+columns:
+  @id	text
+  @kind	text
+  title	text
+  memo	text
+  title.@lang	text
+  title.#text	text
+  #text	text
+rows: 2
+| @id	@kind	title	memo	title.@lang	title.#text	#text
+| r1	a&b	<b>굵게</b> & 그대로	"줄1
+| 줄2 <태그> 😀"			
+| r2				ko	둘째	섞인 글

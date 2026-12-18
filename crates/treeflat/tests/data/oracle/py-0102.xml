@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><rows xmlns="urn:d" xmlns:ns1="urn:x"><row>-0</row><row>NORMAL SERVICE.<!-- c --></row><row>
+<floor lang="0500"/>
+<pm10Value><x/><x>+3</x><pm10Value/><ns1:val>0</ns1:val></pm10Value>
+<floor>
+  <pm10Value>null</pm10Value>
+  </floor>
+</row><row></row><row>
+<pm10Value ns1:kind='줄
+바꿈' lang='+3'> 7 </pm10Value>
+<sggCd>
+  <fcstValue>x y<!-- c --></fcstValue>
+  </sggCd>
+</row></rows>

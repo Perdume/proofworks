@@ -1,0 +1,17 @@
+{
+ "findings": [],
+ "kinds": {
+  "대표자": "text",
+  "매출액": "number",
+  "비고": "text",
+  "사업자등록번호": "text",
+  "상호": "text",
+  "설립일자": "text",
+  "우편번호": "text",
+  "자본금": "number",
+  "전화번호": "text"
+ },
+ "ok": true,
+ "records": 3,
+ "rows": 3
+}

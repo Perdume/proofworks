@@ -1,0 +1,12 @@
+findings:
+  high api-error line 0 x1: API 오류 30: 등록되지 않은 인증키예요. 키를 빠짐없이 복사했는지, 인코딩 키와 디코딩 키를 바꿔 넣지 않았는지, 승인 뒤 1~2시간이 지났는지 확인해 주세요 [SERVICE_KEY_IS_NOT_REGISTERED_ERROR]
+format: -
+encoding: utf-8
+declared: -
+record path: -
+records: 0
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+api error: 30 | SERVICE_KEY_IS_NOT_REGISTERED_ERROR | 등록되지 않은 인증키예요. 키를 빠짐없이 복사했는지, 인코딩 키와 디코딩 키를 바꿔 넣지 않았는지, 승인 뒤 1~2시간이 지났는지 확인해 주세요
+columns:
+rows: 0
+| 

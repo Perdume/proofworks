@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><response xmlns:ns1="urn:x"><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item id="tab&#9;here"><![CDATA[]]></item><item>
+<pm10Value>a"b</pm10Value>
+<nodeid>1e999</nodeid>
+<addr><data>12345678901234567890</data><code>1e999</code><item ns1:kind="&lt;&amp;>" id="x y"></item></addr>
+</item><item unit='true'><![CDATA[<&>]]></item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>3</totalCount></body></response>

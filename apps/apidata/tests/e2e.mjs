@@ -1,0 +1,151 @@
+// End-to-end in Chromium (Playwright): open each edition of dist/ from file://, drop three
+// pages of one request and download both kinds of file, leave a column out and keep one as
+// text, lay out arrays inside a record (joined, exploded), pick another record list, paste an
+// answer, read an EUC-KR answer and an API error; every download is compared with the CLI
+// byte for byte. Fails on any network request, console error or page error.
+// usage: node e2e.mjs <dist dir> <apidata binary> <fixtures dir> [screenshot dir]
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const [dist, cliArg, fixtures, shots] = process.argv.slice(2);
+const cli = path.resolve(cliArg);
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'apidata-e2e-'));
+// the page sorts the files it is given like this (page 2 before page 10)
+const byPage = new Intl.Collator('ko', { numeric: true }).compare;
+const folder = (s) => path.join(fixtures, s, 'in');
+const names = (dir) => fs.readdirSync(dir).sort(byPage);
+// the CLI in the files' folder, so the names it records match the page's
+const cliConvert = (dir, opts, out) => {
+  try { execFileSync(cli, ['convert', '--opts', JSON.stringify(opts), '-o', out, ...names(dir)], { cwd: dir, stdio: 'pipe' }); }
+  catch (e) { if (e.status !== 1) throw new Error(String(e.stderr)); }
+};
+
+// an answer with two record lists, and a pasted one
+const twoLists = path.join(tmp, 'two');
+fs.mkdirSync(twoLists);
+fs.writeFileSync(path.join(twoLists, '두목록.json'), JSON.stringify({
+  currentCount: 3,
+  data: [{ 시설명: '가 도서관', 좌석: 120 }, { 시설명: '나 도서관', 좌석: 80 }, { 시설명: '다 도서관', 좌석: 45 }],
+  codes: [{ code: '01', name: '공공' }, { code: '02', name: '작은' }],
+  page: 1, perPage: 10, totalCount: 3,
+}));
+const pasteText = fs.readFileSync(path.join(folder('weather'), names(folder('weather'))[0]), 'utf8').replace(/\r\n?/g, '\n');
+const pasted = path.join(tmp, 'pasted');
+fs.mkdirSync(pasted);
+fs.writeFileSync(path.join(pasted, '붙여넣기 1.json'), pasteText);
+
+// a UTF-8 locale, or Chromium on Linux cannot open Korean file names and names downloads "download"
+const browser = await chromium.launch({ env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } });
+let downloads = 0;
+for (const edition of ['apidata.html', 'apidata.artifact.html']) {
+  const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1200, height: 900 }, deviceScaleFactor: shots ? 2 : 1 });
+  const page = await ctx.newPage();
+  const requests = [], errors = [];
+  page.on('request', (r) => { const u = r.url(); if (!u.startsWith('file:') && !u.startsWith('blob:') && !u.startsWith('data:')) requests.push(u); });
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('file://' + path.resolve(dist, edition));
+  const settle = async (sel, text) => page.waitForFunction(([s, t]) => document.querySelector(s).textContent.includes(t), [sel, text], { timeout: 20000 });
+  const download = async (dir, opts, want) => {
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#get')]);
+    const got = path.join(tmp, 'got');
+    await dl.saveAs(got);
+    const ref = path.join(tmp, 'want');
+    fs.rmSync(ref, { force: true });
+    cliConvert(dir, { target: 'xlsx', ...opts }, ref);
+    if (Buffer.compare(fs.readFileSync(got), fs.readFileSync(ref)) !== 0) throw new Error(`${edition} ${dir} ${JSON.stringify(opts)}: download differs from the CLI`);
+    if (dl.suggestedFilename() !== want) throw new Error(`file name ${dl.suggestedFilename()}, want ${want}`);
+    await settle('#status', '저장했어요');
+    downloads++;
+  };
+  const drop = async (dir) => {
+    if (await page.isVisible('#clear')) await page.click('#clear');
+    await page.setInputFiles('#in', names(dir).map((n) => path.join(dir, n)));
+    await page.waitForSelector('#out:not([hidden])');
+    await page.waitForFunction(() => document.querySelector('#headline').textContent, null, { timeout: 20000 });
+  };
+  const card = (name) => page.locator('.col', { has: page.locator('.cname', { hasText: new RegExp(`^${name.replace(/[.[\]]/g, '\\$&')}$`) }) });
+
+  // 1. three XML pages of one request: one table, numbers and codes told apart
+  const apt = folder('apt-pages');
+  await drop(apt);
+  await settle('#headline', '파일 3개에서 8건을 찾았어요');
+  await settle('#result-line', '8줄 × 16열');
+  if ((await page.locator('#pages tbody tr').count()) !== 3) throw new Error('pages table');
+  if (!(await card('sggCd').textContent()).includes('글자')) throw new Error('sggCd should stay text');
+  if (!(await card('dealAmount').textContent()).includes('숫자')) throw new Error('dealAmount should be a number');
+  if (shots && edition === 'apidata.html') await page.screenshot({ path: path.join(shots, 'pages.png'), fullPage: true });
+  await download(apt, {}, '아파트매매_p1 외 2개.xlsx');
+  await page.check('input[name=target][value=csv]');
+  await settle('#get-name', '.csv');
+  await download(apt, { target: 'csv' }, '아파트매매_p1 외 2개.csv');
+  await page.check('input[name=target][value=xlsx]');
+  await settle('#get-name', '.xlsx');
+  // leave a column out, keep a number column as text, bring the column back
+  await card('rgstDate').locator('[data-act=drop]').click();
+  await settle('#result-line', '× 15열');
+  await card('buildYear').locator('[data-act=text]').click();
+  await page.waitForFunction(() => [...document.querySelectorAll('.col')].some((c) => c.querySelector('.cname').textContent === 'buildYear' && c.querySelector('[data-act=text]').getAttribute('aria-pressed') === 'true'));
+  await download(apt, { drops: ['rgstDate'], as_text: ['buildYear'] }, '아파트매매_p1 외 2개.xlsx');
+  await page.click('#dropped [data-act=undrop]');
+  await settle('#result-line', '× 16열');
+
+  // 2. arrays inside a record: a column per element, joined, a row per element
+  const fest = folder('festivals');
+  await drop(fest);
+  await page.waitForSelector('#arrays-step:not([hidden])');
+  await settle('#result-line', '3줄 × 11열');
+  await download(fest, {}, '행사목록.xlsx');
+  await page.fill('#join-sep', ' | ');
+  await settle('#result-line', '3줄 × 8열');
+  await download(fest, { arrays: 'join', join: ' | ' }, '행사목록.xlsx');
+  await page.check('input[name=arrays][value=explode]');
+  await settle('#headline', '7줄로 펼침');
+  await download(fest, { arrays: 'explode' }, '행사목록.xlsx');
+
+  // 3. another record list of the same answer
+  await drop(twoLists);
+  await page.waitForSelector('#path-step:not([hidden])');
+  await settle('#result-line', '3줄 × 2열');
+  await page.selectOption('#path', 'codes');
+  await settle('#result-line', '2줄 × 2열');
+  await download(twoLists, { path: 'codes' }, '두목록.xlsx');
+
+  // 4. an API error next to a good page: explained, and the good page still converts
+  const err = folder('page-error');
+  await drop(err);
+  await settle('#headline', '읽지 못한 파일 1개');
+  await settle('#facts', '1초');
+  await settle('#pages', 'API 오류 23');
+  if (shots && edition === 'apidata.html') await page.screenshot({ path: path.join(shots, 'error.png'), fullPage: true });
+  await download(err, {}, '버스도착_1 외 1개.xlsx');
+
+  // 5. an old-style (EUC-KR) answer
+  const euc = folder('euc-kr');
+  await drop(euc);
+  await settle('#pages', 'EUC-KR');
+  await settle('#sheet', '똠');
+  await download(euc, {}, '측정소별_실시간.xlsx');
+
+  // 6. an answer copied from the browser and pasted
+  await page.click('#clear');
+  await page.click('#paste-open');
+  await page.fill('#paste', pasteText);
+  await page.click('#paste-go');
+  await page.waitForSelector('#out:not([hidden])');
+  await settle('#file-line', '붙여넣기 1.json');
+  await settle('#result-line', '6줄 × 8열');
+  await download(pasted, {}, '붙여넣기 1.xlsx');
+
+  if (requests.length) throw new Error(`${edition}: network requests ${requests.join(', ')}`);
+  if (errors.length) throw new Error(`${edition}: console errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+await browser.close();
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(`apidata e2e: both editions from file://, ${downloads} downloads = CLI bytes (pages, both targets, drop and text, joined and exploded arrays, another list, an API error, EUC-KR, a paste), 0 network requests, 0 console errors`);

@@ -322,6 +322,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [secretscan](crates/secretscan) | 비밀값 탐지·가리기 엔진: API 키와 토큰(GitHub·npm·PyPI·Slack·AWS 등), JWT, 개인 키, URL과 설정 속 비밀번호를 찾고, 검증 숫자와 키 수식으로 진짜 형식과 문서 예시를 가름. 일부·전체·되돌릴 수 있는 가리기 |
 | [kakaolog](crates/kakaolog) | 카카오톡 대화 내보내기 판독 엔진: PC·안드로이드·아이폰 `.txt`(한국어·영어)와 PC·맥 `.csv`를 메시지 표(시각·보낸 사람·종류·글·원래 줄 번호)로 읽는다. 형식은 출처 달린 데이터 표([SPEC.md](crates/kakaolog/SPEC.md)), 메시지 안에 붙여 넣은 대화 줄은 고르지 않고 의심 표시(재현율: 한 줄 인용 99%, 묶음 99%) |
 | [sheetmerge](crates/sheetmerge) | **엑셀 합치기**: 지점·반·월별 엑셀·CSV 수십 개(압축파일도)를 한 표로. 제목 줄 밑 머리글 찾기, 순서·이름이 다른 열 맞추기(`금액(원)`=`금액`, `연락처`↔`전화번호`는 물어봄), 합계·빈 줄·중복 빼기, 출처 열, 0과 긴 번호를 지키는 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetmerge/dist/sheetmerge.html)) + CLI |
+| [apidata](crates/apidata) | **공공데이터 엑셀로**: 공공데이터포털 같은 오픈API에서 받은 JSON·XML 응답(쪽별로 받은 여러 파일, EUC-KR·UTF-16도)을 한 표로. 목록(`item`) 찾기, 묶인 값은 `place.addr.road` 같은 열로, 배열은 열마다·한 칸에·줄마다, 코드와 앞의 0·긴 번호는 글자로 숫자는 숫자로, 인증키·호출 한도 같은 API 오류 코드와 받다 만 쪽을 쉬운 말로 알려 주고 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/apidata/dist/apidata.html)) + CLI |
 | [tablediff](crates/tablediff) | 표 비교·합치기 엔진: 키 열 추천, 키나 순서로 짝지은 줄 차이와 바뀐 칸, 중복·빈 키, 옮긴 줄, 여러 표의 머리글 맞추기, 중복을 뺀 합치기. `no_std`·wasm |
 | [satkit](crates/satkit) | SAT·MaxSAT 풀이 엔진: 브라우저에서도 도는 CDCL 풀이기, 부딪치는 조건 골라내기, DRAT 증명 출력과 검사기, 개수·가중치 조건 변환, 가중 MaxSAT. 자리 배치와 시험 감독 배정이 씀. `no_std` |
 | [rostermodel](crates/rostermodel) | 근무표 조건 엔진: 필요 인원·경력자·금지 순서·연속 제한·휴무 수·요청·공정성을 가중 MaxSAT 식으로 바꾸고, 풀이를 근무표로 되돌리고, 어긴 조건을 말로 설명(`5일 D: 1명 부족 (필요 5명, 배정 4명)`). [dutyroster](crates/dutyroster)의 엔진. `no_std`·wasm |
@@ -343,6 +344,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [renamer](crates/renamer) | **파일 이름 일괄 정리**: 걷은 과제·사진·스캔 서류의 이름을 규칙 줄(복사본 표시 지우기, 찾아 바꾸기, 번호, 찍은 날짜, 공백 정리), 엑셀 대응표(옛 이름 → 새 이름), 명단 틀(`{학번}_{이름}_{과제}`, 엑셀 명렬표에서)대로 한꺼번에 바꾸고, 미리 보기에서 겹침·명단에 없음·확인 필요·과제를 안 낸 사람을 짚는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/renamer/dist/renamer.html)) + CLI. 크롬·엣지는 고른 폴더에서 바로 바꾸고(맞바꾸기는 임시 이름을 거침) 되돌리기 목록(.csv)으로 되돌림, 다른 브라우저는 이름 바꾼 사본 zip. 엔진 fname·xlsxread·jpegmeta·zipkit·hanenc, 앱 경로 계획이 fname과 같음을 확인 |
 | [sheetmap](crates/sheetmap) | **양식 변환 규칙** 엔진: 주문서를 택배·마켓 업로드 양식으로 바꾸는 레시피(버전 있는 JSON: 출력 열마다 단계, 취소 줄 빼기·한 칸 여러 상품 펼치기·중복 빼기·정렬). 전화(+82·빠진 0·전각)·우편번호 5자리·날짜(오전/오후·엑셀 일련번호)·숫자 정리, 못 고친 값은 그대로 두고 알림, 레시피를 한국어로 설명. 파이썬 2차 구현과 400만 입력 일치 |
 | [sheetform](crates/sheetform) | **양식 변환기**: 쇼핑몰 주문서를 택배사 업로드 양식으로, 직원 명단을 다른 시스템 양식으로 바꾸는 규칙을 한 번 만들어 두고 다시 쓰는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetform/dist/sheetform.html)) + CLI. [sheetmap](crates/sheetmap) 엔진 |
+| [treeflat](crates/treeflat) | **JSON·XML을 표로 펼치기** 엔진: 공공데이터포털(data.go.kr)·서울 열린데이터광장·odcloud API 응답에서 기록 목록을 찾아 한 기록 = 한 줄, 아래 경로 = 열로 펼침. 숫자·글자를 쓰인 그대로 두고(`00123`, `"    82,500"`) 열마다 숫자/글자(이유: 코드처럼 보임·섞임 등)를 판정, 배열은 번호·한 칸에 합치기·줄로 펼치기, 여러 페이지 합치기, API 오류 코드를 한국어로 설명. 자체 JSON·XML 판독기(의존성 0). 파이썬 2차 구현과 같은 표, 배열 없는 JSON은 pandas `json_normalize`와도 같은 칸 |
 | [stampcut](crates/stampcut) | **도장·서명 배경 제거**: 스캔·휴대폰 사진의 도장·서명에서 종이와 그림자를 지우고 잉크만 남겨, 정한 mm·DPI(PNG `pHYs` 기록)의 투명 PNG로 만드는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/stampcut/dist/stampcut.html)) + CLI. 잉크 색 고르기·통일, 회전·자르기, 여러 장 ZIP. 받은 파일이 엔진 결과와 바이트 단위로 같음 |
 | [inkmask](crates/inkmask) | 도장·서명의 **잉크만 남기는** 엔진: 그림자와 조명 기울기를 걷어 내고 잉크 색을 찾아 종이를 투명하게. 정수 연산만 써서 네이티브와 wasm의 결과가 바이트 단위로 같음. `no_std`·wasm |
 | [wdiff](crates/wdiff) | 한국어 문서 비교 엔진: 계약서·규정 두 판에서 바뀐 곳을 어절·글자 단위로 짚고(`30일 → 60일`, `9,400,000원 → 9,900,000원`) 금액·날짜·기간·비율·조항 번호 변경을 따로 표시. 문단 patience 정렬 → 어절 Myers → 글자 차이, 옮긴 문단(번호 바뀐 조항 포함), 띄어쓰기·숫자 표기만 바뀐 곳 거르기. 100쪽 25 ms |
@@ -385,6 +387,10 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 #### 다음 달 근무표 짜기
 
 [`apps/dutyroster/dist/dutyroster.html`](apps/dutyroster/dist/dutyroster.html)을 내려받아 더블클릭한다. 인터넷이 없어도 되고 이름과 요청은 그 컴퓨터 밖으로 나가지 않는다. 사람(등급, 못 하는 근무, 지난달 마지막 사흘), 근무별 필요 인원(평일·주말), 규칙(꼭/가능하면), 요청 휴무 달력을 채우고 **근무표 짜기**를 누르면 더 나은 근무표가 나올 때마다 보여 주고, 사람이 모자라면 "5일 N: 1명 부족 (필요 3명, 배정 2명)"처럼 부족한 자리를 알려 준다. 칸을 고치면 바로 다시 점검하고(빨간 테두리와 이유), 고친 칸은 고정한 채 다시 짤 수 있다. 인쇄용 엑셀과 다음 달에 다시 쓸 설정 파일로 받는다. 명령줄에서는 `dutyroster solve 병동.json`, `dutyroster xlsx 병동.json 근무표.json`.
+
+#### 공공데이터 API 응답을 엑셀로
+
+공공데이터포털(data.go.kr) 같은 오픈API에서 받은 JSON·XML 응답을 표로 볼 때 [`apps/apidata/dist/apidata.html`](apps/apidata/dist/apidata.html)을 내려받아 더블클릭하고 응답 파일을 끌어다 놓는다(쪽별로 받은 여러 파일도 한 번에, 브라우저에 뜬 응답은 복사해 붙여넣어도 된다). 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 파일마다 결과 코드, 건수, 전체 건수와 쪽을 보여 주고, 인증키가 등록되지 않았거나 하루 호출 한도·1초 요청 수를 넘은 오류 응답이 섞여 있으면 어떤 파일인지와 할 일을, 전체 건수보다 적게 모였으면 빠진 쪽이 있다고 알려 준다. 응답 안의 목록을 찾아 한 건을 한 줄로 펴고, 묶인 값은 `place.addr.road` 같은 열로, 한 건 안의 여러 값은 열마다·한 칸에·줄마다 중 골라 담는다. **엑셀로 받기**를 누르면 우편번호·코드 앞의 0과 긴 번호는 글자로, 금액·인원은 숫자로 적힌 엑셀 파일이 저장되고, 둘째 시트에 읽은 파일과 알림이 남는다. 명령줄에서는 `apidata check 응답.xml`, `apidata convert 아파트매매_p*.xml`.
 
 #### 사진 여러 장을 PDF 하나로
 

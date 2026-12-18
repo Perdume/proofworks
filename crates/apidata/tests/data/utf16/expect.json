@@ -1,0 +1,13 @@
+{
+ "findings": [],
+ "kinds": {
+  "books": "number",
+  "closed": "text",
+  "isbn": "number",
+  "libName": "text",
+  "seats": "number"
+ },
+ "ok": true,
+ "records": 2,
+ "rows": 2
+}
