@@ -347,6 +347,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [inkmask](crates/inkmask) | 도장·서명의 **잉크만 남기는** 엔진: 그림자와 조명 기울기를 걷어 내고 잉크 색을 찾아 종이를 투명하게. 정수 연산만 써서 네이티브와 wasm의 결과가 바이트 단위로 같음. `no_std`·wasm |
 | [wdiff](crates/wdiff) | 한국어 문서 비교 엔진: 계약서·규정 두 판에서 바뀐 곳을 어절·글자 단위로 짚고(`30일 → 60일`, `9,400,000원 → 9,900,000원`) 금액·날짜·기간·비율·조항 번호 변경을 따로 표시. 문단 patience 정렬 → 어절 Myers → 글자 차이, 옮긴 문단(번호 바뀐 조항 포함), 띄어쓰기·숫자 표기만 바뀐 곳 거르기. 100쪽 25 ms |
 | [simdoc](crates/simdoc) | 여러 글 사이 **같은 구간 찾기** 엔진: 모든 글 쌍에서 겹치는 구간을 원문 위치로 돌려줌(위노잉, MOSS 방식). 띄어쓰기·문장 부호·대소문자가 달라도 19자 이상 겹치면 반드시 찾고, 과제 안내문처럼 모두에게 있는 글은 뺌. `no_std`·wasm |
+| [copycheck](crates/copycheck) | **과제 서로 베낀 곳 찾기**: 학생 과제 수십 편(한글 .hwp·.hwpx, 워드 .docx, ODT, PDF, TXT를 섞어도 되고, 폴더나 학습 플랫폼에서 받은 압축파일 그대로)에서 학생 글끼리 같은 구간을 찾아 많이 겹친 짝부터 보여 주고, 두 글을 나란히 놓아 같은 곳을 칠하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/copycheck/dist/copycheck.html)) + CLI. 띄어쓰기·문장 부호를 바꿔도 19자 이상 같으면 반드시 찾고, 과제 안내문처럼 모두가 받은 글은 빼며, 세 사람이 나눠 가진 글은 누구를 거쳤을 수 있는지 알려 줌. 베꼈는지 판정하지 않고 같은 곳과 위치만 보여 줌, 엑셀로 받기. `simdoc`·`doctext`·`hwp5read`·`pdfpages`·`pdftext`·`zipkit`·`hanenc`·`ooxml` 묶음 |
 | [sheetdiff](crates/sheetdiff) | **엑셀 비교**: 명단·재고·정산 파일의 옛 판과 새 판에서 추가된 줄, 삭제된 줄, 바뀐 칸을 찾아 색칠한 .xlsx 보고서로 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetdiff/dist/sheetdiff.html)) + CLI. 키 열 추천, 머리글 행·열 순서 맞추기, CSV(CP949)와 엑셀 섞어 비교 |
 | [pseudocheck](crates/pseudocheck) | **가명처리 적정성 검사**: 엑셀·CSV 자료에서 나이·성별·지역·날짜 조합으로 혼자 드러나는 사람과 k명 미만 무리를 세고, 어디까지 뭉개면 k-익명성(과 l-다양성)을 맞추는지 최소 통과 조합을 모두 표로 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/pseudocheck/dist/pseudocheck.html)) + CLI. 식별자 열 지우기, 생년월일→나이, 주소 표기 흔들림, 읽지 못한 값 보고, 처리 내역 시트가 든 엑셀과 검토 보고서(.hwpx/.docx). 적정 여부는 판정하지 않음 |
 | [doccompare](crates/doccompare) | **문서 비교**: 계약서·규정·보도자료의 옛 판과 새 판(워드 .docx, 한글 .hwp·.hwpx, ODT, PDF, TXT, 붙여넣은 글을 섞어도 됨)에서 바뀐 곳을 낱말·글자 단위로 짚고, 금액·날짜·기간·비율·조항 번호 변경을 맨 위에 모아 "제5조(대금 지급) · 표 1 · 2행 3열"처럼 위치와 함께 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/doccompare/dist/doccompare.html)) + CLI. 나란히·한 줄 보기, 옮긴 문단, 변경 추적 수락·거부, PDF는 줄을 문단으로 잇고 머리말·쪽 번호를 빼고 읽음(스캔 PDF는 안내), 인쇄용 보고서·CSV. `wdiff`·`doctext`·`hwp5read`·`pdfpages`·`pdftext`·`zipkit`·`hanenc` 묶음 |
@@ -405,6 +406,10 @@ AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`]
 #### 사진 정리
 
 흩어진 사진 폴더를 정리할 때 [`apps/photosort/dist/photosort.html`](apps/photosort/dist/photosort.html)을 내려받아 더블클릭하고 사진 폴더를 끌어다 놓는다(파일 여러 개도 된다). 인터넷이 없어도 되고 사진은 그 컴퓨터 밖으로 나가지 않는다. 표에서 파일마다 새 이름(`2026/03/2026-03-02_143015.jpg`)과 찍은 시각의 근거(사진 정보, 동영상 정보, 파일 이름, 수정한 시각)를 확인하고, 폴더 나누기와 비슷한 사진 기준을 고른다. 똑같은 파일은 하나만 넣고, 비슷한 사진 묶음은 미리보기를 보며 남길 것을 고르거나 "추천만 넣기"를 누른다. **zip 받기**를 누르면 정리된 사본과 `정리 목록.csv`가 든 ZIP이 내려받아지고 원본은 그대로다(크롬·엣지는 폴더에 바로 쓸 수도 있다). 명령줄에서는 `photosort zip 사진폴더 -o 정리.zip`.
+
+#### 과제 서로 베낀 곳 찾기
+
+수행평가 보고서·독후감을 걷었을 때 [`apps/copycheck/dist/copycheck.html`](apps/copycheck/dist/copycheck.html)을 내려받아 더블클릭하고 학생 과제 파일을 한꺼번에 끌어다 놓는다(파일 여러 개, 폴더, 학습 플랫폼에서 받은 압축파일 모두 되고 한글·워드·PDF를 섞어도 된다). 과제 안내문처럼 모두가 받은 글은 오른쪽 칸에 놓으면 그 글과 같은 부분은 빼고 찾는다. 인터넷이 없어도 되고 학생 글은 그 컴퓨터 밖으로 나가지 않는다. 화면은 "같은 구간이 있는 짝 6쌍"처럼 결론부터 보여 주고, 짝을 누르면 두 글을 나란히 놓고 같은 구간을 칠해 **다음 구간**으로 차례로 짚는다. 띄어쓰기를 지우거나 문장 부호를 바꾼 문장도 19자 이상 같으면 찾고, 읽지 못한 파일(스캔한 PDF, 옛 .hwp 3.0 등)은 이유와 함께 따로 알린다. 베꼈는지는 판단하지 않고 같은 곳과 위치만 보여 준다. 엑셀 파일로 받는다. 명령줄에서는 `copycheck --exclude 안내문.hwp 과제/`, `copycheck --exclude 안내문.hwpx 3반.zip --xlsx 결과.xlsx`.
 
 #### 파일 이름 한꺼번에 바꾸기
 

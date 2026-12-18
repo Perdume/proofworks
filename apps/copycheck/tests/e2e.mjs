@@ -1,0 +1,132 @@
+// End-to-end in Chromium (Playwright): open both editions of the page from file://, give it the
+// class in mixed formats and the assignment sheet, read the verdict and the pairs, step through
+// the passages of a pair (marked on both sides), take the sheet out and put it back, add a
+// scanned PDF, choose a folder of the class, download the Excel file and compare it with the
+// CLI byte for byte, and run the example, also in a browser without DecompressionStream (the
+// page's own inflater). Fails on any network request, console error or page error.
+// usage: node e2e.mjs <dist dir> <copycheck binary> <class fixtures dir> [screenshot dir]
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const [dist, cli, fixtures, shots] = process.argv.slice(2).map((a) => a && path.resolve(a));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'copycheck-e2e-'));
+const MIXED = ['s01.hwp', 's02.hwpx', 's03.docx', 's04.pdf', 's05.odt', 's06.cp949.txt', 's07.hwp', 's08.docx'];
+const at = (f) => path.join(fixtures, f);
+// a UTF-8 locale, or Chromium on Linux names Korean downloads "download"
+const browser = await chromium.launch({ env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } });
+const results = [];
+
+async function open(edition, init) {
+  const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
+  if (init) await ctx.addInitScript(init);
+  const page = await ctx.newPage();
+  const requests = [], errors = [];
+  page.on('request', (r) => { const u = r.url(); if (!u.startsWith('file:') && !u.startsWith('blob:') && !u.startsWith('data:')) requests.push(u); });
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('file://' + path.resolve(dist, edition));
+  const done = async () => {
+    if (requests.length) throw new Error(`${edition}: network requests: ${requests.join(' ')}`);
+    if (errors.length) throw new Error(`${edition}: console errors: ${errors.join(' | ')}`);
+    await ctx.close();
+  };
+  return { page, done };
+}
+const headline = (page, want) => page.waitForFunction((w) => !document.querySelector('#result').classList.contains('hidden') &&
+  document.querySelector('#headline').textContent === w && !document.querySelector('#busy').textContent, want, { timeout: 30000 });
+
+for (const edition of ['copycheck.html', 'copycheck.artifact.html']) {
+  const { page, done } = await open(edition);
+  // the class, then the assignment sheet
+  await page.setInputFiles('#file-docs', MIXED.map(at));
+  await headline(page, '같은 구간이 있는 짝 15쌍');
+  if (!(await page.textContent('#notes')).includes('과제 안내문을 넣지 않았어요')) throw new Error('no hint to add the sheet');
+  await page.setInputFiles('#file-sheet', at('handout.hwpx'));
+  await headline(page, '같은 구간이 있는 짝 6쌍');
+  const rows = await page.$$eval('#pairs tr', (r) => r.map((x) => [...x.cells].map((c) => c.textContent)));
+  const want = [['s04.pdf', 's07.hwp', '65자'], ['s04.pdf', 's06.cp949.txt', '63자'], ['s01.hwp', 's03.docx', '59자'], ['s04.pdf', 's08.docx', '58자'],
+    ['s06.cp949.txt', 's08.docx', '31자'], ['s02.hwpx', 's05.odt', '29자']];
+  if (rows.length !== 6 || want.some((w, i) => rows[i][1] !== w[0] || rows[i][2] !== w[1] || rows[i][3] !== w[2])) throw new Error('pairs: ' + JSON.stringify(rows));
+  if (!rows[4][7].includes('s04.pdf')) throw new Error('the chain through s04 is not said: ' + rows[4][7]);
+  const facts = await page.textContent('#facts');
+  if (!facts.includes('과제 8개 비교') || !facts.includes('안내문 1개는 빼고')) throw new Error('facts: ' + facts);
+  // the first pair opens by itself; step through its passages
+  await page.waitForSelector('#detail:not(.hidden) #text-a mark');
+  const marks = await page.$$eval('#text-a mark, #text-b mark', (m) => m.length);
+  if (marks < 2) throw new Error('passages not marked: ' + marks);
+  await page.click('#next');
+  if ((await page.textContent('#pos')).trim() !== '1 / 1' || (await page.$$('#detail mark.cur')).length !== 2) throw new Error('passage 1 not marked on both sides');
+  // the third pair: s01 copied two sentences into s03
+  await page.click('#pairs tr[data-p="2"]');
+  await page.waitForFunction(() => document.querySelector('#detail-title').textContent.startsWith('3. s01.hwp ↔ s03.docx'));
+  const a = await page.$$eval('#text-a mark', (m) => m.map((x) => x.textContent.replace(/[^\p{L}\p{N}]/gu, '')));
+  const b = await page.$$eval('#text-b mark', (m) => m.map((x) => x.textContent.replace(/[^\p{L}\p{N}]/gu, '')));
+  if (a.length !== 1 || a.join('') !== b.join('') || a[0].length !== 59) throw new Error(`s01/s03 passages: ${a} | ${b}`);
+  await page.keyboard.press('n');
+  await page.keyboard.press('n');
+  if ((await page.textContent('#pos')).trim() !== '1 / 1') throw new Error('keys n, n: ' + await page.textContent('#pos'));
+  if (shots && edition === 'copycheck.html') await page.screenshot({ path: path.join(shots, 'pair.png'), fullPage: true });
+
+  // the Excel file = the CLI's for the same files and names
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#get-xlsx')]);
+  if (dl.suggestedFilename() !== '과제 같은 구간.xlsx') throw new Error('xlsx name ' + dl.suggestedFilename());
+  const got = path.join(tmp, 'got.xlsx');
+  await dl.saveAs(got);
+  const ref = path.join(tmp, 'cli.xlsx');
+  try { execFileSync(cli, ['--exclude', 'handout.hwpx', '--xlsx', ref, ...MIXED], { cwd: fixtures, stdio: 'pipe' }); } catch (e) { if (e.status !== 1) throw e; }
+  if (Buffer.compare(fs.readFileSync(got), fs.readFileSync(ref)) !== 0) throw new Error(edition + ': Excel file differs from the CLI');
+
+  // the sheet out (15 pairs) and back (6), a scanned PDF among the essays, short matches shown
+  await page.click('#sheet-list button.x');
+  await headline(page, '같은 구간이 있는 짝 15쌍');
+  await page.setInputFiles('#file-sheet', at('handout.hwpx'));
+  await headline(page, '같은 구간이 있는 짝 6쌍');
+  await page.setInputFiles('#file-docs', at('scan.pdf'));
+  await page.waitForFunction(() => document.querySelector('#facts').textContent.includes('읽지 못한 파일 1개'));
+  const notes = await page.textContent('#notes');
+  if (!notes.includes('scan.pdf') || !notes.includes('PDF')) throw new Error('scanned PDF: ' + notes);
+  await page.check('#o-short');
+  await headline(page, '같은 구간이 있는 짝 6쌍');
+  await page.uncheck('#o-short');
+  await headline(page, '같은 구간이 있는 짝 6쌍');
+
+  // a folder of the class, one subfolder per student, a .DS_Store left over
+  await page.click('#clear-docs');
+  const dir = path.join(tmp, '2학년 3반');
+  MIXED.forEach((f, i) => {
+    const sub = path.join(dir, `${String(i + 1).padStart(2, '0')}번`);
+    fs.mkdirSync(sub, { recursive: true });
+    fs.copyFileSync(at(f), path.join(sub, f.replace('cp949.', '')));
+  });
+  fs.writeFileSync(path.join(dir, '.DS_Store'), 'Bud1');
+  await page.setInputFiles('#dir-docs', dir);
+  await headline(page, '같은 구간이 있는 짝 6쌍');
+  const first = await page.textContent('#pairs tr[data-p="0"] td:nth-child(2)');
+  if (first !== '2학년 3반/04번/s04.pdf') throw new Error('folder names: ' + first);
+  if (!(await page.textContent('#facts')).includes('건너뛴 파일 1개')) throw new Error('the .DS_Store was not skipped');
+
+  // the example, from a fresh page
+  await page.reload();
+  await page.click('#try');
+  await headline(page, '같은 구간이 있는 짝 6쌍');
+  if (!(await page.textContent('#pairs tr[data-p="0"]')).includes('04번 기후 위기 글쓰기.pdf')) throw new Error('example');
+  if (shots && edition === 'copycheck.html') await page.screenshot({ path: path.join(shots, 'example.png'), fullPage: true });
+  await done();
+  results.push(`${edition}: 15 pairs without the sheet, 6 with it, passages marked on both sides, Excel = CLI bytes`);
+}
+// a browser without DecompressionStream (and without workers): the page's own inflater
+{
+  const { page, done } = await open('copycheck.html', () => { delete window.DecompressionStream; window.Worker = undefined; });
+  await page.click('#try');
+  await headline(page, '같은 구간이 있는 짝 6쌍');
+  await done();
+  results.push('no DecompressionStream, no Worker: the example still gives 6 pairs');
+}
+await browser.close();
+fs.rmSync(tmp, { recursive: true });
+console.log(`app e2e (Chromium, file://): ${results.join('; ')}; sheet out and back, scanned PDF, options, folder, example ok; 0 network requests, 0 console errors`);
