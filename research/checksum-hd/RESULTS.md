@@ -90,7 +90,7 @@ lists the `L_w` behind the entries and their evidence.
 | 14 | 171 | exact | ? |
 | 15 | 88 | exact | ? |
 | 16 | 88 | exact | ? |
-| 17 | 60 .. 88 | interval | ? (>= 60) |
+| 17 | 64 .. 88 | interval | ? (>= 60) |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -108,7 +108,7 @@ lists the `L_w` behind the entries and their evidence.
 | 13 | inf | odd weight: x+1 divides g |
 | 14 | 152 | [witness](witnesses/ecma_w14.txt), exhaustive below 176 |
 | 15 | inf | odd weight: x+1 divides g |
-| 16 | >= 124 | [search](logs/ecma_w16.log), none below 124 |
+| 16 | >= 128 | [search](logs/ecma_w16.log), none below 128 |
 
 ### Jones (CRC-64/REDIS): `0xad93d23594c935a9`
 
@@ -126,8 +126,8 @@ lists the `L_w` behind the entries and their evidence.
 | 12 | 273 | exact | ? (>= 109) |
 | 13 | 237 | exact | ? (>= 88) |
 | 14 | 153 | exact | ? (>= 75) |
-| 15 | 101 .. 153 | interval | ? (>= 66) |
-| 16 | <= 153 | upper bound | ? (>= 66) |
+| 15 | 105 | exact | ? (>= 66) |
+| 16 | 46 .. 105 | interval | ? (>= 66) |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -143,8 +143,8 @@ lists the `L_w` behind the entries and their evidence.
 | 11 | 337 | [witness](witnesses/jones_w11.txt), exhaustive below 350 |
 | 12 | 301 | [witness](witnesses/jones_w12.txt), exhaustive below 337 |
 | 13 | 217 | [witness](witnesses/jones_w13.txt), exhaustive below 225 |
-| 14 | >= 165 | [search](logs/jones_w14.log), none below 165 |
-| 15 | >= 14 | not searched |
+| 14 | 169 | [witness](witnesses/jones_w14.txt), exhaustive below 174 |
+| 15 | >= 110 | [search](logs/jones_w15.log), none below 110 |
 
 ### Rocksoft (CRC-64/NVME): `0xad93d23594c93659`
 
@@ -345,8 +345,14 @@ lower bound for that weight). Commands are in the logs and witness headers;
 | 2026-12-18 06:27 | jones | 14 | hdfast | 165 | none in [157, 165) | 830 |
 | 2026-12-18 06:32 | nvme | 14 | hdfast | 174 | none in [165, 174) | 1,421 |
 | 2026-12-18 06:32 | ecma | 16 | hdfast | 124 | none in [122, 124) | 1,690 |
+| 2026-12-18 06:41 | jones | 14 | hdfast | 174 | **L = 169** | 1,606 |
+| 2026-12-18 06:47 | ecma | 16 | hdfast | 126 | none in [125, 126) | 1,610 |
+| 2026-12-18 06:47 | ecma | 16 | hdfast | 128 | none in [127, 128) | 1,843 |
+| 2026-12-18 06:47 | ecma | 16 | hdfast | 127 | none in [126, 127) | 1,254 |
+| 2026-12-18 06:48 | ecma | 16 | hdfast | 125 | none in [124, 125) | 1,395 |
+| 2026-12-18 07:08 | jones | 15 | hdfast | 110 | none below 110 | 482 |
 
-81 runs; their wall times add up to 21.6 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time on each machine. From 2026-12-18 06:00 UTC the searches were split over up to nine 4-core machines: the NVMe and Jones weight-14 and -15 searches on one machine each, and the ECMA-182 weight-16 search one degree per run (`run_range.py`) on five, each taking every fifth degree; the logs of all machines are merged, and a lower bound counts only degrees some logged run enumerated.
+87 runs; their wall times add up to 23.9 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time on each machine. From 2026-12-18 06:00 UTC the searches were split over up to nine 4-core machines: the NVMe and Jones weight-14 and -15 searches on one machine each, and the ECMA-182 weight-16 search one degree per run (`run_range.py`) on five, each taking every fifth degree; the logs of all machines are merged, and a lower bound counts only degrees some logged run enumerated.
 
 <!-- runlog end -->
 
@@ -360,9 +366,8 @@ search that would settle each:
 
 | generator | HD | known range (bits) | what settles it |
 |---|---:|---|---|
-| XZ / ECMA-182 | 17 | 60 .. 88 | weight 16 from 124 to 152 (at most 5.9e12 `hdfast` probes) |
-| Redis / Jones | 15 | 101 .. 153 | weight 14 from 165 to 217 (at most 4.1e12 `hdfast` probes) |
-| Redis / Jones | 16 | <= 153 | weight 14 from 165 to 217 (at most 4.1e12 `hdfast` probes); weight 15 from 14 to 217 (at most 4.1e12 `hdfast` probes) |
+| XZ / ECMA-182 | 17 | 64 .. 88 | weight 16 from 128 to 152 (at most 5.9e12 `hdfast` probes) |
+| Redis / Jones | 16 | 46 .. 105 | weight 15 from 110 to 169 (at most 6.9e11 `hdfast` probes) |
 | NVMe | 15 | 110 .. 149 | weight 14 from 174 to 213 (at most 3.6e12 `hdfast` probes) |
 | NVMe | 16 | <= 149 | weight 14 from 174 to 213 (at most 3.6e12 `hdfast` probes); weight 15 from 14 to 213 (at most 3.6e12 `hdfast` probes) |
 

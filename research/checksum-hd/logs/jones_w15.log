@@ -1,0 +1,4 @@
+### 2026-12-18T07:08:13Z $ hdfast 0xad93d23594c935a9 64 15 110
+hdfast w=15 N=110 lo=14 a=7 (2+5) b=7 (2+5) kbits=19 slots=2^17 |X|=2.980e10 |Y|=2.980e10 |X_t|~56833 threads=4 avx512
+tables in 16.4s: U=5886 V=116828271 P=5886 Q=116828271 (shared with V)
+RESULT poly=0xad93d23594c935a9 width=64 w=15 N=110 L_w>=110 (none of degree < 110) secs=481.8 probes=29796772356 inserts=29796772356 candidates=3107892 kbits=19 split=2+5/2+5

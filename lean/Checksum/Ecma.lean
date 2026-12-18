@@ -79,8 +79,8 @@ structure Searches : Prop where
   w12 : NoneBelow p 12 235
   /-- `logs/ecma_w14.log`: none below 152 (exact: the witness is the shortest). -/
   w14 : NoneBelow p 14 152
-  /-- `logs/ecma_w16.log`: none below 124 (lower bound only). -/
-  w16 : NoneBelow p 16 124
+  /-- `logs/ecma_w16.log`: none below 128 (lower bound only). -/
+  w16 : NoneBelow p 16 128
 
 /-! ## The table: Koopman's entry for each Hamming distance -/
 
@@ -343,7 +343,7 @@ theorem hd16_lower (S : Searches) : HDAtLeast p 152 16 :=
 theorem hd16 (S : Searches) : Entry p 16 88 :=
   ⟨hd16_lower S, not_hdAtLeast w14_witness (by decide)⟩
 
-theorem hd17_lower (S : Searches) : HDAtLeast p 124 17 :=
+theorem hd17_lower (S : Searches) : HDAtLeast p 128 17 :=
   (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
     match v, hv with
     | 0, _ => noneBelow_zero p _
@@ -365,8 +365,8 @@ theorem hd17_lower (S : Searches) : HDAtLeast p 124 17 :=
     | 16, _ => S.w16.mono (by decide)
     | _ + 17, hv => absurd hv (by omega)
 
-/-- HD = 17: between 60 and 88 data bits. -/
-theorem hd17 (S : Searches) : EntryIn p 17 60 88 :=
+/-- HD = 17: between 64 and 88 data bits. -/
+theorem hd17 (S : Searches) : EntryIn p 17 64 88 :=
   ⟨entry_exists w14_witness (by decide), fun k hk =>
     ⟨by have := le_entry (hd17_lower S) hk; omega,
      by have := entry_le w14_witness (by decide) hk; omega⟩⟩
@@ -387,7 +387,7 @@ theorem table (S : Searches) :
     Entry p 14 171 ∧
     Entry p 15 88 ∧
     Entry p 16 88 ∧
-    EntryIn p 17 60 88 :=
+    EntryIn p 17 64 88 :=
   ⟨hd3, hd4, hd5, hd6, hd7, hd8, hd9 S, hd10 S, hd11 S, hd12 S, hd13 S, hd14 S, hd15 S, hd16 S, hd17 S⟩
 
 /-- info: 'Checksum.Ecma.table' depends on axioms: [propext, Classical.choice, Quot.sound] -/

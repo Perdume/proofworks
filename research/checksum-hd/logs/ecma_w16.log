@@ -33,3 +33,19 @@ RESULT poly=0x42f0e1eba9ea3693 width=64 w=16 N=122 lo=119 (none of degree in [11
 hdfast w=16 N=124 lo=122 a=7 (2+5) b=8 (2+6) kbits=21 slots=2^17 |X|=7.103e10 |Y|=1.301e11 |X_t|~33868 threads=4 avx512
 tables in 107.2s: U=7503 V=406080598 P=7503 Q=216071394
 RESULT poly=0x42f0e1eba9ea3693 width=64 w=16 N=124 lo=122 (none of degree in [122, 124)) secs=1690.2 probes=130123952244 inserts=71025753942 candidates=3985801 kbits=21 split=2+5/2+6
+### 2026-12-18T06:47:37Z $ hdfast 0x42f0e1eba9ea3693 64 16 126 --lo 125
+hdfast w=16 N=126 lo=125 a=7 (2+5) b=8 (2+6) kbits=21 slots=2^17 |X|=7.974e10 |Y|=7.528e10 |X_t|~38023 threads=4 avx512
+tables in 91.5s: U=7750 V=225150024 P=7750 Q=234531275
+RESULT poly=0x42f0e1eba9ea3693 width=64 w=16 N=126 lo=125 (none of degree in [125, 126)) secs=1609.8 probes=75275158024 inserts=79740633500 candidates=1610731 kbits=21 split=2+5/2+6
+### 2026-12-18T06:47:45Z $ hdfast 0x42f0e1eba9ea3693 64 16 128 --lo 127
+hdfast w=16 N=128 lo=127 a=7 (2+5) b=8 (2+6) kbits=21 slots=2^17 |X|=8.936e10 |Y|=8.443e10 |X_t|~42608 threads=4 avx512
+tables in 94.9s: U=8001 V=244222650 P=8001 Q=254231775
+RESULT poly=0x42f0e1eba9ea3693 width=64 w=16 N=128 lo=127 (none of degree in [127, 128)) secs=1843.4 probes=84431259000 inserts=89356415775 candidates=2830970 kbits=21 split=2+5/2+6
+### 2026-12-18T06:47:48Z $ hdfast 0x42f0e1eba9ea3693 64 16 127 --lo 126
+hdfast w=16 N=127 lo=126 a=7 (2+5) b=8 (2+6) kbits=21 slots=2^17 |X|=8.443e10 |Y|=7.974e10 |X_t|~40260 threads=4 avx512
+tables in 56.0s: U=7875 V=234531275 P=7875 Q=244222650
+RESULT poly=0x42f0e1eba9ea3693 width=64 w=16 N=127 lo=126 (none of degree in [126, 127)) secs=1253.9 probes=79740633500 inserts=84431259000 candidates=2390184 kbits=21 split=2+5/2+6
+### 2026-12-18T06:48:29Z $ hdfast 0x42f0e1eba9ea3693 64 16 125 --lo 124
+hdfast w=16 N=125 lo=124 a=7 (2+5) b=8 (2+6) kbits=21 slots=2^17 |X|=7.528e10 |Y|=7.103e10 |X_t|~35894 threads=4 avx512
+tables in 72.2s: U=7626 V=216071394 P=7626 Q=225150024
+RESULT poly=0x42f0e1eba9ea3693 width=64 w=16 N=125 lo=124 (none of degree in [124, 125)) secs=1394.6 probes=71025753942 inserts=75275158024 candidates=1295947 kbits=21 split=2+5/2+6

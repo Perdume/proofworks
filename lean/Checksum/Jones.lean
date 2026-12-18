@@ -70,6 +70,10 @@ theorem w12_witness : MultipleAt p 12 301 :=
 theorem w13_witness : MultipleAt p 13 217 :=
   multipleAt_of_check [0, 17, 32, 33, 43, 77, 85, 97, 135, 186, 202, 204, 217] (by decide +kernel)
 
+/-- `witnesses/jones_w14.txt`: a weight-14 multiple of degree 169. -/
+theorem w14_witness : MultipleAt p 14 169 :=
+  multipleAt_of_check [0, 5, 9, 23, 25, 26, 46, 62, 64, 71, 78, 86, 102, 169] (by decide +kernel)
+
 /-! ## The exhaustive searches (outside Lean) -/
 
 /-- What the logged searches showed: no weight-`w` multiple with lowest term `x^0` below
@@ -98,8 +102,10 @@ structure Searches : Prop where
   w12 : NoneBelow p 12 301
   /-- `logs/jones_w13.log`: none below 217 (exact: the witness is the shortest). -/
   w13 : NoneBelow p 13 217
-  /-- `logs/jones_w14.log`: none below 165 (lower bound only). -/
-  w14 : NoneBelow p 14 165
+  /-- `logs/jones_w14.log`: none below 169 (exact: the witness is the shortest). -/
+  w14 : NoneBelow p 14 169
+  /-- `logs/jones_w15.log`: none below 110 (lower bound only). -/
+  w15 : NoneBelow p 15 110
 
 /-! ## The table: Koopman's entry for each Hamming distance -/
 
@@ -313,7 +319,7 @@ theorem hd14_lower (S : Searches) : HDAtLeast p 217 14 :=
 theorem hd14 (S : Searches) : Entry p 14 153 :=
   ⟨hd14_lower S, not_hdAtLeast w13_witness (by decide)⟩
 
-theorem hd15_lower (S : Searches) : HDAtLeast p 165 15 :=
+theorem hd15_lower (S : Searches) : HDAtLeast p 169 15 :=
   (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
     match v, hv with
     | 0, _ => noneBelow_zero p _
@@ -333,17 +339,36 @@ theorem hd15_lower (S : Searches) : HDAtLeast p 165 15 :=
     | 14, _ => S.w14.mono (by decide)
     | _ + 15, hv => absurd hv (by omega)
 
-/-- HD = 15: between 101 and 153 data bits. -/
-theorem hd15 (S : Searches) : EntryIn p 15 101 153 :=
-  ⟨entry_exists w13_witness (by decide), fun k hk =>
-    ⟨by have := le_entry (hd15_lower S) hk; omega,
-     by have := entry_le w13_witness (by decide) hk; omega⟩⟩
+/-- HD = 15: exactly 105 data bits. -/
+theorem hd15 (S : Searches) : Entry p 15 105 :=
+  ⟨hd15_lower S, not_hdAtLeast w14_witness (by decide)⟩
 
-/-- HD = 16: at most 153 data bits. -/
-theorem hd16 : EntryIn p 16 0 153 :=
-  ⟨entry_exists w13_witness (by decide), fun k hk =>
-    ⟨Nat.zero_le _,
-     by have := entry_le w13_witness (by decide) hk; omega⟩⟩
+theorem hd16_lower (S : Searches) : HDAtLeast p 110 16 :=
+  (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
+    match v, hv with
+    | 0, _ => noneBelow_zero p _
+    | 1, _ => noneBelow_one p _
+    | 2, _ => order.1.mono (by decide)
+    | 3, _ => S.w3.mono (by decide)
+    | 4, _ => S.w4.mono (by decide)
+    | 5, _ => S.w5.mono (by decide)
+    | 6, _ => S.w6.mono (by decide)
+    | 7, _ => S.w7.mono (by decide)
+    | 8, _ => S.w8.mono (by decide)
+    | 9, _ => S.w9.mono (by decide)
+    | 10, _ => S.w10.mono (by decide)
+    | 11, _ => S.w11.mono (by decide)
+    | 12, _ => S.w12.mono (by decide)
+    | 13, _ => S.w13.mono (by decide)
+    | 14, _ => S.w14.mono (by decide)
+    | 15, _ => S.w15.mono (by decide)
+    | _ + 16, hv => absurd hv (by omega)
+
+/-- HD = 16: between 46 and 105 data bits. -/
+theorem hd16 (S : Searches) : EntryIn p 16 46 105 :=
+  ⟨entry_exists w14_witness (by decide), fun k hk =>
+    ⟨by have := le_entry (hd16_lower S) hk; omega,
+     by have := entry_le w14_witness (by decide) hk; omega⟩⟩
 
 /-- The Jones row of the table, HD = 3 .. 16. -/
 theorem table (S : Searches) :
@@ -359,9 +384,9 @@ theorem table (S : Searches) :
     Entry p 12 273 ∧
     Entry p 13 237 ∧
     Entry p 14 153 ∧
-    EntryIn p 15 101 153 ∧
-    EntryIn p 16 0 153 :=
-  ⟨hd3, hd4 S, hd5 S, hd6 S, hd7 S, hd8 S, hd9 S, hd10 S, hd11 S, hd12 S, hd13 S, hd14 S, hd15 S, hd16⟩
+    Entry p 15 105 ∧
+    EntryIn p 16 46 105 :=
+  ⟨hd3, hd4 S, hd5 S, hd6 S, hd7 S, hd8 S, hd9 S, hd10 S, hd11 S, hd12 S, hd13 S, hd14 S, hd15 S, hd16 S⟩
 
 /-- info: 'Checksum.Jones.table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms table
