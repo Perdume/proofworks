@@ -156,7 +156,7 @@ def main():
     print(f"k={k} N={N}: depth-2 prefixes {len(lists[2])}, depth-3 cubes {n3}; cover proof: {cover or 'none'}")
     print(f"closed: {len(closed3)} depth-3 cubes solved, {len(closed2)} depth-2 prefixes solved "
           f"({n3 - len(open3) - len(closed3)} more depth-3 cubes closed through them); open: {len(open3)} of {n3}")
-    print("open cubes per depth-2 prefix: " + ", ".join(f"{p}:{c}" for p, c in sorted(by_parent.items())))
+    print("open cubes per depth-2 prefix: " + (", ".join(f"{p}:{c}" for p, c in sorted(by_parent.items())) or "none"))
     if "--write-open" in sys.argv:
         # a cubes.txt of the open cubes only, for run_cubes.sh (collect_cubes.py maps them back)
         with open(sys.argv[sys.argv.index("--write-open") + 1], "w") as f:
