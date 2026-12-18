@@ -181,3 +181,35 @@ fn accepted_numbers_are_lossless() {
     }
     println!("robustness: number tokens preserved exactly with correct class");
 }
+
+/// JSON text is UTF-8 (RFC 8259, section 8.1), and the strict parser takes
+/// exactly the strings whose bytes are UTF-8 by RFC 3629, as Rust's own
+/// `str::from_utf8` does: every byte from 0x80 up to start a character,
+/// followed by every byte that may follow it and a choice of the bytes that
+/// decide the third and fourth.
+#[test]
+fn strings_are_utf8_exactly_as_std_reads_it() {
+    let next: Vec<u8> = core::iter::once(b'A').chain(0x80..=0xFF).collect();
+    let decisive = [b'A', 0x80, 0x8F, 0x90, 0x9F, 0xA0, 0xBF, 0xC0, 0xFF];
+    let mut checked = 0usize;
+    for lead in 0x80..=0xFFu8 {
+        for &second in &next {
+            for &third in &decisive {
+                for &fourth in &decisive {
+                    let inner = [lead, second, third, fourth];
+                    let doc = [&b"\""[..], &inner, b"\""].concat();
+                    let want = core::str::from_utf8(&inner).is_ok();
+                    match parse(&doc) {
+                        Ok(_) => assert!(want, "accepted {inner:02x?}, which is not UTF-8"),
+                        Err(error) => {
+                            assert!(!want, "refused {inner:02x?}, which is UTF-8: {error:?}");
+                            assert_eq!(error.kind, ErrorKind::InvalidUtf8, "{inner:02x?}");
+                        }
+                    }
+                    checked += 1;
+                }
+            }
+        }
+    }
+    println!("strict parser: {checked} strings of four bytes from 0x80 up, accepted exactly when they are UTF-8");
+}
