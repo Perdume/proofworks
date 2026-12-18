@@ -1,0 +1,979 @@
+//! Pairing deposits with people, with a reason for every pair.
+//!
+//! Pass 1 makes every `sure` (and decided) pairing; it looks only at the deposit and the dues,
+//! never at other deposits, so it does not depend on order. Pass 2 lists the candidates and
+//! the suggestion of every other deposit against what pass 1 left owed.
+
+use crate::norm::{self, glue_ok, is_syllable, jamo, norm, won};
+use crate::table::{Person, Roster, Statement};
+use crate::{Decision, Error};
+use std::collections::{HashMap, HashSet};
+
+/// The verdict on one deposit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// 확실: paired with reasons.
+    Sure,
+    /// 확인 필요: a person has to choose.
+    Check,
+    /// 모르는 입금: nobody on the roster.
+    None,
+    /// 관계없음: decided to be unrelated.
+    Skip,
+}
+
+impl Verdict {
+    /// `sure`, `check`, `none`, `skip`.
+    pub fn id(self) -> &'static str {
+        match self {
+            Verdict::Sure => "sure",
+            Verdict::Check => "check",
+            Verdict::None => "none",
+            Verdict::Skip => "skip",
+        }
+    }
+    /// 확실, 확인 필요, 모르는 입금, 관계없음.
+    pub fn ko(self) -> &'static str {
+        match self {
+            Verdict::Sure => "확실",
+            Verdict::Check => "확인 필요",
+            Verdict::None => "모르는 입금",
+            Verdict::Skip => "관계없음",
+        }
+    }
+}
+
+/// What became of one deposit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Outcome {
+    /// The verdict.
+    pub verdict: Verdict,
+    /// People (indices into the roster's people) and the amount each got.
+    pub to: Vec<(usize, i64)>,
+    /// Reasons, in Korean.
+    pub why: Vec<String>,
+    /// Candidates of a `check` deposit, with their reasons.
+    pub candidates: Vec<(usize, Vec<String>)>,
+    /// The engine's pick, when exactly one choice fits.
+    pub suggest: Vec<usize>,
+}
+
+/// Where a person stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    /// 냄.
+    Paid,
+    /// 덜 냄.
+    Short,
+    /// 더 냄.
+    Over,
+    /// 안 냄.
+    Unpaid,
+}
+
+impl Status {
+    /// `paid`, `short`, `over`, `unpaid`.
+    pub fn id(self) -> &'static str {
+        match self {
+            Status::Paid => "paid",
+            Status::Short => "short",
+            Status::Over => "over",
+            Status::Unpaid => "unpaid",
+        }
+    }
+    /// 냄, 덜 냄, 더 냄, 안 냄.
+    pub fn ko(self) -> &'static str {
+        match self {
+            Status::Paid => "냄",
+            Status::Short => "덜 냄",
+            Status::Over => "더 냄",
+            Status::Unpaid => "안 냄",
+        }
+    }
+}
+
+/// One person's result.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PersonResult {
+    /// Paid in all (sure and decided deposits).
+    pub paid: i64,
+    /// Status.
+    pub status: Status,
+    /// Deposits (indices into the statement's deposits) and the amount from each.
+    pub deposits: Vec<(usize, i64)>,
+    /// `check` deposits that list this person as a candidate.
+    pub pending: Vec<usize>,
+    /// A remark (`2번에 나눠 냈어요`), may be empty.
+    pub note: String,
+}
+
+/// Counts and totals.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Summary {
+    /// People on the roster.
+    pub people: usize,
+    /// 냄.
+    pub paid: usize,
+    /// 덜 냄.
+    pub short: usize,
+    /// 더 냄.
+    pub over: usize,
+    /// 안 냄.
+    pub unpaid: usize,
+    /// Deposits.
+    pub deposits: usize,
+    /// 확실.
+    pub sure: usize,
+    /// 확인 필요.
+    pub check: usize,
+    /// 모르는 입금.
+    pub none: usize,
+    /// 관계없음.
+    pub skip: usize,
+    /// Sum of the known dues.
+    pub due_total: i64,
+    /// Sum paid by people on the roster.
+    pub paid_total: i64,
+    /// Sum of all deposits.
+    pub in_total: i64,
+}
+
+/// The whole result.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Matched {
+    /// One per deposit, in statement order.
+    pub outcomes: Vec<Outcome>,
+    /// One per person, in roster order.
+    pub people: Vec<PersonResult>,
+    /// Counts.
+    pub summary: Summary,
+    /// Depositor names learned from decisions: person index and the text.
+    pub learned: Vec<(usize, String)>,
+}
+
+/// The part of a roster name used for matching: `김민수(3반)` → `김민수`.
+pub fn name_key(name: &str) -> String {
+    match name.find(['(', '（', '[']) {
+        Some(i) if i > 0 && !name[..i].trim().is_empty() => String::from(name[..i].trim()),
+        _ => String::from(name.trim()),
+    }
+}
+
+/// The bracketed part of a roster name (`김민수(3반)` → `3반`), used like an extra column.
+pub fn name_tag(name: &str) -> Option<String> {
+    let i = name.find(['(', '（', '['])?;
+    let rest = &name[i + name[i..].chars().next()?.len_utf8()..];
+    let t = rest.trim_end().trim_end_matches([')', '）', ']']).trim();
+    (i > 0 && !t.is_empty()).then(|| String::from(t))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Field {
+    Who,
+    Memo,
+}
+
+impl Field {
+    fn label(self) -> &'static str {
+        match self {
+            Field::Who => "입금자명",
+            Field::Memo => "메모",
+        }
+    }
+    fn subject(self) -> &'static str {
+        match self {
+            Field::Who => "입금자명이",
+            Field::Memo => "메모가",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct Hit {
+    p: usize,
+    alias: bool,
+    key: String,
+    exact: bool,
+    /// `외N`: Some(N) (0 when no number follows).
+    oe: Option<u32>,
+    field: Field,
+}
+
+#[derive(Clone, Debug)]
+struct Weak {
+    p: usize,
+    why: String,
+}
+
+const MASK: u32 = u32::MAX;
+
+struct Index {
+    keys: HashMap<Vec<char>, Vec<(usize, bool)>>,
+    all: HashSet<String>,
+    max_len: usize,
+    given: HashMap<Vec<char>, Vec<usize>>,
+    prefixes: HashMap<Vec<char>, Vec<(usize, String)>>,
+    sigs: HashMap<Vec<u32>, Vec<(usize, Vec<char>)>>,
+}
+
+fn flat(cs: &[char]) -> Option<Vec<u32>> {
+    let mut v = Vec::with_capacity(cs.len() * 3 + 1);
+    v.push(cs.len() as u32);
+    for &c in cs {
+        let (a, b, d) = jamo(c)?;
+        v.extend([a, b, d]);
+    }
+    Some(v)
+}
+
+impl Index {
+    fn new(people: &[Person]) -> Index {
+        let mut ix = Index {
+            keys: HashMap::new(),
+            all: HashSet::new(),
+            max_len: 0,
+            given: HashMap::new(),
+            prefixes: HashMap::new(),
+            sigs: HashMap::new(),
+        };
+        for (p, person) in people.iter().enumerate() {
+            let nk = norm(&name_key(&person.name));
+            let mut own: Vec<(String, bool)> = Vec::new();
+            if !nk.is_empty() {
+                own.push((nk.clone(), false));
+            }
+            for a in &person.aliases {
+                let ak = norm(a);
+                if !ak.is_empty() && !own.iter().any(|(k, _)| *k == ak) {
+                    own.push((ak, true));
+                }
+            }
+            for (k, alias) in own {
+                let cs: Vec<char> = k.chars().collect();
+                ix.max_len = ix.max_len.max(cs.len());
+                if cs.len() >= 2 {
+                    ix.all.insert(k.clone());
+                    for l in 2..cs.len() {
+                        let e = ix.prefixes.entry(cs[..l].to_vec()).or_default();
+                        if !e.iter().any(|(q, _)| *q == p) {
+                            e.push((p, k.clone()));
+                        }
+                    }
+                }
+                if cs.len() >= 3
+                    && let Some(v) = flat(&cs)
+                {
+                    for m in 1..v.len() {
+                        let mut s = v.clone();
+                        s[m] = MASK;
+                        let e = ix.sigs.entry(s).or_default();
+                        if !e.iter().any(|(q, _)| *q == p) {
+                            e.push((p, cs.clone()));
+                        }
+                    }
+                }
+                let e = ix.keys.entry(cs).or_default();
+                if !e.iter().any(|&(q, _)| q == p) {
+                    e.push((p, alias));
+                }
+            }
+            if let Some(g) = crate::table::given(&nk) {
+                ix.given.entry(g.chars().collect()).or_default().push(p);
+            }
+        }
+        ix
+    }
+
+    /// Strong hits in a normalized text, and names glued to unknown syllables (weak).
+    fn strong(&self, t: &[char], field: Field) -> (Vec<Hit>, Vec<Weak>, Vec<String>) {
+        let mut hits: Vec<Hit> = Vec::new();
+        let mut weak: Vec<Weak> = Vec::new();
+        let mut glued_texts = Vec::new();
+        if t.is_empty() {
+            return (hits, weak, glued_texts);
+        }
+        if let Some(ps) = self.keys.get(t) {
+            let key: String = t.iter().collect();
+            for &(p, alias) in ps {
+                hits.push(Hit { p, alias, key: key.clone(), exact: true, oe: None, field });
+            }
+            return (hits, weak, glued_texts);
+        }
+        let n = t.len();
+        let mut occ: Vec<(usize, usize)> = Vec::new();
+        for i in 0..n {
+            for j in i + 2..=n.min(i + self.max_len) {
+                if self.keys.contains_key(&t[i..j]) {
+                    occ.push((i, j));
+                }
+            }
+        }
+        let keep: Vec<(usize, usize)> =
+            occ.iter().copied().filter(|&(i, j)| !occ.iter().any(|&(a, b)| b - a > j - i && a < j && i < b)).collect();
+        for (i, j) in keep {
+            let key: String = t[i..j].iter().collect();
+            let hangul = is_syllable(t[i]);
+            let (ok, oe) = if hangul {
+                let mut b = i;
+                while b > 0 && is_syllable(t[b - 1]) {
+                    b -= 1;
+                }
+                let mut e = j;
+                while e < n && is_syllable(t[e]) {
+                    e += 1;
+                }
+                let after = &t[j..e];
+                let mut oe = None;
+                if after.first() == Some(&'외') && after.len() == 1 {
+                    let digits: String = t[e..].iter().take_while(|c| c.is_ascii_digit()).collect();
+                    oe = Some(digits.parse::<u32>().unwrap_or(0).min(99));
+                }
+                (glue_ok(&t[b..i], &self.all) && glue_ok(after, &self.all), oe)
+            } else {
+                let glued = (i > 0 && t[i - 1].is_ascii_alphabetic()) || (j < n && t[j].is_ascii_alphabetic());
+                (!glued, None)
+            };
+            for &(p, alias) in &self.keys[&t[i..j]] {
+                if ok {
+                    hits.push(Hit { p, alias, key: key.clone(), exact: false, oe, field });
+                } else {
+                    weak.push(Weak { p, why: String::new() });
+                    glued_texts.push(key.clone());
+                }
+            }
+        }
+        (hits, weak, glued_texts)
+    }
+
+    fn fuzzy(&self, t: &[char], people: &[Person], out: &mut Vec<Weak>) {
+        let n = t.len();
+        let text: String = t.iter().collect();
+        // given name only, with no syllable right before it
+        for i in 0..n {
+            if i > 0 && is_syllable(t[i - 1]) {
+                continue;
+            }
+            for j in i + 2..=n.min(i + 4) {
+                if let Some(ps) = self.given.get(&t[i..j]) {
+                    let g: String = t[i..j].iter().collect();
+                    for &p in ps {
+                        out.push(Weak { p, why: format!("성을 뺀 이름만 같아요: {g} / {}", people[p].name) });
+                    }
+                }
+            }
+        }
+        // a name the bank cut short
+        if n >= 2
+            && let Some(ps) = self.prefixes.get(t)
+        {
+            for (p, _) in ps {
+                out.push(Weak {
+                    p: *p, why: format!("입금자명이 잘린 것 같아요: {text} → {}", people[*p].name)
+                });
+            }
+        }
+        // one jamo away
+        for len in 3..=n.min(8) {
+            for i in 0..=n - len {
+                let Some(v) = flat(&t[i..i + len]) else { continue };
+                for m in 1..v.len() {
+                    let mut s = v.clone();
+                    s[m] = MASK;
+                    if let Some(list) = self.sigs.get(&s) {
+                        for (p, key) in list {
+                            if norm::jamo_distance(&t[i..i + len], key) == Some(1) {
+                                let w: String = t[i..i + len].iter().collect();
+                                let k: String = key.iter().collect();
+                                out.push(Weak { p: *p, why: format!("한 글자만 달라요: {w} / {k}") });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn dedupe_weak(w: Vec<Weak>) -> Vec<Weak> {
+    let mut out: Vec<Weak> = Vec::new();
+    for x in w {
+        if !out.iter().any(|y| y.p == x.p) {
+            out.push(x);
+        }
+    }
+    out
+}
+
+/// Distinguishing values of a person: bracket tag and extra cells that are at least 2
+/// characters with a non-digit, or at least 4 digits.
+fn tags(p: &Person) -> Vec<String> {
+    let mut v: Vec<String> = p.extra.iter().map(|x| norm(x)).collect();
+    if let Some(t) = name_tag(&p.name) {
+        v.push(norm(&t));
+    }
+    v.retain(|t| {
+        let n = t.chars().count();
+        (n >= 2 && !t.chars().all(|c| c.is_ascii_digit())) || n >= 4
+    });
+    v.sort();
+    v.dedup();
+    v
+}
+
+fn split(amount: i64, persons: &[usize], people: &[Person]) -> Vec<(usize, i64)> {
+    let mut out: Vec<(usize, i64)> = persons.iter().map(|&p| (p, 0)).collect();
+    let mut left = amount;
+    for (p, got) in out.iter_mut() {
+        if let Some(due) = people[*p].due {
+            let g = due.min(left).max(0);
+            *got = g;
+            left -= g;
+        }
+    }
+    let nodue: Vec<usize> = (0..out.len()).filter(|&i| people[out[i].0].due.is_none()).collect();
+    if !nodue.is_empty() {
+        let n = nodue.len() as i64;
+        for (k, &i) in nodue.iter().enumerate() {
+            out[i].1 += left / n + if k == 0 { left % n } else { 0 };
+        }
+    } else if left > 0
+        && let Some(last) = out.last_mut()
+    {
+        last.1 += left;
+    }
+    out
+}
+
+fn hit_reason(h: &Hit, people: &[Person]) -> String {
+    let p = &people[h.p];
+    let shown = if h.alias {
+        p.aliases.iter().find(|a| norm(a) == h.key).cloned().unwrap_or_else(|| h.key.clone())
+    } else {
+        name_key(&p.name)
+    };
+    match (h.exact, h.alias) {
+        (true, false) => format!("{} 이름({shown})과 같아요", h.field.subject()),
+        (true, true) => format!("{} {}의 입금자명({shown})과 같아요", h.field.subject(), p.name),
+        (false, false) => format!("{}에 이름({shown})이 들어 있어요", h.field.label()),
+        (false, true) => format!("{}에 {}의 입금자명({shown})이 들어 있어요", h.field.label(), p.name),
+    }
+}
+
+fn amount_reason(amount: i64, due: Option<i64>) -> (bool, String) {
+    match due {
+        None => (true, String::from("명단에 낼 돈이 없어 금액은 따지지 않았어요")),
+        Some(d) if amount == d => (true, format!("낼 돈({})과 같아요", won(d))),
+        Some(d) if amount < d => (true, format!("낼 돈({})보다 {} 적어요", won(d), won(d - amount))),
+        Some(d) if d > 0 && amount % d == 0 && (2..=12).contains(&(amount / d)) => {
+            (true, format!("낼 돈({})의 {}배예요", won(d), amount / d))
+        }
+        Some(d) => (false, format!("낼 돈({})보다 {} 많아요", won(d), won(amount - d))),
+    }
+}
+
+enum Pending {
+    /// Strong evidence that does not settle it: the people named, the reasons, and what kind.
+    Strong { named: Vec<usize>, reasons: Vec<(usize, Vec<String>)>, why: Vec<String>, kind: CheckKind },
+    /// Only weak evidence or none.
+    Weak(Vec<Weak>),
+}
+
+enum CheckKind {
+    SameName(Vec<usize>),
+    Oe(u32),
+    Over(usize),
+    Sum,
+}
+
+fn rows_text(rows: &[usize]) -> String {
+    rows.iter().map(|r| format!("{r}행")).collect::<Vec<_>>().join(", ")
+}
+
+/// Pair every deposit of a statement with people on a roster.
+pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Result<Matched, Error> {
+    let people = &ro.people;
+    let ix = Index::new(people);
+    let by_row: HashMap<usize, usize> = people.iter().enumerate().map(|(i, p)| (p.row, i)).collect();
+    let mut decisions: HashMap<usize, Vec<usize>> = HashMap::new();
+    for d in decide {
+        if !st.deposits.iter().any(|x| x.row == d.row) {
+            return Err(Error::new("input", &format!("정한 입금({}행)이 거래내역의 입금에 없어요.", d.row)));
+        }
+        let mut to = Vec::new();
+        for r in &d.to {
+            match by_row.get(r) {
+                Some(&i) if !to.contains(&i) => to.push(i),
+                Some(_) => {}
+                None => return Err(Error::new("input", &format!("정한 사람({r}행)이 명단에 없어요."))),
+            }
+        }
+        decisions.insert(d.row, to);
+    }
+    let n = st.deposits.len();
+    let mut outcomes: Vec<Option<Outcome>> = vec![None; n];
+    let mut pending: Vec<Option<Pending>> = (0..n).map(|_| None).collect();
+    let mut learned: Vec<(usize, String)> = Vec::new();
+    // ---- pass 1
+    for (k, d) in st.deposits.iter().enumerate() {
+        let tw: Vec<char> = norm(&d.who).chars().collect();
+        let tm: Vec<char> = norm(&d.memo).chars().collect();
+        let (mut hits, mut weak, mut glued) = ix.strong(&tw, Field::Who);
+        if hits.is_empty() {
+            let (h2, w2, g2) = ix.strong(&tm, Field::Memo);
+            hits = h2;
+            weak.extend(w2);
+            glued.extend(g2);
+        }
+        if let Some(to) = decisions.get(&d.row) {
+            if to.is_empty() {
+                outcomes[k] = Some(Outcome {
+                    verdict: Verdict::Skip,
+                    to: Vec::new(),
+                    why: vec![String::from("관계없는 입금으로 직접 정했어요")],
+                    candidates: Vec::new(),
+                    suggest: Vec::new(),
+                });
+            } else {
+                let mut why = vec![String::from("직접 정했어요")];
+                if to.len() > 1 {
+                    why.push(format!("{}명 몫으로 나눴어요", to.len()));
+                }
+                let strong_who: HashSet<usize> = hits.iter().filter(|h| h.field == Field::Who).map(|h| h.p).collect();
+                let text = d.who.trim();
+                if !crate::norm::generic(text) {
+                    for &p in to {
+                        if !strong_who.contains(&p) && !learned.iter().any(|(q, a)| *q == p && a == text) {
+                            learned.push((p, String::from(text)));
+                        }
+                    }
+                }
+                outcomes[k] = Some(Outcome {
+                    verdict: Verdict::Sure,
+                    to: split(d.amount, to, people),
+                    why,
+                    candidates: Vec::new(),
+                    suggest: Vec::new(),
+                });
+            }
+            continue;
+        }
+        if hits.is_empty() {
+            let mut w: Vec<Weak> = weak
+                .into_iter()
+                .zip(glued)
+                .map(|(x, g)| Weak {
+                    p: x.p,
+                    why: format!("이름 앞뒤에 다른 글자가 붙어 있어요: {} / {g}", d.who.trim()),
+                })
+                .collect();
+            if fuzzy {
+                ix.fuzzy(&tw, people, &mut w);
+                if !tm.is_empty() {
+                    ix.fuzzy(&tm, people, &mut w);
+                }
+            }
+            pending[k] = Some(Pending::Weak(dedupe_weak(w)));
+            continue;
+        }
+        // strong evidence: one reason per person
+        let mut order: Vec<usize> = Vec::new();
+        let mut reasons: HashMap<usize, Vec<String>> = HashMap::new();
+        for h in &hits {
+            if !order.contains(&h.p) {
+                order.push(h.p);
+            }
+            let r = reasons.entry(h.p).or_default();
+            let s = hit_reason(h, people);
+            if !r.contains(&s) {
+                r.push(s);
+            }
+        }
+        // same-name groups: a name key shared by several people
+        let all_text = format!("{}{}", norm(&d.who), norm(&d.memo));
+        let mut ambiguous: Vec<usize> = Vec::new();
+        let mut drop: HashSet<usize> = HashSet::new();
+        let mut keys: Vec<&String> = hits.iter().map(|h| &h.key).collect();
+        keys.sort();
+        keys.dedup();
+        for key in keys {
+            let group: Vec<&Hit> = hits.iter().filter(|h| &h.key == key).collect();
+            let mut ps: Vec<usize> = group.iter().map(|h| h.p).collect();
+            ps.sort_unstable();
+            ps.dedup();
+            if ps.len() < 2 || group.iter().all(|h| h.alias) {
+                continue;
+            }
+            let found: Vec<(usize, Vec<String>)> = ps
+                .iter()
+                .map(|&p| {
+                    let others: HashSet<String> =
+                        ps.iter().filter(|&&q| q != p).flat_map(|&q| tags(&people[q])).collect();
+                    let f = tags(&people[p])
+                        .into_iter()
+                        .filter(|t| !others.contains(t) && all_text.contains(t.as_str()))
+                        .collect::<Vec<_>>();
+                    (p, f)
+                })
+                .collect();
+            let told: Vec<&(usize, Vec<String>)> = found.iter().filter(|(_, f)| !f.is_empty()).collect();
+            if told.len() == 1 {
+                let (p, f) = told[0];
+                reasons.entry(*p).or_default().push(format!(
+                    "같은 이름 {}명({}) 가운데 이 사람의 값이 입금자명에 있어요: {}",
+                    ps.len(),
+                    rows_text(&ps.iter().map(|&q| people[q].row).collect::<Vec<_>>()),
+                    f[0]
+                ));
+                for &q in &ps {
+                    if q != *p {
+                        drop.insert(q);
+                    }
+                }
+            } else {
+                for &q in &ps {
+                    if !ambiguous.contains(&q) {
+                        ambiguous.push(q);
+                    }
+                }
+            }
+        }
+        let named: Vec<usize> = {
+            let mut v: Vec<usize> = order.iter().copied().filter(|p| !drop.contains(p)).collect();
+            v.sort_by_key(|&p| people[p].row);
+            v
+        };
+        let oe = hits.iter().filter(|h| !drop.contains(&h.p)).find_map(|h| h.oe);
+        let why_of = |ps: &[usize]| -> Vec<String> {
+            let mut w = Vec::new();
+            for p in ps {
+                for r in reasons.get(p).into_iter().flatten() {
+                    if !w.contains(r) {
+                        w.push(r.clone());
+                    }
+                }
+            }
+            w
+        };
+        let cand_reasons: Vec<(usize, Vec<String>)> =
+            named.iter().map(|&p| (p, reasons.get(&p).cloned().unwrap_or_default())).collect();
+        if !ambiguous.is_empty() {
+            let mut why = why_of(&named);
+            let rows: Vec<usize> = ambiguous.iter().map(|&p| people[p].row).collect();
+            why.push(format!("같은 이름이 {}명이에요({})", ambiguous.len(), rows_text(&rows)));
+            pending[k] = Some(Pending::Strong {
+                named: named.clone(),
+                reasons: cand_reasons,
+                why,
+                kind: CheckKind::SameName(ambiguous),
+            });
+            continue;
+        }
+        if let Some(m) = oe {
+            let mut why = why_of(&named);
+            why.push(if m > 0 {
+                format!("입금자명 끝의 외{m}: 다른 사람 몫도 함께 낸 것 같아요")
+            } else {
+                String::from("입금자명 끝의 외: 다른 사람 몫도 함께 낸 것 같아요")
+            });
+            pending[k] =
+                Some(Pending::Strong { named: named.clone(), reasons: cand_reasons, why, kind: CheckKind::Oe(m) });
+            continue;
+        }
+        if named.len() == 1 {
+            let p = named[0];
+            let (ok, r) = amount_reason(d.amount, people[p].due);
+            let mut why = why_of(&named);
+            why.push(r);
+            if ok {
+                outcomes[k] = Some(Outcome {
+                    verdict: Verdict::Sure,
+                    to: vec![(p, d.amount)],
+                    why,
+                    candidates: Vec::new(),
+                    suggest: Vec::new(),
+                });
+            } else {
+                pending[k] = Some(Pending::Strong {
+                    named: named.clone(),
+                    reasons: cand_reasons,
+                    why,
+                    kind: CheckKind::Over(p),
+                });
+            }
+            continue;
+        }
+        let dues: Option<i64> = named.iter().map(|&p| people[p].due).sum();
+        let mut why = why_of(&named);
+        match dues {
+            Some(s) if s == d.amount => {
+                why.push(format!("{}명 몫을 합친 금액({})과 같아요", named.len(), won(s)));
+                outcomes[k] = Some(Outcome {
+                    verdict: Verdict::Sure,
+                    to: split(d.amount, &named, people),
+                    why,
+                    candidates: Vec::new(),
+                    suggest: Vec::new(),
+                });
+            }
+            Some(s) => {
+                why.push(format!("{}명 몫을 합치면 {}인데 입금은 {}이에요", named.len(), won(s), won(d.amount)));
+                pending[k] =
+                    Some(Pending::Strong { named: named.clone(), reasons: cand_reasons, why, kind: CheckKind::Sum });
+            }
+            None => {
+                why.push(String::from("낼 돈을 모르는 사람이 있어 나눌 수 없어요"));
+                pending[k] =
+                    Some(Pending::Strong { named: named.clone(), reasons: cand_reasons, why, kind: CheckKind::Sum });
+            }
+        }
+    }
+    // what pass 1 left owed
+    let mut paid1 = vec![0i64; people.len()];
+    for o in outcomes.iter().flatten() {
+        for &(p, a) in &o.to {
+            paid1[p] += a;
+        }
+    }
+    let owed = |p: usize| people[p].due.map(|d| d - paid1[p]);
+    // ---- pass 2
+    for k in 0..n {
+        let Some(pd) = pending[k].take() else { continue };
+        let d = &st.deposits[k];
+        let o = match pd {
+            Pending::Strong { named, reasons, why, kind } => {
+                let mut candidates = reasons;
+                let suggest = match kind {
+                    CheckKind::SameName(group) => {
+                        for &p in &group {
+                            if !candidates.iter().any(|(q, _)| *q == p) {
+                                candidates.push((p, vec![String::from("같은 이름이에요")]));
+                            }
+                        }
+                        let fits: Vec<usize> = group.iter().copied().filter(|&p| owed(p) == Some(d.amount)).collect();
+                        if fits.len() == 1 && named.iter().all(|p| group.contains(p)) { fits } else { Vec::new() }
+                    }
+                    CheckKind::Over(p) => vec![p],
+                    CheckKind::Sum => subset_fit(&named, d.amount, &owed),
+                    CheckKind::Oe(m) => {
+                        let surnames: HashSet<String> =
+                            named.iter().filter_map(|&p| norm::surname(&norm(&name_key(&people[p].name)))).collect();
+                        let others: Vec<usize> = (0..people.len())
+                            .filter(|p| !named.contains(p) && paid1[*p] == 0 && people[*p].due.is_some())
+                            .filter(|&p| {
+                                norm::surname(&norm(&name_key(&people[p].name))).is_some_and(|s| surnames.contains(&s))
+                            })
+                            .collect();
+                        for &p in &others {
+                            candidates.push((p, vec![String::from("성이 같고 아직 안 냈어요")]));
+                        }
+                        let base: Option<i64> = named.iter().map(|&p| owed(p)).sum();
+                        match base {
+                            Some(b) if m > 0 && (m as usize) <= others.len() => {
+                                let fits = combos(&others, m as usize, d.amount - b, &owed);
+                                if fits.len() == 1 {
+                                    let mut s = named.clone();
+                                    s.extend(&fits[0]);
+                                    s.sort_by_key(|&p| people[p].row);
+                                    s
+                                } else {
+                                    Vec::new()
+                                }
+                            }
+                            _ => Vec::new(),
+                        }
+                    }
+                };
+                Outcome { verdict: Verdict::Check, to: Vec::new(), why, candidates, suggest }
+            }
+            Pending::Weak(w) => {
+                if !w.is_empty() {
+                    let why: Vec<String> = w.iter().map(|x| x.why.clone()).fold(Vec::new(), |mut a, s| {
+                        if !a.contains(&s) {
+                            a.push(s);
+                        }
+                        a
+                    });
+                    let suggest = if w.len() == 1 { vec![w[0].p] } else { Vec::new() };
+                    let candidates = w.iter().map(|x| (x.p, vec![x.why.clone()])).collect();
+                    Outcome { verdict: Verdict::Check, to: Vec::new(), why, candidates, suggest }
+                } else {
+                    let fits: Vec<usize> =
+                        (0..people.len()).filter(|&p| owed(p).is_some_and(|o| o > 0 && o == d.amount)).collect();
+                    if fits.len() == 1 {
+                        let why = vec![format!(
+                            "이름은 없지만 남은 돈({})이 입금액과 같은 사람이 한 명뿐이에요",
+                            won(d.amount)
+                        )];
+                        Outcome {
+                            verdict: Verdict::Check,
+                            to: Vec::new(),
+                            why: why.clone(),
+                            candidates: vec![(fits[0], why)],
+                            suggest: fits,
+                        }
+                    } else {
+                        Outcome {
+                            verdict: Verdict::None,
+                            to: Vec::new(),
+                            why: vec![String::from("명단의 이름이나 입금자명이 보이지 않아요")],
+                            candidates: Vec::new(),
+                            suggest: Vec::new(),
+                        }
+                    }
+                }
+            }
+        };
+        outcomes[k] = Some(o);
+    }
+    let outcomes: Vec<Outcome> = outcomes.into_iter().map(|o| o.expect("every deposit judged")).collect();
+    // ---- people
+    let mut res: Vec<PersonResult> = people
+        .iter()
+        .map(|_| PersonResult {
+            paid: 0,
+            status: Status::Unpaid,
+            deposits: Vec::new(),
+            pending: Vec::new(),
+            note: String::new(),
+        })
+        .collect();
+    for (k, o) in outcomes.iter().enumerate() {
+        for &(p, a) in &o.to {
+            res[p].paid += a;
+            res[p].deposits.push((k, a));
+        }
+        if o.verdict == Verdict::Check {
+            for (p, _) in &o.candidates {
+                if !res[*p].pending.contains(&k) {
+                    res[*p].pending.push(k);
+                }
+            }
+        }
+    }
+    let mut s = Summary { people: people.len(), deposits: n, in_total: st.in_total, ..Summary::default() };
+    for (p, r) in res.iter_mut().enumerate() {
+        r.status = match people[p].due {
+            Some(d) if r.paid == d && r.paid > 0 => Status::Paid,
+            Some(0) if r.paid == 0 => Status::Paid,
+            Some(d) if r.paid > d => Status::Over,
+            Some(_) if r.paid > 0 => Status::Short,
+            None if r.paid > 0 => Status::Paid,
+            _ => Status::Unpaid,
+        };
+        let mut note = Vec::new();
+        if r.deposits.len() >= 2 {
+            note.push(format!("{}번에 나눠 냈어요", r.deposits.len()));
+        }
+        if let Some(d) = people[p].due {
+            if r.paid > d {
+                note.push(format!("{} 더 냈어요", won(r.paid - d)));
+            } else if r.paid > 0 && r.paid < d {
+                note.push(format!("{} 덜 냈어요", won(d - r.paid)));
+            }
+            s.due_total += d;
+        }
+        if !r.pending.is_empty() {
+            note.push(format!("확인할 입금 {}건", r.pending.len()));
+        }
+        r.note = note.join(" · ");
+        s.paid_total += r.paid;
+        match r.status {
+            Status::Paid => s.paid += 1,
+            Status::Short => s.short += 1,
+            Status::Over => s.over += 1,
+            Status::Unpaid => s.unpaid += 1,
+        }
+    }
+    for o in &outcomes {
+        match o.verdict {
+            Verdict::Sure => s.sure += 1,
+            Verdict::Check => s.check += 1,
+            Verdict::None => s.none += 1,
+            Verdict::Skip => s.skip += 1,
+        }
+    }
+    Ok(Matched { outcomes, people: res, summary: s, learned })
+}
+
+/// The one subset of `named` (people with something owed) whose owed amounts add up to
+/// `amount`, in roster order; empty when none or several fit.
+fn subset_fit(named: &[usize], amount: i64, owed: &dyn Fn(usize) -> Option<i64>) -> Vec<usize> {
+    let ps: Vec<usize> = named.iter().copied().filter(|&p| owed(p).is_some_and(|o| o > 0)).collect();
+    if ps.is_empty() || ps.len() > 12 {
+        return Vec::new();
+    }
+    let mut found: Vec<Vec<usize>> = Vec::new();
+    for mask in 1u32..(1 << ps.len()) {
+        let set: Vec<usize> = (0..ps.len()).filter(|i| mask & (1 << i) != 0).map(|i| ps[i]).collect();
+        if set.iter().map(|&p| owed(p).unwrap_or(0)).sum::<i64>() == amount {
+            found.push(set);
+            if found.len() > 1 {
+                return Vec::new();
+            }
+        }
+    }
+    found.pop().unwrap_or_default()
+}
+
+/// Every choice of `m` people from `pool` whose owed amounts add up to `target` (stops after
+/// two, and after 20,000 tries).
+fn combos(pool: &[usize], m: usize, target: i64, owed: &dyn Fn(usize) -> Option<i64>) -> Vec<Vec<usize>> {
+    let mut out = Vec::new();
+    let mut tries = 0usize;
+    let mut idx: Vec<usize> = (0..m).collect();
+    if m == 0 || m > pool.len() {
+        return out;
+    }
+    loop {
+        tries += 1;
+        if tries > 20_000 {
+            return Vec::new();
+        }
+        let set: Vec<usize> = idx.iter().map(|&i| pool[i]).collect();
+        if set.iter().map(|&p| owed(p).unwrap_or(0)).sum::<i64>() == target {
+            out.push(set);
+            if out.len() > 1 {
+                return out;
+            }
+        }
+        // next combination
+        let mut i = m;
+        loop {
+            if i == 0 {
+                return out;
+            }
+            i -= 1;
+            if idx[i] < pool.len() - m + i {
+                idx[i] += 1;
+                for j in i + 1..m {
+                    idx[j] = idx[j - 1] + 1;
+                }
+                break;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn names_and_split() {
+        assert_eq!(name_key("김민수(3반)"), "김민수");
+        assert_eq!(name_tag("김민수(3반)").as_deref(), Some("3반"));
+        assert_eq!(name_tag("김민수"), None);
+        let people = vec![
+            Person { row: 2, name: "가".into(), aliases: vec![], extra: vec![], due: Some(30000) },
+            Person { row: 3, name: "나".into(), aliases: vec![], extra: vec![], due: Some(20000) },
+            Person { row: 4, name: "다".into(), aliases: vec![], extra: vec![], due: None },
+        ];
+        assert_eq!(split(60000, &[0, 1], &people), vec![(0, 30000), (1, 30000)]);
+        assert_eq!(split(40000, &[0, 1], &people), vec![(0, 30000), (1, 10000)]);
+        assert_eq!(split(60001, &[0, 2], &people), vec![(0, 30000), (2, 30001)]);
+        let owed = |p: usize| [Some(30000), Some(20000), Some(10000)][p];
+        assert_eq!(subset_fit(&[0, 1, 2], 30000, &owed), Vec::<usize>::new());
+        assert_eq!(subset_fit(&[0, 1, 2], 50000, &owed), vec![0, 1]);
+        assert_eq!(subset_fit(&[0, 1, 2], 60000, &owed), vec![0, 1, 2]);
+        assert_eq!(combos(&[0, 1, 2], 1, 20000, &owed), vec![vec![1]]);
+    }
+}

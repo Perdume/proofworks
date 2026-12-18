@@ -1,0 +1,178 @@
+# depositmatch
+
+Match a bank statement's deposits against a roster of who should pay: class fees, club dues,
+orders paid by transfer. Every deposit is paired with the person or people it pays for, **with
+the reasons**, or left for a person to choose (확인 필요, with the candidates and a suggestion)
+or as unknown (모르는 입금). A CLI and an offline single-file web app (안올림 · 입금 대조)
+built from the same Rust code. No dependency outside this workspace:
+[`xlsxread`](../xlsxread) (.xlsx), [`xlslegacy`](../xlslegacy) (old .xls from banks),
+[`zipkit`](../zipkit) (ZIP), [`hanenc`](../hanenc) (CP949, UTF-16 and encoding detection),
+[`csvguard`](../csvguard) (CSV) and [`ooxml`](../ooxml) (.xlsx writer).
+
+## 사용법
+
+인터넷뱅킹에서 받은 **거래내역** 파일(.xls, .xlsx, .csv 무엇이든)을 1번 칸에, 누가 얼마를
+내야 하는지 적힌 **명단**을 2번 칸에 놓으세요. 명단은 엑셀이나 CSV 파일이어도 되고, 엑셀에서
+복사해 붙여 넣거나 이름만 한 줄에 하나씩 적어도 됩니다(그때는 "모두가 낼 돈"을 적어 주세요).
+위쪽의 제목 줄, 아래쪽의 합계 줄은 알아서 건너뛰고, 날짜·입금액·보낸 사람·메모 열을 열
+이름으로 찾습니다. 못 찾으면 첫 줄들을 보여 주고 머리글 줄과 열을 고르게 합니다.
+
+결과는 세 가지로 나뉩니다. **확실**: 입금자명이 이름이나 명단의 입금자명(보호자 이름 등)과
+같거나, 이름 옆에 `회비`, `맘`, `3월`처럼 흔한 말만 붙어 있고 금액이 맞을 때만입니다.
+**확인 필요**: 후보가 있지만 사람이 골라야 할 때(같은 이름 두 명, `하은맘`처럼 성이 빠진
+이름, `남궁민`처럼 잘린 이름, 한 글자 다른 이름, 금액이 이상할 때, `강도윤외1`). 고칠 만한
+후보 하나가 있으면 추천으로 보여 주고, 버튼 하나로 정할 수 있어요. **모르는 입금**: 명단의
+누구와도 이어지지 않는 입금. 그다음 명단의 사람마다 냄·덜 냄·더 냄·안 냄과 어느 입금으로
+냈는지가 나옵니다. 결과는 엑셀(요약, 명단별, 입금별)로 받고, 직접 정한 입금자명(`하은맘`은
+이하은)을 기억한 명단도 받을 수 있어 다음 달에는 그 입금이 바로 확실이 됩니다. 파일은 이
+컴퓨터 밖으로 나가지 않습니다.
+
+## What it does
+
+- **Reading** (`read::open`): `.xlsx`; old `.xls` as banks export them: Excel 97-2003
+  (BIFF8), HTML tables named `.xls` (euc-kr or UTF-8) and Excel 2003 XML; text tables in UTF-8
+  (with or without BOM), CP949 or UTF-16, comma or tab. Cells as Excel shows them; date cells
+  become `YYYY-MM-DD HH:MM:SS`; cells merged down rows are filled. An encrypted file is refused
+  with a pointer to the 파일 암호 열기 tool.
+- **The statement** (`table::statement`): the header row is the row in the first 40 with a date
+  word and a deposit or amount word and the most distinct roles. Roles by header words (spaces
+  removed, substring): date (`거래일시`, `거래일자`, `일자`, `날짜` …), time (`거래시간`, `시각`),
+  deposit (`입금`, `입금액`, `맡기신금액`, `받은금액`; not `입금자`), withdrawal (`출금`,
+  `찾으신금액`, `지급`), signed amount (`거래금액`, `금액`), kind (`구분`, `입출금구분`), who (in
+  this order: `보낸분`, `받는분`, `의뢰인`, `수취인`, `입금자`, `입금인`, `상대방`, `예금주`, `거래처`,
+  `기재내용`, `내용`, `거래내용`, `거래기록사항`, `표시내용`, `적요`; a column with few distinct
+  values loses to one with many), memo (`메모`, `송금메모`, `비고`), balance. A deposit is a row
+  with a date and a deposit > 0 (or a positive amount, or kind `입금`). Withdrawals are counted;
+  rows without a date (합계) are skipped and counted.
+- **The roster** (`table::roster`): name (`이름`, `성명`, `회원명`, `학생명`, `원생`, `주문자`,
+  `고객명`, `참가자`, `거래처명`, `상호` …), depositor names (any number of columns: `입금자명`,
+  `보호자`, `학부모`, `예금주`, `별칭`, `통장표시` …; a cell may hold several split by `, / · ; |`),
+  the due (`금액`, `회비`, `수강료`, `교육비`, `원비`, `참가비`, `결제금액`, `납부액`, `청구액` …),
+  and every other column as extra values (`반`). Without a header the first name-like column is
+  the name and the first numeric one the due; `--amount` gives the due of everyone without one.
+  Rows named 합계/총계/소계/계 are skipped; the same name twice is reported.
+- **Matching** (`matching::run`), on names normalized (NFC, full-width folded, lower case,
+  only Hangul syllables, letters, digits and CJK kept):
+  - *strong evidence*, in the who text and then the memo: equal to a name or depositor name;
+    or a name (2+ letters) inside the text with only known words glued to it (`회비`, `맘`,
+    `님`, `엄마`, `외`, another roster name …; digits and punctuation never glue, so `이영희3월`
+    is 이영희, but `이수진` is not 이수; one-letter endings of given names are not glue words).
+    The longer of overlapping names wins.
+  - *weak evidence* (on unless `--no-fuzzy`, and only when nobody has strong evidence): the
+    given name alone (`하은맘` → 이하은, with no letter right before it; two-letter surnames
+    남궁, 황보, 제갈, 선우 …), a cut name (`남궁민` → 남궁민서), a name one jamo away (3+ letters,
+    `윤지후` → 윤지호); a name with unknown letters glued to it is a weak candidate too.
+  - *amount only*: no name at all, and exactly one person still owes exactly this amount.
+- **Verdicts.** 확실 when one person has strong evidence and the amount is up to the due, the
+  due, or 2–12 times it; or several people do (two names, a depositor name two siblings share)
+  and their dues add up to the amount (the deposit is split); or same-name people are told
+  apart by one of their extra values in the text (`김민수3반`); or the user decided. 확인 필요
+  with candidates, and a suggestion when exactly one choice fits: one weak candidate; the one
+  same-name person whose due equals the amount; the one subset of the named people whose dues
+  add up; `외N` (the named person plus N unpaid people with the same surname). Pass 1 makes the
+  sure pairs (so the order of the statement never matters); pass 2 looks for candidates against
+  what pass 1 left owed. A split gives each person with a due `min(due, left)` in roster order,
+  the rest to the last; people without a due share equally.
+- **Per person**: paid, status (냄, 덜 냄, 더 냄, 안 냄), the deposits it came from, the 확인
+  필요 deposits that name them, a note (`2번에 나눠 냈어요`, `60,000원 더 냈어요`).
+- **Learned depositor names**: a decision whose who text did not name the chosen person
+  plainly teaches that text (`하은맘`, `윤지후`), except bank labels (`현금입금`, `ATM`, `이자`)
+  and glue-only texts. The roster copy (`--roster-out`) puts them in its `입금자명` column (or
+  a new one) and keeps everything else, number cells as numbers.
+
+## CLI
+
+```
+depositmatch [선택] <거래내역> <명단>       pair the deposits; findings for 안 냄, 덜 냄, 더 냄, 확인 필요
+depositmatch --inspect [--json] <거래내역> [<명단>]   the header rows and columns found
+  --amount N                      the due of everyone without one
+  --decide 행=명단행[+명단행...][,...]   decide 확인 필요 deposits (명단행 0 = unrelated)
+  --no-fuzzy                      no given-name, cut-name or similar-name candidates
+  --opts JSON                     the web page's options object (sheet, header row, columns)
+  -o 결과.xlsx                    the result workbook (요약, 명단별, 입금별)
+  --roster-out 명단.xlsx          the roster with the learned depositor names
+  --json                          one line: input, ok, findings, then the page's whole result
+
+exit status: 0 everybody paid exactly and nothing waits for a choice, 1 findings or a file
+that cannot be read, 2 usage error or missing file
+```
+
+An unreadable file (empty, encrypted, not a table, no deposit column) exits 1 with the error in
+the `--json` line, as [CLI.md](../../CLI.md) says for a rejected input; the design draft had 2
+there. Findings: `depositmatch/unpaid`, `short`, `over`, `check` (medium) and `unknown` (low,
+does not make `ok` false).
+
+```console
+$ depositmatch --decide 13=11,14=12 -o 결과.xlsx --roster-out 명단2.xlsx 거래내역.xls 명단.xlsx
+명단2.xlsx: 입금자명 2개를 더했어요
+명단 22명: 냄 11, 덜 냄 1, 더 냄 1, 안 냄 9
+입금 20건: 확실 12, 확인 필요 6, 모르는 입금 2, 관계없음 0
+  10행 김민수: 안 냄 (낼 돈 50,000원)
+  ...
+  12행 2026-03-05 09:45:30 김민수 50,000원: 확인 필요 (후보 김민수(9행), 김민수(10행); 추천 김민수(10행); 입금자명이 이름(김민수)과 같아요; 같은 이름이 2명이에요(9행, 10행))
+  ...
+  25행 2026-03-12 13:30:00 홍길동 30,000원: 모르는 입금
+```
+
+## Library and WASM
+
+```rust
+let o = depositmatch::Options { amount: Some(30_000), ..Default::default() };
+let run = depositmatch::run(&std::fs::read("거래내역.xls")?, &std::fs::read("명단.xlsx")?, &o)?;
+for (d, out) in run.statement.deposits.iter().zip(&run.matched.outcomes) {
+    println!("{} {} {}: {}", d.row, d.who, d.amount, out.verdict.ko());
+}
+std::fs::write("결과.xlsx", depositmatch::report::xlsx(&run)?)?;
+```
+
+The `wasm32` build exports `mem_alloc`, `mem_free` and `op_inspect`, `op_match`, `op_xlsx`,
+`op_roster` with the workspace convention (input `[u32 LE statement length][statement][roster]`,
+options one JSON object, result `[u32 LE JSON length][JSON][bytes]`); the reports are the same
+JSON as `--json` after its `input`, `ok` and `findings`. Options:
+`{"statement":{"sheet","header","columns":{"date","time","in","out","amount","kind","who","memo"}},
+"roster":{"sheet","header","columns":{"name","amount","alias":[...]}}, "amount", "decide":[{"row","to":[...]}],
+"fuzzy"}` (header rows 1-based, 0 = the roster has none; a column -1 or null = none). Only
+`src/wasm.rs` has `unsafe`.
+
+## How it is checked
+
+`make verify.depositmatch` (no network, no LibreOffice):
+
+```
+designed month: 21 file pairs, 420 deposits and 462 people as expected
+decisions: 7 choices, 4 depositor names learned, next month 4 more deposits 확실
+options: names-only roster, --amount, --no-fuzzy, columns by hand
+errors: empty, zip, encrypted, no_columns, no_rows, sheet, input
+randomized: 150 rosters, 5651 deposits, 0 wrong 확실; named 3626/3626 확실, weak hints offered 437/437; order-independent
+depositmatch robustness: 8255 runs on mutated statements, rosters and options, no panic
+command line: help, usage errors, findings, unreadable file, inspect, files, all clear
+depositmatch timing: 20,000 deposits x 1,000 people in 0.47 s (JSON and workbook included); 40,000 in 0.94 s
+depositmatch readers: openpyxl 3.1.5 read both workbooks as the report says (22 people, 20 deposits, 4 learned names)
+```
+
+The fixtures (`research/depositmatch/make_fixtures.py`) render one month of a class's fees,
+22 people and 23 transactions, each deposit written down with the verdict a careful person
+would give, as seven statement files (`.xlsx` with title rows and date cells; the same saved by
+LibreOffice as BIFF8 `.xls`; an HTML table in euc-kr named `.xls`; Excel 2003 XML; CP949 CSV
+with `"30,000"`; a UTF-8 CSV with a signed amount, a kind column and separate date and time; a
+UTF-16 TSV with `맡기신금액`/`찾으신금액` and `y/m/d` dates) and three rosters (`.xlsx` with a
+title and a 합계 row, CP949 CSV, pasted TSV), plus a names-only list. The expected verdicts
+and statuses are written from that list, never from the files. The month holds a split
+payment, a guardian's name, siblings paying together, two people called 김민수, `하은맘`, a cut
+and a misspelt name, `강도윤외1`, three months at once, an odd amount, a part payment, a cash
+deposit with no name, a name with a letter glued on, two names in one text, a name only in
+the memo, a stranger and the bank's interest.
+
+The randomized check builds rosters of 5–64 people (same names, siblings sharing a depositor
+name) and statements where every deposit's truth is known: plainly named (must be 확실 for
+exactly those people), a weak hint (never 확실; the person must be among the candidates), a
+same name without its tag (never 확실), a stranger (never 확실); then shuffles the statement
+and requires the same outcome for every deposit.
+
+`make verify-full.depositmatch` adds LibreOffice (both workbooks, every sheet exported "as
+shown", must agree with the report), rebuilds the WASM and the pages, and runs
+`apps/depositmatch/tests/e2e.mjs` in Chromium from `file://`.
+
+## License
+
+MIT OR Apache-2.0.
