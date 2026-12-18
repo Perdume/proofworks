@@ -1,0 +1,454 @@
+//! 내 PC 개인정보 파일 찾기 (piscan): which files in a folder hold resident
+//! registration numbers and other Korean personal data.
+//!
+//! Schools, academies, clinics and small shops are told to check the files on
+//! their PCs every month and to delete or encrypt the ones holding resident
+//! registration numbers. This crate is the engine of an offline page (and a
+//! command line) that does that check without uploading anything:
+//!
+//! - [`scan_file`] reads one file of any common office format (Excel `.xlsx`
+//!   and old `.xls`, Hangul `.hwpx` and `.hwp`, Word `.docx`, OpenDocument
+//!   `.odt`, PowerPoint `.pptx`, PDF, CSV, text in UTF-8, CP949 or UTF-16, and
+//!   ZIP archives with all of these inside) and finds personal data with
+//!   [`kpii`];
+//! - every find is **sure** (확실: the number is written with its separator,
+//!   or the table column says what it is) or **to check** (확인 필요: the
+//!   digits fit but nothing else says so, as an order number sometimes does);
+//! - a file that could not be read (locked, damaged, a scan, an old `.doc`)
+//!   says why, so that "nothing found" is never read as "safe";
+//! - [`xlsx::workbook`] writes the result table with every value masked, and
+//!   [`lock::lock`] makes an AES-256 locked ZIP copy of the files to protect.
+//!
+//! The command line and the WebAssembly module of the page run the same
+//! functions and print the same JSON ([`out`]).
+#![deny(unsafe_code)]
+
+pub mod json;
+pub mod lock;
+pub mod opts;
+pub mod out;
+mod pdf;
+mod read;
+#[cfg(target_arch = "wasm32")]
+pub mod wasm;
+pub mod xlsx;
+
+pub use kpii::Kind;
+use kpii::{Confidence, Finding, KindSet, Reason};
+
+/// The kinds looked for by default: the unique identifiers the law protects
+/// most (resident, foreigner, passport and driver's licence numbers) and
+/// financial numbers (card and account).
+pub const DEFAULT_KINDS: [Kind; 6] = [Kind::Rrn, Kind::Frn, Kind::Passport, Kind::License, Kind::Card, Kind::Account];
+
+/// The kinds a user may add: phone numbers and e-mail addresses.
+pub const OPTIONAL_KINDS: [Kind; 2] = [Kind::Phone, Kind::Email];
+
+/// What to look for, and the password to try on locked files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Settings {
+    /// Kinds to look for.
+    pub kinds: KindSet,
+    /// Birth years after this are impossible (the current year).
+    pub year: u16,
+    /// A password the user typed, tried on locked files (never guessed).
+    pub password: Option<String>,
+}
+
+impl Default for Settings {
+    fn default() -> Settings {
+        Settings { kinds: kinds_of(&DEFAULT_KINDS), year: 2099, password: None }
+    }
+}
+
+/// A [`KindSet`] of `kinds`.
+pub fn kinds_of(kinds: &[Kind]) -> KindSet {
+    kinds.iter().fold(KindSet::EMPTY, |s, k| s.with(*k))
+}
+
+/// How sure a find is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Tier {
+    /// The digits fit, but nothing else says what they are.
+    Check,
+    /// Written with a separator, or under a column header that names it.
+    Sure,
+}
+
+impl Tier {
+    /// `sure` or `check`.
+    pub fn id(self) -> &'static str {
+        match self {
+            Tier::Sure => "sure",
+            Tier::Check => "check",
+        }
+    }
+    /// `확실` or `확인 필요`.
+    pub fn ko(self) -> &'static str {
+        match self {
+            Tier::Sure => "확실",
+            Tier::Check => "확인 필요",
+        }
+    }
+}
+
+/// One distinct value of personal data in a file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hit {
+    /// What it is.
+    pub kind: Kind,
+    /// How sure (the surest of its occurrences).
+    pub tier: Tier,
+    /// The value with most of it hidden (`900101-1******`).
+    pub masked: String,
+    /// Where it was first seen (`명단 B3`, `2쪽`, `표 1 (3행 2열)`).
+    pub place: String,
+    /// The rule that found it first.
+    pub reason: Reason,
+    /// How many times the value occurs in the file.
+    pub count: usize,
+}
+
+/// What became of a file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    /// Read: the hits are complete (see [`FileReport::partial`]).
+    Read,
+    /// A document that could not be read (see [`FileReport::why`]).
+    Unread,
+    /// Not a document (a picture, a program, music): not looked into.
+    Skipped,
+}
+
+impl Status {
+    /// `read`, `unread` or `skipped`.
+    pub fn id(self) -> &'static str {
+        match self {
+            Status::Read => "read",
+            Status::Unread => "unread",
+            Status::Skipped => "skipped",
+        }
+    }
+}
+
+/// Why a file was not read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Why {
+    /// Locked with a password and none (or no matching one) was given.
+    Locked,
+    /// The password given does not open it.
+    WrongPassword,
+    /// A PDF whose pages are pictures (a scan): there is no text to read.
+    Scanned,
+    /// Damaged or cut short.
+    Damaged,
+    /// Old Word (`.doc`, 97-2003).
+    OldWord,
+    /// Old PowerPoint (`.ppt`, 97-2003).
+    OldPowerPoint,
+    /// Hangul 97 or older (HWP 3.0).
+    OldHwp,
+    /// A Hangul file for distribution only, or under DRM.
+    Protected,
+    /// A document format this tool does not read.
+    Unsupported,
+    /// An archive other than ZIP (7z, rar, alz, egg, gz).
+    Archive,
+    /// Larger than the tool reads.
+    TooBig,
+    /// A picture: text in pictures is not read.
+    Image,
+    /// Not a document (a program, music, a video, data).
+    NotDocument,
+}
+
+impl Why {
+    /// A stable id.
+    pub fn id(self) -> &'static str {
+        match self {
+            Why::Locked => "locked",
+            Why::WrongPassword => "wrong-password",
+            Why::Scanned => "scanned",
+            Why::Damaged => "damaged",
+            Why::OldWord => "old-word",
+            Why::OldPowerPoint => "old-powerpoint",
+            Why::OldHwp => "old-hwp",
+            Why::Protected => "protected",
+            Why::Unsupported => "unsupported",
+            Why::Archive => "archive",
+            Why::TooBig => "too-big",
+            Why::Image => "image",
+            Why::NotDocument => "not-document",
+        }
+    }
+
+    /// What it means, in plain Korean.
+    pub fn ko(self) -> &'static str {
+        match self {
+            Why::Locked => "암호가 걸려 있어 열지 않았어요. 암호를 알면 넣고 다시 살펴볼 수 있어요",
+            Why::WrongPassword => "넣은 암호로 열리지 않았어요",
+            Why::Scanned => "글자가 없는 그림(스캔) PDF라 읽지 못했어요. 그림 속 번호는 찾지 못해요",
+            Why::Damaged => "파일이 손상되었거나 잘려 있어 읽지 못했어요",
+            Why::OldWord => "옛 워드(.doc) 파일은 읽지 못해요. 워드에서 .docx로 저장한 뒤 다시 살펴보세요",
+            Why::OldPowerPoint => "옛 파워포인트(.ppt) 파일은 읽지 못해요. .pptx로 저장한 뒤 다시 살펴보세요",
+            Why::OldHwp => "한글 97 이전(HWP 3.0) 파일은 읽지 못해요. 한글에서 .hwpx로 저장한 뒤 다시 살펴보세요",
+            Why::Protected => "배포용이나 DRM으로 보호된 한글 문서라 읽지 못했어요",
+            Why::Unsupported => "이 도구가 읽지 못하는 문서 형식이에요",
+            Why::Archive => "ZIP이 아닌 압축 파일(7z·rar·alz·egg·gz)은 안을 열지 못해요. 압축을 풀고 다시 살펴보세요",
+            Why::TooBig => "너무 커서 읽지 않았어요",
+            Why::Image => "사진·그림이라 글자를 읽지 않았어요(신분증 사진 속 번호는 찾지 못해요)",
+            Why::NotDocument => "문서가 아니라 건너뛰었어요",
+        }
+    }
+
+    /// [`Status::Skipped`] for pictures and non-documents, else [`Status::Unread`].
+    pub fn status(self) -> Status {
+        match self {
+            Why::Image | Why::NotDocument => Status::Skipped,
+            _ => Status::Unread,
+        }
+    }
+}
+
+/// What a file held.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileReport {
+    /// Format id: `xlsx`, `xls`, `csv`, `txt`, `docx`, `hwpx`, `odt`, `hwp`,
+    /// `pdf`, `pptx`, `zip`, `doc`, `ppt`, `image`, `other`.
+    pub format: &'static str,
+    /// Read, unread or skipped.
+    pub status: Status,
+    /// Why it was not read.
+    pub why: Option<Why>,
+    /// The engine's own words on what was wrong (for the curious), or empty.
+    pub detail: String,
+    /// Distinct values found, in the order first seen.
+    pub hits: Vec<Hit>,
+    /// Plain-Korean notes (a hidden sheet, pages that are scans, a password used).
+    pub notes: Vec<String>,
+    /// Part of the file could not be read (scanned pages, locked members).
+    pub partial: bool,
+    /// Characters of text read.
+    pub chars: usize,
+    /// Members of a ZIP archive, by their path inside it.
+    pub entries: Vec<(String, FileReport)>,
+}
+
+impl FileReport {
+    fn new(format: &'static str) -> FileReport {
+        FileReport {
+            format,
+            status: Status::Read,
+            why: None,
+            detail: String::new(),
+            hits: Vec::new(),
+            notes: Vec::new(),
+            partial: false,
+            chars: 0,
+            entries: Vec::new(),
+        }
+    }
+
+    fn unread(format: &'static str, why: Why, detail: &str) -> FileReport {
+        FileReport { status: why.status(), why: Some(why), detail: detail.to_string(), ..FileReport::new(format) }
+    }
+
+    /// Sure and to-check counts of distinct values, the members of an archive included.
+    pub fn counts(&self) -> (usize, usize) {
+        let mut sure = self.hits.iter().filter(|h| h.tier == Tier::Sure).count();
+        let mut check = self.hits.len() - sure;
+        for (_, e) in &self.entries {
+            let (s, c) = e.counts();
+            sure += s;
+            check += c;
+        }
+        (sure, check)
+    }
+
+    /// Sure and to-check counts for one kind, the members of an archive included.
+    pub fn kind_counts(&self, kind: Kind) -> (usize, usize) {
+        let mut sure = self.hits.iter().filter(|h| h.kind == kind && h.tier == Tier::Sure).count();
+        let mut check = self.hits.iter().filter(|h| h.kind == kind && h.tier == Tier::Check).count();
+        for (_, e) in &self.entries {
+            let (s, c) = e.kind_counts(kind);
+            sure += s;
+            check += c;
+        }
+        (sure, check)
+    }
+
+    /// Members (at any depth) that could not be read, as paths inside the archive.
+    pub fn unread_entries(&self) -> Vec<(String, Why)> {
+        let mut v = Vec::new();
+        for (name, e) in &self.entries {
+            if let (Status::Unread, Some(w)) = (e.status, e.why) {
+                v.push((name.clone(), w));
+            }
+            for (n, w) in e.unread_entries() {
+                v.push((format!("{name}/{n}"), w));
+            }
+        }
+        v
+    }
+
+    /// Something could not be read: the file, part of it, or a member.
+    pub fn incomplete(&self) -> bool {
+        self.status == Status::Unread || self.partial || self.entries.iter().any(|(_, e)| e.incomplete())
+    }
+}
+
+/// Extensions of pictures: not read (text in pictures is not found).
+pub const SKIP_IMAGE: [&str; 11] = ["jpg", "jpeg", "png", "gif", "bmp", "webp", "heic", "heif", "tif", "tiff", "avif"];
+
+/// Extensions of files that are never documents (video, music, programs,
+/// disk images, fonts): not read.
+pub const SKIP_OTHER: [&str; 33] = [
+    "mp4", "mov", "avi", "mkv", "wmv", "m4v", "flv", "webm", "mpg", "mpeg", "mp3", "wav", "flac", "m4a", "aac", "ogg",
+    "wma", "exe", "dll", "msi", "sys", "iso", "dmg", "vmdk", "ttf", "otf", "woff", "woff2", "class", "jar", "so",
+    "dylib", "psd",
+];
+
+/// Largest file read, in bytes.
+pub const MAX_FILE: u64 = read::MAX_FILE as u64;
+
+/// A file that is not read at all, judged by its name and size alone:
+/// pictures and other non-documents by extension, and files over [`MAX_FILE`].
+/// `None`: read it with [`scan_file`].
+pub fn skip_by_name(name: &str, size: u64) -> Option<FileReport> {
+    let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let ext = base.rfind('.').filter(|&i| i > 0).map(|i| base[i + 1..].to_ascii_lowercase()).unwrap_or_default();
+    if SKIP_IMAGE.contains(&ext.as_str()) {
+        Some(FileReport::unread("image", Why::Image, ""))
+    } else if SKIP_OTHER.contains(&ext.as_str()) {
+        Some(FileReport::unread("other", Why::NotDocument, ""))
+    } else if size > MAX_FILE {
+        Some(FileReport::unread("other", Why::TooBig, ""))
+    } else {
+        None
+    }
+}
+
+/// Reads one file and finds personal data in it. `name` is the file's name
+/// or path (its extension helps tell `.csv` from `.txt` and `.xls` from
+/// `.html`); `bytes` its content.
+pub fn scan_file(name: &str, bytes: &[u8], settings: &Settings) -> FileReport {
+    read::file(name, bytes, settings, 0)
+}
+
+// ---- finding and counting
+
+/// Collects distinct finds of one file.
+pub(crate) struct Collector {
+    opts: kpii::Options,
+    pub(crate) hits: Vec<Hit>,
+    keys: Vec<(Kind, String)>,
+    pub(crate) chars: usize,
+}
+
+/// The value that identifies a find within a file: digits for numbers,
+/// lower case for e-mail addresses.
+fn key(kind: Kind, value: &str) -> String {
+    match kind {
+        Kind::Email => value.to_lowercase(),
+        Kind::Passport | Kind::Plate | Kind::Address | Kind::Name => {
+            value.chars().filter(|c| !c.is_whitespace() && *c != '-').collect()
+        }
+        _ => value.chars().filter(char::is_ascii_digit).collect(),
+    }
+}
+
+impl Collector {
+    pub(crate) fn new(s: &Settings) -> Collector {
+        let opts = kpii::Options { kinds: s.kinds, min_confidence: Confidence::Medium, latest_birth_year: s.year };
+        Collector { opts, hits: Vec::new(), keys: Vec::new(), chars: 0 }
+    }
+
+    fn add(&mut self, f: &Finding, value: &str, header: Option<Kind>, place: &dyn Fn() -> String) {
+        let tier = match f.kind {
+            Kind::Rrn | Kind::Frn => {
+                let separated = value.chars().any(|c| !c.is_ascii_digit());
+                let column = matches!(header, Some(Kind::Rrn | Kind::Frn));
+                if separated || column || matches!(f.reason, Reason::Header | Reason::ExcelZero) {
+                    Tier::Sure
+                } else {
+                    Tier::Check
+                }
+            }
+            k => {
+                if f.confidence == Confidence::High || header == Some(k) {
+                    Tier::Sure
+                } else {
+                    Tier::Check
+                }
+            }
+        };
+        let k = (f.kind, key(f.kind, value));
+        if let Some(i) = self.keys.iter().position(|x| *x == k) {
+            let h = &mut self.hits[i];
+            h.count += 1;
+            if tier > h.tier {
+                h.tier = tier;
+            }
+            return;
+        }
+        let detail = f.detail.min(value.len());
+        let detail = if value.is_char_boundary(detail) { detail } else { 0 };
+        self.keys.push(k);
+        self.hits.push(Hit {
+            kind: f.kind,
+            tier,
+            masked: kpii::mask_one(f.kind, value, detail, kpii::Style::Partial),
+            place: place(),
+            reason: f.reason,
+            count: 1,
+        });
+    }
+
+    /// Free text: paragraphs, pages, lines. `place` names the position of a byte offset.
+    pub(crate) fn text(&mut self, text: &str, place: &dyn Fn(usize) -> String) {
+        self.chars += text.chars().count();
+        for f in kpii::scan(text, &self.opts) {
+            let v = &text[f.start..f.end];
+            self.add(&f, v, None, &|| place(f.start));
+        }
+    }
+
+    /// A table, first row (or the first row with a personal-data header) as
+    /// the header; every cell below is read with its column's header as context.
+    /// `place(row, col)` names a cell.
+    pub(crate) fn table(&mut self, rows: &[Vec<String>], place: &dyn Fn(usize, usize) -> String) {
+        let filled = |r: &Vec<String>| r.iter().any(|c| !c.trim().is_empty());
+        let head = rows
+            .iter()
+            .take(10)
+            .position(|r| r.iter().any(|c| kpii::header_kind(c.trim()).is_some()))
+            .or_else(|| rows.iter().position(filled));
+        for (ri, row) in rows.iter().enumerate() {
+            for (ci, cell) in row.iter().enumerate() {
+                if cell.trim().is_empty() {
+                    continue;
+                }
+                self.chars += cell.chars().count();
+                let header = match head {
+                    Some(h) if ri > h => rows[h].get(ci).map_or("", |s| s.trim()),
+                    _ => "",
+                };
+                let hk = kpii::header_kind(header);
+                for f in kpii::scan_cell(cell, header, &self.opts) {
+                    let v = &cell[f.start..f.end];
+                    self.add(&f, v, hk, &|| place(ri, ci));
+                }
+            }
+        }
+    }
+}
+
+/// `A1`-style name of a cell (row and column from 0).
+pub fn cell_name(row: usize, col: usize) -> String {
+    format!("{}{}", ooxml::col_name(col), row + 1)
+}
+
+/// The 1-based line of byte offset `at` in `text`.
+pub(crate) fn line_of(text: &str, at: usize) -> usize {
+    text.as_bytes()[..at.min(text.len())].iter().filter(|&&b| b == b'\n').count() + 1
+}
