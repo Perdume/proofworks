@@ -189,6 +189,13 @@ Resume: [`k13n12/README.md`](k13n12/README.md) lists the base formulas, their ha
 the per-cube results; `check_cubes.py k13n12/results.tsv --write-open FILE` writes the
 open cubes for `run_cubes.sh`, and `collect_cubes.py` merges new results into the record.
 
+## Paper
+
+[`paper/locarr-13.tex`](paper/README.md) writes up section 5 for a reader outside this
+repository, with the definitions, the normal-form proof, the encoding, the certified cube
+split and the Lean library `lean/Locarr`. Its figures of the cube runs come from the
+finished record (all 1,030 cubes refuted).
+
 ## 6. Reproduce
 
 ```sh
