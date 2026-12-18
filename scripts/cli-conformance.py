@@ -262,6 +262,12 @@ JSON_CASES = [
                   "{r:crates/lockdiff/tests/data/npm/basic-v3.json}"]),
     ("lockdiff", ["list", "--json", "--format", "npm", "{f:" + json.dumps(
         {"lockfileVersion": 3, "packages": {"": {}, "node_modules/" + NASTY: {"version": "1.0.0" + NASTY}}}) + "}"]),
+    ("icskit", ["check", "--json", "{r:crates/icskit/tests/data/lint/split-utf8.ics}",
+                "{f:BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nSUMMARY:" + NASTY + "\r\nDTSTART:" + NASTY
+                + "\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n}", "{f:" + NASTY + "}"]),
+    ("icskit", ["show", "--json", "{f:BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:" + NASTY + "\r\nX-WR-CALNAME:" + NASTY
+                + "\r\nBEGIN:VEVENT\r\nUID:" + NASTY + "\r\nDTSTART;VALUE=DATE:20260302\r\nSUMMARY:" + NASTY
+                + "\r\nLOCATION:" + NASTY + "\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n}"]),
     ("wdiff", ["--json", "{f:계약금 1,000,000원 " + NASTY + "\n}", "{f:계약금 2,000,000원 " + NASTY + "\n}"]),
     ("wdiff", ["--json", "{f:" + NASTY + "}", "{f:" + NASTY + "}"]),
     ("locarr", ["verify", "--json", "{f:# " + NASTY + "\nla 2 2 1 2 bar\n0 1\n1 0\n}", "{r:crates/locarr/catalog/anchors/LA_12_2^12.la}"]),
