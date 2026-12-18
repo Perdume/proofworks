@@ -159,7 +159,10 @@ count and time of every run.
 **Driver.** `run_search.py` grows $N$ by a fixed factor (5–15%) until a
 multiple appears; the first run that finds one has enumerated every degree
 below its $N$, so its smallest multiple is $L_w$, and the witness file records
-it together with the exhaustive bound.
+it together with the exhaustive bound. For `hdfast` it also narrows each run's
+degree range until both inner tables fit in memory with at most two outer
+positions per side: a run that does not fit gets a third outer position and
+probes about four times more slowly (ECMA-182 weight 16, $[107, 113)$: 3,295 s).
 
 # 4. How the results are checked
 
