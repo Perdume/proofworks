@@ -41,6 +41,7 @@ fn message(h: Hazard) -> &'static str {
         Hazard::NegativeZero => "negative zero: Go keeps -0.0, Python and Node give 0",
         Hazard::DeepNesting => "arrays and objects nested deeper than 9,998 levels: Python raises RecursionError, Go refuses past 10,000, Node reads any depth",
         Hazard::ByteOrderMark => "a UTF-8 byte order mark before the document: Python's json.loads(bytes), a TextDecoder, fetch and require() drop it, Go and JSON.parse(buffer.toString()) refuse the document",
+        Hazard::Utf16OrUtf32 => "UTF-16 or UTF-32: Python's json.loads(bytes) decodes and reads it, Go and Node take the bytes for UTF-8 and refuse the document",
         #[allow(unreachable_patterns)]
         _ => "parsers disagree",
     }

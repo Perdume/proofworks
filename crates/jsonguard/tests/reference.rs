@@ -65,7 +65,7 @@ const CASES: &[Case] = &[
 /// every parser text, so the readers' part in these is checked against the
 /// bytes record instead (tests/bytes.rs).
 fn byte_stage(hazard: &Hazard) -> bool {
-    matches!(hazard, Hazard::ByteOrderMark)
+    matches!(hazard, Hazard::ByteOrderMark | Hazard::Utf16OrUtf32)
 }
 
 /// The hazards of a case that the text oracle can see.

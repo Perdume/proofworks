@@ -40,18 +40,20 @@ const CASES: &[(&str, &[Hazard])] = &[
     ("ws_then_bom", &[]),
     ("bom_inside_ws", &[]),
     ("bom_at_end", &[]),
-    ("utf16le_bom", &[]),
-    ("utf16be_bom", &[]),
-    ("utf16le", &[]),
-    ("utf16be", &[]),
-    ("utf32le_bom", &[]),
-    ("utf32be_bom", &[]),
-    ("utf32le", &[]),
-    ("utf32be", &[]),
-    ("utf16le_non_ascii", &[]),
-    ("utf16le_lone_surrogate", &[]),
+    ("utf16le_bom", &[Hazard::Utf16OrUtf32]),
+    ("utf16be_bom", &[Hazard::Utf16OrUtf32]),
+    ("utf16le", &[Hazard::Utf16OrUtf32]),
+    ("utf16be", &[Hazard::Utf16OrUtf32]),
+    ("utf32le_bom", &[Hazard::Utf16OrUtf32]),
+    ("utf32be_bom", &[Hazard::Utf16OrUtf32]),
+    ("utf32le", &[Hazard::Utf16OrUtf32]),
+    ("utf32be", &[Hazard::Utf16OrUtf32]),
+    ("utf16le_non_ascii", &[Hazard::Utf16OrUtf32]),
+    ("utf16le_lone_surrogate", &[Hazard::Utf16OrUtf32]),
+    // An odd number of bytes is not UTF-16 to Python either.
     ("utf16le_odd_length", &[]),
-    ("utf16le_two_bytes", &[]),
+    // "1" in UTF-16: Go's Decoder reads the 1 of the bytes too.
+    ("utf16le_two_bytes", &[Hazard::Utf16OrUtf32]),
     ("utf16le_broken", &[]),
     ("ff_in_string", &[]),
     ("ff_in_key", &[]),
@@ -99,18 +101,6 @@ const CASES: &[(&str, &[Hazard])] = &[
 /// what is left of GAPS.md G29. A document leaves this list when the detector
 /// learns what parts the readers.
 const NOT_FLAGGED_YET: &[&str] = &[
-    // UTF-16 and UTF-32: only Python's json.loads(bytes) reads them.
-    "utf16le_bom",
-    "utf16be_bom",
-    "utf16le",
-    "utf16be",
-    "utf32le_bom",
-    "utf32be_bom",
-    "utf32le",
-    "utf32be",
-    "utf16le_non_ascii",
-    "utf16le_lone_surrogate",
-    "utf16le_two_bytes",
     // Bytes in a string that are not UTF-8: Go and Node put U+FFFD in their
     // place, Python and a fatal TextDecoder refuse the document.
     "ff_in_string",
@@ -231,4 +221,28 @@ fn a_document_is_flagged_exactly_when_the_readers_part() {
         READERS.len(),
         NOT_FLAGGED_YET.len()
     );
+}
+
+/// UTF-16 is flagged where Python reads the text, and Python's limits are not
+/// those of the scanner: CPython 3.13 refuses an integer of more than 4,300
+/// digits (`sys.get_int_max_str_digits()`) and nesting past
+/// `NESTING_ALL_READ` (tests/data/nesting-record.tsv). What the text holds is
+/// not reported, as only Python reads it.
+#[test]
+fn utf16_is_flagged_where_python_reads_it() {
+    let utf16 = |text: &str| text.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
+    let digits = "1".repeat(4_300);
+    assert_eq!(hazards(&utf16(&digits)), [Hazard::Utf16OrUtf32]);
+    assert_eq!(hazards(&utf16(&format!("-{digits}"))), [Hazard::Utf16OrUtf32]);
+    assert_eq!(hazards(&utf16(&format!("{digits}1"))), []);
+    assert_eq!(hazards(&utf16(&format!("-{digits}1"))), []);
+    assert_eq!(hazards(&utf16(&format!("{digits}1.0"))), [Hazard::Utf16OrUtf32]);
+    let nested = |depth: usize| format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+    assert_eq!(hazards(&utf16(&nested(jsonguard::NESTING_ALL_READ))), [Hazard::Utf16OrUtf32]);
+    assert_eq!(hazards(&utf16(&nested(jsonguard::NESTING_ALL_READ + 1))), []);
+    assert_eq!(jsonguard::nesting(&utf16(&nested(jsonguard::NESTING_ALL_READ + 1))), jsonguard::NESTING_ALL_READ + 1);
+    assert_eq!(hazards(&utf16("[9007199254740993, NaN, \"\\ud800\"]")), [Hazard::Utf16OrUtf32]);
+    // A byte order mark after the first is U+FEFF, which Python refuses.
+    assert_eq!(hazards(&[b"\xff\xfe".as_slice(), &utf16("\u{feff}1")].concat()), []);
+    assert_eq!(hazards(&[b"\xff\xfe".as_slice(), &utf16("1")].concat()), [Hazard::Utf16OrUtf32]);
 }

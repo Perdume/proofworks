@@ -26,7 +26,8 @@
 //! A document arrives as bytes, and each reader first turns the bytes into text
 //! its own way (research/round17/json/bytes, `tests/data/bytes-record.tsv`):
 //! Python's `json.loads` of bytes and Node's `Response.json()` drop a UTF-8
-//! byte order mark that Go refuses ([`Hazard::ByteOrderMark`]).
+//! byte order mark that Go refuses ([`Hazard::ByteOrderMark`]), and Python
+//! alone reads UTF-16 and UTF-32 ([`Hazard::Utf16OrUtf32`]).
 //!
 //! The parser itself does not accept `NaN`/`Infinity` (they are not JSON); the
 //! *detector* recognizes them so it can warn that Python would.
@@ -155,6 +156,13 @@ pub enum Hazard {
     /// Python's `json.loads` of a `str` refuse the document. Of two marks,
     /// `Response.json()` drops both and is the only one to read it.
     ByteOrderMark,
+    /// JSON in UTF-16 or UTF-32. Python's `json.loads` of the bytes decodes
+    /// them as UTF-16 or UTF-32 when they start with that encoding's byte
+    /// order mark or, without one, have zero bytes where ASCII text in it
+    /// would (`json.detect_encoding`), and reads the text; every other reader
+    /// takes the bytes for UTF-8 and refuses them. The hazards of the text
+    /// are not reported, as no other reader reads it.
+    Utf16OrUtf32,
 }
 
 /// The deepest nesting Go, Python and Node all read: this many arrays and
@@ -191,9 +199,24 @@ pub const NESTING_ALL_READ: usize = 9_998;
 /// The document is bytes, and before any of it is JSON each reader turns the
 /// bytes into text its own way. A byte order mark that some readers drop
 /// ([`Hazard::ByteOrderMark`]) is dropped here too, and what follows it is
-/// scanned as they read it.
+/// scanned as they read it; bytes Python decodes as UTF-16 or UTF-32
+/// ([`Hazard::Utf16OrUtf32`]) are decoded as it decodes them.
 pub fn hazards(doc: &[u8]) -> Vec<Hazard> {
     let mut found: Vec<Hazard> = Vec::new();
+    if let Some(wide) = bytes::wide(doc) {
+        // Only Python reads the text. Every other reader takes the bytes for
+        // UTF-8, where a zero byte or a UTF-16 byte order mark in the first
+        // two is not JSON (to Go's Decoder a digit before the zero is a
+        // number, and it does not look further: GAPS.md G29).
+        let read_by_python = bytes::decode(doc, wide).is_some_and(|text| {
+            let s = Scanner::read(&text, &mut Vec::new());
+            s.complete() && !s.python_refuses && s.deepest <= NESTING_ALL_READ
+        });
+        if read_by_python {
+            found.push(Hazard::Utf16OrUtf32);
+        }
+        return found;
+    }
     let boms = bytes::leading_boms(doc);
     let s = Scanner::read(&doc[boms * bytes::BOM.len()..], &mut found);
     // Who reads the document after its marks: after one, Python (which also
@@ -213,6 +236,9 @@ pub fn hazards(doc: &[u8]) -> Vec<Hazard> {
 /// document that is one scalar. Read as [`hazards`] reads it, so a document
 /// that is not well-formed has the depth of what was read of it.
 pub fn nesting(doc: &[u8]) -> usize {
+    if let Some(wide) = bytes::wide(doc) {
+        return bytes::decode(doc, wide).map_or(0, |text| Scanner::read(&text, &mut Vec::new()).deepest);
+    }
     let boms = bytes::leading_boms(doc);
     Scanner::read(&doc[boms * bytes::BOM.len()..], &mut Vec::new()).deepest
 }
@@ -239,13 +265,16 @@ struct Scanner<'a> {
     /// Something was seen that no reader takes (where the scan goes on, it
     /// goes on as if it had not been there).
     broken: bool,
+    /// Something was seen that Python's json module alone refuses: an integer
+    /// of more than 4,300 digits (`sys.get_int_max_str_digits()`).
+    python_refuses: bool,
 }
 
 impl<'a> Scanner<'a> {
     /// Scan the value at the start of `d` (after white space), and the white
     /// space after it.
     fn read(d: &'a [u8], out: &mut Vec<Hazard>) -> Self {
-        let mut s = Scanner { d, i: 0, deepest: 0, broken: false };
+        let mut s = Scanner { d, i: 0, deepest: 0, broken: false, python_refuses: false };
         s.skip_ws();
         s.scan_value(out);
         s.skip_ws();
@@ -493,6 +522,8 @@ impl<'a> Scanner<'a> {
         }
         let tok = &self.d[start..self.i];
         self.broken |= !is_json_number(tok);
+        let digits = tok.strip_prefix(b"-").unwrap_or(tok);
+        self.python_refuses |= digits.len() > 4_300 && digits.iter().all(u8::is_ascii_digit);
         if tok.is_empty() || tok == b"-" {
             return;
         }
