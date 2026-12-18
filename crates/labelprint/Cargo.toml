@@ -1,0 +1,38 @@
+[package]
+name = "labelprint"
+version = "0.1.0"
+description = "주소 라벨·봉투 인쇄: address labels and envelopes from an address list (.xlsx, .xls, CSV in any Korean encoding, pasted rows), checked (postcode shape and region, renamed areas, duplicates, text that cannot fit) and laid out in millimetres on A4 label sheets and envelopes, as a print-ready page. CLI and a WebAssembly module for the offline single-file web app (engines: xlsxread, xlslegacy, csvguard, hanenc, zipkit, jsonguard)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/labelprint"
+publish = false
+keywords = ["labels", "address", "envelope", "print", "wasm"]
+categories = ["command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` and others are also names on crates.io (see crates/csvfix/Cargo.toml)
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }
+xlslegacy = { version = "=0.1.0", path = "../xlslegacy", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+csvguard = { version = "=0.1.0", path = "../csvguard", default-features = false }
+jsonguard = { version = "=0.1.0", path = "../jsonguard", default-features = false }
+
+[dev-dependencies]
+# .xlsx lists for the reading tests are written by the round 1 writer.
+ooxml = { path = "../ooxml" }
+zipkit = { path = "../zipkit" }
+# SHA-256 of the printouts in golden.json
+drawproof = { path = "../drawproof" }
+
+[[bin]]
+name = "labelprint"
+path = "src/main.rs"

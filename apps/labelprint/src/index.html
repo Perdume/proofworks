@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주소 라벨·봉투 인쇄</title>
+<meta name="claude:search" content="엑셀 주소록으로 주소 라벨과 봉투를 인쇄하는 도구. 시중 A4 라벨지(8, 10, 14, 16, 18, 21, 24, 65칸)와 규격 봉투(220×105 mm), 대봉투(330×245 mm)에 받는 분의 우편번호, 주소, 소속, 이름과 귀하·님을 칸에 맞춰 찍는다. 인쇄 전에 옛 6자리 우편번호, 엑셀이 지운 앞자리 0, 주소와 맞지 않는 우편번호, 군위군(2023년 대구 편입), 전남광주통합특별시·인천 영종구·검단구(2026년 7월) 같은 바뀐 지역, 같은 분 두 번을 알려 준다. 쓰다 남은 라벨지의 시작 칸, 인쇄 위치 맞추기, 직접 잰 라벨지. 주소록은 컴퓨터 밖으로 나가지 않는다.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top band">
+  <div class="brand"><span class="suite">안올림</span><span class="sep" aria-hidden="true">·</span><h1>주소 라벨·봉투 인쇄</h1></div>
+  <p class="promise"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="9" width="12" height="9" rx="2" fill="currentColor"/></svg>파일이 이 컴퓨터 밖으로 나가지 않아요</p>
+</header>
+
+<main class="band">
+<p class="lead">엑셀 주소록을 넣으면 시중 A4 라벨지나 봉투에 받는 분 주소를 칸에 맞춰 찍어 드려요. 옛 우편번호, 주소와 맞지 않는 우편번호, 이름이 바뀐 지역은 인쇄하기 전에 알려 드려요.</p>
+
+<!-- 1. the list -->
+<section class="step" id="step-list">
+  <h2><span class="num">1</span>주소록 넣기</h2>
+  <label class="drop" id="drop">
+    <input type="file" id="in" accept=".xlsx,.xls,.csv,.tsv,.txt,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+    <svg class="art" viewBox="0 0 240 100" aria-hidden="true">
+      <rect x="10" y="8" width="62" height="84" rx="6" class="paper"/>
+      <path d="M20 24h42M20 38h42M20 52h42M20 66h42M20 80h26" class="grid"/>
+      <path d="M84 50h24" class="arrow"/><path d="M102 44l6 6-6 6" class="arrow"/>
+      <rect x="120" y="8" width="62" height="84" rx="6" class="paper"/>
+      <rect x="125" y="13" width="25" height="17" rx="3" class="label"/><rect x="152" y="13" width="25" height="17" rx="3" class="label"/>
+      <rect x="125" y="33" width="25" height="17" rx="3" class="label"/><rect x="152" y="33" width="25" height="17" rx="3" class="label"/>
+      <rect x="125" y="53" width="25" height="17" rx="3" class="label"/><rect x="152" y="53" width="25" height="17" rx="3" class="label empty"/>
+      <rect x="125" y="73" width="25" height="14" rx="3" class="label empty"/><rect x="152" y="73" width="25" height="14" rx="3" class="label empty"/>
+      <rect x="192" y="40" width="44" height="26" rx="3" class="paper"/><path d="M192 41l22 14 22-14" class="grid"/>
+      <rect x="212" y="54" width="20" height="7" rx="1.5" class="label"/>
+    </svg>
+    <span class="big">주소록 파일을 여기에 놓으세요</span>
+    <span class="small">또는 눌러서 고르기 · 엑셀(.xlsx, .xls), CSV, 텍스트</span>
+  </label>
+  <p class="alt">
+    <button type="button" class="link" id="paste-open">주소 붙여넣기</button>
+    <span class="sep" aria-hidden="true">·</span>
+    <button type="button" class="link" id="sample">예시 주소록으로 해 보기</button>
+  </p>
+  <div id="paste-box" class="paste" hidden>
+    <label class="field" for="paste">엑셀에서 복사한 칸, 또는 한 줄에 주소 하나씩</label>
+    <textarea id="paste" rows="6" spellcheck="false" placeholder="받는 분&#9;우편번호&#9;주소&#10;김민준&#9;04524&#9;서울특별시 중구 세종대로 110&#10;또는&#10;(04524) 서울특별시 중구 세종대로 110 김민준"></textarea>
+    <button type="button" class="secondary" id="paste-go">붙여 넣은 주소 쓰기</button>
+  </div>
+  <p class="status" id="list-status" role="status"></p>
+</section>
+
+<!-- 2. what was read, and the notes -->
+<section class="step" id="step-check" hidden>
+  <h2><span class="num">2</span>주소록 확인</h2>
+  <p class="summary" id="list-summary"></p>
+  <div class="columns">
+    <div class="inline" id="sheet-row" hidden><label for="sheet">시트</label><select id="sheet"></select></div>
+    <label class="check"><input type="checkbox" id="header"> 첫 줄은 제목줄이에요 (받는 분, 주소 같은 열 이름)</label>
+    <p class="hint-p">어느 열을 라벨의 어디에 찍을지예요. 틀렸으면 바꿔 주세요.</p>
+    <div class="maps">
+      <label class="field">우편번호 <select id="map-postcode" data-field="postcode"></select></label>
+      <label class="field">주소 <select id="map-address" data-field="address"></select></label>
+      <label class="field">상세주소 <select id="map-address2" data-field="address2"></select></label>
+      <label class="field">소속·회사 <select id="map-org" data-field="org"></select></label>
+      <label class="field">받는 분 <select id="map-name" data-field="name"></select></label>
+      <label class="field">직함 <select id="map-title" data-field="title"></select></label>
+    </div>
+  </div>
+  <ul class="notes" id="notes"></ul>
+  <details class="records-box"><summary>읽은 주소 처음 몇 곳 보기</summary>
+    <div class="table-wrap"><table id="records"></table></div>
+  </details>
+</section>
+
+<!-- 3. paper and look -->
+<section class="step" id="step-paper" hidden>
+  <h2><span class="num">3</span>용지와 모양</h2>
+  <div class="opts">
+    <label class="field wide">용지 <select id="template"></select>
+      <span class="hint-p" id="template-hint"></span></label>
+    <fieldset id="custom" class="custom" hidden>
+      <legend>라벨지를 자로 재서 넣기 (mm)</legend>
+      <p class="hint-p">용지 위쪽 끝에서 첫 칸 위까지, 왼쪽 끝에서 첫 칸 왼쪽까지, 칸 하나의 너비와 높이, 옆 칸과 아래 칸이 시작하는 간격(칸 크기 + 틈)을 재 주세요.</p>
+      <div class="cgrid">
+        <label>가로 칸 수<input type="number" id="c-cols" min="1" max="10" step="1"></label>
+        <label>세로 칸 수<input type="number" id="c-rows" min="1" max="30" step="1"></label>
+        <label>칸 너비<input type="number" id="c-w" min="15" max="210" step="0.1"></label>
+        <label>칸 높이<input type="number" id="c-h" min="8" max="297" step="0.1"></label>
+        <label>위 여백<input type="number" id="c-top" min="0" max="290" step="0.05"></label>
+        <label>왼쪽 여백<input type="number" id="c-left" min="0" max="200" step="0.05"></label>
+        <label>옆 칸 간격<input type="number" id="c-px" min="15" max="210" step="0.1"></label>
+        <label>아래 칸 간격<input type="number" id="c-py" min="8" max="297" step="0.1"></label>
+      </div>
+    </fieldset>
+    <label class="field" id="start-box">시작 칸 <span class="row"><input type="number" id="start" min="1" value="1" step="1"><span class="hint" id="start-hint">쓰다 남은 라벨지는 첫 빈 칸 번호를 넣으세요</span></span></label>
+    <label class="field">한 분에 몇 장 <span class="row"><input type="number" id="copies" min="1" max="100" value="1" step="1"><span class="hint">같은 라벨을 여러 장</span></span></label>
+    <label class="field">이름 뒤에 <select id="honorific">
+      <option value="귀하">귀하</option><option value="님">님</option><option value="께">께</option><option value="앞">앞</option><option value="">붙이지 않음</option>
+    </select></label>
+    <label class="field">우편번호 자리 <select id="postcode">
+      <option value="top">맨 위</option><option value="bottom">맨 아래</option><option value="none">찍지 않음</option>
+    </select></label>
+    <label class="field">순서 <select id="sort">
+      <option value="list">주소록 순서</option><option value="postcode">우편번호 순서 (우체국 접수용)</option>
+    </select></label>
+    <label class="field">글자 크기 <select id="max-pt">
+      <option value="">칸에 맞춰 자동</option><option value="8">8pt까지</option><option value="9">9pt까지</option><option value="10">10pt까지</option><option value="11">11pt까지</option><option value="12">12pt까지</option><option value="14">14pt까지</option><option value="16">16pt까지</option><option value="20">20pt까지</option>
+    </select></label>
+    <div class="field wide">인쇄 위치 맞추기 <span class="row">
+      <label class="mini">오른쪽으로 <input type="number" id="off-x" min="-10" max="10" step="0.5" value="0"> mm</label>
+      <label class="mini">아래로 <input type="number" id="off-y" min="-10" max="10" step="0.5" value="0"> mm</label></span>
+      <span class="hint-p">시험 인쇄한 종이를 라벨지에 겹쳐 보고 글자가 칸에서 밀려 있으면 넣으세요. 왼쪽·위로는 마이너스(-)예요.</span></div>
+    <label class="check wide"><input type="checkbox" id="skip-dup"> 같은 분이 두 번 있으면 한 번만 찍기</label>
+    <label class="check wide"><input type="checkbox" id="guides"> 칸 테두리를 점선으로 같이 찍기 (보통 종이에 시험 인쇄할 때)</label>
+    <label class="field wide" id="sender-box" hidden>보내는 사람 (봉투 왼쪽 위, 한 줄에 하나)
+      <textarea id="sender" rows="3" spellcheck="false" placeholder="서울특별시 중구 세종대로 110&#10;○○초등학교 행정실&#10;02-000-0000"></textarea></label>
+  </div>
+  <p class="status" id="paper-status" role="status"></p>
+</section>
+
+<!-- 4. preview and print -->
+<section class="step" id="step-print" hidden>
+  <h2><span class="num">4</span>미리보기와 인쇄</h2>
+  <p class="summary" id="print-summary"></p>
+  <ul class="notes" id="print-notes"></ul>
+  <div class="actions">
+    <button type="button" class="primary" id="print">인쇄하기</button>
+    <button type="button" class="secondary" id="download">인쇄용 파일 받기</button>
+    <label class="zoom">보기 <select id="zoom"><option value="fit">화면에 맞춤</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">실제 크기</option></select></label>
+    <p class="status" id="print-status" role="status"></p>
+  </div>
+  <p class="warn" id="artifact-note" hidden>이 화면에서는 인쇄 버튼이 동작하지 않아요. <b>인쇄용 파일 받기</b>로 받은 파일을 브라우저로 열고 Ctrl+P(맥은 ⌘+P)로 인쇄하세요.</p>
+  <div class="howto">
+    <b>인쇄 창에서</b> 배율 <b>100%(실제 크기)</b>, 여백 <b>없음</b>, 머리글·바닥글 <b>끄기</b><span id="howto-paper">, 용지 A4</span>.
+    라벨지에 찍기 전에 보통 종이에 한 장 찍어 라벨지와 겹쳐 보세요.
+  </div>
+  <div id="preview" class="preview" aria-label="인쇄 미리보기"></div>
+</section>
+</main>
+
+<footer class="band foot">
+  <p>안올림 · 주소 라벨·봉투 인쇄. 인터넷 없이 이 파일 하나로 동작하고, 넣은 주소록은 어디에도 보내지 않아요. 라벨지 칸 크기는 시중 A4 규격을 잰 값이에요. 제품마다 조금씩 다를 수 있으니 처음에는 시험 인쇄를 해 보세요.</p>
+</footer>
+
+<script>/*JS*/</script>
+</body>
+</html>
