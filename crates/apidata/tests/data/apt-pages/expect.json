@@ -1,0 +1,24 @@
+{
+ "findings": [],
+ "kinds": {
+  "aptNm": "text",
+  "aptSeq": "text",
+  "bonbun": "text",
+  "bubun": "text",
+  "buildYear": "number",
+  "dealAmount": "number",
+  "dealDay": "number",
+  "dealMonth": "number",
+  "dealYear": "number",
+  "excluUseAr": "number",
+  "floor": "number",
+  "jibun": "text",
+  "rgstDate": "text",
+  "sggCd": "text",
+  "umdCd": "text",
+  "umdNm": "text"
+ },
+ "ok": true,
+ "records": 8,
+ "rows": 8
+}
