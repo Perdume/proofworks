@@ -1,0 +1,17 @@
+{
+ "columns": [
+  "이름",
+  "이메일",
+  "과정",
+  "수료일"
+ ],
+ "counts": {
+  "lms": 0,
+  "sms": 0,
+  "too-long": 0
+ },
+ "general": [],
+ "header_row": 1,
+ "messages": 7,
+ "to_column": "이메일"
+}

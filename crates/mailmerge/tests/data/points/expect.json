@@ -1,0 +1,19 @@
+{
+ "columns": [
+  "이름",
+  "연락처",
+  "포인트",
+  "등급"
+ ],
+ "counts": {
+  "lms": 0,
+  "sms": 6,
+  "too-long": 0
+ },
+ "general": [
+  "bare-josa"
+ ],
+ "header_row": 1,
+ "messages": 6,
+ "to_column": "연락처"
+}

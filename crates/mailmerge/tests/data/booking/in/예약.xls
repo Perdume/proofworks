@@ -1,0 +1,7 @@
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=euc-kr"></head><body><table border="1">
+<tr><th>고객명</th><th>핸드폰</th><th>예약일</th><th>지점</th></tr>
+<tr><td>똠이</td><td>010-7777-8888</td><td>3월 7일</td><td>강남</td></tr>
+<tr><td>김수</td><td>010-8888-9999</td><td>3월 8일</td><td>홍대</td></tr>
+<tr><td>이별</td><td>010-9999-0000</td><td>3월 9일</td><td>서울</td></tr>
+<tr><td>박은</td><td>016-123-4567</td><td>3월 9일</td><td>을지로</td></tr>
+</table></body></html>
