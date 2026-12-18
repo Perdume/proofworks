@@ -11,5 +11,5 @@ cd research/locarr/paper && latexmk -pdf locarr-13.tex
 ```
 
 `numbers.tex` holds the figures of the cube runs (cubes refuted, solve times, proof sizes,
-CPU hours). Until every cube is refuted the PDF carries a red DRAFT banner and the open figures
-print as red question marks; they are filled in from `../k13n12/results.tsv` when the runs end.
+CPU hours), taken from `../k13n12/results.tsv` after the last cube was refuted (2026-12-18):
+all 1,030 cubes, 22.9 CPU hours.

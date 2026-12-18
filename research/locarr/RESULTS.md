@@ -193,8 +193,8 @@ open cubes for `run_cubes.sh`, and `collect_cubes.py` merges new results into th
 
 [`paper/locarr-13.tex`](paper/README.md) writes up section 5 for a reader outside this
 repository, with the definitions, the normal-form proof, the encoding, the certified cube
-split and the Lean library `lean/Locarr`. Until every cube is refuted it is a draft: the PDF
-carries a red banner and the figures of the cube runs print as red question marks.
+split and the Lean library `lean/Locarr`. Its figures of the cube runs come from the
+finished record (all 1,030 cubes refuted).
 
 ## 6. Reproduce
 

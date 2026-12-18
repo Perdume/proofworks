@@ -334,8 +334,9 @@ LRAT proof size per cube & \MinProof{} to \MaxProof\\
 total CPU time (solving and checking) & \TotalCPUHours{} hours\\
 \bottomrule
 \end{tabular}
-\caption{The refutation of $F$. Per-cube results with formula and proof hashes:
-\texttt{research/locarr/k13n12/results.tsv}.}
+\caption{The refutation of $F$. Solve times are wall-clock times of single-threaded runs; the
+first $136$ cubes shared their machine with other jobs. Per-cube results with formula and proof
+hashes: \texttt{research/locarr/k13n12/results.tsv}.}
 \label{tab:cubes}
 \end{table}
 
@@ -372,7 +373,9 @@ small covering array numbers, where the proofs are a few megabytes.
 
 Everything is in the repository. \texttt{make verify.locarr} re-checks the certificates of
 Table~\ref{tab:records}, regenerates both formulas and all cube lists, compares their hashes
-with the record, and rebuilds the SHA-256 of every solved cube formula;
+with the record, rebuilds the SHA-256 of every solved cube formula, and checks that the claim
+of Theorem~\ref{thm:no12} (in \texttt{crates/locarr/catalog/exact/claims.tsv}) leaves no cube
+open;
 \texttt{research/locarr/check\_cubes.py --solve M} re-solves the cover and the $M$ fastest
 cubes and re-checks their proofs; \texttt{make lean} builds the Lean proofs. The cube runs
 of this paper used \texttt{research/locarr/run\_cubes.sh} unchanged, on 4-core
