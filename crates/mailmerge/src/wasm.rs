@@ -140,12 +140,20 @@ fn opts<'a>(p: *const u8, len: usize) -> &'a str {
     std::str::from_utf8(slice(p, len)).unwrap_or("{}")
 }
 
-/// Reads the list and keeps it: JSON `{list, preview, phone_column, email_column}`.
+/// Reads the list and keeps it: JSON `{list, preview, phone_column, email_column}`. With
+/// no input, describes the kept list again (another sheet or header row).
 #[unsafe(no_mangle)]
 pub extern "C" fn op_load(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
     let o = opts(op, ol);
     let j = json::parse(o).unwrap_or(Json::Null);
-    match read_input(slice(ip, il), &j) {
+    let input = slice(ip, il);
+    if input.is_empty() {
+        return match with_book(input, &j, |b| load_json(b, o)) {
+            Ok(meta) => result(&meta, &[]),
+            Err(e) => error(&e),
+        };
+    }
+    match read_input(input, &j) {
         Ok(book) => {
             let meta = load_json(&book, o);
             if let Ok(mut g) = BOOK.lock() {

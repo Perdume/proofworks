@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>문구 만들기</title>
+<meta name="claude:search" content="엑셀 명단으로 사람마다 이름을 넣은 단체 문자·메일 문구를 만드는 도구. {이름}님처럼 열 이름을 넣으면 사람마다 채우고, 이/가 을/를 은/는 (으)로 같은 조사를 이름의 받침에 맞춰 고른다(숫자는 읽는 소리, KT 같은 대문자는 글자 이름). 문자는 EUC-KR 바이트로 세어 단문(SMS 90바이트)·장문(LMS 2,000바이트)을 알려 주고, 문자가 가지 않는 이모지, 일부 휴대폰에서 ?로 보이는 글자(똠), 빈 칸, 휴대폰 번호가 아닌 번호, 앞의 0이 지워진 번호, 잘못 쓴 메일 주소, 두 번 받는 사람을 찾는다. 결과는 엑셀이나 CSV로 받는다.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top band">
+  <div class="brand"><span class="suite">안올림</span><span class="sep" aria-hidden="true">·</span><h1>문구 만들기</h1></div>
+  <p class="promise"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="9" width="12" height="9" rx="2" fill="currentColor"/></svg>명단이 이 컴퓨터 밖으로 나가지 않아요</p>
+</header>
+
+<main class="band">
+  <p class="lead">엑셀 명단으로 <b>사람마다 이름을 넣은 문자·메일 문구</b>를 만들어요. 조사는 이름의 받침에 맞추고, 문자가 가지 않을 문구를 미리 찾아 줘요.</p>
+
+  <section class="step" id="step-list" aria-labelledby="h-list">
+    <h2 id="h-list"><span class="num">1</span>명단 넣기</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="in" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      <svg class="art" viewBox="0 0 240 110" aria-hidden="true">
+        <rect x="8" y="10" width="92" height="90" rx="8" class="paper"/>
+        <path d="M8 32h92M8 54h92M8 76h92M46 10v90" class="grid"/>
+        <path d="M108 55h26" class="arrow"/><path d="M126 47l8 8-8 8" class="arrow"/>
+        <rect x="144" y="14" width="88" height="34" rx="10" class="bubble"/>
+        <rect x="144" y="60" width="88" height="34" rx="10" class="bubble"/>
+        <path d="M156 28h52M156 36h34M156 74h58M156 82h30" class="grid"/>
+      </svg>
+      <span class="big">엑셀·CSV 명단을 여기에 놓으세요</span>
+      <span class="small">또는 눌러서 고르기 · .xlsx .xls .csv .txt</span>
+    </label>
+    <details class="paste" id="paste-box">
+      <summary>엑셀에서 표를 복사해 붙여 넣기</summary>
+      <textarea id="paste" rows="5" placeholder="이름&#9;휴대폰&#10;김민수&#9;010-1234-5678" aria-label="붙여 넣을 표"></textarea>
+      <button type="button" class="secondary" id="paste-go">이 표 쓰기</button>
+    </details>
+    <div class="listbar" id="listbar" hidden>
+      <p class="file" id="file-line"></p>
+      <div class="pickers">
+        <label id="sheet-wrap" hidden>시트 <select id="sheet"></select></label>
+        <label>열 이름이 있는 줄 <input type="number" id="header-row" min="1" inputmode="numeric"></label>
+        <button type="button" class="link" id="clear">다른 명단 넣기</button>
+      </div>
+      <div class="scroll"><table class="peek" id="peek"></table></div>
+    </div>
+    <p class="status" id="load-status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="step" id="step-write" aria-labelledby="h-write" hidden>
+    <h2 id="h-write"><span class="num">2</span>문구 쓰기</h2>
+    <div class="row">
+      <div class="seg" role="radiogroup" aria-label="보내는 방법">
+        <button type="button" role="radio" aria-checked="true" data-channel="sms">문자</button>
+        <button type="button" role="radio" aria-checked="false" data-channel="email">메일</button>
+      </div>
+      <label class="to">받는 사람 <select id="to"></select></label>
+    </div>
+    <label class="field" id="subject-wrap">제목 <span class="hint" id="subject-hint">장문(LMS)일 때만 보여요 · 40바이트까지</span>
+      <input type="text" id="subject" autocomplete="off" placeholder="[안내] {이름}님">
+    </label>
+    <label class="field" for="tpl">문구</label>
+    <div class="chips" id="chips" aria-label="눌러서 넣기"></div>
+    <textarea id="tpl" rows="6" spellcheck="false" placeholder="{이름}님, 안녕하세요. {이름}이/가 신청한 수업은 {날짜}에 시작해요."></textarea>
+    <p class="meter" id="meter" aria-live="polite"></p>
+    <label class="check"><input type="checkbox" id="fix-josa"> 열 이름 바로 뒤에 한 가지로 쓴 조사(<code>{이름}은</code>)도 받침에 맞추기</label>
+    <p class="hint-line">열 이름은 <code>{이름}</code>, 칸이 비었을 때 쓸 말은 <code>{직함|고객}</code>, 조사는 <code>{이름}이/가</code> <code>{이름}을/를</code> <code>{지점}(으)로</code>처럼 써요. 숫자는 읽는 소리(3 삼, 10 십)로, KT 같은 대문자는 글자 이름으로 맞춰요.</p>
+  </section>
+
+  <section class="step" id="step-check" aria-labelledby="headline" hidden>
+    <div class="diag">
+      <h2 id="headline"><span class="num">3</span><span id="headline-text"></span></h2>
+      <ul class="facts" id="facts"></ul>
+    </div>
+    <div class="fix" id="fix" hidden>
+      <p id="fix-text"></p>
+      <button type="button" class="secondary" id="fix-go">문구 고치기</button>
+    </div>
+    <ol class="findings" id="findings"></ol>
+    <div class="get">
+      <button type="button" class="primary" id="get-xlsx">엑셀로 받기 (.xlsx)</button>
+      <button type="button" class="secondary" id="get-csv">CSV로 받기</button>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </div>
+    <h3 class="preview-h">사람마다 만든 문구 <span class="hint" id="preview-note"></span></h3>
+    <ol class="msgs" id="msgs"></ol>
+  </section>
+
+  <details class="tech">
+    <summary>어떻게 세고 고르나요</summary>
+    <ul>
+      <li>바이트는 문자 서비스처럼 EUC-KR로 세요: 한글·기호 2, 영문·숫자·빈칸·줄바꿈 1. 90바이트까지 단문(SMS), 2,000바이트까지 장문(LMS)이고 장문 제목은 40바이트까지예요.</li>
+      <li>이모지(🎉 ❤️)는 문자로 보낼 수 없어요. ‘문구 고치기’는 비슷한 기호(♥)로 바꾸거나 지워요.</li>
+      <li>똠, 햏처럼 옛 한글 완성형(KS X 1001)에 없는 글자는 일부 휴대폰에서 ?로 보일 수 있어요.</li>
+      <li>조사는 바로 앞 말의 마지막 소리로 골라요. 괄호 뒤는 괄호 앞 말(김민수(3반)가), 따옴표는 빼고 봐요. 읽는 법을 알 수 없는 말(Smith, 金) 뒤에는 이(가)처럼 두 가지를 함께 써요.</li>
+      <li>엑셀이 앞의 0을 지운 번호(1012345678)는 010-1234-5678로 읽고 알려 줘요. 02, 031 같은 집·회사 번호는 문자를 받지 못해요.</li>
+      <li>명단은 이 페이지 안에서만 읽어요. 아무 데도 보내지 않아요.</li>
+    </ul>
+  </details>
+</main>
+<script>/*JS*/</script>
+</body>
+</html>
