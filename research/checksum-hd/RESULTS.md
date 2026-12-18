@@ -90,7 +90,7 @@ lists the `L_w` behind the entries and their evidence.
 | 14 | 171 | exact | ? |
 | 15 | 88 | exact | ? |
 | 16 | 88 | exact | ? |
-| 17 | 43 .. 88 | interval | ? (>= 60) |
+| 17 | 49 .. 88 | interval | ? (>= 60) |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -108,7 +108,7 @@ lists the `L_w` behind the entries and their evidence.
 | 13 | inf | odd weight: x+1 divides g |
 | 14 | 152 | [witness](witnesses/ecma_w14.txt), exhaustive below 176 |
 | 15 | inf | odd weight: x+1 divides g |
-| 16 | >= 107 | [search](logs/ecma_w16.log), none below 107 |
+| 16 | >= 113 | [search](logs/ecma_w16.log), none below 113 |
 
 ### Jones (CRC-64/REDIS): `0xad93d23594c935a9`
 
@@ -328,8 +328,9 @@ lower bound for that weight). Commands are in the logs and witness headers;
 | 2026-12-18 03:13 | nvme | 14 | hdfast | 141 | none in [134, 141) | 191 |
 | 2026-12-18 03:16 | ecma | 16 | hdfast | 101 | none in [100, 101) | 244 |
 | 2026-12-18 03:20 | ecma | 16 | hdfast | 107 | none in [101, 107) | 596 |
+| 2026-12-18 03:30 | ecma | 16 | hdfast | 113 | none in [107, 113) | 3,295 |
 
-64 runs; their wall times add up to 17.5 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time.
+65 runs; their wall times add up to 18.4 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time.
 
 <!-- runlog end -->
 
@@ -343,7 +344,7 @@ search that would settle each:
 
 | generator | HD | known range (bits) | what settles it |
 |---|---:|---|---|
-| XZ / ECMA-182 | 17 | 43 .. 88 | weight 16 from 107 to 152 (at most 5.9e12 `hdfast` probes) |
+| XZ / ECMA-182 | 17 | 49 .. 88 | weight 16 from 113 to 152 (at most 5.9e12 `hdfast` probes) |
 | Redis / Jones | 4 | 1,999,999,936 .. 12,296,205,748 | weight 3 from 2,000,000,000 to 12,296,205,812 (one `hdsearch tri` run) |
 | Redis / Jones | 15 | <= 153 | weight 14 from 13 to 217 (at most 4.1e12 `hdfast` probes) |
 | Redis / Jones | 16 | <= 153 | weight 14 from 13 to 217 (at most 4.1e12 `hdfast` probes); weight 15 from 14 to 217 (at most 4.1e12 `hdfast` probes) |
