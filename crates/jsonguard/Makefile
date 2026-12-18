@@ -21,6 +21,12 @@
 #               reads 128 levels and answers DepthLimit at the next bracket;
 #               the detector answers documents nested 1,000,000 deep on a
 #               256 KiB stack
+#             - bytes: what eight ways of reading JSON in Go, Python and Node
+#               made of 70 documents as bytes (byte order marks, UTF-16 and
+#               UTF-32, bytes that are not UTF-8, data after the value;
+#               tests/data/bytes-record.tsv): a document is flagged exactly
+#               when they part on it, but for those tests/bytes.rs still lists
+#               as not flagged yet (GAPS.md G29)
 #
 # verify-full also runs oracle-drift (scripts/oracle-drift.sh jsonguard): the pinned
 # oracle re-derives the committed corpus in a scratch directory and any byte
@@ -51,7 +57,7 @@ LOG := $(ROOT)/target/jsonguard-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p jsonguard -- --nocapture > $(LOG) 2>&1 || { tail -50 $(LOG); exit 1; }
-	@grep -oE '(oracle|detector|strict parser|lossless|robustness|nesting):.*' $(LOG)
+	@grep -oE '(oracle|detector|strict parser|lossless|robustness|nesting|bytes):.*' $(LOG)
 
 verify-full: verify oracle-drift
 
