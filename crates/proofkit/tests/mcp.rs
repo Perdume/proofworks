@@ -138,9 +138,9 @@ fn a_client_of_either_generation_is_served() {
     assert!(text(hello, "instructions").starts_with("proofkit answers one question"));
     let tools = json::get(json::get(&messages[1], "result").unwrap(), "tools").and_then(json::as_array).unwrap();
     let names: Vec<&str> = tools.iter().map(|tool| text(tool, "name")).collect();
-    // proofkit's own seven, then every devfacts tool: one server for both.
+    // proofkit's own nine, then every devfacts tool: one server for both.
     let own = proofkit::mcp::OWN_TOOLS.len();
-    assert_eq!(names[..own], ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule", "find_secrets", "mask_secrets"]);
+    assert_eq!(names[..own], ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule", "find_secrets", "mask_secrets", "quote_shell_words", "split_shell_words"]);
     // Only the read-only devfacts tools: this server never writes a file.
     let devfacts: Vec<String> = devfacts::tools::all().into_iter().filter(proofkit::mcp::served).map(|tool| tool.name).collect();
     assert_eq!(names[own..], devfacts);
@@ -424,7 +424,7 @@ fn the_server_can_be_tried_without_a_client() {
     let (status, out, _) = run(&["mcp", "call", "canonical_form", r#"{"form":"ip","text":"0177.0.0.1"}"#], "");
     assert!(status == 1 && out.starts_with("ip: no canonical form: "), "{out}");
     for (args, says) in [
-        (&["mcp", "call", "no_such_tool", "{}"][..], "mcp call: no tool 'no_such_tool' (check_value, scan_files, scan_text, canonical_form, explain_rule, find_secrets, mask_secrets, gitignore_check, "),
+        (&["mcp", "call", "no_such_tool", "{}"][..], "mcp call: no tool 'no_such_tool' (check_value, scan_files, scan_text, canonical_form, explain_rule, find_secrets, mask_secrets, quote_shell_words, split_shell_words, gitignore_check, "),
         (&["mcp", "call", "check_value", "[1]"][..], "mcp call: the arguments must be one JSON object"),
         (&["mcp", "serve"][..], "mcp: 'proofkit mcp' serves"),
         (&["check", "int", "--root", ".", "1"][..], "--root is an option of 'proofkit mcp'"),

@@ -218,6 +218,46 @@ fn a_canonical_form_is_consistent_and_stable() {
     println!("robustness: {total} canonical forms re-checked: each is consistent and its own canonical form");
 }
 
+#[test]
+fn canon_email_is_the_canonical_form_of_check_email() {
+    let example = KINDS.iter().find(|k| k.name == "email").expect("the email kind").example;
+    let mut texts: Vec<String> = inputs("email", example, 6000).into_iter().filter_map(|input| String::from_utf8(input).ok()).collect();
+    // Addresses as people write them, in either case, sometimes with quotes
+    // around a local part that needs none, an A-label or a one-label domain.
+    let mut rng = Rng(0x0E3A_11CA_5E0F_D0E5);
+    let word = |rng: &mut Rng, letters: &[u8], least: usize| -> String { (0..least + rng.below(7)).map(|_| letters[rng.below(letters.len())] as char).collect() };
+    for _ in 0..1500 {
+        let mut local = word(&mut rng, b"abcdeXYZ0189", 1);
+        for _ in 0..rng.below(3) {
+            local.push(['.', '+', '_', '-', '\'', '%', '!'][rng.below(7)]);
+            local.push_str(&word(&mut rng, b"abcdeXYZ0189", 1));
+        }
+        if rng.below(5) == 0 {
+            local = format!("\"{local}\"");
+        }
+        let mut domain: Vec<String> = (0..1 + rng.below(3)).map(|_| word(&mut rng, b"abcdeXYZ0189-", 1)).collect();
+        domain.push(["com", "ORG", "example", "xn--bcher-kva", "c"][rng.below(5)].to_string());
+        texts.push(format!("{local}@{}", domain.join(".")));
+    }
+    let (mut given, mut refused) = (0, 0);
+    for text in texts {
+        let report = check("email", text.as_bytes()).expect("text");
+        match (proofkit::canon::canonicalize("email", &text), report.canonical) {
+            (Ok(canonical), Some(reported)) => {
+                assert_eq!(canonical, reported, "{text:?}");
+                given += 1;
+            }
+            (Err(reason), None) => {
+                assert!(reason.starts_with("email: ") && printable(&reason) && reason.len() < 600, "{text:?}: {reason:?}");
+                refused += 1;
+            }
+            (canon, check) => panic!("{text:?}: canon email says {canon:?}, check email {check:?}"),
+        }
+    }
+    assert!(given > 300 && refused > 1000, "too few addresses exercised: {given} given, {refused} refused");
+    println!("robustness: {} addresses: canon email gives the canonical form of check email for {given} and the check's reason for the other {refused}", given + refused);
+}
+
 // ---- files (proofkit scan) ---------------------------------------------------
 
 use proofkit::scan::{self, FileReport, FILE_KINDS};
@@ -482,10 +522,12 @@ fn files_built_to_exhaust_the_stack_end_in_a_report() {
     };
     for depth in [1usize, 31, 32, 33, 63, 64, 65, 127, 128, 129, 1000, 100_000, 1_000_000] {
         // At a limit and just inside it the file is compared; past it, said not to be.
-        run("json", nest("[", "1", "]", depth), Some(depth > 128));
-        run("json", nest("{\"a\":", "1", "}", depth), Some(depth > 128));
-        // Never closed: nobody reads it, but past its limit the engine cannot tell.
-        run("json", nest("[", "", "", depth), None);
+        // JSON has no such limit: a file of any depth is compared (and past
+        // the depth all three read, json/deep-nesting says so; see below).
+        run("json", nest("[", "1", "]", depth), Some(false));
+        run("json", nest("{\"a\":", "1", "}", depth), Some(false));
+        // Never closed: nobody reads it.
+        run("json", nest("[", "", "", depth), Some(false));
         run("env", [b"K=".to_vec(), nest("${A:-", "x", "}", depth)].concat(), Some(depth > 32));
         run("env", format!("A=1\n{}B=2\n", "# c\n".repeat(depth)).into_bytes(), Some(depth > 1000));
         run("toml", format!("{} = 1\n", vec!["a"; depth].join(".")).into_bytes(), Some(depth > 64));
@@ -509,6 +551,12 @@ fn files_built_to_exhaust_the_stack_end_in_a_report() {
         run("gitconfig", format!("[url \"https://e.example/\"]\n{}", (0..depth.min(120_000)).map(|i| format!("\tinsteadOf = x{i}\n")).collect::<String>()).into_bytes(), Some(depth > 2000));
     }
     assert!(not_checked > 50, "{not_checked}");
+    // What the JSON files above came to, on the same stack.
+    for depth in [jsonguard::NESTING_ALL_READ, jsonguard::NESTING_ALL_READ + 1, 1_000_000] {
+        let deep = depth > jsonguard::NESTING_ALL_READ;
+        assert_eq!(on_a_small_stack("json", nest("{\"a\":", "1", "}", depth)), if deep { vec!["json/deep-nesting"] } else { vec![] }, "{depth}");
+        assert_eq!(on_a_small_stack("json", nest("[", "", "", depth)), ["json/invalid"], "{depth}");
+    }
     println!("robustness: {total} files built to exhaust a parser, on a 1 MiB stack: every one ends in a report ({not_checked} as not-checked)");
 }
 
@@ -552,45 +600,50 @@ fn addresses_built_to_exhaust_the_stack_end_in_a_verdict() {
 #[test]
 fn values_built_to_exhaust_the_stack_end_in_a_verdict() {
     // The value check, the canonical form and proofkit's own JSON reader, on
-    // the same 1 MiB stack: what the engine reads at this depth, and whether
-    // each of the three gave an answer rather than the end of the process.
-    fn on_a_small_stack(value: Vec<u8>) -> (Verdict, Result<String, String>, bool) {
+    // the same 1 MiB stack: what each says at this depth, and that each gave
+    // an answer rather than the end of the process.
+    fn on_a_small_stack(value: Vec<u8>) -> (Verdict, Vec<String>, Result<String, String>, bool) {
         let run = move || {
             let text = String::from_utf8(value.clone()).expect("text");
-            (check("json", &value).expect("json takes any bytes").verdict, proofkit::canon::canonicalize("json", &text), json::parse(&text).is_some())
+            let report = check("json", &value).expect("json takes any bytes");
+            let rules = report.findings.iter().map(|f| f.rule.clone()).collect();
+            (report.verdict, rules, proofkit::canon::canonicalize("json", &text), json::parse(&text).is_some())
         };
         std::thread::Builder::new().stack_size(1 << 20).spawn(run).expect("a thread").join().expect("no panic")
     }
     let nest = |open: &str, middle: &str, close: &str, depth: usize| format!("{}{middle}{}", open.repeat(depth), close.repeat(depth)).into_bytes();
-    let (mut total, mut not_checked) = (0, 0);
-    for depth in [1usize, 64, 127, 128, 129, 130, 1000, 100_000, 1_000_000, 5_000_000] {
-        // Read to 128 levels; past them, said not to be compared.
+    let all_read = jsonguard::NESTING_ALL_READ;
+    let (mut total, mut deep) = (0, 0);
+    for depth in [1usize, 64, 127, 128, 129, 130, 1000, all_read, all_read + 1, 100_000, 1_000_000, 5_000_000] {
+        // The check reads any depth; past the depth all three read, some of
+        // them refuse the document, and with NaN in it nobody reads it.
+        // canon and proofkit's own reader build the value: 128 levels.
         for (value, plain) in [(nest("[", "1", "]", depth), true), (nest("{\"a\":", "1", "}", depth), true), (nest("[\"]\",", "1", "]", depth), true), (nest("[", "NaN", "]", depth), false)] {
-            let (verdict, canonical, parsed) = on_a_small_stack(value);
+            let (verdict, rules, canonical, parsed) = on_a_small_stack(value);
+            let want = match (plain, depth > all_read) {
+                (true, false) => (Verdict::Consistent, vec![]),
+                (true, true) => (Verdict::Divergent, vec!["json/deep-nesting".to_string()]),
+                (false, false) => (Verdict::Divergent, vec!["json/nan-infinity-literal".to_string()]),
+                (false, true) => (Verdict::Rejected, vec![]),
+            };
+            assert_eq!((verdict, rules), want, "{depth} levels");
             if depth > 128 {
-                assert_eq!(verdict, Verdict::NotChecked, "{depth} levels");
                 assert!(canonical.is_err_and(|error| error.contains("nested deeper than 128 levels")) && !parsed, "{depth} levels");
-                not_checked += 1;
             } else {
-                assert_eq!(verdict, if plain { Verdict::Consistent } else { Verdict::Divergent }, "{depth} levels");
                 assert_eq!((canonical.is_ok(), parsed), (plain, plain), "{depth} levels");
             }
+            deep += usize::from(depth > all_read && plain);
             total += 1;
         }
-        // Never closed: nobody reads it, and past its limit the engine cannot tell.
+        // Never closed: nobody reads it, at any depth.
         for value in [nest("[", "", "", depth), nest("{\"a\":", "", "", depth), nest("[", "NaN", "", depth)] {
-            let (verdict, canonical, parsed) = on_a_small_stack(value);
-            // The engine stops at the 129th bracket, whatever follows it.
-            match depth {
-                0..=128 => assert_eq!(verdict, Verdict::Rejected, "{depth} levels, never closed"),
-                _ => assert_eq!(verdict, Verdict::NotChecked, "{depth} levels, never closed"),
-            }
+            let (verdict, rules, canonical, parsed) = on_a_small_stack(value);
+            assert_eq!((verdict, rules), (Verdict::Rejected, vec![]), "{depth} levels, never closed");
             assert!(canonical.is_err() && !parsed);
-            not_checked += usize::from(verdict == Verdict::NotChecked);
             total += 1;
         }
     }
-    println!("robustness: {total} JSON values built to exhaust a parser, on a 1 MiB stack: check, canon and proofkit's own reader all answer ({not_checked} as not checked)");
+    println!("robustness: {total} JSON values built to exhaust a parser, on a 1 MiB stack: check, canon and proofkit's own reader all answer ({deep} as deeper than all three read)");
 }
 
 // ---- the MCP server (proofkit mcp) ---------------------------------------------
@@ -660,7 +713,7 @@ fn any_tool_call_is_answered_within_its_schema() {
     }
 
     // canonical_form gives a form or a reason.
-    for (form, kind) in [("json", "json"), ("url", "url"), ("ip", "ip"), ("cidr", "ip"), ("image", "image")] {
+    for (form, kind) in [("json", "json"), ("url", "url"), ("ip", "ip"), ("cidr", "ip"), ("image", "image"), ("email", "email")] {
         let example = KINDS.iter().find(|k| k.name == kind).expect("a kind").example;
         for input in inputs(kind, example, 1200) {
             let Ok(mut value) = String::from_utf8(input) else { continue };
@@ -678,6 +731,34 @@ fn any_tool_call_is_answered_within_its_schema() {
             }
             calls += 1;
         }
+    }
+
+    // quote_shell_words gives the line of `sh quote` and split_shell_words the
+    // words of `sh split`: a quoted line splits back into its words, and a
+    // line that does not split is refused with the reason.
+    let mut rng = Rng(0x5E11_5A1D_0F0A_57ED);
+    let letters: Vec<char> = "ab =-~#$`'\"\\;|&<>()*?[]{}!%^\n\t\u{e9}\u{202e}\u{1b}".chars().collect();
+    let word = |rng: &mut Rng| -> String { (0..rng.below(6)).map(|_| letters[rng.below(letters.len())]).collect() };
+    let listed = |structured: &json::Json| -> Option<Vec<String>> { json::get(structured, "words").and_then(json::as_array).map(|items| items.iter().filter_map(json::as_str).map(str::to_string).collect()) };
+    for _ in 0..3000 {
+        let words: Vec<String> = (0..1 + rng.below(4)).map(|_| word(&mut rng)).collect();
+        let (summary, structured, is_error) = tool_call(&mut server, "quote_shell_words", json::obj(vec![("words", json::arr(words.iter().map(|word| json::s(word.as_str())).collect()))]));
+        let line = json::get(&structured, "line").and_then(json::as_str).unwrap_or_default().to_string();
+        assert!(!is_error && printable(&summary) && line == proofkit::shell::join(&words), "{words:?}: {summary:?}");
+        let (summary, structured, is_error) = tool_call(&mut server, "split_shell_words", json::obj(vec![("line", json::s(line.as_str()))]));
+        assert!(!is_error && printable(&summary) && listed(&structured).as_ref() == Some(&words), "{line:?}: {summary:?}");
+        // The same characters as a line of their own.
+        let line = words.concat();
+        let (summary, structured, is_error) = tool_call(&mut server, "split_shell_words", json::obj(vec![("line", json::s(line.as_str()))]));
+        assert!(printable(&summary), "{line:?}: {summary:?}");
+        match proofkit::shell::split(&line) {
+            Ok(split) => assert!(!is_error && listed(&structured) == Some(split), "{line:?}: {summary}"),
+            Err(reason) => {
+                assert!(is_error && summary == format!("The line does not split into words: {reason}."), "{line:?}: {summary}");
+                refused += 1;
+            }
+        }
+        calls += 3;
     }
 
     // explain_rule knows every rule that can be reported, and says so when it does not know one.
@@ -712,7 +793,7 @@ fn any_tool_call_is_answered_within_its_schema() {
         json::arr(vec![json::s("csv/*"), json::s("x/y")]),
         json::obj(vec![("a", json::n(1))]),
     ];
-    let keys = ["kind", "value", "content", "show_values", "paths", "only", "exclude", "disable", "notes", "limit", "form", "text", "rule", "mode", "mask_invalid", "extra"];
+    let keys = ["kind", "value", "content", "show_values", "paths", "only", "exclude", "disable", "notes", "limit", "form", "text", "rule", "mode", "mask_invalid", "words", "line", "extra"];
     for round in 0..8400 {
         let tool = proofkit::mcp::OWN_TOOLS[round % proofkit::mcp::OWN_TOOLS.len()];
         let arguments: Vec<(&str, json::Json)> = (0..rng.below(4)).map(|_| (keys[rng.below(keys.len())], pieces[rng.below(pieces.len())].clone())).collect();

@@ -194,7 +194,7 @@
 | 1.5 | httpguard 흡수: `check` 5종 추가(ip·domain·cookie·content-type·data-url), 합계 15종(PR #410에서 email을 더해 16종). ip에는 URL 파서 행을 더해 `127.0.0.1.`·`①②⑦.0.0.1`·`%31%32%37.0.0.1`처럼 URL 파서만 주소로 읽는 호스트를 잡는다 | 완료 |
 | 2 | `scan`: 저장소 파일 7종(Dockerfile·.env·Terraform·TOML·JSON·CSV·git 설정)을 git이 보는 대로 훑어 파일·줄 번호로 보고. 심각도 한 척도(high 서로 다르게 읽음, medium 한쪽만 거부 또는 비교 못 함, low 참고), 출력 4종(text·json·github·sarif), `--only`·`--exclude`·`--disable`·`--as`·`--show-values`, 종료 코드 0/1/2 | 완료 |
 | 2b | 요청 단위 `http` 검사(URL·Host·쿠키·Content-Type·쿼리·본문 JSON·멀티파트를 한 번에) | 시작 전 (GAPS G33) |
-| 3 | `mcp`: 같은 검사를 MCP 서버로 제공. 도구 7개(`check_value`·`scan_files`·`scan_text`·`canonical_form`·`explain_rule`, PR #410에서 `find_secrets`·`mask_secrets`), 전부 읽기 전용. 프로토콜 층은 `mcpserve`(2026-07-28 무상태 프로토콜과 2024-11-05~2025-11-25 `initialize` 핸드셰이크). `proofkit mcp call TOOL JSON`으로 클라이언트 없이 한 번 호출 | 완료 |
+| 3 | `mcp`: 같은 검사를 MCP 서버로 제공. 도구 9개(`check_value`·`scan_files`·`scan_text`·`canonical_form`·`explain_rule`, PR #410에서 `find_secrets`·`mask_secrets`, 셸 단어 `quote_shell_words`·`split_shell_words`), 전부 읽기 전용. 프로토콜 층은 `mcpserve`(2026-07-28 무상태 프로토콜과 2024-11-05~2025-11-25 `initialize` 핸드셰이크). `proofkit mcp call TOOL JSON`으로 클라이언트 없이 한 번 호출 | 완료 |
 | 4 | 브라우저 플레이그라운드(같은 라이브러리의 wasm 빌드) | 시작 전. wasm 빌드가 원본과 같은 답을 내는 것까지 확인 (GAPS G33) |
 | 5 | 흩어진 개발자 도구를 한 바이너리로: `proofkit mcp`가 devfacts의 MCP 도구까지 같은 서버에서 제공(플러그인은 MCP 서버 하나만 등록, `mcp call --summary`), 워크스페이스의 개발자 도구 65개(globdiff·cronspec·lockdiff·shlex 등)는 `proofkit <도구>` 하위명령. 각 도구의 `src/bin` 소스를 그대로 포함해 옵션·출력·종료 코드가 원래 바이너리와 같고, 원래 바이너리는 호환용으로 남는다 | 완료 (#317, #384) |
 

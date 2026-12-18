@@ -364,7 +364,7 @@ fn files_built_to_break_a_parser_end_in_a_report() {
     // Without the limits these take minutes, all of the memory, or the process.
     assert!(started.elapsed().as_secs() < 60, "{:?}", started.elapsed());
     let found: Vec<(String, Vec<String>)> = objects.iter().map(|object| (json::as_str(json::get(object, "path").unwrap()).unwrap().to_string(), rules(object))).collect();
-    for (path, rule) in [("deep.json", "json/not-checked"), ("deep.tf", "terraform/not-checked"), ("deep.toml", "toml/not-checked"), ("latin1.env", "env/not-checked"), ("nested.env", "env/not-checked"), ("urls.gitconfig", "gitconfig/not-checked")] {
+    for (path, rule) in [("deep.json", "json/deep-nesting"), ("deep.tf", "terraform/not-checked"), ("deep.toml", "toml/not-checked"), ("latin1.env", "env/not-checked"), ("nested.env", "env/not-checked"), ("urls.gitconfig", "gitconfig/not-checked")] {
         assert!(found.contains(&(path.to_string(), vec![rule.to_string()])), "{path}: {found:?}");
     }
     assert_eq!(objects.iter().filter(|object| json::get(object, "ok").and_then(json::as_bool) == Some(false)).count(), 8);

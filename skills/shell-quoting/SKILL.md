@@ -26,8 +26,12 @@ array and say that the quoting is not tool-checked.
 
 ## Tools, in order of preference
 
-1. **An MCP tool for shell words.** There is none yet: the proofkit MCP server (`proofkit mcp`)
-   does not have one. If one is listed later, use it like the CLI.
+1. **The MCP tools `quote_shell_words` and `split_shell_words`**, when the proofkit MCP server
+   (`proofkit mcp`) is connected. They are `proofkit sh quote` and `proofkit sh split` below,
+   with the words and the line passed as JSON, so no shell stands between you and the tool
+   and no level of quoting is added on the way: `quote_shell_words` takes
+   `{"words": ["cp", "--", "it's here"]}` and gives `{"line": "cp -- 'it'\"'\"'s here'"}`,
+   and `split_shell_words` takes `{"line": ...}` and gives `{"words": [...]}`.
 2. **The `proofkit` CLI.** One binary, no dependencies. If it is missing and `cargo` is
    available:
 
