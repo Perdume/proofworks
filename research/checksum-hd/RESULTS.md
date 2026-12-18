@@ -115,7 +115,7 @@ lists the `L_w` behind the entries and their evidence.
 | HD | longest data word (bits) | | Koopman 2019 |
 |---:|---:|---|---:|
 | 3 | 18,446,744,073,709,551,551 | exact | **18,446,744,073,709,551,551** |
-| 4 | 1,999,999,936 .. 12,296,205,748 | interval | 12,296,205,748 |
+| 4 | 12,296,205,748 | exact | 12,296,205,748 |
 | 5 | 1,626,758 | exact | 1,626,758 |
 | 6 | 76,349 | exact | 76,349 |
 | 7 | 20,947 | exact | 20,947 |
@@ -132,7 +132,7 @@ lists the `L_w` behind the entries and their evidence.
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
 | 2 | 18,446,744,073,709,551,615 | order of x |
-| 3 | 2,000,000,000 .. 12,296,205,812 | [witness](witnesses/jones_w3.txt); [search](logs/jones_w3.log) none below 2,000,000,000 |
+| 3 | 12,296,205,812 | [witness](witnesses/jones_w3.txt), exhaustive below 12,296,205,813 |
 | 4 | 1,626,822 | [witness](witnesses/jones_w4.txt), exhaustive below 1,626,900 |
 | 5 | 76,413 | [witness](witnesses/jones_w5.txt), exhaustive below 76,500 |
 | 6 | 21,011 | [witness](witnesses/jones_w6.txt), exhaustive below 21,100 |
@@ -329,8 +329,9 @@ lower bound for that weight). Commands are in the logs and witness headers;
 | 2026-12-18 03:16 | ecma | 16 | hdfast | 101 | none in [100, 101) | 244 |
 | 2026-12-18 03:20 | ecma | 16 | hdfast | 107 | none in [101, 107) | 596 |
 | 2026-12-18 03:30 | ecma | 16 | hdfast | 113 | none in [107, 113) | 3,295 |
+| 2026-12-18 04:25 | jones | 3 | hdsearch | 12,296,205,813 | **L = 12,296,205,812** | 662 |
 
-65 runs; their wall times add up to 18.4 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time.
+66 runs; their wall times add up to 18.6 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time.
 
 <!-- runlog end -->
 
@@ -345,7 +346,6 @@ search that would settle each:
 | generator | HD | known range (bits) | what settles it |
 |---|---:|---|---|
 | XZ / ECMA-182 | 17 | 49 .. 88 | weight 16 from 113 to 152 (at most 5.9e12 `hdfast` probes) |
-| Redis / Jones | 4 | 1,999,999,936 .. 12,296,205,748 | weight 3 from 2,000,000,000 to 12,296,205,812 (one `hdsearch tri` run) |
 | Redis / Jones | 15 | <= 153 | weight 14 from 13 to 217 (at most 4.1e12 `hdfast` probes) |
 | Redis / Jones | 16 | <= 153 | weight 14 from 13 to 217 (at most 4.1e12 `hdfast` probes); weight 15 from 14 to 217 (at most 4.1e12 `hdfast` probes) |
 | NVMe | 15 | 77 .. 149 | weight 14 from 141 to 213 (at most 3.6e12 `hdfast` probes) |
@@ -366,8 +366,10 @@ evicting each other's tables and getting less done in total.
 ## Agreement with the published values
 
 Every cell of Koopman's table that this work recomputed agrees with it:
-ECMA-182 HD 3-6, Jones HD 3 and 5-7, ISO HD 3 and 5 (plus Jones HD 4 as an
-upper bound by witness). `cross_check.py` also reproduces Koopman's complete
+ECMA-182 HD 3-6, Jones HD 3-7, ISO HD 3 and 5. Jones HD 4 (12,296,205,748)
+took the longest single search: `hdsearch tri` enumerated every weight-3
+multiple below 12,296,205,813 in 11 minutes and found only Koopman's
+pattern. `cross_check.py` also reproduces Koopman's complete
 CRC-32 (IEEE 802.3) and CRC-32C lists. Where Koopman gives only a lower bound
 (`>=`) or a `?`, the tables above are new; in each such cell the new value is
 consistent with Koopman's bound.

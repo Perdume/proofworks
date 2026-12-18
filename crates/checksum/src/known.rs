@@ -35,7 +35,7 @@ pub(super) static KNOWN: &[KnownPoly] = &[
         width: 64,
         weights: &[
             (2, Known::Exact(&[0, 18446744073709551615])),
-            (3, Known::AtLeast(2000000000)),
+            (3, Known::Exact(&[0, 11773565661, 12296205812])),
             (4, Known::Exact(&[0, 449287, 761589, 1626822])),
             (5, Known::Exact(&[0, 26422, 31764, 71596, 76413])),
             (6, Known::Exact(&[0, 1420, 10812, 13775, 15075, 21011])),

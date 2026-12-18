@@ -187,8 +187,10 @@ it together with the exhaustive bound.
 **What is new.** Against Koopman's 2019 page: the ECMA-182 cells HD 7–16 (blank
 or lower bounds there) are exact; Jones HD 8–14 are exact; ISO HD 4 (a lower
 bound there) is exact; the NVMe row is new. Every cell Koopman lists as exact is
-reproduced exactly. ECMA-182's cells up to HD 8 are also proved in Lean without
-any search (Section 5.2).
+reproduced exactly, including Jones HD 4: the weight-3 search up to its degree
+(every pair $a < b < 12{,}296{,}205{,}813$, eleven minutes) finds Koopman's
+pattern and no other. ECMA-182's cells up to HD 8 are also proved in Lean
+without any search (Section 5.2).
 
 The searches behind the table are {{nruns}} logged runs, {{hours}} hours of
 wall time on four cores.
@@ -259,9 +261,7 @@ this argument's reach: the BCH code of designed distance 7 has words of weight 8
 {{open}}
 
 Each open cell needs one more exhaustive search, of the size given; none needs a
-new idea. The weight-3 search for Jones HD 4 is the longest single run
-(about $1.2 \cdot 10^{10}$ evaluations, half an hour on four cores);
-the others are $10^{12}$ to $10^{13}$ probes for `hdfast`, hours each.
+new idea. At the rates of Section 3 each is a matter of hours on four cores.
 
 # 6. The Lean proof
 

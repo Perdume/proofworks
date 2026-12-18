@@ -65,7 +65,8 @@ python3 -I research/checksum-hd/hdfast_brute.py $(research/checksum-hd/build.sh)
 `table.py` derives every table entry from the witness files and logs (an entry
 is exact only when a witness and an exhaustive search below it meet);
 `dlog.py` (Pohlig-Hellman in pure Python) turns a published weight-3 length
-into a witness, as for Koopman's Jones HD=4 value.
+into a witness; it gave the first witness for Koopman's Jones HD=4 value, which
+the weight-3 search up to that degree then confirmed as the minimum.
 
 `cross_check.py` compares the search programs with (1) plain enumeration of every
 subset up to degree 40 on nine 8- to 16-bit CRCs, (2) an independent incremental

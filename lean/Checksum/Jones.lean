@@ -76,8 +76,8 @@ theorem w13_witness : MultipleAt p 13 217 :=
 the stated degree. `research/checksum-hd/logs/` has every run; `cross_check.py` tests the
 search programs against brute force and against each other. -/
 structure Searches : Prop where
-  /-- `logs/jones_w3.log`: none below 2,000,000,000 (lower bound only). -/
-  w3 : NoneBelow p 3 2000000000
+  /-- `logs/jones_w3.log`: none below 12,296,205,812 (exact: the witness is the shortest). -/
+  w3 : NoneBelow p 3 12296205812
   /-- `logs/jones_w4.log`: none below 1,626,822 (exact: the witness is the shortest). -/
   w4 : NoneBelow p 4 1626822
   /-- `logs/jones_w5.log`: none below 76,413 (exact: the witness is the shortest). -/
@@ -113,7 +113,7 @@ theorem hd3_lower : HDAtLeast p 18446744073709551615 3 :=
 theorem hd3 : Entry p 3 18446744073709551551 :=
   ⟨hd3_lower, not_hdAtLeast order.2 (by decide)⟩
 
-theorem hd4_lower (S : Searches) : HDAtLeast p 2000000000 4 :=
+theorem hd4_lower (S : Searches) : HDAtLeast p 12296205812 4 :=
   (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
     match v, hv with
     | 0, _ => noneBelow_zero p _
@@ -122,11 +122,9 @@ theorem hd4_lower (S : Searches) : HDAtLeast p 2000000000 4 :=
     | 3, _ => S.w3.mono (by decide)
     | _ + 4, hv => absurd hv (by omega)
 
-/-- HD = 4: between 1,999,999,936 and 12,296,205,748 data bits. -/
-theorem hd4 (S : Searches) : EntryIn p 4 1999999936 12296205748 :=
-  ⟨entry_exists w3_witness (by decide), fun k hk =>
-    ⟨by have := le_entry (hd4_lower S) hk; omega,
-     by have := entry_le w3_witness (by decide) hk; omega⟩⟩
+/-- HD = 4: exactly 12,296,205,748 data bits. -/
+theorem hd4 (S : Searches) : Entry p 4 12296205748 :=
+  ⟨hd4_lower S, not_hdAtLeast w3_witness (by decide)⟩
 
 theorem hd5_lower (S : Searches) : HDAtLeast p 1626822 5 :=
   (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
@@ -328,7 +326,7 @@ theorem hd16 : EntryIn p 16 0 153 :=
 /-- The Jones row of the table, HD = 3 .. 16. -/
 theorem table (S : Searches) :
     Entry p 3 18446744073709551551 ∧
-    EntryIn p 4 1999999936 12296205748 ∧
+    Entry p 4 12296205748 ∧
     Entry p 5 1626758 ∧
     Entry p 6 76349 ∧
     Entry p 7 20947 ∧
