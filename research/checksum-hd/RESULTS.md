@@ -86,7 +86,7 @@ lists the `L_w` behind the entries and their evidence.
 | 14 | 171 | exact | ? |
 | 15 | 88 | exact | ? |
 | 16 | 88 | exact | ? |
-| 17 | 36 .. 88 | interval | ? (>= 60) |
+| 17 | 43 .. 88 | interval | ? (>= 60) |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -104,7 +104,7 @@ lists the `L_w` behind the entries and their evidence.
 | 13 | inf | odd weight: x+1 divides g |
 | 14 | 152 | [witness](witnesses/ecma_w14.txt), exhaustive below 176 |
 | 15 | inf | odd weight: x+1 divides g |
-| 16 | >= 100 | [search](logs/ecma_w16.log), none below 100 |
+| 16 | >= 107 | [search](logs/ecma_w16.log), none below 107 |
 
 ### Jones (CRC-64/REDIS): `0xad93d23594c935a9`
 
@@ -158,7 +158,7 @@ lists the `L_w` behind the entries and their evidence.
 | 12 | 337 | exact | not listed |
 | 13 | 219 | exact | not listed |
 | 14 | 149 | exact | not listed |
-| 15 | 63 .. 149 | interval | not listed |
+| 15 | 77 .. 149 | interval | not listed |
 | 16 | <= 149 | upper bound | not listed |
 
 | w | L_w (min. degree) | evidence |
@@ -175,7 +175,7 @@ lists the `L_w` behind the entries and their evidence.
 | 11 | 401 | [witness](witnesses/nvme_w11.txt), exhaustive below 407 |
 | 12 | 283 | [witness](witnesses/nvme_w12.txt), exhaustive below 292 |
 | 13 | 213 | [witness](witnesses/nvme_w13.txt), exhaustive below 230 |
-| 14 | >= 127 | [search](logs/nvme_w14.log), none below 127 |
+| 14 | >= 141 | [search](logs/nvme_w14.log), none below 141 |
 | 15 | >= 14 | not searched |
 
 ### ISO 3309 (CRC-64/GO-ISO): `0x000000000000001b`
@@ -290,8 +290,12 @@ lower bound for that weight). Commands are in the logs and witness headers;
 | 2026-12-18 02:43 | ecma | 16 | hdfast | 100 | none below 100 | 1,012 |
 | 2026-12-18 03:07 | nvme | 14 | hdfast | 120 | none below 120 | 93 |
 | 2026-12-18 03:09 | nvme | 14 | hdfast | 127 | none in [120, 127) | 99 |
+| 2026-12-18 03:11 | nvme | 14 | hdfast | 134 | none in [127, 134) | 140 |
+| 2026-12-18 03:13 | nvme | 14 | hdfast | 141 | none in [134, 141) | 191 |
+| 2026-12-18 03:16 | ecma | 16 | hdfast | 101 | none in [100, 101) | 244 |
+| 2026-12-18 03:20 | ecma | 16 | hdfast | 107 | none in [101, 107) | 596 |
 
-60 runs; their wall times add up to 17.2 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time.
+64 runs; their wall times add up to 17.5 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time.
 
 <!-- runlog end -->
 

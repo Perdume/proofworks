@@ -8,9 +8,10 @@ Each file states one generator's row of the HD table (RESULTS.md) as Lean theore
   * every witness is checked by the kernel (`MultipleAt p w D`, `decide +kernel`);
   * weight 2 is the order of x, proved from its prime factorization (`orderCheck`);
   * for ECMA-182 the odd weights are impossible (x + 1 divides g, `noneBelow_odd`);
-  * for ECMA-182, weights 4 and 6 below degree 65,534 are proved in Lean without any
-    search (Checksum.Bch: g has the roots alpha, alpha^3, alpha^5 of x^15 + x + 1, a
-    BCH argument), so HD 7 and HD 8 hold outright;
+  * for ECMA-182, weight 4 below degree 126,765 and weight 6 below 65,534 are proved
+    in Lean without any search (Checksum.Bch: g has the roots alpha, alpha^3, alpha^5
+    of x^15 + x + 1, a BCH argument, and the factor p17 settles weight 4), so HD 3 to 8
+    hold outright;
   * every other exhaustive search is a field of the structure `Searches`, a hypothesis
     the table theorems take: those searches ran outside Lean (logs/, cross-checked by
     cross_check.py), and the Lean file says exactly which ones each cell uses.
@@ -20,6 +21,7 @@ the Lean statements and the markdown tables cannot disagree.
 """
 import os
 import sys
+import textwrap
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -30,7 +32,7 @@ from table import INF, POLYS  # noqa: E402
 LEAN = os.path.normpath(os.path.join(HERE, "..", "..", "lean", "Checksum"))
 NS = {"ecma": "Ecma", "jones": "Jones", "nvme": "Nvme", "iso": "Iso"}
 ALGEBRA = {  # (name, w) -> (Lean theorem `NoneBelow p w n` proved without search, n)
-    ("ecma", 4): ("Bch.ecma_w4", 65534),
+    ("ecma", 4): ("Bch.ecma_w4", 126765),
     ("ecma", 6): ("Bch.ecma_w6", 65534),
 }
 PRIMES = {  # prime factors of the order of x -> the Lean lemma proving them prime
@@ -101,10 +103,11 @@ def render(name, title, poly, top):
     else:
         a("(weight 2), and every upper bound of the table.")
     if algebra:
-        ws = " and ".join(str(w) for w in algebra)
-        bound = num(max(n for _, n in algebra.values()))
-        a(f"Weights {ws} below degree {bound} need no search: `Checksum.Bch` proves them from")
-        a("the roots `α`, `α^3`, `α^5` of `g` in `GF(2^15)` (a BCH argument).")
+        ws = " and ".join(f"weight {w} below degree {num(n)}" for w, (_, n) in algebra.items())
+        out.extend(textwrap.wrap(
+            f"No search is needed for {ws}: `Checksum.Bch` proves them from the roots `α`,"
+            " `α^3`, `α^5` of `g` in `GF(2^15)` (a BCH argument) and its factor of degree 17.",
+            width=90, break_on_hyphens=False))
         a("The other exhaustive searches are the fields of `Searches`: they ran outside Lean,")
         a("and each lower bound below takes them as a hypothesis.")
     else:

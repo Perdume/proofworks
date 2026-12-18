@@ -1,13 +1,15 @@
 import Checksum.Fast
 import Checksum.Gf
+import Checksum.Primes
 
 /-!
-# ECMA-182: no multiple of weight 4 or 6 below `2 · 32767`, without a search
+# ECMA-182: weights 4 and 6, without a search
 
 Koopman's table stops at "HD = 7, 8: ≥ 32,768" for ECMA-182; the exact entry is 65,470,
 and it follows from the factors of `g`, so this file proves it outright (the searches
-agree). `g = (x+1)^2 · m₁ · m₃ · m₅ · p₁₇` with `m₁ = x^15 + x + 1` primitive, `α` a root
-of `m₁` (order `n = 32767`, `Gf.lean`), and `α^3`, `α^5` roots of `m₃`, `m₅`.
+agree), and so is the HD 5 and 6 entry, 126,701. `g = (x+1)^2 · m₁ · m₃ · m₅ · p₁₇` with
+`m₁ = x^15 + x + 1` primitive, `α` a root of `m₁` (order `n = 32767`, `Gf.lean`), `α^3`,
+`α^5` roots of `m₃`, `m₅`, and `p₁₇` of degree 17.
 
 1. **Evaluation** (`ev`). A 64-bit remainder can be evaluated at any root `γ` of `g`, in
    any ring where multiplication by `γ` is XOR-linear; evaluation turns `synSum p E = 0`
@@ -22,9 +24,14 @@ of `m₁` (order `n = 32767`, `Gf.lean`), and `α^3`, `α^5` roots of `m₃`, `m
    functions, the same cubic `(z + x_1)(z + x_2)(z + x_3)`, hence the same roots. The
    polynomial identities are checked by `grind`'s ring normalizer.
 3. **Exponents.** `α^a = α^b` with `a < b < 2n` forces `b = a + n`. Weight 6: three pairs
-   `(r, r + n)` sum to an odd number, contradicting step 1. Weight 4: the only shape
-   left is `{0, b, n, n + b}`, and a kernel computation over all `0 < b < n` shows that
-   none of those is a multiple (`shape_ok`).
+   `(r, r + n)` sum to an odd number, contradicting step 1, so `L_6 ≥ 2n = 65,534`.
+4. **Weight 4, up to `126,765`** (`ecma_w4`). Below `4n` paired positions are `kn` apart,
+   `k ≤ 3`, so a pattern is `{0, kn, b, b + jn}` with `k + j` even (step 1). Modulo the
+   last factor `p₁₇`, where `x` has the prime order `2^17 - 1`, it reads
+   `x^b (1 + x^{jn}) = 1 + x^{kn}`, and that fixes `b` modulo `2^17 - 1`: one kernel
+   computation per `(k, j)`. The only solution below the bound is the witness
+   `{0, n, 28464, 28464 + 3n}`, of degree exactly `126,765`. With the witnesses this
+   proves `L_4 = 126,765` and `L_6 = 65,534`, so HD 5 to 8 need no search.
 -/
 
 namespace Checksum
@@ -351,50 +358,6 @@ theorem sum6 {j e1 e2 e3 e4 e5 e6 : Nat}
   simp only [val_add, A_pow, A_val, val_zero, Nat.xor_assoc]
   exact h
 
-/-- `withLit n k = k n`. The match makes the kernel evaluate `n` to a literal before
-handing it to `k`. Without it the loop below would pass the growing terms
-`mulx p (mulx p (…))`; their 32-bit expression hashes collide by bad luck for some
-constant names (`Checksum.Bch.ecma` is one), and the kernel check then takes minutes
-instead of seconds. -/
-def withLit {α : Type} (n : Nat) (k : Nat → α) : α :=
-  match n with
-  | 0 => k 0
-  | m + 1 => k (m + 1)
-
-theorem withLit_eq {α : Type} (n : Nat) (k : Nat → α) : withLit n k = k n := by
-  cases n <;> rfl
-
-/-- Walk `b = 1 .. n - 1` with `u = x^b`, `v = x^(n+b)` and test
-`1 + x^b + x^n + x^(n+b) ≢ 0 (mod g)`. -/
-def shapeLoop (p sn : Nat) : Nat → Nat → Nat → Bool
-  | 0, _, _ => true
-  | f + 1, u, v => (1 ^^^ u ^^^ sn ^^^ v != 0) &&
-      withLit (mulx p u) fun u' => withLit (mulx p v) fun v' => shapeLoop p sn f u' v'
-
-theorem shapeLoop_sound (p sn : Nat) : ∀ f u v, shapeLoop p sn f u v = true →
-    ∀ i, i < f → 1 ^^^ step p i u ^^^ sn ^^^ step p i v ≠ 0
-  | 0, _, _, _, i, hi => absurd hi (by omega)
-  | f + 1, u, v, h, i, hi => by
-    simp only [shapeLoop, withLit_eq, Bool.and_eq_true, bne_iff_ne, ne_eq] at h
-    cases i with
-    | zero => exact h.1
-    | succ i =>
-      have := shapeLoop_sound p sn f _ _ h.2 i (by omega)
-      rwa [← step_one p u, ← step_one p v, ← step_add, ← step_add] at this
-
-theorem shape_ok : shapeLoop ecma (synPow ecma 32767) 32766 (synPow ecma 1)
-    (synPow ecma 32768) = true := by decide +kernel
-
-/-- No multiple `1 + x^b + x^n + x^(n+b)` with `0 < b < n`. -/
-theorem shape {b : Nat} (h0 : 0 < b) (hb : b < 32767) :
-    synSum ecma [0, b, 32767, b + 32767] ≠ 0 := by
-  have h := shapeLoop_sound _ _ _ _ _ shape_ok (b - 1) (by omega)
-  rw [synPow_eq ecma_lt (by decide), synPow_eq ecma_lt (by decide),
-    synPow_eq ecma_lt (by decide), ← syn_add, ← syn_add,
-    show b - 1 + 1 = b by omega, show b - 1 + 32768 = b + 32767 by omega] at h
-  simp only [synSum, syn_zero, Nat.xor_zero]
-  rwa [Nat.xor_assoc, Nat.xor_assoc] at h
-
 theorem ordered4 {e1 e2 e3 e4 : Nat} (h : [e1, e2, e3, e4].Pairwise (· < ·)) :
     e1 < e2 ∧ e2 < e3 ∧ e3 < e4 := by
   simp only [List.pairwise_cons, List.mem_cons, forall_eq_or_imp, List.not_mem_nil,
@@ -415,37 +378,288 @@ theorem A_pair {a b : Nat} (h : Gf.F.A a = Gf.F.A b) (hab : a < b) (hb : b < 655
   rw [A_eq] at h
   omega
 
-/-- **No weight-4 multiple of ECMA-182's `g` below degree `65,534`.** -/
-theorem ecma_w4 : NoneBelow ecma 4 65534 := by
+/-! ## Weight 4 below `126,765`: the factor `p₁₇`
+
+Below `4n` the pairs that `Gf.F.four` finds are `kn` apart, `k = 1, 2, 3`, so a weight-4
+pattern is `{0, kn, b, b + jn}`. Its parity (`sum_even`) makes `k + j` even. The rest of
+`g` is `p₁₇`, of degree 17, modulo which `x` has the prime order `N = 131,071`; there the
+pattern reads `x^b (1 + x^{jn}) = 1 + x^{kn}`, which fixes `b` modulo `N` (`solve`). For
+`k = j` that is `b = 0`; for `k = 1, j = 3` it is `b = 28,464`, the witness of degree
+`126,765`; for `k = 3, j = 1` it is `b = 102,607`, of degree `135,374`. -/
+
+/-- Multiplication by `x` modulo `p₁₇ = x^17 + 0x5f39`, ECMA-182's factor of degree 17. -/
+def m17 (u : Nat) : Nat := ((u <<< 1) % 2 ^ 17) ^^^ (if u.testBit 16 then 0x5f39 else 0)
+
+theorem m17_lt (u : Nat) : m17 u < 2 ^ 17 := by
+  unfold m17
+  apply Nat.xor_lt_two_pow (Nat.mod_lt _ (by decide))
+  split
+  · decide
+  · decide
+
+theorem m17_xor (a b : Nat) : m17 (a ^^^ b) = m17 a ^^^ m17 b := by
+  have hs : ((a ^^^ b) <<< 1) % 2 ^ 17 = ((a <<< 1) % 2 ^ 17) ^^^ ((b <<< 1) % 2 ^ 17) := by
+    rw [Nat.shiftLeft_xor_distrib, Nat.xor_mod_two_pow]
+  have hi : (if (a ^^^ b).testBit 16 then 0x5f39 else 0)
+      = (if a.testBit 16 then 0x5f39 else 0) ^^^ (if b.testBit 16 then 0x5f39 else 0) := by
+    rw [Nat.testBit_xor]
+    cases a.testBit 16 <;> cases b.testBit 16 <;> decide
+  unfold m17
+  rw [hs, hi]
+  generalize (a <<< 1) % 2 ^ 17 = A
+  generalize (b <<< 1) % 2 ^ 17 = B
+  generalize (if a.testBit 16 = true then 0x5f39 else 0) = P
+  generalize (if b.testBit 16 = true then 0x5f39 else 0) = Q
+  rw [Nat.xor_assoc, Nat.xor_assoc, ← Nat.xor_assoc B P Q, Nat.xor_comm B P,
+    Nat.xor_assoc P B Q]
+
+theorem m17_zero : m17 0 = 0 := by decide
+
+theorem m17_eq_zero {u : Nat} (hu : u < 2 ^ 17) (h : m17 u = 0) : u = 0 := by
+  unfold m17 at h
+  cases h16 : u.testBit 16
+  · simp only [h16, Bool.false_eq_true, ite_false, Nat.xor_zero] at h
+    apply Nat.eq_of_testBit_eq
+    intro i
+    simp only [Nat.zero_testBit]
+    by_cases hi : i < 16
+    · have := congrArg (fun v => v.testBit (i + 1)) h
+      simp only [Nat.testBit_mod_two_pow, Nat.testBit_shiftLeft, Nat.zero_testBit] at this
+      have h1 : i + 1 < 17 := by omega
+      have h2 : i + 1 ≥ 1 := by omega
+      simp only [h1, h2, decide_true, Bool.true_and, Nat.add_sub_cancel] at this
+      exact this
+    · by_cases hi16 : i = 16
+      · subst hi16; exact h16
+      · apply Nat.testBit_lt_two_pow
+        exact Nat.lt_of_lt_of_le hu (Nat.pow_le_pow_right (by decide) (by omega))
+  · simp only [h16, ite_true] at h
+    have := congrArg (fun v => v.testBit 0) h
+    simp only [Nat.testBit_xor, Nat.testBit_mod_two_pow, Nat.testBit_shiftLeft,
+      Nat.zero_testBit] at this
+    simp at this
+
+/-- `x^k · u` modulo `p₁₇`. -/
+def it : Nat → Nat → Nat
+  | 0, u => u
+  | k + 1, u => m17 (it k u)
+
+theorem it_lt {u : Nat} (hu : u < 2 ^ 17) : ∀ k, it k u < 2 ^ 17
+  | 0 => hu
+  | _ + 1 => m17_lt _
+
+theorem it_xor (a b : Nat) : ∀ k, it k (a ^^^ b) = it k a ^^^ it k b
+  | 0 => rfl
+  | k + 1 => by rw [it, it_xor a b k, m17_xor]; rfl
+
+theorem it_add (u : Nat) : ∀ a b, it (a + b) u = it a (it b u)
+  | 0, b => by rw [Nat.zero_add]; rfl
+  | a + 1, b => by rw [Nat.add_right_comm, it, it_add u a b]; rfl
+
+theorem it_eq_zero : ∀ k {u}, u < 2 ^ 17 → it k u = 0 → u = 0
+  | 0, _, _, h => h
+  | k + 1, _, hu, h => it_eq_zero k hu (m17_eq_zero (it_lt hu k) h)
+
+theorem xor_eq_zero {a b : Nat} (h : a ^^^ b = 0) : a = b := by
+  have := congrArg (· ^^^ b) h
+  simpa [Nat.xor_assoc] using this
+
+theorem it_inj {k u v : Nat} (hu : u < 2 ^ 17) (hv : v < 2 ^ 17) (h : it k u = it k v) :
+    u = v :=
+  xor_eq_zero (it_eq_zero k (Nat.xor_lt_two_pow hu hv) (by rw [it_xor, h, Nat.xor_self]))
+
+theorem pw_it : ∀ k, pw m17 k = it k 1
+  | 0 => rfl
+  | k + 1 => by rw [pw, pw_it k]; rfl
+
+theorem pw17_add (a b : Nat) : pw m17 (a + b) = it a (pw m17 b) := by
+  rw [pw_it, pw_it, it_add]
+
+theorem pw17_lt (e : Nat) : pw m17 e < 2 ^ 17 := by
+  rw [pw_it]
+  exact it_lt (by decide) e
+
+/-- `p₁₇` divides `g`: `g(β) = 0` for a root `β` of `p₁₇`. -/
+theorem ev17 : ev m17 64 ecma = pw m17 64 := by decide +kernel
+
+/-- `x^e mod p₁₇` from `x^e mod g`, computed by square-and-multiply. -/
+theorem pw17_fast {e : Nat} (he : e < 2 ^ 64) : pw m17 e = ev m17 64 (synPow ecma e) := by
+  rw [synPow_eq ecma_lt he, ev_syn m17_xor m17_zero ev17]
+
+/-- `x^N = 1` modulo `p₁₇`, `N = 2^17 - 1 = 131,071`. -/
+theorem pw17_N : pw m17 131071 = 1 := by
+  rw [pw17_fast (e := 131071) (by decide)]
+  decide +kernel
+
+theorem it_N_pw (e : Nat) : it 131071 (pw m17 e) = pw m17 e := by
+  rw [← pw17_add, Nat.add_comm, pw17_add, pw17_N, ← pw_it]
+
+/-- The orbit of `w` under multiplication by `x`: its periods are closed under `gcd`. -/
+theorem it_mul_fix {d w : Nat} (h : it d w = w) : ∀ q, it (d * q) w = w
+  | 0 => by rw [Nat.mul_zero]; rfl
+  | q + 1 => by rw [Nat.mul_succ, it_add, h, it_mul_fix h q]
+
+theorem it_mod_fix {a b w : Nat} (ha : it a w = w) (hb : it b w = w) : it (a % b) w = w := by
+  have h := it_add w (a % b) (b * (a / b))
+  rw [Nat.mod_add_div, it_mul_fix hb] at h
+  rw [← h, ha]
+
+theorem it_gcd_fix {w : Nat} : ∀ a b, it a w = w → it b w = w → it (Nat.gcd a b) w = w := by
+  intro a b
+  induction a, b using Nat.gcd.induction with
+  | H0 n => intro _ hn; rw [Nat.gcd_zero_left]; exact hn
+  | H1 m n _ ih =>
+    intro hm hn
+    rw [Nat.gcd_rec]
+    exact ih (it_mod_fix hn hm) hm
+
+/-- `N` is prime, so a `w` that `x` moves has no period below `N`. -/
+theorem fix_lt {w d : Nat} (hN : it 131071 w = w) (h1 : m17 w ≠ w) (h : it d w = w)
+    (hd0 : 0 < d) (hd : d < 131071) : False := by
+  have hc : Nat.gcd d 131071 = 1 :=
+    coprime_of_not_dvd isPrime_131071 fun h' => absurd (Nat.le_of_dvd hd0 h') (by omega)
+  have := it_gcd_fix d 131071 h hN
+  rw [hc] at this
+  exact h1 this
+
+/-- Below `N`, `x^b · w` determines `b`. -/
+theorem it_unique {w b r : Nat} (hw : w < 2 ^ 17) (hN : it 131071 w = w) (h1 : m17 w ≠ w)
+    (hb : b < 131071) (hr : r < 131071) (h : it b w = it r w) : b = r := by
+  rcases Nat.lt_trichotomy b r with hlt | heq | hgt
+  · have e : it b (it (r - b) w) = it b w := by rw [← it_add, Nat.add_sub_of_le (Nat.le_of_lt hlt), h]
+    exact absurd (fix_lt hN h1 (it_inj (it_lt hw _) hw e) (by omega) (by omega)) id
+  · exact heq
+  · have e : it r (it (b - r) w) = it r w := by rw [← it_add, Nat.add_sub_of_le (Nat.le_of_lt hgt), h]
+    exact absurd (fix_lt hN h1 (it_inj (it_lt hw _) hw e) (by omega) (by omega)) id
+
+/-- `1 + x^{jn}` modulo `p₁₇`. -/
+def w17 (j : Nat) : Nat := 1 ^^^ pw m17 (j * 32767)
+
+theorem w17_lt (j : Nat) : w17 j < 2 ^ 17 := Nat.xor_lt_two_pow (by decide) (pw17_lt _)
+
+theorem it_w17 (j b : Nat) : it b (w17 j) = pw m17 b ^^^ pw m17 (b + j * 32767) := by
+  rw [w17, it_xor, ← pw_it, ← pw17_add]
+
+theorem it_N_w17 (j : Nat) : it 131071 (w17 j) = w17 j := by
+  rw [w17, it_xor, it_N_pw, ← pw_it, pw17_N]
+
+/-- `x^b (1 + x^{jn}) = 1 + x^{kn}` modulo `p₁₇` has no solution below `N` but `r`. -/
+theorem solve {j k r b : Nat} (h1 : m17 (w17 j) ≠ w17 j)
+    (hr : pw m17 r ^^^ pw m17 (r + j * 32767) = 1 ^^^ pw m17 (k * 32767))
+    (hrN : r < 131071) (hbN : b < 131071)
+    (hb : pw m17 b ^^^ pw m17 (b + j * 32767) = 1 ^^^ pw m17 (k * 32767)) : b = r := by
+  apply it_unique (w17_lt j) (it_N_w17 j) h1 hbN hrN
+  rw [it_w17, it_w17, hb, hr]
+
+theorem moves1 : m17 (w17 1) ≠ w17 1 := by
+  rw [w17, pw17_fast (e := 1 * 32767) (by decide)]
+  decide +kernel
+
+theorem moves2 : m17 (w17 2) ≠ w17 2 := by
+  rw [w17, pw17_fast (e := 2 * 32767) (by decide)]
+  decide +kernel
+
+theorem moves3 : m17 (w17 3) ≠ w17 3 := by
+  rw [w17, pw17_fast (e := 3 * 32767) (by decide)]
+  decide +kernel
+
+/-- `k = 1, j = 3`: `b = 28,464` (the witness `{0, n, 28464, 28464 + 3n}`). -/
+theorem sol13 : pw m17 28464 ^^^ pw m17 (28464 + 3 * 32767) = 1 ^^^ pw m17 (1 * 32767) := by
+  rw [pw17_fast (e := 28464) (by decide), pw17_fast (e := 28464 + 3 * 32767) (by decide),
+    pw17_fast (e := 1 * 32767) (by decide)]
+  decide +kernel
+
+/-- `k = 3, j = 1`: `b = 102,607`. -/
+theorem sol31 : pw m17 102607 ^^^ pw m17 (102607 + 1 * 32767) = 1 ^^^ pw m17 (3 * 32767) := by
+  rw [pw17_fast (e := 102607) (by decide), pw17_fast (e := 102607 + 1 * 32767) (by decide),
+    pw17_fast (e := 3 * 32767) (by decide)]
+  decide +kernel
+
+theorem triv (j : Nat) : pw m17 0 ^^^ pw m17 (0 + j * 32767) = 1 ^^^ pw m17 (j * 32767) := by
+  rw [Nat.zero_add]
+  rfl
+
+/-- No pattern `{0, kn, b, b + jn}` below degree `126,765`. -/
+theorem p17_case {k j b : Nat} (hk : k = 1 ∨ k = 2 ∨ k = 3) (hj : j = 1 ∨ j = 2 ∨ j = 3)
+    (hpar : (k * 32767 + 2 * b + j * 32767) % 2 = 0) (hb1 : 1 ≤ b) (hbd : b + j * 32767 < 126765)
+    (hs : pw m17 b ^^^ pw m17 (b + j * 32767) = 1 ^^^ pw m17 (k * 32767)) : False := by
+  -- `omega` stalls on `% 2` with a variable times `32767`: split `k`, `j` first
+  rcases hk with rfl | rfl | rfl <;> rcases hj with rfl | rfl | rfl <;>
+    have hbN : b < 131071 := (by clear hs hpar; omega)
+  · have := solve moves1 (triv 1) (by decide) hbN hs; omega
+  · omega
+  · have := solve moves3 sol13 (by decide) hbN hs; omega
+  · omega
+  · have := solve moves2 (triv 2) (by decide) hbN hs; omega
+  · omega
+  · have := solve moves1 sol31 (by decide) hbN hs; omega
+  · omega
+  · have := solve moves3 (triv 3) (by decide) hbN hs; omega
+
+/-- Two positions below `4n` with the same power of `α` are `n`, `2n` or `3n` apart. -/
+theorem A_pair3 {a b : Nat} (h : Gf.F.A a = Gf.F.A b) (hab : a < b) (hb : b < 131068) :
+    ∃ k, (k = 1 ∨ k = 2 ∨ k = 3) ∧ b = a + k * 32767 := by
+  rw [A_eq] at h
+  have : b = a + 1 * 32767 ∨ b = a + 2 * 32767 ∨ b = a + 3 * 32767 := by omega
+  rcases this with h | h | h
+  · exact ⟨1, Or.inl rfl, h⟩
+  · exact ⟨2, Or.inr (Or.inl rfl), h⟩
+  · exact ⟨3, Or.inr (Or.inr rfl), h⟩
+
+theorem xor4 {a b c d : Nat} (h : a ^^^ (b ^^^ (c ^^^ (d ^^^ 0))) = 0) :
+    c ^^^ d = a ^^^ b ∧ b ^^^ c = a ^^^ d ∧ b ^^^ d = a ^^^ c := by
+  refine ⟨xor_eq_zero ?_, xor_eq_zero ?_, xor_eq_zero ?_⟩ <;>
+  · rw [← h, Nat.xor_zero]
+    ac_rfl
+
+/-- **No weight-4 multiple of ECMA-182's `g` below degree `126,765`.** -/
+theorem ecma_w4 : NoneBelow ecma 4 126765 := by
   intro E hpat h0 hlen hs
   apply Classical.byContradiction
   intro hno
-  have hlt : ∀ e ∈ E, e < 65534 := fun e he => Nat.lt_of_not_le (fun h => hno ⟨e, he, h⟩)
+  have hlt : ∀ e ∈ E, e < 126765 := fun e he => Nat.lt_of_not_le (fun h => hno ⟨e, he, h⟩)
+  clear hno
   match E, hpat, h0, hlen, hs, hlt with
   | [e1, e2, e3, e4], hpat, h0, _, hs, hlt =>
     have he1 : e1 = 0 := by simpa using h0
+    subst he1
     obtain ⟨o12, o23, o34⟩ := ordered4 hpat.2
-    have b4 : e4 < 65534 := hlt e4 (by simp)
-    have b3 := Nat.lt_trans o34 b4
-    have b2 := Nat.lt_trans o23 b3
-    have o13 := Nat.lt_trans o12 o23
-    have o14 := Nat.lt_trans o13 o34
-    have o24 := Nat.lt_trans o23 o34
+    have b4 : e4 < 126765 := hlt e4 (by simp)
+    have hsum := sum_even hs
+    simp only [List.sum_cons, List.sum_nil] at hsum
+    have hx := ev_synSum m17_xor m17_zero ev17 [0, e2, e3, e4]
+    rw [hs, ev_zero m17_zero] at hx
+    simp only [xs] at hx
+    obtain ⟨x12, x14, x13⟩ := xor4 hx.symm
     have h1 := sum4 (sum_alpha ev_alpha1 hs)
     have h3 := sum4 (sum_alpha ev_alpha3 hs)
     simp only [Gf.F.pow_one] at h1
     have hfour := Gf.F.four h1 h3
-    clear h1 h3 hlt hpat h0
-    rcases hfour with ⟨a, b⟩ | ⟨a, b⟩ | ⟨a, b⟩ <;>
-      replace a := A_pair a (by assumption) (by assumption) <;>
-      replace b := A_pair b (by assumption) (by assumption)
-    · omega
-    · omega
-    · obtain rfl : e1 = 0 := he1
-      obtain rfl : e3 = 32767 := by omega
-      obtain rfl : e4 = e2 + 32767 := by omega
-      exact shape (b := e2) (by omega) (by omega) hs
-
+    clear h1 h3 hlt hpat h0 hs hx
+    -- `omega` stalls on `% 2` with a variable times `32767`: keep `hsum` out of its way
+    revert hsum x12 x14 x13
+    rcases hfour with ⟨a, b⟩ | ⟨a, b⟩ | ⟨a, b⟩
+    · -- pairs `(0, e₂)`, `(e₃, e₄)`
+      obtain ⟨k, hk, rfl⟩ := A_pair3 a o12 (by omega)
+      obtain ⟨j, hj, rfl⟩ := A_pair3 b o34 (by omega)
+      intro hsum x12 x14 x13
+      clear x14 x13
+      exact p17_case (b := e3) hk hj (Eq.trans (congrArg (· % 2) (by clear hsum x12; omega)) hsum)
+        (by clear hsum x12; omega) b4 (by rw [x12, Nat.zero_add]; rfl)
+    · -- pairs `(e₂, e₃)`, `(0, e₄)`
+      obtain ⟨j, hj, rfl⟩ := A_pair3 a o23 (by omega)
+      obtain ⟨k, hk, rfl⟩ := A_pair3 b (by omega) (by omega)
+      intro hsum x12 x14 x13
+      clear x12 x13
+      exact p17_case (b := e2) hk hj (Eq.trans (congrArg (· % 2) (by clear hsum x14; omega)) hsum)
+        (by clear hsum x14; omega) (by clear hsum x14; omega) (by rw [x14, Nat.zero_add]; rfl)
+    · -- pairs `(0, e₃)`, `(e₂, e₄)`
+      obtain ⟨k, hk, rfl⟩ := A_pair3 a (by omega) (by omega)
+      obtain ⟨j, hj, rfl⟩ := A_pair3 b (by omega) (by omega)
+      intro hsum x12 x14 x13
+      clear x12 x14
+      exact p17_case (b := e2) hk hj (Eq.trans (congrArg (· % 2) (by clear hsum x13; omega)) hsum)
+        (by clear hsum x13; omega) b4 (by rw [x13, Nat.zero_add]; rfl)
 /-- **No weight-6 multiple of ECMA-182's `g` below degree `65,534`.** -/
 theorem ecma_w6 : NoneBelow ecma 6 65534 := by
   intro E hpat h0 hlen hs
