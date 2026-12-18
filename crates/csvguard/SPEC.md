@@ -66,7 +66,7 @@ splits on commas anyway). For a document that passes the strict profile there ar
 exceptions: every reader returns exactly the table, as strings, and no error.
 
 The rules are a sufficient condition, and close to a necessary one. Each rule's examples
-break only that rule and are misread by exactly the readers the rule names. Of the 18,073
+break only that rule and are misread by exactly the readers the rule names. Of the 18,064
 documents of up to 5 characters over `a , " LF CR space \ ; NUL` that break exactly one
 rule, every one is misread by some reader except 868 that break only C01 (such as `a\r`,
 a file ending in a lone CR) and 9 that break only X01 (such as `"\\"`).
