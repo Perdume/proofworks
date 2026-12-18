@@ -3,7 +3,7 @@
 //! something, or what git, GitHub, cron, npm, Kubernetes or Chrome do.
 //!
 //! The protocol is the workspace's `mcpserve` layer (standard input and
-//! output, one JSON-RPC message a line). Five of proofkit's own seven tools
+//! output, one JSON-RPC message a line). Seven of proofkit's own nine tools
 //! are thin wrappers over the functions the command line uses, so a tool and
 //! its command give the same answer:
 //!
@@ -14,6 +14,8 @@
 //! | `scan_text` | `proofkit scan --as <kind> -` |
 //! | `canonical_form` | `proofkit canon <form> <text>` |
 //! | `explain_rule` | `proofkit explain <rule>` |
+//! | `quote_shell_words` | `proofkit sh quote -- <word>...` |
+//! | `split_shell_words` | `proofkit sh split <line>` |
 //!
 //! Two answer another question, whether a text carries a credential, with
 //! the `secretscan` engine ([`crate::secrets`]): `find_secrets` tells a
@@ -44,12 +46,12 @@
 //!
 //! One call does a bounded amount of work: a value and a text have a
 //! longest length ([`MAX_VALUE_CHARS`], [`MAX_CONTENT_CHARS`],
-//! [`MAX_SECRET_CHARS`]), and `scan_files` stops after [`MAX_FILES`] files or
+//! [`MAX_SECRET_CHARS`], [`MAX_WORDS`]), and `scan_files` stops after [`MAX_FILES`] files or
 //! [`MAX_BYTES`] bytes and says that it did.
 
 use crate::json::{self, Json};
 use crate::report::{visible, Finding, Severity, Verdict};
-use crate::{canon, check, scan, secrets, walk};
+use crate::{canon, check, scan, secrets, shell, walk};
 use mcpserve::{Server, Tool, ToolResult};
 use std::path::{Path, PathBuf};
 
@@ -59,9 +61,13 @@ pub const MAX_FILES: usize = 10_000;
 /// `scan_files` reads at most this many bytes in one call.
 pub const MAX_BYTES: u64 = 64 << 20;
 
-/// The longest `value` of `check_value` and `text` of `canonical_form`, in
-/// characters.
+/// The longest `value` of `check_value`, `text` of `canonical_form` and
+/// `line` of `split_shell_words`, and the most `quote_shell_words` quotes in
+/// one call (its words together), in characters.
 pub const MAX_VALUE_CHARS: usize = 100_000;
+
+/// The most words `quote_shell_words` takes in one call.
+pub const MAX_WORDS: usize = 10_000;
 
 /// The longest `content` of `scan_text`, in characters: what `scan` reads
 /// from a file it finds.
@@ -84,6 +90,7 @@ pub const INSTRUCTIONS: &str = "proofkit answers one question from recorded beha
 Use check_value when one component validates a value and another one uses it: a URL before a fetch, a host or IP address against an allow-list, a cookie or Content-Type header behind a proxy, base64 or hex under a signature, a number at a limit, JSON passed between services, an email address that one library validates and another sends to. \
 Use scan_files on a repository, and scan_text on file content you are about to write, for Dockerfile, .env, Terraform, TOML, JSON, CSV and git config files. \
 A finding names a rule; explain_rule says what the rule means. canonical_form gives the spelling every reader agrees on. \
+When a value goes into a line that a POSIX shell reads (sh -c, ssh host \"...\", subprocess with shell=True, a CI run step), build the line with quote_shell_words and check it with split_shell_words instead of escaping by hand. \
 A clean result says that the listed readers agree. It does not say the input is valid or safe for a reader that is not listed. \
 find_secrets and mask_secrets answer a second question with a computation instead of a guess: does this text carry a credential, and is it the form of a real one or a documentation example? Use find_secrets on text that is about to be committed, posted or pasted, and mask_secrets to pass a log or a config on without its credentials.";
 
@@ -100,13 +107,13 @@ pub fn instructions() -> String {
 
 /// The names of proofkit's own tools, in the order of `tools/list`. The
 /// devfacts tools follow them.
-pub const OWN_TOOLS: [&str; 7] = ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule", "find_secrets", "mask_secrets"];
+pub const OWN_TOOLS: [&str; 9] = ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule", "find_secrets", "mask_secrets", "quote_shell_words", "split_shell_words"];
 
 /// Every tool of the server, in the order of `tools/list`: proofkit's own
 /// ([`OWN_TOOLS`]), then the read-only devfacts tools with `root` defaulting
 /// to `root`.
 fn tools(root: &Path) -> Vec<Tool> {
-    let mut tools = vec![check_value(), scan_files(root.to_path_buf()), scan_text(), canonical_form(), explain_rule(), find_secrets(), mask_secrets()];
+    let mut tools = vec![check_value(), scan_files(root.to_path_buf()), scan_text(), canonical_form(), explain_rule(), find_secrets(), mask_secrets(), quote_shell_words(), split_shell_words()];
     tools.extend(devfacts::tools::all().into_iter().filter(served).map(|tool| rooted(tool, root)));
     tools
 }
@@ -899,6 +906,111 @@ fn mask_secrets() -> Tool {
     .idempotent()
 }
 
+// ---- quote_shell_words, split_shell_words --------------------------------------
+
+/// A character that a summary does not show as it is: a control character,
+/// or one that is invisible or turns the text around (as in [`visible`]).
+fn hidden(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
+}
+
+/// `text` as a JSON string with every [`hidden`] character escaped, cut
+/// after `max_chars` characters. Unlike [`visible`] it tells a backslash
+/// and an `n` from a line break, which is what a shell word is about.
+fn json_shown(text: &str, max_chars: usize) -> String {
+    let mut out = String::from("\"");
+    for (count, c) in text.chars().enumerate() {
+        if count == max_chars {
+            out.push('…');
+            break;
+        }
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if hidden(c) => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// Words for a summary, as a JSON array: `["rm", "-rf", "a b"]`, the first
+/// twenty of many.
+fn words_shown(words: &[String]) -> String {
+    const SHOWN: usize = 20;
+    let mut shown: Vec<String> = words.iter().take(SHOWN).map(|word| json_shown(word, 100)).collect();
+    if words.len() > SHOWN {
+        shown.push(format!("and {} more", words.len() - SHOWN));
+    }
+    format!("[{}]", shown.join(", "))
+}
+
+fn quote_shell_words() -> Tool {
+    let input = format!(
+        r#"{{"type":"object","properties":{{
+            "words":{{"type":"array","minItems":1,"maxItems":{MAX_WORDS},"items":{{"type":"string","maxLength":{MAX_VALUE_CHARS}}},"description":"The words exactly as the program is to receive them: the name of the command, then each argument. A value from a variable or from a user is one word, whatever it contains. At most {MAX_VALUE_CHARS} characters in all."}}
+        }},"required":["words"],"additionalProperties":false}}"#
+    );
+    Tool::new(
+        "quote_shell_words",
+        "Quote words into one shell command line",
+        "One command line that a POSIX shell (sh, dash, bash, zsh, ksh, mksh, busybox sh, yash) splits back into exactly these words: the first as the name of the command, the others as its arguments. \
+         Use it whenever a value goes into text that a shell reads (subprocess with shell=True, os.system, sh -c, ssh host \"...\", docker exec, a CI run step, a Makefile recipe) instead of escaping by hand. For each level of nesting, quote the inner line again as one word of the outer command, and check every level with split_shell_words. \
+         Quoting is Python's shlex.quote, plus single quotes around the bare words that a shell still reads as something else: a word that starts with = (zsh), and in the place of the command name an assignment (A=b), a reserved word (if, time) or a job (%1). The name of an alias is left to the shell that defines it. Not for PowerShell, cmd.exe, fish or csh.",
+        &input,
+        |args| {
+            let words = texts(args, "words");
+            let total: usize = words.iter().map(|word| word.chars().count()).sum();
+            if total > MAX_VALUE_CHARS {
+                return ToolResult::error(format!("The words have {total} characters in all; this tool quotes at most {MAX_VALUE_CHARS} in one call."));
+            }
+            let line = shell::join(&words);
+            let summary = if line.chars().any(hidden) {
+                format!("{} as one command line, here as a JSON string because it holds characters that cannot be shown: {}", plural(words.len(), "word"), json_shown(&line, 300))
+            } else {
+                format!("{} as one command line: {}", plural(words.len(), "word"), visible(&line, 300))
+            };
+            ToolResult::ok(summary, json::obj(vec![("line", json::s(line.as_str()))]))
+        },
+    )
+    .output_schema(r#"{"type":"object","properties":{"line":{"type":"string","description":"the command line; a POSIX shell splits it into exactly the words given"}},"required":["line"]}"#)
+    .read_only()
+    .idempotent()
+}
+
+fn split_shell_words() -> Tool {
+    let input = format!(
+        r#"{{"type":"object","properties":{{
+            "line":{{"type":"string","maxLength":{MAX_VALUE_CHARS},"description":"The command line, as the shell will read it."}}
+        }},"required":["line"],"additionalProperties":false}}"#
+    );
+    Tool::new(
+        "split_shell_words",
+        "Split a shell command line into its words",
+        "The words that a POSIX shell passes to the program for this command line, as Python's shlex.split reads it: single quotes, double quotes and backslashes. \
+         Use it to show that a line built with quote_shell_words, or found in code or a config, gives exactly the words meant before it runs, and report those words rather than a reading of the quotes by eye. \
+         It models quoting and nothing else: $variables, $(...), backquotes, ~, globs and # comments stay as written; ;, |, &&, > and the like are not operators here, so they stay inside a word or are words of their own; a backslash before a newline keeps the newline; and a bare first word that the shell reads as an assignment, a reserved word or an alias (A=b, if, ll) is not told apart from the same word in quotes. For a line written by hand that relies on any of these, run it in the shell that will read it with printf '[%s]\\n' in place of the program.",
+        &input,
+        |args| match shell::split(text(args, "line")) {
+            Ok(words) => {
+                let summary = match words.len() {
+                    0 => "No words: the line is empty or white space.".to_string(),
+                    count => format!("{}: {}", plural(count, "word"), words_shown(&words)),
+                };
+                ToolResult::ok(summary, json::obj(vec![("words", json::arr(words.iter().map(|word| json::s(word.as_str())).collect()))]))
+            }
+            Err(reason) => ToolResult::error(format!("The line does not split into words: {reason}.")),
+        },
+    )
+    .output_schema(r#"{"type":"object","properties":{"words":{"type":"array","items":{"type":"string"},"description":"the words in order, the first where the name of the command stands"}},"required":["words"]}"#)
+    .read_only()
+    .idempotent()
+}
+
 /// The `limit` argument, or the default.
 fn limit_of(args: &Json) -> usize {
     match json::get(args, "limit") {
@@ -926,10 +1038,10 @@ mod tests {
     }
 
     #[test]
-    fn the_tools_are_the_documented_seven_and_read_only() {
+    fn the_tools_are_the_documented_nine_and_read_only() {
         let server = here();
         let names: Vec<&str> = server.tools().iter().map(|tool| tool.name.as_str()).collect();
-        assert_eq!(OWN_TOOLS, ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule", "find_secrets", "mask_secrets"]);
+        assert_eq!(OWN_TOOLS, ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule", "find_secrets", "mask_secrets", "quote_shell_words", "split_shell_words"]);
         assert_eq!(names[..OWN_TOOLS.len()], OWN_TOOLS);
         // Then every read-only devfacts tool, as devfacts registers it; each declares its own hints.
         let devfacts: Vec<String> = devfacts::tools::all().into_iter().filter(served).map(|tool| tool.name).collect();
@@ -1196,5 +1308,35 @@ mod tests {
         assert!(unknown.is_error && unknown.summary.starts_with("no rule 'url/nope' (the rules of url: url/"), "{}", unknown.summary);
         let nowhere = call(&server, "explain_rule", r#"{"rule":"nope"}"#);
         assert!(nowhere.is_error && nowhere.summary.contains("the kinds are base64, content-type, cookie, csv, "), "{}", nowhere.summary);
+    }
+    #[test]
+    fn shell_words_are_quoted_and_split_as_the_command_line_does() {
+        let server = here();
+        let quoted = call(&server, "quote_shell_words", r#"{"words":["rm","-rf","my file; echo pwned","it's",""]}"#);
+        assert_eq!(quoted.summary, r#"5 words as one command line: rm -rf 'my file; echo pwned' 'it'"'"'s' ''"#);
+        let line = json::get(quoted.structured.as_ref().unwrap(), "line").and_then(json::as_str).unwrap().to_string();
+        assert_eq!(line, crate::shell::join(&["rm", "-rf", "my file; echo pwned", "it's", ""].map(String::from)));
+        let split = call(&server, "split_shell_words", &json::to_string(&json::obj(vec![("line", json::s(line.as_str()))])));
+        assert_eq!(split.summary, r#"5 words: ["rm", "-rf", "my file; echo pwned", "it's", ""]"#);
+        assert_eq!(json::to_string(split.structured.as_ref().unwrap()), r#"{"words":["rm","-rf","my file; echo pwned","it's",""]}"#);
+
+        // The bare words that shlex.quote leaves and a shell reads otherwise.
+        let quoted = call(&server, "quote_shell_words", r#"{"words":["A=b","=ls","if"]}"#);
+        assert_eq!(json::get(quoted.structured.as_ref().unwrap(), "line").and_then(json::as_str), Some("'A=b' '=ls' if"));
+        // A summary tells a backslash and an n from a line break; the data is the words.
+        let split = call(&server, "split_shell_words", r#"{"line":"printf '%s\\n' 'a\nb\u202e'"}"#);
+        assert_eq!(split.summary, r#"3 words: ["printf", "%s\\n", "a\nb\u202e"]"#);
+        assert_eq!(json::to_string(split.structured.as_ref().unwrap()), "{\"words\":[\"printf\",\"%s\\\\n\",\"a\\nb\u{202e}\"]}");
+        let quoted = call(&server, "quote_shell_words", r#"{"words":["printf","%s\\n","a\nb"]}"#);
+        assert_eq!(quoted.summary, r#"3 words as one command line, here as a JSON string because it holds characters that cannot be shown: "printf '%s\\n' 'a\nb'""#);
+        assert_eq!(call(&server, "split_shell_words", r#"{"line":"  "}"#).summary, "No words: the line is empty or white space.");
+
+        for (line, reason) in [("echo 'unclosed", "a quoted string is never closed"), ("echo \\", "the line ends with a backslash that escapes nothing")] {
+            let refused = call(&server, "split_shell_words", &json::to_string(&json::obj(vec![("line", json::s(line))])));
+            assert!(refused.is_error && refused.summary == format!("The line does not split into words: {reason}."), "{line:?}: {}", refused.summary);
+        }
+        let many = json::to_string(&json::obj(vec![("words", json::arr(vec![json::s("x".repeat(60_000).as_str()), json::s("y".repeat(60_000).as_str())]))]));
+        let refused = call(&server, "quote_shell_words", &many);
+        assert!(refused.is_error && refused.summary.starts_with("The words have 120000 characters in all"), "{}", refused.summary);
     }
 }

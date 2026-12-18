@@ -514,8 +514,12 @@ G31을 고치며 실제 리더를 다시 설치했다가 알게 됐다. csvguard
   도메인은 소문자, 로컬 부분은 쓴 그대로)을 `canon email`과 MCP `canonical_form`으로도 낸다. 라이브러리
   열두 개가 모두 받아 같은 메일함으로 읽는 주소에만 주고, 갈리면 check의 요약과 규칙으로 거절한다
   (`INFO@example.com`은 email-validator가 `info`로 읽어 거절).
-- **하지 않은 기능**: 요청 단위 `http` 검사(지금은 값 단위), `scan`이 파일에서 비밀값을 찾는 일, 셸 단어
-  분리 MCP 도구, JSON의 바이트 단계(G29).
+- **셸 단어 MCP 도구 (수정됨, 2026-12-18)**: MCP 서버에 `quote_shell_words`(단어 → POSIX 셸 명령줄,
+  `sh quote`와 같음)와 `split_shell_words`(명령줄 → 단어, `sh split`과 같음)를 더했다. 요약은 단어를 JSON
+  문자열로 보여 백슬래시와 줄바꿈을 구별하고, 구조화된 결과가 정확한 값이다. `skills/shell-quoting`의 1순위
+  도구가 이것이다.
+- **하지 않은 기능**: 요청 단위 `http` 검사(지금은 값 단위), `scan`이 파일에서 비밀값을 찾는 일, JSON의
+  바이트 단계(G29).
 - **리더 모델 갱신**: G32.
 
 ### G34. main의 CI가 완주하지 못한다 (열림)
