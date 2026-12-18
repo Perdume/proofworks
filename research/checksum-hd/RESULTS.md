@@ -156,7 +156,7 @@ lists the `L_w` behind the entries and their evidence.
 | 10 | 1,015 | exact | not listed |
 | 11 | 522 | exact | not listed |
 | 12 | 337 | exact | not listed |
-| 13 | 180 .. 337 | interval | not listed |
+| 13 | 211 .. 337 | interval | not listed |
 | 14 | 149 | exact | not listed |
 | 15 | <= 149 | upper bound | not listed |
 | 16 | <= 149 | upper bound | not listed |
@@ -173,7 +173,7 @@ lists the `L_w` behind the entries and their evidence.
 | 9 | 1,079 | [witness](witnesses/nvme_w9.txt), exhaustive below 1,151 |
 | 10 | 586 | [witness](witnesses/nvme_w10.txt), exhaustive below 588 |
 | 11 | 401 | [witness](witnesses/nvme_w11.txt), exhaustive below 407 |
-| 12 | >= 244 | [search](logs/nvme_w12.log), none below 244 |
+| 12 | >= 275 | [search](logs/nvme_w12.log), none below 275 |
 | 13 | 213 | [witness](witnesses/nvme_w13.txt), exhaustive below 230 |
 | 14 | >= 13 | not searched |
 | 15 | >= 14 | not searched |
@@ -279,8 +279,10 @@ lower bound for that weight). Commands are in the logs and witness headers;
 | 2026-12-18 01:13 | nvme | 10 | hdfast | 588 | **L = 586** | 332 |
 | 2026-12-18 01:18 | nvme | 12 | hdfast | 230 | none in [213, 230) | 120 |
 | 2026-12-18 01:20 | nvme | 12 | hdfast | 244 | none in [230, 244) | 148 |
+| 2026-12-18 01:23 | nvme | 12 | hdfast | 259 | none in [244, 259) | 329 |
+| 2026-12-18 01:28 | nvme | 12 | hdfast | 275 | none in [259, 275) | 605 |
 
-49 runs; their wall times add up to 15.5 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time.
+51 runs; their wall times add up to 15.8 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time.
 
 <!-- runlog end -->
 

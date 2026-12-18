@@ -1,6 +1,7 @@
 import Checksum.Spec
 import Checksum.Linear
 import Checksum.Reduce
+import Checksum.Crc
 import Checksum.Parity
 import Checksum.Fast
 import Checksum.Order
@@ -18,6 +19,10 @@ import Checksum.Iso
 CRC with generator `x^64 + p`, and `k + 1` bits are not. The rest proves Koopman's table
 rows for ECMA-182, Jones (Redis), NVMe (Rocksoft) and ISO:
 
+* `crc_undetected_iff` proves that the specification is what a CRC check sees: for the
+  bit-serial CRC algorithm (any initial value and final XOR), flipping the codeword bits
+  at the positions `E` goes unnoticed iff `synSum p E = 0`; `crc_detects` restates
+  `HDAtLeast` as "every such error makes the receiver's comparison fail";
 * `hdAtLeast_iff` reduces Hamming distance to "no multiple of `g` of weight `w < h` with
   lowest term `x^0` and degree below `n`" (`NoneBelow`), the quantity the searches compute;
 * `multipleAt_of_check` checks a witness (an undetected error pattern) by evaluating
@@ -30,6 +35,9 @@ rows for ECMA-182, Jones (Redis), NVMe (Rocksoft) and ISO:
   enumerating up to `10^12` candidate patterns is out of the kernel's reach. Those searches
   are logged in `research/checksum-hd/logs/` and cross-checked there.
 -/
+
+/-- info: 'Checksum.crc_undetected_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Checksum.crc_undetected_iff
 
 /-- info: 'Checksum.hdAtLeast_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Checksum.hdAtLeast_iff

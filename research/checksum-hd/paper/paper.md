@@ -252,6 +252,13 @@ a search shows) are the two statements about minimal multiples.
 
 **Proved theorems.**
 
+* `crc_undetected_iff`: the specification is what a CRC check sees. For the
+  bit-serial CRC algorithm (a 64-bit register, one message bit at a time, any
+  initial value and final XOR), flipping the codeword bits at the positions
+  $E$ leaves the receiver's recomputed CRC equal to the received one iff
+  `synSum p E = 0`. So `HDAtLeast` is a statement about the algorithm, not
+  only about polynomials (`crc_detects`). A reflected CRC is the same
+  algorithm on the bits in the order it reads them.
 * `hdAtLeast_iff`: for odd $p < 2^{64}$,
   `HDAtLeast p n h ↔ ∀ w < h, NoneBelow p w n` (Theorem 1). The proof shifts an
   undetected pattern down to position 0, using that `mulx` is XOR-linear and,
