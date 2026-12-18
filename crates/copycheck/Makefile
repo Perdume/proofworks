@@ -2,7 +2,8 @@
 # hanenc + ooxml). Run from the repository root as `make verify.copycheck`, or here as
 # `make verify`.
 #
-# verify (quick, no network; about 40 s cold on 4 vCPU):
+# verify (quick, no network; 75 s cold with 2 build jobs on a busy 4 vCPU machine, the tests
+# themselves about 2 s):
 #   hygiene  unsafe code only in src/wasm.rs (the WASM exports); the bundle's
 #            zero-external-dependency rule is checked by the root Makefile
 #   test     cargo test --release:
