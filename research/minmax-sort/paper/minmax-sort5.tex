@@ -1,0 +1,440 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\THR}{\mathrm{THR}}
+\newcommand{\AND}{\mathrm{AND}}
+\newcommand{\OR}{\mathrm{OR}}
+\newcommand{\ops}{\mathrm{ops}}
+\input{numbers}
+
+\title{Sorting five values takes eighteen min/max instructions}
+\author{The proofworks project\thanks{Repository \url{https://github.com/Perdume/proofworks},
+directory \texttt{research/minmax-sort}. The searches, the formal proofs and this text were
+produced with the assistance of Claude (Anthropic); every claim is backed by a certificate, a
+log or a check described in the text.}}
+\date{\DateOfResult}
+
+\begin{document}
+\maketitle
+\Draft
+
+\begin{abstract}
+Vectorized sorting routines sort small groups of values with sorting networks, executing each
+comparator as one SIMD \texttt{min} and one SIMD \texttt{max} instruction, so a network with $S$
+comparators costs $2S$ instructions. Straight-line programs built from three-operand
+\texttt{min} and \texttt{max} instructions are more general than networks: a value may be read
+any number of times and a minimum may be computed without the matching maximum. Let $M(n)$ be
+the fewest \texttt{min}/\texttt{max} instructions that sort $n$ values. We show $M(3)=6$,
+$M(4)=10$ and $M(5)=18$, so for at most five values the extra freedom never helps and the
+optimal networks (with $3$, $5$ and $9$ comparators) are optimal programs. By the $0$-$1$
+principle, $M(n)$ is the least size of a fan-in-two monotone circuit that computes all threshold
+functions $\THR^n_1,\dots,\THR^n_n$. The values for $n=3,4$ and the bound $M(5)\ge 17$ are
+certified by DRAT proofs. The bound $M(5)\ge 18$ comes from an exhaustive search over sets of
+truth tables, organized by $442$ symmetry classes of four-gate prefixes and pruned by lower bounds
+from smaller instances of the same problem. The reduction from programs to circuits and the
+upper bounds are verified in Lean~4.
+\end{abstract}
+
+\section{Introduction}
+
+High-performance sorting libraries finish recursion on small subarrays with sorting networks
+held in SIMD registers. A comparator becomes two instructions, for instance the AVX2 instructions
+\texttt{vpminsd} and \texttt{vpmaxsd}, each writing a separate destination register; register copies
+are not needed in this three-operand form. An optimal network for $n=3,4,5$ values has $3$, $5$
+and $9$ comparators~\cite{Knuth3}, hence $6$, $10$ and $18$ instructions.
+
+A straight-line program of \texttt{min} and \texttt{max} instructions is not restricted to
+comparators. It may compute $\min(a,b)$ and use $a$ again later, or keep $\min(a,b)$ and never
+compute $\max(a,b)$. The question is whether this freedom ever saves instructions. Program
+synthesis for sorting kernels has been studied recently: AlphaDev~\cite{AlphaDev} found short
+x86 kernels with conditional moves, and Ullrich and Hack~\cite{UH2025} synthesized kernels with
+two-operand \texttt{min}/\texttt{max} plus register moves, where a comparator costs three
+instructions; they found kernels of $8$, $15$ and $26$ instructions for $n=3,4,5$ against $9$,
+$15$ and $27$ for networks, and proved minimality for $n=3,4$. Here only \texttt{min} and
+\texttt{max} count; by Theorem~\ref{thm:main} the savings at $n=3$ and $n=5$ in their model come
+from fewer moves.
+
+\begin{theorem}\label{thm:main}
+$M(3)=6$, $M(4)=10$ and $M(5)=18$.
+\end{theorem}
+
+Section~\ref{sec:circuits} reduces the question to monotone circuits: $M(n)$ is the least
+number of $\AND$/$\OR$ gates of fan-in two whose outputs include all threshold functions
+$\THR^n_k(x)=[\,x_1+\dots+x_n\ge k\,]$. Section~\ref{sec:minimal} collects properties of
+minimal circuits, including a slicing argument that bounds a circuit by the cost of
+sub-problems: computing only the thresholds with ranks in a set $J$, possibly with some inputs
+fixed. Section~\ref{sec:search} describes the exhaustive search, which works on sets of truth
+tables rather than on circuits, and proves its pruning rules. Section~\ref{sec:results} gives the
+results: the cases $n\le 4$ and $M(5)\ge 17$ are certified by DRAT proofs from a SAT encoding
+that shares no code with the search, and $M(5)\ge 18$ is the outcome of the search with
+budget $17$. Section~\ref{sec:lean} describes what is verified in Lean~4~\cite{Lean4}: the
+upper bounds and the reduction, so that the formal statement of $M(5)=18$ has exactly one
+hypothesis, the non-existence of a $17$-gate circuit.
+
+\section{Programs and circuits}\label{sec:circuits}
+
+\begin{definition}
+A \emph{min/max program} on $n$ inputs has registers $r_0,r_1,\dots$, the inputs in
+$r_0,\dots,r_{n-1}$, and a list of instructions. An instruction $(a,b,d,e)$ reads $r_a$ and
+$r_b$ and then writes $\min(r_a,r_b)$ to $r_d$ and $\max(r_a,r_b)$ to $r_e$, where either write
+may be absent. Its cost is the number of writes, and $\ops(P)$ is the total cost of $P$. The
+program \emph{sorts} if designated output registers $o_0,\dots,o_{n-1}$ hold the input in
+ascending order at the end, for every totally ordered set, every input and every initial
+content of the non-input registers. $M(n)$ is the least $\ops(P)$ of a program that sorts.
+\end{definition}
+
+A comparator is the instruction $(a,b,a,b)$ of cost $2$, so $M(n)\le 2S(n)$, where $S(n)$ is the
+least size of a sorting network. A value may be read any number of times (fan-out is free) and
+results may be discarded.
+
+\begin{definition}
+A \emph{circuit} over $x_1,\dots,x_n$ is a list of gates $g_1,\dots,g_m$, each the $\AND$ or the
+$\OR$ of two earlier \emph{signals} (inputs or gates). A \emph{sorting circuit} has all of
+$\THR^n_1,\dots,\THR^n_n$ among its signals. More generally, for $J\subseteq\{1,\dots,n\}$ let
+$M_n(J)$ be the least number of gates of a circuit whose signals include $\THR^n_k$ for all
+$k\in J$.
+\end{definition}
+
+\begin{theorem}\label{thm:reduction}
+For $n\ge 1$, $M(n)=M_n(\{1,\dots,n\})$. More precisely, a program that sorts with $m$
+operations yields a sorting circuit with exactly $m$ gates, and a sorting circuit with $m$ gates
+yields a sorting program with $m$ operations.
+\end{theorem}
+
+\begin{proof}
+Program to circuit. Run the program on bit vectors: identify $\{0,1\}$-valued inputs with the
+truth tables $x_1,\dots,x_n$ (bit $x$ of the table of $x_i$ is bit $i$ of $x$), so that $\min$
+becomes bitwise $\AND$ and $\max$ bitwise $\OR$. A sorting program works for every initial content of
+the other registers, so on each input vector we may let them hold the value of $x_1$; running
+all $2^n$ vectors at once, they hold the truth table $x_1$. Record a gate for every write. Every register then holds a signal of the recorded circuit, which has exactly
+$\ops(P)$ gates. For a $0$-$1$ input with $c$ ones, output $o_r$ is the element of rank $r$ of
+the sorted input, which is $1$ exactly when $c\ge n-r$; so $o_r$ holds $\THR^n_{n-r}$.
+
+Circuit to program. Give gate $g_j$ the fresh register $r_{n+j-1}$ and compute it with one
+\texttt{min} (for $\AND$) or one \texttt{max} (for $\OR$) of the registers of its operands. Let
+$o_r$ be a register holding $\THR^n_{n-r}$. For any totally ordered input $y$ and threshold $t$,
+the map $a\mapsto[a\ge t]$ is monotone and therefore commutes with $\min$ and $\max$, so
+$[o_r\ge t]=\THR^n_{n-r}([y_1\ge t],\dots,[y_n\ge t])$, which says that at least $n-r$ inputs are
+$\ge t$, that is, $[\mathrm{sort}(y)_r\ge t]$. Taking $t$ to be the larger of $o_r$ and
+$\mathrm{sort}(y)_r$ shows that they are equal (the $0$-$1$ principle~\cite[5.3.4]{Knuth3}).
+\end{proof}
+
+The first half is formalized in Lean (Section~\ref{sec:lean}); it is the half the lower bounds
+need. The choice of $x_1$ for unwritten registers keeps the circuit free of constants.
+
+\section{Minimal circuits}\label{sec:minimal}
+
+Fix a target set $T=\{\THR^n_k: k\in J\}$ and a circuit of least size whose signals include
+$T$. All functions are monotone Boolean functions of $x_1,\dots,x_n$; for $n\le 5$ we store them
+as $32$-bit truth tables.
+
+\begin{lemma}[P1, distinct]\label{lem:p1}
+No two gates of a minimal circuit compute the same function, and no gate is constant or an
+input.
+\end{lemma}
+\begin{proof}
+A gate that repeats an earlier signal can be deleted after redirecting its readers. A gate over
+non-constant inputs is never constant.
+\end{proof}
+
+\begin{lemma}[P2]\label{lem:p2}
+If $\THR^n_1\in T$, no gate reads the gate computing $\THR^n_1$; dually for $\THR^n_n$.
+\end{lemma}
+\begin{proof}
+Every non-constant monotone $h$ has $h(0)=0$, so $h\le\THR^n_1$; hence
+$\THR^n_1\wedge h=h$ and $\THR^n_1\vee h=\THR^n_1$ repeat a signal, against Lemma~\ref{lem:p1}.
+\end{proof}
+
+\begin{lemma}[P3, reads]\label{lem:p3}
+Every gate not in $T$ is read by a later gate. If $\THR^n_1,\THR^n_n\in T$, every input is read
+at least twice.
+\end{lemma}
+\begin{proof}
+An unread gate outside $T$ can be deleted. If input $x_i$ is never read, $\THR^n_1$ does not
+depend on it. Suppose $x_i$ is read by a single gate $g=x_i\wedge h$. No other signal depends on $x_i$ except through $g$, and $h$ does not depend on
+$x_i$. Let $e_i$ be the unit vector. On $e_i$ and on $0$ every signal other than $x_i$ takes the
+same value (by induction, since $g(e_i)=h(e_i)\wedge 1=h(0)=0=g(0)$), but
+$\THR^n_1(e_i)=1\ne0=\THR^n_1(0)$. For $g=x_i\vee h$ use $\mathbf 1-e_i$, $\mathbf 1$ and
+$\THR^n_n$.
+\end{proof}
+
+\paragraph{Slices.} The \emph{weight-$w$ layer} is the set of inputs with exactly $w$ ones.
+
+\begin{lemma}[slice principle]\label{lem:slice}
+A monotone $f$ that agrees with $\THR^n_k$ on the layers $k-1$ and $k$ equals $\THR^n_k$.
+\end{lemma}
+\begin{proof}
+If $x$ has at least $k$ ones it lies above some $y$ of weight $k$, so $f(x)\ge f(y)=1$; if it
+has at most $k-1$ ones it lies below some $z$ of weight $k-1$, so $f(x)\le f(z)=0$.
+\end{proof}
+
+\begin{lemma}[restriction]\label{lem:restrict}
+Fix a set $F$ of inputs to values $c$ with $o$ ones, let $n'=n-|F|$, and let the \emph{care rows}
+be the inputs that agree with $c$ on $F$ and have weight $k-1$ or $k$ for some $k\in J$. Call a
+signal \emph{new} if its values on the care rows are not constant, not those of a free input,
+and differ from those of every earlier signal. Then a circuit computing $T$ has at least
+$M_{n'}(\{k-o:k\in J\}\cap[1,n'])$ new gates.
+\end{lemma}
+\begin{proof}
+Restrict every signal to the free inputs. Keep only the new gates, and redirect each operand to
+the earliest signal (free input or kept gate) with the same values on the care rows; an operand
+that is constant on the care rows would make the gate constant or a copy there, so it does not
+occur. By induction the kept gates take the same values on the care rows as before. For
+$k\in J$ with $1\le k-o\le n'$, the signal computing $\THR^n_k$ restricts on the care rows of $k$
+to $\THR^{n'}_{k-o}$ on its layers $k-o-1$ and $k-o$; the corresponding signal of the new
+circuit is monotone, so by Lemma~\ref{lem:slice} it is $\THR^{n'}_{k-o}$ everywhere.
+\end{proof}
+
+A gate that reads a fixed input, or that computes a target $\THR^n_k$ which is constant on the
+care rows, is never new: $c_i\wedge h$ and $c_i\vee h$ are constant or equal to $h$ on the care
+rows. This is how Lemma~\ref{lem:restrict} combines with Lemma~\ref{lem:p3} below.
+
+Table~\ref{tab:table} lists the values $M_5(J)$ used by the search. Each lower bound comes from
+a search with one gate less that ends without a circuit and uses only entries of smaller
+problems; each exact value also has a circuit of that size, checked on all $5!$ orderings by an
+independent script. The lower bounds are certified by DRAT as well (Section~\ref{sec:results}),
+except $M_5(\{2,4\})\ge14$, for which DRAT certifies $\ge13$ and the instance with $13$ gates was
+not solved in ten minutes.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lcl}
+\toprule
+$J$ ($n=5$) & $M_5(J)$ & evidence \\
+\midrule
+$\{1\},\{5\}$ & 4 & search, DRAT \\
+$\{2\},\{3\},\{4\}$ & 10 & search, DRAT \\
+$\{1,5\}$ & 8 & search, DRAT \\
+$\{1,2\},\{4,5\}$ & 11 & search, DRAT \\
+$\{1,3\},\{3,5\},\{1,4\},\{2,5\}$ & 12 & search, DRAT \\
+$\{2,3\},\{3,4\}$ & 13 & search (138\,s), DRAT \\
+$\{2,4\}$ & 14 & search (1{,}304\,s, 2 threads); DRAT for $\ge13$ \\
+$\{1,2,3\},\{3,4,5\}$ & 14 & $M_5(\{2,3\})+1$, DRAT \\
+$\{2,3,4\}$ & $\ge 15$ & search (4{,}279\,s, 2 threads), DRAT \\
+$\{1,2,3,4\},\{2,3,4,5\}$ & $\ge 16$ & $M_5(\{2,3,4\})+1$ \\
+$\{1,2,3,4,5\}$ & 18 & this paper \\
+\bottomrule
+\end{tabular}
+\caption{Least circuit sizes for subsets of the thresholds of five inputs. The $25$ entries for
+$m\le 4$ inputs were found the same way, and the single-rank entries agree with the selection
+costs computed independently for the median networks of the same repository. ``search'' means
+no circuit with one gate fewer (and a circuit of the stated size where an exact value is given);
+``DRAT'' means each smaller size is refuted by a checked DRAT proof
+(\texttt{certs/TABLE.cert}, \texttt{certs/SORT5\_lb17.cert}).}
+\label{tab:table}
+\end{table}
+
+\section{The search}\label{sec:search}
+
+The search decides, for a target set $T$ on $n\le5$ inputs and a budget $N$, whether some
+circuit with at most $N$ gates has all of $T$ among its signals. It works on \emph{states}: the
+list of distinct functions computed so far. All rules below keep at least one minimal circuit
+reachable, so the answer ``none'' proves that no circuit with at most $N$ gates exists (a
+smaller circuit would be found too, since success means that all targets are present and $N$ is
+only an upper limit).
+
+\paragraph{E1: prefix orbits.} The symmetric group $S_n$ acts on circuits by permuting inputs,
+and when $J$ is closed under $k\mapsto n+1-k$ (as for sorting), duality ($\AND\leftrightarrow\OR$,
+which maps $\THR^n_k$ to $\THR^n_{n+1-k}$) acts as well; both preserve $T$. The first $D$ gates of
+a circuit form a set of functions realizable in some order. We enumerate all such sets for
+$D=4$, keep one representative per orbit ($442$ orbits for sorting five values), and start the
+search from each representative; every circuit has a symmetric image whose first four gates are
+a representative. Within the prefix the order does not matter: the prefix is treated as one
+block.
+
+\paragraph{E2: lexicographic order.} After the prefix, gates are placed only in the order whose
+sequence of truth tables is lexicographically least among the valid orders of the circuit. Let
+$j(f)$ be the earliest position after which $f$ can be computed from the signals present (all
+prefix gates count as position $D$). If $f$ sits at a position $p>j(f)+1$, moving it to
+$j(f)+1$ keeps the order valid (the gates it jumps over do not read it), so in the least order
+$f$ exceeds the gate at position $j(f)+1$. Candidates violating this are skipped. A function
+with several realizations is generated once.
+
+\paragraph{Lower bounds.} Let a state have $g$ gates, budget $r=N-g$ left, and $t$ targets
+missing.
+
+\begin{enumerate}
+\item[B1] \emph{Closure.} Add missing targets one at a time whenever a single gate on the
+current signals (including targets added so far) computes one. If all are added, a circuit with
+$g+t$ gates exists. Otherwise at least $t+1$ more gates are needed: a completion with $t$ gates
+consists of targets only, each computable from the earlier ones, and the greedy closure finds
+every target such a sequence reaches.
+\item[B2] \emph{Exact test at $r=t+1$.} A completion with $t+1$ gates has one non-target gate
+$f$, and the targets before $f$ lie in the closure of B1. So it suffices to try every $f$
+computable in one gate from the current signals and the closure, and to run B1 again.
+\item[B3] \emph{Read deficit.} Count, optimistically over all realizations of the placed
+functions, how many more reads the inputs (Lemma~\ref{lem:p3}: two each) and the non-target
+gates (one each) still need; call it $\mathit{def}$. A completion with $r'\le r$ more gates has
+$2r'$ operand slots, no gate reads the same signal twice (Lemma~\ref{lem:p1}), and the slots must
+supply the $\mathit{def}$ missing reads and one read for each of the $r'-t$ new non-target gates;
+hence $\mathit{def}\le r'+t\le r+t$.
+\item[B4] \emph{Layer cover.} On the weight-$w$ layer an $\OR$ is the union of the $1$-sets of its
+operands and an $\AND$ their intersection. By induction over a new gate's cone, its $1$-set on
+the layer lies in the union of at most $q+1$ $1$-sets of present signals, where $q$ counts the
+new $\OR$ gates in the cone whose operands both have non-empty $1$-sets on the layer. If a
+missing target $\THR^n_k$ has $k\le w$, it is $1$ on the whole layer, so at least
+$o_w=c_w-1$ such $\OR$ gates are needed, where $c_w$ is the least number of present $1$-sets
+covering the layer; let $o_w=0$ if there is no such target. Dually, if a missing target has
+$k>w'$, at least $a_{w'}=d_{w'}-1$ $\AND$ gates whose operands both have non-empty $0$-sets on
+layer $w'$ are needed (else $a_{w'}=0$). Missing targets with $w<k\le w'$ are $0$ on layer $w$
+and $1$ on layer $w'$, so their gates are of neither kind. Hence
+$r\ge o_w+a_{w'}+\#\{\text{missing }k: w<k\le w'\}$ for all $w,w'$.
+\item[B5] \emph{Care-row counting.} For a rank set $J'\subseteq J$ and a restriction $F=c$,
+Lemma~\ref{lem:restrict} with the table entry $M_{n'}(\cdot)$ gives a number of new gates still
+needed, $\mathit{need}$. Remaining gates that compute a target constant on the care rows, or
+that must read a fixed input to meet its read deficit, are not new; so
+$r\ge\mathit{need}+\max(a,b)$, with $a$ and $b$ the two counts.
+\item[B6] \emph{Exact distance of restrictions.} Fixing one or two inputs restricts the
+circuit to $n-1$ or $n-2$ inputs; the new restrictions of the remaining gates must extend the
+restricted state to the restricted targets. So $r\ge\mathrm{dist}+\max(a,b)$ as in B5, where
+$\mathrm{dist}$ is the exact least number of gates of such an extension: for three inputs from
+a table over all $2^{15}$ sets of non-trivial monotone functions (dynamic programming), for four
+inputs by a recursive call of the same search, memoized on the restricted state.
+\end{enumerate}
+
+\begin{remark}
+B5 is the rule that makes $n=5$ feasible. With the table entry $M_5(\{2,3\})=13$ alone it gives
+$M(5)\ge 13+3=16$ at the root: on the care rows of $\{2,3\}$ (layers $1,2,3$) the targets
+$\THR^5_1$ (equal to $1$ there), $\THR^5_4$ and $\THR^5_5$ (equal to $0$) are constant, so their
+three gates are not new.
+\end{remark}
+
+\section{Results}\label{sec:results}
+
+\subsection{Three and four values}
+
+A second, independent route is a SAT encoding of ``some circuit with exactly $h$ gates computes
+$T$'' (\texttt{sort\_cnf.py}, in the style of exact synthesis~\cite{KKY2009}: operand selectors,
+truth-table variables on all $2^n$ rows, one-hot output assignment), with symmetry breaking that
+keeps a minimal circuit (first gate $x_1\wedge x_2$, no dead gates, colex order of adjacent
+independent gates~\cite{Knuth4A}, ordered first reads of the inputs, and Lemma~\ref{lem:p1}).
+Because duplicates are excluded, a lower bound needs every $h$ below it refuted separately. For
+$n=3$, $h=3,4,5$ and for $n=4$, $h=4,\dots,9$ are unsatisfiable, refuted by kissat with DRAT
+proofs verified by drat-trim~\cite{DRATtrim}, each in under two seconds
+(\texttt{certs/SORT3\_lb6.cert}, \texttt{certs/SORT4\_lb10.cert}). Together with the networks,
+$M(3)=6$ and $M(4)=10$.
+
+\subsection{Five values: \texorpdfstring{$M(5)\ge 17$}{M(5) >= 17}}
+
+Three arguments give $M(5)\ge17$.
+\begin{enumerate}
+\item \emph{Direct search.} With the table entries below $\{2,3,4\}$, the search with budget
+$16$ refutes all $442$ prefix orbits: $5.53\times10^7$ nodes, $1{,}884$ seconds on two threads
+($2{,}713$ seconds with the same node counts in the logged rerun on a shared host,
+\texttt{fsearch/logs/sort5\_N16.log}).
+\item \emph{Decomposition.} The search gives $M_5(\{2,3,4\})\ge15$. On the care rows of
+$\{2,3,4\}$ (layers $1,\dots,4$) the targets $\THR^5_1$ and $\THR^5_5$ are constant, so
+$M(5)\ge 15+2$.
+\item \emph{DRAT chain.} The SAT encoding with the restriction counting of B5 as cardinality
+constraints refutes $\{2,3,4\}$ with $h=14,\dots,3$ gates and then sorting with
+$h=16,\dots,5$ gates, every step checked by drat-trim (\texttt{certs/SORT5\_lb17.cert}). The
+hardest step, $\{2,3,4\}$ with $14$ gates ($15{,}681$ variables, $71{,}829$ clauses), took
+kissat $2{,}279$\,s and drat-trim $2{,}827$\,s for a $2.2$\,GB proof. Sorting with $16$ gates
+without the $\{2,3,4\}$ line was not solved in an hour, so the decomposition matters for SAT as
+well.
+\end{enumerate}
+
+\begin{proposition}\label{prop:seventeen}
+$M(5)=17$ if and only if some circuit with $15$ gates computes $\THR^5_2,\THR^5_3,\THR^5_4$ and
+admits one more $\OR$ gate computing $\THR^5_1$ and one more $\AND$ gate computing $\THR^5_5$
+from its signals.
+\end{proposition}
+\begin{proof}
+By Lemma~\ref{lem:p2} the gates computing $\THR^5_1$ and $\THR^5_5$ in a minimal sorting circuit
+are not read; deleting them leaves a circuit for $\{2,3,4\}$, which has at least $15$ gates.
+$\THR^5_1$ is an $\OR$: as an $\AND$ its operands would both be $\ge\THR^5_1$, hence equal to
+it. Dually $\THR^5_5$ is an $\AND$.
+\end{proof}
+
+\subsection{Five values: \texorpdfstring{$M(5)\ge 18$}{M(5) >= 18}}\label{sec:eighteen}
+
+With budget $17$ the search is far harder: the prefixes that took no measurable time at budget
+$16$ take minutes to hours, and a sample of four prefixes needed $105$ times the nodes of budget
+$16$. The $442$ prefix orbits are independent cases (E1), so we ran them as separate jobs,
+\texttt{msearch3 5 17 -t TABLE.txt -D 4 -P p:p+1}, over \SearchMachines{} containers with four
+virtual CPUs each, and merged the logs: a prefix counts as refuted only when its log ends with
+the search's own completion line and exit status. All \PrefixesDone{} prefix orbits were refuted
+and no circuit was found: \SearchNodes{} nodes and \SearchCPUHours{} CPU hours in all, a median
+of \SearchMedianPrefix{} and a maximum of \SearchMaxPrefix{} per prefix. Hence $M(5)\ge 18$, and
+the network with $9$ comparators gives $M(5)=18$.
+
+Unlike $M(5)\ge17$, this bound has no second proof: it rests on the correctness of the search
+program and of the rules of Section~\ref{sec:search}. The program is the same that reproduces
+every entry of Table~\ref{tab:table} that DRAT certifies, and all circuits it reports are checked
+by an independent script on all $5!$ orderings. Extending the DRAT chain along the decomposition
+would need $M_5(\{2,3,4\})\ge16$, which would imply $M(5)=18$ at once
+(Proposition~\ref{prop:seventeen}); neither the search (no $15$-gate circuit in $100$ minutes)
+nor the SAT encoding has settled it.
+
+\section{Formal verification}\label{sec:lean}
+
+The Lean~4 library \texttt{lean/Minmax} (core Lean, no Mathlib) builds on the model of min/max
+programs of the repository's median-filter crate, in which a program is correct if, for every
+type with a lawful linear order, every input and every initial value of the other registers,
+output $i$ is element $i$ of the sorted input. It proves:
+\begin{itemize}
+\item \texttt{sorts3\_6}, \texttt{sorts4\_10}, \texttt{sorts5\_18}: programs with $6$, $10$ and
+$18$ operations sort $3$, $4$ and $5$ values, by kernel evaluation of an exhaustive $0$-$1$
+check whose soundness is proved;
+\item \texttt{circuit\_of\_sorts}: a program sorting $n\ge1$ values with $m$ operations yields a
+circuit with exactly $m$ gates whose signals include the truth tables of $\THR^n_1,\dots,
+\THR^n_n$ (the first half of Theorem~\ref{thm:reduction}), via a simulation between the run on
+bit-packed truth tables and a symbolic run that records one gate per write;
+\item \texttt{minOps5}: if every sorting circuit on five inputs has at least $18$ gates, then
+$M(5)=18$; likewise \texttt{minOps3} and \texttt{minOps4} with $6$ and $10$.
+\end{itemize}
+The axioms of these theorems are pinned in the build (\texttt{propext}, \texttt{Quot.sound},
+\texttt{Classical.choice}; no \texttt{native\_decide}). The circuit lower bounds enter as
+hypotheses: neither the SAT encoding nor the search is formalized.
+
+\section{Reproduction}
+
+All code, logs and certificates are in \texttt{research/minmax-sort} of the repository.
+\texttt{fsearch/verify.sh} rebuilds the tables for $m\le4$, checks every stored circuit and
+replays the budget-$16$ refutation from the full table in a fraction of a second;
+\texttt{prove\_lower\_bound.sh} and \texttt{prove\_sort5\_lb17.sh} rebuild the DRAT certificates
+(kissat 4.0.4, drat-trim at a fixed commit); \texttt{msearch3 5 17 -t TABLE.txt -D 4 -P a:b} reruns
+any range of prefix orbits, and \texttt{done\_ranges.py} merges logs. The Lean library builds with
+\texttt{make lean}.
+
+\section{Open questions}
+
+The next case is $n=6$, where an optimal network has $12$ comparators~\cite{Knuth3}, so
+$M(6)\le24$. The search as it stands revisits a set of gates once for every valid choice of its
+first four gates; replacing prefixes by canonical augmentation~\cite{McKay1998} would remove this
+and may be needed for $n=6$. A proof of $M(5)\ge18$ that is independent of the search, for
+instance a DRAT or LRAT certificate for $M_5(\{2,3,4\})\ge16$, or a formalized search, would
+remove the remaining trust in the program.
+
+\begin{thebibliography}{9}
+\bibitem{AlphaDev} D.~J.~Mankowitz et al., Faster sorting algorithms discovered using deep
+reinforcement learning, \emph{Nature} 618 (2023), 257--263.
+\bibitem{DRATtrim} N.~Wetzler, M.~J.~H.~Heule and W.~A.~Hunt~Jr., DRAT-trim: efficient checking
+and trimming using expressive clausal proofs, in \emph{SAT 2014}, LNCS 8561, 422--429.
+\bibitem{KKY2009} A.~Kojevnikov, A.~S.~Kulikov and G.~Yaroslavtsev, Finding efficient circuits
+using SAT-solvers, in \emph{SAT 2009}, LNCS 5584, 32--44.
+\bibitem{Knuth3} D.~E.~Knuth, \emph{The Art of Computer Programming}, Vol.~3: Sorting and
+Searching, 2nd ed., Addison-Wesley, 1998, Section 5.3.4.
+\bibitem{Knuth4A} D.~E.~Knuth, \emph{The Art of Computer Programming}, Vol.~4A: Combinatorial
+Algorithms, Part~1, Addison-Wesley, 2011, Section 7.1.2.
+\bibitem{Lean4} L.~de~Moura and S.~Ullrich, The Lean 4 theorem prover and programming language,
+in \emph{CADE-28}, LNCS 12699 (2021), 625--635.
+\bibitem{McKay1998} B.~D.~McKay, Isomorph-free exhaustive generation, \emph{J.~Algorithms} 26
+(1998), 306--324.
+\bibitem{UH2025} M.~Ullrich and S.~Hack, Synthesis of sorting kernels, in \emph{CGO 2025}.
+\end{thebibliography}
+
+\end{document}
