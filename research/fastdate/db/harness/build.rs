@@ -29,10 +29,14 @@ fn main() {
     }
     let san: &[&str] = if ubsan { &["-fsanitize=undefined", "-fsanitize-recover=all", "-g"] } else { &[] };
     let pg_wrap: &[&str] = if ubsan { &[] } else { &["-fwrapv"] };
+    // The C files are compiled as gnu17, gcc's default when the results were recorded
+    // (gcc 13). From gcc 15 the default is C23, where `bool` is a keyword and the
+    // MariaDB shim's `typedef char bool` (my_global.h's) does not compile.
+    let c = ["-std=gnu17"];
     let units: Vec<(&str, String, Vec<&str>)> = vec![
-        ("postgres.c", "gcc".into(), [&["-O2", "-fexcess-precision=standard", "-fno-strict-aliasing"][..], pg_wrap].concat()),
-        ("sqlite.c", "gcc".into(), vec!["-O2"]),
-        ("mariadb.c", "gcc".into(), vec!["-O2"]),
+        ("postgres.c", "gcc".into(), [&c[..], &["-O2", "-fexcess-precision=standard", "-fno-strict-aliasing"], pg_wrap].concat()),
+        ("sqlite.c", "gcc".into(), [&c[..], &["-O2"]].concat()),
+        ("mariadb.c", "gcc".into(), [&c[..], &["-O2"]].concat()),
         ("duckdb.cpp", cxx.clone(), vec!["-O3", "-DNDEBUG", "-std=c++17"]),
     ];
     let mut objs = vec![];
