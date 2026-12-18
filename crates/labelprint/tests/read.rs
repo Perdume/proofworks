@@ -1,0 +1,190 @@
+//! Reading address lists as offices and schools have them: the six fixtures (openpyxl
+//! .xlsx, the same saved by LibreOffice as BIFF8 .xls, CP949 CSV, UTF-16 pasted rows, an
+//! HTML table and Excel 2003 XML named .xls), heading variants, lists without headings,
+//! postcodes written inside the address, the person's own column choice, refusals.
+
+mod common;
+use common::*;
+use labelprint::jv;
+
+fn read(input: &[u8], opts: &str) -> Value {
+    let (v, _) = run("read", input, opts);
+    assert_eq!(err(&v), None, "read failed");
+    v
+}
+
+fn map(v: &Value) -> Vec<i64> {
+    let m = jv::get(v, "map").unwrap();
+    ["postcode", "address", "address2", "org", "name", "title"].iter().map(|k| n(m, k)).collect()
+}
+
+fn preview(v: &Value, i: usize) -> Value {
+    jv::arr_of(v, "preview")[i].clone()
+}
+
+#[test]
+fn the_workbook_and_its_xls_copy_read_the_same() {
+    for (file, format) in [("주소록.xlsx", "xlsx"), ("주소록.xls", "xls")] {
+        let v = read(&fixture(file), &format!("{{\"name\":\"{file}\"}}"));
+        assert_eq!(s(&v, "format"), format);
+        assert_eq!(jv::bool_of(&v, "header", false), true);
+        // 번호 받는 분 직함 소속 우편번호 도로명주소 상세주소 연락처
+        assert_eq!(map(&v), vec![4, 5, 6, 3, 1, 2], "{file}");
+        assert_eq!(n(&v, "records"), 18, "{file}: 19 rows, one without an address");
+        assert_eq!(n(&v, "skipped"), 1);
+        let p = preview(&v, 0);
+        assert_eq!((n(&p, "row"), s(&p, "postcode"), s(&p, "address"), s(&p, "address2")), (2, "04524".into(), "서울특별시 중구 세종대로 110".into(), "2층 민원실".into()));
+        assert_eq!((s(&p, "name"), s(&p, "title"), s(&p, "org")), ("김민준".into(), "주무관".into(), "서울시청".into()));
+        let want = vec![
+            ("old-postcode".to_string(), 13),
+            ("region-mismatch".into(), 14),
+            ("area-moved".into(), 15),
+            ("new-postcode-area".into(), 16),
+            ("missing-address".into(), 18),
+            ("renamed-area".into(), 7),
+            ("lost-zero".into(), 12),
+            ("duplicate".into(), 17),
+        ];
+        assert_eq!(rules(&v), want, "{file}");
+    }
+}
+
+#[test]
+fn a_postcode_inside_the_address_moves_out() {
+    let (v, html) = run("layout", &fixture("주소록.xlsx"), "{\"name\":\"주소록.xlsx\",\"boxes\":true}");
+    assert_eq!(err(&v), None);
+    let html = String::from_utf8(html).unwrap();
+    // row 19: no postcode cell, "(51154) 경상남도 …" in the address
+    let b = jv::arr_of(&v, "boxes").iter().find(|b| n(b, "row") == 19).unwrap().clone();
+    let lines: Vec<String> = jv::arr_of(&b, "lines").iter().map(|l| s(l, "text")).collect();
+    assert_eq!(lines[0], "51154");
+    assert!(lines[1].starts_with("경상남도 창원시"), "{lines:?}");
+    assert!(html.contains(">51154</div>"));
+    // row 12: the number 4524 printed as 04524
+    let b = jv::arr_of(&v, "boxes").iter().find(|b| n(b, "row") == 12).unwrap().clone();
+    assert_eq!(s(&jv::arr_of(&b, "lines")[0], "text"), "04524");
+}
+
+#[test]
+fn text_files_in_korean_encodings() {
+    let v = read(&fixture("학부모-cp949.csv"), "{\"name\":\"학부모-cp949.csv\"}");
+    assert_eq!((s(&v, "format"), s(&v, "encoding")), ("csv".into(), "cp949".into()));
+    assert_eq!(n(&v, "records"), 30);
+    // 학생명 보호자 우편번호 주소 상세주소: the letter goes to 보호자
+    assert_eq!(map(&v), vec![2, 3, 4, -1, 1, -1]);
+    assert_eq!(s(&preview(&v, 0), "address2"), "101동 1001호");
+
+    let v = read(&fixture("붙여넣기-utf16.txt"), "{\"name\":\"붙여넣기-utf16.txt\"}");
+    assert_eq!((s(&v, "format"), s(&v, "encoding")), ("tsv".into(), "utf-16le".into()));
+    assert_eq!(jv::bool_of(&v, "header", true), false, "no heading row: found from the values");
+    assert_eq!(map(&v), vec![1, 2, -1, -1, 0, -1]);
+    assert_eq!(n(&v, "records"), 8);
+    assert_eq!(n(&preview(&v, 0), "row"), 1);
+}
+
+#[test]
+fn old_excel_kinds() {
+    let v = read(&fixture("은행-html.xls"), "{\"name\":\"은행-html.xls\"}");
+    assert_eq!(s(&v, "format"), "xls");
+    assert_eq!(map(&v), vec![1, 2, -1, -1, 0, -1]);
+    assert_eq!(n(&v, "records"), 6);
+    assert_eq!(s(&preview(&v, 0), "postcode"), "04524", "a text postcode keeps its 0");
+
+    let v = read(&fixture("거래처-2003.xls"), "{\"name\":\"거래처-2003.xls\"}");
+    assert_eq!(s(&v, "format"), "xls");
+    // 거래처 담당자 직위 우편번호 주소
+    assert_eq!(map(&v), vec![3, 4, -1, 0, 1, 2]);
+    assert_eq!(n(&v, "records"), 6);
+    assert_eq!(rules(&v), vec![]);
+}
+
+#[test]
+fn heading_words() {
+    let cases: &[(&[&str], [i64; 6])] = &[
+        (&["수령인", "우편번호(5자리)", "배송지 주소", "배송지 상세"], [1, 2, 3, -1, 0, -1]),
+        (&["고객명", "휴대폰", "Zip", "Address", "Address2", "Company"], [2, 3, 4, 5, 0, -1]),
+        (&["성 명", "직 위", "기관명", "우 편 번 호", "주 소"], [3, 4, -1, 2, 0, 1]),
+        (&["학생 이름", "학부모 성함", "연락처", "집주소", "동호수"], [-1, 3, 4, -1, 1, -1]),
+        (&["받는 분", "보호자", "주소1", "주소2", "비고"], [-1, 2, 3, -1, 0, -1]),
+    ];
+    for (head, want) in cases {
+        let mut rows: Vec<Vec<&str>> = vec![head.to_vec()];
+        let body: Vec<&str> = head
+            .iter()
+            .map(|h| if h.contains("우") || h.eq_ignore_ascii_case(&"zip") { "06234" } else if h.contains("주소") || h.contains("배송지 주소") || *h == "Address" { "서울특별시 강남구 테헤란로 123" } else { "김민준" })
+            .collect();
+        rows.push(body);
+        let v = read(&xlsx(&rows), "{\"name\":\"a.xlsx\"}");
+        assert_eq!(map(&v), want.to_vec(), "{head:?}");
+    }
+}
+
+#[test]
+fn no_heading_row_is_found_from_values() {
+    let rows: Vec<Vec<&str>> = vec![
+        vec!["김민준", "06234", "서울특별시 강남구 테헤란로 123"],
+        vec!["이서연", "48058", "부산광역시 해운대구 센텀중앙로 79"],
+        vec!["박도윤", "35242", "대전광역시 서구 둔산로 100"],
+    ];
+    let v = read(&xlsx(&rows), "{\"name\":\"a.xlsx\"}");
+    assert_eq!(jv::bool_of(&v, "header", true), false);
+    assert_eq!(map(&v), vec![1, 2, -1, -1, 0, -1]);
+    assert_eq!(n(&v, "records"), 3);
+    // forced heading row: the first row is not a record
+    let v = read(&xlsx(&rows), "{\"name\":\"a.xlsx\",\"header\":true}");
+    assert_eq!(n(&v, "records"), 2);
+}
+
+#[test]
+fn the_persons_column_choice_wins() {
+    let rows: Vec<Vec<&str>> = vec![vec!["이름", "주소", "회사 주소"], vec!["김민준", "서울특별시 강남구 테헤란로 123", "부산광역시 해운대구 센텀중앙로 79"]];
+    let v = read(&xlsx(&rows), "{}");
+    assert_eq!(map(&v)[1], 1);
+    let v = read(&xlsx(&rows), "{\"map\":{\"address\":2,\"name\":0}}");
+    assert_eq!(map(&v), vec![-1, 2, -1, -1, 0, -1]);
+    assert!(s(&preview(&v, 0), "address").starts_with("부산"));
+    // no address column: a note, no records
+    let v = read(&xlsx(&rows), "{\"map\":{\"name\":0}}");
+    assert_eq!(rules(&v), vec![("no-address".to_string(), 0)]);
+}
+
+#[test]
+fn pasted_lines_and_postcodes_in_addresses() {
+    let text = "(06234) 서울특별시 강남구 테헤란로 123\n[48058] 부산광역시 해운대구 센텀중앙로 79\n우)35242 대전광역시 서구 둔산로 100\n대구광역시 중구 공평로 88 (41911)\n";
+    let v = read(text.as_bytes(), "{}");
+    assert_eq!(s(&v, "format"), "lines");
+    assert_eq!(n(&v, "records"), 4);
+    let (v, _) = run("layout", text.as_bytes(), "{\"boxes\":true,\"honorific\":\"\"}");
+    let firsts: Vec<String> = jv::arr_of(&v, "boxes").iter().map(|b| s(&jv::arr_of(b, "lines")[0], "text")).collect();
+    assert_eq!(firsts, vec!["06234", "48058", "35242", "41911"]);
+    assert!(rules(&v).iter().all(|(r, _)| r == "missing-name"), "{:?}", rules(&v));
+}
+
+#[test]
+fn refusals_in_words() {
+    for (input, name, part) in [
+        (&b"%PDF-1.7 ..."[..], "a.pdf", "주소 목록 파일이 아니에요"),
+        (b"   \n", "a.csv", "내용이 없어요"),
+        (b"PK\x03\x04garbage", "a.xlsx", "엑셀 파일을 열지 못했어요"),
+        (b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1garbage", "a.xls", "옛 엑셀 파일(.xls)을 열지 못했어요"),
+        (b"text", "a.hwp", "문서 파일은 읽지 못해요"),
+    ] {
+        let (v, _) = run("read", input, &format!("{{\"name\":\"{name}\"}}"));
+        let e = err(&v).unwrap_or_default();
+        assert!(e.contains(part), "{name}: {e}");
+    }
+    let (v, _) = run("read", b"a", "{bad");
+    assert!(err(&v).is_some());
+}
+
+#[test]
+fn rows_keep_their_spreadsheet_numbers() {
+    // blank rows in between: notes name the row the person sees
+    let csv = "이름,주소,우편번호\n\n김민준,서울특별시 강남구 테헤란로 123,135-080\n,,\n이서연,부산광역시 해운대구 센텀중앙로 79,06234\n";
+    let v = read(csv.as_bytes(), "{\"name\":\"a.csv\"}");
+    assert_eq!(rules(&v), vec![("old-postcode".to_string(), 3), ("region-mismatch".into(), 5)]);
+    // a quoted field with a line break moves the next row down
+    let csv = "이름,주소\n\"김\n민준\",서울특별시 강남구 테헤란로 123\n이서연,제주특별자치도 제주시 문연로 6\n";
+    let v = read(csv.as_bytes(), "{\"name\":\"a.csv\"}");
+    assert_eq!(n(&preview(&v, 1), "row"), 4);
+}
