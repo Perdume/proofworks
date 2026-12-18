@@ -1,0 +1,157 @@
+//! The command line: folders, exit codes, JSON Lines, the workbook and the
+//! locked copy, the same as the library gives.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn cases() -> PathBuf {
+    root().join("research/piscan/cases")
+}
+
+fn tmp(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("piscan-cli-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    d.join(name)
+}
+
+fn run(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_piscan")).args(args).stdin(Stdio::null()).output().unwrap()
+}
+
+fn text(b: &[u8]) -> String {
+    String::from_utf8(b.to_vec()).unwrap()
+}
+
+#[test]
+fn folder_scan_exit_codes_and_json() {
+    let dir = cases();
+    let d = dir.to_str().unwrap();
+    let o = run(&["scan", "--year", "2026", d]);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o.stderr));
+    let out = text(&o.stdout);
+    assert!(out.contains("[개인정보]") && out.contains("[읽지 못함]") && out.contains("주민등록번호"));
+    assert!(out.lines().last().unwrap().starts_with("파일 30개를 살펴봤어요"), "{out}");
+    assert!(!out.contains("900101-1234568"), "values are masked");
+
+    let o = run(&["--json", "--year", "2026", d]);
+    assert_eq!(o.status.code(), Some(1));
+    let lines: Vec<String> = text(&o.stdout).lines().map(str::to_string).collect();
+    assert_eq!(lines.len(), 30, "one line per file, the manifest included");
+    // each line is the library's line for that file
+    let s = piscan::Settings { year: 2026, ..piscan::Settings::default() };
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
+    files.sort();
+    for (line, f) in lines.iter().zip(&files) {
+        let name = f.to_str().unwrap();
+        let bytes = std::fs::read(f).unwrap();
+        let r = piscan::skip_by_name(name, bytes.len() as u64).unwrap_or_else(|| piscan::scan_file(name, &bytes, &s));
+        assert_eq!(line, &piscan::out::line(name, &r, piscan::out::FailOn::Check));
+    }
+
+    let clean = format!("{d}/25-거래처.csv");
+    assert_eq!(run(&[&clean]).status.code(), Some(0));
+    let check_only = format!("{d}/07-메모.txt");
+    let with_sure = run(&["--fail-on", "sure", &check_only]);
+    assert_eq!(with_sure.status.code(), Some(1));
+    assert_eq!(run(&["--fail-on", "never", d]).status.code(), Some(0));
+    // to-check only: passes with --fail-on sure
+    let tmpf = tmp("check-only.txt");
+    std::fs::write(&tmpf, "참고 6709222123454 확인\n".as_bytes()).unwrap();
+    let t = tmpf.to_str().unwrap();
+    let probe = run(&["--json", t]);
+    assert!(text(&probe.stdout).contains("\"sure\":0,\"check\":1"), "{}", text(&probe.stdout));
+    assert_eq!(probe.status.code(), Some(1));
+    assert_eq!(run(&["--fail-on", "sure", t]).status.code(), Some(0));
+    // not read: fails even with sure
+    assert_eq!(run(&["--fail-on", "sure", &format!("{d}/16-스캔.pdf")]).status.code(), Some(1));
+    println!(
+        "cli: a folder of {} files gives the library's line for each file; exit 1 for finds and unread documents, --fail-on sure and never",
+        lines.len()
+    );
+}
+
+#[test]
+fn usage_and_io_errors() {
+    assert_eq!(run(&["--kinds", "name", "x"]).status.code(), Some(2));
+    assert_eq!(run(&["--fail-on", "high", "x"]).status.code(), Some(2));
+    assert_eq!(run(&["--year", "3000", "x"]).status.code(), Some(2));
+    assert_eq!(run(&["report", "x"]).status.code(), Some(2), "report needs -o");
+    assert_eq!(run(&["lock", "-o", "x.zip", "x"]).status.code(), Some(2), "lock needs a password file");
+    assert_eq!(run(&["/no/such/folder"]).status.code(), Some(2));
+    let o = run(&[]);
+    assert_eq!(o.status.code(), Some(0), "empty standard input is an empty file");
+}
+
+#[test]
+fn password_file_opens_locked_files() {
+    let pw = tmp("pw.txt");
+    std::fs::write(&pw, "1234\r\n").unwrap();
+    let pdf = cases().join("15-잠긴.pdf");
+    let o = run(&["--json", "--password-file", pw.to_str().unwrap(), pdf.to_str().unwrap()]);
+    let line = text(&o.stdout);
+    assert!(line.contains("\"status\":\"read\"") && line.contains("\"sure\":2"), "{line}");
+}
+
+#[test]
+fn report_is_the_libraries_workbook() {
+    let out = tmp("결과.xlsx");
+    let d = cases();
+    let o = run(&["report", "--year", "2026", "-o", out.to_str().unwrap(), d.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o.stderr));
+    let s = piscan::Settings { year: 2026, ..piscan::Settings::default() };
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&d).unwrap().map(|e| e.unwrap().path()).collect();
+    files.sort();
+    let mut records = String::new();
+    for f in &files {
+        let name = f.to_str().unwrap();
+        let bytes = std::fs::read(f).unwrap();
+        let r = piscan::skip_by_name(name, bytes.len() as u64).unwrap_or_else(|| piscan::scan_file(name, &bytes, &s));
+        records.push_str(&piscan::out::record(name, &r));
+        records.push('\n');
+    }
+    assert_eq!(std::fs::read(&out).unwrap(), piscan::xlsx::workbook(&records).unwrap());
+}
+
+#[test]
+fn lock_writes_the_libraries_copy() {
+    let dir = tmp("보관");
+    std::fs::create_dir_all(dir.join("2024")).unwrap();
+    std::fs::write(dir.join("2024/명단.csv"), "이름,주민등록번호\n김민준,900101-1234568\n").unwrap();
+    std::fs::write(dir.join("메모.txt"), "회의\n").unwrap();
+    let pw = tmp("lockpw.txt");
+    std::fs::write(&pw, "pa55word\n").unwrap();
+    let out = tmp("사본.zip");
+    let seed = "ab".repeat(64);
+    let o = run(&[
+        "lock",
+        "--password-file",
+        pw.to_str().unwrap(),
+        "--seed",
+        &seed,
+        "-o",
+        out.to_str().unwrap(),
+        dir.to_str().unwrap(),
+    ]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o.stderr));
+    let z = std::fs::read(&out).unwrap();
+    let a = zipkit::read::Archive::open(&z[..]).unwrap();
+    let names: Vec<String> = a.entries.iter().map(|e| String::from_utf8_lossy(&e.name).into_owned()).collect();
+    assert_eq!(names, ["보관/메모.txt", "보관/2024/명단.csv"]);
+    let r = piscan::scan_file(
+        "사본.zip",
+        &z,
+        &piscan::Settings { password: Some("pa55word".into()), ..piscan::Settings::default() },
+    );
+    assert_eq!((r.counts(), r.incomplete()), ((1, 0), false));
+    // a short password is refused, and nothing is written
+    std::fs::write(&pw, "abc\n").unwrap();
+    let out2 = tmp("짧은암호.zip");
+    let o =
+        run(&["lock", "--password-file", pw.to_str().unwrap(), "-o", out2.to_str().unwrap(), dir.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(!out2.exists());
+}
