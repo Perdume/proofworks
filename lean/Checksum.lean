@@ -10,6 +10,7 @@ import Checksum.Ecma
 import Checksum.Jones
 import Checksum.Nvme
 import Checksum.Iso
+import Checksum.Catalogue
 
 /-!
 # Checksum: Hamming distances of the 64-bit CRCs in use (research OP-20)
@@ -23,6 +24,9 @@ rows for ECMA-182, Jones (Redis), NVMe (Rocksoft) and ISO:
   bit-serial CRC algorithm (any initial value and final XOR), flipping the codeword bits
   at the positions `E` goes unnoticed iff `synSum p E = 0`; `crc_detects` restates
   `HDAtLeast` as "every such error makes the receiver's comparison fail";
+* `check_ecma182`, `check_xz`, `check_redis`, `check_nvme`, `check_go_iso`, `check_we`
+  (`Catalogue.lean`): run on `"123456789"`, that algorithm reproduces the catalogued check
+  values of the CRC-64s built on the four generators, so it is the algorithm in use;
 * `hdAtLeast_iff` reduces Hamming distance to "no multiple of `g` of weight `w < h` with
   lowest term `x^0` and degree below `n`" (`NoneBelow`), the quantity the searches compute;
 * `multipleAt_of_check` checks a witness (an undetected error pattern) by evaluating

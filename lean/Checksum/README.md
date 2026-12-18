@@ -30,6 +30,7 @@ def mulx (p u : Nat) : Nat :=
 |---|---|
 | `crc_undetected_iff` | 비트 단위 CRC 알고리즘(초깃값·최종 XOR 아무거나)에서, 위치 `E`의 비트(메시지·검사 비트)를 뒤집은 오류를 수신 측 비교가 놓치는 것은 `synSum p E = 0`일 때뿐 — 명세가 실제 CRC 검사와 같다는 증명 |
 | `crc_detects` | `HDAtLeast p n h`이면 `n`비트 코드워드의 `1 .. h-1`비트 오류는 전부 수신 측 비교에서 걸림 |
+| `check_ecma182`, `check_we`, `check_xz`, `check_redis`, `check_nvme`, `check_go_iso` | 그 알고리즘이 `"123456789"`에서 카탈로그(RevEng) 검사값을 그대로 냄 — 바이트를 최하위 비트부터 읽고 끝에 레지스터를 뒤집는 반사형(XZ·Redis·NVMe·Go)도 같은 레지스터 (`Catalogue.lean`) |
 | `hdAtLeast_iff` | `p`가 홀수면 `HDAtLeast p n h ↔ ∀ w < h, NoneBelow p w n` (HD를 최소 배수로 환원) |
 | `entry_of`, `entry_le`, `le_entry`, `entry_exists`, `entry_unique` | 증거와 탐색이 칸을 정하는 방식 |
 | `hdAtLeast_64` | 64비트 이하 코드워드의 오류는 전부 검출 |

@@ -28,6 +28,28 @@ def unlink(md):
     return re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", md)
 
 
+BIG = {f"{2**64 - 65:,}": "$2^{64} - 65$", f"{2**64 - 1:,}": "$2^{64} - 1$"}
+
+
+def big(s):
+    """2^64 - 65 and 2^64 - 1 as formulas: 26-digit numbers do not fit beside each other."""
+    for k, v in BIG.items():
+        s = s.replace(k, v)
+    return s
+
+
+def searched(src):
+    """The evidence column, compact: how far the exhaustive search went."""
+    m = re.search(r"below ([\d,]+)", src)
+    if m:
+        return m.group(1)
+    if src.startswith("order of x"):
+        return "order of $x$"
+    if src.startswith("odd weight"):
+        return "$x + 1 \\mid g$"
+    return "—"
+
+
 def tables():
     out = []
     kp = table.koopman()
@@ -48,19 +70,20 @@ def tables():
                       "open": "?", "open>=": f"? (≥ {entry})"}[status]
                 if entry and entry.isdigit():
                     kc = kc.replace(entry, f"{int(entry):,}")
-            out.append(f"| {h} | {cell.replace('>=', '≥').replace('<=', '≤')} | {kind} | {kc} |")
+            cell = cell.replace(">=", "≥").replace("<=", "≤")
+            out.append(f"| {h} | {big(cell)} | {kind} | {big(kc)} |")
         out.append("")
         out.append(f": {SHORT[name]}, the entries. *exact*: a witness and an exhaustive search below it meet.\n")
         out.append(":::")
         out.append("::: {.col}")
-        out.append("| w | $L_w$ | evidence |")
-        out.append("|---:|---:|---|")
+        out.append("| w | $L_w$ | none below |")
+        out.append("|---:|---:|---:|")
         for w in range(2, top):
             a, b, src = L[w]
             v = table.fmt(a) if a == b else (f"≥ {table.fmt(a)}" if b == INF else f"{table.fmt(a)} .. {table.fmt(b)}")
-            out.append(f"| {w} | {v.replace('inf', '∞')} | {unlink(src)} |")
+            out.append(f"| {w} | {big(v.replace('inf', '∞'))} | {searched(src)} |")
         out.append("")
-        out.append(f": {SHORT[name]}, the minimal multiples behind them.\n")
+        out.append(f": {SHORT[name]}, the minimal multiples behind them. *none below*: the exhaustive search.\n")
         out.append(":::")
         out.append(":::")
         out.append("")
@@ -97,6 +120,50 @@ def open_cells():
     return "\n".join(rows) + "\n\n: Cells not yet exact. A search \"from a to b\" enumerates weight-$w$ multiples of degree in $[a, b)$; finding none settles the cell at its upper end, finding one moves the upper end down to it. Costs are worst cases (no multiple found before the upper end): `hdfast` probes, about $\\binom{b}{\\lceil (w-1)/2\\rceil}$, or `hdsearch tri` evaluations. A multiple found earlier ends the search sooner.\n"
 
 
+def median_random(w, bits):
+    """Median of L_w for a random generator: lambda(N) = C(N-1, w-1) / 2^bits = ln 2."""
+    target = math.log(2) * 2 ** bits
+    lo, hi = w - 1, 1 << 40
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if math.comb(mid - 1, w - 1) >= target:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+
+
+def random_table():
+    names = [(name, poly) for name, _, poly, _ in POLYS]
+    head = "| w | random, median | " + " | ".join(SHORT[n] for n, _ in names) + " |"
+    rows = [head, "|---:|---:|" + "---:|" * len(names)]
+    Ls = {n: table.lengths(n, p) for n, p in names}
+    for w in range(3, 16):
+        cells = []
+        for n, p in names:
+            L = Ls[n]
+            if w not in L or (n == "iso" and w > 4):
+                cells.append("")
+                continue
+            a, b, _ = L[w]
+            if a == INF:
+                cells.append("none (odd)")
+            elif a == b:
+                cells.append(f"{a:,}")
+            elif b == INF:
+                cells.append(f"≥ {a:,}" if a > w - 1 else "")
+            else:
+                cells.append(f"{a:,} .. {b:,}")
+        rows.append(f"| {w} | {median_random(w, 64):,} | " + " | ".join(cells) + " |")
+    note = ("\n: Observed $L_w$ against a random generator. If the $\\binom{N-1}{w-1}$ candidate "
+            "multiples of degree below $N$ were each divisible by $g$ with probability $2^{-64}$, "
+            "$L_w$ would exceed $N$ with probability $\\exp(-\\binom{N-1}{w-1}/2^{64})$; the second column is "
+            f"the median. For ECMA-182 an even-weight candidate is divisible with probability $2^{{-63}}$ "
+            f"(it is always divisible by $x+1$), which moves the median down by about $2^{{1/(w-1)}}$ "
+            f"(for $w = 16$: {median_random(16, 63):,}).\n")
+    return "\n".join(rows) + note
+
+
 def counts():
     kp = table.koopman()
     settled = 0
@@ -130,6 +197,7 @@ def main():
         "date": date,
         "tables": tables(),
         "open": open_cells(),
+        "random": random_table(),
         "nsettled": str(settled),
         "nvme_exact": str(nvme_exact),
         "nruns": str(n),

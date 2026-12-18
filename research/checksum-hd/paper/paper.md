@@ -188,7 +188,23 @@ as exact is reproduced exactly.
 The searches behind the table are {{nruns}} logged runs, {{hours}} hours of
 wall time on four cores.
 
-## 5.1 ECMA-182: weight 6 has a proof
+## 5.1 Compared with a random generator
+
+{{random}}
+
+Under this model $L_w$ follows a Weibull law with shape $w - 1$, whose relative
+spread is about $1.3/(w-1)$ (43% at $w = 4$, 14% at $w = 10$). Jones and NVMe
+sit within that spread of the medians at every weight from 4 on, as one expects
+of generators chosen for other reasons. The exceptions are structural.
+ECMA-182 is far worse than random at weight 4 (126,765 against a median of
+about four million) and far better at weight 6 (65,534 against 17,269): its
+factors are small, which brings weight-4 multiples early, and its BCH-like
+factors forbid weights 4 and 6 below $2 \cdot 32767$ (Section 5.2). It has no
+odd-weight multiples at all, which is why its HD entries come in pairs. The
+primitive generators reach the largest possible HD 3 length, $2^{64} - 65$ bits;
+ECMA-182's HD 3 length is $2 \cdot 32767 \cdot 131071 - 64$.
+
+## 5.2 ECMA-182: weight 6 has a proof
 
 Koopman's table stops at "HD = 7, 8: $\ge$ 32,768" for ECMA-182. The exact value
 is 65,470, and it follows from the structure of $g$, independently of the search.
@@ -214,7 +230,7 @@ exhaustive `crtlog` search below 65,600 found 4,082 of them, all of the shape th
 proof leaves open, and none shorter. With $L_4 = 126765$ and odd weights
 impossible, HD 7 and 8 both hold up to exactly $65534 - 64 = 65{,}470$ bits.
 
-## 5.2 Open cells
+## 5.3 Open cells
 
 {{open}}
 
@@ -259,6 +275,12 @@ a search shows) are the two statements about minimal multiples.
   `synSum p E = 0`. So `HDAtLeast` is a statement about the algorithm, not
   only about polynomials (`crc_detects`). A reflected CRC is the same
   algorithm on the bits in the order it reads them.
+* `check_ecma182`, `check_we`, `check_xz`, `check_redis`, `check_nvme`,
+  `check_go_iso`: on the message `"123456789"` that algorithm reproduces the
+  catalogued check values [10] of CRC-64/ECMA-182, CRC-64/WE, CRC-64/XZ (Go's
+  `crc64.ECMA`), CRC-64/REDIS, CRC-64/NVME and CRC-64/GO-ISO, the reflected
+  ones by reading each byte least significant bit first and reversing the
+  register at the end. The model is the algorithm in use, not a look-alike.
 * `hdAtLeast_iff`: for odd $p < 2^{64}$,
   `HDAtLeast p n h ↔ ∀ w < h, NoneBelow p w n` (Theorem 1). The proof shifts an
   undetected pattern down to position 0, using that `mulx` is XOR-linear and,
@@ -338,3 +360,5 @@ research/checksum-hd/rerun.sh all     # every search behind the table (hours)
    using discrete logarithm", *ISIT 2007*, pp. 1036–1040.
 9. L. de Moura and S. Ullrich, "The Lean 4 theorem prover and programming
    language", *CADE-28*, 2021.
+10. G. Cook, *Catalogue of parametrised CRC algorithms* (RevEng), CRC-64
+    entries, <https://reveng.sourceforge.io/crc-catalogue/17plus.htm>.
