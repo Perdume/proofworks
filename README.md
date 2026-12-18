@@ -306,6 +306,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [kmask](crates/kmask) | **개인정보 가리개**: AI·외주에 넘기기 전 글과 CSV에서 개인정보를 가리고 받은 답을 되돌리는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/kmask/dist/kmask.html)) + CLI. 옛 한글(CP949)·UTF-16 파일도 읽음 |
 | [ooxmlscan](crates/ooxmlscan) | 엑셀(.xlsx)의 숨은 곳 41종(숨긴·아주 숨긴 시트, 숨긴 행·열, `;;;` 서식, 흰 글씨, 메모, 피벗 캐시, 외부 링크 값, 문서 속성, 사진 GPS 등)을 찾아 글 조각으로 내주고 지운 사본·가린 사본을 만드는 엔진. expat과 5만 문서 일치하는 XML 토크나이저 |
 | [sendcheck](crates/sendcheck) | **보내기 전 점검** 제품: 엑셀 파일의 숨은 곳마다 개인정보가 몇 건인지 세고, 지우고 가린 사본을 만든 뒤 다시 점검한다. CLI + WASM, 브라우저 앱 [apps/sendcheck](apps/sendcheck) |
+| [mailmerge](crates/mailmerge) | **문구 만들기**: 엑셀 명단으로 사람마다 이름을 넣은 단체 문자·메일 문구를 만든다. `{이름}이/가`처럼 쓴 조사를 이름의 받침(숫자는 읽는 소리, 대문자는 글자 이름)에 맞춰 고르고, EUC-KR 바이트로 단문(90)·장문(2,000)을 판정하고, 이모지·KS X 1001 밖 글자·빈 칸·휴대폰이 아닌 번호·앞의 0이 지워진 번호·잘못 쓴 메일 주소·두 번 받는 사람을 찾는다. CLI + WASM, 브라우저 앱 [apps/mailmerge](apps/mailmerge) |
 | [hanenc](crates/hanenc) | 한국어 글자 저장 방식 엔진: UTF-8·UTF-16·CP949 판별(이유와 확신도 포함), WHATWG euc-kr과 다이제스트 일치하는 CP949 코덱(못 담는 글자 보고), Unicode 17 NFC/NFD/NFKC/NFKD, 윈도우 파일 이름 검사 |
 | [zipkit](crates/zipkit) | 압축파일(ZIP) 엔진: 읽기(ZIP64, 데이터 디스크립터, 유니코드 경로 필드), 데이터를 건드리지 않고 이름만 다시 쓰기, 쓰기, DEFLATE 압축·풀기. 겹치는 항목(zip 폭탄 모양)은 거부. `no_std`·wasm |
 | [zipfix](crates/zipfix) | **압축파일 이름 고치기**: 맥과 윈도우를 오가며 깨진 ZIP 속 한글 이름(자소 분리, CP949)과 `__MACOSX` 찌꺼기를 안의 데이터는 건드리지 않고 고치는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/zipfix/dist/zipfix.html)) + CLI |
@@ -373,6 +374,10 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 #### 보내기 전 30초 점검
 
 엑셀 파일을 메일·단톡방·홈페이지에 올리기 전에 [`apps/sendcheck/dist/sendcheck.html`](apps/sendcheck/dist/sendcheck.html)을 내려받아 더블클릭하고 파일을 끌어다 놓는다. 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 "보이는 곳 / 숨은 곳" 두 단으로, 숨긴·아주 숨긴 시트, 숨긴 행·열, 필터로 가린 행, `;;;` 서식, 흰 글씨, 메모와 작성자, 피벗 표에 남은 원본, 외부 링크 값, 문서 정보(작성자·회사), 사진 위치 같은 숨은 곳마다 무엇이 몇 개 있고 그중 개인정보(이름·주민번호·전화·주소 등)가 몇 건인지 가린 예시(`홍*동`, `010-****-5678`)와 함께 보여 준다. **보내도 되는 사본 만들기**를 누르면 보이는 값을 바꾸지 않는 숨은 곳은 지우고(수식이 쓰는 숨긴 시트는 남긴다), 남는 숨은 곳의 개인정보는 가린 뒤, 만든 사본을 다시 점검해 "숨은 곳의 개인정보 106건 → 0건"처럼 보여 준다. 명령줄에서는 `sendcheck check 명단.xlsx`, `sendcheck copy 명단.xlsx 명단-보내기용.xlsx`.
+
+#### 이름 넣은 단체 문자 만들기
+
+학부모·고객 명단으로 단체 문자나 메일을 보내기 전에 [`apps/mailmerge/dist/mailmerge.html`](apps/mailmerge/dist/mailmerge.html)을 내려받아 더블클릭하고 명단(.xlsx, .xls, .csv)을 끌어다 놓거나 엑셀에서 표를 복사해 붙여 넣는다. 인터넷이 없어도 되고 명단은 그 컴퓨터 밖으로 나가지 않는다. `{보호자}님, {학생}이/가 3월 현장학습에 가요.`처럼 쓰면(열 이름 단추를 누르면 `{열}`이 들어간다) 사람마다 `김영희님, 김민수가 …`, `박정우님, 이서연이 …`처럼 조사까지 맞춘 문구와 바이트(단문·장문)가 바로 보이고, 빈 칸, 받는 사람이 없거나 휴대폰 번호가 아닌 줄, 엑셀이 앞의 0을 지운 번호(`1034567890` → `010-3456-7890`), 두 번 받는 사람, 이모지처럼 문자로 가지 않는 글자가 몇 행에 있는지 나온다. **문구 고치기**는 이모지를 비슷한 기호로 바꾸거나 지우고 한 가지로 쓴 조사(`{이름}은`)를 `{이름}은/는`으로 바꾼다. **엑셀로 받기**는 받는 사람·문구·바이트·확인할 점이 한 줄씩 든 파일을 만든다. 명령줄에서는 `mailmerge check -t '{이름}님 …' 명단.xlsx`, `mailmerge make -t '…' 명단.xlsx`, `mailmerge count '문구'`.
 
 #### 공문 보내기 전 표기 점검
 
