@@ -3,8 +3,8 @@
 //! [`format`] is a writer for the portable profile: it quotes only where it must, writes LF
 //! (or CRLF) line breaks, and then runs [`check`] on its own output. It returns bytes only
 //! when the check passes, so the output is read as the given table by every modelled
-//! reader; a value no portable document can hold (a carriage return, a NUL, a field over
-//! Python's limit, ...) is an error that names the rule and the cell.
+//! reader; a value no portable document can hold (a carriage return, a field over Python's
+//! limit, ...) is an error that names the rule and the cell.
 //!
 //! The output is canonical: formatting the table that [`crate::parse`] reads from it gives
 //! the same bytes again.
@@ -151,8 +151,6 @@ fn unportable(v: &[u8]) -> Option<Rule> {
     let Ok(s) = core::str::from_utf8(v) else { return Some(Rule::U01) };
     if v.contains(&b'\r') {
         Some(Rule::C01)
-    } else if v.contains(&0) {
-        Some(Rule::N01)
     } else if v.len() > FIELD_LIMIT && s.chars().count() > FIELD_LIMIT {
         Some(Rule::S01)
     } else {

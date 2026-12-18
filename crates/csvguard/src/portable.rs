@@ -50,8 +50,6 @@ pub enum Rule {
     F01,
     /// A backslash right before a quote inside a quoted field.
     X01,
-    /// A NUL character.
-    N01,
     /// papaparse would split the document on another delimiter.
     P01,
     /// papaparse finds no delimiter (strict profile only).
@@ -66,7 +64,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in report order.
-    pub const ALL: [Rule; 19] = [
+    pub const ALL: [Rule; 18] = [
         Rule::U01,
         Rule::B01,
         Rule::E01,
@@ -80,7 +78,6 @@ impl Rule {
         Rule::K02,
         Rule::F01,
         Rule::X01,
-        Rule::N01,
         Rule::P01,
         Rule::P02,
         Rule::S01,
@@ -104,7 +101,6 @@ impl Rule {
             Rule::K02 => "K02",
             Rule::F01 => "F01",
             Rule::X01 => "X01",
-            Rule::N01 => "N01",
             Rule::P01 => "P01",
             Rule::P02 => "P02",
             Rule::S01 => "S01",
@@ -134,7 +130,6 @@ impl Rule {
             Rule::K02 => "line of only spaces or tabs",
             Rule::F01 => "number of fields differs from the first record",
             Rule::X01 => "backslash before a quote inside a quoted field",
-            Rule::N01 => "NUL character",
             Rule::P01 => "papaparse guesses another delimiter",
             Rule::P02 => "papaparse finds no delimiter",
             Rule::S01 => "field longer than 131,072 characters",
@@ -181,7 +176,6 @@ impl Rule {
             Rule::X01 => {
                 "PHP fgetcsv's default escape character is a backslash: it does not end the field at that quote."
             }
-            Rule::N01 => "pandas cuts every value at its first NUL.",
             Rule::P01 => {
                 "papaparse guesses the delimiter from the first 10 rows and would split this document on another character."
             }
@@ -212,7 +206,6 @@ impl Rule {
             Rule::K02 => &[Pandas],
             Rule::F01 => &[Pandas, Go, Rust, CsvParse],
             Rule::X01 => &[Php],
-            Rule::N01 => &[Pandas],
             Rule::P01 => &[Papaparse],
             Rule::P02 => &[Papaparse],
             Rule::S01 => &[Python],
@@ -245,7 +238,6 @@ impl Rule {
             Rule::K02 => &[b"a\n \nc\n"],
             Rule::F01 => &[b"a,b\nc\n"],
             Rule::X01 => &[b"\"a\\\"\"\",b\n"],
-            Rule::N01 => &[b"a,b\0c\n"],
             Rule::P01 => &[b"a;b;c,d\ne;f;g,h\n"],
             Rule::P02 => &[b"a\nb"],
             Rule::S01 => &[],
@@ -428,9 +420,6 @@ fn check_doc(doc: &Document, text: Option<&str>, lines: &Lines, profile: Profile
                 out.push(lines.at(Rule::Z01, f.span.start));
                 z01 = true;
             }
-        }
-        if let Some(i) = src[rec.span.clone()].iter().position(|&b| b == 0) {
-            out.push(lines.at(Rule::N01, rec.span.start + i));
         }
     }
     // L02: Ruby's row separator is decided by the first LF of the whole document.
