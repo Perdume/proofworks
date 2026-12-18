@@ -29,7 +29,7 @@ pub enum Dialect {
     /// CPython 3.13 `csv.reader` (default `excel` dialect) over a file opened with
     /// `newline=''`.
     Python,
-    /// pandas 3.0 `read_csv(header=None, dtype=str, keep_default_na=False,
+    /// pandas 3.1 `read_csv(header=None, dtype=str, keep_default_na=False,
     /// na_filter=False)` (C engine).
     Pandas,
     /// Go 1.24 `encoding/csv`, a default `csv.NewReader`, records read with `Read`.
@@ -37,7 +37,7 @@ pub enum Dialect {
     /// Rust `csv` 1.3 (csv-core 0.1), a default `ReaderBuilder` with
     /// `has_headers(false)` (the header row is reported as a row), `records()`.
     Rust,
-    /// papaparse 5.5 `Papa.parse(text)` with no configuration.
+    /// papaparse 5.7 `Papa.parse(text)` with no configuration.
     Papaparse,
     /// Node.js `csv-parse` 6.1, the synchronous `parse(text)` with no options.
     CsvParse,
@@ -61,12 +61,10 @@ pub struct Reading {
 
 /// The `error` of a [`Reading`] that the model did not follow to its end.
 ///
-/// pandas reads a line that starts with blanks, after a line ended by a lone carriage
-/// return, by going back in its input, and can read the same lines again (the 262,145
-/// rows of FINDINGS 2). The model follows that exactly while reading again stays within an
-/// allowance of 128 MiB (64 bytes for a row, 24 for a field, one for a byte of a value or
-/// a step of the tokenizer), which every document of the oracle corpus does. Past it the
-/// model stops with this error and no rows: it says nothing about what pandas returns.
+/// No model returns it since the pandas 3.1 model. It was the limit of the pandas 3.0
+/// model: pandas up to 3.0 could go back in its input and read the same lines again and
+/// again (the 262,145 rows of FINDINGS 2), and the model stopped once reading again passed
+/// an allowance of 128 MiB. pandas 3.1 never goes back before the start of the line.
 pub const RUNAWAY: &str = "runaway";
 
 impl Reading {
@@ -113,10 +111,10 @@ impl Dialect {
     pub fn describe(self) -> &'static str {
         match self {
             Dialect::Python => "Python 3.13 csv.reader(open(path, newline=''))",
-            Dialect::Pandas => "pandas 3.0 read_csv(path, header=None, dtype=str, na_filter=False)",
+            Dialect::Pandas => "pandas 3.1 read_csv(path, header=None, dtype=str, na_filter=False)",
             Dialect::Go => "Go 1.24 encoding/csv NewReader(f).Read()",
             Dialect::Rust => "Rust csv 1.3 ReaderBuilder::new().has_headers(false) .records()",
-            Dialect::Papaparse => "papaparse 5.5 Papa.parse(text)",
+            Dialect::Papaparse => "papaparse 5.7 Papa.parse(text)",
             Dialect::CsvParse => "csv-parse 6.1 parse(text) (csv-parse/sync)",
             Dialect::Ruby => "Ruby 3.3 csv 3.2 CSV.new(text).each",
             Dialect::Php => "PHP 8.3 fgetcsv($stream)",

@@ -53,13 +53,13 @@ CASES = [
     ("blank-line", "a,b\n\nc,d\n", "K01: [], [null], [\"\"], skipped, or an error"),
     ("blank-line-one-column", "a\n\nc\n", "K01 in a one-column file"),
     ("whitespace-line", "a\n \nc\n", "K02: pandas skips a line of spaces"),
-    ("cr-space-loop", ",\n\r a", "pandas returns 262,145 rows for these 5 bytes"),
-    ("buffer-overflow", "x\ny\r  a", "pandas fails with 'Buffer overflow caught'"),
+    ("cr-space-loop", ",\n\r a", "pandas up to 3.0 returned 262,145 rows for these 5 bytes; 3.1 returns two"),
+    ("buffer-overflow", "x\ny\r  a", "pandas up to 3.0 failed with 'Buffer overflow caught'; 3.1 returns three rows"),
     # Field counts
     ("ragged-short", "a,b\nc\n", "F01: errors, padding or ragged rows"),
     ("ragged-long", "a,b\nc,d,e\n", "F01: pandas fails on a long row"),
     # Values
-    ("nul", "a,b\x00c\n", "N01: pandas cuts the value at the NUL"),
+    ("nul", "a,b\x00c\n", "a NUL in a value: read alike since pandas 3.1 (up to 3.0 pandas cut the value at the NUL)"),
     ("empty-unquoted", "a,,c\n", "Z01: Ruby reads nil"),
     ("empty-quoted", "a,\"\",c\n", "a quoted empty value is \"\" everywhere"),
     ("final-line-break", "a,b,c\n", "T01: papaparse adds a row [\"\"]"),

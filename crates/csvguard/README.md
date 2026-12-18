@@ -4,7 +4,7 @@ Read CSV without losing a byte, and know how every popular reader will read it.
 
 The same CSV file is routinely read as different tables by different programs, without an
 error on either side: Go deletes the CR of a CRLF inside quotes (in RFC 4180's own
-example), pandas turns 5 bytes into 262,145 rows, papaparse splits `a;b;c,d` on semicolons,
+example), pandas silently drops a line of spaces, papaparse splits `a;b;c,d` on semicolons,
 PHP lets a Windows path ending in `\` swallow the closing quote, five readers keep a BOM in
 the first header. [FINDINGS.md](FINDINGS.md) lists what was found.
 
@@ -14,10 +14,10 @@ models of eight readers, each checked against the real one:
 | id | reader (as modelled) |
 |---|---|
 | `python` | CPython 3.13 `csv.reader(open(path, newline=''))` |
-| `pandas` | pandas 3.0 `read_csv(path, header=None, dtype=str, na_filter=False)`, C engine |
+| `pandas` | pandas 3.1 `read_csv(path, header=None, dtype=str, na_filter=False)`, C engine |
 | `go` | Go 1.24 `encoding/csv` `NewReader(f).Read()` |
 | `rust` | Rust `csv` 1.3 `ReaderBuilder::new().has_headers(false)` `.records()` |
-| `papaparse` | papaparse 5.5 `Papa.parse(text)` |
+| `papaparse` | papaparse 5.7 `Papa.parse(text)` |
 | `csv-parse` | csv-parse 6.1 `parse(text)` (`csv-parse/sync`) |
 | `ruby` | Ruby 3.3 `csv` 3.2 `CSV.new(text).each` |
 | `php` | PHP 8.3 `fgetcsv($stream)` |
@@ -83,7 +83,7 @@ dependencies and builds for `wasm32-unknown-unknown`; the binary needs `std`.
 * **Portable means portable.** A document that passes `check` is read as its RFC 4180
   table by all eight: checked on the models for every document of up to 6 characters over
   12 symbols (3,257,437 documents) and all corpus documents, and on the real readers for
-  the 230,591 portable short documents and 15,000 `fmt` outputs. [SPEC.md](SPEC.md) states
+  the 460,557 portable short documents and 15,000 `fmt` outputs. [SPEC.md](SPEC.md) states
   the profile and the argument.
 * **fmt is safe.** Its output passes `check` (it is checked before it is returned), is read
   back as the input table by all eight models, and is canonical.
@@ -117,8 +117,6 @@ one symbol deeper.
 * The models take text: decoding (U01) is described, not modelled.
 * Readers are modelled with the default options of the call shown above; other options
   (pandas' `skip_blank_lines=False`, csv-parse's `relax_quotes`, ...) are other readers.
-* Where pandas 3.0 reads the same lines again and again (finding 2), the model follows it
-  up to an allowance of 128 MiB for the rows that makes. Past it the reading ends with the
-  error kind `runaway`, which is the model's limit and not an answer of pandas:
-  `Reading::beyond_model()` tells the two apart, and `lint` says that the file was not
-  followed to its end. Every document of the corpus stays within the allowance.
+* pandas 3.1 may read a local file of 5 MB or more, named by its path, in several threads
+  at once (`_read_csv_parallel`). The model is of the serial reader, which pandas uses for
+  a buffer, for a smaller file and wherever the parallel read gives up.
