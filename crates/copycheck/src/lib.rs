@@ -137,6 +137,11 @@ fn junk(name: &str) -> bool {
 
 /// A dropped file, or the files of a dropped archive (one level: an archive inside is refused).
 fn unpack<'a>(input: &Input<'a>, out: &mut Vec<Unpacked<'a>>, budget: &mut usize, ignored: &mut usize) {
+    if junk(&input.name.replace('\\', "/")) {
+        // a folder dropped whole brings its .DS_Store and Thumbs.db along
+        *ignored += 1;
+        return;
+    }
     if !input::is_zip(input.bytes) {
         out.push(Unpacked::File(input.name.clone(), input.bytes.into()));
         return;

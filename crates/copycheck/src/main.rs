@@ -17,8 +17,8 @@ copycheck: 과제 서로 베낀 곳 찾기. 학생 과제 파일끼리 같은 �
   copycheck [옵션] 파일...       과제끼리 비교: 같은 구간이 있는 짝을 많이 겹친 순서로
   copycheck [옵션]               파일 경로를 표준입력에서 한 줄에 하나씩 읽음
   copycheck --text 파일          비교하는 글(파일에서 읽어 낸 본문)을 그대로 씀
-  파일: 한글(.hwp, .hwpx), 워드(.docx), .odt, PDF, 텍스트(.txt), 또는 이 파일들을 담은 .zip
-  (압축파일 안의 파일 하나하나가 과제 하나). -- 뒤는 모두 파일.
+  파일: 한글(.hwp, .hwpx), 워드(.docx), .odt, PDF, 텍스트(.txt), 이 파일들을 담은 .zip(압축파일
+  안의 파일 하나하나가 과제 하나), 또는 폴더(하위 폴더까지 모든 파일). -- 뒤는 모두 파일.
 
 옵션:
   --exclude 파일     모두가 받은 글(과제 안내문, 읽기 자료, 빈 양식): 이 글과 같은 부분은 베낀
@@ -82,6 +82,40 @@ fn parse(argv: Vec<String>) -> Result<Args, String> {
         }
     }
     Ok(a)
+}
+
+/// The files of a folder and its subfolders, in name order (symbolic links to folders are not
+/// followed).
+fn walk(dir: &std::path::Path, out: &mut Vec<String>, depth: usize) -> Result<(), String> {
+    let err = |e: std::io::Error| format!("{}: {e}", dir.display());
+    if depth > 32 {
+        return Err(format!("{}: folders nested too deep", dir.display()));
+    }
+    let mut entries = std::fs::read_dir(dir).map_err(err)?.collect::<Result<Vec<_>, _>>().map_err(err)?;
+    entries.sort_by_key(|e| e.file_name());
+    for e in entries {
+        let p = e.path();
+        let ft = e.file_type().map_err(err)?;
+        if ft.is_dir() {
+            walk(&p, out, depth + 1)?;
+        } else if ft.is_file() || (ft.is_symlink() && p.is_file()) {
+            out.push(p.to_str().ok_or_else(|| format!("{}: the name is not UTF-8", p.display()))?.to_string());
+        }
+    }
+    Ok(())
+}
+
+/// The operands with every folder replaced by the files in it.
+fn expand(operands: &[String]) -> Result<Vec<String>, String> {
+    let mut out = Vec::new();
+    for f in operands {
+        if f != "-" && std::path::Path::new(f).is_dir() {
+            walk(std::path::Path::new(f), &mut out, 0)?;
+        } else {
+            out.push(f.clone());
+        }
+    }
+    Ok(out)
 }
 
 fn read(path: &str) -> Result<Vec<u8>, String> {
@@ -157,16 +191,17 @@ fn run(args: Args) -> Result<bool, String> {
             }
         };
     }
+    let (files, exclude) = (expand(&args.files)?, expand(&args.exclude)?);
     let mut bytes = Vec::new();
-    for f in &args.files {
+    for f in &files {
         bytes.push(read(f)?);
     }
     let mut ex = Vec::new();
-    for f in &args.exclude {
+    for f in &exclude {
         ex.push(read(f)?);
     }
-    let inputs: Vec<Input> = args.files.iter().zip(&bytes).map(|(f, b)| Input::new(f, b)).collect();
-    let handouts: Vec<Input> = args.exclude.iter().zip(&ex).map(|(f, b)| Input::new(f, b)).collect();
+    let inputs: Vec<Input> = files.iter().zip(&bytes).map(|(f, b)| Input::new(f, b)).collect();
+    let handouts: Vec<Input> = exclude.iter().zip(&ex).map(|(f, b)| Input::new(f, b)).collect();
     let c = check(&inputs, &handouts, &args.opts);
     if c.docs.len() + c.skipped.len() < 2 {
         cli::usage_error(format!("need at least two assignment files, got {}", c.docs.len() + c.skipped.len()));
