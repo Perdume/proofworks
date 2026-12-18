@@ -28,7 +28,8 @@ python3 research/checkdigit/verify_code.py 10 research/checkdigit/codes/q10_L4_T
 cargo run -q --release -p checkdigit -- code -c single,transposition,twin research/checkdigit/codes/q10_L4_TW_z9.txt
 ```
 
-`make verify.checkdigit` runs both checkers on every code file and compares every count. The code is in the crate as
+`make verify.checkdigit` runs both checkers on every code file and compares every count. The properties are also proved
+in Lean 4 from the definitions (`lean/Checkdigit`, `z9_detects`; kernel check about 11 s). The code is in the crate as
 scheme `q10-l4` (`checkdigit gen -s q10-l4 123` → `1237`).
 
 **Re-find it** (minutes):
