@@ -1,0 +1,45 @@
+BEGIN:VCARD
+VERSION:4.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:·;한;;;
+FN:한 ·
+TEL:010-4625-3108
+TEL;TYPE=work,fax:010-6762-5872
+EMAIL:u20.0@example.com
+EMAIL:홍길동20.1@회사.한국
+NOTE:한뷁글é뷁aa(😀)\n가람초등학교🎄 =("👨‍👩‍👧
+ 한가람초등학교 글·가: 똠가람초등학교글\n\;1학년 
+ 2반0👨‍👩‍👧"가람초등학교한가람초등학교가
+ 학부모🎄가람초등학교|가\;|:한글é:👨‍👩‍👧
+ 글)\\
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;;;;
+FN:a–0
+ORG:a–0;😀=가람초등학교·
+TITLE:🎄
+EMAIL:u21.0@example.com
+EMAIL:u21.1@example.com
+ADR;TYPE=home:;;가람초등학교·👨‍👩‍👧가람초등학교\\"
+ 가람초등학교)=🎄가람초등학교학부모;;;;
+NOTE:👨‍👩‍👧\,한글뷁=글"뷁😀a~|똠\,1학년 2반
+ 😀👨‍👩‍👧\n😀한a뷁""0é🎄가~\n뷁글 \\\n()|\n
+ 😀글👨‍👩‍👧한\,"a\n한🎄뷁~(\,|a🎄뷁"""\\a0한
+ é\n"Z|🎄(a–가람초등학교가람초등학교똠글뷁뷁\n한é(a0
+ 글|~1학년 2반🎄|Z|
+BDAY:20091018
+CATEGORIES:é한
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:1학년 2반글;:|학부모;;;
+FN::한
+TEL;TYPE=cell:031-987-6543
+TEL;TYPE=cell:0505-123-4567
+TEL;TYPE=cell:070-1234-5678
+CATEGORIES:\;👨‍👩‍👧1학년 2반é,글,"한·
+URL:https://example.com/경로/22?q=1,2&x=a;b
+END:VCARD

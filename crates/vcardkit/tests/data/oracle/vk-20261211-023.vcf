@@ -1,0 +1,38 @@
+BEGIN:VCARD
+VERSION:4.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;제갈John;;;
+FN:제갈John
+ORG:한– a0:é\,;가
+TEL;TYPE=home:010-1062-0640
+EMAIL:홍길동230.0@회사.한국
+ADR;TYPE=home:;;\\\n~1학년 2반–가((a~a\,:가🎄\n가람초등학교;
+ ;;;
+UID:urn:uuid:82cf1755-1c84-84c6-8652-edb1e67588a7
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;;;;
+FN:)\;–뷁  \;~가람초등학교
+ORG:)\;–뷁  \;~가람초등학교
+TITLE:\\가· 똠
+TEL;TYPE=work:010-7108-2961
+EMAIL:a.b+231x0@mail.example.co.kr
+EMAIL:a.b+231x1@mail.example.co.kr
+NOTE:·가람초등학교é\\👨‍👩‍👧뷁가람초등학교("뷁
+ 가람초등학교é\\(글aé"👨‍👩‍👧한)학부모\;(학
+ 부모👨‍👩‍👧
+UID:urn:uuid:24e90018-2c43-830f-a105-1635de33c836
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:(😀);😀:a;;;
+FN:한학부모
+ORG:~ (  ·  \;:
+TEL;TYPE=cell:010-1234-5678
+TEL;TYPE=home:010-4444-5555
+CATEGORIES:뷁학부모)
+UID:urn:uuid:41a60071-4851-816d-94cb-c720da0b1cc0
+END:VCARD

@@ -266,6 +266,12 @@ JSON_CASES = [
     ("wdiff", ["--json", "{f:" + NASTY + "}", "{f:" + NASTY + "}"]),
     ("locarr", ["verify", "--json", "{f:# " + NASTY + "\nla 2 2 1 2 bar\n0 1\n1 0\n}", "{r:crates/locarr/catalog/anchors/LA_12_2^12.la}"]),
     ("locarr", ["locate", "--json", "{r:crates/locarr/catalog/anchors/LA_12_2^12.la}", "{f:" + "pass\n" * 11 + "fail # " + NASTY + "\n}"]),
+    ("vcardkit", ["check", "--json", "{f:BEGIN:VCARD\r\nVERSION:3.0\r\nN:" + NASTY + ";;;;\r\nFN:" + NASTY
+                  + "\r\nTEL;TYPE=CELL:" + NASTY + "\r\nEMAIL:" + NASTY + "\r\nEND:VCARD\r\n}",
+                  "{r:crates/vcardkit/tests/data/lint/utf16.vcf}", "{r:crates/vcardkit/tests/data/lint/not-utf8.vcf}"]),
+    ("vcardkit", ["show", "--json", "{f:BEGIN:VCARD\r\nVERSION:2.1\r\nN;CHARSET=UTF-8:" + NASTY + ";;;;\r\n"
+                  "NOTE;ENCODING=QUOTED-PRINTABLE:=E2=80=A8" + NASTY + "=\r\n=01\r\nEND:VCARD\r\n}"]),
+    ("vcardkit", ["show", "--json", "{r:crates/vcardkit/tests/data/export/samsung.vcf}"]),
     ("saenggibu", ["--json", "--area", "behavior", "{f:" + NASTY + " 토익 900점\n}"]),
     ("saenggibu", ["--batch", "{r:apps/saenggibu/tests/fixtures/class-high.xlsx}", "--json"]),
     ("saenggibu", ["--batch", "{f:이름,세특\n" + NASTY.replace('"', "'") + ",\"" + NASTY.replace('"', '""') + "\"\n}", "--json"]),
