@@ -319,6 +319,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [aidoc](crates/aidoc) | **AI 답변을 한글·워드 문서로**: ChatGPT·Claude·Gemini 답변(마크다운이나 웹 화면 복사)을 붙여넣으면 `**`·`#`·`|---|` 없이 제목·목록·표·코드가 살아 있는 .hwpx와 .docx로. 기본·보고서(1. 가. 1) 제목 번호)·공문(항목 기호, 붙임, 끝., 날짜·금액 표기) 양식, 기호 없는 깨끗한 글 복사. 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/aidoc/dist/aidoc.html)) + CLI. `mdparse`·`docxwrite`·`hwpxwrite`·`gongmun`·`zipkit` 묶음 |
 | [doctext](crates/doctext) | 문서 본문 추출 엔진: 워드(.docx)·한글(.hwpx)·ODT·TXT에서 문단과 제목 수준, 보이는 그대로의 목록 번호(`제1조`, `1.`, `가.`, `①`), 표(병합 칸 격자 유지), 각주·미주, 머리말·꼬리말을 따로, 변경 내용 추적은 반영·거부·둘 다 표시로, 숨은 글은 표시해 꺼냄. 옛 .hwp·.doc는 알아보고 HWPX·DOCX로 저장하라고 안내. LibreOffice가 저장한 무작위 문서 500개와 python-hwpx 문서 500개에서 원본 모델과 차이 0 |
 | [secretmask](crates/secretmask) | **비밀 키 가리개**: 로그·설정을 AI·이슈·메신저에 붙이기 전 API 키·토큰·비밀번호·개인 키를 가리고 받은 답을 되돌리는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/secretmask/dist/secretmask.html)) + CLI(`--check`로 pre-commit·CI). 엔진 [secretscan](crates/secretscan)이 검증 숫자·키 수식으로 진짜형과 문서 예시를 가름, `--pii`로 한국 개인정보(kpii)도 |
+| [pwko](crates/pwko) | 한국 사용자에 맞춘 **비밀번호 강도 검사** 엔진: 맞히는 데 드는 시도 횟수와 0~4점(zxcvbn 방식)에 영문 자판으로 친 한글(`dkssud` = 안녕), 한글·로마자 이름과 낱말, 한국식 생년월일·전화·주민등록번호 모양, 자판 따라 치기를 더해 무엇이 쉬운지 한국어로 설명. 유출 비밀번호 목록은 쓰지 않음. `no_std`, 의존성 0. 같은 낱말 목록의 zxcvbn 4.5.0과 2,062개 점수 일치, 두벌식 풀이는 파이썬 2차 구현과 11,172음절 일치. [데모 화면](apps/pwko)([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/pwko/dist/pwko.html), [WASM](crates/pwko-demo)) |
 | [secretscan](crates/secretscan) | 비밀값 탐지·가리기 엔진: API 키와 토큰(GitHub·npm·PyPI·Slack·AWS 등), JWT, 개인 키, URL과 설정 속 비밀번호를 찾고, 검증 숫자와 키 수식으로 진짜 형식과 문서 예시를 가름. 일부·전체·되돌릴 수 있는 가리기 |
 | [kakaolog](crates/kakaolog) | 카카오톡 대화 내보내기 판독 엔진: PC·안드로이드·아이폰 `.txt`(한국어·영어)와 PC·맥 `.csv`를 메시지 표(시각·보낸 사람·종류·글·원래 줄 번호)로 읽는다. 형식은 출처 달린 데이터 표([SPEC.md](crates/kakaolog/SPEC.md)), 메시지 안에 붙여 넣은 대화 줄은 고르지 않고 의심 표시(재현율: 한 줄 인용 99%, 묶음 99%) |
 | [sheetmerge](crates/sheetmerge) | **엑셀 합치기**: 지점·반·월별 엑셀·CSV 수십 개(압축파일도)를 한 표로. 제목 줄 밑 머리글 찾기, 순서·이름이 다른 열 맞추기(`금액(원)`=`금액`, `연락처`↔`전화번호`는 물어봄), 합계·빈 줄·중복 빼기, 출처 열, 0과 긴 번호를 지키는 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetmerge/dist/sheetmerge.html)) + CLI |
@@ -425,6 +426,10 @@ AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`]
 #### 생기부 글자수와 기재 금지 사항 점검
 
 [`apps/saenggibu/dist/saenggibu.html`](apps/saenggibu/dist/saenggibu.html)을 내려받아 더블클릭하고 학교급과 학년도를 고른 뒤 세특·행특 글을 붙여 넣는다. 인터넷이 없어도 되고 학생 기록은 그 컴퓨터 밖으로 나가지 않는다. 기재요령 각주대로 센 나이스 바이트가 영역 한도까지 얼마 남았는지, 넘으면 문장 끝 어디서 자르면 되는지 보여 주고, 공인어학시험·교외상·대학명·부모 직업처럼 적지 말라는 표현에 밑줄과 기재요령 쪽수를 단다. 반 전체 엑셀·CSV를 넣으면 학생마다 점검해 넘은 칸은 빨강, 금지 의심 칸은 노랑으로 칠하고 메모를 단 결과 엑셀을 준다. 규칙은 학년도마다 바뀌므로 화면의 학년도를 확인한다. 명령줄에서는 `saenggibu --batch 3반.xlsx -o 결과.xlsx`.
+
+#### 비밀번호가 얼마나 쉬운지 보기
+
+[`apps/pwko/dist/pwko.html`](apps/pwko/dist/pwko.html)을 내려받아 더블클릭하고 비밀번호를 친다. 인터넷이 없어도 되고 비밀번호는 저장하지도 보내지도 않는다. 치는 대로 0~4점 막대와 통과 여부, 맞히려면 몇 번 시도해야 하는지가 나오고, 찾은 조각(영문 자판으로 친 한글 `dkssud` = 안녕, 이름, 생일, 전화번호, 자판 따라 치기)마다 왜 쉬운지 한국어로 알려 준다. 처음에는 가린 채로 보여 주고 **보이기**를 눌러야 글자와 "한글 자판으로 치면: 안녕950315" 같은 풀이가 나온다. 통과 기준(기본 3점)과 "한국 패턴 끄기"(zxcvbn과 같은 검사)를 고를 수 있고, 아래에서 한/영 자판을 바꿔 볼 수 있다. 엔진은 [crates/pwko](crates/pwko).
 
 #### 자리 바꾸기·모둠 나누기
 

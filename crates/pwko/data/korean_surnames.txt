@@ -1,0 +1,96 @@
+# Korean surnames for pwko, written by hand for this crate (MIT OR Apache-2.0).
+# Hangul, tab, spellings in Latin letters: the ones people write most first,
+# then other common spellings and the Revised Romanization. The line order is
+# the rank, roughly the order of how many people carry the name (Statistics
+# Korea's census tables put Kim, Lee, Park, Choi, Jung first); not a count.
+김	kim gim
+이	lee yi rhee ri
+박	park bak pak
+최	choi choe
+정	jung jeong chung
+강	kang gang
+조	cho jo
+윤	yoon yun
+장	jang chang
+임	lim im rim
+한	han
+오	oh
+서	seo suh
+신	shin sin
+권	kwon gwon
+황	hwang
+안	ahn an
+송	song
+전	jeon jun chun
+홍	hong
+유	yoo yu you
+고	ko go
+문	moon mun
+양	yang
+손	son sohn
+배	bae
+백	baek paik baik
+허	heo huh hur
+남	nam
+심	shim sim
+노	noh roh no
+하	ha
+곽	kwak gwak
+성	sung seong
+차	cha
+주	joo ju
+우	woo
+구	koo gu ku
+민	min
+류	ryu yoo
+나	na
+진	jin
+지	ji jee
+엄	eom um
+채	chae
+원	won
+천	cheon chun
+방	bang
+공	kong gong
+현	hyun hyeon
+함	ham
+변	byun byeon
+염	yeom yum
+여	yeo yuh
+추	choo chu
+도	do doh
+소	so
+석	seok suk
+선	sun seon
+설	seol sul
+마	ma
+길	gil kil
+연	yeon yun
+위	wi wee
+표	pyo
+명	myung myeong
+기	ki gi
+반	ban
+라	ra la
+왕	wang
+금	geum keum
+옥	ok
+육	yuk
+인	in
+맹	maeng
+제	je
+모	mo
+탁	tak
+국	kook guk
+어	eo
+은	eun
+편	pyun pyeon
+용	yong
+예	ye
+경	kyung gyeong
+봉	bong
+남궁	namgoong namgung
+황보	hwangbo
+제갈	jegal
+선우	sunwoo seonu
+독고	dokgo
