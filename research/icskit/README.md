@@ -53,7 +53,8 @@ change: write the corpus again with both writers, run `oracle.py read` into
 * 2026-12-11: the committed corpus read identically (130 events); 600 fresh
   calendars (300 from each writer, `compare.sh 300 4242`) gave 1,659 events
   read identically.
-* 2026-12-18 (`make -C crates/icskit verify-full`, run twice): the corpus
+* 2026-12-18 (`make -C crates/icskit verify-full`, then its oracle and deep
+  parts once more): the corpus
   identical again; fresh runs with seeds 2318124522 and 2824611100 read
   1,679 and 1,682 events identically; the deep part read 1,000,000 fuzz
   inputs without a panic and 30,000 round-trip calendars (89,727 events)
