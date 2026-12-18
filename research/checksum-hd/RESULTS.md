@@ -86,7 +86,7 @@ lists the `L_w` behind the entries and their evidence.
 | 14 | 171 | exact | ? |
 | 15 | 88 | exact | ? |
 | 16 | 88 | exact | ? |
-| 17 | <= 88 | upper bound | ? (>= 60) |
+| 17 | 36 .. 88 | interval | ? (>= 60) |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -104,7 +104,7 @@ lists the `L_w` behind the entries and their evidence.
 | 13 | inf | odd weight: x+1 divides g |
 | 14 | 152 | [witness](witnesses/ecma_w14.txt), exhaustive below 176 |
 | 15 | inf | odd weight: x+1 divides g |
-| 16 | >= 15 | not searched |
+| 16 | >= 100 | [search](logs/ecma_w16.log), none below 100 |
 
 ### Jones (CRC-64/REDIS): `0xad93d23594c935a9`
 
@@ -152,13 +152,13 @@ lists the `L_w` behind the entries and their evidence.
 | 6 | 142,570 | exact | not listed |
 | 7 | 12,998 | exact | not listed |
 | 8 | 4,434 | exact | not listed |
-| 9 | 1,015 .. 4,434 | interval | not listed |
+| 9 | 1,676 | exact | not listed |
 | 10 | 1,015 | exact | not listed |
 | 11 | 522 | exact | not listed |
 | 12 | 337 | exact | not listed |
 | 13 | 219 | exact | not listed |
 | 14 | 149 | exact | not listed |
-| 15 | <= 149 | upper bound | not listed |
+| 15 | 63 .. 149 | interval | not listed |
 | 16 | <= 149 | upper bound | not listed |
 
 | w | L_w (min. degree) | evidence |
@@ -169,13 +169,13 @@ lists the `L_w` behind the entries and their evidence.
 | 5 | 142,634 | [witness](witnesses/nvme_w5.txt), exhaustive below 144,001 |
 | 6 | 13,062 | [witness](witnesses/nvme_w6.txt), exhaustive below 17,000 |
 | 7 | 4,498 | [witness](witnesses/nvme_w7.txt), exhaustive below 5,249 |
-| 8 | >= 1,079 | [search](logs/nvme_w8.log), none below 1,079 |
+| 8 | 1,740 | [witness](witnesses/nvme_w8.txt), exhaustive below 1,759 |
 | 9 | 1,079 | [witness](witnesses/nvme_w9.txt), exhaustive below 1,151 |
 | 10 | 586 | [witness](witnesses/nvme_w10.txt), exhaustive below 588 |
 | 11 | 401 | [witness](witnesses/nvme_w11.txt), exhaustive below 407 |
 | 12 | 283 | [witness](witnesses/nvme_w12.txt), exhaustive below 292 |
 | 13 | 213 | [witness](witnesses/nvme_w13.txt), exhaustive below 230 |
-| 14 | >= 13 | not searched |
+| 14 | >= 127 | [search](logs/nvme_w14.log), none below 127 |
 | 15 | >= 14 | not searched |
 
 ### ISO 3309 (CRC-64/GO-ISO): `0x000000000000001b`
@@ -283,8 +283,15 @@ lower bound for that weight). Commands are in the logs and witness headers;
 | 2026-12-18 01:28 | nvme | 12 | hdfast | 275 | none in [259, 275) | 605 |
 | 2026-12-18 01:39 | nvme | 12 | hdfast | 292 | **L = 283** | 766 |
 | 2026-12-18 01:51 | jones | 12 | hdfast | 337 | **L = 301** | 2,795 |
+| 2026-12-18 02:38 | nvme | 8 | hdfast | 1,250 | none in [1,079, 1,250) | 52 |
+| 2026-12-18 02:39 | nvme | 8 | hdfast | 1,401 | none in [1,250, 1,401) | 70 |
+| 2026-12-18 02:40 | nvme | 8 | hdfast | 1,570 | none in [1,401, 1,570) | 70 |
+| 2026-12-18 02:41 | nvme | 8 | hdfast | 1,759 | **L = 1,740** | 95 |
+| 2026-12-18 02:43 | ecma | 16 | hdfast | 100 | none below 100 | 1,012 |
+| 2026-12-18 03:07 | nvme | 14 | hdfast | 120 | none below 120 | 93 |
+| 2026-12-18 03:09 | nvme | 14 | hdfast | 127 | none in [120, 127) | 99 |
 
-53 runs; their wall times add up to 16.8 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time.
+60 runs; their wall times add up to 17.2 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time.
 
 <!-- runlog end -->
 

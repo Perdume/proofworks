@@ -46,6 +46,10 @@ theorem w6_witness : MultipleAt p 6 13062 :=
 theorem w7_witness : MultipleAt p 7 4498 :=
   multipleAt_of_check [0, 153, 355, 727, 1750, 3925, 4498] (by decide +kernel)
 
+/-- `witnesses/nvme_w8.txt`: a weight-8 multiple of degree 1,740. -/
+theorem w8_witness : MultipleAt p 8 1740 :=
+  multipleAt_of_check [0, 95, 133, 142, 568, 761, 1460, 1740] (by decide +kernel)
+
 /-- `witnesses/nvme_w9.txt`: a weight-9 multiple of degree 1,079. -/
 theorem w9_witness : MultipleAt p 9 1079 :=
   multipleAt_of_check [0, 107, 141, 148, 361, 431, 961, 987, 1079] (by decide +kernel)
@@ -82,8 +86,8 @@ structure Searches : Prop where
   w6 : NoneBelow p 6 13062
   /-- `logs/nvme_w7.log`: none below 4,498 (exact: the witness is the shortest). -/
   w7 : NoneBelow p 7 4498
-  /-- `logs/nvme_w8.log`: none below 1,079 (lower bound only). -/
-  w8 : NoneBelow p 8 1079
+  /-- `logs/nvme_w8.log`: none below 1,740 (exact: the witness is the shortest). -/
+  w8 : NoneBelow p 8 1740
   /-- `logs/nvme_w9.log`: none below 1,079 (exact: the witness is the shortest). -/
   w9 : NoneBelow p 9 1079
   /-- `logs/nvme_w10.log`: none below 586 (exact: the witness is the shortest). -/
@@ -94,6 +98,8 @@ structure Searches : Prop where
   w12 : NoneBelow p 12 283
   /-- `logs/nvme_w13.log`: none below 213 (exact: the witness is the shortest). -/
   w13 : NoneBelow p 13 213
+  /-- `logs/nvme_w14.log`: none below 127 (lower bound only). -/
+  w14 : NoneBelow p 14 127
 
 /-! ## The table: Koopman's entry for each Hamming distance -/
 
@@ -184,7 +190,7 @@ theorem hd8_lower (S : Searches) : HDAtLeast p 4498 8 :=
 theorem hd8 (S : Searches) : Entry p 8 4434 :=
   ⟨hd8_lower S, not_hdAtLeast w7_witness (by decide)⟩
 
-theorem hd9_lower (S : Searches) : HDAtLeast p 1079 9 :=
+theorem hd9_lower (S : Searches) : HDAtLeast p 1740 9 :=
   (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
     match v, hv with
     | 0, _ => noneBelow_zero p _
@@ -198,11 +204,9 @@ theorem hd9_lower (S : Searches) : HDAtLeast p 1079 9 :=
     | 8, _ => S.w8.mono (by decide)
     | _ + 9, hv => absurd hv (by omega)
 
-/-- HD = 9: between 1,015 and 4,434 data bits. -/
-theorem hd9 (S : Searches) : EntryIn p 9 1015 4434 :=
-  ⟨entry_exists w7_witness (by decide), fun k hk =>
-    ⟨by have := le_entry (hd9_lower S) hk; omega,
-     by have := entry_le w7_witness (by decide) hk; omega⟩⟩
+/-- HD = 9: exactly 1,676 data bits. -/
+theorem hd9 (S : Searches) : Entry p 9 1676 :=
+  ⟨hd9_lower S, not_hdAtLeast w8_witness (by decide)⟩
 
 theorem hd10_lower (S : Searches) : HDAtLeast p 1079 10 :=
   (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
@@ -309,10 +313,30 @@ theorem hd14_lower (S : Searches) : HDAtLeast p 213 14 :=
 theorem hd14 (S : Searches) : Entry p 14 149 :=
   ⟨hd14_lower S, not_hdAtLeast w13_witness (by decide)⟩
 
-/-- HD = 15: at most 149 data bits. -/
-theorem hd15 : EntryIn p 15 0 149 :=
+theorem hd15_lower (S : Searches) : HDAtLeast p 127 15 :=
+  (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
+    match v, hv with
+    | 0, _ => noneBelow_zero p _
+    | 1, _ => noneBelow_one p _
+    | 2, _ => order.1.mono (by decide)
+    | 3, _ => S.w3.mono (by decide)
+    | 4, _ => S.w4.mono (by decide)
+    | 5, _ => S.w5.mono (by decide)
+    | 6, _ => S.w6.mono (by decide)
+    | 7, _ => S.w7.mono (by decide)
+    | 8, _ => S.w8.mono (by decide)
+    | 9, _ => S.w9.mono (by decide)
+    | 10, _ => S.w10.mono (by decide)
+    | 11, _ => S.w11.mono (by decide)
+    | 12, _ => S.w12.mono (by decide)
+    | 13, _ => S.w13.mono (by decide)
+    | 14, _ => S.w14.mono (by decide)
+    | _ + 15, hv => absurd hv (by omega)
+
+/-- HD = 15: between 63 and 149 data bits. -/
+theorem hd15 (S : Searches) : EntryIn p 15 63 149 :=
   ⟨entry_exists w13_witness (by decide), fun k hk =>
-    ⟨Nat.zero_le _,
+    ⟨by have := le_entry (hd15_lower S) hk; omega,
      by have := entry_le w13_witness (by decide) hk; omega⟩⟩
 
 /-- HD = 16: at most 149 data bits. -/
@@ -329,15 +353,15 @@ theorem table (S : Searches) :
     Entry p 6 142570 ∧
     Entry p 7 12998 ∧
     Entry p 8 4434 ∧
-    EntryIn p 9 1015 4434 ∧
+    Entry p 9 1676 ∧
     Entry p 10 1015 ∧
     Entry p 11 522 ∧
     Entry p 12 337 ∧
     Entry p 13 219 ∧
     Entry p 14 149 ∧
-    EntryIn p 15 0 149 ∧
+    EntryIn p 15 63 149 ∧
     EntryIn p 16 0 149 :=
-  ⟨hd3, hd4 S, hd5 S, hd6 S, hd7 S, hd8 S, hd9 S, hd10 S, hd11 S, hd12 S, hd13 S, hd14 S, hd15, hd16⟩
+  ⟨hd3, hd4 S, hd5 S, hd6 S, hd7 S, hd8 S, hd9 S, hd10 S, hd11 S, hd12 S, hd13 S, hd14 S, hd15 S, hd16⟩
 
 /-- info: 'Checksum.Nvme.table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms table

@@ -1,0 +1,7 @@
+### 2026-12-18T02:43:20Z $ hdfast 0x42f0e1eba9ea3693 64 16 100
+hdfast w=16 N=100 lo=15 a=7 (2+5) b=8 (3+5) kbits=18 slots=2^17 |X|=1.489e10 |Y|=1.712e11 |X_t|~56790 threads=4 avx512
+tables in 6.1s: U=156849 V=71523144 P=4851 Q=71523144 (shared with V)
+RESULT poly=0x42f0e1eba9ea3693 width=64 w=16 N=100 L_w>=100 (none of degree < 100) secs=1012.4 probes=171200862756 inserts=14887031544 candidates=15743811 kbits=18 split=2+5/3+5
+### 2026-12-18T03:00:13Z $ hdfast 0x42f0e1eba9ea3693 64 16 106 --lo 100
+hdfast w=16 N=106 lo=100 a=7 (2+5) b=8 (2+6) kbits=19 slots=2^17 |X|=2.276e10 |Y|=1.076e11 |X_t|~43413 threads=4 avx512
+tables in 96.8s: U=5460 V=488814844 P=5460 Q=96560646

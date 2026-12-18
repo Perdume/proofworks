@@ -8,8 +8,11 @@ Each file states one generator's row of the HD table (RESULTS.md) as Lean theore
   * every witness is checked by the kernel (`MultipleAt p w D`, `decide +kernel`);
   * weight 2 is the order of x, proved from its prime factorization (`orderCheck`);
   * for ECMA-182 the odd weights are impossible (x + 1 divides g, `noneBelow_odd`);
-  * every exhaustive search is a field of the structure `Searches`, a hypothesis the
-    table theorems take: those searches ran outside Lean (logs/, cross-checked by
+  * for ECMA-182, weights 4 and 6 below degree 65,534 are proved in Lean without any
+    search (Checksum.Bch: g has the roots alpha, alpha^3, alpha^5 of x^15 + x + 1, a
+    BCH argument), so HD 7 and HD 8 hold outright;
+  * every other exhaustive search is a field of the structure `Searches`, a hypothesis
+    the table theorems take: those searches ran outside Lean (logs/, cross-checked by
     cross_check.py), and the Lean file says exactly which ones each cell uses.
 
 The numbers come from table.lengths(), the same function that writes RESULTS.md, so
@@ -26,6 +29,10 @@ from table import INF, POLYS  # noqa: E402
 
 LEAN = os.path.normpath(os.path.join(HERE, "..", "..", "lean", "Checksum"))
 NS = {"ecma": "Ecma", "jones": "Jones", "nvme": "Nvme", "iso": "Iso"}
+ALGEBRA = {  # (name, w) -> (Lean theorem `NoneBelow p w n` proved without search, n)
+    ("ecma", 4): ("Bch.ecma_w4", 65534),
+    ("ecma", 6): ("Bch.ecma_w6", 65534),
+}
 PRIMES = {  # prime factors of the order of x -> the Lean lemma proving them prime
     (3, 5, 17, 257, 641, 65537, 6700417): "primes_two_pow_64",
     (2, 7, 31, 151, 131071): "primes_ecma",
@@ -56,12 +63,30 @@ def render(name, title, poly, top):
     def odd(w):
         return even and w % 2 == 1
 
-    searched = [w for w in range(3, top) if not odd(w) and L[w][0] > w - 1]
     witnessed = [w for w in range(3, top) if L[w][1] != INF]
+    algebra = {w: ALGEBRA[name, w] for w in range(3, top) if (name, w) in ALGEBRA}
+
+    def lower(v, lo):
+        """The proof term for `NoneBelow p v lo`, v even (or any v without x + 1 | g)."""
+        if v in algebra and lo <= algebra[v][1]:
+            return f"w{v}_bch.mono (by decide)"
+        return f"S.w{v}.mono (by decide)"
+
+    cells = []  # (h, lo, hi, proof terms for v = 3 .. h - 1)
+    for h in range(3, top + 1):
+        lo = min(L[w][0] for w in range(2, h))
+        hi = min(L[w][1] for w in range(2, h))
+        terms = [None if odd(v) else lower(v, lo) for v in range(3, h)]
+        cells.append((h, lo, hi, terms))
+    used = {int(t[3:t.index(".", 2)]) for _, lo, _, ts in cells if lo > 64
+            for t in ts if t and t.startswith("S.")}
+    searched = [w for w in range(3, top) if w in used]
 
     out = []
     a = out.append
     a("import Checksum.Primes")
+    if algebra:
+        a("import Checksum.Bch")
     a("")
     a("/-!")
     a(f"# {title.replace('`', '')}: `0x{poly:016x}`")
@@ -75,8 +100,16 @@ def render(name, title, poly, top):
         a("upper bound of the table.")
     else:
         a("(weight 2), and every upper bound of the table.")
-    a("The exhaustive searches are the fields of `Searches`: they ran outside Lean, and each")
-    a("lower bound below takes them as a hypothesis.")
+    if algebra:
+        ws = " and ".join(str(w) for w in algebra)
+        bound = num(max(n for _, n in algebra.values()))
+        a(f"Weights {ws} below degree {bound} need no search: `Checksum.Bch` proves them from")
+        a("the roots `α`, `α^3`, `α^5` of `g` in `GF(2^15)` (a BCH argument).")
+        a("The other exhaustive searches are the fields of `Searches`: they ran outside Lean,")
+        a("and each lower bound below takes them as a hypothesis.")
+    else:
+        a("The exhaustive searches are the fields of `Searches`: they ran outside Lean, and each")
+        a("lower bound below takes them as a hypothesis.")
     a("-/")
     a("")
     a(f"namespace Checksum.{ns}")
@@ -104,6 +137,13 @@ def render(name, title, poly, top):
         a(f"theorem w{w}_witness : MultipleAt p {w} {e[-1]} :=")
         a(f"  multipleAt_of_check [{body}] (by decide +kernel)")
         a("")
+    if algebra:
+        a("/-! ## Weights proved without search (`Checksum.Bch`) -/")
+        a("")
+        for w, (thm, n) in algebra.items():
+            a(f"/-- No weight-{w} multiple below degree {num(n)} (`{thm}`). -/")
+            a(f"theorem w{w}_bch : NoneBelow p {w} {n} := {thm}")
+            a("")
     a("/-! ## The exhaustive searches (outside Lean) -/")
     a("")
     a("/-- What the logged searches showed: no weight-`w` multiple with lowest term `x^0` below")
@@ -120,11 +160,8 @@ def render(name, title, poly, top):
     a("")
 
     stmts, proofs = [], []
-    for h in range(3, top + 1):
-        lo = min(L[w][0] for w in range(2, h))
-        hi = min(L[w][1] for w in range(2, h))
-        uses = [w for w in range(3, h) if not odd(w)]
-        S = "(S : Searches) " if uses and lo > 64 else ""
+    for h, lo, hi, terms in cells:
+        S = "(S : Searches) " if lo > 64 and any(t and t.startswith("S.") for t in terms) else ""
         Sarg = " S" if S else ""
         if lo > 64:
             # lower bound: Hamming distance h holds at `lo` bits
@@ -134,11 +171,11 @@ def render(name, title, poly, top):
             a("    | 0, _ => noneBelow_zero p _")
             a("    | 1, _ => noneBelow_one p _")
             a("    | 2, _ => order.1.mono (by decide)")
-            for v in range(3, h):
-                if odd(v):
+            for v, t in zip(range(3, h), terms):
+                if t is None:
                     a(f"    | {v}, _ => noneBelow_odd p_par (by decide) _")
                 else:
-                    a(f"    | {v}, _ => S.w{v}.mono (by decide)")
+                    a(f"    | {v}, _ => {t}")
             a(f"    | _ + {h}, hv => absurd hv (by omega)")
             a("")
         if hi != INF:

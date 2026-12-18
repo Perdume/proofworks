@@ -1,0 +1,8 @@
+### 2026-12-18T03:07:57Z $ hdfast 0xad93d23594c93659 64 14 120
+hdfast w=14 N=120 lo=13 a=6 (1+5) b=7 (2+5) kbits=16 slots=2^17 |X|=3.470e9 |Y|=5.602e10 |X_t|~52950 threads=4 avx512
+tables in 15.5s: U=7021 V=182637273 P=119 Q=182637273 (shared with V)
+RESULT poly=0xad93d23594c93659 width=64 w=14 N=120 L_w>=120 (none of degree < 120) secs=92.6 probes=56017460733 inserts=3470108187 candidates=3993015 kbits=16 split=1+5/2+5
+### 2026-12-18T03:09:30Z $ hdfast 0xad93d23594c93659 64 14 127 --lo 120
+hdfast w=14 N=127 lo=120 a=6 (1+5) b=7 (2+5) kbits=17 slots=2^17 |X|=4.925e9 |Y|=2.841e10 |X_t|~37576 threads=4 avx512
+tables in 29.1s: U=7875 V=61585377 P=126 Q=244222650
+RESULT poly=0xad93d23594c93659 width=64 w=14 N=127 lo=120 (none of degree in [120, 127)) secs=99.4 probes=28413798267 inserts=4925156775 candidates=591527 kbits=17 split=1+5/2+5
