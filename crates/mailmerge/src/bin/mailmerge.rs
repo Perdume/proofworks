@@ -161,6 +161,9 @@ fn parse_args() -> Args {
             }
         }
     }
+    if matches!(a.cmd.as_str(), "check" | "make") && a.opts.template.is_empty() && a.opts_json.is_none() {
+        cli::usage_error("보낼 문구를 주세요: -t 문구 또는 -T 파일");
+    }
     a
 }
 
@@ -205,14 +208,23 @@ fn open(path: &str) -> Result<Book, (i32, String)> {
     read::read(path, &bytes).map_err(|p| (cli::EXIT_FAIL, format!("{path}: {}", p.message)))
 }
 
-fn print_findings(found: &[mailmerge::Finding]) {
+/// The findings, each per-person one with its first five people's notes.
+fn print_findings(m: &mailmerge::Merged) {
+    let found = findings(m);
     if found.is_empty() {
         println!("확인할 점: 없음");
         return;
     }
     println!("확인할 점:");
-    for f in found {
+    for f in &found {
         println!("  [{}] {}", f.check.severity().label(), f.message);
+        if f.lines.is_empty() {
+            continue;
+        }
+        let notes = m.messages.iter().flat_map(|msg| msg.notes.iter().map(move |n| (msg.line, n)));
+        for (line, n) in notes.filter(|(_, n)| n.check == f.check).take(5) {
+            println!("      {line}행: {}", n.message);
+        }
     }
 }
 
@@ -308,8 +320,7 @@ fn cmd_check(a: &Args) -> i32 {
         describe(path, &book, &report);
         let o = Options::from_json(&json::parse(&opts_text(a, Some(&book))).unwrap_or(Json::Null));
         let list = read::list(&book, o.sheet, o.header_row);
-        let m = mailmerge::merge(&list, &o);
-        print_findings(&findings(&m));
+        print_findings(&mailmerge::merge(&list, &o));
         show_fixed(&report);
         show_preview(&report, 3);
     }
@@ -360,7 +371,7 @@ fn cmd_make(a: &Args) -> i32 {
     describe(path, &book, &report);
     let o = Options::from_json(&j);
     let list = read::list(&book, o.sheet, o.header_row);
-    print_findings(&findings(&mailmerge::merge(&list, &o)));
+    print_findings(&mailmerge::merge(&list, &o));
     println!("\n저장했어요: {out}");
     cli::EXIT_OK
 }

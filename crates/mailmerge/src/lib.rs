@@ -37,6 +37,7 @@ pub mod wasm;
 
 use std::collections::BTreeMap;
 
+use hangulkit::Josa;
 use json::{Json, Obj};
 use ooxml::{SheetOptions, Value, WorkbookWriter};
 
@@ -457,9 +458,10 @@ pub fn merge(list: &List, opts: &Options) -> Merged {
             for s in &t.segs {
                 if let (Seg::Josa { pair, written, bare: true }, Some(field)) = (s, prev) {
                     let (c, w) = particle::forms(*pair);
+                    let ro = particle::choose(w, Josa::EuroRo).0;
                     general.push(Note::new(
                         Check::BareJosa,
-                        format!("‘{{{field}}}{written}’ → ‘{{{field}}}{c}/{w}’로 쓰면 이름마다 받침에 맞춰 줘요"),
+                        format!("‘{{{field}}}{written}’ → ‘{{{field}}}{c}/{w}’{ro} 쓰면 이름마다 받침에 맞춰 줘요"),
                     ));
                 }
                 prev = match s {
@@ -481,7 +483,8 @@ pub fn merge(list: &List, opts: &Options) -> Merged {
         Some(name) => match template::find_column(columns, name) {
             Some(c) => (Some(c), false),
             None => {
-                general.push(Note::new(Check::MissingToColumn, format!("받는 사람 열 ‘{name}’이 명단에 없어요")));
+                let i_ga = particle::choose(name, Josa::IGa).0;
+                general.push(Note::new(Check::MissingToColumn, format!("받는 사람 열 ‘{name}’{i_ga} 명단에 없어요")));
                 (None, false)
             }
         },
@@ -567,20 +570,18 @@ pub fn merge(list: &List, opts: &Options) -> Merged {
                 }
             }
             if !m.emoji.is_empty() {
-                let sims: Vec<String> = m
+                let fixes: Vec<String> = m
                     .emoji
                     .iter()
                     .take(8)
-                    .map(|e| {
-                        format!(
-                            "{e}→{}",
-                            measure::similar(e).filter(|s| !s.is_empty()).unwrap_or_else(|| String::from("(지움)"))
-                        )
+                    .map(|e| match measure::similar(e).filter(|s| !s.is_empty()) {
+                        Some(s) => format!("{e}→{s}"),
+                        None => format!("{e} 지움"),
                     })
                     .collect();
                 notes.push(Note::new(
                     Check::Emoji,
-                    format!("이모지: {} (바꿀 기호: {})", list_chars(&m.emoji), sims.join(" ")),
+                    format!("이모지: {} (고치기: {})", list_chars(&m.emoji), fixes.join(", ")),
                 ));
             }
             if !m.unencodable.is_empty() {
@@ -615,10 +616,12 @@ pub fn merge(list: &List, opts: &Options) -> Merged {
         notes.sort_by_key(|n| (std::cmp::Reverse(n.check.severity()), n.check));
         messages.push(Message { index, line: *line, to, to_ok, subject, text, bytes, subject_bytes, kind, notes });
     }
-    let bare_fix = !opts.fix_josa && !tpl.bare().is_empty();
-    let base = if bare_fix { tpl.with_both_forms() } else { opts.template.clone() };
-    let (fixed, replaced) = if email { (base, Vec::new()) } else { measure::replace_unsendable(&base) };
-    let fixed_template = (bare_fix || !replaced.is_empty()).then_some(fixed);
+    // pictures first: removing one can put a particle right after a field
+    let (base, replaced) =
+        if email { (opts.template.clone(), Vec::new()) } else { measure::replace_unsendable(&opts.template) };
+    let again = template::parse(&base);
+    let fixed = if !opts.fix_josa && !again.bare().is_empty() { again.with_both_forms() } else { base };
+    let fixed_template = (fixed != opts.template).then_some(fixed);
     Merged {
         channel: opts.channel,
         columns: columns.clone(),
@@ -718,7 +721,7 @@ pub fn list_json(book: &Book, list: &List) -> String {
 /// One message in a report.
 pub fn message_json(msg: &Message) -> String {
     Obj::new()
-        .num("row", msg.index)
+        .num("index", msg.index)
         .num("line", msg.line)
         .str("to", &msg.to)
         .bool("to_ok", msg.to_ok)

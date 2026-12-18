@@ -1,0 +1,19 @@
+{
+ "columns": [
+  "고객명",
+  "핸드폰",
+  "예약일",
+  "지점"
+ ],
+ "counts": {
+  "lms": 0,
+  "sms": 4,
+  "too-long": 0
+ },
+ "general": [
+  "missing-column"
+ ],
+ "header_row": 1,
+ "messages": 4,
+ "to_column": "핸드폰"
+}
