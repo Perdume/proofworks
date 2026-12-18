@@ -1,0 +1,333 @@
+---
+title: "How many bit errors do the 64-bit CRCs in use detect? Exhaustive searches and a Lean proof of their Hamming distance tables"
+subtitle: "proofworks research note OP-20"
+date: "{{date}}"
+---
+
+# Abstract
+
+Four 64-bit CRC generators carry most of today's 64-bit checksums: ECMA-182
+(xz, Go's `crc64.ECMA`), the ISO 3309 polynomial (Go's `crc64.ISO`), Jones (Redis)
+and the NVM Express polynomial (CRC-64/NVME, also called Rocksoft). For each
+Hamming distance HD, the useful number is the longest data word over which every
+error of HD − 1 or fewer bits is detected. Koopman's CRC Polynomial Zoo lists
+these numbers, but its 64-bit page has been under construction since 2019:
+the ECMA-182 and Jones rows have blank and lower-bound cells, and the NVMe
+polynomial is absent.
+
+We fill {{nsettled}} cells of those rows exactly, add the NVMe row
+({{nvme_exact}} of its 14 cells exact), and confine every remaining cell to an
+interval. Each upper bound is an explicit undetected error pattern; each lower
+bound is an exhaustive search, logged, run by one of five search engines that
+are cross-checked against brute force, an independent Python search,
+Koopman's published values and each other. A new meet-in-the-middle engine,
+`hdfast`, enumerates about $10^9$ candidate patterns per second on four cores
+and continues a search from where the log left off. Finally, a Lean 4 library
+(core only, no Mathlib) proves the reduction from Hamming distance to minimal
+multiples, checks every witness and the order of x in the kernel, proves the
+odd-weight facts for ECMA-182, and states each table row as a theorem whose only
+hypotheses are the logged exhaustive searches.
+
+# 1. The question
+
+A CRC with generator polynomial $g(x) = x^{64} + p(x)$ over GF(2) appends the 64
+remainder bits of $m(x)\,x^{64} \bmod g$ to a message $m$. A transmission error
+flips a set $E$ of bit positions of the codeword; it goes unnoticed exactly when
+$g$ divides $e(x) = \sum_{i \in E} x^i$, position $i$ being the coefficient of
+$x^i$ (the last codeword bit is $x^0$). A codeword with $k$ data bits has
+$n = k + 64$ bits, positions $0, \dots, n-1$.
+
+The CRC has Hamming distance at least $h$ at data length $k$ if every nonzero
+error of fewer than $h$ bits inside an $(k + 64)$-bit codeword is detected.
+Koopman's table [1] lists, for each $h$, the largest such $k$; we call it the
+entry $k_h$. Larger $h$ means fewer protected bits: $k_3 \ge k_4 \ge \dots$.
+
+All four generators have $p(0) = 1$ (a $+1$ term), as every CRC does. In normal
+form (bit $i$ of $p$ is the coefficient of $x^i$):
+
+| generator | used by | normal form $p$ |
+|---|---|---|
+| ECMA-182 [3] | xz, Go `crc64.ECMA` | `0x42f0e1eba9ea3693` |
+| ISO 3309 | Go `crc64.ISO`, SWISS-PROT | `0x000000000000001b` |
+| Jones [4] | Redis | `0xad93d23594c935a9` |
+| NVMe [5] | NVMe 64b Guard protection information | `0xad93d23594c93659` |
+
+# 2. From Hamming distance to minimal multiples
+
+Let $L_w$ be the smallest degree of a multiple of $g$ that has exactly $w$
+terms and lowest term $x^0$ ($L_w = \infty$ if there is none).
+
+**Theorem 1.** For every $h \ge 2$, the entry is
+$$k_h = \min(L_2, \dots, L_{h-1}) - 64.$$
+
+*Proof.* An undetected error $E$ with smallest position $m$ is $x^m f(x)$ with
+$f$ a multiple of $g$ of the same weight and lowest term $x^0$, because $g$ and
+$x$ are coprime ($p(0) = 1$). $E$ fits in $n$ bits iff $m + \deg f < n$, so the
+shortest codeword containing an undetected error of weight $w$ has $L_w + 1$
+bits. Hence HD $\ge h$ holds at $n$ bits iff $L_w \ge n$ for all $w < h$, and the
+largest such $n$ is $\min_{w<h} L_w$. Weights 0 and 1 never occur ($g \nmid x^m$).
+$\square$
+
+This is Lean theorem `Checksum.hdAtLeast_iff` (Section 6). Two consequences
+shape the work:
+
+* An **upper bound** $k_h \le D - 64$ needs one witness: a weight-$w$ multiple
+  of degree $D$ with $w < h$. Checking it is one polynomial division.
+* A **lower bound** $k_h \ge N - 64$ needs, for every $w < h$, the fact that no
+  weight-$w$ multiple with lowest term $x^0$ has degree below $N$. That is an
+  exhaustive search over all $\binom{N-1}{w-2}$ choices of the middle terms, or
+  an algebraic argument.
+
+Two algebraic facts remove whole weights:
+
+* **Weight 2** is the order of $x$ modulo $g$: $1 + x^e \equiv 0$ iff
+  $x^e \equiv 1$. For the primitive generators (ISO, Jones, NVMe) it is
+  $2^{64} - 1$; for ECMA-182, $g = (x+1)^2 m_1 m_3 m_5 p_{17}$ with $m_1$
+  primitive of degree 15 and $p_{17}$ primitive of degree 17, and the order is
+  $2 (2^{15}-1)(2^{17}-1) = 8{,}589{,}606{,}914$.
+* **Odd weights** are impossible when $(x+1) \mid g$, i.e. when $g(1) = 0$,
+  i.e. when $g$ has an even number of terms: every multiple then vanishes at 1
+  and has even weight. ECMA-182 is such a generator; ISO, Jones and NVMe are not.
+
+# 3. Search programs
+
+All programs work with remainders: $\mathrm{val}(S) = \sum_{e\in S} x^e \bmod g$,
+a 64-bit word, and $x^e \bmod g$ is computed by shifts and XORs (or by
+square-and-multiply for large $e$). A weight-$w$ multiple with lowest term
+$x^0$ is a set $\{0\} \cup S$ with $|S| = w - 1$ and $1 + \mathrm{val}(S) = 0$.
+Every program re-checks each multiple it reports against $x^e \bmod g$ before
+printing it, and every run, successful or not, is appended to a log with its
+command line, start time, duration and the number of candidates it enumerated.
+
+**`hdsearch tri`** (weight 3, any generator). Weight 3 asks for
+$1 + x^a = x^b$, $0 < a < b < N$. The program streams $x^i \bmod g$ for $i < N$
+in passes keyed by the top bits of the value, sorts each pass, and reports
+pairs of values that differ only in bit 0. Cost: $N$ evaluations and sorting
+$8N$ bytes in total; $N = 7.5 \cdot 10^9$ takes about ten minutes.
+
+**`hdsearch mitm`** (any generator, $w \ge 4$). Split $S$ into its
+$a = \lfloor (w-1)/2 \rfloor$ smallest elements $X$ and the $b = w - 1 - a$
+largest $Y$; then $1 + \mathrm{val}(X) = \mathrm{val}(Y)$. Both sides are
+generated one value partition (top bits) at a time from bucketed sub-tables, and
+matched through a hash table sized for the L2 cache. Cost: about
+$\binom{N}{b}$ lookups.
+
+**`zech`** (primitive generators). With $g$ primitive every nonzero remainder
+is a power of $x$. Writing the multiple as
+$(1 + \sum_{Z_1} x^z) + x^c (1 + \sum_{Z_2} x^z)$, both brackets are powers of
+$x$ and $c$ is a difference of discrete logarithms, so matching becomes a
+near-collision search in sorted logarithms. Logarithms in $\mathrm{GF}(2^{64})$
+use Pohlig–Hellman [7] over the smooth group order
+$2^{64}-1 = 3 \cdot 5 \cdot 17 \cdot 257 \cdot 641 \cdot 65537 \cdot 6700417$
+with full subgroup tables. Cost: $\binom{N}{(w-2)/2}$ logarithms. This is the
+idea of Didier and Laigle-Chapuy [8] for low-weight multiples.
+
+**`crtlog`** (ECMA-182). Its factors have degree at most 17, so
+$\mathbb{F}_2[x]/g$ is a product of small rings where logarithms are table
+lookups; equal coset keys and a Chinese-remainder difference give $c$. This
+settles ECMA weights 4 to 8 in minutes.
+
+**`hdfast`** (new; any generator, $w \ge 4$). The same $X$/$Y$ split as `mitm`,
+with independent code and a different data layout:
+
+1. All values are multiplied by a fixed $x^{M}$ ($M$ = `0x9E3779B97F4A7C15`).
+   This is a bijection on remainders, so it preserves every equation, but it
+   spreads the values: $x^e$ for $e < 64$ is a single bit, and without the
+   mixing, sets of small exponents gave keys and fingerprints that collided
+   20–45% of the time.
+2. The values are split into $2^k$ partitions by their top $k$ bits. For each
+   partition, every $X$ inserts $1 + \mathrm{val}(X)$ into a fingerprint filter
+   of $2^{17}$ 64-bit slots (1 MiB, inside the 2 MiB L2 cache), four 16-bit
+   fingerprints per slot; a slot that overflows becomes a wildcard.
+3. Every $Y$ of the partition probes the filter, eight at a time with AVX-512
+   gathers (a scalar loop where AVX-512 is missing). The few values that pass
+   (about $10^{-5}$ of the probes) are checked exactly against the $X$ side of
+   the partition, generated again and sorted.
+4. With `--lo LO` only multiples of degree in $[LO, N)$ are enumerated: the
+   continuation of an earlier search that found nothing below $LO$. A long
+   search is therefore a chain of short runs, each of which leaves a log line
+   for the range it covered; `logcov.py` merges the ranges, and a lower bound
+   is only claimed for degrees that some run covered.
+
+On four cores `hdfast` makes about $10^9$ probes per second; on NVMe weight 10
+below 401 it took 82 s where `hdsearch mitm` took 155 s.
+
+**Driver.** `run_search.py` grows $N$ by a fixed factor (5–15%) until a
+multiple appears; the first run that finds one has enumerated every degree
+below its $N$, so its smallest multiple is $L_w$, and the witness file records
+it together with the exhaustive bound.
+
+# 4. How the results are checked
+
+* **Witnesses**, three times: Python integers (`verify_witnesses.py`), the Rust
+  crate (`checksum witness`), and the Lean kernel (Section 6).
+* **Search programs** (`cross_check.py`, `hdfast_brute.py`, both in
+  `make verify.checksum`): against plain enumeration of every subset up to
+  degree 40 on nine 8- to 16-bit CRCs, and for `hdfast` on twelve small CRCs,
+  comparing the full set of minimum-degree multiples on both the AVX-512 and
+  scalar paths, with and without `--lo`; against an independent incremental
+  Python search below 2,000 bits on the CRC-64s, CRC-32 and CRC-32C; against
+  Koopman's published CRC-32 and CRC-32C rows entry by entry; and engine
+  against engine (`crtlog`, `zech` and `hdfast` against `hdsearch`).
+* **Known values**: where Koopman's table has an exact entry, it is
+  reproduced (Section 5); none disagrees.
+* **Tables from files**: `table.py` derives every entry from the witness files
+  and logs; `gen_lean.py` derives the Lean statements from the same function, so
+  the markdown tables, the crate's built-in table and the Lean theorems cannot
+  disagree (the build fails if any is stale).
+
+# 5. Results
+
+{{tables}}
+
+**What is new.** Against Koopman's 2019 page: the ECMA-182 cells HD 7–16 (blank
+or lower bounds there) are exact; Jones HD 8–12 and 14 are exact; ISO HD 4
+(a lower bound there) is exact; the NVMe row is new. Every cell Koopman lists
+as exact is reproduced exactly.
+
+The searches behind the table are {{nruns}} logged runs, {{hours}} hours of
+wall time on four cores.
+
+## 5.1 ECMA-182: weight 6 has a proof
+
+Koopman's table stops at "HD = 7, 8: $\ge$ 32,768" for ECMA-182. The exact value
+is 65,470, and it follows from the structure of $g$, independently of the search.
+
+$g = (x+1)^2 m_1 m_3 m_5 p_{17}$ where $m_1 = x^{15} + x + 1$ is primitive (its
+root $\alpha$ has order $n = 32767$), $m_3$ and $m_5$ are the minimal
+polynomials of $\alpha^3$ and $\alpha^5$, and $p_{17}$ has degree 17
+(`ecma_bch.py` checks each fact). Let $f$ be a weight-6 multiple of $g$ with
+lowest term $x^0$ and degree $D < 2n$.
+
+1. Reduce the exponents of $f$ modulo $n$. Since $\alpha^n = 1$, the reduced
+   word $f'$ still vanishes at $\alpha, \dots, \alpha^6$, so it lies in the
+   length-$n$ BCH code of designed distance 7. It has weight at most 6, so
+   $f' = 0$: the exponents of $f$ cancel in pairs modulo $n$.
+2. All exponents lie in $[0, 2n)$, so a residue class holds at most $r$ and
+   $r + n$, and $f = (1 + x^n) h$ with $h$ a sum of three distinct powers.
+3. $n$ is odd, so $x + 1$ divides $1 + x^n$ exactly once, and $(x+1)^2 \mid f$
+   requires $(x + 1) \mid h$, i.e. $h(1) = 0$. But $h$ has three terms, so
+   $h(1) = 1$.
+
+Hence $L_6 \ge 2n = 65534$. Multiples of degree exactly 65534 exist, and the
+exhaustive `crtlog` search below 65,600 found 4,082 of them, all of the shape the
+proof leaves open, and none shorter. With $L_4 = 126765$ and odd weights
+impossible, HD 7 and 8 both hold up to exactly $65534 - 64 = 65{,}470$ bits.
+
+## 5.2 Open cells
+
+{{open}}
+
+Each open cell needs one more exhaustive search, of the size given; none needs a
+new idea. The weight-3 search for Jones HD 4 is the longest single run
+(about $1.2 \cdot 10^{10}$ evaluations, half an hour on four cores);
+the others are $10^{12}$ to $10^{13}$ probes for `hdfast`, hours each.
+
+# 6. The Lean proof
+
+The library `lean/Checksum` (Lean 4.36, core library only, `lake build --wfail`,
+no `sorry`; the whole library checks in about 25 seconds) states and proves the
+table rows.
+
+**Specification** (`Checksum/Spec.lean`, the only file a reader must trust).
+A remainder is a natural number below $2^{64}$; multiplying by $x$ is
+
+```lean
+def mulx (p u : Nat) : Nat :=
+  ((u <<< 1) % 2 ^ 64) ^^^ (if u.testBit 63 then p else 0)
+```
+
+and $x^e \bmod g$ is `syn p e`, $e$ steps of `mulx` from 1. An error pattern
+is a nonempty strictly increasing list of positions; `synSum p E` is the XOR of
+`syn p e` over it. `HDAtLeast p n h` says every pattern of $1..h-1$ positions
+below $n$ has `synSum ≠ 0`, and
+
+```lean
+def Entry (p h k : Nat) : Prop :=
+  HDAtLeast p (k + 64) h ∧ ¬ HDAtLeast p (k + 65) h
+```
+
+is Koopman's entry. `MultipleAt p w D` (a witness) and `NoneBelow p w N` (what
+a search shows) are the two statements about minimal multiples.
+
+**Proved theorems.**
+
+* `hdAtLeast_iff`: for odd $p < 2^{64}$,
+  `HDAtLeast p n h ↔ ∀ w < h, NoneBelow p w n` (Theorem 1). The proof shifts an
+  undetected pattern down to position 0, using that `mulx` is XOR-linear and,
+  for odd $p$, injective.
+* `entry_of`, `entry_le`, `le_entry`, `entry_exists`, `entry_unique`: how
+  witnesses and searches pin the entry; `hdAtLeast_64`: every error in at most
+  64 bits is detected.
+* `synPow_eq`: square-and-multiply (`mulmod`, shift-and-add over the bits of
+  the multiplier) computes `syn p e` for all $e < 2^{64}$. With it the kernel
+  evaluates $x^e \bmod g$ for $e \approx 10^{10}$ or $2^{64}$ in milliseconds,
+  and `multipleAt_of_check` turns one Boolean computation into a witness.
+* `orderCheck_sound`: the order certificate (an exponent $M$ with
+  $x^M = 1$, its prime factors $q$ with $x^{M/q} \ne 1$, each prime proved by
+  trial division) gives `NoneBelow p 2 M`; weight 2 is therefore proved, not
+  assumed, for all four generators.
+* `noneBelow_odd`: if $p$ has an odd number of set bits (i.e. $(x+1) \mid g$),
+  there is no multiple of odd weight. The proof tracks the parity of the 64
+  remainder bits, which `mulx` preserves.
+
+**The tables** (`Checksum/{Ecma,Jones,Nvme,Iso}.lean`, generated by
+`gen_lean.py`). Each file defines the generator, checks every witness by
+`decide +kernel`, proves the order of $x$, and collects the exhaustive searches
+as the fields of a structure `Searches`. Then, for instance,
+
+```lean
+theorem Checksum.Nvme.table (S : Searches) :
+    Entry p 3 18446744073709551551 ∧ Entry p 4 3279135603 ∧ ... ∧
+    EntryIn p 9 1015 4434 ∧ Entry p 10 1015 ∧ Entry p 11 522 ∧ ...
+```
+
+with `EntryIn p h lo hi` meaning that the entry exists and lies in
+$[lo, hi]$. The upper bound of every cell, the existence of every entry, and the
+cells that depend only on weights 2 and odd weights (HD 3 for all four
+generators, HD 4 for ECMA-182) are proved outright; the lower bounds take
+`Searches` as their only hypothesis. `#print axioms` shows `propext`,
+`Classical.choice` and `Quot.sound` and nothing else: no `native_decide`, no
+`sorry`.
+
+The searches stay hypotheses on purpose: the largest ones enumerate
+$10^{12}$ to $10^{13}$ candidate patterns, far beyond what the kernel can
+evaluate. The division of labour is the usual one for computer-assisted
+proofs: Lean checks the mathematics (the reduction, the witnesses, the orders,
+the parity argument) and states precisely which computational facts the table
+rests on; the computations are logged, repeatable (`rerun.sh`) and
+cross-checked (Section 4).
+
+# 7. Reproducing
+
+```sh
+make verify.checksum          # witnesses (Python, Rust), orders, ECMA proof
+                              # premises, cross-checks, tables up to date
+cd lean && make verify        # the Lean library (about 25 s)
+research/checksum-hd/rerun.sh quick   # re-run the shorter exact searches
+research/checksum-hd/rerun.sh all     # every search behind the table (hours)
+```
+
+# References
+
+1. P. Koopman, *CRC Polynomial Zoo*, 64-bit page,
+   <https://users.ece.cmu.edu/~koopman/crc/crc64.html> (last update 2019).
+2. P. Koopman and T. Chakravarty, "Cyclic redundancy code (CRC) polynomial
+   selection for embedded networks", *DSN 2004*.
+3. ECMA-182, *Data interchange on 12,7 mm 48-track magnetic tape cartridges —
+   DLT1 format*, 1992 (the CRC-64 polynomial used by xz).
+4. D. T. Jones, "An improved 64-bit cyclic redundancy check for protein
+   sequences", University College London, 2002 (as cited in Redis
+   `src/crc64.c`).
+5. NVM Express, *NVM Command Set Specification* 1.0b, §5.2 (64b CRC protection
+   information), 2021; Linux `lib/crc64.c` (CRC64-NVME).
+6. G. Castagnoli, S. Bräuer and M. Herrmann, "Optimization of cyclic
+   redundancy-check codes with 24 and 32 parity bits", *IEEE Transactions on
+   Communications* 41(6), 1993.
+7. S. Pohlig and M. Hellman, "An improved algorithm for computing logarithms
+   over GF(p) and its cryptographic significance", *IEEE Transactions on
+   Information Theory* 24(1), 1978.
+8. F. Didier and Y. Laigle-Chapuy, "Finding low-weight polynomial multiples
+   using discrete logarithm", *ISIT 2007*, pp. 1036–1040.
+9. L. de Moura and S. Ullrich, "The Lean 4 theorem prover and programming
+   language", *CADE-28*, 2021.

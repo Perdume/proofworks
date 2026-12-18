@@ -27,10 +27,12 @@ make lean          # elan fetches the pinned toolchain on first use
 | `Sortnet` | `crates/sortnet` | the 0-1 principle, a sound checker, and that the stored networks for 28 to 32 keys and the 8-, 16- and 32-key kernel networks sort every input of every total preorder ([details](Sortnet/README.md)) | ~17 s |
 | `Covarr` | `crates/covarr` | every certificate in `catalog/` up to 50,000 cells is the covering array its header names; 16 exact covering array numbers ([details](Covarr/README.md)) | under a minute |
 | `Srscert` | `crates/srscert` | 45 residue-class theorems for the Collatz map and the `S` map, from the definition of the maps ([details](../research/collatz/RESULTS.md)) | ~4 min |
+| `Checksum` | `crates/checksum` (research OP-20) | the CRC-64 Hamming distance table rows of ECMA-182, Jones, NVMe and ISO: HD reduces to minimal multiples, every witness and the order of `x` are checked by the kernel, no odd weights for ECMA-182; lower bounds take the logged exhaustive searches as hypotheses ([details](Checksum/README.md)) | ~25 s |
 
 Generated sources: `Medianet/Kernels.lean` is generated from the `.mm` files by
 `Medianet/gen_kernels.py`; `make verify` here (target `medianet-sync`) and the medianet
-crate gate fail if it is stale. `Floatproof/Hits.lean` and `Floatproof/Cert*.lean` come from
+crate gate fail if it is stale. `Checksum/{Ecma,Jones,Nvme,Iso}.lean` come from
+`research/checksum-hd/gen_lean.py` (target `checksum-sync`, also in the checksum gate). `Floatproof/Hits.lean` and `Floatproof/Cert*.lean` come from
 `crates/floatproof/tools/lean_hits.py` and `lean_certs.py` (target `floatproof-sync`).
 
 ## Layout: one `lean_lib` per crate

@@ -1,9 +1,11 @@
-"""WIP (OP-20 round 2): compare hdfast with plain enumeration on 12 small CRCs, w = 3..8.
+"""Compare hdfast with plain enumeration on 12 small CRCs, w = 3..8.
 
     python3 -I hdfast_brute.py PATH/TO/hdfast
 
 Checks the minimum degree and the exact set of minimum-degree multiples, with and
-without --lo, scalar and AVX-512 paths, forced kbits and table splits.
+without --lo, on the scalar and the AVX-512 paths, with forced kbits and table
+splits (the code paths that small inputs would not otherwise reach). Exit 1 on
+any disagreement. Run by `make verify.checksum`.
 """
 import itertools, subprocess, sys
 EXE = sys.argv[1]
