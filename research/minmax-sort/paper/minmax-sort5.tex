@@ -44,8 +44,8 @@ principle, $M(n)$ is the least size of a fan-in-two monotone circuit that comput
 functions $\THR^n_1,\dots,\THR^n_n$. The values for $n=3,4$ and the bound $M(5)\ge 17$ are
 certified by DRAT proofs. The bound $M(5)\ge 18$ comes from an exhaustive search over sets of
 truth tables, organized by $442$ symmetry classes of four-gate prefixes and pruned by lower bounds
-from smaller instances of the same problem. The reduction from programs to circuits and the
-upper bounds are verified in Lean~4.
+from smaller instances of the same problem. The reduction from programs to circuits, the
+upper bounds and the whole of $M(3)=6$ are verified in Lean~4.
 \end{abstract}
 
 \section{Introduction}
@@ -82,7 +82,7 @@ results: the cases $n\le 4$ and $M(5)\ge 17$ are certified by DRAT proofs from a
 that shares no code with the search, and $M(5)\ge 18$ is the outcome of the search with
 budget $17$. Section~\ref{sec:lean} describes what is verified in Lean~4~\cite{Lean4}: the
 upper bounds and the reduction, so that the formal statement of $M(5)=18$ has exactly one
-hypothesis, the non-existence of a $17$-gate circuit.
+hypothesis, the non-existence of a $17$-gate circuit, and $M(3)=6$ with no hypothesis at all.
 
 \section{Programs and circuits}\label{sec:circuits}
 
@@ -394,11 +394,21 @@ circuit with exactly $m$ gates whose signals include the truth tables of $\THR^n
 \THR^n_n$ (the first half of Theorem~\ref{thm:reduction}), via a simulation between the run on
 bit-packed truth tables and a symbolic run that records one gate per write;
 \item \texttt{minOps5}: if every sorting circuit on five inputs has at least $18$ gates, then
-$M(5)=18$; likewise \texttt{minOps3} and \texttt{minOps4} with $6$ and $10$.
+$M(5)=18$; likewise \texttt{minOps3} and \texttt{minOps4} with $6$ and $10$;
+\item \texttt{minOps3\_eq}: $M(3)=6$ outright. A set of truth tables of three variables is a
+$256$-bit mask, and adding a gate adds $a\wedge b$ or $a\vee b$ for two members $a$, $b$, so the
+signals of a circuit with $d$ gates form a mask reachable in $d$ such steps from the mask of the
+inputs. The kernel walks the reachable masks level by level, removing repeats with a merge
+sort, and finds none within five steps that holds $\THR^3_1$, $\THR^3_2$ and $\THR^3_3$
+($1$, $7$, $34$, $132$ and $425$ masks on levels $0$ to $4$); soundness needs only that the
+sort keeps every member.
 \end{itemize}
 The axioms of these theorems are pinned in the build (\texttt{propext}, \texttt{Quot.sound},
-\texttt{Classical.choice}; no \texttt{native\_decide}). The circuit lower bounds enter as
-hypotheses: neither the SAT encoding nor the search is formalized.
+\texttt{Classical.choice}; no \texttt{native\_decide}). For $n=4,5$ the circuit lower bounds
+enter as hypotheses: neither the SAT encoding nor the search is formalized. The kernel search
+that settles $n=3$ in about a minute does not scale as it stands: its last step already
+generates $37{,}330$ masks (with repeats) of three variables, while five variables need masks of
+$2^{32}$ bits.
 
 \section{Reproduction}
 
