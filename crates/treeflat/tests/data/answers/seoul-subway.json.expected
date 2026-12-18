@@ -1,0 +1,20 @@
+findings:
+  medium partial-page line 0 x1: 전체 600건 중 2건만 들어 있어요. 나머지 페이지도 받아 함께 넣으면 모두 모여요
+format: json
+encoding: utf-8
+declared: -
+record path: CardSubwayStatsNew.row
+records: 2
+header: resultCode=INFO-000 resultMsg=정상 처리되었습니다 totalCount=600 pageNo=- numOfRows=-
+lists: CardSubwayStatsNew.row (2)
+columns:
+  USE_DT	text (code-like)
+  LINE_NUM	text
+  SUB_STA_NM	text
+  RIDE_PASGR_NUM	number
+  ALIGHT_PASGR_NUM	number
+  WORK_DT	text (code-like)
+rows: 2
+| USE_DT	LINE_NUM	SUB_STA_NM	RIDE_PASGR_NUM	ALIGHT_PASGR_NUM	WORK_DT
+| 20250115	1호선	서울역	50123.0	48210.0	20250118
+| 20250115	1호선	시청	24001.0	25520.0	20250118

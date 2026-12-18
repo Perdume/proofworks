@@ -1,0 +1,38 @@
+findings:
+  medium partial-page line 0 x1: 전체 23건 중 3건만 들어 있어요(pageNo 1, numOfRows 3). 나머지 페이지도 받아 함께 넣으면 모두 모여요
+format: json
+encoding: utf-8
+declared: -
+record path: response.body.items
+records: 3
+header: resultCode=00 resultMsg=NORMAL_CODE totalCount=23 pageNo=1 numOfRows=3
+lists: response.body.items (3)
+columns:
+  so2Grade	number
+  coFlag	text
+  khaiValue	number
+  so2Value	number
+  coValue	number
+  pm25Flag	text
+  pm10Flag	text
+  o3Grade	number
+  pm10Value	number
+  khaiGrade	number
+  pm25Value	number
+  sidoName	text
+  no2Flag	text
+  no2Grade	number
+  o3Flag	text
+  pm25Grade	number
+  so2Flag	text
+  dataTime	text
+  coGrade	number
+  no2Value	number
+  stationName	text
+  pm10Grade	number
+  o3Value	number
+rows: 3
+| so2Grade	coFlag	khaiValue	so2Value	coValue	pm25Flag	pm10Flag	o3Grade	pm10Value	khaiGrade	pm25Value	sidoName	no2Flag	no2Grade	o3Flag	pm25Grade	so2Flag	dataTime	coGrade	no2Value	stationName	pm10Grade	o3Value
+| 1		75	0.003	0.4			1	45	2	21	서울		1		2		2025-01-15 14:00	1	0.025	종로구	2	0.021
+| 	통신장애	-	-	-	통신장애	통신장애		-		-	서울	통신장애		통신장애		통신장애	2025-01-15 14:00		-	중구		-
+| 1		68	0.002	0.5			1	38	2	19	서울		1		1		2025-01-15 14:00	1	0.031	용산구	2	0.018

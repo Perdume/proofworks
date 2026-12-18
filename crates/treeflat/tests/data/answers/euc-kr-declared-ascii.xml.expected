@@ -1,0 +1,15 @@
+findings:
+  low single-record-object line 0 x1: 결과가 1건이라 목록(response.body.items.item) 대신 객체 하나로 왔어요: 1행으로 읽었어요
+  low declared-encoding line 1 x1: 인코딩 선언(EUC-KR)과 달리 글자가 모두 ASCII라 그대로 읽었어요
+format: xml
+encoding: utf-8
+declared: EUC-KR
+record path: response.body.items.item
+records: 1
+header: resultCode=00 resultMsg=NORMAL SERVICE. totalCount=1 pageNo=1 numOfRows=10
+columns:
+  stationName	text
+  pm10Value	number
+rows: 1
+| stationName	pm10Value
+| Jongno-gu	45

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  <response xmlns="urn:d" xmlns:ns1="urn:x">
+  <header>
+  <resultCode>00</resultCode>
+  <resultMsg>NORMAL SERVICE.</resultMsg>
+  </header>
+  <body>
+  <items>
+  <item>😀</item>
+  <item lang="a&quot;b">
+<법정동코드>
+<ns1:val>x y</ns1:val>
+<ns1:val/>
+<이름>1e999</이름>
+</법정동코드>
+<법정동코드>é</법정동코드>
+<x unit="20240101">
+  </x>
+<tags id="1,234">
+  </tags>
+<tags>
+  </tags>
+<item id='가' unit="NORMAL SERVICE.">1.5</item>
+</item>
+  <item>
+<ns1:val>back\slash</ns1:val>
+</item>
+  <item>é</item>
+  <item/>
+  </items>
+  <numOfRows>10</numOfRows>
+  <pageNo>1</pageNo>
+  <totalCount>5</totalCount>
+  </body>
+  </response>

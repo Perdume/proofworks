@@ -1,0 +1,11 @@
+findings:
+  high not-json-xml line 1 x1: JSON도 XML도 아니에요(첫 줄: Internal Server Error)
+format: -
+encoding: utf-8
+declared: -
+record path: -
+records: 0
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+columns:
+rows: 0
+| 

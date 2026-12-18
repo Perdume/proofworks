@@ -1,0 +1,23 @@
+findings:
+format: json
+encoding: utf-8
+declared: -
+record path: stores
+records: 2
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: stores (2)
+columns:
+  id	text (code-like)
+  name	text
+  addr.road	text
+  addr.zip	text (leading-zero)
+  tags	text
+  menus.name	text
+  menus.price	text (mixed)
+  open	text
+  rating	number
+  menus.hot	text
+rows: 2
+| id	name	addr.road	addr.zip	tags	menus.name	menus.price	open	rating	menus.hot
+| 1	김밥천국 종로점	서울특별시 종로구 종로 1	03154	분식;포장	김밥;라면	3500;4500	true	4.5	
+| 2	"Cafe ""Q"""	부산광역시 해운대구 해운대로 2	48058		아메리카노	4000	false		true

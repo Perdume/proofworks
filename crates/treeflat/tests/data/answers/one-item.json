@@ -1,0 +1,1 @@
+{"response": {"header": {"resultCode": "00", "resultMsg": "NORMAL_SERVICE"}, "body": {"items": {"item": {"stationName": "종로구", "pm10Value": "45", "dataTime": "2025-01-15 14:00"}}, "pageNo": 1, "numOfRows": 10, "totalCount": 1}}}

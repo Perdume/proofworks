@@ -1,0 +1,16 @@
+findings:
+  low single-record-object line 0 x1: 결과가 1건이라 목록(rows.row) 대신 객체 하나로 왔어요: 1행으로 읽었어요
+  low unknown-entity line 1 x1: 정의되지 않은 엔티티 &nbsp;: 쓴 그대로 두었어요
+  low unknown-entity line 1 x1: 정의되지 않은 엔티티 &copy;: 쓴 그대로 두었어요
+format: xml
+encoding: utf-8
+declared: -
+record path: rows.row
+records: 1
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+columns:
+  name	text
+  memo	text
+rows: 1
+| name	memo
+| 가&nbsp;나	&copy; 2025
