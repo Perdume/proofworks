@@ -173,3 +173,19 @@ fn pages_merge_into_one_table() {
         "fixtures: 2 pages (JSON + JSON, JSON + XML) merge into one 12-row table; a missing page and another answer are reported"
     );
 }
+
+#[test]
+fn explain_covers_the_gateway_codes() {
+    // data.go.kr's gateway table (selectErrCodePopupView.do, 2026-12-18): 23 and 29, and the
+    // three names code 20 comes with.
+    let per_second = treeflat::explain("23", "LIMITED_NUMBER_OF_SERVICE_REQUESTS_PER_SECOND_EXCEEDS_ERROR");
+    assert!(per_second.contains("1초에"), "{per_second}");
+    assert!(treeflat::explain("LIMITED_NUMBER_OF_SERVICE_REQUESTS_PER_SECOND_EXCEEDS_ERROR", "").contains("1초에"));
+    assert!(treeflat::explain("22", "").contains("하루"));
+    assert!(treeflat::explain("29", "").contains("차단된 IP"));
+    assert!(treeflat::explain("20", "SERVICE_KEY_IS_NULL").contains("인증키가 없어요"));
+    assert!(treeflat::explain("20", "PERMISSION_DENIED").contains("접근 권한"));
+    let plain = treeflat::explain("20", "SERVICE ERROR");
+    assert!(plain.contains("serviceKey") && plain.contains("활용 신청"), "{plain}");
+    assert_eq!(treeflat::explain("05", ""), treeflat::explain("SERVICETIMEOUT_ERROR", ""));
+}
