@@ -179,15 +179,11 @@ fn check(args: Vec<String>) -> ExitCode {
 
 fn human_page(f: &str, p: &apidata::Page, findings: &[Finding]) -> String {
     let mut s = format!("{f}:");
-    let format = p.format.map_or("JSON·XML 아님", |x| if x == apidata::treeflat::Format::Json { "JSON" } else { "XML" });
+    let format =
+        p.format.map_or("JSON·XML 아님", |x| if x == apidata::treeflat::Format::Json { "JSON" } else { "XML" });
     let enc = p.encoding.map_or("", apidata::encoding_ko);
     s.push_str(&format!("\n  형식: {format} {enc}"));
-    if let Some(e) = &p.api_error {
-        s.push_str(&format!("\n  API 오류 {}: {}", e.code, e.explain));
-        if !e.message.is_empty() {
-            s.push_str(&format!(" [{}]", e.message));
-        }
-    }
+    // an API error is told by its finding (apidata/api-error), below
     if let Some(path) = &p.record_path {
         s.push_str(&format!("\n  목록: {path} ({}건, {}행)", commas(p.records), commas(p.rows)));
     }

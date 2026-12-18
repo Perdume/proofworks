@@ -191,7 +191,12 @@ fn generated_numbers_match_jsonguard() {
             let fields: Vec<String> = (0..cols)
                 .map(|c| {
                     if rng.below(10) == 0 {
-                        format!("\"v{c}\":{{\"x\":{},\"y\":[{},{}]}}", token(&mut rng), token(&mut rng), token(&mut rng))
+                        format!(
+                            "\"v{c}\":{{\"x\":{},\"y\":[{},{}]}}",
+                            token(&mut rng),
+                            token(&mut rng),
+                            token(&mut rng)
+                        )
                     } else {
                         format!("\"v{c}\":{}", token(&mut rng))
                     }

@@ -226,9 +226,7 @@ fn legacy_text(bytes: &[u8], r: &Report) -> Option<(String, usize)> {
     let declared = r.declared_encoding.as_deref().is_some_and(korean_legacy);
     let d = hanenc::detect(bytes);
     let enc = match d.encoding {
-        hanenc::Encoding::Cp949 | hanenc::Encoding::Mixed
-            if declared || d.confidence >= hanenc::Confidence::Medium =>
-        {
+        hanenc::Encoding::Cp949 | hanenc::Encoding::Mixed if declared || d.confidence >= hanenc::Confidence::Medium => {
             d.encoding
         }
         _ if declared => hanenc::Encoding::Cp949,
@@ -555,8 +553,7 @@ pub fn severity_ko(s: Severity) -> &'static str {
 /// errors), the columns (number or text, and why) and the findings.
 pub fn write(c: &Converted, target: Target) -> Output {
     let t = &c.table;
-    let mut out =
-        Output { target, filename: output_name(&c.pages, target), mime: target.mime(), ..Output::default() };
+    let mut out = Output { target, filename: output_name(&c.pages, target), mime: target.mime(), ..Output::default() };
     if t.columns.is_empty() {
         return out;
     }
@@ -619,7 +616,8 @@ fn write_xlsx(c: &Converted, out: &mut Output) {
         limits.push(format!("32,767자를 넘는 칸 {}개는 잘렸어요", rep.truncated_cells.len()));
     }
     if !rep.dropped_cells.is_empty() {
-        limits.push(format!("16,384열을 넘는 칸 {}개는 빠졌어요", rep.dropped_cells.iter().map(|d| d.1).sum::<usize>()));
+        limits
+            .push(format!("16,384열을 넘는 칸 {}개는 빠졌어요", rep.dropped_cells.iter().map(|d| d.1).sum::<usize>()));
     }
     if let Some(s) = rep.split_sheets.first() {
         limits.push(format!("1,048,576행을 넘어 시트 {}개로 나눴어요({})", s.len(), s.join(", ")));

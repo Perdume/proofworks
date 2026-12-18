@@ -208,7 +208,7 @@ function render() {
   renderColumns(r);
   renderResult(r);
   let k = 0;
-  for (const n of document.querySelectorAll('#out .step:not([hidden]) .n')) n.textContent = String(++k);
+  for (const n of document.querySelectorAll('#out .step:not([hidden]) > h3 > .n')) n.textContent = String(++k);
 }
 
 function renderDiagnosis(r) {
@@ -236,7 +236,8 @@ function renderPages(r) {
   const rows = r.files.map((p, i) => {
     const fmt = p.format ? (p.format === 'json' ? 'JSON' : 'XML') + (ENC[p.encoding] ? ` · ${ENC[p.encoding]}` : '') : '읽지 못함';
     const h = p.header;
-    const code = h.resultCode ? `${h.resultCode}${h.resultMsg ? ' ' + h.resultMsg : ''}` : '';
+    // an error's long message is in the state cell and the list above; the code is enough here
+    const code = h.resultCode ? `${h.resultCode}${h.resultMsg && !p.api_error ? ' ' + h.resultMsg : ''}` : '';
     const page = [h.totalCount && `전체 ${num(h.totalCount)}건`, h.pageNo && `${h.pageNo}쪽`, h.numOfRows && `쪽당 ${num(h.numOfRows)}건`].filter(Boolean).join(' · ');
     const mine = r.findings.filter((f) => f.file === i);
     const high = mine.find((f) => f.severity === 'high'), mid = mine.find((f) => f.severity === 'medium');
@@ -264,7 +265,7 @@ function renderPath(r) {
 function renderColumns(r) {
   $('cols-step').hidden = !r.columns.length && !drops.size;
   $('cols').innerHTML = r.columns.map((c) => {
-    const kind = c.kind === 'number' ? '<span class="kind n">숫자</span>' : '<span class="kind t">글자</span>';
+    const kind = c.kind === 'number' ? '<span class="kind k-num">숫자</span>' : '<span class="kind k-txt">글자</span>';
     const about = c.about ? esc(c.about) + ' · ' : '';
     const textBtn = c.kind === 'number' || c.forced
       ? `<button type="button" class="mini" data-act="text" data-name="${esc(c.name)}" aria-pressed="${c.forced}">글자로 두기</button>` : '';

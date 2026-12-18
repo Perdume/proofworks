@@ -81,7 +81,8 @@ table{width:100%;border-collapse:collapse;background:var(--card);border-radius:1
 th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
 th{font-size:14px;color:var(--soft);font-weight:700;background:var(--ice)}
 #pages td{font-size:15px}
-#pages td.name{font-weight:700}
+#pages th{white-space:nowrap}
+#pages td.name{font-weight:700;min-width:9em}
 #pages td.bad{color:var(--bad);font-weight:700}
 #pages td.warn{color:var(--warn);font-weight:700}
 #pages td.num{white-space:nowrap}
@@ -91,8 +92,8 @@ th{font-size:14px;color:var(--soft);font-weight:700;background:var(--ice)}
 .col .meta{color:var(--soft);font-size:13.5px}
 .col .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:2px}
 .kind{display:inline-block;font-size:12.5px;font-weight:800;border-radius:999px;padding:1px 9px;margin-right:6px}
-.kind.n{background:light-dark(#e1ecff,#13325a);color:light-dark(#1d4fa8,#9cc2ff)}
-.kind.t{background:light-dark(#dcf5ea,#0d3b2c);color:var(--ok)}
+.kind.k-num{background:light-dark(#e1ecff,#13325a);color:light-dark(#1d4fa8,#9cc2ff)}
+.kind.k-txt{background:light-dark(#dcf5ea,#0d3b2c);color:var(--ok)}
 .mini{font:inherit;font-size:13px;font-weight:700;min-height:36px;padding:3px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .mini:hover{border-color:var(--ink)}
 .mini[aria-pressed=true]{border-color:var(--ok);color:var(--ok)}
@@ -111,7 +112,7 @@ table.sheet thead th.rn{z-index:3}
 table.sheet th.txt::after{content:" 글자";font-size:11px;color:var(--ok);font-weight:700}
 table.sheet td.n{text-align:right;font-variant-numeric:tabular-nums}
 .more{color:var(--soft);font-size:14px}
-.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px 36px;border-top:1px solid var(--line)}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px 36px;border-top:1px solid var(--line)}
 .how h2{font-size:19px;margin:0 0 6px}
 .how p{margin:0;color:var(--soft)}
 .how b{color:var(--ink)}

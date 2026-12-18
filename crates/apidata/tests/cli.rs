@@ -130,7 +130,19 @@ fn json_summary_and_named_options() {
     let out = tmp.join("행사.xlsx");
     let r = run_in(
         &ins,
-        &["convert", "--json", "--join", " | ", "--drop", "place.addr.zip", "--text", "fee", "-o", out.to_str().unwrap(), "행사목록.json"],
+        &[
+            "convert",
+            "--json",
+            "--join",
+            " | ",
+            "--drop",
+            "place.addr.zip",
+            "--text",
+            "fee",
+            "-o",
+            out.to_str().unwrap(),
+            "행사목록.json",
+        ],
         None,
     );
     assert_eq!(r.code, 0, "{}", r.err);
@@ -195,7 +207,10 @@ fn check_reads_each_answer() {
     let r = run_in(&common::data().join("apt-pages/in"), &["check", "아파트매매_p1.xml"], None);
     assert_eq!(r.code, 0, "{}", r.err);
     let t = r.text();
-    assert!(t.contains("형식: XML") && t.contains("목록: response.body.items.item") && t.contains("머리 정보: totalCount"), "{t}");
+    assert!(
+        t.contains("형식: XML") && t.contains("목록: response.body.items.item") && t.contains("머리 정보: totalCount"),
+        "{t}"
+    );
     assert!(t.contains("글자 (") && t.contains("숫자"), "{t}");
     // an EUC-KR answer is decoded
     let r = run_in(&common::data().join("euc-kr/in"), &["check", "측정소별_실시간.xml"], None);

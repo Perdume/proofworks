@@ -12,8 +12,11 @@ pub fn data() -> PathBuf {
 
 /// The scenario directories, by name.
 pub fn scenarios() -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> =
-        std::fs::read_dir(data()).unwrap().map(|e| e.unwrap().path()).filter(|p| p.join("expect.tsv").exists()).collect();
+    let mut v: Vec<PathBuf> = std::fs::read_dir(data())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.join("expect.tsv").exists())
+        .collect();
     v.sort();
     assert!(v.len() >= 8, "fixture scenarios missing: run research/apidata/make_fixtures.py");
     v

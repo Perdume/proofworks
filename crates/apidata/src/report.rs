@@ -43,8 +43,7 @@ pub fn page_fields(p: &Page, whole: bool) -> Obj {
         Some(e) => Obj::new().str("code", &e.code).str("message", &e.message).str("explain", e.explain).end(),
         None => String::from("null"),
     };
-    let candidates =
-        array(p.candidates.iter().map(|(path, n)| Obj::new().str("path", path).num("length", *n).end()));
+    let candidates = array(p.candidates.iter().map(|(path, n)| Obj::new().str("path", path).num("length", *n).end()));
     let o = if whole { Obj::new().str("name", &p.name).bool("ok", p.ok) } else { Obj::new() };
     o.opt_str("format", p.format.map(treeflat::Format::as_str))
         .opt_str("encoding", p.encoding)
@@ -79,9 +78,10 @@ pub fn convert_json(inputs: &[String], c: &Converted, out: &Output, preview: usi
     all.extend(out.findings.iter());
     let ok = c.ok && !out.findings.iter().any(|f| f.severity == treeflat::Severity::High);
     let rows_shown = preview.min(c.table.rows.len());
-    let preview_rows = array((0..rows_shown).map(|r| {
-        array((0..c.table.columns.len()).map(|col| string(&cell_out(&c.table, r, col).unwrap_or_default())))
-    }));
+    let preview_rows =
+        array((0..rows_shown).map(|r| {
+            array((0..c.table.columns.len()).map(|col| string(&cell_out(&c.table, r, col).unwrap_or_default())))
+        }));
     let excel = match &out.xlsx_report {
         Some(r) => Obj::new()
             .num("truncated_cells", r.truncated_cells.len())

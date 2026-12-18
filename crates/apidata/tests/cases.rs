@@ -91,7 +91,10 @@ fn scenarios_give_their_tables() {
         }
     }
     assert!(cells > 300 && numbers > 90 && texts > 150, "too few cells checked: {cells} ({numbers} numbers)");
-    println!("cases: {} scenarios, {cells} workbook cells = expect.tsv ({numbers} numbers, {texts} text)", scenarios().len());
+    println!(
+        "cases: {} scenarios, {cells} workbook cells = expect.tsv ({numbers} numbers, {texts} text)",
+        scenarios().len()
+    );
 }
 
 fn numbers_in(s: &apidata::ooxml::reader::Sheet) -> usize {
