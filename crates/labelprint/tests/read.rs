@@ -143,8 +143,16 @@ fn the_persons_column_choice_wins() {
     let v = read(&xlsx(&rows), "{\"map\":{\"address\":2,\"name\":0}}");
     assert_eq!(map(&v), vec![-1, 2, -1, -1, 0, -1]);
     assert!(s(&preview(&v, 0), "address").starts_with("부산"));
-    // no address column: a note, no records
+    // fields left out are still found; a column given to one field leaves the other
     let v = read(&xlsx(&rows), "{\"map\":{\"name\":0}}");
+    assert_eq!(map(&v), vec![-1, 1, -1, -1, 0, -1]);
+    let v = read(&xlsx(&rows), "{\"map\":{\"org\":1}}");
+    assert_eq!(map(&v)[1], -1);
+    assert_eq!(map(&v)[3], 1);
+    let v = read(&xlsx(&rows), "{\"map\":{\"org\":1,\"address\":1}}");
+    assert_eq!((map(&v)[1], map(&v)[3]), (1, 1));
+    // no address column: a note, no records
+    let v = read(&xlsx(&rows), "{\"map\":{\"address\":-1}}");
     assert_eq!(rules(&v), vec![("no-address".to_string(), 0)]);
 }
 

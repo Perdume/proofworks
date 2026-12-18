@@ -297,10 +297,21 @@ pub fn records(table: &Table, header: bool, m: &Mapping) -> (Vec<Record>, Vec<(u
     (out, skipped)
 }
 
-/// Read the list with an optional mapping from the person (`None` fields: detect).
-pub fn list(table: &Table, header: Option<bool>, chosen: Option<Mapping>) -> List {
-    let (header, detected) = detect(table, header);
-    let mapping = chosen.unwrap_or(detected);
+/// Read the list with the columns the person chose (`(field, column or none)`; fields not
+/// named are detected). A column the person gives to one field leaves any other field it
+/// was detected for, unless they named that field too.
+pub fn list(table: &Table, header: Option<bool>, chosen: &[(Field, Option<usize>)]) -> List {
+    let (header, mut mapping) = detect(table, header);
+    for &(f, c) in chosen {
+        if c.is_some() {
+            for g in Field::ALL {
+                if g != f && mapping.get(g) == c && !chosen.iter().any(|(h, _)| *h == g) {
+                    mapping.set(g, None);
+                }
+            }
+        }
+        mapping.set(f, c);
+    }
     let columns = columns(table, header);
     let (records, skipped) = records(table, header, &mapping);
     List { header, columns, mapping, records, skipped }

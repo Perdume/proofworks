@@ -12,6 +12,8 @@ pub const MM_PER_PT: f64 = 25.4 / 72.0;
 pub const LEADING: f64 = 1.2;
 /// Smallest font size used (pt).
 pub const MIN_PT: f64 = 5.5;
+/// The largest font size a person may ask for (`max_pt`), in points.
+pub const MAX_PT: f64 = 28.0;
 /// Below this size a note says the text got small (pt).
 pub const SMALL_PT: f64 = 7.0;
 
@@ -319,7 +321,9 @@ pub fn pieces(r: &Record, opt: &Options) -> Vec<(String, bool, f64)> {
 pub fn fit(pieces: &[(String, bool, f64)], w: f64, h: f64, pad_x: f64, pad_y: f64, max_pt: f64) -> (Vec<Line>, bool) {
     let inner_w = (w - 2.0 * pad_x).max(1.0);
     let inner_h = (h - 2.0 * pad_y).max(1.0);
-    let top = max_pt.max(MIN_PT);
+    // a bounded start, so the quarter-point steps below always reach MIN_PT (1e308 - 0.25
+    // is 1e308, and NaN compares false)
+    let top = if max_pt.is_finite() { max_pt.clamp(MIN_PT, MAX_PT) } else { MIN_PT };
     let try_at = |pt: f64, wrapping: bool| -> Option<Vec<(String, f64, bool)>> {
         let mut lines: Vec<(String, f64, bool)> = Vec::new();
         for (text, bold, k) in pieces {
@@ -387,7 +391,7 @@ pub fn padding(t: &Template) -> (f64, f64) {
 /// The largest font size for a cell, unless the person set one.
 pub fn max_pt(t: &Template, opt: &Options) -> f64 {
     if let Some(p) = opt.max_pt {
-        return p.clamp(MIN_PT, 28.0);
+        return if p.is_finite() { p.clamp(MIN_PT, MAX_PT) } else { MAX_PT };
     }
     let (_, py) = padding(t);
     let inner_h = t.cell_h - 2.0 * py;

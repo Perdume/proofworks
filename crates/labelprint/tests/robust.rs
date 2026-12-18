@@ -72,3 +72,23 @@ fn big_lists_stay_quick() {
     eprintln!("robust: 5,000 addresses laid out in {:.0} ms ({} KB of markup)", took.as_secs_f64() * 1000.0, o.data.len() / 1024);
     assert!(took.as_secs_f64() < 5.0);
 }
+
+#[test]
+fn huge_font_sizes_are_bounded() {
+    // a size the person may not ask for (1e308 - 0.25 is 1e308; 1e400 reads as infinity):
+    // every template still lays out, at no more than 28 pt
+    let list = "김민준\t04524\t서울특별시 중구 세종대로 110\t2층 민원실\n".as_bytes();
+    for t in ["env-small", "env-large", "a4-8", "a4-65"] {
+        for p in ["1e308", "1e400", "-3", "0.001"] {
+            let o = format!("{{\"template\":\"{t}\",\"max_pt\":{p},\"sender\":\"서울특별시 중구 세종대로 110\",\"boxes\":true}}");
+            let out = labelprint::run("layout", list, o.as_bytes());
+            let v = labelprint::jv::parse(out.meta.as_bytes()).unwrap();
+            assert_eq!(labelprint::jv::u32_of(&v, "labels"), Some(1), "{t} {p}: {}", out.meta);
+            for b in labelprint::jv::arr_of(&v, "boxes") {
+                for l in labelprint::jv::arr_of(b, "lines") {
+                    assert!(labelprint::jv::f64_of(l, "pt").unwrap() <= 28.0 * 1.15 + 1e-9, "{t} {p}");
+                }
+            }
+        }
+    }
+}

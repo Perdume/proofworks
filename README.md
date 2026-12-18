@@ -331,6 +331,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [panelassign](crates/panelassign) | **위원 배정·상담 시간 배정**: 지원자마다 심사위원 r명을 같은 소속·신고한 이해충돌은 빼고, 위원 정원을 지키며, 분야가 맞는 위원으로 채우는 배정(빈 자리 최소 → 분야 안 맞는 배정 최소 → 점수 합 최대 → 부담 고르게)을 최소 비용 흐름으로 찾고 최적성 증명서를 붙이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/panelassign/dist/panelassign.html)) + CLI. 못 채운 자리는 "제척 n명, 정원 찬 위원 n명"으로 이유를 대고, 손 배정(앞에서부터)과 한 줄 비교. 상담·면접 시간 배정(1~3지망이나 구글 설문 체크박스, 배정 못 받는 사람 최소·1지망 최대), 안내 문구. 증명서 시트가 든 엑셀과 위원별 명단 .hwpx. [choicealloc](crates/choicealloc) 엔진 |
 | [clubassign](crates/clubassign) | **동아리·방과후·선택과목 희망 배정**: 구글 설문지·네이버 폼 내보내기(그리드 "희망 동아리 [1지망]" 열, CP949 CSV, 엑셀)와 정원을 넣으면 "미배정 최소" 또는 "1지망 최대" 정책의 가장 좋은 배정을 [choicealloc](crates/choicealloc) 최소 비용 흐름으로 찾아 학교 방식(1지망 추첨 후 남은 자리, 추첨 순서대로 고르기)과 막대로 나란히 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/clubassign/dist/clubassign.html)) + CLI. P31 600명에서 미배정 2명(흔한 방식은 추첨 20번 평균 72명). 철자 실수 묶기, 고정 배정·작년 동아리 제외·학년 우선, 공개 시드 추첨([drawproof](crates/drawproof)), 증명서 시트가 든 엑셀·동아리별 명단 .hwpx·CSV, 받은 엑셀을 다시 넣어 "최선"/"바뀐 결과" 확인 |
 | [fairdraw](crates/fairdraw) | **공정한 추첨기**: 경품·주차·동호수·발표 순서·조 편성 추첨을 아무도 미리 정할 수 없고 누구나 다시 확인하게. 약속 번호를 먼저 공지하고, 추첨일 로또 번호와 주최자의 비밀을 섞어 뽑고, 검증 기록을 이 파일 하나에 붙이면 같은 결과인지·약속과 같은지 확인하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/fairdraw/dist/fairdraw.html)) + CLI. 엑셀 명단, 전화번호 뒤 4자리, 등수별·대기 순번. [drawproof](crates/drawproof) 엔진 |
+| [labelprint](crates/labelprint) | **주소 라벨·봉투 인쇄**: 엑셀 주소록(.xlsx·.xls·CSV·붙여넣기)을 시중 A4 라벨지(8-65칸)나 규격 봉투·대봉투에 칸 맞춰 찍는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/labelprint/dist/labelprint.html)) + CLI. 인쇄 전에 옛 6자리·앞자리 0이 빠진·시·도가 다른 우편번호, 군위군·전남광주통합특별시·인천 영종·검단 같은 바뀐 지역, 같은 분 두 번을 행 번호로 알림. 시작 칸, 우편번호 순서, 인쇄 위치 맞추기, 자로 잰 라벨지. 인쇄한 PDF에서 글자가 칸 안, 정한 자리 1 mm 안인지 검증 |
 | [drawproof](crates/drawproof) | 검증 가능한 추첨 엔진: 비밀과 명단을 먼저 약속하고, 나중에 정해지는 공개 값을 섞어 치우침 없이 뽑고(SHA-256), 누구나 다시 확인할 수 있는 글 기록을 남김. `no_std` |
 | [img2pdf](crates/img2pdf) | **사진을 PDF로**: 서류 사진·스캔·캡처 여러 장을 PDF 하나로. JPEG은 그림 데이터를 한 바이트도 바꾸지 않고 넣고(화질 손실 0), 휴대폰 EXIF 방향대로 바로 세우고, 위치정보·촬영 정보는 빼고, 용량 상한을 주면 그 안으로 줄이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/img2pdf/dist/img2pdf.html)) + CLI. 자르기·비스듬한 문서 펴기, pypdf·poppler로 검증 |
 | [gongmun](crates/gongmun) | 공문서 표기 점검·자동 수정 엔진: 날짜 `2026. 12. 9.`·틀린 요일, 24시각제 시각, 금액 `금113,560원(금일십일만삼천오백육십원)`과 한글 불일치, 항목 기호 1.→가.→1)→가)→(1)→(가)→①→㉮, `끝.`·붙임, 쌍점·쉼표·괄호와 괄호 뒤 조사, 맞춤법·띄어쓰기·다듬은 말·극존칭. 규칙마다 2025 행정업무운영 편람 쪽수 |
@@ -393,6 +394,10 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 #### AI 답변을 한글·워드 문서로
 
 AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`](apps/aidoc/dist/aidoc.html)을 내려받아 더블클릭하고, 답변 아래 "복사" 단추로 복사한 글(또는 답변을 끌어 선택해 복사한 화면)을 위 칸에 붙여넣는다. 미리보기에서 기본·보고서·공문 양식을 고르고 **한글 문서 받기**(.hwpx)나 **워드 문서 받기**(.docx)를 누른다. 표는 표로, 목록은 목록으로, 코드는 고정폭 글꼴로 들어가고 `**`, `#`, `|---|` 같은 기호는 남지 않는다. 공문 양식은 제목을 1. 가. 1) 항목으로 바꾸고 끝에 "끝."을 붙이며 날짜·시각·금액 표기를 고친다. 메일이나 메신저에는 **깨끗한 글로 복사**. 명령줄에서는 `aidoc hwpx 답변.md --form gongmun`.
+
+#### 주소 라벨·봉투 인쇄
+
+가정통신문·초대장·연하장을 여러 곳에 보낼 때 [`apps/labelprint/dist/labelprint.html`](apps/labelprint/dist/labelprint.html)을 내려받아 더블클릭하고 엑셀 주소록(.xlsx·.xls·CSV, 엑셀에서 복사해 붙여넣기도 된다)을 끌어 놓는다. 우편번호·주소·상세주소·받는 분 열을 알아서 찾고(틀리면 고른다), 옛 6자리 우편번호, 엑셀이 지운 앞자리 0, 주소와 시·도가 다른 우편번호, 군위군(2023년 대구)·전남광주통합특별시·인천 영종구·검단구(2026년 7월) 같은 바뀐 지역, 같은 분 두 번을 행 번호와 함께 알려 준다. 라벨지(A4 8·10·14·16·18·21·24·65칸)나 봉투를 고르고 시작 칸, 귀하·님, 우편번호 순서를 정한 뒤 미리보기를 보고 **인쇄하기**(배율 100%, 여백 없음, 머리글·바닥글 끄기). 처음에는 칸 테두리 점선을 켜고 보통 종이에 찍어 라벨지와 겹쳐 보고, 밀리면 인쇄 위치를 mm 단위로 맞춘다. 주소록은 이 컴퓨터 밖으로 나가지 않는다. 명령줄에서는 `labelprint check 주소록.xlsx`, `labelprint print --template a4-24 -o 라벨.html 주소록.xlsx`.
 
 #### 한글(.hwp) 파일을 HWPX·워드로
 

@@ -118,18 +118,20 @@ fn file_name(title: &str) -> String {
     format!("{}.html", if s.is_empty() { "주소 라벨" } else { s.as_str() })
 }
 
-/// The mapping the person chose (`map` in the options), if any.
-fn mapping(o: &Value) -> Option<Mapping> {
-    let m = jv::get(o, "map")?;
-    if !matches!(m, Value::Object(_)) {
-        return None;
-    }
-    let mut out = Mapping::default();
-    for f in Field::ALL {
-        let c = jv::get(m, f.key()).and_then(jv::as_f64).filter(|x| *x >= 0.0 && *x < 10_000.0).map(|x| x as usize);
-        out.set(f, c);
-    }
-    Some(out)
+/// The columns the person chose (`map` in the options): a field given a column number
+/// takes that column, -1 (or anything but a number) means none, a field left out is found
+/// from the headings and values as usual.
+fn chosen(o: &Value) -> Vec<(Field, Option<usize>)> {
+    let Some(m @ Value::Object(_)) = jv::get(o, "map") else {
+        return Vec::new();
+    };
+    Field::ALL
+        .iter()
+        .filter_map(|&f| {
+            let v = jv::get(m, f.key())?;
+            Some((f, jv::as_f64(v).filter(|x| *x >= 0.0 && *x < 10_000.0).map(|x| x as usize)))
+        })
+        .collect()
 }
 
 /// Read the list with the options: the table, the records and the notes.
@@ -141,7 +143,7 @@ pub fn read(input: &[u8], o: &Value) -> Result<(table::Table, List, Vec<Finding>
         Some(Value::Bool(b)) => Some(*b),
         _ => None,
     };
-    let list = fields::list(&t, header, mapping(o));
+    let list = fields::list(&t, header, &chosen(o));
     let mut fs = check::check(&list);
     check::sort(&mut fs);
     Ok((t, list, fs))
@@ -173,7 +175,7 @@ pub fn options(o: &Value) -> Result<Options, String> {
     opt.skip_duplicates = jv::bool_of(o, "skip_duplicates", false);
     opt.offset_x = jv::f64_of(o, "offset_x").unwrap_or(0.0).clamp(-10.0, 10.0);
     opt.offset_y = jv::f64_of(o, "offset_y").unwrap_or(0.0).clamp(-10.0, 10.0);
-    opt.max_pt = jv::f64_of(o, "max_pt").filter(|x| *x > 0.0);
+    opt.max_pt = jv::f64_of(o, "max_pt").filter(|x| *x > 0.0).map(|x| x.min(layout::MAX_PT).max(layout::MIN_PT));
     opt.guides = jv::bool_of(o, "guides", false);
     opt.sender = jv::str_of(o, "sender").chars().filter(|c| *c == '\n' || !c.is_control()).take(500).collect();
     Ok(opt)
