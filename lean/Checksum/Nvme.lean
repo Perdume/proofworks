@@ -98,8 +98,8 @@ structure Searches : Prop where
   w12 : NoneBelow p 12 283
   /-- `logs/nvme_w13.log`: none below 213 (exact: the witness is the shortest). -/
   w13 : NoneBelow p 13 213
-  /-- `logs/nvme_w14.log`: none below 141 (lower bound only). -/
-  w14 : NoneBelow p 14 141
+  /-- `logs/nvme_w14.log`: none below 174 (lower bound only). -/
+  w14 : NoneBelow p 14 174
 
 /-! ## The table: Koopman's entry for each Hamming distance -/
 
@@ -313,7 +313,7 @@ theorem hd14_lower (S : Searches) : HDAtLeast p 213 14 :=
 theorem hd14 (S : Searches) : Entry p 14 149 :=
   ⟨hd14_lower S, not_hdAtLeast w13_witness (by decide)⟩
 
-theorem hd15_lower (S : Searches) : HDAtLeast p 141 15 :=
+theorem hd15_lower (S : Searches) : HDAtLeast p 174 15 :=
   (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
     match v, hv with
     | 0, _ => noneBelow_zero p _
@@ -333,8 +333,8 @@ theorem hd15_lower (S : Searches) : HDAtLeast p 141 15 :=
     | 14, _ => S.w14.mono (by decide)
     | _ + 15, hv => absurd hv (by omega)
 
-/-- HD = 15: between 77 and 149 data bits. -/
-theorem hd15 (S : Searches) : EntryIn p 15 77 149 :=
+/-- HD = 15: between 110 and 149 data bits. -/
+theorem hd15 (S : Searches) : EntryIn p 15 110 149 :=
   ⟨entry_exists w13_witness (by decide), fun k hk =>
     ⟨by have := le_entry (hd15_lower S) hk; omega,
      by have := entry_le w13_witness (by decide) hk; omega⟩⟩
@@ -359,7 +359,7 @@ theorem table (S : Searches) :
     Entry p 12 337 ∧
     Entry p 13 219 ∧
     Entry p 14 149 ∧
-    EntryIn p 15 77 149 ∧
+    EntryIn p 15 110 149 ∧
     EntryIn p 16 0 149 :=
   ⟨hd3, hd4 S, hd5 S, hd6 S, hd7 S, hd8 S, hd9 S, hd10 S, hd11 S, hd12 S, hd13 S, hd14 S, hd15 S, hd16⟩
 

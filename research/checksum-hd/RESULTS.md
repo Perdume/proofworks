@@ -90,7 +90,7 @@ lists the `L_w` behind the entries and their evidence.
 | 14 | 171 | exact | ? |
 | 15 | 88 | exact | ? |
 | 16 | 88 | exact | ? |
-| 17 | 58 .. 88 | interval | ? (>= 60) |
+| 17 | 60 .. 88 | interval | ? (>= 60) |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -108,7 +108,7 @@ lists the `L_w` behind the entries and their evidence.
 | 13 | inf | odd weight: x+1 divides g |
 | 14 | 152 | [witness](witnesses/ecma_w14.txt), exhaustive below 176 |
 | 15 | inf | odd weight: x+1 divides g |
-| 16 | >= 122 | [search](logs/ecma_w16.log), none below 122 |
+| 16 | >= 124 | [search](logs/ecma_w16.log), none below 124 |
 
 ### Jones (CRC-64/REDIS): `0xad93d23594c935a9`
 
@@ -126,7 +126,7 @@ lists the `L_w` behind the entries and their evidence.
 | 12 | 273 | exact | ? (>= 109) |
 | 13 | 237 | exact | ? (>= 88) |
 | 14 | 153 | exact | ? (>= 75) |
-| 15 | <= 153 | upper bound | ? (>= 66) |
+| 15 | 101 .. 153 | interval | ? (>= 66) |
 | 16 | <= 153 | upper bound | ? (>= 66) |
 
 | w | L_w (min. degree) | evidence |
@@ -143,7 +143,7 @@ lists the `L_w` behind the entries and their evidence.
 | 11 | 337 | [witness](witnesses/jones_w11.txt), exhaustive below 350 |
 | 12 | 301 | [witness](witnesses/jones_w12.txt), exhaustive below 337 |
 | 13 | 217 | [witness](witnesses/jones_w13.txt), exhaustive below 225 |
-| 14 | >= 13 | not searched |
+| 14 | >= 165 | [search](logs/jones_w14.log), none below 165 |
 | 15 | >= 14 | not searched |
 
 ### Rocksoft (CRC-64/NVME): `0xad93d23594c93659`
@@ -162,7 +162,7 @@ lists the `L_w` behind the entries and their evidence.
 | 12 | 337 | exact | not listed |
 | 13 | 219 | exact | not listed |
 | 14 | 149 | exact | not listed |
-| 15 | 77 .. 149 | interval | not listed |
+| 15 | 110 .. 149 | interval | not listed |
 | 16 | <= 149 | upper bound | not listed |
 
 | w | L_w (min. degree) | evidence |
@@ -179,7 +179,7 @@ lists the `L_w` behind the entries and their evidence.
 | 11 | 401 | [witness](witnesses/nvme_w11.txt), exhaustive below 407 |
 | 12 | 283 | [witness](witnesses/nvme_w12.txt), exhaustive below 292 |
 | 13 | 213 | [witness](witnesses/nvme_w13.txt), exhaustive below 230 |
-| 14 | >= 141 | [search](logs/nvme_w14.log), none below 141 |
+| 14 | >= 174 | [search](logs/nvme_w14.log), none below 174 |
 | 15 | >= 14 | not searched |
 
 ### ISO 3309 (CRC-64/GO-ISO): `0x000000000000001b`
@@ -333,8 +333,20 @@ lower bound for that weight). Commands are in the logs and witness headers;
 | 2026-12-18 04:36 | ecma | 16 | hdfast | 116 | none in [113, 116) | 1,000 |
 | 2026-12-18 04:53 | ecma | 16 | hdfast | 119 | none in [116, 119) | 1,132 |
 | 2026-12-18 05:12 | ecma | 16 | hdfast | 122 | none in [119, 122) | 1,600 |
+| 2026-12-18 06:02 | nvme | 14 | hdfast | 149 | none in [141, 149) | 315 |
+| 2026-12-18 06:03 | jones | 14 | hdfast | 120 | none below 120 | 90 |
+| 2026-12-18 06:04 | jones | 14 | hdfast | 127 | none in [120, 127) | 97 |
+| 2026-12-18 06:06 | jones | 14 | hdfast | 134 | none in [127, 134) | 138 |
+| 2026-12-18 06:08 | nvme | 14 | hdfast | 157 | none in [149, 157) | 670 |
+| 2026-12-18 06:08 | jones | 14 | hdfast | 141 | none in [134, 141) | 207 |
+| 2026-12-18 06:11 | jones | 14 | hdfast | 149 | none in [141, 149) | 281 |
+| 2026-12-18 06:16 | jones | 14 | hdfast | 157 | none in [149, 157) | 659 |
+| 2026-12-18 06:19 | nvme | 14 | hdfast | 165 | none in [157, 165) | 786 |
+| 2026-12-18 06:27 | jones | 14 | hdfast | 165 | none in [157, 165) | 830 |
+| 2026-12-18 06:32 | nvme | 14 | hdfast | 174 | none in [165, 174) | 1,421 |
+| 2026-12-18 06:32 | ecma | 16 | hdfast | 124 | none in [122, 124) | 1,690 |
 
-69 runs; their wall times add up to 19.6 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time on each machine (from 2026-12-18 06:00 UTC the NVMe and Jones weight-14 and -15 searches ran on two more 4-core machines).
+81 runs; their wall times add up to 21.6 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time on each machine. From 2026-12-18 06:00 UTC the searches were split over up to nine 4-core machines: the NVMe and Jones weight-14 and -15 searches on one machine each, and the ECMA-182 weight-16 search one degree per run (`run_range.py`) on five, each taking every fifth degree; the logs of all machines are merged, and a lower bound counts only degrees some logged run enumerated.
 
 <!-- runlog end -->
 
@@ -348,11 +360,11 @@ search that would settle each:
 
 | generator | HD | known range (bits) | what settles it |
 |---|---:|---|---|
-| XZ / ECMA-182 | 17 | 58 .. 88 | weight 16 from 122 to 152 (at most 5.9e12 `hdfast` probes) |
-| Redis / Jones | 15 | <= 153 | weight 14 from 13 to 217 (at most 4.1e12 `hdfast` probes) |
-| Redis / Jones | 16 | <= 153 | weight 14 from 13 to 217 (at most 4.1e12 `hdfast` probes); weight 15 from 14 to 217 (at most 4.1e12 `hdfast` probes) |
-| NVMe | 15 | 77 .. 149 | weight 14 from 141 to 213 (at most 3.6e12 `hdfast` probes) |
-| NVMe | 16 | <= 149 | weight 14 from 141 to 213 (at most 3.6e12 `hdfast` probes); weight 15 from 14 to 213 (at most 3.6e12 `hdfast` probes) |
+| XZ / ECMA-182 | 17 | 60 .. 88 | weight 16 from 124 to 152 (at most 5.9e12 `hdfast` probes) |
+| Redis / Jones | 15 | 101 .. 153 | weight 14 from 165 to 217 (at most 4.1e12 `hdfast` probes) |
+| Redis / Jones | 16 | <= 153 | weight 14 from 165 to 217 (at most 4.1e12 `hdfast` probes); weight 15 from 14 to 217 (at most 4.1e12 `hdfast` probes) |
+| NVMe | 15 | 110 .. 149 | weight 14 from 174 to 213 (at most 3.6e12 `hdfast` probes) |
+| NVMe | 16 | <= 149 | weight 14 from 174 to 213 (at most 3.6e12 `hdfast` probes); weight 15 from 14 to 213 (at most 3.6e12 `hdfast` probes) |
 
 A search "from a to b" enumerates the weight-w multiples of degree in [a, b): finding none settles the cell at its upper end, finding one lowers the upper end to it (and usually ends the search early). Probe counts are worst cases, about C(b, ceil((w-1)/2)); `hdfast` does 2 to 3 * 10^8 probes a second on 4 cores.
 

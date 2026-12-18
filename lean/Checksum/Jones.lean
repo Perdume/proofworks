@@ -98,6 +98,8 @@ structure Searches : Prop where
   w12 : NoneBelow p 12 301
   /-- `logs/jones_w13.log`: none below 217 (exact: the witness is the shortest). -/
   w13 : NoneBelow p 13 217
+  /-- `logs/jones_w14.log`: none below 165 (lower bound only). -/
+  w14 : NoneBelow p 14 165
 
 /-! ## The table: Koopman's entry for each Hamming distance -/
 
@@ -311,10 +313,30 @@ theorem hd14_lower (S : Searches) : HDAtLeast p 217 14 :=
 theorem hd14 (S : Searches) : Entry p 14 153 :=
   ⟨hd14_lower S, not_hdAtLeast w13_witness (by decide)⟩
 
-/-- HD = 15: at most 153 data bits. -/
-theorem hd15 : EntryIn p 15 0 153 :=
+theorem hd15_lower (S : Searches) : HDAtLeast p 165 15 :=
+  (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
+    match v, hv with
+    | 0, _ => noneBelow_zero p _
+    | 1, _ => noneBelow_one p _
+    | 2, _ => order.1.mono (by decide)
+    | 3, _ => S.w3.mono (by decide)
+    | 4, _ => S.w4.mono (by decide)
+    | 5, _ => S.w5.mono (by decide)
+    | 6, _ => S.w6.mono (by decide)
+    | 7, _ => S.w7.mono (by decide)
+    | 8, _ => S.w8.mono (by decide)
+    | 9, _ => S.w9.mono (by decide)
+    | 10, _ => S.w10.mono (by decide)
+    | 11, _ => S.w11.mono (by decide)
+    | 12, _ => S.w12.mono (by decide)
+    | 13, _ => S.w13.mono (by decide)
+    | 14, _ => S.w14.mono (by decide)
+    | _ + 15, hv => absurd hv (by omega)
+
+/-- HD = 15: between 101 and 153 data bits. -/
+theorem hd15 (S : Searches) : EntryIn p 15 101 153 :=
   ⟨entry_exists w13_witness (by decide), fun k hk =>
-    ⟨Nat.zero_le _,
+    ⟨by have := le_entry (hd15_lower S) hk; omega,
      by have := entry_le w13_witness (by decide) hk; omega⟩⟩
 
 /-- HD = 16: at most 153 data bits. -/
@@ -337,9 +359,9 @@ theorem table (S : Searches) :
     Entry p 12 273 ∧
     Entry p 13 237 ∧
     Entry p 14 153 ∧
-    EntryIn p 15 0 153 ∧
+    EntryIn p 15 101 153 ∧
     EntryIn p 16 0 153 :=
-  ⟨hd3, hd4 S, hd5 S, hd6 S, hd7 S, hd8 S, hd9 S, hd10 S, hd11 S, hd12 S, hd13 S, hd14 S, hd15, hd16⟩
+  ⟨hd3, hd4 S, hd5 S, hd6 S, hd7 S, hd8 S, hd9 S, hd10 S, hd11 S, hd12 S, hd13 S, hd14 S, hd15 S, hd16⟩
 
 /-- info: 'Checksum.Jones.table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms table

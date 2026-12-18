@@ -29,3 +29,7 @@ RESULT poly=0x42f0e1eba9ea3693 width=64 w=16 N=119 lo=116 (none of degree in [11
 hdfast w=16 N=122 lo=119 a=7 (2+5) b=8 (2+6) kbits=21 slots=2^17 |X|=6.314e10 |Y|=1.682e11 |X_t|~30108 threads=4 avx512
 tables in 125.4s: U=7260 V=548178735 P=7260 Q=198792594
 RESULT poly=0x42f0e1eba9ea3693 width=64 w=16 N=122 lo=119 (none of degree in [119, 122)) secs=1600.4 probes=168227345637 inserts=63140314380 candidates=1791233 kbits=21 split=2+5/2+6
+### 2026-12-18T06:32:51Z $ hdfast 0x42f0e1eba9ea3693 64 16 124 --lo 122
+hdfast w=16 N=124 lo=122 a=7 (2+5) b=8 (2+6) kbits=21 slots=2^17 |X|=7.103e10 |Y|=1.301e11 |X_t|~33868 threads=4 avx512
+tables in 107.2s: U=7503 V=406080598 P=7503 Q=216071394
+RESULT poly=0x42f0e1eba9ea3693 width=64 w=16 N=124 lo=122 (none of degree in [122, 124)) secs=1690.2 probes=130123952244 inserts=71025753942 candidates=3985801 kbits=21 split=2+5/2+6

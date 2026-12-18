@@ -198,7 +198,7 @@ def render_runlog():
         total += secs
         md.append(f"| {start[:16].replace('T', ' ')} | {name} | {w} | {prog} | {n:,} | {out} | {secs:,.0f} |")
     md.append("")
-    md.append(f"{len(runs)} runs; their wall times add up to {total / 3600:.1f} hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time on each machine (from 2026-12-18 06:00 UTC the NVMe and Jones weight-14 and -15 searches ran on two more 4-core machines).")
+    md.append(f"{len(runs)} runs; their wall times add up to {total / 3600:.1f} hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time on each machine. From 2026-12-18 06:00 UTC the searches were split over up to nine 4-core machines: the NVMe and Jones weight-14 and -15 searches on one machine each, and the ECMA-182 weight-16 search one degree per run (`run_range.py`) on five, each taking every fifth degree; the logs of all machines are merged, and a lower bound counts only degrees some logged run enumerated.")
     return "\n".join(md)
 
 

@@ -210,6 +210,13 @@ def counts():
     return settled, nvme_exact
 
 
+def lean_cell(name, h):
+    """The statement of cell h in the generated lean/Checksum/<Name>.lean, e.g. EntryIn p 15 110 149."""
+    path = os.path.join(PAPER, "..", "..", "..", "lean", "Checksum", name.capitalize() + ".lean")
+    m = re.search(r"^theorem hd%d\b.*?: (Entry(?:In)? p %d [0-9 ]+?) :=" % (h, h), open(path).read(), re.M)
+    return m.group(1)
+
+
 def runs():
     md = table.render_runlog().splitlines()
     n = sum(1 for line in md if line.startswith("| 20"))
@@ -234,6 +241,7 @@ def main():
         "m6_63": f"{median_random(6, 63):,}",
         "nsettled": str(settled),
         "nvme_exact": str(nvme_exact),
+        "nvme15": lean_cell("nvme", 15),
         "nruns": str(n),
         "hours": f"{hours:.0f}",
     }

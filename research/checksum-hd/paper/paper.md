@@ -345,7 +345,7 @@ as the fields of a structure `Searches`. Then, for instance,
 ```lean
 theorem Checksum.Nvme.table (S : Searches) :
     Entry p 3 18446744073709551551 ∧ Entry p 4 3279135603 ∧ ... ∧
-    Entry p 9 1676 ∧ Entry p 10 1015 ∧ Entry p 11 522 ∧ ... ∧ EntryIn p 15 77 149 ∧ ...
+    Entry p 9 1676 ∧ Entry p 10 1015 ∧ Entry p 11 522 ∧ ... ∧ {{nvme15}} ∧ ...
 theorem Checksum.Ecma.hd5 : Entry p 5 126701      -- no hypothesis
 theorem Checksum.Ecma.hd7 : Entry p 7 65470       -- no hypothesis
 ```
