@@ -3,7 +3,8 @@
 Lean 4 proofs for [`research/minmax-sort`](../../research/minmax-sort/README.md). Built by
 `make lean` (root) or `make verify` in `lean/`, with no dependencies beyond core Lean. The
 library imports `Medianet` for its program model (the min/max straight-line programs of
-`crates/medianet`); a clean build of `Minmax` on top of a built `Medianet` takes a few seconds.
+`crates/medianet`); a clean build of `Minmax` on top of a built `Medianet` takes about a minute,
+most of it the kernel search of `check3_true`.
 
 ## What is proved
 
@@ -14,6 +15,7 @@ library imports `Medianet` for its program model (the min/max straight-line prog
 | `Minmax.le_ops_of_circuits` | a lower bound for such circuits is a lower bound for sorting programs | kernel |
 | `Minmax.minOps5` | `(∀ gs, SortCircuit 5 gs → 18 ≤ gs.length) → MinOpsIs 5 18` | kernel |
 | `Minmax.minOps3`, `minOps4` | the same for `M(3) = 6` and `M(4) = 10` | kernel |
+| `Minmax.minOps3_eq` | `MinOpsIs 3 6`, with no hypothesis: no circuit with at most 5 gates computes `THR_1, THR_2, THR_3` of three inputs | kernel (`check3_true`: `decide +kernel` on a search over 599 + 37,330 sets of truth tables, about 50 s) |
 
 "kernel" means `propext`, `Classical.choice` and `Quot.sound` only; `Minmax/Audit.lean` pins
 the axioms with `#guard_msgs in #print axioms`.
@@ -50,6 +52,11 @@ bit `x` of the packed run with the run on that vector.
 `minOps5` takes "no AND/OR circuit with at most 17 gates computes `THR_1, ..., THR_5`" as its
 hypothesis. That statement is the exhaustive search `fsearch/msearch3 5 17` over the 442
 orbits of 4-gate prefixes ([`fsearch/METHOD.md`](../../research/minmax-sort/fsearch/METHOD.md)
-gives its pruning rules and their proofs on paper). Likewise `minOps3` and `minOps4` take
-the circuit bounds that `certs/SORT3_lb6.cert` and `certs/SORT4_lb10.cert` certify with DRAT
-for the CNF of `sort_cnf.py`. Neither the search nor the CNF encoding is formalized.
+gives its pruning rules and their proofs on paper). Likewise `minOps4` takes the circuit bound
+that `certs/SORT4_lb10.cert` certifies with DRAT for the CNF of `sort_cnf.py`. Neither the
+search nor the CNF encoding is formalized.
+
+For three inputs the bound is proved in Lean (`Three.lean`): the mask of the signals of a
+circuit with `d` gates is reachable from the mask of the inputs in `d` steps of `expand`
+(`reach_signals`), and `check3_true` walks every mask reachable in at most five steps. The same
+search for four inputs (nine gates) is far beyond kernel evaluation.

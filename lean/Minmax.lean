@@ -2,6 +2,7 @@ import Minmax.Spec
 import Minmax.Upper
 import Minmax.Circuit
 import Minmax.Results
+import Minmax.Three
 import Minmax.Audit
 
 /-!
@@ -18,5 +19,7 @@ library imports `Medianet` (the min/max straight-line programs of `crates/median
   This is the statement the exhaustive search `fsearch/msearch3` decides.
 * `Minmax.Results`: `minOps5`: if no circuit with at most 17 gates computes
   `THR_1, ..., THR_5`, then `M(5) = 18` (and `minOps3`, `minOps4` from the DRAT bounds).
+* `Minmax.Three`: `minOps3_eq : MinOpsIs 3 6` with no hypothesis: the circuit bound for three
+  inputs by an exhaustive search over sets of truth tables, run in the kernel.
 * `Minmax.Audit`: pinned axioms.
 -/
