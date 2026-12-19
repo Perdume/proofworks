@@ -44,7 +44,8 @@ principle, $M(n)$ is the least size of a fan-in-two monotone circuit that comput
 functions $\THR^n_1,\dots,\THR^n_n$. The values for $n=3,4$ and the bound $M(5)\ge 17$ are
 certified by DRAT proofs. The bound $M(5)\ge 18$ comes from an exhaustive search over sets of
 truth tables, organized by $442$ symmetry classes of four-gate prefixes and pruned by lower bounds
-from smaller instances of the same problem. The reduction from programs to circuits, the
+from smaller instances of the same problem, and independently from a SAT encoding split into
+$399$ cubes, each refuted with a checked LRAT proof. The reduction from programs to circuits, the
 upper bounds and the whole of $M(3)=6$ are verified in Lean~4.
 \end{abstract}
 
@@ -80,7 +81,7 @@ fixed. Section~\ref{sec:search} describes the exhaustive search, which works on 
 tables rather than on circuits, and proves its pruning rules. Section~\ref{sec:results} gives the
 results: the cases $n\le 4$ and $M(5)\ge 17$ are certified by DRAT proofs from a SAT encoding
 that shares no code with the search, and $M(5)\ge 18$ is the outcome of the search with
-budget $17$. Section~\ref{sec:lean} describes what is verified in Lean~4~\cite{Lean4}: the
+budget $17$ and, independently, of the SAT encoding split into $399$ cubes with LRAT proofs. Section~\ref{sec:lean} describes what is verified in Lean~4~\cite{Lean4}: the
 upper bounds and the reduction, so that the formal statement of $M(5)=18$ has exactly one
 hypothesis, the non-existence of a $17$-gate circuit, and $M(3)=6$ with no hypothesis at all.
 
@@ -378,13 +379,34 @@ deterministic: run again on another machine, an orbit gives the same node count 
 statistics line as its log (\path{fsearch/rerun_prefixes.py}). Hence $M(5)\ge 18$, and
 the network with $9$ comparators gives $M(5)=18$.
 
-Unlike $M(5)\ge17$, this bound has no second proof: it rests on the correctness of the search
-program and of the rules of Section~\ref{sec:search}. The program is the same that reproduces
-every entry of Table~\ref{tab:table} that DRAT certifies, and all circuits it reports are checked
-by an independent script on all $5!$ orderings. Extending the DRAT chain along the decomposition
-would need $M_5(\{2,3,4\})\ge16$, which would imply $M(5)=18$ at once
-(Proposition~\ref{prop:seventeen}); neither the search (no $15$-gate circuit in $100$ minutes)
-nor the SAT encoding has settled it.
+\paragraph{A second proof.} Proposition~\ref{prop:seventeen} turns the question into a single
+SAT instance that does not involve the search program. Take the encoding of
+Section~\ref{sec:results} for $\{2,3,4\}$ with exactly $15$ gates, with the certified rows of
+Table~\ref{tab:table} as cardinality constraints on restrictions that fix up to two inputs, and
+add two sets of selector variables: at most two signals whose $\OR$ is $\THR^5_1$ (on every row
+of weight $1$ one of them is $1$) and at most two whose $\AND$ is $\THR^5_5$ (on every row of
+weight $4$ one of them is $0$); by monotonicity these rows suffice. The instance has $54{,}928$
+variables and $187{,}676$ clauses (\texttt{split\_cnf.py}). A circuit with $15$ gates for
+$\{2,3,4\}$ is optimal, so the symmetry breaking of the encoding keeps one such circuit up to
+input permutation, dualization and gate order; the two added conditions depend only on the set
+of signals and are invariant under these maps (dualization swaps them). Hence the instance is
+unsatisfiable if and only if $M(5)\ge18$. As a test of the encoding, on three and four inputs
+it is unsatisfiable with $M(n)-3$ gates and satisfiable with $M(n)-2$, on five inputs it is
+satisfiable with $16$ gates, and every model decodes to a correct circuit.
+
+We split the instance on the operands and the type of the second and the third gate (the first
+is fixed) into $399$ cubes. CaDiCaL~\cite{CaDiCaL} refuted every cube and wrote an LRAT proof,
+which lrat-check~\cite{LRAT} verified; the long proofs went through a pipe into the checker as
+they were written, so they were never stored. \SplitEasy{} cubes took under a second each, the
+other \SplitHard{} a median of \SplitMedian{} and at most \SplitMax{}, \SplitCPUHours{} CPU hours of
+solving in all, with the checks running alongside, for \SplitProofGB{} of proofs. A last
+refutation, of the instance together with the negation of all $399$ cubes, shows that the cubes
+cover it. The record \texttt{certs/SORT5\_split.cert} lists every refuted formula with its hash,
+and \texttt{check\_split.py} rebuilds the formulas and compares the hashes. This proof shares no
+code with the search; it rests on the encoding, on Lemma~\ref{lem:p2} and the certified
+$M_5(\{2,3,4\})\ge15$, on the symmetry-breaking rules of the encoding, and on lrat-check. Whether
+$M_5(\{2,3,4\})$ is $15$ or $16$ is still open: neither the search (no $15$-gate circuit in $100$
+minutes) nor the SAT encoding has settled it.
 
 \section{Formal verification}\label{sec:lean}
 
@@ -426,7 +448,10 @@ replays the budget-$16$ refutation from the full table in a fraction of a second
 (kissat 4.0.4, drat-trim at a fixed commit); \texttt{msearch3 5 17 -t TABLE.txt -D 4 -P a:b} reruns
 any range of prefix orbits, \texttt{done\_ranges.py} merges logs (on the three
 \texttt{sort5\_N17} logs it reports all $442$ orbits refuted), and \texttt{rerun\_prefixes.py}
-re-runs chosen orbits of the single-prefix log and compares the output. The Lean library builds with
+re-runs chosen orbits of the single-prefix log and compares the output.
+\texttt{prove\_sort5\_split.sh} rebuilds the second proof (CaDiCaL 3.1.0, lrat-check), and
+\texttt{check\_split.py} compares \texttt{certs/SORT5\_split.cert} with the rebuilt formulas and
+re-solves the cover and the fastest cubes. The Lean library builds with
 \texttt{make lean}.
 
 \section{Open questions}
@@ -434,13 +459,16 @@ re-runs chosen orbits of the single-prefix log and compares the output. The Lean
 The next case is $n=6$, where an optimal network has $12$ comparators~\cite{Knuth3}, so
 $M(6)\le24$. The search as it stands revisits a set of gates once for every valid choice of its
 first four gates; replacing prefixes by canonical augmentation~\cite{McKay1998} would remove this
-and may be needed for $n=6$. A proof of $M(5)\ge18$ that is independent of the search, for
-instance a DRAT or LRAT certificate for $M_5(\{2,3,4\})\ge16$, or a formalized search, would
-remove the remaining trust in the program.
+and may be needed for $n=6$. Both proofs of $M(5)\ge18$ trust code outside the
+Lean library: the search, or the encoding with its symmetry breaking (the LRAT checker sees
+only the clauses). Checking the cube split inside Lean, or a formalized search, would remove
+that trust.
 
 \begin{thebibliography}{9}
 \bibitem{AlphaDev} D.~J.~Mankowitz et al., Faster sorting algorithms discovered using deep
 reinforcement learning, \emph{Nature} 618 (2023), 257--263.
+\bibitem{CaDiCaL} A.~Biere, T.~Faller, K.~Fazekas, M.~Fleury, N.~Froleyks and F.~Pollitt,
+CaDiCaL 2.0, in \emph{CAV 2024}, LNCS 14681, 133--152.
 \bibitem{DRATtrim} N.~Wetzler, M.~J.~H.~Heule and W.~A.~Hunt~Jr., DRAT-trim: efficient checking
 and trimming using expressive clausal proofs, in \emph{SAT 2014}, LNCS 8561, 422--429.
 \bibitem{KKY2009} A.~Kojevnikov, A.~S.~Kulikov and G.~Yaroslavtsev, Finding efficient circuits
@@ -449,6 +477,9 @@ using SAT-solvers, in \emph{SAT 2009}, LNCS 5584, 32--44.
 Searching, 2nd ed., Addison-Wesley, 1998, Section 5.3.4.
 \bibitem{Knuth4A} D.~E.~Knuth, \emph{The Art of Computer Programming}, Vol.~4A: Combinatorial
 Algorithms, Part~1, Addison-Wesley, 2011, Section 7.1.2.
+\bibitem{LRAT} L.~Cruz-Filipe, M.~J.~H. Heule, W.~A. Hunt Jr., M.~Kaufmann and
+P.~Schneider-Kamp, Efficient certified RAT verification, in \emph{CADE-26}, LNCS 10395
+(2017), 220--236.
 \bibitem{Lean4} L.~de~Moura and S.~Ullrich, The Lean 4 theorem prover and programming language,
 in \emph{CADE-28}, LNCS 12699 (2021), 625--635.
 \bibitem{McKay1998} B.~D.~McKay, Isomorph-free exhaustive generation, \emph{J.~Algorithms} 26
