@@ -50,11 +50,14 @@ bit `x` of the packed run with the run on that vector.
 ## What is not proved in Lean
 
 `minOps5` takes "no AND/OR circuit with at most 17 gates computes `THR_1, ..., THR_5`" as its
-hypothesis. That statement is the exhaustive search `fsearch/msearch3 5 17` over the 442
-orbits of 4-gate prefixes ([`fsearch/METHOD.md`](../../research/minmax-sort/fsearch/METHOD.md)
-gives its pruning rules and their proofs on paper). Likewise `minOps4` takes the circuit bound
-that `certs/SORT4_lb10.cert` certifies with DRAT for the CNF of `sort_cnf.py`. Neither the
-search nor the CNF encoding is formalized.
+hypothesis. That statement is established outside Lean, twice, by programs that share no code:
+the exhaustive search `fsearch/msearch3 5 17`, which refuted all 442 orbits of 4-gate prefixes
+(2026-12-18, logs `fsearch/logs/sort5_N17_*.log`;
+[`fsearch/METHOD.md`](../../research/minmax-sort/fsearch/METHOD.md) gives its pruning rules and
+their proofs on paper), and the SAT encoding `split_cnf.py 5 15` split into 399 cubes, each
+refuted by CaDiCaL with an LRAT proof that lrat-check verified (`certs/SORT5_split.cert`).
+Likewise `minOps4` takes the circuit bound that `certs/SORT4_lb10.cert` certifies with DRAT for
+the CNF of `sort_cnf.py`. Neither the search nor the CNF encodings are formalized.
 
 For three inputs the bound is proved in Lean (`Three.lean`): the mask of the signals of a
 circuit with `d` gates is reachable from the mask of the inputs in `d` steps of `expand`
