@@ -105,7 +105,7 @@ research/minmax-sort/prove_lower_bound.sh 4 10 /tmp/out  # SORT4_lb10.cert
 python3 research/minmax-sort/sort_cnf.py 5 18 -o s.cnf && kissat s.cnf   # SAT
 
 cd research/minmax-sort/fsearch
-./verify.sh                                         # 약 1분: m <= 4 표 재구성, 회로 검사, sort5 16개 반박(표 전체, 표본)
+./verify.sh                                         # 약 2분: m <= 4 표 재구성, 회로 검사, sort5 16개 반박(표 전체, 표본), 17개 로그 442개
 g++ -O3 -march=native -std=c++17 -pthread -o msearch3 msearch3.cpp
 head -n 42 TABLE.txt > t42.txt                      # {2,3,4} 줄 이전의 표
 ./msearch3 5 16 -t t42.txt -D 4 -j 4 -v             # NONE <= 16, 곧 M(5) >= 17 (직접 경로)
