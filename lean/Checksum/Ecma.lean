@@ -57,6 +57,10 @@ theorem w12_witness : MultipleAt p 12 235 :=
 theorem w14_witness : MultipleAt p 14 152 :=
   multipleAt_of_check [0, 11, 16, 35, 36, 94, 113, 117, 124, 126, 130, 141, 143, 152] (by decide +kernel)
 
+/-- `witnesses/ecma_w16.txt`: a weight-16 multiple of degree 129. -/
+theorem w16_witness : MultipleAt p 16 129 :=
+  multipleAt_of_check [0, 3, 4, 8, 13, 23, 40, 72, 78, 85, 89, 90, 101, 105, 128, 129] (by decide +kernel)
+
 /-! ## Weights proved without search (`Checksum.Bch`) -/
 
 /-- No weight-4 multiple below degree 126,765 (`Bch.ecma_w4`). -/
@@ -79,7 +83,7 @@ structure Searches : Prop where
   w12 : NoneBelow p 12 235
   /-- `logs/ecma_w14.log`: none below 152 (exact: the witness is the shortest). -/
   w14 : NoneBelow p 14 152
-  /-- `logs/ecma_w16.log`: none below 129 (lower bound only). -/
+  /-- `logs/ecma_w16.log`: none below 129 (exact: the witness is the shortest). -/
   w16 : NoneBelow p 16 129
 
 /-! ## The table: Koopman's entry for each Hamming distance -/
@@ -365,11 +369,9 @@ theorem hd17_lower (S : Searches) : HDAtLeast p 129 17 :=
     | 16, _ => S.w16.mono (by decide)
     | _ + 17, hv => absurd hv (by omega)
 
-/-- HD = 17: between 65 and 88 data bits. -/
-theorem hd17 (S : Searches) : EntryIn p 17 65 88 :=
-  ⟨entry_exists w14_witness (by decide), fun k hk =>
-    ⟨by have := le_entry (hd17_lower S) hk; omega,
-     by have := entry_le w14_witness (by decide) hk; omega⟩⟩
+/-- HD = 17: exactly 65 data bits. -/
+theorem hd17 (S : Searches) : Entry p 17 65 :=
+  ⟨hd17_lower S, not_hdAtLeast w16_witness (by decide)⟩
 
 /-- The Ecma row of the table, HD = 3 .. 17. -/
 theorem table (S : Searches) :
@@ -387,7 +389,7 @@ theorem table (S : Searches) :
     Entry p 14 171 ∧
     Entry p 15 88 ∧
     Entry p 16 88 ∧
-    EntryIn p 17 65 88 :=
+    Entry p 17 65 :=
   ⟨hd3, hd4, hd5, hd6, hd7, hd8, hd9 S, hd10 S, hd11 S, hd12 S, hd13 S, hd14 S, hd15 S, hd16 S, hd17 S⟩
 
 /-- info: 'Checksum.Ecma.table' depends on axioms: [propext, Classical.choice, Quot.sound] -/

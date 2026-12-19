@@ -131,7 +131,7 @@ only as a lower bound. `a .. b`: between `a` (exhaustive search) and `b`
 | 14 | 171 | 153 | 149 |  |
 | 15 | 88 | 105 | 119 .. 149 |  |
 | 16 | 88 | 52 .. 105 | <= 149 |  |
-| 17 | 65 .. 88 |  |  |  |
+| 17 | 65 |  |  |  |
 
 <!-- table.py end -->
 

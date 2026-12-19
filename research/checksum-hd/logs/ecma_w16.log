@@ -53,3 +53,13 @@ RESULT poly=0x42f0e1eba9ea3693 width=64 w=16 N=125 lo=124 (none of degree in [12
 hdfast w=16 N=129 lo=128 a=7 (2+5) b=8 (2+6) kbits=21 slots=2^17 |X|=9.453e10 |Y|=8.936e10 |X_t|~45073 threads=4 avx512
 tables in 99.1s: U=8128 V=254231775 P=8128 Q=264566400
 RESULT poly=0x42f0e1eba9ea3693 width=64 w=16 N=129 lo=128 (none of degree in [128, 129)) secs=1857.2 probes=89356415775 inserts=94525795200 candidates=4049295 kbits=21 split=2+5/2+6
+### 2026-12-18T07:08:42Z $ hdfast 0x42f0e1eba9ea3693 64 16 132 --lo 131
+hdfast w=16 N=132 lo=131 a=7 (2+5) b=8 (2+6) kbits=21 slots=2^17 |X|=1.116e11 |Y|=1.056e11 |X_t|~53216 threads=4 avx512
+tables in 80.8s: U=8515 V=286243776 P=8515 Q=297602656
+RESULT poly=0x42f0e1eba9ea3693 width=64 w=16 N=132 lo=131 (none of degree in [131, 132)) secs=1695.4 probes=105637584000 inserts=111600996000 candidates=8224633 kbits=21 split=2+5/2+6
+### 2026-12-19T06:34:01Z $ hdfast 0x42f0e1eba9ea3693 64 16 130 --lo 129 --mem 11
+hdfast w=16 N=130 lo=129 a=7 (2+5) b=8 (2+6) kbits=21 slots=2^17 |X|=9.995e10 |Y|=9.453e10 |X_t|~47660 threads=4 avx512
+tables in 208.2s: U=8256 V=264566400 P=8256 Q=275234400
+HIT w=16 D=129 exps=0,3,4,8,13,23,40,72,78,85,89,90,101,105,128,129
+FOUND weight=16 count=1 min_degree=129
+RESULT poly=0x42f0e1eba9ea3693 width=64 w=16 N=130 L_w=129 (exact: every weight-16 multiple of degree in [129, 130) enumerated) secs=5016.7 probes=94525795200 inserts=99949406400 candidates=4640795 kbits=21 split=2+5/2+6

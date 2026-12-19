@@ -16,8 +16,8 @@ the ECMA-182 and Jones rows have blank and lower-bound cells, the ISO row one
 lower bound, and the NVMe polynomial is absent.
 
 We fill {{nsettled}} cells of those rows exactly, add the NVMe row
-({{nvme_exact}} of its 14 cells exact), and confine every remaining cell to an
-interval. Each upper bound is an explicit undetected error pattern; each lower
+({{nvme_exact}} of its 14 cells exact), and bound the {{nopen}} cells still open
+({{openlist}}). Each upper bound is an explicit undetected error pattern; each lower
 bound is an exhaustive search, logged, run by one of five search engines that
 are cross-checked against brute force, an independent Python search,
 Koopman's published values and each other. A new meet-in-the-middle engine,
@@ -168,13 +168,12 @@ probes about four times more slowly (ECMA-182 weight 16, $[107, 113)$: 3,295 s).
 search can be split between machines: `run_range.py` runs a given range and
 appends it to that machine's log, and the logs are merged run by run (a run is
 identified by its start time and command) before `logcov.py` reads them. The
-last searches ran this way on up to nine 4-core machines: ECMA-182 weight 16
-one degree per run, each machine taking every fifth degree, and the weight-15
-searches climbing from below while another machine took single degrees from
-the top down until the two met. A one-degree run enumerates the whole $X$ side
-again, so it costs more per degree than a wider run, but with the degree fixed
-its $V$ table is the smallest, and it is the only run that still fits the fast
-split near the top of the weight-15 ranges.
+last searches ran this way on up to nine 4-core machines. ECMA-182 weight 16
+went one degree per run, each machine taking every fifth degree from 124; the
+run for degree 129 found the minimum (5,017 s) after degrees 124 to 128 had
+found none. A one-degree run enumerates the whole $X$ side again, so it costs
+more per degree than a wider run, but with the degree fixed its $V$ table is
+the smallest.
 
 # 4. How the results are checked
 
@@ -199,8 +198,9 @@ split near the top of the weight-15 ranges.
 
 {{tables}}
 
-**What is new.** Against Koopman's 2019 page: the ECMA-182 cells HD 7–16 (blank
-or lower bounds there) are exact; Jones HD 8–14 are exact; ISO HD 4 (a lower
+**What is new.** Against Koopman's 2019 page: the ECMA-182 cells HD 7–17 (blank
+or lower bounds there) are exact, which completes that row; Jones HD 8–15 are
+exact; ISO HD 4 (a lower
 bound there) is exact; the NVMe row is new. Every cell Koopman lists as exact is
 reproduced exactly, including Jones HD 4: the weight-3 search up to its degree
 (every pair $a < b < 12{,}296{,}205{,}813$, eleven minutes) finds Koopman's
@@ -274,7 +274,10 @@ this argument's reach: the BCH code of designed distance 7 has words of weight 8
 {{open}}
 
 Each open cell needs one more exhaustive search, of the size given; none needs a
-new idea. At the rates of Section 3 each is a matter of hours on four cores.
+new idea. The weight-14 searches are a matter of hours on four cores at the
+rates of Section 3. The weight-15 ones run up to degree 169 (Jones) and 213
+(NVMe), and above degree about 160 their inner tables no longer fit the fast
+split in 16 GB of memory, so they need a larger machine.
 
 # 6. The Lean proof
 

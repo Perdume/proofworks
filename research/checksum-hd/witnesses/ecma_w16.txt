@@ -1,0 +1,7 @@
+# ecma: shortest weight-16 multiple of the CRC polynomial
+# found by: hdfast 0x42f0e1eba9ea3693 64 16 130 --lo 129 --mem 11  (2026-12-19T06:34:01Z, 5016.7 s)
+# degrees below 129 were covered by the earlier runs in logs/ecma_w16.log (none found there)
+# exhaustive: every weight-16 multiple with lowest term x^0 and degree < 130 was enumerated;
+# the minimum degree among them is 129, so a 16-bit error is undetected from data length 66 bits
+poly=0x42f0e1eba9ea3693 width=64 weight=16 degree=129 bound=130
+exps=0,3,4,8,13,23,40,72,78,85,89,90,101,105,128,129

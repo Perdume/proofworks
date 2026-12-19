@@ -22,6 +22,7 @@ search-free proof, checked in Lean):
 | | 11, 12 | **460** | ? (>= 168) / ? |
 | | 13, 14 | **171** | ? |
 | | 15, 16 | **88** | ? |
+| | 17 | **65** | ? (>= 60) |
 | Jones (Redis) | 8 | **4,938** | ? (>= 1,024) |
 | | 9 | **1,951** | ? |
 | | 10 | **653** | ? |
@@ -29,13 +30,14 @@ search-free proof, checked in Lean):
 | | 12 | **273** | ? (>= 109) |
 | | 13 | **237** | ? (>= 88) |
 | | 14 | **153** | ? (>= 75) |
+| | 15 | **105** | ? (>= 66) |
 | ISO (Go `crc64.ISO`) | 4 | **2,302,312,099** | >= 500,000,000 |
 
 The NVMe polynomial (CRC-64/NVME, Rocksoft `0xad93d23594c93659`) is not in
 Koopman's table at all; its row is new: HD 3 to 14 exact (HD=4 holds up to
 3,279,135,603 bits, HD=6 up to 142,570, HD=8 up to 4,434, HD=9 up to 1,676,
 HD=10 up to 1,015, HD=11 up to 522, HD=12 up to 337, HD=13 up to 219 and
-HD=14 up to 149), and HD 15 lies between 77 and 149.
+HD=14 up to 149); HD 15 lies between 119 and 149, and HD 16 is at most 149.
 
 Every cell of Koopman's table that this work recomputed agrees with it (see
 the last section). The cells still open are listed under "What was searched,
@@ -90,7 +92,7 @@ lists the `L_w` behind the entries and their evidence.
 | 14 | 171 | exact | ? |
 | 15 | 88 | exact | ? |
 | 16 | 88 | exact | ? |
-| 17 | 65 .. 88 | interval | ? (>= 60) |
+| 17 | 65 | exact | ? (>= 60) |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -108,7 +110,7 @@ lists the `L_w` behind the entries and their evidence.
 | 13 | inf | odd weight: x+1 divides g |
 | 14 | 152 | [witness](witnesses/ecma_w14.txt), exhaustive below 176 |
 | 15 | inf | odd weight: x+1 divides g |
-| 16 | >= 129 | [search](logs/ecma_w16.log), none below 129 |
+| 16 | 129 | [witness](witnesses/ecma_w16.txt), exhaustive below 130 |
 
 ### Jones (CRC-64/REDIS): `0xad93d23594c935a9`
 
@@ -353,9 +355,11 @@ lower bound for that weight). Commands are in the logs and witness headers;
 | 2026-12-18 06:56 | nvme | 14 | hdfast | 183 | none in [174, 183) | 1,748 |
 | 2026-12-18 07:01 | ecma | 16 | hdfast | 129 | none in [128, 129) | 1,857 |
 | 2026-12-18 07:08 | jones | 15 | hdfast | 110 | none below 110 | 482 |
+| 2026-12-18 07:08 | ecma | 16 | hdfast | 132 | none in [131, 132) | 1,695 |
 | 2026-12-18 07:16 | jones | 15 | hdfast | 116 | none in [110, 116) | 666 |
+| 2026-12-19 06:34 | ecma | 16 | hdfast | 130 | **L = 129** | 5,017 |
 
-90 runs; their wall times add up to 25.1 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time on each machine. From 2026-12-18 06:00 UTC the searches were split over up to nine 4-core machines: the NVMe and Jones weight-14 and -15 searches on one machine each, and the ECMA-182 weight-16 search one degree per run (`run_range.py`) on five, each taking every fifth degree; the logs of all machines are merged, and a lower bound counts only degrees some logged run enumerated.
+92 runs; their wall times add up to 27.0 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time on each machine. From 2026-12-18 06:00 UTC the searches were split over up to nine 4-core machines: the NVMe and Jones weight-14 searches (and the start of Jones weight 15) on one machine each, and the ECMA-182 weight-16 search one degree per run (`run_range.py`), each machine taking every fifth degree from 124 (degree 129, which holds the minimum, finished on 2026-12-19); the logs of all machines are merged, and a lower bound counts only degrees some logged run enumerated.
 
 <!-- runlog end -->
 
@@ -369,7 +373,6 @@ search that would settle each:
 
 | generator | HD | known range (bits) | what settles it |
 |---|---:|---|---|
-| XZ / ECMA-182 | 17 | 65 .. 88 | weight 16 from 129 to 152 (at most 5.9e12 `hdfast` probes) |
 | Redis / Jones | 16 | 52 .. 105 | weight 15 from 116 to 169 (at most 6.9e11 `hdfast` probes) |
 | NVMe | 15 | 119 .. 149 | weight 14 from 183 to 213 (at most 3.6e12 `hdfast` probes) |
 | NVMe | 16 | <= 149 | weight 14 from 183 to 213 (at most 3.6e12 `hdfast` probes); weight 15 from 14 to 213 (at most 3.6e12 `hdfast` probes) |

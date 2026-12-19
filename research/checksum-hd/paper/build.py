@@ -90,6 +90,23 @@ def tables():
     return "\n".join(out)
 
 
+def open_summary():
+    """(count in words, list) of the cells that are not exact, for the abstract."""
+    parts = []
+    for name, title, poly, top in POLYS:
+        L = table.lengths(name, poly)
+        for h, cell, kind in table.cells(L, top):
+            if kind == "exact":
+                continue
+            if " .. " in cell:
+                lo, hi = cell.split(" .. ")
+                parts.append(f"{SHORT[name]} HD {h}: {lo} to {hi}")
+            else:
+                parts.append(f"{SHORT[name]} HD {h}: at most {cell.replace('<=', '').strip()}")
+    words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+    return words[len(parts)] if len(parts) < len(words) else str(len(parts)), "; ".join(parts) + " bits"
+
+
 def probes(n, w):
     """hdfast's work for weight w below degree n: about C(n, b), b = w - 1 - (w-1)//2."""
     b = w - 1 - (w - 1) // 2
@@ -155,12 +172,14 @@ def random_table():
             else:
                 cells.append(f"{a:,} .. {b:,}")
         rows.append(f"| {w} | {median_random(w, 64):,} | " + " | ".join(cells) + " |")
+    a16, b16, _ = Ls["ecma"].get(16, (None, None, None))
+    ecma16 = f"; ECMA-182's own $L_{{16}}$ is {a16:,}" if a16 is not None and a16 == b16 else ""
     note = ("\n: Observed $L_w$ against a random generator. If the $\\binom{N-1}{w-1}$ candidate "
             "multiples of degree below $N$ were each divisible by $g$ with probability $2^{-64}$, "
             "$L_w$ would exceed $N$ with probability $\\exp(-\\binom{N-1}{w-1}/2^{64})$; the second column is "
             f"the median. For ECMA-182 an even-weight candidate is divisible with probability $2^{{-63}}$ "
             f"(it is always divisible by $x+1$), which moves the median down by about $2^{{1/(w-1)}}$ "
-            f"(for $w = 16$: {median_random(16, 63):,}).\n")
+            f"(for $w = 16$: {median_random(16, 63):,}{ecma16}).\n")
     return "\n".join(rows) + note
 
 
@@ -242,6 +261,8 @@ def main():
         "nsettled": str(settled),
         "nvme_exact": str(nvme_exact),
         "nvme15": lean_cell("nvme", 15),
+        "nopen": open_summary()[0],
+        "openlist": open_summary()[1],
         "nruns": str(n),
         "hours": f"{hours:.0f}",
     }
