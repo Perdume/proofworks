@@ -56,11 +56,14 @@ bit `x` of the packed run with the run on that vector.
 ## What is not proved in Lean
 
 `minOps5` takes "no AND/OR circuit with at most 17 gates computes `THR_1, ..., THR_5`" as its
-hypothesis. That statement is the exhaustive search `fsearch/msearch3 5 17` over the 442
-orbits of 4-gate prefixes ([`fsearch/METHOD.md`](../../research/minmax-sort/fsearch/METHOD.md)
-gives its pruning rules and their proofs on paper). Likewise `minOps4` takes the circuit bound
-that `certs/SORT4_lb10.cert` certifies with DRAT for the CNF of `sort_cnf.py`. Neither the
-search nor the CNF encoding is formalized.
+hypothesis. That statement is established outside Lean, twice, by programs that share no code:
+the exhaustive search `fsearch/msearch3 5 17`, which refuted all 442 orbits of 4-gate prefixes
+(2026-12-18, logs `fsearch/logs/sort5_N17_*.log`;
+[`fsearch/METHOD.md`](../../research/minmax-sort/fsearch/METHOD.md) gives its pruning rules and
+their proofs on paper), and the SAT encoding `split_cnf.py 5 15` split into 399 cubes, each
+refuted by CaDiCaL with an LRAT proof that lrat-check verified (`certs/SORT5_split.cert`).
+Likewise `minOps4` takes the circuit bound that `certs/SORT4_lb10.cert` certifies with DRAT for
+the CNF of `sort_cnf.py`. Neither the search nor the CNF encodings are formalized.
 
 `minMedianOps5` and `median7_bounds` take the circuit bounds for `MAJ_5` and `MAJ_7` as
 hypotheses: `research/medianet/exact/certs/MAJ5_lb10.cert`, and `THR4_7.cert` with
