@@ -22,9 +22,9 @@ Saarland)는 2-피연산자 x86 min/max 명령 + 레지스터 복사를 함께 �
 |---:|---:|---:|---:|---|
 | 3 | 3 | 6 | **6** | `certs/SORT3_lb6.cert`: h = 5..3 UNSAT, DRAT VERIFIED (각 0.1초 이하) |
 | 4 | 5 | 10 | **10** | `certs/SORT4_lb10.cert`: h = 9..4 UNSAT, DRAT VERIFIED (h = 9: 0.6초 풀이, 0.6초 검사) |
-| 5 | 9 | 18 | **17 또는 18** | 하한 17: 16개 이하 프로그램이 없음을 함수 수준 전수 탐색으로 확인(`fsearch/`, 1,884초)하고, 순위 {2,3,4} 분해로 DRAT 사슬도 만들었다(`certs/SORT5_lb17.cert`, 모든 단계 drat-trim VERIFIED, 아래). 상한 18: CE 9개 네트워크(`fsearch/circuits/n5_1,2,3,4,5_g18.txt`). 17개는 미결 |
+| 5 | 9 | 18 | **18** | 하한 18: 17개 이하 프로그램이 없음을 함수 수준 전수 탐색으로 확인(`fsearch/`, 4게이트 접두 궤도 442개 모두 반박, 아래). 하한 17은 순위 {2,3,4} 분해로 DRAT 사슬도 있다(`certs/SORT5_lb17.cert`, 모든 단계 drat-trim VERIFIED). 상한 18: CE 9개 네트워크(`fsearch/circuits/n5_1,2,3,4,5_g18.txt`) |
 
-n = 3, 4에서는 팬아웃 자유가 이득이 없다: CE 네트워크가 min/max 프로그램 중에서도 최적이다.
+n = 3, 4, 5에서는 팬아웃 자유가 이득이 없다: CE 네트워크가 min/max 프로그램 중에서도 최적이다.
 
 ## n = 5: 함수 수준 전수 탐색 (`fsearch/`)
 
@@ -48,7 +48,7 @@ n = 3, 4에서는 팬아웃 자유가 이득이 없다: CE 네트워크가 min/m
 | {1,2,3}, {3,4,5} | 14 | 하한 M_5({2,3}) + 1 + 회로, DRAT VERIFIED |
 | {2,3,4} | 15 이상 | 탐색 NONE <= 14 (4,279초, 2스레드), DRAT VERIFIED (h = 14: kissat 2,279초, 검사 2,827초). 15개 회로는 100분 탐색으로 못 찾음 |
 | {1,2,3,4}, {2,3,4,5} | 16 이상 | M_5({2,3,4}) + 1 |
-| {1,2,3,4,5} | **17 또는 18** | 아래 |
+| {1,2,3,4,5} | **18** | 탐색 NONE <= 17(접두 궤도 442개, 아래) + 회로 |
 
 m <= 4 표 25개 항목도 같은 방식(탐색 NONE + 회로)으로 얻었고 medianet의 s(k, n) 값과 일치한다. 회로는 모두
 `check_circuit.py`(탐색기와 코드 공유 없음)가 n! 순열 전부로 다시 확인한다(`fsearch/circuits/`).
@@ -65,14 +65,25 @@ m <= 4 표 25개 항목도 같은 방식(탐색 NONE + 회로)으로 얻었고 m
 15개는 THR_2, THR_3, THR_4를 계산한다. 따라서 M(5) = 17은 "15개짜리 {2,3,4} 회로 가운데 입력과 게이트에서 OR 하나로
 THR_1을, AND 하나로 THR_5를 만들 수 있는 것이 있다"와 같다. 특히 M_5({2,3,4}) >= 16이 나오면 M(5) = 18이다.
 
-**17개 탐색(미결).** 같은 탐색을 17개로 돌리면 접두마다 비용이 크게 는다. 16개에서
+**17개 탐색: M(5) = 18.** 같은 탐색을 17개로 돌리면 접두마다 비용이 크게 는다. 16개에서
 0초였던 앞쪽 접두(0~21)가 17개에서는 각각 수백~수천 초 걸렸고, 표본 접두 4개(100~103)는 2스레드 1,718초에 반박됐다
-(노드 2,970만 개, 같은 접두에서 16개의 105배, `fsearch/logs/sort5_N17_p100-104.log`). 전수 실행(4스레드, 다른 작업과
-CPU 공유, 낮은 우선순위)을 3시간 17분 돌려 442개 중 111개 접두 [0,108), [109,111), [112,113)을 반박했고 해는 없었다
-(`fsearch/logs/sort5_N17_partial.log`). 남은 331개는 108, 111, [113,442)다. 이 속도면 4 vCPU 전용으로 6~10시간쯤
-걸린다. 접두 궤도는 서로 독립된 경우라(METHOD.md E1) `msearch3 5 17 -t TABLE.txt -D 4 -v -v -P a:b`로 남은 범위를
-나눠 돌리고 `done_ranges.py`로 로그를 합치면 이어받을 수 있다. {2,3,4}의 15개 회로도 100분(2스레드) 탐색에서
-나오지 않았다(`logs/m5_234_N15_timeout.log`).
+(노드 2,970만 개, 같은 접두에서 16개의 105배, `fsearch/logs/sort5_N17_p100-104.log`). 접두 궤도는 서로 독립된 경우라
+(METHOD.md E1) 세 번에 나눠 돌렸다.
+
+1. 2026-12-09: 4스레드 한 번(다른 작업과 CPU 공유, 낮은 우선순위, 3시간 17분)으로 111개 [0,108), [109,111), [112,113)
+   반박(`fsearch/logs/sort5_N17_partial.log`).
+2. 2026-12-11: 접두 108, 113, 115, 116 반박(`fsearch/logs/sort5_N17_partial2.log`).
+3. 2026-12-18: 남은 327개를 접두 하나에 작업 하나(`msearch3 5 17 -t TABLE.txt -j 1 -D 4 -v -v -P p:p+1`)로, 4 vCPU
+   클라우드 머신(Intel Xeon 2.1 또는 2.3 GHz) 여러 대에서 vCPU마다 하나씩 돌렸다(`fsearch/logs/sort5_N17_2026-12-18.log`,
+   접두별 시간과 노드 수는 `fsearch/logs/sort5_N17_prefixes.tsv`). 합계 130 CPU시간, 노드 57억 개,
+   접두 하나에 중앙값 1,349초, 최대 4,187초(접두 401).
+
+세 로그를 합치면 442개 접두 궤도가 모두 반박되고 해는 없다(`done_ranges.py`가 `refuted 442 of 442`를 내고 `verify.sh`
+4단계가 이를 확인한다). 접두는 로그에 그 접두의 완료 줄이 있을 때만 반박으로 세고, 접두 하나짜리 작업은 여기에 종료 코드
+20("해 없음")과 `NONE <= 17` 줄까지 있어야 한다. 1스레드 탐색은 결정적이다: 같은 접두를 다른 머신에서 다시 돌리면 노드 수와
+통계 줄이 로그와 같다(`rerun_prefixes.py`, 예: 접두 179). 따라서 M(5) >= 18이고, CE 9개 네트워크가 있으므로 M(5) = 18이다.
+이 하한은 탐색 프로그램과 METHOD.md 규칙의 정확성에 기댄다(하한 17과 달리 DRAT 경로는 아직 없다). {2,3,4}의 15개 회로는
+100분(2스레드) 탐색에서 나오지 않았다(`logs/m5_234_N15_timeout.log`).
 
 DRAT 두 번째 경로(`prove_table.sh`, 탐색기와 코드 공유 없음): 각 항목의 h = 값-1 ... |J| 인스턴스("정확히 h개
 연산이 J를 계산", 표의 더 작은 항목을 기수 제약으로 넣음)를 kissat로 반박하고 drat-trim으로 검사했다. m <= 4 표
@@ -94,10 +105,13 @@ research/minmax-sort/prove_lower_bound.sh 4 10 /tmp/out  # SORT4_lb10.cert
 python3 research/minmax-sort/sort_cnf.py 5 18 -o s.cnf && kissat s.cnf   # SAT
 
 cd research/minmax-sort/fsearch
-./verify.sh                                         # 약 1분: m <= 4 표 재구성, 회로 검사, sort5 16개 반박(표 전체, 표본)
+./verify.sh                                         # 약 2분: m <= 4 표 재구성, 회로 검사, sort5 16개 반박(표 전체, 표본), 17개 로그 442개
 g++ -O3 -march=native -std=c++17 -pthread -o msearch3 msearch3.cpp
 head -n 42 TABLE.txt > t42.txt                      # {2,3,4} 줄 이전의 표
 ./msearch3 5 16 -t t42.txt -D 4 -j 4 -v             # NONE <= 16, 곧 M(5) >= 17 (직접 경로)
+./msearch3 5 17 -t TABLE.txt -j 1 -D 4 -v -v -P 179:180   # 접두 하나(약 4분), 442개 전부는 아래 로그
+python3 done_ranges.py logs/sort5_N17_*.log         # refuted 442 of 442, 곧 M(5) >= 18
+python3 rerun_prefixes.py ./msearch3 logs/sort5_N17_2026-12-18.log 179   # 로그와 같은 통계 줄
 ./msearch3 5 13 -k 2,4 -t TABLE.txt -j 4 -v         # NONE <= 13
 ./msearch3 5 14 -k 2,3,4 -t TABLE.txt -j 4 -v       # NONE <= 14, 곧 M_5({2,3,4}) >= 15
 python3 check_circuit.py 5 all circuits/n5_1,2,3,4,5_g18.txt

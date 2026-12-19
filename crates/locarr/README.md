@@ -84,14 +84,15 @@ Smallest number of tests for `k` factors of 2 or 3 values, `t = 2`: published
 bounds (sources and dates in [`research/locarr/bounds.tsv`](../../research/locarr/bounds.tsv))
 against the bounds now. Bold = better than published; every upper bound credited to
 this crate is a certificate that `make verify` checks with both checkers, and every
-lower bound in bold is the counting bound (`locarr bound`). Cells with exact published
+lower bound in bold is the counting bound (`locarr bound`) except for 13 and 14 binary
+factors, where it is the SAT result below. Cells with exact published
 values (binary `k <= 12`, ternary `k <= 6`) are in the bounds table; `?` = no published
 lower bound, `none found` = no published size for that `k`.
 
 | factors | published (lower .. upper) | now (lower .. upper) | certificate |
 |---|---|---|---|
-| 13 binary | 12 .. 14 | 12 .. **13** | [`LA_13_2^13.la`](catalog/records/LA_13_2^13.la) |
-| 14 binary | 12 .. 14 | 12 .. **13** | [`LA_13_2^14.la`](catalog/records/LA_13_2^14.la) |
+| 13 binary | 12 .. 14 | **13** (exact) | [`LA_13_2^13.la`](catalog/records/LA_13_2^13.la) |
+| 14 binary | 12 .. 14 | **13** (exact) | [`LA_13_2^14.la`](catalog/records/LA_13_2^14.la) |
 | 15 binary | 12 .. 15 | **13** .. **14** | [`LA_14_2^15.la`](catalog/records/LA_14_2^15.la) |
 | 16 binary | 12 .. 15 | **13** .. **14** | [`LA_14_2^16.la`](catalog/records/LA_14_2^16.la) |
 | 17 binary | 12 .. 16 | **13** .. **15** | [`LA_15_2^17.la`](catalog/records/LA_15_2^17.la) |
@@ -119,9 +120,13 @@ lower bound, `none found` = no published size for that `k`.
 | 12 ternary | 23 .. 28 | 23 .. **27** | [`LA_27_3^12.la`](catalog/records/LA_27_3^12.la) |
 | 13 ternary | 24 .. 29 | 24 .. **28** | [`LA_28_3^13.la`](catalog/records/LA_28_3^13.la) |
 
-`k = 13`, 12 tests is the smallest open binary cell: a SAT run split into 1,030 cubes
-did not finish within its budget (timeout record and resume instructions in
-[`research/locarr/k13n12/`](../../research/locarr/k13n12/README.md)).
+No binary array with 13 factors has 12 tests: the SAT formula, split into 1,030 cubes,
+is unsatisfiable, and every cube and the proof that the split is complete were checked by
+lrat-check (22.9 CPU hours; record in
+[`research/locarr/k13n12/`](../../research/locarr/k13n12/README.md), claim in
+[`catalog/exact/claims.tsv`](catalog/exact/claims.tsv)). With the 13-test records, 13 is
+the smallest size for 13 and for 14 factors; the smallest open binary cell is now 15
+factors (13 or 14 tests).
 
 ## Gates
 
@@ -131,7 +136,7 @@ definition, 10,000 planted faults for `locate`, determinism), every
 certificate in `catalog/` through both checkers, `records.toml` (each record
 certified and strictly below its cited size), the bounds table
 (`research/locarr/bounds.tsv`) against certificates and `locarr bound`, the
-CNF hashes of the exact claims, the hashes of the k = 13, N = 12 cube record,
+CNF hashes of the exact claims, the k = 13, N = 12 cube record (every hash, no open cube),
 byte-identical `gen` output, and a gen -> planted fault -> locate run.
 `make verify-full` also re-solves every exact claim with kissat and checks the
 DRAT proof with drat-trim, and re-solves the cube cover and five cubes with

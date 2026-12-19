@@ -1,0 +1,16 @@
+# 2026-12-11, 4 vCPU (Intel Xeon 2.30GHz), msearch3.cpp sha256 b355c842238323ea, TABLE.txt sha256 ccf983dcf736f194. Two runs at once, stopped by hand at 07:58 UTC when the work was halted; no solution found.
+# run A: msearch3 5 17 -t TABLE.txt -j 3 -D 4 -v -v -P 113:442   (started 07:29:17 UTC, stopped after 1,750 s)
+# run B: msearch3 5 17 -t TABLE.txt -j 1 -D 4 -v -v -P 108:109   (07:29:17 to 07:49:12 UTC, finished: NONE <= 17 in prefixes [108, 109) of 442), then -P 111:112 (stopped unfinished)
+# merged with sort5_N17_partial.log (done_ranges.py on both logs together):
+#   refuted 115 of 442 prefixes: [0,111) [112,114) [115,117)
+#   open 327: [111,112) [114,115) [117,442)
+# measured cost here: about 1,000 to 1,600 CPU seconds per prefix, so the open prefixes need roughly 90 to 150 CPU hours
+## run B
+Q=64 R1=10 R2=40
+prefix 109/442 done (1195s)
+NONE <= 17 in prefixes [108, 109) of 442
+## run A
+Q=64 R1=10 R2=40
+prefix 116/442 done (752s)
+prefix 114/442 done (1635s)
+prefix 117/442 done (1682s)

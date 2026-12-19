@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
 """Summarize which prefixes a `msearch3 ... -v -v` run finished (stderr lines "prefix i/P done (Ts)", i 1-based).
-usage: done_ranges.py LOG [FROM TO]   prints refuted prefix ranges [a, b) and the ranges still open in [FROM, TO).
+usage: done_ranges.py LOG [LOG ...] [FROM TO]   prints refuted prefix ranges [a, b) and the ranges still open in
+[FROM, TO), over all the logs together.
 A prefix is listed only after its whole subtree was searched without a solution (msearch3 stops and prints FOUND
 at the first solution), so a killed run still certifies the listed prefixes."""
 import re, sys
 
-log = sys.argv[1]
+args = sys.argv[1:]
+bounds = []
+while len(args) > 1 and len(bounds) < 2 and args[-1].isdigit():
+    bounds.insert(0, int(args.pop()))
+if len(bounds) == 1:  # a lone trailing number is not a range
+    args.append(str(bounds.pop()))
 done, total = set(), None
-for ln in open(log, errors="replace"):
-    m = re.match(r"prefix (\d+)/(\d+) done", ln)
-    if m:
-        done.add(int(m.group(1)) - 1); total = int(m.group(2))
-lo = int(sys.argv[2]) if len(sys.argv) > 2 else 0
-hi = int(sys.argv[3]) if len(sys.argv) > 3 else (total or 0)
+for log in args:
+    for ln in open(log, errors="replace"):
+        m = re.match(r"prefix (\d+)/(\d+) done", ln)
+        if m:
+            if total is not None and int(m.group(2)) != total:
+                sys.exit(f"{log}: prefix count {m.group(2)} differs from {total}")
+            done.add(int(m.group(1)) - 1); total = int(m.group(2))
+lo, hi = bounds if bounds else (0, total or 0)
 
 def ranges(xs):
     out, xs = [], sorted(xs)
