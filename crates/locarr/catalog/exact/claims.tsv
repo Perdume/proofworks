@@ -2,5 +2,8 @@
 # The formula is research/locarr/encode_la.py k N (its SHA-256 below); the proof is the DRAT file kissat
 # wrote, checked by drat-trim (VERIFIED) and then deleted (its size and SHA-256 are kept).
 # A claim with cubes=<file> was split by research/locarr/cubes.py; the per-cube table is that file.
+#   Its formula is encode_la.py k N --minrow; every piece was refuted by CaDiCaL 3.1.0 with an LRAT
+#   proof that lrat-check verified (seconds and proof_bytes are totals; each proof's SHA-256 is in the file).
 k	N	result	cnf_sha256	solver	seconds	proof_bytes	proof_sha256	checked
 8	10	UNSAT	7b117402f0cbe9a5ac7f908408c41d267d32c0c9a4cc45938fecedc1ecf8f25e	kissat 4.0.4	8	9810033	143d823f96e3039528940175f9fd9406ab507948e9f86f3cf9656f4b2b89f319	drat-trim VERIFIED 2026-12-09 (re-derives Konishi et al. 2019, U at 10)
+13	12	UNSAT	48aeb29e151eb84ab49e80f4078823e7a788dea723823a1f72260ae9a1913a25	cubes=research/locarr/k13n12/results.tsv	80539	127960229889	-	lrat-check VERIFIED for the cover, 1 prefix and 1,008 cubes 2026-12-18 (no 12-row array for k = 13: 13 rows for k = 13 and 14)
