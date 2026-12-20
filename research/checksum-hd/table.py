@@ -34,14 +34,14 @@ from logcov import coverage  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 INF = float("inf")
 POLYS = [  # name, title, normal form, highest HD tabulated
-    ("ecma", "ECMA-182 (CRC-64/XZ, Go `crc64.ECMA`)", 0x42F0E1EBA9EA3693, 17),
+    ("ecma", "ECMA-182 (CRC-64/XZ, Go `crc64.ECMA`)", 0x42F0E1EBA9EA3693, 18),  # Koopman: HD=19 on exact
     ("jones", "Jones (CRC-64/REDIS)", 0xAD93D23594C935A9, 16),  # Koopman: HD=17 on exact
     ("nvme", "Rocksoft (CRC-64/NVME)", 0xAD93D23594C93659, 16),
     ("iso", "ISO 3309 (CRC-64/GO-ISO)", 0x1B, 5),  # Koopman's row stops at HD=5 too
 ]
 SHORT = {"ecma": "XZ / ECMA-182", "jones": "Redis / Jones", "nvme": "NVMe", "iso": "Go ISO"}
 PROVEN = {("ecma", 4): 126765, ("ecma", 6): 65534}
-MAXW = 16
+MAXW = max(top for _, _, _, top in POLYS) - 1  # the heaviest weight a table cell uses
 
 
 def koopman():
@@ -198,7 +198,7 @@ def render_runlog():
         total += secs
         md.append(f"| {start[:16].replace('T', ' ')} | {name} | {w} | {prog} | {n:,} | {out} | {secs:,.0f} |")
     md.append("")
-    md.append(f"{len(runs)} runs; their wall times add up to {total / 3600:.1f} hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time on each machine. From 2026-12-18 06:00 UTC the searches were split over up to nine 4-core machines: the NVMe and Jones weight-14 searches (and the start of Jones weight 15) on one machine each, and the ECMA-182 weight-16 search one degree per run (`run_range.py`), each machine taking every fifth degree from 124 (degree 129, which holds the minimum, finished on 2026-12-19); the logs of all machines are merged, and a lower bound counts only degrees some logged run enumerated.")
+    md.append(f"{len(runs)} runs; their wall times add up to {total / 3600:.1f} hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time on each machine. From 2026-12-18 06:00 UTC the searches were split over up to nine 4-core machines: the NVMe weight-14 and the Jones weight-14 and -15 searches range by range, and the ECMA-182 weight-16 search one degree per run (`run_range.py`), each machine taking every fifth degree from 124 (degree 129, which holds the minimum, finished on 2026-12-19). The last three runs (2026-12-19 and 20, one after another on one machine) settled the last cells: Jones and NVMe weight 15 below degree 167, each one run from degree 0 in which both halves of the meet-in-the-middle share one table of 988 million entries (13.8 GB, `--b2 5 --a2 5`), and NVMe weight 14 in [183, 199). The logs of all machines are merged, and a lower bound counts only degrees some logged run enumerated.")
     return "\n".join(md)
 
 
@@ -228,11 +228,13 @@ def render_open():
                     cost = "one `hdsearch tri` run"
                 needs.append(f"weight {w} from {lo_w:,} to {target:,} ({cost})")
             md.append(f"| {SHORT[name]} | {h} | {cell} | {'; '.join(needs)} |")
+    if len(md) == 2:
+        return "None: every cell of the four tables above is exact."
     md.append("")
     md.append("A search \"from a to b\" enumerates the weight-w multiples of degree in [a, b): "
               "finding none settles the cell at its upper end, finding one lowers the upper end to "
               "it (and usually ends the search early). Probe counts are worst cases, about "
-              "C(b, ceil((w-1)/2)); `hdfast` does 2 to 3 * 10^8 probes a second on 4 cores.")
+              "C(b, ceil((w-1)/2)); `hdfast` handles about 4 * 10^7 to 1.5 * 10^9 values (inserts plus probes) a second on 4 cores.")
     return "\n".join(md)
 
 

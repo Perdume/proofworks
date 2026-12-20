@@ -373,7 +373,34 @@ theorem hd17_lower (S : Searches) : HDAtLeast p 129 17 :=
 theorem hd17 (S : Searches) : Entry p 17 65 :=
   ⟨hd17_lower S, not_hdAtLeast w16_witness (by decide)⟩
 
-/-- The Ecma row of the table, HD = 3 .. 17. -/
+theorem hd18_lower (S : Searches) : HDAtLeast p 129 18 :=
+  (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
+    match v, hv with
+    | 0, _ => noneBelow_zero p _
+    | 1, _ => noneBelow_one p _
+    | 2, _ => order.1.mono (by decide)
+    | 3, _ => noneBelow_odd p_par (by decide) _
+    | 4, _ => w4_bch.mono (by decide)
+    | 5, _ => noneBelow_odd p_par (by decide) _
+    | 6, _ => w6_bch.mono (by decide)
+    | 7, _ => noneBelow_odd p_par (by decide) _
+    | 8, _ => S.w8.mono (by decide)
+    | 9, _ => noneBelow_odd p_par (by decide) _
+    | 10, _ => S.w10.mono (by decide)
+    | 11, _ => noneBelow_odd p_par (by decide) _
+    | 12, _ => S.w12.mono (by decide)
+    | 13, _ => noneBelow_odd p_par (by decide) _
+    | 14, _ => S.w14.mono (by decide)
+    | 15, _ => noneBelow_odd p_par (by decide) _
+    | 16, _ => S.w16.mono (by decide)
+    | 17, _ => noneBelow_odd p_par (by decide) _
+    | _ + 18, hv => absurd hv (by omega)
+
+/-- HD = 18: exactly 65 data bits. -/
+theorem hd18 (S : Searches) : Entry p 18 65 :=
+  ⟨hd18_lower S, not_hdAtLeast w16_witness (by decide)⟩
+
+/-- The Ecma row of the table, HD = 3 .. 18. -/
 theorem table (S : Searches) :
     Entry p 3 8589606850 ∧
     Entry p 4 8589606850 ∧
@@ -389,8 +416,9 @@ theorem table (S : Searches) :
     Entry p 14 171 ∧
     Entry p 15 88 ∧
     Entry p 16 88 ∧
-    Entry p 17 65 :=
-  ⟨hd3, hd4, hd5, hd6, hd7, hd8, hd9 S, hd10 S, hd11 S, hd12 S, hd13 S, hd14 S, hd15 S, hd16 S, hd17 S⟩
+    Entry p 17 65 ∧
+    Entry p 18 65 :=
+  ⟨hd3, hd4, hd5, hd6, hd7, hd8, hd9 S, hd10 S, hd11 S, hd12 S, hd13 S, hd14 S, hd15 S, hd16 S, hd17 S, hd18 S⟩
 
 /-- info: 'Checksum.Ecma.table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms table

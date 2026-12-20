@@ -70,6 +70,14 @@ theorem w12_witness : MultipleAt p 12 283 :=
 theorem w13_witness : MultipleAt p 13 213 :=
   multipleAt_of_check [0, 22, 51, 52, 54, 68, 93, 139, 140, 152, 159, 168, 213] (by decide +kernel)
 
+/-- `witnesses/nvme_w14.txt`: a weight-14 multiple of degree 184. -/
+theorem w14_witness : MultipleAt p 14 184 :=
+  multipleAt_of_check [0, 3, 32, 38, 40, 45, 47, 78, 91, 106, 141, 167, 176, 184] (by decide +kernel)
+
+/-- `witnesses/nvme_w15.txt`: a weight-15 multiple of degree 143. -/
+theorem w15_witness : MultipleAt p 15 143 :=
+  multipleAt_of_check [0, 4, 10, 11, 38, 39, 45, 47, 52, 68, 87, 131, 138, 139, 143] (by decide +kernel)
+
 /-! ## The exhaustive searches (outside Lean) -/
 
 /-- What the logged searches showed: no weight-`w` multiple with lowest term `x^0` below
@@ -98,8 +106,10 @@ structure Searches : Prop where
   w12 : NoneBelow p 12 283
   /-- `logs/nvme_w13.log`: none below 213 (exact: the witness is the shortest). -/
   w13 : NoneBelow p 13 213
-  /-- `logs/nvme_w14.log`: none below 183 (lower bound only). -/
-  w14 : NoneBelow p 14 183
+  /-- `logs/nvme_w14.log`: none below 184 (exact: the witness is the shortest). -/
+  w14 : NoneBelow p 14 184
+  /-- `logs/nvme_w15.log`: none below 143 (exact: the witness is the shortest). -/
+  w15 : NoneBelow p 15 143
 
 /-! ## The table: Koopman's entry for each Hamming distance -/
 
@@ -313,7 +323,7 @@ theorem hd14_lower (S : Searches) : HDAtLeast p 213 14 :=
 theorem hd14 (S : Searches) : Entry p 14 149 :=
   ⟨hd14_lower S, not_hdAtLeast w13_witness (by decide)⟩
 
-theorem hd15_lower (S : Searches) : HDAtLeast p 183 15 :=
+theorem hd15_lower (S : Searches) : HDAtLeast p 184 15 :=
   (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
     match v, hv with
     | 0, _ => noneBelow_zero p _
@@ -333,17 +343,34 @@ theorem hd15_lower (S : Searches) : HDAtLeast p 183 15 :=
     | 14, _ => S.w14.mono (by decide)
     | _ + 15, hv => absurd hv (by omega)
 
-/-- HD = 15: between 119 and 149 data bits. -/
-theorem hd15 (S : Searches) : EntryIn p 15 119 149 :=
-  ⟨entry_exists w13_witness (by decide), fun k hk =>
-    ⟨by have := le_entry (hd15_lower S) hk; omega,
-     by have := entry_le w13_witness (by decide) hk; omega⟩⟩
+/-- HD = 15: exactly 120 data bits. -/
+theorem hd15 (S : Searches) : Entry p 15 120 :=
+  ⟨hd15_lower S, not_hdAtLeast w14_witness (by decide)⟩
 
-/-- HD = 16: at most 149 data bits. -/
-theorem hd16 : EntryIn p 16 0 149 :=
-  ⟨entry_exists w13_witness (by decide), fun k hk =>
-    ⟨Nat.zero_le _,
-     by have := entry_le w13_witness (by decide) hk; omega⟩⟩
+theorem hd16_lower (S : Searches) : HDAtLeast p 143 16 :=
+  (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
+    match v, hv with
+    | 0, _ => noneBelow_zero p _
+    | 1, _ => noneBelow_one p _
+    | 2, _ => order.1.mono (by decide)
+    | 3, _ => S.w3.mono (by decide)
+    | 4, _ => S.w4.mono (by decide)
+    | 5, _ => S.w5.mono (by decide)
+    | 6, _ => S.w6.mono (by decide)
+    | 7, _ => S.w7.mono (by decide)
+    | 8, _ => S.w8.mono (by decide)
+    | 9, _ => S.w9.mono (by decide)
+    | 10, _ => S.w10.mono (by decide)
+    | 11, _ => S.w11.mono (by decide)
+    | 12, _ => S.w12.mono (by decide)
+    | 13, _ => S.w13.mono (by decide)
+    | 14, _ => S.w14.mono (by decide)
+    | 15, _ => S.w15.mono (by decide)
+    | _ + 16, hv => absurd hv (by omega)
+
+/-- HD = 16: exactly 79 data bits. -/
+theorem hd16 (S : Searches) : Entry p 16 79 :=
+  ⟨hd16_lower S, not_hdAtLeast w15_witness (by decide)⟩
 
 /-- The Nvme row of the table, HD = 3 .. 16. -/
 theorem table (S : Searches) :
@@ -359,9 +386,9 @@ theorem table (S : Searches) :
     Entry p 12 337 ∧
     Entry p 13 219 ∧
     Entry p 14 149 ∧
-    EntryIn p 15 119 149 ∧
-    EntryIn p 16 0 149 :=
-  ⟨hd3, hd4 S, hd5 S, hd6 S, hd7 S, hd8 S, hd9 S, hd10 S, hd11 S, hd12 S, hd13 S, hd14 S, hd15 S, hd16⟩
+    Entry p 15 120 ∧
+    Entry p 16 79 :=
+  ⟨hd3, hd4 S, hd5 S, hd6 S, hd7 S, hd8 S, hd9 S, hd10 S, hd11 S, hd12 S, hd13 S, hd14 S, hd15 S, hd16 S⟩
 
 /-- info: 'Checksum.Nvme.table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms table

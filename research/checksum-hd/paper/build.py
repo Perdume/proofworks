@@ -90,51 +90,15 @@ def tables():
     return "\n".join(out)
 
 
-def open_summary():
-    """(count in words, list) of the cells that are not exact, for the abstract."""
+def not_exact():
+    """The cells that are not exact: paper.md says there are none, so the build stops if any is."""
     parts = []
     for name, title, poly, top in POLYS:
         L = table.lengths(name, poly)
         for h, cell, kind in table.cells(L, top):
-            if kind == "exact":
-                continue
-            if " .. " in cell:
-                lo, hi = cell.split(" .. ")
-                parts.append(f"{SHORT[name]} HD {h}: {lo} to {hi}")
-            else:
-                parts.append(f"{SHORT[name]} HD {h}: at most {cell.replace('<=', '').strip()}")
-    words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
-    return words[len(parts)] if len(parts) < len(words) else str(len(parts)), "; ".join(parts) + " bits"
-
-
-def probes(n, w):
-    """hdfast's work for weight w below degree n: about C(n, b), b = w - 1 - (w-1)//2."""
-    b = w - 1 - (w - 1) // 2
-    return math.comb(n, b)
-
-
-def open_cells():
-    rows = ["| generator | HD | known range | what settles it |", "|---|---:|---|---|"]
-    for name, title, poly, top in POLYS:
-        L = table.lengths(name, poly)
-        for h, cell, kind in table.cells(L, top):
-            if kind == "exact":
-                continue
-            hi = min(L[w][1] for w in range(2, h))
-            needs = []
-            for w in range(3, h):
-                lo_w, hi_w, _ = L[w]
-                if lo_w == hi_w or lo_w >= hi:
-                    continue  # exact, or already above the witness
-                target = min(hi, hi_w)
-                if w > 3:
-                    m, e = f"{probes(target, w):.1e}".split("e+")
-                    cost = f"at most ${m} \\cdot 10^{{{int(e)}}}$ probes"
-                else:
-                    cost = f"{target:,} evaluations"
-                needs.append(f"w = {w} from {lo_w:,} to {target:,} ({cost})")
-            rows.append(f"| {SHORT[name]} | {h} | {cell.replace('>=', '≥').replace('<=', '≤')} | {'; '.join(needs)} |")
-    return "\n".join(rows) + "\n\n: Cells not yet exact. A search \"from a to b\" enumerates weight-$w$ multiples of degree in $[a, b)$; finding none settles the cell at its upper end, finding one moves the upper end down to it. Costs are worst cases (no multiple found before the upper end): `hdfast` probes, about $\\binom{b}{\\lceil (w-1)/2\\rceil}$, or `hdsearch tri` evaluations. A multiple found earlier ends the search sooner.\n"
+            if kind != "exact":
+                parts.append(f"{SHORT[name]} HD {h}: {cell}")
+    return parts
 
 
 def median_random(w, bits):
@@ -215,6 +179,8 @@ def fit():
 
 
 def counts():
+    """(Koopman cells of our rows that were blank or bounds and are now exact, exact NVMe cells).
+    paper.md says "all" of Koopman's such cells: the build stops if a row leaves one out."""
     kp = table.koopman()
     settled = 0
     nvme_exact = 0
@@ -226,6 +192,11 @@ def counts():
                 settled += 1
             if name == "nvme" and kind == "exact":
                 nvme_exact += 1
+    koopman_open = sum(1 for name, _, poly, _ in POLYS for entry, status in kp.get(poly, {}).values()
+                       if status in ("open", "open>=", "bound>="))
+    if settled != koopman_open:
+        sys.exit(f"paper.md says all {koopman_open} blank or bound cells of Koopman's rows are settled, "
+                 f"but only {settled} are")
     return settled, nvme_exact
 
 
@@ -248,12 +219,13 @@ def main():
     if "--date" in sys.argv:
         date = sys.argv[sys.argv.index("--date") + 1]
     src = open(os.path.join(PAPER, "paper.md")).read()
+    if not_exact():
+        sys.exit("paper.md says no cell is open, but these are: " + "; ".join(not_exact()))
     settled, nvme_exact = counts()
     n, hours = runs()
     fills = {
         "date": date,
         "tables": tables(),
-        "open": open_cells(),
         "random": random_table(),
         "fit": fit(),
         "m4_63": f"{median_random(4, 63):,}",
@@ -261,8 +233,7 @@ def main():
         "nsettled": str(settled),
         "nvme_exact": str(nvme_exact),
         "nvme15": lean_cell("nvme", 15),
-        "nopen": open_summary()[0],
-        "openlist": open_summary()[1],
+        "nvme16": lean_cell("nvme", 16),
         "nruns": str(n),
         "hours": f"{hours:.0f}",
     }

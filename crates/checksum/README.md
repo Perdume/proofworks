@@ -110,8 +110,9 @@ Longest data word (bits) with at least the given HD, from
 [`research/checksum-hd`](../../research/checksum-hd/RESULTS.md) (OP-20), which
 fills the cells that Koopman's 64-bit table
 (https://users.ece.cmu.edu/~koopman/crc/crc64.html, 2019) leaves open or gives
-only as a lower bound. `a .. b`: between `a` (exhaustive search) and `b`
-(witness). `>= a`: lower bound only. Every upper bound has a witness file.
+only as a lower bound. Every entry is exact: a witness file gives the upper
+end and an exhaustive search the lower one (for ECMA-182 up to HD 8, a proof
+without search, checked in Lean).
 
 <!-- table.py begin -->
 
@@ -129,9 +130,10 @@ only as a lower bound. `a .. b`: between `a` (exhaustive search) and `b`
 | 12 | 460 | 273 | 337 |  |
 | 13 | 171 | 237 | 219 |  |
 | 14 | 171 | 153 | 149 |  |
-| 15 | 88 | 105 | 119 .. 149 |  |
-| 16 | 88 | 52 .. 105 | <= 149 |  |
+| 15 | 88 | 105 | 120 |  |
+| 16 | 88 | 98 | 79 |  |
 | 17 | 65 |  |  |  |
+| 18 | 65 |  |  |  |
 
 <!-- table.py end -->
 

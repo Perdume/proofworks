@@ -22,7 +22,7 @@ search-free proof, checked in Lean):
 | | 11, 12 | **460** | ? (>= 168) / ? |
 | | 13, 14 | **171** | ? |
 | | 15, 16 | **88** | ? |
-| | 17 | **65** | ? (>= 60) |
+| | 17, 18 | **65** | ? (>= 60) / ? |
 | Jones (Redis) | 8 | **4,938** | ? (>= 1,024) |
 | | 9 | **1,951** | ? |
 | | 10 | **653** | ? |
@@ -31,17 +31,21 @@ search-free proof, checked in Lean):
 | | 13 | **237** | ? (>= 88) |
 | | 14 | **153** | ? (>= 75) |
 | | 15 | **105** | ? (>= 66) |
+| | 16 | **98** | ? (>= 66) |
 | ISO (Go `crc64.ISO`) | 4 | **2,302,312,099** | >= 500,000,000 |
 
 The NVMe polynomial (CRC-64/NVME, Rocksoft `0xad93d23594c93659`) is not in
-Koopman's table at all; its row is new: HD 3 to 14 exact (HD=4 holds up to
-3,279,135,603 bits, HD=6 up to 142,570, HD=8 up to 4,434, HD=9 up to 1,676,
-HD=10 up to 1,015, HD=11 up to 522, HD=12 up to 337, HD=13 up to 219 and
-HD=14 up to 149); HD 15 lies between 119 and 149, and HD 16 is at most 149.
+Koopman's table at all; its row is new, HD 3 to 16, all exact (HD=4 holds up
+to 3,279,135,603 bits, HD=6 up to 142,570, HD=8 up to 4,434, HD=9 up to 1,676,
+HD=10 up to 1,015, HD=11 up to 522, HD=12 up to 337, HD=13 up to 219, HD=14
+up to 149, HD=15 up to 120 and HD=16 up to 79).
 
-Every cell of Koopman's table that this work recomputed agrees with it (see
-the last section). The cells still open are listed under "What was searched,
-and what was not", each with the range it is known to lie in.
+No cell of the four rows is open any more: every blank or lower-bound cell of
+Koopman's ECMA-182, Jones and ISO rows is now exact, and so is the NVMe row,
+HD 3 to 16. ECMA-182 HD 18 needs no search of its own: `x + 1` divides the
+generator, so no weight-17 pattern is undetected and HD 18 holds exactly as
+far as HD 17. Every cell of Koopman's table that this work recomputed agrees
+with it (see the last section).
 
 ## Check it
 
@@ -93,6 +97,7 @@ lists the `L_w` behind the entries and their evidence.
 | 15 | 88 | exact | ? |
 | 16 | 88 | exact | ? |
 | 17 | 65 | exact | ? (>= 60) |
+| 18 | 65 | exact | ? |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -111,6 +116,7 @@ lists the `L_w` behind the entries and their evidence.
 | 14 | 152 | [witness](witnesses/ecma_w14.txt), exhaustive below 176 |
 | 15 | inf | odd weight: x+1 divides g |
 | 16 | 129 | [witness](witnesses/ecma_w16.txt), exhaustive below 130 |
+| 17 | inf | odd weight: x+1 divides g |
 
 ### Jones (CRC-64/REDIS): `0xad93d23594c935a9`
 
@@ -129,7 +135,7 @@ lists the `L_w` behind the entries and their evidence.
 | 13 | 237 | exact | ? (>= 88) |
 | 14 | 153 | exact | ? (>= 75) |
 | 15 | 105 | exact | ? (>= 66) |
-| 16 | 52 .. 105 | interval | ? (>= 66) |
+| 16 | 98 | exact | ? (>= 66) |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -146,7 +152,7 @@ lists the `L_w` behind the entries and their evidence.
 | 12 | 301 | [witness](witnesses/jones_w12.txt), exhaustive below 337 |
 | 13 | 217 | [witness](witnesses/jones_w13.txt), exhaustive below 225 |
 | 14 | 169 | [witness](witnesses/jones_w14.txt), exhaustive below 174 |
-| 15 | >= 116 | [search](logs/jones_w15.log), none below 116 |
+| 15 | 162 | [witness](witnesses/jones_w15.txt), exhaustive below 167 |
 
 ### Rocksoft (CRC-64/NVME): `0xad93d23594c93659`
 
@@ -164,8 +170,8 @@ lists the `L_w` behind the entries and their evidence.
 | 12 | 337 | exact | not listed |
 | 13 | 219 | exact | not listed |
 | 14 | 149 | exact | not listed |
-| 15 | 119 .. 149 | interval | not listed |
-| 16 | <= 149 | upper bound | not listed |
+| 15 | 120 | exact | not listed |
+| 16 | 79 | exact | not listed |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -181,8 +187,8 @@ lists the `L_w` behind the entries and their evidence.
 | 11 | 401 | [witness](witnesses/nvme_w11.txt), exhaustive below 407 |
 | 12 | 283 | [witness](witnesses/nvme_w12.txt), exhaustive below 292 |
 | 13 | 213 | [witness](witnesses/nvme_w13.txt), exhaustive below 230 |
-| 14 | >= 183 | [search](logs/nvme_w14.log), none below 183 |
-| 15 | >= 14 | not searched |
+| 14 | 184 | [witness](witnesses/nvme_w14.txt), exhaustive below 199 |
+| 15 | 143 | [witness](witnesses/nvme_w15.txt), exhaustive below 167 |
 
 ### ISO 3309 (CRC-64/GO-ISO): `0x000000000000001b`
 
@@ -358,31 +364,35 @@ lower bound for that weight). Commands are in the logs and witness headers;
 | 2026-12-18 07:08 | ecma | 16 | hdfast | 132 | none in [131, 132) | 1,695 |
 | 2026-12-18 07:16 | jones | 15 | hdfast | 116 | none in [110, 116) | 666 |
 | 2026-12-19 06:34 | ecma | 16 | hdfast | 130 | **L = 129** | 5,017 |
+| 2026-12-19 07:59 | jones | 15 | hdfast | 122 | none in [116, 122) | 1,325 |
+| 2026-12-19 08:21 | jones | 15 | hdfast | 129 | none in [122, 129) | 1,643 |
+| 2026-12-19 08:49 | jones | 15 | hdfast | 136 | none in [129, 136) | 2,967 |
+| 2026-12-19 09:38 | jones | 15 | hdfast | 143 | none in [136, 143) | 4,562 |
+| 2026-12-19 10:54 | jones | 15 | hdfast | 151 | none in [143, 151) | 8,304 |
+| 2026-12-19 13:13 | jones | 15 | hdfast | 159 | none in [151, 159) | 11,560 |
+| 2026-12-19 22:08 | jones | 15 | hdfast | 167 | **L = 162** | 6,020 |
+| 2026-12-19 23:52 | nvme | 14 | hdfast | 199 | **L = 184** | 1,931 |
+| 2026-12-20 00:25 | nvme | 15 | hdfast | 167 | **L = 143** | 5,440 |
 
-92 runs; their wall times add up to 27.0 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time on each machine. From 2026-12-18 06:00 UTC the searches were split over up to nine 4-core machines: the NVMe and Jones weight-14 searches (and the start of Jones weight 15) on one machine each, and the ECMA-182 weight-16 search one degree per run (`run_range.py`), each machine taking every fifth degree from 124 (degree 129, which holds the minimum, finished on 2026-12-19); the logs of all machines are merged, and a lower bound counts only degrees some logged run enumerated.
+101 runs; their wall times add up to 39.1 hours on 4 cores. The runs of 2026-12-09 overlapped (and some were paused while another ran), so those took about 7 hours of elapsed time; the later ones ran one at a time on each machine. From 2026-12-18 06:00 UTC the searches were split over up to nine 4-core machines: the NVMe weight-14 and the Jones weight-14 and -15 searches range by range, and the ECMA-182 weight-16 search one degree per run (`run_range.py`), each machine taking every fifth degree from 124 (degree 129, which holds the minimum, finished on 2026-12-19). The last three runs (2026-12-19 and 20, one after another on one machine) settled the last cells: Jones and NVMe weight 15 below degree 167, each one run from degree 0 in which both halves of the meet-in-the-middle share one table of 988 million entries (13.8 GB, `--b2 5 --a2 5`), and NVMe weight 14 in [183, 199). The logs of all machines are merged, and a lower bound counts only degrees some logged run enumerated.
 
 <!-- runlog end -->
 
 Round 1 (2026-12-09) stopped at the 8-hour budget the brief set (about 7 hours
-of searching on 4 cores, 15:50 to 22:48 UTC). Round 2 (2026-12-18) added
-`hdfast` and continued the open cells one search at a time. The cells still
-open, with the range they are known to lie in (from the tables above) and the
-search that would settle each:
+of searching on 4 cores, 15:50 to 22:48 UTC). Round 2 (2026-12-18 to
+2026-12-20) added `hdfast` and continued the open cells until none was left;
+the last, NVMe HD 16, was settled on 2026-12-20 at 01:56 UTC. Cells still open
+(generated from the tables above, with the range each is known to lie in and
+the search that would settle it):
 
 <!-- open begin -->
 
-| generator | HD | known range (bits) | what settles it |
-|---|---:|---|---|
-| Redis / Jones | 16 | 52 .. 105 | weight 15 from 116 to 169 (at most 6.9e11 `hdfast` probes) |
-| NVMe | 15 | 119 .. 149 | weight 14 from 183 to 213 (at most 3.6e12 `hdfast` probes) |
-| NVMe | 16 | <= 149 | weight 14 from 183 to 213 (at most 3.6e12 `hdfast` probes); weight 15 from 14 to 213 (at most 3.6e12 `hdfast` probes) |
-
-A search "from a to b" enumerates the weight-w multiples of degree in [a, b): finding none settles the cell at its upper end, finding one lowers the upper end to it (and usually ends the search early). Probe counts are worst cases, about C(b, ceil((w-1)/2)); `hdfast` does 2 to 3 * 10^8 probes a second on 4 cores.
+None: every cell of the four tables above is exact.
 
 <!-- open end -->
 
-None of them needs a new idea, only search time. ISO 3309 is tabulated to
-HD=5 only, as in Koopman's table; its HD=4 cell was the open one.
+ISO 3309 is tabulated to HD=5 only, as in Koopman's table; its HD=4 cell was
+the open one.
 
 Run times in the run table are wall-clock and include time a search spent
 paused: on 2026-12-09, from 18:35 UTC, a small scheduler ran one search at a

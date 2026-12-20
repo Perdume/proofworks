@@ -74,6 +74,10 @@ theorem w13_witness : MultipleAt p 13 217 :=
 theorem w14_witness : MultipleAt p 14 169 :=
   multipleAt_of_check [0, 5, 9, 23, 25, 26, 46, 62, 64, 71, 78, 86, 102, 169] (by decide +kernel)
 
+/-- `witnesses/jones_w15.txt`: a weight-15 multiple of degree 162. -/
+theorem w15_witness : MultipleAt p 15 162 :=
+  multipleAt_of_check [0, 7, 17, 28, 30, 33, 63, 70, 87, 100, 111, 116, 118, 148, 162] (by decide +kernel)
+
 /-! ## The exhaustive searches (outside Lean) -/
 
 /-- What the logged searches showed: no weight-`w` multiple with lowest term `x^0` below
@@ -104,8 +108,8 @@ structure Searches : Prop where
   w13 : NoneBelow p 13 217
   /-- `logs/jones_w14.log`: none below 169 (exact: the witness is the shortest). -/
   w14 : NoneBelow p 14 169
-  /-- `logs/jones_w15.log`: none below 116 (lower bound only). -/
-  w15 : NoneBelow p 15 116
+  /-- `logs/jones_w15.log`: none below 162 (exact: the witness is the shortest). -/
+  w15 : NoneBelow p 15 162
 
 /-! ## The table: Koopman's entry for each Hamming distance -/
 
@@ -343,7 +347,7 @@ theorem hd15_lower (S : Searches) : HDAtLeast p 169 15 :=
 theorem hd15 (S : Searches) : Entry p 15 105 :=
   ⟨hd15_lower S, not_hdAtLeast w14_witness (by decide)⟩
 
-theorem hd16_lower (S : Searches) : HDAtLeast p 116 16 :=
+theorem hd16_lower (S : Searches) : HDAtLeast p 162 16 :=
   (hdAtLeast_iff p_odd p_lt _ _).mpr fun v hv =>
     match v, hv with
     | 0, _ => noneBelow_zero p _
@@ -364,11 +368,9 @@ theorem hd16_lower (S : Searches) : HDAtLeast p 116 16 :=
     | 15, _ => S.w15.mono (by decide)
     | _ + 16, hv => absurd hv (by omega)
 
-/-- HD = 16: between 52 and 105 data bits. -/
-theorem hd16 (S : Searches) : EntryIn p 16 52 105 :=
-  ⟨entry_exists w14_witness (by decide), fun k hk =>
-    ⟨by have := le_entry (hd16_lower S) hk; omega,
-     by have := entry_le w14_witness (by decide) hk; omega⟩⟩
+/-- HD = 16: exactly 98 data bits. -/
+theorem hd16 (S : Searches) : Entry p 16 98 :=
+  ⟨hd16_lower S, not_hdAtLeast w15_witness (by decide)⟩
 
 /-- The Jones row of the table, HD = 3 .. 16. -/
 theorem table (S : Searches) :
@@ -385,7 +387,7 @@ theorem table (S : Searches) :
     Entry p 13 237 ∧
     Entry p 14 153 ∧
     Entry p 15 105 ∧
-    EntryIn p 16 52 105 :=
+    Entry p 16 98 :=
   ⟨hd3, hd4 S, hd5 S, hd6 S, hd7 S, hd8 S, hd9 S, hd10 S, hd11 S, hd12 S, hd13 S, hd14 S, hd15 S, hd16 S⟩
 
 /-- info: 'Checksum.Jones.table' depends on axioms: [propext, Classical.choice, Quot.sound] -/

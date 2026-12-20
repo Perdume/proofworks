@@ -15,9 +15,9 @@ these numbers, but its 64-bit page has been under construction since 2019:
 the ECMA-182 and Jones rows have blank and lower-bound cells, the ISO row one
 lower bound, and the NVMe polynomial is absent.
 
-We fill {{nsettled}} cells of those rows exactly, add the NVMe row
-({{nvme_exact}} of its 14 cells exact), and bound the {{nopen}} cells still open
-({{openlist}}). Each upper bound is an explicit undetected error pattern; each lower
+We settle all {{nsettled}} of those cells exactly and add the NVMe row, HD 3 to 16,
+all {{nvme_exact}} cells exact, so no cell of the four rows is open any more.
+Each upper bound is an explicit undetected error pattern; each lower
 bound is an exhaustive search, logged, run by one of five search engines that
 are cross-checked against brute force, an independent Python search,
 Koopman's published values and each other. A new meet-in-the-middle engine,
@@ -152,9 +152,9 @@ with independent code and a different data layout:
    for the range it covered; `logcov.py` merges the ranges, and a lower bound
    is only claimed for degrees that some run covered.
 
-On four cores `hdfast` makes $2 \cdot 10^8$ to $1.5 \cdot 10^9$ probes per second,
-the rate falling as the weight and the tables grow; the logs record the probe
-count and time of every run.
+On four cores `hdfast` handles about $4 \cdot 10^7$ to $1.5 \cdot 10^9$ values per
+second (inserts into the filters plus probes), the rate falling as the weight and
+the tables grow; the logs record both counts and the time of every run.
 
 **Driver.** `run_search.py` grows $N$ by a fixed factor (5–15%) until a
 multiple appears; the first run that finds one has enumerated every degree
@@ -198,10 +198,11 @@ the smallest.
 
 {{tables}}
 
-**What is new.** Against Koopman's 2019 page: the ECMA-182 cells HD 7–17 (blank
-or lower bounds there) are exact, which completes that row; Jones HD 8–15 are
-exact; ISO HD 4 (a lower
-bound there) is exact; the NVMe row is new. Every cell Koopman lists as exact is
+**What is new.** Against Koopman's 2019 page: the ECMA-182 cells HD 7–18 and
+the Jones cells HD 8–16 (blank or lower bounds there) are exact, which completes
+both rows; ISO HD 4 (a lower bound there) is exact; the NVMe row is new, and
+exact from HD 3 to 16. ECMA-182 HD 18 needs no search of its own: with no
+odd-weight multiples, HD 18 holds exactly as far as HD 17. Every cell Koopman lists as exact is
 reproduced exactly, including Jones HD 4: the weight-3 search up to its degree
 (every pair $a < b < 12{,}296{,}205{,}813$, eleven minutes) finds Koopman's
 pattern and no other. ECMA-182's cells up to HD 8 are also proved in Lean
@@ -269,15 +270,27 @@ $126765 - 64 = 126{,}701$ bits and HD 7 and 8 up to $65534 - 64 = 65{,}470$.
 Section 6 proves both in Lean, with no search hypothesis. Weight 8 is out of
 this argument's reach: the BCH code of designed distance 7 has words of weight 8.
 
-## 5.3 Open cells
+## 5.3 The last cells
 
-{{open}}
+The last three cells to close were Jones HD 16 and NVMe HD 15 and 16; they
+needed Jones $L_{15}$, NVMe $L_{14}$ and NVMe $L_{15}$. Jones weight 15 had run
+range by range up to degree 159 (the range $[151, 159)$ alone took 11,560 s),
+and above that the two inner tables of a run with a lower degree bound no longer
+fit in 16 GB. A run from degree 0 needs only one: with equal inner sizes
+(`--b2 5 --a2 5`) the $X$ side uses the $V$ table of the $Y$ side, here every
+5-subset of the positions 1 to 166, 988 million entries (13.8 GB). One such run
+for each generator enumerated every weight-15 multiple below degree 167 and
+found Jones $L_{15} = 162$ (6,020 s) and NVMe $L_{15} = 143$ (5,440 s); NVMe
+weight 14 in $[183, 199)$ found $L_{14} = 184$ (1,931 s). These give Jones
+HD 16 = 98 bits, NVMe HD 15 = 120 and NVMe HD 16 = 79.
 
-Each open cell needs one more exhaustive search, of the size given; none needs a
-new idea. The weight-14 searches are a matter of hours on four cores at the
-rates of Section 3. The weight-15 ones run up to degree 169 (Jones) and 213
-(NVMe), and above degree about 160 their inner tables no longer fit the fast
-split in 16 GB of memory, so they need a larger machine.
+`hdfast`'s automatic choice keeps the $V$ table within 80% of the memory budget
+and would have taken the slow three-position split here, so these runs set the
+sizes by hand. They also used filters of $2^{20}$ slots (8 MiB, beyond the L2
+cache) instead of $2^{17}$, and so 8 times fewer partitions: at these sizes the
+pass of each partition over the buckets of the inner tables takes more time
+than the probes. The weight-15 runs handled $2 \cdot 10^8$ values per second,
+against 5 to $6 \cdot 10^7$ for the earlier weight-15 range runs.
 
 # 6. The Lean proof
 
@@ -360,22 +373,21 @@ as the fields of a structure `Searches`. Then, for instance,
 ```lean
 theorem Checksum.Nvme.table (S : Searches) :
     Entry p 3 18446744073709551551 ∧ Entry p 4 3279135603 ∧ ... ∧
-    Entry p 9 1676 ∧ Entry p 10 1015 ∧ Entry p 11 522 ∧ ... ∧ {{nvme15}} ∧ ...
+    Entry p 10 1015 ∧ Entry p 11 522 ∧ ... ∧ {{nvme15}} ∧ {{nvme16}}
 theorem Checksum.Ecma.hd5 : Entry p 5 126701      -- no hypothesis
 theorem Checksum.Ecma.hd7 : Entry p 7 65470       -- no hypothesis
 ```
 
-with `EntryIn p h lo hi` meaning that the entry exists and lies in
-$[lo, hi]$. The upper bound of every cell, the existence of every entry, and the
-cells that depend only on weights 2, odd weights and ECMA-182's weights 4 and 6
-(HD 3 for all four generators, HD 3 to 8 for ECMA-182) are proved outright; the
-other lower bounds take `Searches` as their only hypothesis. `#print axioms` shows `propext`,
+The upper bound of every cell, and the cells that depend only on weights 2, odd
+weights and ECMA-182's weights 4 and 6 (HD 3 for all four generators, HD 3 to 8
+for ECMA-182), are proved outright; the other lower bounds take `Searches` as
+their only hypothesis. `#print axioms` shows `propext`,
 `Classical.choice` and `Quot.sound` and nothing else: no `native_decide`, no
 `sorry`.
 
-The searches stay hypotheses on purpose: the largest ones enumerate
-$10^{12}$ to $10^{13}$ candidate patterns, far beyond what the kernel can
-evaluate. The division of labour is the usual one for computer-assisted
+The searches stay hypotheses on purpose: the largest ones decide about
+$10^{20}$ candidate patterns with about $10^{12}$ table operations each, far
+beyond what the kernel can evaluate. The division of labour is the usual one for computer-assisted
 proofs: Lean checks the mathematics (the reduction, the witnesses, the orders,
 the parity and BCH arguments) and states precisely which computational facts the table
 rests on; the computations are logged, repeatable (`rerun.sh`) and

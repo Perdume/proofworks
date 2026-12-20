@@ -40,3 +40,9 @@ RESULT poly=0xad93d23594c93659 width=64 w=14 N=174 lo=165 (none of degree in [16
 hdfast w=14 N=183 lo=174 a=6 (2+4) b=7 (2+5) kbits=20 slots=2^17 |X|=4.644e10 |Y|=3.540e11 |X_t|~44293 threads=4 avx512
 tables in 52.9s: U=16471 V=356178927 P=16471 Q=44224635
 RESULT poly=0xad93d23594c93659 width=64 w=14 N=183 lo=174 (none of degree in [174, 183)) secs=1747.5 probes=353983073964 inserts=46444711677 candidates=13291487 kbits=20 split=2+4/2+5
+### 2026-12-19T23:52:19Z $ hdfast 0xad93d23594c93659 64 14 199 --lo 183 --b2 5 --a2 4 --slots 20
+hdfast w=14 N=199 lo=183 a=6 (2+4) b=7 (2+5) kbits=18 slots=2^20 |X|=7.753e10 |Y|=9.587e11 |X_t|~295739 threads=4 avx512
+tables in 86.0s: U=19503 V=835744728 P=19503 Q=62117055
+HIT w=14 D=184 exps=0,3,32,38,40,45,47,78,91,106,141,167,176,184
+FOUND weight=14 count=4 min_degree=184
+RESULT poly=0xad93d23594c93659 width=64 w=14 N=199 L_w=184 (exact: every weight-14 multiple of degree in [183, 199) enumerated) secs=1930.6 probes=958680870576 inserts=77526225777 candidates=18979484 kbits=18 split=2+4/2+5
