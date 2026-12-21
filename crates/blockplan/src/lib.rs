@@ -22,6 +22,9 @@
 //! - [`exam`] is the exam timetable (고사 시간표) of the same students: the period of each
 //!   course's written exam, as weighted MaxSAT with its own checker and reasons, solved by
 //!   linear search, simulated annealing and core-guided search, and its workbook;
+//! - [`seating`] is the room and seat of each student in each exam (고사실 배정), out of
+//!   their own classroom, one room for the week or a room for each period, with as few
+//!   proctors as the rooms allow, its checker, a bound and its reasons;
 //! - [`ops`] is the JSON interface the page and the CLI share, and [`wasm`] exports it to
 //!   the offline web page.
 #![deny(unsafe_code)]
@@ -32,6 +35,7 @@ pub mod export;
 pub mod import;
 pub mod ops;
 pub mod project;
+pub mod seating;
 pub mod solve;
 pub mod table;
 pub mod wasm;

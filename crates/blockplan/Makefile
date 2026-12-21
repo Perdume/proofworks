@@ -45,6 +45,14 @@
 #              periods said before solving; in the library, e^-x against exp and the
 #              annealing's counts against the checker after every move, school days from a
 #              first day
+#            - seating: 3,000 random small weeks, one room for the week or a room for each
+#              period, against every seating there is (the bound never claims too much and
+#              says no exactly when nothing keeps the rules; the search finds the fewest
+#              proctors, then the fewest pairs; the checker counts as the test does), the
+#              reasons word for word, a week worked out by hand both ways, a grade whose
+#              electives scatter (a room for each period meets the bound, a quarter or more
+#              below one room for the week), three grades in their own classrooms at the
+#              bound, JSON round trips
 #            - proctor: the proctoring workbook read by the proctor app's own reader, a
 #              teacher list added, the rota assigned by its solver and checked; against
 #              blockplan's timetable no teacher on duty while their own exam (electives side
@@ -103,7 +111,7 @@ test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p blockplan -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -E '^test result' $(LOG) | awk '{p+=$$4; f+=$$6} END {print "blockplan: " p " tests passed, " f " failed"}'
-	@grep -oE 'what-if: .*|(school|tight|small) [0-9]+x.*|plain linear search, .*|\| (school|[0-9]+ students).*|[0-9]+ exams in [0-9]+ periods .*' $(LOG) | sed 's/^/blockplan: /' || true
+	@grep -oE 'what-if: .*|seating: .*|(school|tight|small) [0-9]+x.*|plain linear search, .*|\| (school|[0-9]+ students).*|[0-9]+ exams in [0-9]+ periods .*' $(LOG) | sed 's/^/blockplan: /' || true
 
 app:
 	$(CARGO) build -q --release -p blockplan
@@ -114,7 +122,7 @@ verify-full: hygiene wasm
 	@mkdir -p $(ROOT)/target
 	BLOCKPLAN_FULL=1 $(CARGO) test -q --release -p blockplan -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -E '^test result' $(LOG) | awk '{p+=$$4; f+=$$6} END {print "blockplan: " p " tests passed, " f " failed"}'
-	@grep -oE 'what-if: .*|(school|tight|small) [0-9]+x.*|plain linear search, .*|\| (school|[0-9]+ students).*' $(LOG) | sed 's/^/blockplan: /' || true
+	@grep -oE 'what-if: .*|seating: .*|(school|tight|small) [0-9]+x.*|plain linear search, .*|\| (school|[0-9]+ students).*' $(LOG) | sed 's/^/blockplan: /' || true
 	$(MAKE) --no-print-directory app dist e2e
 
 dist:
