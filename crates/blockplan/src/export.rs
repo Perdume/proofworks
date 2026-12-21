@@ -695,12 +695,12 @@ fn t_(s: &str) -> C {
 
 /// Sheet names of the proctoring workbook, in order: those of the template of the proctor
 /// app (apps/proctor, 시험 감독 배정), which finds each sheet by its headings.
-pub const PROCTOR_SHEETS: [&str; 4] = ["시험 시간표", "교사 명단", "고사실", "쓰는 법"];
+pub const PROCTOR_SHEETS: [&str; 5] = ["시험 시간표", "교사 명단", "고사실", "학부모 감독", "쓰는 법"];
 
 /// Sheet names of the proctoring workbook with a seating (고사실 배정), in order: `고사실
 /// 사용` (each room in each period it is used, with its proctors) takes the place of
 /// `고사실`.
-pub const SEATED_PROCTOR_SHEETS: [&str; 4] = ["시험 시간표", "교사 명단", "고사실 사용", "쓰는 법"];
+pub const SEATED_PROCTOR_SHEETS: [&str; 5] = ["시험 시간표", "교사 명단", "고사실 사용", "학부모 감독", "쓰는 법"];
 
 /// The proctoring workbook and what is in it, for the words around it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -730,8 +730,10 @@ fn grade_class(id: &str) -> Option<(u32, u32)> {
 /// `시험 시간표` (날짜, 교시, 시작, 끝 and a column per grade with the exams sat then; the
 /// electives of one period share a cell, `물리학Ⅰ, 화학Ⅰ`), `교사 명단` (the headings, for
 /// the school to fill), `고사실` (every homeroom with one 정감독: the exams are sat in the
-/// students' own rooms, so a grade's rooms are watched whenever any of it sits an exam) and
-/// `쓰는 법`. Grade and homeroom come from five-digit 학번s. `dates` (one per day,
+/// students' own rooms, so a grade's rooms are watched whenever any of it sits an exam),
+/// `학부모 감독` (the headings: parents who help when proctors run short, 부감독 only, never in
+/// a room where their child's class sits) and `쓰는 법`. Grade and homeroom come from
+/// five-digit 학번s. `dates` (one per day,
 /// `2027-07-06`) fill the date column, else the days' names do.
 ///
 /// With a seating ([`SEATED_PROCTOR_SHEETS`]) the students sit where it puts them, so
@@ -895,8 +897,11 @@ pub fn proctor_xlsx(
             (names, 0)
         }
     };
-    // 4. How to use it.
-    w.start_sheet(sheets[3], SheetOptions::default());
+    // 4. Parents who help (학부모 감독), to fill when the proctors run short.
+    w.start_sheet(sheets[3], head(1, (0..5).collect(), false));
+    hdr(&mut w, &["이름", "자녀 반", "올 수 있는 날짜·교시", "횟수", "비고"].map(String::from));
+    // 5. How to use it.
+    w.start_sheet(sheets[4], SheetOptions::default());
     let title = if m.title.is_empty() {
         String::from("감독 배정 양식")
     } else {
@@ -925,6 +930,9 @@ pub fn proctor_xlsx(
                 "   담임 선생님은 자기 반 학생이 시험 보는 고사실을 감독하지 않아요. 화면에서 자기 과목 시험 규칙을 '그 과목 시험 보는 고사실만 피하기'로 고르면 과목 선생님은 그 과목을 보는 고사실만 피해요.",
             ),
             String::from("   복도 감독은 화면의 '복도 감독 추가'로 더할 수 있어요(맡는 학년과 인원)."),
+            String::from(
+                "4. 감독할 사람이 모자라면 '학부모 감독'에 학부모를 적어 주세요(이름, 자녀 반, 올 수 있는 날짜·교시, 횟수). 학부모는 부감독만 맡고, 자녀 반 학생이 시험 보는 고사실은 맡지 않아요.",
+            ),
         ]);
     } else {
         help.extend([
@@ -934,10 +942,13 @@ pub fn proctor_xlsx(
             String::from(
                 "   정감독·부감독 수를 고치거나, 이름에 '복도'가 들어간 줄을 더해 복도 감독을 둘 수 있어요(학년 칸: 맡는 학년, 정감독 칸: 인원).",
             ),
+            String::from(
+                "4. 감독할 사람이 모자라면 '학부모 감독'에 학부모를 적어 주세요(이름, 자녀 반, 올 수 있는 날짜·교시, 횟수). 학부모는 부감독만 맡고, 자녀 반 고사실은 맡지 않아요. '고사실'의 부감독 칸도 채워 주세요.",
+            ),
         ]);
     }
     if dates.is_none() {
-        help.push(String::from("4. 날짜 칸에는 고사 시간표의 날 이름이 들어 있어요. 실제 날짜(예: 2027-07-06)로 고치면 빠지는 날과 일정 파일이 날짜에 맞춰져요."));
+        help.push(String::from("5. 날짜 칸에는 고사 시간표의 날 이름이 들어 있어요. 실제 날짜(예: 2027-07-06)로 고치면 빠지는 날과 일정 파일이 날짜에 맞춰져요."));
     }
     help.extend(notes.iter().map(|x| format!("참고: {x}")));
     for x in &help {

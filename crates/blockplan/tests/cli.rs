@@ -191,7 +191,12 @@ fn cli() {
     let dates = blockplan::exam::weekdays_from("2027-07-06", 7).unwrap();
     assert!(sheets[0].1[1..].iter().all(|r| dates.contains(&r[0])), "{:?}", sheets[0].1);
     assert_eq!(sheets[2].1.len(), 1 + 8, "a room for each of the 8 classes");
-    assert!(sheets[3].1[0][0].contains("1학기 기말고사"));
+    assert_eq!(
+        sheets[3].1[0],
+        ["이름", "자녀 반", "올 수 있는 날짜·교시", "횟수", "비고"],
+        "parents who help, to fill"
+    );
+    assert!(sheets[4].1[0][0].contains("1학기 기말고사"));
     // without a file name: the exam week's title's
     let exam = json::parse(&std::fs::read_to_string(p("exam.json")).unwrap()).unwrap();
     let Some(Value::Str(title)) = exam.get("title") else { panic!("the exam week has a title") };

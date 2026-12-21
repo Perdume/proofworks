@@ -97,7 +97,11 @@ fn exam_timetable_to_proctoring_rota() {
         .collect();
     let placed: usize = t.at.iter().flatten().count();
     assert_eq!(placed, m.exams.len());
-    assert_eq!(kinds, [("timetable", placed), ("teachers", 0), ("rooms", 8)], "a row per exam, read back");
+    assert_eq!(
+        kinds,
+        [("timetable", placed), ("teachers", 0), ("rooms", 8), ("parents", 0)],
+        "a row per exam, read back"
+    );
     assert!(arr(&found, "warnings").is_empty(), "{:?}", arr(&found, "warnings"));
 
     let (mut exams, mut rooms) = (String::new(), String::new());
@@ -170,7 +174,7 @@ fn days_without_dates_and_ids_without_classes() {
     let found = read(&book.bytes);
     let days: Vec<&str> = arr(&found, "exams").iter().map(|e| e.get("day").and_then(Json::as_str).unwrap()).collect();
     assert!(days.iter().all(|d| m.days.iter().any(|x| x.name == *d)), "{days:?}");
-    let help = &blockplan::table::xlsx_sheets(&book.bytes).unwrap()[3].1;
+    let help = &blockplan::table::xlsx_sheets(&book.bytes).unwrap()[4].1;
     assert!(help.iter().any(|r| r[0].contains("실제 날짜")), "the help asks for real dates");
     // dates must be one per day
     assert!(proctor_xlsx(&m, &t, Some(&[String::from("2027-07-06")]), None).is_err());
@@ -224,7 +228,7 @@ fn seated_exam_rooms_to_proctoring_rota() {
         assert_eq!((book.uses, rows.len() - 1), (used, used));
         let posts: u64 = rows[1..].iter().map(|r| r[3].parse::<u64>().unwrap() + r[4].parse::<u64>().unwrap()).sum();
         assert_eq!(posts, rep.cost, "the posts are the seating's proctors");
-        assert!(sheets[3].1.iter().any(|r| r[0].contains("고사실 사용")), "the help speaks of the room use");
+        assert!(sheets[4].1.iter().any(|r| r[0].contains("고사실 사용")), "the help speaks of the room use");
 
         // proctor reads the timetable and the room use (no 고사실 sheet: the rooms are those used)
         let found = read(&book.bytes);
@@ -233,7 +237,7 @@ fn seated_exam_rooms_to_proctoring_rota() {
             .map(|f| (f.get("kind").and_then(Json::as_str).unwrap(), f.get("rows").and_then(Json::as_usize).unwrap()))
             .collect();
         let placed: usize = t.at.iter().flatten().count();
-        assert_eq!(kinds, [("timetable", placed), ("teachers", 0), ("uses", used)]);
+        assert_eq!(kinds, [("timetable", placed), ("teachers", 0), ("uses", used), ("parents", 0)]);
         assert!(arr(&found, "warnings").is_empty(), "{:?}", arr(&found, "warnings"));
         let room_names: Vec<&str> =
             arr(&found, "rooms").iter().map(|r| r.get("name").and_then(Json::as_str).unwrap()).collect();

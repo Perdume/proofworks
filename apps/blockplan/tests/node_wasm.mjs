@@ -250,7 +250,7 @@ else {
         else {
           if (!Buffer.from(sp.data).equals(fs.readFileSync(out5))) fail('proctoring workbook of the seating differs from the CLI');
           const uses = sr.result.rooms.reduce((a, r) => a + r.uses.length, 0);
-          if (sp.meta.filename !== `${EXAM_TITLE} 감독 배정 양식 (고사실 배정).xlsx` || sp.meta.sheets.join() !== '시험 시간표,교사 명단,고사실 사용,쓰는 법' || sp.meta.uses !== uses) fail(`proctoring workbook of the seating: ${sp.meta.filename}, ${sp.meta.sheets}, ${sp.meta.uses} room periods (the seating has ${uses})`);
+          if (sp.meta.filename !== `${EXAM_TITLE} 감독 배정 양식 (고사실 배정).xlsx` || sp.meta.sheets.join() !== '시험 시간표,교사 명단,고사실 사용,학부모 감독,쓰는 법' || sp.meta.uses !== uses) fail(`proctoring workbook of the seating: ${sp.meta.filename}, ${sp.meta.sheets}, ${sp.meta.uses} room periods (the seating has ${uses})`);
         }
         // its seat charts to print, a chart a room and period: the CLI's bytes
         const sc = call('exam_seatmap', exam, { ...tt, title: EXAM_TITLE, columns: 5, seating: sr.result.seating });

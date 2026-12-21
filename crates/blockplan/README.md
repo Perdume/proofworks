@@ -275,7 +275,9 @@ side by side, share a cell as `물리학Ⅰ, 화학Ⅰ`; for a merged week a gra
 exams without the grade, `수학` for `수학(1학년)`), **교사 명단** (the headings, to fill or to
 replace with the school's own list dropped in with it), **고사실** (each homeroom with one
 정감독, since the exams are sat in the students' own rooms: a grade's rooms are watched
-whenever any of it sits an exam, the rest studying) and **쓰는 법**. Grades and homerooms come
+whenever any of it sits an exam, the rest studying), **학부모 감독** (the headings: parents who
+help when proctors run short take 부감독 posts only, never in a room where their child's class
+sits) and **쓰는 법**. Grades and homerooms come
 from five-digit 학번s (20305: 2학년 3반); without them there are no rooms and it says so.
 `--first-day` (the page's first exam day) fills the date column with the school days from it,
 the rule the page names the days by, so the proctor app's days read `7/6(화)` as here; without
