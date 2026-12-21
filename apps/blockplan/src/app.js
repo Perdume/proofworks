@@ -894,13 +894,15 @@ async function openProject(text, label) {
 // the courses of the sections they are in), else of the choices. The engine drafts it from
 // the settings here; the page names the days from the first exam day, applies the fixed
 // periods, and solves in a worker as for the plan. Moving an exam by hand checks again.
-const EXAM_SET = () => ({ title: '', start: '', days: 0, periods: 3, max: 0, easy: 2, common: [], skip: [], fixed: {} });
+const EXAM_SET = () => ({ title: '', start: '', days: 0, periods: 3, max: 0, easy: 2, common: [], skip: [], fixed: {}, grades: [], shared: [] });
 const X = {
   set: EXAM_SET(), // fixed: exam -> { day: index or -1, period: 1.. or 0 for any }
   model: null, // the engine's exam week, days named and fixed periods applied
   over: null, // op_exam_bound: takers and the reasons before solving
   err: '',
   from: '', // 'plan' or 'choices'
+  renamed: [], // exams named after their grade when the grades' weeks merged: { week (1 is this one), from, to }
+  notes: [], // what else the merge decided
   result: null, // { timetable: [{ exam, day, period }], check (op_exam_check), status, solved }
 };
 const WEEK = '일월화수목금토';
@@ -924,6 +926,13 @@ function examSlots(m) {
   for (const d of m.days) for (let p = 1; p <= d.periods; p++) out.push({ day: d.name, period: p });
   return out;
 }
+function followRename(id, ids, renamed) { // this grade's exam under its name in the week drafted now
+  if (ids.has(id)) return id;
+  const r = renamed.find((x) => x.week === 1 && x.from === id);
+  if (r && ids.has(r.to)) return r.to;
+  const suffix = `(${ownGrade() ? `${ownGrade()}학년` : '1번째'})`; // named after this grade, from a merge before
+  return id.endsWith(suffix) && ids.has(id.slice(0, -suffix.length)) ? id.slice(0, -suffix.length) : id;
+}
 let examTimer = null;
 function examChanged() { clearTimeout(examTimer); examTimer = setTimeout(examDraft, 250); }
 async function examDraft() {
@@ -933,12 +942,24 @@ async function examDraft() {
   const opts = { plan, days: st.days || 0, periods: st.periods || 3, easy_per_day: st.easy, skip: st.skip, common: st.common };
   if (st.max) opts.max_per_day = st.max;
   if (st.title) opts.title = st.title;
+  if (st.grades.length) { // the whole school: each added grade's week, shaped to these settings and merged after this one
+    opts.grades = st.grades.map((g) => ({ week: g.week, common: g.common, skip: g.skip }));
+    opts.shared = st.shared;
+  }
   let r;
   try { r = (await call('exam_draft', JSON.stringify(S.project), opts)).meta; } catch (e) { r = { error: String(e.message || e) }; }
   if (r.error) { X.model = null; X.over = null; X.err = r.error; renderExam(); return; }
   const m = r.exam;
   const names = examDayNames(m.days.length);
   if (names) m.days.forEach((d, i) => { d.name = names[i]; });
+  // a grade added or taken away renames this grade's exams (문학 ↔ 문학(2학년)): its fixed
+  // periods and the timetable on screen follow
+  const ids = new Set(m.exams.map((e) => e.id)), renamed = r.renamed || [];
+  for (const k of Object.keys(st.fixed)) {
+    const to = followRename(k, ids, renamed);
+    if (to !== k && !st.fixed[to]) { st.fixed[to] = st.fixed[k]; delete st.fixed[k]; }
+  }
+  if (X.result) X.result.timetable = X.result.timetable.map((x) => ({ ...x, exam: followRename(x.exam, ids, renamed) }));
   for (const e of m.exams) {
     const f = st.fixed[e.id];
     if (!f) continue;
@@ -954,6 +975,7 @@ async function examDraft() {
   try { o = (await call('exam_bound', JSON.stringify(m))).meta; } catch (e) { o = { error: String(e.message || e) }; }
   if (o.error) { X.model = null; X.over = null; X.err = o.error; renderExam(); return; }
   X.model = m; X.over = o; X.err = ''; X.from = plan ? 'plan' : 'choices';
+  X.renamed = r.renamed || []; X.notes = r.notes || [];
   if (X.result) await examRecheck(); else renderExam();
 }
 async function examRecheck() {
@@ -1060,12 +1082,25 @@ function renderExam() {
   renderSeat();
 }
 const setVal = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+const GRADE_KINDS = { plan: '편성 파일의 반 배정대로', choices: '수강신청대로', roster: '학생 명단: 모두 같은 시험', week: '고사 주간 파일' };
+function gradeOfIds(ids) { // the grade of five-digit 학번s (20305: 2) when they all share it, as the engine reads it
+  let g = null;
+  for (const id of ids) {
+    const m = /^([1-9])\d{4}$/.exec(typeof id === 'string' ? id : '');
+    if (!m) continue;
+    if (g === null) g = m[1]; else if (g !== m[1]) return null;
+  }
+  return g;
+}
+const ownGrade = () => gradeOfIds(S.project.students.map((x) => x.id));
+const gradeName = (g, i) => (g ? `${g}학년` : i ? `더한 학년 ${i}` : '이 학년');
 function renderExamSettings() {
   const st = X.set, m = X.model, plan = examPlan();
   const left = plan ? plan.dropped.length : 0;
-  $('ex-source').textContent = plan
+  $('ex-source').textContent = (plan
     ? `블록 편성의 반 배정대로 시험을 봐요${left ? ` (조정이 필요한 선택 ${fmt(left)}개는 빼고)` : ''}. 편성을 다시 짜면 따라 바뀌어요.`
-    : '아직 블록 편성이 없어 수강신청대로 시험을 봐요. 블록 편성을 짜면 반 배정대로 바뀌어요.';
+    : '아직 블록 편성이 없어 수강신청대로 시험을 봐요. 블록 편성을 짜면 반 배정대로 바뀌어요.')
+    + (st.grades.length ? ` 다른 학년 ${st.grades.length}개를 더해 학교 전체(학생 ${fmt(X.over?.students ?? 0)}명)의 시간표를 짜요.` : '');
   setVal('ex-title', st.title);
   $('ex-title').placeholder = m?.title || '예: 2027학년도 1학기 기말고사';
   setVal('ex-start', st.start);
@@ -1076,31 +1111,121 @@ function renderExamSettings() {
   $('ex-max').placeholder = String(st.periods);
   setVal('ex-easy', st.easy);
   setVal('ex-common', st.common.join(', '));
-  // every course someone chose, then the exams everyone sits
+  renderGrades();
+  // every course someone chose, then the exams everyone sits; with other grades, each
+  // grade's exams under its name (an exam named after its grade when two grades have it)
   const takers = new Map((X.over?.exams || []).map((x) => [x.id, x.takers]));
   const chosen = chosenCounts();
-  const rows = S.project.courses.filter((c) => (chosen.get(c.id) || 0) > 0).map((c) => c.id);
-  for (const n of st.common) if (!rows.includes(n)) rows.push(n);
+  const own = S.project.courses.filter((c) => (chosen.get(c.id) || 0) > 0).map((c) => c.id);
+  const weeks = [{ label: `${gradeName(ownGrade(), 0)} (이 편성)`, names: own, common: st.common, skip: st.skip, set: (v) => { st.skip = v; } }]
+    .concat(st.grades.map((g, i) => ({ label: `${gradeName(g.grade, i + 1)} (${g.name || GRADE_KINDS[g.kind]})`, names: g.week.exams.map((x) => x.id), common: g.common, skip: g.skip, set: (v) => { g.skip = v; } })));
+  const rename = new Map(X.renamed.map((r) => [`${r.week - 1}\u0000${r.from}`, r.to]));
   const days = m ? m.days.map((d) => d.name) : [];
-  const body = rows.map((id) => {
-    const common = st.common.includes(id);
-    const off = st.skip.includes(id) && !common;
-    const f = st.fixed[id] || { day: -1, period: 0 };
-    const daySel = el('select', { 'aria-label': `${id} 시험 날`, disabled: off, onchange: (e) => setFixed(id, { day: +e.target.value }) },
-      el('option', { value: -1, text: '자동' }), ...days.map((d, i) => el('option', { value: i, text: d, selected: f.day === i })));
-    const perSel = el('select', { 'aria-label': `${id} 시험 교시`, disabled: off, onchange: (e) => setFixed(id, { period: +e.target.value }) },
-      el('option', { value: 0, text: '자동' }), ...Array.from({ length: st.periods }, (_, i) => el('option', { value: i + 1, text: `${i + 1}교시`, selected: f.period === i + 1 })));
-    const n = takers.get(id);
-    return el('tr', { class: !off && (f.day >= 0 || f.period > 0) ? 'pinned' : '' },
-      el('td', { text: id }),
-      el('td', { class: 'n', text: off ? '–' : fmt(n ?? 0) }),
-      el('td', {}, common ? el('span', { class: 'hint-i', text: '모두 봄' }) : el('label', { class: 'bk' }, el('input', { type: 'checkbox', checked: !off, 'aria-label': `${id} 지필고사 있음`, onchange: (e) => {
-        st.skip = e.target.checked ? st.skip.filter((x) => x !== id) : [...st.skip, id];
-        examChanged(); keepFocus(renderExamSettings);
-      } }), '있음')),
-      el('td', {}, daySel), el('td', {}, perSel));
+  const body = [];
+  weeks.forEach((w, k) => {
+    const rows = [...w.names];
+    for (const n of w.common) if (!rows.includes(n)) rows.push(n);
+    if (weeks.length > 1) body.push(el('tr', { class: 'grade-row' }, el('th', { colspan: 5, text: w.label })));
+    for (const name of rows) {
+      const id = rename.get(`${k}\u0000${name}`) ?? name;
+      const common = w.common.includes(name);
+      const off = w.skip.includes(name) && !common;
+      const f = st.fixed[id] || { day: -1, period: 0 };
+      const daySel = el('select', { 'aria-label': `${id} 시험 날`, disabled: off, onchange: (e) => setFixed(id, { day: +e.target.value }) },
+        el('option', { value: -1, text: '자동' }), ...days.map((d, i) => el('option', { value: i, text: d, selected: f.day === i })));
+      const perSel = el('select', { 'aria-label': `${id} 시험 교시`, disabled: off, onchange: (e) => setFixed(id, { period: +e.target.value }) },
+        el('option', { value: 0, text: '자동' }), ...Array.from({ length: st.periods }, (_, i) => el('option', { value: i + 1, text: `${i + 1}교시`, selected: f.period === i + 1 })));
+      const n = takers.get(id);
+      body.push(el('tr', { class: !off && (f.day >= 0 || f.period > 0) ? 'pinned' : '' },
+        el('td', { text: id }),
+        el('td', { class: 'n', text: off ? '–' : fmt(n ?? 0) }),
+        el('td', {}, common ? el('span', { class: 'hint-i', text: '모두 봄' }) : el('label', { class: 'bk' }, el('input', { type: 'checkbox', checked: !off, 'aria-label': `${id} 지필고사 있음`, onchange: (e) => {
+          w.set(e.target.checked ? w.skip.filter((x) => x !== name) : [...w.skip, name]);
+          examChanged(); keepFocus(renderExamSettings);
+        } }), '있음')),
+        el('td', {}, daySel), el('td', {}, perSel)));
+    }
   });
   $('ex-courses').replaceChildren(el('thead', {}, el('tr', {}, ...['과목', '응시', '지필고사', '날', '교시'].map((h) => el('th', { text: h })))), el('tbody', {}, ...body));
+}
+function renderGrades() { // the grades added to this exam week, each with the exams all its students sit
+  const st = X.set, on = st.grades.length > 0;
+  $('ex-grades').hidden = !on;
+  $('ex-shared-l').hidden = !on;
+  setVal('ex-shared', st.shared.join(', '));
+  if (!on) { $('ex-grades').replaceChildren(); return; }
+  const rows = st.grades.map((g, i) => {
+    const exams = new Set([...g.week.exams.map((x) => x.id).filter((id) => !g.skip.includes(id)), ...g.common]);
+    return el('tr', {},
+      el('td', { text: gradeName(g.grade, i + 1) }),
+      el('td', { text: `${g.name}${g.name ? ': ' : ''}${GRADE_KINDS[g.kind]}` }),
+      el('td', { class: 'n', text: `${fmt(g.week.students.length)}명` }),
+      el('td', { class: 'n', text: `${fmt(exams.size)}과목` }),
+      el('td', {}, el('input', { type: 'text', class: 'wide', value: g.common.join(', '), placeholder: g.kind === 'roster' ? '예: 공통국어1, 공통수학1, 공통영어1, 한국사1, 통합사회1, 통합과학1' : '예: 문학, 영어Ⅰ', 'aria-label': `${gradeName(g.grade, i + 1)} 모두 보는 시험`, onchange: (e) => {
+        g.common = [...new Set(splitNames(e.target.value))]; examChanged(); keepFocus(renderExamSettings);
+      } })),
+      el('td', {}, el('button', { type: 'button', class: 'secondary', text: '빼기', 'aria-label': `${gradeName(g.grade, i + 1)} 빼기`, onclick: () => {
+        st.grades.splice(i, 1);
+        const name = gradeName(g.grade, i + 1);
+        $('ex-grade-status').textContent = `${name}${josa(name, '을', '를')} 뺐어요.`; $('ex-grade-status').className = 'status';
+        examChanged(); renderExam();
+      } })));
+  });
+  $('ex-grades').replaceChildren(el('thead', {}, el('tr', {}, ...['학년', '파일', '학생', '시험', '모두 보는 시험 (쉼표로)', ''].map((h) => el('th', { text: h })))), el('tbody', {}, ...rows));
+}
+// Another grade's students and exams, from its project file (with a plan, the sections'
+// students), its registration, or its list of students (every one sitting the exams typed
+// for it): its week is drafted once here, then shaped to these settings each time.
+async function addGrade(f, roster) {
+  const st = $('ex-grade-status');
+  st.className = 'status';
+  if (!f || !S.project) return;
+  if (f.size > 50 * 1024 * 1024) { st.textContent = `${f.name}: 파일이 너무 커요 (50MB까지)`; st.className = 'status err'; return; }
+  st.textContent = `${f.name} 읽는 중…`;
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  let week = null, kind = '', common = [], skip = [];
+  const notes = [];
+  try {
+    const answer = async (op, input, opts) => { const r = (await call(op, input, opts)).meta; if (r.error) throw new Error(r.error); return r; };
+    if (roster) {
+      const r = await answer('exam_roster', bytes, {});
+      week = r.exam; kind = 'roster';
+      notes.push(...r.table.warnings, ...r.roster.warnings);
+    } else if (/\.json$/i.test(f.name)) {
+      let j;
+      try { j = JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new Error('JSON이 아니에요'); }
+      if (j && Array.isArray(j.blocks) && Array.isArray(j.courses) && Array.isArray(j.students)) {
+        const { app, version, plan, exam, ...project } = j;
+        const p = plan && Array.isArray(plan.sections) ? plan : null;
+        week = (await answer('exam_draft', JSON.stringify(project), p ? { plan: p } : {})).exam;
+        kind = p ? 'plan' : 'choices';
+        const es = readExamSet(exam); // the exams that grade set for itself
+        common = es.common; skip = es.skip;
+      } else if (j && Array.isArray(j.days) && Array.isArray(j.exams) && Array.isArray(j.students)) {
+        await answer('exam_bound', JSON.stringify(j));
+        week = j; kind = 'week';
+      } else throw new Error('편성 파일도 고사 주간 파일도 아니에요');
+    } else {
+      const r = await answer('import', bytes, {});
+      week = (await answer('exam_draft', JSON.stringify(r.project), {})).exam;
+      kind = 'choices';
+      notes.push(...r.table.warnings, ...r.registration.warnings);
+    }
+  } catch (e) {
+    st.textContent = `${f.name}${josa(f.name, '을', '를')} 더하지 못했어요: ${e.message || e}`;
+    st.className = 'status err';
+    return;
+  }
+  const grade = gradeOfIds(week.students.map((x) => x.id));
+  const twice = grade && (grade === ownGrade() || X.set.grades.some((g) => g.grade === grade));
+  X.set.grades.push({ name: f.name, kind, grade, week, common, skip });
+  const what = grade ? `${grade}학년 ` : '';
+  st.textContent = `${f.name}에서 ${what}학생 ${fmt(week.students.length)}명을 더했어요(${GRADE_KINDS[kind]}).`
+    + (kind === 'roster' ? ' 이 학년이 보는 시험을 아래 "모두 보는 시험" 칸에 적어 주세요.' : '')
+    + (twice ? ` ${grade}학년은 이미 있어요: 학번이 같은 학생은 한 사람으로, 이름이 같은 시험은 한 시험으로 봐요.` : '')
+    + (notes.length ? ` 참고: ${notes.join(' ')}` : '');
+  examChanged();
+  renderExam();
 }
 function setFixed(id, change) {
   const f = { day: -1, period: 0, ...(X.set.fixed[id] || {}), ...change };
@@ -1112,7 +1237,12 @@ function renderExamBound() {
   if (X.err) { box.replaceChildren(el('div', { class: 'bound must' }, el('p', {}, el('b', { text: '고사 설정을 고쳐야 짤 수 있어요: ' }), X.err))); return; }
   const o = X.over, m = X.model;
   if (!o || !m) { box.replaceChildren(); return; }
-  const head = `학생 ${fmt(o.students)}명, 시험 ${fmt(o.exams.length)}과목, 시험 시간 ${fmt(o.slots)}개(${m.days.length}일, 하루 ${m.days[0]?.periods ?? 0}교시), 한 학생이 많아야 ${o.most_exams}과목. `;
+  let head = `학생 ${fmt(o.students)}명, 시험 ${fmt(o.exams.length)}과목, 시험 시간 ${fmt(o.slots)}개(${m.days.length}일, 하루 ${m.days[0]?.periods ?? 0}교시), 한 학생이 많아야 ${o.most_exams}과목. `;
+  if (X.renamed.length) { // the grades' exams of one name, each grade's own paper
+    const names = [...new Set(X.renamed.map((r) => r.from))];
+    head += `이름이 같은 시험 ${names.length}개(${names.slice(0, 4).join(', ')}${names.length > 4 ? ' 등' : ''})는 학년마다 따로 봐요. 같은 시험지라면 "여러 학년이 같은 시험지로 보는 과목"에 적으세요. `;
+  }
+  for (const n of X.notes) head += `${n}. `;
   const msgs = o.bound.messages;
   const list = msgs.slice(0, 12).map((x) => el('li', { text: x }));
   if (msgs.length > 12) list.push(el('li', { text: `…그리고 ${msgs.length - 12}가지 더` }));
@@ -1346,6 +1476,12 @@ function readExamSet(e) { // the exam settings of a project file, each field che
     start: typeof e.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.start) ? e.start : '',
     days: int(e.days, 0, 31, 0), periods: int(e.periods, 1, 12, 3), max: int(e.max, 0, 12, 0), easy: int(e.easy, 0, 12, 2),
     common: strs(e.common), skip: strs(e.skip), fixed,
+    grades: Array.isArray(e.grades) ? e.grades.filter((g) => g && typeof g === 'object' && g.week && typeof g.week === 'object' && Array.isArray(g.week.students) && Array.isArray(g.week.exams)).map((g) => ({
+      name: typeof g.name === 'string' ? g.name : '', kind: GRADE_KINDS[g.kind] ? g.kind : 'week',
+      grade: typeof g.grade === 'string' && /^[1-9]$/.test(g.grade) ? g.grade : gradeOfIds(g.week.students.map((x) => x && x.id)),
+      week: g.week, common: strs(g.common), skip: strs(g.skip),
+    })) : [],
+    shared: strs(e.shared),
   };
 }
 const readTimetable = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x.exam === 'string' && typeof x.day === 'string' && Number.isInteger(x.period)).map((x) => ({ exam: x.exam, day: x.day, period: x.period })) : null);
@@ -1639,6 +1775,9 @@ exNum('ex-easy', 'easy', 0, 12, 2);
 $('ex-title').addEventListener('change', (e) => { X.set.title = e.target.value.trim(); examChanged(); });
 $('ex-start').addEventListener('change', (e) => { X.set.start = e.target.value; examChanged(); });
 $('ex-common').addEventListener('change', (e) => { X.set.common = [...new Set(splitNames(e.target.value))]; examChanged(); });
+$('ex-grade-file').addEventListener('change', async (e) => { await addGrade(e.target.files[0], false); e.target.value = ''; });
+$('ex-roster-file').addEventListener('change', async (e) => { await addGrade(e.target.files[0], true); e.target.value = ''; });
+$('ex-shared').addEventListener('change', (e) => { X.set.shared = [...new Set(splitNames(e.target.value))]; examChanged(); });
 $('ex-solve').addEventListener('click', examSolve);
 $('ex-resolve').addEventListener('click', examSolve);
 $('ex-stop').addEventListener('click', examStop);

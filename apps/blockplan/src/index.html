@@ -148,6 +148,16 @@
     <p class="hint-p">한 학생이 한 시간에 두 시험을 보지 않고 하루 최대를 넘지 않게 하면서, 하루 "되도록" 수를 넘겨 보는 시험이 가장 적은 시간표를 찾아요. 첫 시험 날을 넣으면 주말을 빼고 "7/6(월)"처럼 날 이름을 붙여요.</p>
     <label class="block-l">모두 보는 시험 (공통과목처럼 학생 모두가 보는 시험, 쉼표로)
       <input type="text" id="ex-common" class="wide" placeholder="예: 문학, 영어Ⅰ, 수학Ⅰ"></label>
+    <h3>다른 학년도 함께 (전교 고사 시간표)</h3>
+    <p class="hint-p">고사실과 감독은 학교 전체로 정해요. 다른 학년을 더하면 모든 학년이 같은 날·교시에 시험을 보는 한 시간표를 짜고, 고사실 배정과 감독 배정 양식도 전교로 나와요. 학년마다 파일 하나: 그 학년을 이 화면에서 짠 편성 파일(.json)이나 그 학년의 수강신청 파일, 공통과목만 보는 학년(1학년)은 학생 명단(학번·이름이 있는 엑셀이나 CSV).</p>
+    <div class="row-btns">
+      <label class="secondary file-btn">편성 파일·수강신청 파일 더하기<input type="file" id="ex-grade-file" accept=".json,application/json,.xlsx,.xls,.csv,.tsv,.txt,.htm,.html,.xml"></label>
+      <label class="secondary file-btn">학생 명단 더하기 (공통과목만 보는 학년)<input type="file" id="ex-roster-file" accept=".xlsx,.xls,.csv,.tsv,.txt,.htm,.html,.xml"></label>
+    </div>
+    <p class="status" id="ex-grade-status" role="status"></p>
+    <div class="scroll"><table class="form-t" id="ex-grades" hidden></table></div>
+    <label class="block-l" id="ex-shared-l" hidden>여러 학년이 같은 시험지로 보는 과목 (쉼표로, 없으면 비워 두세요: 이름이 같아도 학년마다 다른 시험으로 봐요)
+      <input type="text" id="ex-shared" class="wide" placeholder="예: 진로 영어"></label>
     <h3>과목</h3>
     <p class="hint-p">지필고사가 없는 과목은 끄세요. 날이나 교시를 고르면 그 시간에 고정해요(📌).</p>
     <div class="scroll"><table class="form-t" id="ex-courses"></table></div>

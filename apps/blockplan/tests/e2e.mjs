@@ -304,6 +304,92 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
   if ((await X(() => window.__blockplan.projectText())) !== withExam) fail(`${tag}: the project file does not reopen to the same exam settings and timetable`);
   if (/꼭 지킬/.test(await page.textContent('#ex-headline'))) fail(`${tag}: the reopened exam timetable breaks a rule`);
 
+  // the whole school (first edition): 1학년 from its list of students (학년·반·번호, a column
+  // that is no course), every student sitting the six common exams typed for it, and 3학년
+  // from a project file (this one with 학번 3xxxx, its own common exams and the course
+  // without one); one timetable for the three, 문학 still fixed for 2학년 under its new name,
+  // the grades kept in the project file; the exam rooms of the whole school, its proctoring
+  // workbook = the CLI's from the page's week, assigned by the proctor page with 64
+  // teachers; taking the grades away again gives 문학 its name and its pin back
+  let schoolWords = '';
+  if (!inflater) {
+    const roster = path.join(tmp, '1학년 명단.csv');
+    fs.writeFileSync(roster, ['학년,반,번호,이름,생년월일', ...Array.from({ length: 192 }, (_, i) => `1,${Math.floor(i / 24) + 1},${(i % 24) + 1},일학년${i + 1},2010-01-01`)].join('\n') + '\n');
+    const thirdFile = path.join(tmp, '3학년 편성 파일.json');
+    fs.writeFileSync(thirdFile, withExam.replace(/"2(\d{4})"/g, '"3$1"'));
+    const COMMON1 = ['공통국어1', '공통수학1', '공통영어1', '한국사1', '통합사회1', '통합과학1'];
+    const gradeSays = (re) => page.waitForFunction((src) => new RegExp(src).test(document.getElementById('ex-grade-status').textContent), re.source, { timeout: 20000 });
+    await page.setInputFiles('#ex-roster-file', roster);
+    await gradeSays(/1학년 학생 192명을 더했어요/);
+    const c1 = '#ex-grades input[aria-label="1학년 모두 보는 시험"]';
+    await page.fill(c1, COMMON1.join(', '));
+    await page.dispatchEvent(c1, 'change');
+    await exSays(/학생 384명/);
+    await page.setInputFiles('#ex-grade-file', thirdFile);
+    await gradeSays(/3학년 학생 192명을 더했어요\(편성 파일의 반 배정대로\)/);
+    await exSays(/학생 576명/);
+    if (!/학년마다 따로 봐요/.test(await page.textContent('#ex-bound'))) fail(`${tag}: no word on the exams each grade sits apart`);
+    if ((await page.locator('#ex-courses tr.grade-row').count()) !== 3) fail(`${tag}: the exam table is not by grade`);
+    if (!/학교 전체\(학생 576명\)/.test(await page.textContent('#ex-source'))) fail(`${tag}: ex-source "${await page.textContent('#ex-source')}"`);
+    await exSolve('#ex-solve');
+    if (/꼭 지킬/.test(await page.textContent('#ex-headline'))) fail(`${tag}: the school's timetable breaks a rule: ${await page.textContent('#ex-headline')}`);
+    const sm = await X(() => window.__blockplan.X.model);
+    const sits = (id) => sm.students.find((x) => x.id === id).exams;
+    if (sits('10101').join() !== COMMON1.join()) fail(`${tag}: 10101 sits ${sits('10101')}`);
+    if (!sits('20305').includes('문학(2학년)') || !sits('30305').includes('문학(3학년)') || sits('30305').some((e) => /정보|2학년/.test(e))) fail(`${tag}: 20305 sits ${sits('20305')}, 30305 sits ${sits('30305')}`);
+    const lit2 = await X(() => window.__blockplan.X.result.timetable.find((x) => x.exam === '문학(2학년)'));
+    if (!(lit2 && lit2.day === '7/6(화)' && lit2.period === 1)) fail(`${tag}: 문학(2학년) not fixed in 7/6(화) 1교시: ${JSON.stringify(lit2)}`);
+    const schoolText = await X(() => window.__blockplan.projectText());
+    const sp = await download(page, '#ex-project', `${tag}-school.json`);
+    await page.setInputFiles('#open', sp.path);
+    await page.waitForFunction(() => /school\.json/.test(document.getElementById('file-status').textContent) && !document.getElementById('ex-result').hidden, null, { timeout: 20000 });
+    await exSays(/학생 576명/);
+    if ((await X(() => window.__blockplan.projectText())) !== schoolText) fail(`${tag}: the project file does not reopen to the same grades`);
+    const schoolExam = path.join(tmp, `${tag}-school-exam.json`), schoolTt = path.join(tmp, `${tag}-school-tt.json`);
+    fs.writeFileSync(schoolExam, await X(() => JSON.stringify(window.__blockplan.X.model)));
+    fs.writeFileSync(schoolTt, await X(() => { const B = window.__blockplan; return JSON.stringify({ exams: B.X.result.timetable, title: B.X.model.title, notes: B.examNotes() }); }));
+    await page.waitForFunction(() => !document.getElementById('seat-card').hidden);
+    await page.selectOption('#sr-seconds', '5');
+    await page.click('#sr-solve');
+    await page.waitForFunction(() => document.getElementById('sr-stop').hidden && !document.getElementById('sr-result').hidden && !/다시 배정해 주세요/.test(document.getElementById('sr-headline').textContent), null, { timeout: 60000 })
+      .catch(async () => fail(`${tag}: no seating of the school: ${await page.textContent('#sr-status')}`));
+    const schoolSeat = await X(() => window.__blockplan.Y.result?.meta);
+    if (!schoolSeat?.result?.report.ok || schoolSeat.result.rooms.length !== 24) fail(`${tag}: the school's seating: ${JSON.stringify(schoolSeat?.result?.report)}, ${schoolSeat?.result?.rooms.length} rooms`);
+    const ssJ = await download(page, '#sr-json', `${tag}-school-seat.json`);
+    const ssc = JSON.parse(cli('exam-rooms-check', schoolExam, schoolTt, ssJ.path, '--json'));
+    if (!ssc.ok || ssc.result.report.cost !== schoolSeat.result.report.cost) fail(`${tag}: the CLI check of the school's seating: ${JSON.stringify(ssc.result?.report)}`);
+    const ssX = await download(page, '#sr-proctor', `${tag}-school-proctor.xlsx`);
+    const cliSsX = path.join(tmp, `${tag}-cli-school-proctor.xlsx`);
+    cli('exam-proctor', schoolExam, schoolTt, '--seating', ssJ.path, '--first-day', '2027-07-06', '-o', cliSsX);
+    if (!fs.readFileSync(ssX.path).equals(fs.readFileSync(cliSsX))) fail(`${tag}: the school's proctoring workbook differs from the CLI`);
+    {
+      const subjects = [...new Set(sm.exams.map((e) => e.id.replace(/\(\d학년\)$/, '')))];
+      const homerooms = [1, 2, 3].flatMap((g) => Array.from({ length: 8 }, (_, c) => `${g}-${c + 1}`));
+      const rows = ['이름\t과목\t담임'];
+      for (let i = 0; i < 64; i++) rows.push(`교사${i + 1}\t${subjects[i % subjects.length]}\t${homerooms[i] || ''}`);
+      const staff64 = path.join(tmp, `${tag}-교사64.tsv`);
+      fs.writeFileSync(staff64, rows.join('\n') + '\n');
+      const pp = await browser.newPage({ viewport: { width: 1300, height: 900 } });
+      pp.on('request', (r) => { if (!/^(file|blob|data):/.test(r.url())) external.push(r.url()); });
+      pp.on('pageerror', (e) => errors.push(String(e)));
+      await pp.goto('file://' + path.resolve(dist, '..', '..', 'proctor', 'dist', 'proctor.html'));
+      await pp.setInputFiles('#in', [ssX.path, staff64]);
+      await pp.waitForFunction(() => /64명/.test(document.getElementById('sum-teachers').textContent), null, { timeout: 30000 });
+      const read = await pp.textContent('#sum-exams');
+      if (!/1학년, 2학년, 3학년/.test(read) || !(await pp.textContent('#sum-rooms')).includes('고사실 24개')) fail(`${tag}: the proctor page read the school as ${read} | ${await pp.textContent('#sum-rooms')}`);
+      await pp.click('#go');
+      await pp.waitForFunction(() => !document.querySelector('#out').hidden && /규칙을 모두 지키고/.test(document.getElementById('headline').textContent), null, { timeout: 90000 })
+        .catch(async () => fail(`${tag}: the proctor page did not assign the school: ${await pp.textContent('#headline')}`));
+      await pp.close();
+    }
+    schoolWords = `; the whole school (1학년 from its list of students, 3학년 from a project file: 576 students, ${sm.exams.length} exams, ${schoolSeat?.result?.report.cost} proctors in 24 rooms, the proctoring workbook = CLI bytes, assigned by the proctor page)`;
+    // the grades taken away: 문학 is this grade's own again, still fixed
+    for (let i = 0; i < 2; i++) await page.locator('#ex-grades button', { hasText: '빼기' }).first().click();
+    await exSays(/학생 192명/);
+    const back = await X(() => [window.__blockplan.X.set.fixed['문학'], window.__blockplan.X.model.exams.find((e) => e.id === '문학')]);
+    if (!back[0] || back[1]?.day !== '7/6(화)' || back[1]?.period !== 1) fail(`${tag}: 문학 after the grades went: ${JSON.stringify(back)}`);
+  }
+
   // what one change would buy: one section for the most chosen course (확률과 통계, 91
   // takers) leaves out at least 61; the what-if table has one more section of it, which
   // helps; taking it puts "1~2" in the settings and its plan on screen, and the CLI checks
@@ -345,7 +431,7 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
 
   if (external.length) fail(`${tag}: network requests: ${external.join(', ')}`);
   if (errors.length) fail(`${tag}: console errors: ${errors.join(' | ')}`);
-  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx and the proctoring workbook = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room and the proctoring workbook of the seating = CLI bytes${inflater ? '' : ', the latter assigned by the proctor page'}, stale on a changed setting); 0 network requests, 0 console errors`);
+  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx and the proctoring workbook = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room and the proctoring workbook of the seating = CLI bytes${inflater ? '' : ', the latter assigned by the proctor page'}, stale on a changed setting)${schoolWords}; 0 network requests, 0 console errors`);
   await page.close();
 }
 await browser.close();

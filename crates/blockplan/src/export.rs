@@ -814,9 +814,15 @@ pub fn proctor_xlsx(
         let cells: Vec<String> = grades
             .iter()
             .map(|g| {
+                // in its grade's column an exam named after the grade (수학(1학년), from
+                // merging the grades' weeks) is just 수학
+                let suffix = format!("({g}학년)");
                 (0..m.exams.len())
                     .filter(|&e| t.at.get(e).copied().flatten() == Some(slot) && exam_grades[e].contains(g))
-                    .map(|e| m.exams[e].id.as_str())
+                    .map(|e| {
+                        let id = m.exams[e].id.as_str();
+                        id.strip_suffix(suffix.as_str()).filter(|x| !x.is_empty()).unwrap_or(id)
+                    })
                     .collect::<Vec<_>>()
                     .join(", ")
             })

@@ -76,6 +76,8 @@ select:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-of
 .form-t .bk{display:inline-flex;align-items:center;gap:2px;margin-right:6px;cursor:pointer;font-size:14px}
 .form-t .bk input{width:17px;height:17px;accent-color:var(--hot)}
 .form-t tr.pinned td:first-child::after{content:" 📌";font-size:12px}
+.form-t tr.grade-row th{text-align:left;padding-top:12px;font-size:14px;color:var(--ink)}
+#ex-grades input.wide{min-width:260px}
 .block-l{display:grid;gap:4px;font-weight:700;margin-top:10px}
 .block-l textarea{font-weight:400}
 .chk-l{display:flex;align-items:center;gap:8px;margin-top:12px}

@@ -270,7 +270,8 @@ of two to four weeks and checks each timetable found against each week's own rul
 `exam-proctor` (the page's "감독 배정 양식 받기") writes the timetable as the template of the
 proctor app ([`apps/proctor`](../../apps/proctor)), which finds each sheet by its headings:
 **시험 시간표** (날짜, 교시, 시작, 끝 and a column per grade; the exams of a period, electives
-side by side, share a cell as `물리학Ⅰ, 화학Ⅰ`), **교사 명단** (the headings, to fill or to
+side by side, share a cell as `물리학Ⅰ, 화학Ⅰ`; for a merged week a grade's column names its
+exams without the grade, `수학` for `수학(1학년)`), **교사 명단** (the headings, to fill or to
 replace with the school's own list dropped in with it), **고사실** (each homeroom with one
 정감독, since the exams are sat in the students' own rooms: a grade's rooms are watched
 whenever any of it sits an exam, the rest studying) and **쓰는 법**. Grades and homerooms come

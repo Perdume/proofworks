@@ -110,8 +110,17 @@ fn cli() {
     assert_eq!(out(&o).matches("(학년마다 따로 보는 시험)").count(), 2 * papers.len(), "{}", out(&o));
     let all = json::parse(&std::fs::read_to_string(p("all.json")).unwrap()).unwrap();
     assert_eq!(all.get("title"), Some(&Value::Str(String::from("전교 기말고사"))));
-    let o = run(&["exam-solve", &p("all.json"), "--polls", "20000", "--json"]);
+    let o = run(&["exam-solve", &p("all.json"), "--polls", "20000", "-o", &p("all-tt.json"), "--json"]);
     assert_eq!(o.status.code(), Some(0), "{}", out(&o));
+    // in the proctor app's timetable each grade's column has its exams by their own names
+    let o = run(&["exam-proctor", &p("all.json"), &p("all-tt.json"), "-o", &p("전교감독.xlsx")]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let sheets = blockplan::table::xlsx_sheets(&std::fs::read(p("전교감독.xlsx")).unwrap()).unwrap();
+    let tt = &sheets[0].1;
+    assert_eq!(tt[0][4..], ["2학년", "3학년"]);
+    let cells: Vec<&str> =
+        tt[1..].iter().flat_map(|r| r[4..].iter().map(String::as_str)).filter(|c| !c.is_empty()).collect();
+    assert!(!cells.is_empty() && cells.iter().all(|c| !c.contains("학년)")), "{cells:?}");
     let o = run(&["exam-merge", &p("exam.json"), &p("exam3.json"), "--json"]);
     assert_eq!(o.status.code(), Some(0), "{}", out(&o));
     assert_eq!(line(&o).get("input").and_then(|x| if let Value::Arr(a) = x { Some(a.len()) } else { None }), Some(2));
