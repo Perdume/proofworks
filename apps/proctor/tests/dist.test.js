@@ -13,6 +13,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 
 const APP = path.join(__dirname, '..');
 const FIX = path.join(APP, '..', '..', 'crates', 'proctor', 'tests', 'fixtures');
@@ -21,10 +22,11 @@ const wasmArg = args.indexOf('--wasm') >= 0 ? args[args.indexOf('--wasm') + 1] :
 
 function load(file) {
   const html = fs.readFileSync(path.join(APP, 'dist', file), 'utf8');
-  const b64 = /const WASM_B64 = '([A-Za-z0-9+/=]*)'/.exec(html);
+  const b64 = /const WASM_DEFLATE_B64 = '([A-Za-z0-9+/=]*)'/.exec(html);
   const glue = /function proctorCall\(ex, op, bytes, opts\) \{[\s\S]*?\n\}\n/.exec(html);
   assert.ok(b64 && glue, file + ': engine or glue not found');
-  return { html, wasm: Buffer.from(b64[1], 'base64'), glue: glue[0] };
+  // the engine is deflated (zlib) in the page, which inflates it with DecompressionStream
+  return { html, wasm: zlib.inflateSync(Buffer.from(b64[1], 'base64')), glue: glue[0] };
 }
 
 let failures = 0, passed = 0;
@@ -58,7 +60,7 @@ async function test(name, f) {
 
   await test('the pages name no external address, use no network API, and fit the budget', () => {
     for (const page of [main, art]) {
-      const text = page.html.replace(/const WASM_B64 = '[^']*'/, '');
+      const text = page.html.replace(/const WASM_DEFLATE_B64 = '[^']*'/, '');
       assert.ok(!/https?:\/\//.test(text.replace('http-equiv', '')), 'an http(s) address in the page');
       assert.ok(!/\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|EventSource|importScripts)\b/.test(text), 'a network API in the page');
     }

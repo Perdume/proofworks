@@ -1,7 +1,8 @@
 {
-// The engine (crates/proctor as WebAssembly, base64, filled in by build.py) runs in a Web
-// Worker so a long search does not freeze the page; where a worker cannot start, it runs here.
-const WASM_B64 = '__WASM_B64__';
+// The engine (crates/proctor as WebAssembly, zlib-deflated and base64, filled in by build.py)
+// runs in a Web Worker so a long search does not freeze the page; where a worker cannot
+// start, it runs here.
+const WASM_DEFLATE_B64 = '__WASM_B64__';
 const SAMPLE = __SAMPLE__;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -13,7 +14,8 @@ let engine = null, worker = null, module_ = null;
 async function getEngine() {
   if (engine) return engine;
   if (!module_) {
-    const bin = Uint8Array.from(atob(WASM_B64), (c) => c.charCodeAt(0));
+    const z = Uint8Array.from(atob(WASM_DEFLATE_B64), (c) => c.charCodeAt(0));
+    const bin = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
     module_ = await WebAssembly.compile(bin);
   }
   engine = await startWorker(module_).catch(() => null);
@@ -106,7 +108,7 @@ function problem(extra) {
   const w = { edge: S.soft.edge ? 20 : 0, hall: S.soft.hall ? 10 : 0, role: S.soft.role ? 3 : 0, repeat: S.soft.repeat ? 5 : 0 };
   return {
     title: S.title, year: S.year, exams: S.exams, times: S.times, rooms: S.rooms, halls: S.halls,
-    teachers: S.teachers.map((t) => ({ name: t.name, subjects: t.subjects, homeroom: t.homeroom, reduce: t.reduce, off: t.off })),
+    teachers: S.teachers.map((t) => ({ name: t.name, subjects: t.subjects, homeroom: t.homeroom, reduce: t.reduce, off: t.off, ...(String(t.prior ?? '').trim() ? { prior: t.prior } : {}) })),
     ...(S.parents.length ? { parents: S.parents.map((x) => ({ name: x.name, child: x.child, available: x.available, duties: x.duties })) } : {}),
     rules: { ...S.rules }, weights: w, locks: S.locks, seed: S.seed, ...extra,
   };
@@ -115,7 +117,7 @@ function problem(extra) {
 // ---- step 1: data in
 function teacherRow(t) {
   return { name: String(t.name || '').trim(), subjects: Array.isArray(t.subjects) ? t.subjects : String(t.subjects || '').split(/[,/·]/).map((x) => x.trim()).filter(Boolean),
-    homeroom: String(t.homeroom || ''), reduce: String(t.reduce ?? ''), off: Array.isArray(t.off) ? t.off.join(', ') : String(t.off || '') };
+    homeroom: String(t.homeroom || ''), reduce: String(t.reduce ?? ''), off: Array.isArray(t.off) ? t.off.join(', ') : String(t.off || ''), prior: String(t.prior ?? '') };
 }
 /** A parent proctor (학부모 감독): 부감독 only, never in a room where their child's class sits. */
 function parentRow(x) {
@@ -245,9 +247,73 @@ async function takePaste() {
     st.textContent = String(e.message || e);
   }
 }
+// ---- 지난 감독: duties in earlier exams this year, from those exams' files
+const nameKey = (n) => String(n || '').replace(/\s+/g, '');
+/** `3`, `3번`, `1+2` -> 3; blank -> null (as the engine reads 지난 감독). */
+function priorNum(v) {
+  const t = String(v ?? '').trim();
+  if (!t || t === '-') return null;
+  if (t === '없음') return 0;
+  const n = t.split('+').reduce((a, x) => a + parseFloat(x.trim().replace(/[번회]$/, '')), 0);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+/** Each teacher's duties up to and with an earlier exam, by name: from its work file (지난
+ * 감독 as counted then, a blank as the others' average, and its duties) or this tool's
+ * workbook (누적, or 합계 when it had none; a teacher list's 지난 감독 alike). */
+async function yearOf(f) {
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const work = workOf(bytes), out = new Map();
+  if (work) {
+    const p = work.problem, ts = p.teachers || [];
+    let before = [];
+    if (ts.some((t) => priorNum(t.prior) !== null)) before = (await call('prepare', { ...p, locks: [] })).meta.teachers.map((t) => t.prior || 0);
+    ts.forEach((t, i) => out.set(nameKey(t.name), before[i] || 0));
+    for (const d of work.duties || []) if (d.teacher < ts.length) { const k = nameKey(ts[d.teacher].name); out.set(k, out.get(k) + 1); }
+    return { map: out, chained: before.length > 0 };
+  }
+  const r = await call('read', bytes, { kind: 'teachers' });
+  for (const t of r.meta.teachers || []) {
+    const v = priorNum(t.prior);
+    // a parent's row of the timetable (과목 학부모) is no teacher's
+    if (v !== null && !(t.subjects.length === 1 && t.subjects[0] === '학부모')) out.set(nameKey(t.name), (out.get(nameKey(t.name)) || 0) + v);
+  }
+  return { map: out, chained: false };
+}
+async function takePrior(files) {
+  const st = $('prior-status');
+  st.className = 'status';
+  st.textContent = '읽는 중…';
+  try {
+    const sum = new Map();
+    let chained = false;
+    for (const f of files) {
+      const y = await yearOf(f);
+      if (!y.map.size) throw new Error(`${f.name}에서 선생님별 감독 횟수를 찾지 못했어요. 이 도구로 짠 작업 파일(.json)이나 엑셀, 또는 '지난 감독' 열이 있는 명단을 골라 주세요`);
+      chained ||= y.chained;
+      for (const [k, v] of y.map) sum.set(k, (sum.get(k) || 0) + v);
+    }
+    // the file says it all: a teacher it does not name is new (counted as the others' average)
+    const blank = [];
+    let got = 0;
+    for (const t of S.teachers) {
+      const v = sum.get(nameKey(t.name));
+      if (v === undefined) { t.prior = ''; blank.push(t.name); } else { t.prior = String(Math.round(v * 100) / 100); got++; }
+    }
+    const gone = [...sum.keys()].filter((k) => !S.teachers.some((t) => nameKey(t.name) === k)).length;
+    renderData();
+    invalidate();
+    st.textContent = `파일 ${files.length}개에서 선생님 ${got}명의 지난 감독을 넣었어요` +
+      (blank.length ? ` · 파일에 없는 ${blank.length}명(${blank.slice(0, 3).join(', ')}${blank.length > 3 ? ' 등' : ''})은 다른 선생님 평균으로 쳐요` : '') +
+      (gone ? ` · 명단에 없는 ${gone}명은 뺐어요` : '') +
+      (chained && files.length > 1 ? ' · 참고: 지난 감독을 넣고 짠 파일은 그 전 고사까지 이미 셌어요. 그 전 고사 파일을 함께 고르면 두 번 세요' : '');
+  } catch (e) {
+    st.className = 'status err';
+    st.textContent = String(e.message || e);
+  }
+}
 const PASTE_HINT = {
   timetable: '엑셀에서 날짜·교시·1학년·2학년… 열을 제목 줄과 함께 복사해 붙여넣으세요.\n예) 날짜	교시	1학년	2학년\n12/15	1	국어	수학',
-  teachers: '엑셀에서 이름·과목·담임·감면·제외 열을 제목 줄과 함께 복사해 붙여넣으세요.\n예) 이름	과목	담임	감면	제외\n김하늘	국어	1-1		12/16',
+  teachers: '엑셀에서 이름·과목·담임·감면·제외(·지난 감독) 열을 제목 줄과 함께 복사해 붙여넣으세요.\n예) 이름	과목	담임	감면	제외\n김하늘	국어	1-1		12/16',
   rooms: '고사실·학년·정감독·부감독 열을 붙여넣으세요. 이름에 "복도"가 들어간 줄은 복도 감독이에요.\n예) 고사실	학년	정감독	부감독\n1-1	1	1	0',
   parents: '이름·자녀 반·올 수 있는 날짜·교시·횟수 열을 제목 줄과 함께 붙여넣으세요. 학부모는 부감독만 맡고 자녀 반 학생이 있는 고사실은 맡지 않아요. 횟수를 비우면 오는 시간마다 맡아요.\n예) 이름	자녀 반	올 수 있는 날짜·교시	횟수\n김민지	1-3	12/15 1,2교시	1',
 };
@@ -275,13 +341,18 @@ function renderData() {
   const red = S.teachers.filter((t) => +String(t.reduce).replace(/[^\d.]/g, '') > 0).length;
   const off = S.teachers.filter((t) => t.off.trim()).length;
   const hr = S.teachers.filter((t) => t.homeroom.trim()).length;
+  const pr = S.teachers.filter((t) => t.prior.trim()).length;
   $('sum-teachers').innerHTML = (S.teachers.length
-    ? `${S.teachers.length}명 · 담임 ${hr}명 · 감면 ${red}명 · 빠지는 날 있는 분 ${off}명`
+    ? `${S.teachers.length}명 · 담임 ${hr}명 · 감면 ${red}명 · 빠지는 날 있는 분 ${off}명${pr ? ` · 지난 감독 ${pr}명` : ''}`
     : '<span class="w">아직 없어요. 양식의 \'교사 명단\' 시트나 붙여넣기로 넣어 주세요</span>') +
     (S.parents.length ? ` · 학부모 ${S.parents.length}명` : '');
   // parent proctors: when they come and how many duties (부감독 only)
   const need = info ? info.teachers.filter((t) => t.parent).reduce((a, t) => a + t.need, 0) : 0;
   $('sum-parents').textContent = S.parents.length ? `${S.parents.length}명${info ? ` · 부감독 ${need}자리` : ''}` : '없음';
+  // 지난 감독: how many have theirs, a blank counted as the others' average
+  const avg = info?.teachers.find((t) => t.prior_avg && t.reduce === 0);
+  $('sum-prior').textContent = pr ? `${pr}명${pr < S.teachers.length ? ` · 빈 칸 ${S.teachers.length - pr}명은 평균${avg ? ` ${avg.prior}번` : ''}으로` : ''}` : '넣지 않음';
+  $('prior-clear').hidden = !pr;
   $('parent-rows').innerHTML = S.parents.map((x, i) => `<tr data-i="${i}">
     <td><input data-k="name" value="${esc(x.name)}" aria-label="학부모 이름"></td>
     <td><input data-k="child" value="${esc(x.child)}" aria-label="자녀 반" class="n" placeholder="예: 1-3"></td>
@@ -293,6 +364,7 @@ function renderData() {
     <td><input data-k="subjects" value="${esc(t.subjects.join(', '))}" aria-label="과목"></td>
     <td><input data-k="homeroom" value="${esc(t.homeroom)}" aria-label="담임 반" class="n"></td>
     <td><input data-k="reduce" value="${esc(t.reduce)}" aria-label="감면 %" class="n"></td>
+    <td><input data-k="prior" value="${esc(t.prior)}" aria-label="지난 감독 횟수" class="n" placeholder="${pr ? '평균' : ''}"></td>
     <td><input data-k="off" value="${esc(t.off)}" aria-label="빠지는 날짜·교시" placeholder="예: 12/16, 12/15 3교시"></td>
     <td><button type="button" class="x" data-del="${i}" aria-label="${esc(t.name)} 빼기">✕</button></td></tr>`).join('');
   // rooms
@@ -382,7 +454,8 @@ function renderPrecheck(m) {
   const avg = working ? rest / staff.reduce((a, t) => a + (100 - t.reduce) / 100, 0) : 0;
   let h = `<h3>규칙 체크</h3><p>감독 자리 <b>${num(m.total_posts)}</b>개` +
     (parents.length ? ` 가운데 학부모 <b>${parents.length}</b>명이 부감독 <b>${num(given)}</b>자리를 맡고, 나머지 <b>${num(rest)}</b>개` : '') +
-    `를 선생님 <b>${working}</b>명이 나눠요: 감면 없는 선생님은 한 분에 <b>${avg.toFixed(1)}</b>번쯤이에요.</p>`;
+    `를 선생님 <b>${working}</b>명이 나눠요: 감면 없는 선생님은 한 분에 <b>${avg.toFixed(1)}</b>번쯤이에요.` +
+    (m.level !== undefined ? ` 지난 고사 감독을 더해 한 해 <b>${(+m.level).toFixed(1)}</b>번쯤이 되도록 나눠서, 지난번에 많이 한 분은 이번에 덜 맡아요.` : '') + '</p>';
   if (Math.abs(share - m.total_posts) > 0.5) h += `<p class="bad">빠지는 날과 하루 최대 횟수 때문에 모두 맡을 수 있는 횟수가 모자라요.</p>`;
   if (m.precheck) {
     h += `<p class="bad">✗ 이대로는 배정할 수 없어요: ${esc(m.precheck.reason || '')}</p>`;
@@ -491,6 +564,10 @@ function show(m, running) {
     if (S.changes) facts.push(['ok', '✓', changeWords(), '']);
     for (const w of rulesWords()) facts.push(['ok', '✓', w, '']);
     if (cs.length) facts.push(['info', '·', `감면·제외 없는 선생님 ${cs.length}명은 ${Math.min(...cs)}~${Math.max(...cs)}번씩 맡아요`, '']);
+    if (info.level !== undefined) {
+      const ys = full.map((o) => (o.t.prior || 0) + o.x.count);
+      if (ys.length) facts.push(['info', '·', `지난 고사 감독을 더하면 ${Math.round(Math.min(...ys) * 10) / 10}~${Math.round(Math.max(...ys) * 10) / 10}번이에요(지난번에 많이 한 분은 이번에 덜)`, '']);
+    }
     const ps = info.teachers.map((t, i) => (t.parent ? tally[i].count : -1)).filter((c) => c >= 0);
     if (ps.length) facts.push(['info', '·', `학부모 ${ps.length}명이 부감독 ${ps.reduce((a, c) => a + c, 0)}자리를 맡아요`, '']);
     const reps = tally.reduce((a, x) => a + x.repeats, 0);
@@ -623,11 +700,12 @@ function renderResult() {
         return '<td></td>';
       }).join('');
       const head = t.parent && !info.teachers[ti - 1]?.parent
-        ? `<tr class="grade"><th scope="row" class="name">학부모 감독</th><td colspan="${info.slots.length + 1}">부감독만 · 자녀 반 학생이 있는 고사실은 맡지 않아요</td></tr>` : '';
-      return `${head}<tr${t.parent ? ' class="parent"' : ''}><th scope="row" class="name">${esc(t.name)}</th>${cells}<td class="n">${x.count}번</td></tr>`;
+        ? `<tr class="grade"><th scope="row" class="name">학부모 감독</th><td colspan="${info.slots.length + (info.level !== undefined ? 2 : 1)}">부감독만 · 자녀 반 학생이 있는 고사실은 맡지 않아요</td></tr>` : '';
+      const year = info.level !== undefined ? `<td class="n">${t.parent ? '' : `${Math.round(((t.prior || 0) + x.count) * 10) / 10}번`}</td>` : '';
+      return `${head}<tr${t.parent ? ' class="parent"' : ''}><th scope="row" class="name">${esc(t.name)}</th>${cells}<td class="n">${x.count}번</td>${year}</tr>`;
     }).join('');
     $('by-teacher').innerHTML = `<div class="legend"><span class="lc">정감독</span><span class="la">부감독</span><span class="lh">복도</span><span class="lx">빠지는 시간</span>${S.changes?.length ? '<span class="lv">새로 맡은 칸</span>' : ''}</div>` +
-      `<table class="tt"><thead><tr><th class="name" scope="col">이름</th>${head}<th scope="col">합계</th></tr></thead><tbody>${rows}</tbody></table>`;
+      `<table class="tt"><thead><tr><th class="name" scope="col">이름</th>${head}<th scope="col">합계</th>${info.level !== undefined ? '<th scope="col" title="지난 고사 감독 + 이번 합계">누적</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>`;
   } else if (S.tab === 'room') {
     const grades = [...new Set(info.places.filter((p) => p.kind === 'room' && !p.uses).map((p) => p.grade))].sort((a, b) => a - b);
     const names = info.teachers.map((t) => (t.parent ? `${t.name}(학부모)` : t.name));
@@ -675,22 +753,27 @@ function sameSubject(a, b) {
 }
 function renderFair() {
   const info = S.info, tally = S.check.tally;
+  // 지난 감독: the bar starts where the earlier exams left each teacher, the mark at the year's share
+  const year = info.level !== undefined;
+  const pre = (t) => (year ? t.prior || 0 : 0);
+  const r1 = (x) => Math.round(x * 10) / 10;
   const rows = info.teachers.map((t, i) => ({ t, x: tally[i], i })).filter((o) => !o.t.parent && o.t.reduce < 100);
   const parents = info.teachers.map((t, i) => ({ t, x: tally[i] })).filter((o) => o.t.parent);
-  const max = Math.max(1, ...rows.map((o) => Math.max(o.x.count, o.t.target)));
+  const max = Math.max(1, ...rows.map((o) => pre(o.t) + Math.max(o.x.count, o.t.target)));
   const over = rows.filter((o) => o.x.count > Math.ceil(o.t.target - 1e-9)).length;
   const under = rows.filter((o) => o.x.count < Math.floor(o.t.target + 1e-9)).length;
-  const head = `<div class="fair-head"><b>${over || under ? `몫보다 많은 분 ${over}명 · 적은 분 ${under}명` : '모두 자기 몫만큼 맡았어요'}</b><span class="hint">몫은 감독 자리를 감면 비율대로, 빠지는 날을 빼고 나눈 횟수예요</span></div>`;
+  const head = `<div class="fair-head"><b>${over || under ? `몫보다 많은 분 ${over}명 · 적은 분 ${under}명` : '모두 자기 몫만큼 맡았어요'}</b><span class="hint">${year ? '몫은 지난 고사 감독을 더한 한 해 횟수가 감면 비율대로 고르도록 나눈 이번 횟수예요' : '몫은 감독 자리를 감면 비율대로, 빠지는 날을 빼고 나눈 횟수예요'}</span></div>`;
   const list = rows.map(({ t, x }) => {
-    const w = (x.count / max) * 100, tk = (t.target / max) * 100;
+    const p0 = pre(t), w0 = (p0 / max) * 100, w = (x.count / max) * 100, tk = ((p0 + t.target) / max) * 100;
     const mark = x.count > Math.ceil(t.target - 1e-9) ? '▲ 많음' : x.count < Math.floor(t.target + 1e-9) ? '▼ 적음' : '';
     const detail = `1교시 ${x.first} · 끝 교시 ${x.last} · 정 ${x.chief} · 부 ${x.assistant} · 복도 ${x.hall}`;
-    return `<li title="${esc(t.name)}: ${x.count}번 (몫 ${t.target}) · ${detail}${t.reduce ? ` · 감면 ${t.reduce}%` : ''}"><span class="nm">${esc(t.name)}</span>` +
-      `<span class="track" aria-hidden="true"><span class="bar" style="width:${w.toFixed(1)}%"></span><span class="tick" style="left:calc(${tk.toFixed(1)}% - 1px)"></span></span>` +
-      `<span class="val"><b>${x.count}번</b> · 몫 ${t.target}${t.reduce ? ` (감면 ${t.reduce}%)` : ''} <span class="mark">${mark}</span></span></li>`;
+    const before = year ? ` · 지난 ${r1(p0)}${t.prior_avg ? '(평균)' : ''} → 누적 ${r1(p0 + x.count)}` : '';
+    return `<li title="${esc(t.name)}: ${x.count}번 (몫 ${t.target})${before} · ${detail}${t.reduce ? ` · 감면 ${t.reduce}%` : ''}"><span class="nm">${esc(t.name)}</span>` +
+      `<span class="track" aria-hidden="true">${year ? `<span class="pre" style="width:${w0.toFixed(1)}%"></span>` : ''}<span class="bar" style="left:${w0.toFixed(1)}%;width:${w.toFixed(1)}%"></span><span class="tick" style="left:calc(${tk.toFixed(1)}% - 1px)"></span></span>` +
+      `<span class="val"><b>${x.count}번</b> · 몫 ${t.target}${before}${t.reduce ? ` (감면 ${t.reduce}%)` : ''} <span class="mark">${mark}</span></span></li>`;
   }).join('');
   const pl = parents.length ? `<p class="fair-key">학부모 ${parents.length}명은 몫 계산에서 빼고, 정한 횟수만큼 맡아요: ${parents.map(({ t, x }) => `${esc(t.name)} ${x.count}번${x.count !== t.need ? ` (정한 횟수 ${t.need})` : ''}`).join(', ')}</p>` : '';
-  $('fair').innerHTML = head + `<ul class="fairlist">${list}</ul><p class="fair-key">막대: 맡은 횟수 · <i></i> 몫 · 한 분씩 자세한 수(1교시·끝 교시·정·부·복도)는 막대에 마우스를 올리거나 교사별 표의 합계를 보세요</p>` + pl;
+  $('fair').innerHTML = head + `<ul class="fairlist${year ? ' year' : ''}">${list}</ul><p class="fair-key">막대: ${year ? '<s></s> 지난 고사 · ' : ''}맡은 횟수 · <i></i> ${year ? '누적 몫' : '몫'} · 한 분씩 자세한 수(1교시·끝 교시·정·부·복도)는 막대에 마우스를 올리거나 교사별 표의 합계를 보세요</p>` + pl;
 }
 function renderTech(m) {
   const st = m.stats || {};
@@ -833,6 +916,9 @@ $('teacher-rows').addEventListener('input', (e) => {
   invalidate();
 });
 $('teacher-rows').addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (b) { S.teachers.splice(+b.dataset.del, 1); renderData(); invalidate(); } });
+$('prior-go').addEventListener('click', () => $('prior-in').click());
+$('prior-in').addEventListener('change', (e) => { if (e.target.files.length) takePrior([...e.target.files]); e.target.value = ''; });
+$('prior-clear').addEventListener('click', () => { for (const t of S.teachers) t.prior = ''; $('prior-status').textContent = '지난 감독을 지웠어요: 이번 고사만 고르게 나눠요'; renderData(); invalidate(); });
 $('add-teacher').addEventListener('click', () => { S.teachers.push(teacherRow({ name: `선생님${S.teachers.length + 1}` })); renderData(); invalidate(); });
 $('parent-rows').addEventListener('input', (e) => {
   const tr = e.target.closest('tr'); if (!tr) return;

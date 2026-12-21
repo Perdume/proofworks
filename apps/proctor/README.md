@@ -4,7 +4,9 @@
   ([바로 받기](https://github.com/Perdume/proofworks/raw/main/apps/proctor/dist/proctor.html)).
 - `dist/proctor.artifact.html`: 같은 화면에서 CSP 메타만 뺀 판(Claude 아티팩트 뷰어용, 받기는 뷰어의 downloads 기능).
 - `src/`: `index.html`, `style.css`, `app.js`, `glue.js`(WASM 호출). `build.py`가 이것들과 `crates/proctor`의 WASM,
-  예시 학교(`crates/proctor/tests/fixtures/easy.json`)를 한 파일로 묶습니다.
+  예시 학교(`crates/proctor/tests/fixtures/easy.json`)를 한 파일로 묶습니다. WASM은 zlib(deflate)으로 줄여 base64로 넣고
+  화면이 브라우저의 `DecompressionStream`으로 풉니다(1.06 MB → 0.44 MB, 페이지 1.50 MB → 0.69 MB, 한도 1.5 MB).
+  `build.py --check`는 다시 압축하지 않고 dist 안의 압축본을 풀어 엔진을 견줍니다.
 - `tests/`: 기록값(`golden.json`, `crates/proctor/tests/golden.rs`가 기록), Node 시험(`dist.test.js`), Playwright 시험(`e2e.js`).
 
 화면 순서: ① 양식 엑셀을 놓거나(시험 시간표·교사 명단·고사실·학부모 감독 시트) 표를 붙여넣기 → 표를 보고 고치기 →
@@ -22,6 +24,9 @@
 (배정이 화면에 있거나 작업 파일을 연 뒤 자료를 고치면 나타납니다). 나눠 준 배정을 되도록 그대로 두고 바뀌는 자리가 가장 적은
 배정을 찾아, "감독 n자리만 바꿨어요 (알릴 사람 k명)"와 바뀐 자리 목록(교시, 자리, 전 → 후)을 보여 주고 새로 맡은 칸에 점선 테를
 둘러 표시합니다. 감독표 엑셀에는 `바뀐 곳` 시트가 더해집니다. `감독 배정하기`는 처음부터 다시 짭니다.
+한 해 감독을 고르게 하려면 교사 명단 카드의 `지난 고사 감독`에서 올해 앞선 고사의 작업 파일이나 감독표 엑셀을 고르거나(여러 개면
+더함) 명단의 `지난 감독` 칸에 횟수를 적습니다. 규칙 체크에 "한 해 n번쯤"이, 고르게 나눴나 막대에 지난 감독(회색)과 이번 몫이 이어
+나오고, 교사별 표와 엑셀 교사별 시트에 `누적` 열이 붙습니다. 그 엑셀이나 작업 파일을 다음 고사에 다시 넣으면 누적이 이어집니다.
 
 쓰는 법과 푸는 방법은 [crates/proctor/README.md](../../crates/proctor/README.md)에 있습니다.
 

@@ -9,8 +9,11 @@
 // proctors (학부모 감독) pasted beside 1학년 rooms given a 부감독 post: they take only 부감독
 // posts, their duties as offered, and the Excel download equals the CLI's; then a teacher
 // away for a day after the rota went out, fixed by changing only what must change (바뀐 곳만
-// 고치기), its Excel download with the sheet of changes equal to the CLI's. Fails on any
-// network request, console error or page error.
+// 고치기), its Excel download with the sheet of changes equal to the CLI's; then the example
+// school's rota taken as an earlier exam (지난 감독 read from its work file): the next rota
+// evens out the year, shows 누적, its Excel download equals the CLI's, and that workbook read
+// back gives each teacher's two exams together. Fails on any network request, console error
+// or page error.
 //
 //   node apps/proctor/tests/e2e.js [screenshot dir]
 'use strict';
@@ -295,6 +298,53 @@ const cli = (args) => { try { execFileSync(CLI, args, { stdio: 'pipe' }); return
     const rref = path.join(tmp, edition + '.repair-ref.xlsx');
     must(cli(['check', rprob, rwork, '--xlsx', rref, '--title', '학부모 보조감독']) === 0, 'the CLI checker refuses the repaired duties');
     must(Buffer.compare(fs.readFileSync(rxlsx), fs.readFileSync(rref)) === 0, `repaired Excel download ${rxname} differs from the CLI`);
+    steps++;
+
+    // 15. 지난 감독: the example school's rota as an earlier exam. Its work file read back gives
+    // every teacher's duties before; the next rota makes the year even (the full-time teachers'
+    // totals within one or two), shows 누적, and its Excel download (지난 감독, 누적) equals the
+    // CLI's; that workbook read back gives each teacher's two exams together
+    await page.click('#sample');
+    await page.waitForFunction(() => document.querySelector('#precheck').textContent.includes('✓'), null, { timeout: 60000 });
+    await runBy(() => page.click('#go'));
+    await headline('규칙을 모두 지키');
+    const [ywork1] = await download(() => page.click('#get-work'));
+    const first = JSON.parse(fs.readFileSync(ywork1, 'utf8'));
+    await page.setInputFiles('#prior-in', ywork1);
+    await page.waitForFunction(() => /선생님 \d+명의 지난 감독/.test(document.querySelector('#prior-status').textContent));
+    const nt = first.problem.teachers.length;
+    must((await page.textContent('#sum-prior')).startsWith(`${nt}명`), 'every teacher\'s duties before: ' + await page.textContent('#sum-prior'));
+    await page.waitForFunction(() => document.querySelector('#precheck').textContent.includes('한 해'), null, { timeout: 60000 });
+    // the same timetable again asks whoever did fewer to take more: a tight search, so the
+    // best found in 10 seconds (or the fairest, proven) is the answer
+    await page.selectOption('#limit', '10');
+    await runBy(() => page.click('#go'));
+    await headline('배정이에요');
+    const yfacts = await page.textContent('#facts');
+    const span = /지난 고사 감독을 더하면 ([\d.]+)~([\d.]+)번/.exec(yfacts);
+    must(span && +span[2] - +span[1] <= 2, 'the year not even: ' + yfacts);
+    await page.click('[data-tab=teacher]');
+    must((await page.textContent('#by-teacher thead')).includes('누적'), 'a 누적 column');
+    await page.click('[data-tab=fair]');
+    must((await page.textContent('#fair')).includes('→ 누적'), 'the fair bars show the year');
+    await shot('year');
+    await page.fill('#title', '한 해 누적');
+    const [ywork2] = await download(() => page.click('#get-work'));
+    const second = JSON.parse(fs.readFileSync(ywork2, 'utf8'));
+    const count = (w, i) => w.duties.filter((d) => d.teacher === i).length;
+    // the more before, the fewer now: no one with more before has more now than one with fewer
+    const full = first.problem.teachers.map((t, i) => i).filter((i) => !String(first.problem.teachers[i].reduce || '').trim() && !String(first.problem.teachers[i].off || '').trim());
+    must(full.every((a) => full.every((b) => !(count(first, a) > count(first, b) && count(second, a) > count(second, b) + 1))), 'more before and more now');
+    const yprob = path.join(tmp, edition + '.year.json');
+    fs.writeFileSync(yprob, JSON.stringify(second.problem));
+    const [yxlsx] = await download(() => page.click('#get-xlsx'));
+    const yref = path.join(tmp, edition + '.year-ref.xlsx');
+    must(cli(['check', yprob, ywork2, '--xlsx', yref, '--title', '한 해 누적']) === 0, 'the CLI checker refuses the year\'s duties');
+    must(Buffer.compare(fs.readFileSync(yxlsx), fs.readFileSync(yref)) === 0, 'Excel download with 지난 감독 differs from the CLI');
+    await page.setInputFiles('#prior-in', yxlsx);
+    await page.waitForFunction((n) => document.querySelector('#prior-status').textContent.includes(`선생님 ${n}명의 지난 감독`), nt);
+    const priors = await page.$$eval('#teacher-rows input[data-k="prior"]', (l) => l.map((x) => x.value));
+    must(priors.length === nt && priors.every((v, i) => +v === count(first, i) + count(second, i)), 'the workbook\'s 누적 is not both exams: ' + priors.join(','));
     steps++;
 
     must(requests.length === 0, `${edition}: network requests: ${requests.join(' ')}`);
