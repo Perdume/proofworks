@@ -1,7 +1,7 @@
 //! Fixtures for every rule: the checker finds exactly the expected violations with the
 //! expected Korean messages, and the encoding pinned to the same plan agrees (satisfiable
 //! at the checker's cost when the plan is valid, unsatisfiable when it is not and the fault
-//! is one the encoding can see). Also the bound's three reasons, word for word.
+//! is one the encoding can see). Also the bound's four reasons, word for word.
 
 mod common;
 
@@ -252,6 +252,33 @@ fn bound_reasons() {
             "화학: 1명이 골랐지만 열 수 있는 반이 없음 (1명은 조정 필요)"
         ]
     );
+    // Two blocks of one room each, and four sections' worth of takers: the two sections
+    // given up leave out one student each at best.
+    let m = Model::from_json(
+        r#"{"blocks": [{"id": "A", "rooms": 1}, {"id": "B", "rooms": 1}],
+            "courses": [{"id": "물리학", "max": 2}, {"id": "화학", "max": 2}, {"id": "경제", "max": 2}],
+            "students": [{"id": "1", "courses": ["물리학"]}, {"id": "2", "courses": ["물리학"]},
+                         {"id": "3", "courses": ["물리학"]}, {"id": "4", "courses": ["화학"]},
+                         {"id": "5", "courses": ["경제"]}]}"#,
+    )
+    .unwrap();
+    let b = bound(&m).unwrap();
+    assert_eq!(b.drops, 2);
+    assert_eq!(
+        b.messages(&m),
+        ["블록 A, B의 교실이 모두 2개라 반은 2개까지인데, 신청 인원대로 열려면 반이 4개 필요해요. \
+             반 2개를 줄이면 가장 적게 빠지는 경우에도 2명이 빠져요 (물리학 반 2→1개 1명, 화학 반 1→0개 1명)"]
+    );
+    // Rooms also cap a single course: one room in its only block.
+    let m = Model::from_json(
+        r#"{"blocks": [{"id": "A", "rooms": 1}, "B"], "courses": [{"id": "물리학", "max": 2, "blocks": ["A"]}],
+            "students": [{"id": "1", "courses": ["물리학"]}, {"id": "2", "courses": ["물리학"]},
+                         {"id": "3", "courses": ["물리학"]}]}"#,
+    )
+    .unwrap();
+    let b = bound(&m).unwrap();
+    assert_eq!(b.drops, 1);
+    assert_eq!(b.messages(&m), ["물리학: 3명이 골랐지만 열 수 있는 반의 자리는 2명뿐 (1명은 조정 필요)"]);
     // Three single-section courses chosen together pairwise, two blocks.
     let m = Model::from_json(
         r#"{"blocks": ["A", "B"], "courses": ["물리학", "화학", "경제"],

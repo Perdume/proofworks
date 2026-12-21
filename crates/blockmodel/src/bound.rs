@@ -6,9 +6,13 @@
 //! - A course chosen by more students than its sections can seat, or one that cannot open
 //!   at all (fewer takers than its smallest section, no section allowed). Its choices are
 //!   left out whatever happens, so they count in both sums below.
+//! - Rooms: when every block of a kind has a room count, the sections of that kind's
+//!   courses cannot outnumber the rooms in all. If seating the takers needs more sections,
+//!   the sections whose loss leaves out the fewest students still leave some out. These
+//!   add to the course sum (they are students the course reasons count as seated).
 //! - Single-section courses that are pairwise chosen together (a witness student for every
 //!   pair) and outnumber the blocks they can use: some choice must give, or the plan has
-//!   no answer when choices may not be left out. Looked for only when the first two find
+//!   no answer when choices may not be left out. Looked for only when the others find
 //!   nothing, since it never raises the bound above 1.
 //!
 //! [`bound()`] never claims more than the true minimum (the tests compare it with brute
@@ -33,6 +37,10 @@ pub enum Reason {
     /// `courses` (each opens at most one section) are pairwise chosen together, but can
     /// only use `blocks`. `witnesses` holds one student per pair: (course, course, student).
     Clique { courses: Vec<usize>, blocks: Vec<usize>, witnesses: Vec<(usize, usize, usize)> },
+    /// `blocks` (one kind) have `rooms` rooms in all, but seating the takers of their
+    /// courses needs `need` sections. `cuts` are the sections given up with the fewest
+    /// students left out: (course, sections before, sections after, students left out).
+    Rooms { blocks: Vec<usize>, rooms: u64, need: u64, cuts: Vec<(usize, u64, u64, u64)> },
 }
 
 /// The bound and its reasons.
@@ -91,6 +99,21 @@ impl Bound {
                         m.block_names(blocks)
                     )
                 }
+                Reason::Rooms { blocks, rooms, need, cuts } => {
+                    let lost: u64 = cuts.iter().map(|x| x.3).sum();
+                    let mut w = String::new();
+                    for (i, &(c, from, to, n)) in cuts.iter().enumerate() {
+                        if i > 0 {
+                            w.push_str(", ");
+                        }
+                        w.push_str(&format!("{} 반 {from}→{to}개 {n}명", m.courses[c].id));
+                    }
+                    format!(
+                        "블록 {}의 교실이 모두 {rooms}개라 반은 {rooms}개까지인데, 신청 인원대로 열려면 반이 {need}개 필요해요. 반 {}개를 줄이면 가장 적게 빠지는 경우에도 {lost}명이 빠져요 ({w})",
+                        m.block_names(blocks),
+                        need - rooms
+                    )
+                }
             })
             .collect()
     }
@@ -107,6 +130,7 @@ impl Bound {
                     Reason::Student { .. } => "student",
                     Reason::Course { .. } => "course",
                     Reason::Clique { .. } => "clique",
+                    Reason::Rooms { .. } => "rooms",
                 };
                 json::obj([("kind", json::s(kind)), ("message", json::s(&msg))])
             })
@@ -149,14 +173,19 @@ pub fn bound(m: &Model) -> Result<Bound, ModelError> {
     let chosen = m.chosen_counts();
     let mut reasons = Vec::new();
 
-    // Per course: seats = max size × usable sections; a course whose sections cannot reach
+    // Per course: seats = max size × usable sections (a block gives a course at most
+    // per_block sections, and no more than its rooms); a course whose sections cannot reach
     // the minimum size seats nobody (it is closed).
     let mut by_course = 0u64;
     let mut closed = vec![false; m.courses.len()];
+    let mut usable = vec![0u64; m.courses.len()];
     let mut course_reasons = Vec::new();
     for (c, course) in m.courses.iter().enumerate() {
         let n = chosen[c] as u64;
-        let usable = (course.max_sections as u64).min(course.blocks.len() as u64 * course.per_block as u64);
+        let per = course.per_block as u64;
+        let room: u64 = course.blocks.iter().map(|&b| m.blocks[b].rooms.map_or(per, |r| per.min(r as u64))).sum();
+        usable[c] = (course.max_sections as u64).min(room);
+        let usable = usable[c];
         closed[c] = n < course.min as u64 || usable == 0;
         if n == 0 {
             continue;
@@ -191,6 +220,11 @@ pub fn bound(m: &Model) -> Result<Bound, ModelError> {
     }
     reasons.extend(course_reasons);
 
+    // Rooms, kind by kind; the students they leave out are ones the course sum seats.
+    let (by_rooms, room_reasons) = rooms(m, &chosen, &closed, &usable);
+    reasons.extend(room_reasons);
+    let by_course = by_course + by_rooms;
+
     // Cliques of single-section courses: they only raise the bound from 0 to 1, so they
     // are looked for (and reported) only when nothing above already explains a drop.
     let mut by_clique = 0;
@@ -202,6 +236,83 @@ pub fn bound(m: &Model) -> Result<Bound, ModelError> {
     }
 
     Ok(Bound { drops: by_student.max(by_course).max(by_clique), reasons })
+}
+
+/// The rooms reasons. For each kind whose blocks all have a room count: every course
+/// starts at the sections that seat its takers as far as it can (at least its fewest), and
+/// while they outnumber the rooms the section whose loss leaves out the fewest students
+/// goes. A course's losses only grow as it gives up more (the part-filled section first,
+/// then full ones), so taking the smallest loss each time is the least possible in all.
+fn rooms(m: &Model, chosen: &[u32], closed: &[bool], usable: &[u64]) -> (u64, Vec<Reason>) {
+    let mut kinds: Vec<&str> = m.blocks.iter().map(|b| b.kind.as_str()).collect();
+    kinds.sort_unstable();
+    kinds.dedup();
+    let seated = |c: usize, k: u64| -> u64 {
+        let n = chosen[c] as u64;
+        match m.courses[c].max {
+            Some(mx) => n.min(k * mx as u64),
+            None if k > 0 => n,
+            None => 0,
+        }
+    };
+    let (mut lost, mut reasons) = (0u64, Vec::new());
+    for kind in kinds {
+        let blocks: Vec<usize> = (0..m.blocks.len()).filter(|&b| m.blocks[b].kind == kind).collect();
+        let Some(rooms) = blocks.iter().map(|&b| m.blocks[b].rooms.map(u64::from)).sum::<Option<u64>>() else {
+            continue;
+        };
+        // (course, sections now, fewest sections)
+        let mut at: Vec<(usize, u64, u64)> = Vec::new();
+        for (c, course) in m.courses.iter().enumerate() {
+            if course.kind != kind {
+                continue;
+            }
+            let n = chosen[c] as u64;
+            let want = if closed[c] {
+                0
+            } else {
+                match course.max {
+                    Some(mx) => n.div_ceil(mx as u64),
+                    None => u64::from(n > 0),
+                }
+                .min(usable[c])
+            };
+            let least = course.min_sections as u64;
+            at.push((c, want.max(least), least));
+        }
+        let need: u64 = at.iter().map(|x| x.1).sum();
+        let least: u64 = at.iter().map(|x| x.2).sum();
+        if need <= rooms || least > rooms {
+            continue; // it fits, or there is no plan at all (the solver says so)
+        }
+        let start: Vec<u64> = at.iter().map(|x| x.1).collect();
+        let mut here = 0u64;
+        for _ in 0..need - rooms {
+            let mut best: Option<(u64, usize)> = None;
+            for (i, &(c, k, lo)) in at.iter().enumerate() {
+                if k > lo {
+                    let loss = seated(c, k) - seated(c, k - 1);
+                    if best.is_none_or(|b| loss < b.0) {
+                        best = Some((loss, i));
+                    }
+                }
+            }
+            let Some((loss, i)) = best else { break };
+            at[i].1 -= 1;
+            here += loss;
+        }
+        if here > 0 {
+            let cuts = at
+                .iter()
+                .zip(&start)
+                .filter(|(x, s)| x.1 < **s)
+                .map(|(&(c, k, _), &s)| (c, s, k, seated(c, s) - seated(c, k)))
+                .collect();
+            lost += here;
+            reasons.push(Reason::Rooms { blocks, rooms, need, cuts });
+        }
+    }
+    (lost, reasons)
 }
 
 /// Greedy search for single-section courses, pairwise chosen together, that outnumber the

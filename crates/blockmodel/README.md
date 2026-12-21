@@ -174,16 +174,23 @@ person can check by hand:
 - `물리학: 3명이 골랐지만 열 수 있는 반의 자리는 2명뿐 (1명은 조정 필요)` (sections times size),
   `물리학: 2명만 골라 반의 최소 인원 5명이 안 되므로 반을 열 수 없음 (2명은 조정 필요)` (a closed
   course; its choices are left out whatever happens and the student reasons skip it);
+- `블록 A, B의 교실이 모두 2개라 반은 2개까지인데, 신청 인원대로 열려면 반이 4개 필요해요. 반 2개를
+  줄이면 가장 적게 빠지는 경우에도 2명이 빠져요 (물리학 반 2→1개 1명, 화학 반 1→0개 1명)` (rooms:
+  when every block of a kind has a room count, that kind's sections cannot outnumber the rooms
+  in all; the sections given up are the ones that leave out the fewest students, the part-filled
+  section of a course before its full ones, so no plan does better. A block's rooms also cap the
+  sections each course can have there, which tightens the seat count above);
 - `과목 3개(물리학, 화학, 경제)는 반이 하나씩인데 둘씩 모두 함께 고른 학생이 있어 서로 다른 블록이
   3개 필요하지만, 쓸 수 있는 블록은 2개(A, B)뿐 (함께 고른 학생: 물리학·화학=1, 물리학·경제=3,
   화학·경제=2)` (single-section courses pairwise chosen together; looked for only when the
-  first two find nothing, since it never raises the bound above 1).
+  others find nothing, since it never raises the bound above 1).
 
 `drops` is the larger of two sums over disjoint sets of choices, each plus the choices of
-closed courses: the students' matching shortfalls, and the open courses' seat shortfalls
-(or 1 for a clique). It never exceeds the true minimum (the random gate compares it with brute
-force on 2,000 models); it is often lower. With `"allow_drop": false` a positive bound
-means there is no plan, and the messages say why.
+closed courses: the students' matching shortfalls, and the open courses' seat shortfalls plus
+the students the rooms leave out (or 1 for a clique). It never exceeds the true minimum (the
+random gate compares it with brute force on 2,000 models, and it is exact on 669 of the 748
+that must leave choices out, 635 before the rooms reason); it is often lower. With
+`"allow_drop": false` a positive bound means there is no plan, and the messages say why.
 
 ## Command line
 
@@ -223,7 +230,7 @@ no_std and wasm32 builds, and `cargo test --release`:
 - **random medium**: 60 models of 3-6 blocks, 4-10 courses, 8-40 students: whatever plan
   the solver returns in 1.5 s passes the checker at the solver's cost.
 - **fixtures**: a valid plan and one fault at a time for every rule; exact violations and
-  messages; the pinned encoding agrees. The bound's three reasons word for word.
+  messages; the pinned encoding agrees. The bound's four reasons word for word.
 - **school**: the table above (spare block: optimum 0 required; no spare block: a checked
   plan within 5 s).
 - **fuzz**: 60,000 byte-mutated and 40,000 tree-mutated model JSON documents, mutated plan

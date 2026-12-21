@@ -13,7 +13,7 @@
 #                       checker finds no hard violation, at the checker's cost; 60 medium
 #                       models whose solver plans pass the checker at the solver's cost
 #                     - fixtures: every rule positive and negative, exact Korean messages,
-#                       pinned encoding agrees; the bound's three reasons word for word
+#                       pinned encoding agrees; the bound's four reasons word for word
 #                     - school: 240 students x 5 choices in 6 blocks and x 6 in 7 blocks keep
 #                       every choice (proven optimal); 5 choices in 5 blocks: a checked plan
 #                       within 5 s
