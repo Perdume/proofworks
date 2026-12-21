@@ -22,7 +22,7 @@ use alloc::vec::Vec;
 
 use crate::cnf::Wcnf;
 use crate::encode::Totalizer;
-use crate::lit::Lit;
+use crate::lit::{Lit, Var};
 use crate::solver::{Limits, Solver, Status};
 
 /// Which search.
@@ -52,11 +52,23 @@ pub struct Options {
     /// 0 = only single steps. Measured on an understaffed roster, speculation reaches a
     /// fair solution sooner but slows the search afterwards, so it is off by default.
     pub step_conflicts: u64,
+    /// A solution to start from (`hint[v]` for variable `v`, as [`MaxSatResult::model`]
+    /// gives it; empty for none): the first decision on each variable tries this value. A
+    /// hint that satisfies the hard clauses is the first solution found, so the search
+    /// only looks for better ones. Large-neighbourhood search re-solving part of a known
+    /// solution uses it.
+    pub hint: Vec<bool>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { algorithm: Algorithm::Linear, stratify: true, core_trim_rounds: 3, step_conflicts: 0 }
+        Options {
+            algorithm: Algorithm::Linear,
+            stratify: true,
+            core_trim_rounds: 3,
+            step_conflicts: 0,
+            hint: Vec::new(),
+        }
     }
 }
 
@@ -123,7 +135,7 @@ struct State<'w> {
 }
 
 impl<'w> State<'w> {
-    fn new(w: &'w Wcnf) -> Option<Self> {
+    fn new(w: &'w Wcnf, hint: &[bool]) -> Option<Self> {
         let mut solver = Solver::new();
         let nvars = w.num_vars() as usize;
         let used = w.hard.vars_used().max(w.soft.vars_used()) as usize;
@@ -149,14 +161,26 @@ impl<'w> State<'w> {
                     let mut cl = c.to_vec();
                     cl.push(!r);
                     solver.add_clause(&cl);
+                    if !hint.is_empty() {
+                        // On when the hint satisfies the clause, so the hint extends to a
+                        // solution of the solver's formula.
+                        let on = c.iter().any(|&l| hint.get(l.var().index()).is_some_and(|&b| b == l.is_positive()));
+                        solver.set_phase(r.var(), on);
+                    }
                     r
                 }
             };
             let e = selectors.entry(sel).or_insert(0);
             *e = e.saturating_add(wt);
         }
-        for &l in selectors.keys() {
-            solver.set_phase(l.var(), l.is_positive());
+        if hint.is_empty() {
+            for &l in selectors.keys() {
+                solver.set_phase(l.var(), l.is_positive());
+            }
+        } else {
+            for (v, &b) in hint.iter().enumerate().take(used) {
+                solver.set_phase(Var::new(v as u32), b);
+            }
         }
         Some(State { w, solver, nvars, used, base, selectors, best_cost: None, best_model: Vec::new(), sat_calls: 0 })
     }
@@ -220,7 +244,7 @@ fn hard_unsat(algorithm: Algorithm) -> MaxSatResult {
 
 /// Solve a weighted partial MaxSAT instance.
 pub fn solve(w: &Wcnf, opts: &Options, hooks: &mut Hooks<'_>) -> MaxSatResult {
-    let Some(mut st) = State::new(w) else { return hard_unsat(opts.algorithm) };
+    let Some(mut st) = State::new(w, &opts.hint) else { return hard_unsat(opts.algorithm) };
     match st.solve(&[], Limits::default(), hooks) {
         Status::Unsat => return hard_unsat(opts.algorithm),
         Status::Unknown => {
