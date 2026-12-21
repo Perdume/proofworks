@@ -140,6 +140,10 @@ pub fn solve(p: &Problem) -> (Answer, Stats) {
         stats.clauses = m.cnf.len();
         let mut s = solver();
         m.cnf.load_into(&mut s);
+        // 바뀐 곳만 고치기: the first decisions try the previous timetable
+        for &(l, was) in &m.keep {
+            s.set_phase(l.var(), was == l.is_positive());
+        }
         let sel: Vec<Lit> = m.selectors.iter().map(|x| x.0).collect();
         let st = s.solve_limited(&sel, Limits { conflicts: Some(p.effort), propagations: None }, None);
         stats.sat_calls += 1;
@@ -209,19 +213,24 @@ fn optimise(p: &Problem, m: &Model, fallback: &[bool]) -> (Vec<bool>, Option<boo
         polls += 1;
         polls > polls_max
     };
-    let r = maxsat::solve(&w, &Options::default(), &mut Hooks { terminate: Some(&mut stop), improved: None });
+    // 바뀐 곳만 고치기 starts from the first model, found near the previous timetable
+    let opts = if m.keep.is_empty() { Options::default() } else { Options { hint: fallback.to_vec(), ..Options::default() } };
+    let r = maxsat::solve(&w, &opts, &mut Hooks { terminate: Some(&mut stop), improved: None });
     // Costs by the counts (Model::cost), not by the soft clauses: a model short of the
-    // optimum can carry totalizer outputs that overstate its counts.
-    let fb = m.cost(fallback);
-    let (bits, cost) = match r.outcome {
-        maxsat::Outcome::Optimum | maxsat::Outcome::Feasible if m.cost(&r.model) <= fb => {
-            let c = m.cost(&r.model);
-            (r.model, c)
+    // optimum can carry totalizer outputs that overstate its counts. Repairing, the places
+    // changed come first (keep_weight each; 0 otherwise).
+    let kept = |b: &[bool]| m.keep_weight.saturating_mul((m.changes(b) - m.forced) as u64);
+    let total = |b: &[bool]| kept(b).saturating_add(m.cost(b));
+    let (bits, cost, whole) = match r.outcome {
+        maxsat::Outcome::Optimum | maxsat::Outcome::Feasible if total(&r.model) <= total(fallback) => {
+            let (c, t) = (m.cost(&r.model), total(&r.model));
+            (r.model, c, t)
         }
-        _ => (fallback.to_vec(), fb),
+        _ => (fallback.to_vec(), m.cost(fallback), total(fallback)),
     };
-    let optimal = (r.outcome == maxsat::Outcome::Optimum && r.cost == Some(cost)) || cost <= r.lower_bound;
-    (bits, Some(optimal), cost, r.lower_bound.min(cost), r.sat_calls)
+    let optimal = (r.outcome == maxsat::Outcome::Optimum && r.cost == Some(whole)) || whole <= r.lower_bound;
+    let lb = r.lower_bound.saturating_sub(kept(&bits));
+    (bits, Some(optimal), cost, lb.min(cost), r.sat_calls)
 }
 
 /// On UNSAT: shrink the failed selectors to a set where every member is needed, and prove

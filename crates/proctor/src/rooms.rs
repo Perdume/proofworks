@@ -24,6 +24,9 @@ pub struct Cut {
 }
 
 const FORBIDDEN: i64 = 1 << 40;
+/// Moving a teacher off the room post they held in the previous timetable (바뀐 곳만
+/// 고치기): more than all other costs of a slot, a slot's worth still far below FORBIDDEN.
+const MOVED: i64 = 1 << 28;
 
 /// Minimum-cost perfect matching of a square matrix: `out[row] = column`.
 pub fn hungarian(cost: &[Vec<i64>]) -> Vec<usize> {
@@ -101,6 +104,13 @@ fn mix(seed: u64, a: usize, b: usize, c: usize) -> i64 {
 /// Turn stage-1 choices (`room[t][s]`, `hall[t][s]`) into duties, rooms matched per slot.
 pub fn assign(p: &Problem, room: &[Vec<bool>], hall: &[Vec<Option<usize>>]) -> Result<Vec<Duty>, Cut> {
     let nt = p.teachers.len();
+    // 바뀐 곳만 고치기: who was in which room post in the previous timetable
+    let mut was: Vec<Vec<Option<(usize, Role)>>> = vec![vec![None; p.slots.len()]; nt];
+    for d in &p.from {
+        if let Place::Room(r) = d.place {
+            was[d.teacher][d.slot] = Some((r, d.role));
+        }
+    }
     let mut times = vec![vec![0i64; p.rooms.len()]; nt];
     let mut chief = vec![0i64; nt];
     let mut asst = vec![0i64; nt];
@@ -146,7 +156,8 @@ pub fn assign(p: &Problem, room: &[Vec<bool>], hall: &[Vec<Option<usize>>]) -> R
                             return FORBIDDEN;
                         }
                         let held = if role == Role::Chief { chief[t] } else { asst[t] };
-                        (w.repeat as i64 * times[t][r] + w.role as i64 * held) * 100 + mix(p.seed, t, r, s)
+                        let moved = if was[t][s].is_some_and(|x| x != (r, role)) { MOVED } else { 0 };
+                        moved + (w.repeat as i64 * times[t][r] + w.role as i64 * held) * 100 + mix(p.seed, t, r, s)
                     })
                     .collect()
             })

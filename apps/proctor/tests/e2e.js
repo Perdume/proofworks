@@ -7,7 +7,9 @@
 // paste a teacher list, paste a timetable whose cell lists two electives sat at once, drop
 // a timetable for each grade with rooms and teachers at once (they add up), then parent
 // proctors (학부모 감독) pasted beside 1학년 rooms given a 부감독 post: they take only 부감독
-// posts, their duties as offered, and the Excel download equals the CLI's. Fails on any
+// posts, their duties as offered, and the Excel download equals the CLI's; then a teacher
+// away for a day after the rota went out, fixed by changing only what must change (바뀐 곳만
+// 고치기), its Excel download with the sheet of changes equal to the CLI's. Fails on any
 // network request, console error or page error.
 //
 //   node apps/proctor/tests/e2e.js [screenshot dir]
@@ -259,6 +261,40 @@ const cli = (args) => { try { execFileSync(CLI, args, { stdio: 'pipe' }); return
     const pref = path.join(tmp, edition + '.parents-ref.xlsx');
     must(cli(['check', pprob, pwork, '--xlsx', pref, '--title', '학부모 보조감독']) === 0, 'the CLI checker refuses the parents\' duties');
     must(Buffer.compare(fs.readFileSync(pxlsx), fs.readFileSync(pref)) === 0, 'Excel download with parents differs from the CLI');
+    steps++;
+
+    // 14. 바뀐 곳만 고치기: the rota above went out, then a teacher with duties is away for a
+    // whole day. Only the posts that must change do (the teacher's that day, and a chain
+    // where a rule asks), the list names them, the new holders' cells are marked, and the
+    // Excel download (with its sheet of changes) equals the CLI's on the same duties
+    must(await page.isHidden('#repair'), 'repair offered before anything changed');
+    await page.click('[data-tab=teacher]');
+    const rows = await page.$$eval('#by-teacher tbody tr:not(.grade):not(.parent)', (l) => l.map((r) => [...r.querySelectorAll('.cell.duty')].map((b) => b.title)));
+    const k = rows.findIndex((t) => t.length >= 2);
+    const day = /(\d+\/\d+)\(/.exec(rows[k][0])[1];
+    const theirs = rows[k].filter((t) => t.includes(` · ${day}(`)).length;
+    if (!(await page.$eval('#teacher-edit', (d) => d.open))) await page.click('#teacher-edit summary');
+    await page.fill(`#teacher-rows tr[data-i="${k}"] input[data-k="off"]`, day);
+    await page.waitForFunction(() => !document.querySelector('#repair').hidden);
+    await runBy(() => page.click('#repair'));
+    await headline('가장 적게 바꾸고');
+    const rfacts = await page.textContent('#facts');
+    const moved = +/감독 (\d+)자리만 바꿨어요/.exec(rfacts)?.[1];
+    must(moved >= theirs && moved <= theirs + 3, `changed ${moved} posts for a teacher's ${theirs} duties that day: ${rfacts}`);
+    must(/알릴 사람 \d+명/.test(rfacts), 'people to tell: ' + rfacts);
+    must((await page.$$('#changes li')).length === moved, 'a line per changed post');
+    await page.click('[data-tab=teacher]');
+    must((await page.$$('#by-teacher .cell.changed')).length >= theirs, 'new holders marked');
+    await shot('repair');
+    const [rwork] = await download(() => page.click('#get-work'));
+    const rw = JSON.parse(fs.readFileSync(rwork, 'utf8'));
+    const rprob = path.join(tmp, edition + '.repair.json');
+    fs.writeFileSync(rprob, JSON.stringify({ ...rw.problem, from: pw }));
+    const [rxlsx, rxname] = await download(() => page.click('#get-xlsx'));
+    must((await page.textContent('#save-status')).includes('바뀐 곳'), 'three sheets: ' + await page.textContent('#save-status'));
+    const rref = path.join(tmp, edition + '.repair-ref.xlsx');
+    must(cli(['check', rprob, rwork, '--xlsx', rref, '--title', '학부모 보조감독']) === 0, 'the CLI checker refuses the repaired duties');
+    must(Buffer.compare(fs.readFileSync(rxlsx), fs.readFileSync(rref)) === 0, `repaired Excel download ${rxname} differs from the CLI`);
     steps++;
 
     must(requests.length === 0, `${edition}: network requests: ${requests.join(' ')}`);

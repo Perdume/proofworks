@@ -245,6 +245,13 @@ pub struct Problem {
     pub max_run: usize,
     /// Duties fixed by hand.
     pub locks: Vec<Duty>,
+    /// A timetable to change as little as possible (바뀐 곳만 고치기: a teacher away after
+    /// the rota went out): the previous duties in this problem's numbering, at most one per
+    /// teacher and slot. Empty: an ordinary search.
+    pub from: Vec<Duty>,
+    /// Previous duties of people no longer on the list, at posts this problem still has:
+    /// slot, place, role and the name (shown on the list of changes).
+    pub from_gone: Vec<(usize, Place, Role, String)>,
     /// Variety: the same seed gives the same answer.
     pub seed: u64,
     /// SAT conflict budget.
@@ -258,6 +265,9 @@ pub struct Problem {
     /// Notes about the input.
     pub warnings: Vec<String>,
 }
+
+/// Most previous duties read for 바뀐 곳만 고치기.
+pub const MAX_FROM: usize = 50_000;
 
 /// Default SAT budget (conflicts).
 pub const DEFAULT_EFFORT: u64 = 200_000;
@@ -337,6 +347,10 @@ impl Problem {
     /// How room `r` is used in slot `s`, for a room used slot by slot.
     pub fn use_of(&self, s: usize, r: usize) -> Option<&Use> {
         self.rooms[r].uses.get(s).and_then(Option::as_ref)
+    }
+    /// 바뀐 곳만 고치기: a previous timetable to keep as much of as possible was given.
+    pub fn repairing(&self) -> bool {
+        !self.from.is_empty() || !self.from_gone.is_empty()
     }
     /// Some room is used slot by slot (the rooms come from a seating).
     pub fn seated(&self) -> bool {
@@ -548,6 +562,84 @@ fn day_label(d: &Date, year: Option<i32>) -> String {
 
 /// Read a problem from JSON.
 pub fn from_json(j: &Json) -> Result<Problem, String> {
+    let mut p = parse(j)?;
+    // the timetable to keep as much of as possible (바뀐 곳만 고치기)
+    if let Some(f) = j.get("from").filter(|f| !matches!(f, Json::Null)) {
+        let (from, gone, dropped) = previous(f, &p)?;
+        if !gone.is_empty() {
+            let mut names: Vec<&str> = Vec::new();
+            for g in &gone {
+                if !names.contains(&g.3.as_str()) {
+                    names.push(&g.3);
+                }
+            }
+            p.warnings.push(format!("명단에 없는 {}의 지난 감독 {}자리는 다른 사람이 맡아요", names.join(", "), gone.len()));
+        }
+        if dropped > 0 {
+            p.warnings.push(format!("지난 배정 가운데 {dropped}칸은 지금 시간표·고사실에 없어 빼고 고쳐요"));
+        }
+        p.from = from;
+        p.from_gone = gone;
+    }
+    Ok(p)
+}
+
+/// The previous duties of `f`: a list in `p`'s numbering, or `{"problem": .., "duties": ..}`
+/// (a saved work file) matched to `p` by day and period, room or corridor name and the
+/// person's name. Returns those duties, those of people no longer on the list (at posts `p`
+/// still has), and how many fit nowhere (or were a second duty of one person in one slot).
+#[allow(clippy::type_complexity)]
+fn previous(f: &Json, p: &Problem) -> Result<(Vec<Duty>, Vec<(usize, Place, Role, String)>, usize), String> {
+    let (list, old) = match f {
+        Json::Arr(a) => (a.as_slice(), None),
+        Json::Obj(_) => {
+            let list = f.get("duties").and_then(Json::as_arr).ok_or("지난 배정(from)에 duties가 없어요")?;
+            let old = match f.get("problem") {
+                Some(q) => Some(parse(q).map_err(|e| format!("지난 배정의 시간표·명단을 읽지 못했어요: {e}"))?),
+                None => None,
+            };
+            (list, old)
+        }
+        _ => return Err("지난 배정(from)은 배정 목록이나 작업 파일이어야 해요".into()),
+    };
+    if list.len() > MAX_FROM {
+        return Err(format!("지난 배정이 너무 커요(최대 {MAX_FROM}칸)"));
+    }
+    let mut out: Vec<Duty> = Vec::new();
+    let mut gone = Vec::new();
+    let mut dropped = 0;
+    for l in list {
+        let d = match &old {
+            None => duty_from_json(l, p).map_err(|_| None),
+            Some(o) => duty_from_json(l, o).map_err(|_| None).and_then(|d| matched(o, &d, p)),
+        };
+        match d {
+            Ok(d) if !out.iter().any(|x| x.teacher == d.teacher && x.slot == d.slot) => out.push(d),
+            Err(Some(g)) if !gone.contains(&g) => gone.push(g),
+            _ => dropped += 1,
+        }
+    }
+    out.sort();
+    Ok((out, gone, dropped))
+}
+
+/// Duty `d` of problem `old` in `new`'s numbering: the same day and period, the room or
+/// corridor of the same name, the teacher (or parent) of the same name. Not there: the post
+/// and the name when only the person is missing, else nothing.
+fn matched(old: &Problem, d: &Duty, new: &Problem) -> Result<Duty, Option<(usize, Place, Role, String)>> {
+    let os = &old.slots[d.slot];
+    let key = &old.days[os.day].key;
+    let slot = new.slots.iter().position(|s| new.days[s.day].key == *key && s.period == os.period).ok_or(None)?;
+    let place = match d.place {
+        Place::Room(r) => Place::Room(new.rooms.iter().position(|x| x.name == old.rooms[r].name).ok_or(None)?),
+        Place::Hall(h) => Place::Hall(new.halls.iter().position(|x| x.name == old.halls[h].name).ok_or(None)?),
+    };
+    let ot = &old.teachers[d.teacher];
+    let teacher = new.teachers.iter().position(|x| x.name == ot.name && x.parent == ot.parent).ok_or_else(|| Some((slot, place, d.role, ot.name.clone())))?;
+    Ok(Duty { slot, place, role: d.role, teacher })
+}
+
+fn parse(j: &Json) -> Result<Problem, String> {
     let mut warnings = Vec::new();
     let year = j.get("year").and_then(Json::as_f64).map(|y| y as i32).filter(|y| (1900..=2200).contains(y));
 
@@ -884,6 +976,8 @@ pub fn from_json(j: &Json) -> Result<Problem, String> {
         max_day,
         max_run,
         locks: Vec::new(),
+        from: Vec::new(),
+        from_gone: Vec::new(),
         seed: j.get("seed").and_then(Json::as_f64).map_or(0, |s| s.max(0.0) as u64),
         effort: j.get("effort").and_then(Json::as_f64).filter(|e| *e >= 1.0).map_or(DEFAULT_EFFORT, |e| (e as u64).min(50_000_000)),
         polls: j.get("polls").and_then(Json::as_f64).filter(|e| *e >= 1.0).map_or(DEFAULT_POLLS, |e| (e as u64).min(10_000_000)),

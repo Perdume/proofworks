@@ -83,6 +83,14 @@ pub struct Model {
     pub cap: Vec<usize>,
     /// Hall cuts added (stage-2 matchings that must exist).
     pub cuts: usize,
+    /// 바뀐 곳만 고치기: each place variable and its value in the previous timetable
+    /// ([`Problem::from`]), kept by a soft clause of weight [`Model::keep_weight`].
+    pub keep: Vec<(Lit, bool)>,
+    /// Weight of keeping one place as it was: more than all the fair-share soft clauses
+    /// together, so the fewest changes come first and the fairest among them second.
+    pub keep_weight: u64,
+    /// Previous duties no variable can keep (no such post now): changes in any answer.
+    pub forced: usize,
 }
 
 /// One counted quantity of the soft goals: how many of `lits` are true, against a share.
@@ -116,6 +124,14 @@ impl Model {
     pub fn cost(&self, bits: &[bool]) -> u64 {
         let val = |l: Lit| bits.get(l.var().index()).copied().unwrap_or(false) == l.is_positive();
         self.terms.iter().map(|t| t.cost(t.lits.iter().filter(|&&l| val(l)).count())).sum()
+    }
+
+    /// Places changed from the previous timetable in an assignment: a teacher in a room,
+    /// or in a corridor, in a slot who was not before, or the other way round (a teacher
+    /// moved from a corridor to a room counts twice).
+    pub fn changes(&self, bits: &[bool]) -> usize {
+        let val = |l: Lit| bits.get(l.var().index()).copied().unwrap_or(false) == l.is_positive();
+        self.forced + self.keep.iter().filter(|&&(l, was)| val(l) != was).count()
     }
 
     /// Selector of `o`.
@@ -483,6 +499,9 @@ pub fn build(p: &Problem) -> Model {
         target: Vec::new(),
         cap: Vec::new(),
         cuts: 0,
+        keep: Vec::new(),
+        keep_weight: 0,
+        forced: 0,
     };
     // variables, teacher order shuffled by the seed; a parent only where a 부감독 post is
     // open, never in a corridor
@@ -682,7 +701,46 @@ pub fn build(p: &Problem) -> Model {
         }
     }
     soft(p, &mut m);
+    if !p.from.is_empty() {
+        keep(p, &mut m);
+    }
     m
+}
+
+/// 바뀐 곳만 고치기: a soft clause for every place variable to keep its value in the
+/// previous timetable, each heavier than all the fair-share clauses together.
+fn keep(p: &Problem, m: &mut Model) {
+    let fair: u64 = m.soft.iter().fold(0u64, |a, x| a.saturating_add(x.1));
+    m.keep_weight = fair.saturating_add(1);
+    let (nt, ns, nh) = (p.teachers.len(), p.slots.len(), p.halls.len());
+    let mut was_room = vec![vec![false; ns]; nt];
+    let mut was_hall = vec![vec![None; ns]; nt];
+    for d in &p.from {
+        match d.place {
+            Place::Room(_) => was_room[d.teacher][d.slot] = true,
+            Place::Hall(h) => was_hall[d.teacher][d.slot] = Some(h),
+        }
+    }
+    for t in 0..nt {
+        for s in 0..ns {
+            match m.room[t][s] {
+                Some(l) => m.keep.push((l, was_room[t][s])),
+                None => m.forced += usize::from(was_room[t][s]),
+            }
+            for h in 0..nh {
+                let was = was_hall[t][s] == Some(h);
+                match m.hall[t][s][h] {
+                    Some(l) => m.keep.push((l, was)),
+                    None => m.forced += usize::from(was),
+                }
+            }
+        }
+    }
+    let w = m.keep_weight;
+    for i in 0..m.keep.len() {
+        let (l, was) = m.keep[i];
+        m.soft.push((vec![if was { l } else { !l }], w));
+    }
 }
 
 /// Add the soft clauses (fair shares).

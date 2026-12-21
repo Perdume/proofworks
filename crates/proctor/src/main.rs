@@ -11,6 +11,7 @@ const USAGE: &str = "proctor - 시험 감독 배정: exam proctoring timetables 
 
 usage:
   proctor solve PROBLEM.json [--seed N] [--effort N] [--polls N] [--json] [FILES]
+  proctor solve PROBLEM.json --from PREVIOUS.json [--was OLD.json] [--json] [FILES]
   proctor check PROBLEM.json DUTIES.json [FILES]
   proctor read FILE [--kind timetable|teachers|rooms|uses|parents]
   proctor template OUT.xlsx
@@ -34,8 +35,16 @@ out: any period, or every period they come); they are numbered after the teacher
 solve prints each teacher's duties and every rule checked, or the rules that cannot hold
 together (exit 0 assigned, 1 clash, 3 out of time). DUTIES.json is solve --json output
 (or any {\"duties\": [{\"slot\": 0, \"place\": 3, \"role\": \"chief\", \"teacher\": 5}, ...]});
-check exits 0 when every rule holds. FILES are written for the duties found or given:
-  --xlsx OUT.xlsx    the two sheets to print (by teacher, by room)
+check exits 0 when every rule holds.
+--from changes the timetable PREVIOUS.json as little as possible (바뀐 곳만 고치기: after the
+rota went out, a teacher is away or leaves the list): the fewest places changed first, then
+the fairest shares; it prints the posts that changed hands. PREVIOUS.json is a work file
+saved by the page ({\"problem\": .., \"duties\": ..}: matched by day, period, room and
+name) or duties as solve --json writes them, numbered as in PROBLEM.json (--was OLD.json,
+the problem those duties were made for, matches them by name instead).
+FILES are written for the duties found or given:
+  --xlsx OUT.xlsx    the two sheets to print (by teacher, by room; with --from a third,
+                     the posts that changed hands)
   --ics OUT          every teacher's calendar in a .zip, or one teacher's .ics with --teacher N
   --title T          the title on the sheets and the calendar entries
   --stamp S          DTSTAMP of the calendar entries (default 20260101T000000Z)
@@ -51,10 +60,10 @@ holds, 1 not; 2 usage or input error";
 
 /// Long options any command accepts; anything else starting with `--` is a usage error.
 /// Those in [`VALUED`] take a value.
-const KNOWN: &[&str] = &["--seed", "--effort", "--polls", "--json", "--xlsx", "--ics", "--title", "--kind", "--teacher", "--stamp"];
+const KNOWN: &[&str] = &["--seed", "--effort", "--polls", "--json", "--xlsx", "--ics", "--title", "--kind", "--teacher", "--stamp", "--from", "--was"];
 
 /// Options that take a value: the next argument, or `--name=value`.
-const VALUED: &[&str] = &["--seed", "--effort", "--polls", "--xlsx", "--ics", "--title", "--kind", "--teacher", "--stamp"];
+const VALUED: &[&str] = &["--seed", "--effort", "--polls", "--xlsx", "--ics", "--title", "--kind", "--teacher", "--stamp", "--from", "--was"];
 
 /// The options given (with their values) and the operands.
 fn args() -> (Vec<(String, Option<String>)>, Vec<String>) {
@@ -140,6 +149,45 @@ fn table(problem: &Json, res: &Json) -> Result<String, String> {
     Ok(out)
 }
 
+/// The timetable to change as little as possible (--from), as the problem's `from`: a work
+/// file as it is, else its duties, matched by name to OLD.json's when --was gives it.
+fn previous(path: &str, was: Option<&str>) -> Result<Json, String> {
+    let text = String::from_utf8(read(path)?).map_err(|_| format!("{path}: not UTF-8"))?;
+    let prev = json::parse(&text).map_err(|e| format!("{path}: {e}"))?;
+    if prev.get("problem").is_some() && prev.get("duties").is_some() && was.is_none() {
+        return Ok(prev);
+    }
+    let duties = prev.get("duties").cloned().unwrap_or(prev);
+    if !matches!(duties, Json::Arr(_)) {
+        return Err(format!("{path}: no duties (a work file, solve --json output or a list of duties)"));
+    }
+    Ok(match was {
+        Some(w) => {
+            let old = json::parse(&String::from_utf8(read(w)?).map_err(|_| format!("{w}: not UTF-8"))?).map_err(|e| format!("{w}: {e}"))?;
+            Json::Obj(vec![("problem".into(), old), ("duties".into(), duties)])
+        }
+        None => duties,
+    })
+}
+
+/// The posts that changed hands (바뀐 곳만 고치기), a line each.
+fn changes(problem: &Json, res: &Json) -> Result<String, String> {
+    let p = proctor::problem::from_json(problem)?;
+    let duties = proctor::duties_from(res.get("duties").unwrap_or(&Json::Arr(Vec::new())), &p)?;
+    let rows = proctor::change_rows(&p, &duties);
+    if rows.is_empty() {
+        return Ok("  · 지난 배정에서 바뀐 곳이 없어요\n".into());
+    }
+    let mut people: Vec<&str> = rows.iter().flat_map(|r| [r[2].as_str(), r[3].as_str()]).filter(|n| *n != "-").collect();
+    people.sort_unstable();
+    people.dedup();
+    let mut out = format!("지난 배정에서 바뀐 감독 {}자리(알릴 사람 {}명):\n", rows.len(), people.len());
+    for [when, place, before, after] in &rows {
+        out.push_str(&format!("  {when} {place}: {before} → {after}\n"));
+    }
+    Ok(out)
+}
+
 /// The Excel workbook and the calendar files asked for with --xlsx and --ics.
 fn write_files(flag: &dyn Fn(&str) -> Option<String>, ptext: &str, problem: &Json, duties: &Json) -> Result<(), String> {
     let title = flag("--title").or_else(|| problem.get("title").and_then(Json::as_str).map(str::to_string)).unwrap_or_default();
@@ -183,6 +231,11 @@ fn run() -> Result<u8, String> {
                     set(&mut problem, k, Json::Num(s.parse::<f64>().map_err(|_| format!("{f}: a number"))?));
                 }
             }
+            if let Some(f) = flag("--from") {
+                set(&mut problem, "from", previous(&f, flag("--was").as_deref())?);
+            } else if has("--was") {
+                return Err("--was goes with --from".into());
+            }
             let mut ptext = String::new();
             json::write(&mut ptext, &problem);
             let out = proctor::run("solve", ptext.as_bytes(), b"");
@@ -211,6 +264,9 @@ fn run() -> Result<u8, String> {
                     if !has("--json") {
                         print!("{}", table(&problem, &res)?);
                         print!("{}", report(&res));
+                        if res.get("changes").is_some() {
+                            print!("{}", changes(&problem, &res)?);
+                        }
                         if res.get("optimal").and_then(Json::as_bool) == Some(false) {
                             println!("  · 정한 작업량 안에서 찾은 가장 고른 배정이에요(--polls를 늘리면 더 찾아요)");
                         }

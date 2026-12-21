@@ -144,6 +144,7 @@ table.tt tr.grade td{background:var(--ice);color:var(--soft);font-size:13px;text
 .cell.own{color:var(--soft);font-size:12.5px;cursor:default}
 .cell.locked::after{content:" 📌"}
 .cell.bad{box-shadow:0 0 0 3px var(--bad)}
+.cell.changed{outline:2.5px dashed var(--hot);outline-offset:-1px}
 .cell.picked{outline:3px solid var(--hot);outline-offset:1px}
 .cell:focus-visible{outline:3px solid var(--ink);outline-offset:1px}
 .post{display:flex;align-items:center;gap:2px;margin:2px 0}
@@ -157,6 +158,10 @@ table.tt tr.grade td{background:var(--ice);color:var(--soft);font-size:13px;text
 .legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--ice);border:1.5px solid var(--line)}
 .legend .lc::before{border-left:4px solid var(--chief)}.legend .la::before{border-left:4px solid var(--asst)}.legend .lh::before{border-left:4px solid var(--hall)}
 .legend .lx::before{background:repeating-linear-gradient(135deg,transparent 0 3px,var(--line) 3px 4px)}
+.legend .lv::before{border:2px dashed var(--hot)}
+.changes{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 14px;font-size:15px}
+.changes summary{font-weight:700;cursor:pointer}
+.changes ul{margin:4px 0;padding-left:18px;columns:2 320px}
 /* fair shares: one bar per teacher, a tick at the share */
 .fair-head{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin:6px 0 10px}
 .fair-head b{font-size:18px}

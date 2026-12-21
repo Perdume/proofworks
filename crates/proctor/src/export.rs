@@ -37,7 +37,9 @@ fn cell_of(p: &Problem, d: &Duty) -> String {
 
 /// The timetables as an `.xlsx`: `교사별` (a row per teacher, a column per exam period, and
 /// their totals) and `고사실별` (a row per room and corridor, the subject each grade sits
-/// above its rooms; a seating's rooms with the exams sat in each room that period).
+/// above its rooms; a seating's rooms with the exams sat in each room that period); when
+/// the problem changes a previous timetable (바뀐 곳만 고치기), `바뀐 곳` (a row per post that
+/// changed hands: when, where, who before, who now).
 pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
     let bold = Look { bold: true, ..Look::default() };
     let head = Look { fill: Fill::Changed, bold: true, text: true };
@@ -184,6 +186,25 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
                 row.push((Value::Text(c), plain));
             }
             w.push_row_styled(&row);
+        }
+    }
+    // ---- 바뀐 곳만 고치기: the posts that changed hands, to tell the people concerned
+    if p.repairing() {
+        let rows = crate::change_rows(p, duties);
+        w.start_sheet("바뀐 곳", SheetOptions { header_rows: 0, text_columns: Vec::new(), autofilter: false });
+        w.push_row_styled(&[(Value::Text(title), bold)]);
+        let mut people: Vec<&str> = Vec::new();
+        for n in rows.iter().flat_map(|r| [r[2].as_str(), r[3].as_str()]) {
+            if n != "-" && !people.contains(&n) {
+                people.push(n);
+            }
+        }
+        let line = if rows.is_empty() { "지난 배정에서 바뀐 곳이 없어요".to_string() } else { format!("지난 배정에서 바뀐 감독 {}자리 · 알릴 사람 {}명", rows.len(), people.len()) };
+        w.push_row_styled(&[(Value::Text(&line), Look::default())]);
+        w.push_row(&[]);
+        w.push_row_styled(&["날짜·교시", "고사실·복도", "전", "후"].map(|h| (Value::Text(h), head)));
+        for r in &rows {
+            w.push_row_styled(&r.iter().map(|c| (Value::Text(c), plain)).collect::<Vec<_>>());
         }
     }
     package(&w.finish())

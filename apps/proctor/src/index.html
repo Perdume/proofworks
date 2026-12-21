@@ -113,6 +113,7 @@
     <div class="check-card" id="precheck" aria-live="polite"></div>
     <div class="go">
       <button type="button" class="primary" id="go">감독 배정하기</button>
+      <button type="button" class="secondary" id="repair" hidden title="배정을 나눠 준 뒤 빠지는 선생님이 생겨 명단을 고쳤을 때: 나눠 준 배정은 되도록 그대로 두고, 바뀐 곳만 다시 짜요">바뀐 곳만 고치기</button>
       <label class="limit">최대 <select id="limit"><option value="10">10초</option><option value="30" selected>30초</option><option value="60">1분</option><option value="180">3분</option></select> 동안 찾기</label>
       <button type="button" class="secondary" id="stop" hidden>여기서 멈추기</button>
     </div>
@@ -126,6 +127,7 @@
     <div class="diag">
       <h2 id="headline"></h2>
       <ul class="facts" id="facts"></ul>
+      <details class="changes" id="changes" hidden open><summary></summary><ul></ul></details>
     </div>
     <div id="result-body">
       <div class="actions">

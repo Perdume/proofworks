@@ -291,3 +291,73 @@ pub fn check(p: &Problem, duties: &[Duty]) -> Report {
     }
     Report { violations: v, tally }
 }
+
+/// A post that changed hands from the previous timetable (바뀐 곳만 고치기).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Change {
+    /// Slot.
+    pub slot: usize,
+    /// Where.
+    pub place: Place,
+    /// As what.
+    pub role: Role,
+    /// Who held it before (`None`: a post the previous timetable did not have).
+    pub before: Option<usize>,
+    /// Who holds it now (`None`: a post gone).
+    pub after: Option<usize>,
+}
+
+/// What changed from `from` (the previous timetable) to `duties`: the posts that changed
+/// hands, and how many places changed: a teacher in a room (any room) or in a corridor in a
+/// slot who was not there before, or the other way round. The solver makes that count the
+/// smallest it can and then keeps each teacher in their room where it can; a post whose
+/// holder moved to another room or role is listed but not counted twice.
+pub fn changes(from: &[Duty], duties: &[Duty]) -> (Vec<Change>, usize) {
+    // (sorted lists of duties only: no other collection types in the WebAssembly engine)
+    let sorted = |ds: &[Duty]| {
+        let mut v = ds.to_vec();
+        v.sort();
+        v.dedup();
+        v
+    };
+    let (a, b) = (sorted(from), sorted(duties));
+    let key = |d: &Duty| (d.slot, d.place, d.role);
+    let mut list = Vec::new();
+    let (mut i, mut j) = (0, 0);
+    while i < a.len() || j < b.len() {
+        let k = match (a.get(i), b.get(j)) {
+            (Some(x), Some(y)) => key(x).min(key(y)),
+            (Some(x), None) => key(x),
+            (None, Some(y)) => key(y),
+            (None, None) => break,
+        };
+        let (i0, j0) = (i, j);
+        while i < a.len() && key(&a[i]) == k {
+            i += 1;
+        }
+        while j < b.len() && key(&b[j]) == k {
+            j += 1;
+        }
+        let (before, after) = (&a[i0..i], &b[j0..j]);
+        // the people who left the post and who came to it, in order
+        let gone: Vec<usize> = before.iter().map(|d| d.teacher).filter(|&t| !after.iter().any(|d| d.teacher == t)).collect();
+        let came: Vec<usize> = after.iter().map(|d| d.teacher).filter(|&t| !before.iter().any(|d| d.teacher == t)).collect();
+        for x in 0..gone.len().max(came.len()) {
+            list.push(Change { slot: k.0, place: k.1, role: k.2, before: gone.get(x).copied(), after: came.get(x).copied() });
+        }
+    }
+    // places: a teacher in a slot in any room (as room 0, 정) or in a corridor
+    let at = |ds: &[Duty]| {
+        let v: Vec<Duty> = ds
+            .iter()
+            .map(|d| match d.place {
+                Place::Room(_) => Duty { place: Place::Room(0), role: Role::Chief, ..*d },
+                Place::Hall(_) => *d,
+            })
+            .collect();
+        sorted(&v)
+    };
+    let (was, now) = (at(from), at(duties));
+    let same = was.iter().filter(|d| now.binary_search(d).is_ok()).count();
+    (list, was.len() + now.len() - 2 * same)
+}

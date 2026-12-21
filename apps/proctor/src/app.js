@@ -97,6 +97,9 @@ const S = {
   rules: { own_subject: 'slot', homeroom: true, max_per_day: 2, max_consecutive: 2 },
   soft: { edge: true, hall: true, role: true, repeat: true },
   seed: newSeed(), locks: [], info: null, pre: null, result: null, duties: null, check: null, tab: 'teacher', pasteKind: 'timetable', running: false,
+  // 바뀐 곳만 고치기: the problem of the timetable on screen, the timetable handed out (kept
+  // when the data changes) and the posts changed from it
+  shown: null, base: null, changes: null,
 };
 
 function problem(extra) {
@@ -120,6 +123,7 @@ function parentRow(x) {
   return { name: s(x.name), child: s(x.child ?? x.class), available: s(x.available ?? x.come), duties: s(x.duties ?? x.count) };
 }
 function setData(d, note) {
+  keepBase();
   if (d.exams && d.exams.length) {
     S.exams = d.exams.map((e) => ({ day: e.day, period: e.period, grade: e.grade, subject: e.subject, ...(e.start ? { start: e.start } : {}), ...(e.end ? { end: e.end } : {}) }));
     for (const e of S.exams) if (e.start) S.times[e.period] = [e.start, e.end || S.times[e.period]?.[1] || ''];
@@ -198,6 +202,7 @@ async function openWork(w, name) {
   const p = w.problem;
   S.times = { ...DEFAULT_TIMES };
   S.parents = [];
+  S.duties = null; S.base = null;
   setData({ exams: p.exams || [], times: p.times, teachers: p.teachers || [], parents: p.parents || [], rooms: p.rooms || [], halls: p.halls || [], rules: p.rules, title: w.title || p.title, year: p.year }, '');
   const wt = p.weights || {};
   for (const k of ['edge', 'hall', 'role', 'repeat']) S.soft[k] = wt[k] === undefined || wt[k] > 0;
@@ -212,6 +217,7 @@ async function openWork(w, name) {
   S.duties = w.duties.map((d) => ({ slot: d.slot, place: d.place, role: d.role, teacher: d.teacher }));
   S.locks = (p.locks || []).map((d) => ({ ...d }));
   S.result = { status: 'assigned', duties: S.duties };
+  S.shown = problem(); S.changes = null;
   await recheck();
   $('out').hidden = false; $('result-body').hidden = false;
   $('headline').textContent = `${w.saved ? w.saved.slice(0, 10) + '에 ' : ''}저장한 배정을 열었어요`;
@@ -338,12 +344,20 @@ function syncRuleInputs() {
 }
 
 // ---- step 2: the rule check (counting, before any search)
-let prepTimer = null, prepSeq = 0;
+let prepTimer = null, prepSeq = 0, prepDue = false, prepNow = null;
 function schedulePrepare() {
   clearTimeout(prepTimer);
+  prepDue = true;
   prepTimer = setTimeout(prepare, 250);
 }
-async function prepare() {
+/** Read the problem as it stands now (assign waits for it: the tables use what it read). */
+function prepare() {
+  clearTimeout(prepTimer);
+  prepDue = false;
+  prepNow = prepareNow();
+  return prepNow;
+}
+async function prepareNow() {
   if (!(S.exams.length && S.teachers.length && (S.rooms.length || S.halls.length))) { S.info = null; renderData(); return; }
   const seq = ++prepSeq;
   try {
@@ -381,13 +395,17 @@ function renderPrecheck(m) {
 
 // ---- step 3: assign, in rounds of growing budget, the best so far shown at once
 let stopFlag = false;
-async function assign(keepLocks) {
+async function assign(keepLocks, repair) {
   if (S.running) return;
-  if (!S.info) await prepare();
+  // an edit a moment ago: read it first, or the tables would show the data before it
+  if (!S.info || prepDue) await prepare();
+  else await prepNow;
   if (!S.info) return;
   if (!keepLocks) S.locks = [];
+  // 바뀐 곳만 고치기: the timetable handed out, changed in as few places as can be
+  const from = repair && S.base ? S.base : null;
   S.running = true; stopFlag = false;
-  $('go').disabled = true; $('again').disabled = true; $('stop').hidden = false; $('progress').hidden = false;
+  $('go').disabled = true; $('again').disabled = true; $('repair').disabled = true; $('stop').hidden = false; $('progress').hidden = false;
   const limit = (+$('limit').value || 30) * 1000;
   const t0 = performance.now();
   const budgets = [200, 1500, 8000, 40000, 200000, 1000000, 5000000];
@@ -403,7 +421,7 @@ async function assign(keepLocks) {
       if (stopFlag || left <= 0 || (best && last * 5 > left)) break;
       round++;
       const ts = performance.now();
-      const p = problem({ polls });
+      const p = problem(from ? { polls, from } : { polls });
       let r;
       try {
         r = await withTimeout(call('solve', p), left);
@@ -414,8 +432,10 @@ async function assign(keepLocks) {
       last = performance.now() - ts;
       const m = r.meta;
       if (m.status !== 'assigned') { if (!best) best = m; break; }
-      if (!best || best.status !== 'assigned' || m.cost < best.cost || (m.cost === best.cost && m.optimal !== false)) { best = m; best.problem = p; show(best, true); }
-      else if (m.lower_bound > best.lower_bound) {
+      // repairing, the fewest places changed come first
+      const fewer = from && best?.status === 'assigned' && m.changed !== best.changed;
+      if (!best || best.status !== 'assigned' || (fewer ? m.changed < best.changed : m.cost < best.cost || (m.cost === best.cost && m.optimal !== false))) { best = m; best.problem = p; show(best, true); }
+      else if (!from && m.lower_bound > best.lower_bound) {
         // the same model under another order: its lower bound holds for the answer on screen
         best.lower_bound = m.lower_bound;
         if (best.lower_bound >= best.cost) best.optimal = true;
@@ -427,9 +447,12 @@ async function assign(keepLocks) {
   } finally {
     clearInterval(tick);
     S.running = false;
-    $('go').disabled = false; $('again').disabled = false; $('stop').hidden = true; $('progress').hidden = true;
+    $('go').disabled = false; $('again').disabled = false; $('repair').disabled = false; $('stop').hidden = true; $('progress').hidden = true;
   }
   if (best) show(best, false);
+  // a fresh timetable is the one to hand out (and to keep when the data changes next)
+  if (!from && best?.status === 'assigned') S.base = null;
+  $('repair').hidden = !S.base;
   bump();
 }
 /** Counts finished answers and checks (the end-to-end test waits on it). */
@@ -448,19 +471,24 @@ function statusText(best, round, el) {
 function show(m, running) {
   $('out').hidden = false;
   S.result = m;
+  if (m.problem) S.shown = m.problem;
+  S.changes = m.status === 'assigned' && m.changes ? m.changes : null;
   const facts = [];
   if (m.status === 'assigned') {
     S.duties = m.duties.map((d) => ({ ...d }));
     S.locks = S.locks.filter((l) => S.duties.some((d) => same(d, l)));
     S.check = { ok: m.ok, violations: m.violations, tally: m.tally };
     $('result-body').hidden = false;
-    $('headline').textContent = m.optimal === false
-      ? (running ? '규칙을 모두 지킨 배정을 찾았어요. 더 고르게 다듬는 중이에요' : '규칙을 모두 지킨 배정이에요 (시간 안에 찾은 가장 고른 배정)')
-      : '규칙을 모두 지키고, 가장 고르게 나눈 배정이에요';
+    $('headline').textContent = S.changes
+      ? (m.optimal === false ? (running ? '규칙을 모두 지키며 바뀐 곳을 줄이는 중이에요' : '규칙을 모두 지킨 배정이에요 (시간 안에 찾은, 가장 적게 바꾼 배정)') : '나눠 준 배정에서 가장 적게 바꾸고, 그중 가장 고르게 나눈 배정이에요')
+      : m.optimal === false
+        ? (running ? '규칙을 모두 지킨 배정을 찾았어요. 더 고르게 다듬는 중이에요' : '규칙을 모두 지킨 배정이에요 (시간 안에 찾은 가장 고른 배정)')
+        : '규칙을 모두 지키고, 가장 고르게 나눈 배정이에요';
     const tally = m.tally, info = S.info;
     const full = info.teachers.map((t, i) => ({ t, x: tally[i] })).filter((o) => !o.t.parent && o.t.reduce === 0 && !o.t.off.length);
     const cs = full.map((o) => o.x.count);
     facts.push(['ok', '✓', `감독 ${num(m.duties.length)}자리를 모두 채웠어요`, '']);
+    if (S.changes) facts.push(['ok', '✓', changeWords(), '']);
     for (const w of rulesWords()) facts.push(['ok', '✓', w, '']);
     if (cs.length) facts.push(['info', '·', `감면·제외 없는 선생님 ${cs.length}명은 ${Math.min(...cs)}~${Math.max(...cs)}번씩 맡아요`, '']);
     const ps = info.teachers.map((t, i) => (t.parent ? tally[i].count : -1)).filter((c) => c >= 0);
@@ -525,6 +553,36 @@ function applyFix(act, i) {
 }
 const same = (a, b) => a.slot === b.slot && a.place === b.place && a.role === b.role && a.teacher === b.teacher;
 const isLocked = (d) => S.locks.some((l) => same(l, d));
+/** Who held or holds a changed post: a name, `(학부모)` after a parent's, `-` for nobody. */
+function holder(t, gone) {
+  if (gone) return `${gone}(명단에서 빠짐)`;
+  if (t === null || t === undefined) return '-';
+  const x = S.info.teachers[t];
+  return x.parent ? `${x.name}(학부모)` : x.name;
+}
+/** People to tell of the changes: who held a changed post and who holds it now. */
+function changePeople() {
+  const set = new Set();
+  for (const c of S.changes || []) { if (c.gone) set.add(`-${c.gone}`); else if (c.before !== null) set.add(c.before); if (c.after !== null) set.add(c.after); }
+  return set.size;
+}
+function changeWords() {
+  const n = S.changes.length;
+  return n ? `나눠 준 배정에서 감독 ${n}자리만 바꿨어요 (알릴 사람 ${changePeople()}명)` : '나눠 준 배정과 같아요 (바뀐 곳 없음)';
+}
+/** The list of posts that changed hands, under the facts. */
+function renderChanges() {
+  const box = $('changes');
+  box.hidden = !S.changes?.length;
+  if (box.hidden) return;
+  const info = S.info;
+  box.querySelector('summary').textContent = `바뀐 곳 ${S.changes.length}자리 · 알릴 사람 ${changePeople()}명`;
+  box.querySelector('ul').innerHTML = S.changes.map((c) => {
+    const p = info.places[c.place];
+    const role = p.kind === 'hall' ? '' : (p.uses ? (p.uses[c.slot]?.assistant || 0) > 0 : p.assistant > 0) ? ` ${c.role === 'chief' ? '정' : '부'}` : '';
+    return `<li>${esc(info.slots[c.slot].label)} ${esc(p.name)}${role}: ${esc(holder(c.before, c.gone))} → <b>${esc(holder(c.after))}</b></li>`;
+  }).join('');
+}
 
 function renderResult() {
   const info = S.info;
@@ -538,6 +596,9 @@ function renderResult() {
   const title = $('title').value || S.title || '시험 감독 배정표';
   $('print-title').textContent = `${title} · ${S.tab === 'room' ? '고사실별' : S.tab === 'fair' ? '감독 횟수' : '교사별'}`;
   const bad = new Set((S.check?.violations || []).map((v) => `${v.slot}|${v.teacher}`));
+  // 바뀐 곳만 고치기: the posts that changed hands, their new holders marked
+  const moved = new Set((S.changes || []).map((c) => `${c.slot}|${c.after}`));
+  renderChanges();
   const viol = S.check?.violations || [];
   $('violations').innerHTML = viol.length ? viol.slice(0, 30).map((v) => `<li>${esc(v.text)}</li>`).join('') : (S.edited ? '<li class="good">고친 감독표도 규칙을 모두 지켜요</li>' : '');
   // 정·부 told apart where the room has 부감독 (that period, for a seating's room)
@@ -553,7 +614,7 @@ function renderResult() {
       const x = S.check.tally[ti];
       const cells = info.slots.map((s, si) => {
         const mine = S.duties.filter((d) => d.teacher === ti && d.slot === si);
-        if (mine.length) return `<td>${mine.map((d) => `<button type="button" class="cell duty ${d.role}${isLocked(d) ? ' locked' : ''}${bad.has(`${si}|${ti}`) ? ' bad' : ''}" data-lock="${S.duties.indexOf(d)}" aria-pressed="${isLocked(d)}" title="${esc(t.name)} · ${esc(s.label)} · ${esc(cellOf(d))}">${esc(cellOf(d))}</button>`).join('')}</td>`;
+        if (mine.length) return `<td>${mine.map((d) => `<button type="button" class="cell duty ${d.role}${isLocked(d) ? ' locked' : ''}${bad.has(`${si}|${ti}`) ? ' bad' : ''}${moved.has(`${si}|${ti}`) ? ' changed' : ''}" data-lock="${S.duties.indexOf(d)}" aria-pressed="${isLocked(d)}" title="${esc(t.name)} · ${esc(s.label)} · ${esc(cellOf(d))}">${esc(cellOf(d))}</button>`).join('')}</td>`;
         // a parent's row shows only their duties: they come when they said, no subject
         if (t.parent) return '<td></td>';
         if (t.off.includes(si) || t.reduce >= 100) return `<td><span class="cell away" title="빠짐">제외</span></td>`;
@@ -565,7 +626,7 @@ function renderResult() {
         ? `<tr class="grade"><th scope="row" class="name">학부모 감독</th><td colspan="${info.slots.length + 1}">부감독만 · 자녀 반 학생이 있는 고사실은 맡지 않아요</td></tr>` : '';
       return `${head}<tr${t.parent ? ' class="parent"' : ''}><th scope="row" class="name">${esc(t.name)}</th>${cells}<td class="n">${x.count}번</td></tr>`;
     }).join('');
-    $('by-teacher').innerHTML = `<div class="legend"><span class="lc">정감독</span><span class="la">부감독</span><span class="lh">복도</span><span class="lx">빠지는 시간</span></div>` +
+    $('by-teacher').innerHTML = `<div class="legend"><span class="lc">정감독</span><span class="la">부감독</span><span class="lh">복도</span><span class="lx">빠지는 시간</span>${S.changes?.length ? '<span class="lv">새로 맡은 칸</span>' : ''}</div>` +
       `<table class="tt"><thead><tr><th class="name" scope="col">이름</th>${head}<th scope="col">합계</th></tr></thead><tbody>${rows}</tbody></table>`;
   } else if (S.tab === 'room') {
     const grades = [...new Set(info.places.filter((p) => p.kind === 'room' && !p.uses).map((p) => p.grade))].sort((a, b) => a - b);
@@ -577,7 +638,7 @@ function renderResult() {
         if (!here.length) return '<td class="none">-</td>';
         const what = p.uses?.[si] ? `<div class="subj">${esc(p.uses[si].subjects.join(', ') || '자습')}</div>` : '';
         return `<td>${what}${here.map(([d, i]) => `<div class="post"><span class="role">${d.role === 'assistant' ? '부' : d.role === 'hall' ? '' : (twoRoles(p, si) ? '정' : '')}</span>` +
-          `<button type="button" class="cell duty ${d.role}${bad.has(`${si}|${d.teacher}`) ? ' bad' : ''}" data-edit="${i}" title="${esc(s.label)} ${esc(p.name)}: 눌러서 바꾸기">${esc(names[d.teacher])}</button>` +
+          `<button type="button" class="cell duty ${d.role}${bad.has(`${si}|${d.teacher}`) ? ' bad' : ''}${moved.has(`${si}|${d.teacher}`) ? ' changed' : ''}" data-edit="${i}" title="${esc(s.label)} ${esc(p.name)}: 눌러서 바꾸기">${esc(names[d.teacher])}</button>` +
           `<button type="button" class="pin" data-lock="${i}" aria-pressed="${isLocked(d)}" aria-label="고정">📌</button></div>`).join('')}</td>`;
       }).join('');
       return `<tr><th scope="row" class="name">${esc(p.name)}</th>${cells}</tr>`;
@@ -641,8 +702,9 @@ function renderTech(m) {
 // ---- hand edits
 async function recheck() {
   try {
-    const r = await call('check', { problem: problem(), duties: S.duties });
+    const r = await call('check', { problem: problem(S.changes ? { from: S.base } : {}), duties: S.duties });
     S.check = r.meta;
+    if (S.changes) S.changes = r.meta.changes || S.changes;
     S.edited = true;
   } catch (e) {
     $('save-status').className = 'status err';
@@ -701,9 +763,9 @@ function toggleLock(i) {
 async function getXlsx() {
   const st = $('save-status');
   try {
-    const r = await call('xlsx', { problem: problem(), duties: S.duties, title: $('title').value || S.title });
+    const r = await call('xlsx', { problem: problem(S.changes ? { from: S.base } : {}), duties: S.duties, title: $('title').value || S.title });
     await save(r.meta.filename, r.data, r.meta.mime);
-    st.className = 'status'; st.textContent = `${r.meta.filename}을(를) 받았어요 (교사별·고사실별 두 시트)`;
+    st.className = 'status'; st.textContent = `${r.meta.filename}을(를) 받았어요 (교사별·고사실별${S.changes ? '·바뀐 곳 세' : ' 두'} 시트)`;
   } catch (e) { st.className = 'status err'; st.textContent = String(e.message || e); }
 }
 async function getWork() {
@@ -733,7 +795,16 @@ async function getIcs() {
 }
 
 // ---- wiring
+/** 바뀐 곳만 고치기: before the data changes, keep the timetable on screen (the one handed out). */
+function keepBase() {
+  if (!S.base && S.duties?.length && S.shown) {
+    const { from, polls, ...problem } = S.shown;
+    S.base = { problem, duties: S.duties.map((d) => ({ slot: d.slot, place: d.place, role: d.role, teacher: d.teacher })) };
+  }
+  $('repair').hidden = !S.base;
+}
 function invalidate() {
+  keepBase();
   S.result = null; S.duties = null; S.locks = []; S.edited = false;
   $('out').hidden = true;
   schedulePrepare();
@@ -754,7 +825,7 @@ for (const b of document.querySelectorAll('[data-kind]')) b.addEventListener('cl
   $('paste').placeholder = PASTE_HINT[S.pasteKind];
 });
 $('paste-go').addEventListener('click', takePaste);
-$('sample').addEventListener('click', () => { S.parents = []; setData(JSON.parse(JSON.stringify(SAMPLE)), '예시 학교(중학교 18학급, 선생님 42명, 4일)를 불러왔어요. 표를 고쳐 보거나 바로 배정해 보세요'); $('title').value = SAMPLE.title; });
+$('sample').addEventListener('click', () => { S.parents = []; S.duties = null; S.base = null; setData(JSON.parse(JSON.stringify(SAMPLE)), '예시 학교(중학교 18학급, 선생님 42명, 4일)를 불러왔어요. 표를 고쳐 보거나 바로 배정해 보세요'); $('title').value = SAMPLE.title; });
 $('teacher-rows').addEventListener('input', (e) => {
   const tr = e.target.closest('tr'); if (!tr) return;
   const t = S.teachers[+tr.dataset.i], k = e.target.dataset.k;
@@ -804,7 +875,8 @@ $('r-day').addEventListener('input', () => { S.rules.max_per_day = Math.max(0, +
 $('r-run').addEventListener('input', () => { S.rules.max_consecutive = Math.max(0, +$('r-run').value || 0); invalidate(); });
 for (const k of ['edge', 'hall', 'role', 'repeat']) $('w-' + k).addEventListener('change', () => { S.soft[k] = $('w-' + k).checked; });
 $('go').addEventListener('click', () => { S.seed = newSeed(); S.edited = false; assign(false); });
-$('again').addEventListener('click', () => { S.seed = newSeed(); S.edited = false; assign(true); });
+$('repair').addEventListener('click', () => { S.edited = false; assign(false, true); });
+$('again').addEventListener('click', () => { S.seed = newSeed(); S.edited = false; assign(true, !!S.changes); });
 $('stop').addEventListener('click', () => { stopFlag = true; if (engine?.cancel) engine.cancel(); });
 $('unlock').addEventListener('click', () => { S.locks = []; renderResult(); });
 $('facts').addEventListener('click', (e) => { const b = e.target.closest('[data-fix]'); if (b) applyFix(b.dataset.fix, +b.dataset.i); });

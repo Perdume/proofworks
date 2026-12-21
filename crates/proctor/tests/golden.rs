@@ -87,6 +87,24 @@ fn cases() -> Vec<(&'static str, Vec<u8>, String)> {
     }
     let mut parents = String::new();
     json::write(&mut parents, &fam);
+    // 바뀐 곳만 고치기: the teacher of the first duty exempt after the rota went out, the
+    // saved work file as the timetable to keep
+    let mut away = json::parse(&easy).unwrap();
+    if let Some(Json::Obj(t)) = away.get("teachers").and_then(Json::as_arr).map(|ts| ts[ds[0].teacher].clone()) {
+        let mut t = t;
+        t.retain(|x| x.0 != "reduce");
+        t.push(("reduce".into(), Json::Num(100.0)));
+        if let Json::Obj(o) = &mut away {
+            for (k, v) in o.iter_mut() {
+                if let (Json::Arr(ts), "teachers") = (&mut *v, k.as_str()) {
+                    ts[ds[0].teacher] = Json::Obj(t.clone());
+                }
+            }
+            o.push(("from".into(), Json::Obj(vec![("proctor".into(), Json::Num(1.0)), ("problem".into(), json::parse(&easy).unwrap()), ("duties".into(), solved.get("duties").unwrap().clone())])));
+        }
+    }
+    let mut repair = String::new();
+    json::write(&mut repair, &away);
     vec![
         ("prepare", easy.clone().into_bytes(), String::new()),
         ("solve", easy.clone().into_bytes(), String::new()),
@@ -104,6 +122,8 @@ fn cases() -> Vec<(&'static str, Vec<u8>, String)> {
         ("prepare", parents.clone().into_bytes(), String::new()),
         ("solve", parents.into_bytes(), String::new()),
         ("read", "이름\t자녀 반\t올 수 있는 날짜·교시\t횟수\n김민지\t1-1\t12/14\t\n".as_bytes().to_vec(), String::new()),
+        ("solve", repair.clone().into_bytes(), String::new()),
+        ("xlsx", format!("{{\"problem\":{repair},\"duties\":{duties},\"title\":\"결원 대체\"}}").into_bytes(), String::new()),
     ]
 }
 
@@ -130,7 +150,7 @@ fn golden() {
     }
     out.push_str("\n]\n");
     // the cases cover every status
-    for want in ["\\\"status\\\":\\\"assigned\\\"", "\\\"status\\\":\\\"conflict\\\"", "\\\"verified\\\":true", "\\\"ok\\\":false"] {
+    for want in ["\\\"status\\\":\\\"assigned\\\"", "\\\"status\\\":\\\"conflict\\\"", "\\\"verified\\\":true", "\\\"ok\\\":false", "\\\"changes\\\":[{"] {
         assert!(out.contains(want), "golden cases lack {want}");
     }
     if std::env::var("PROCTOR_GOLDEN").as_deref() == Ok("write") {

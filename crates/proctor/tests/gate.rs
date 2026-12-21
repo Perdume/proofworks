@@ -10,9 +10,15 @@
 //! - the same for 1,000 tiny schools with parent proctors (학부모 감독) and 1,000 more with
 //!   rooms used period by period: 부감독 only, never where their child's class sits, exactly
 //!   the duties they take;
+//! - 바뀐 곳만 고치기 for 1,000 tiny schools solved, changed (a teacher or parent away at a
+//!   duty, a teacher exempt, one more 부감독, nothing) and solved again from the first
+//!   timetable: "optimal" repairs change the fewest places of any timetable keeping every
+//!   rule and are the fairest of those (by enumeration), nothing changed gives the first
+//!   timetable back post for post, a clash means no timetable exists;
 //! - random schools of 6 to 60 teachers (300; `PROCTOR_RANDOM`; a third as many with rooms
-//!   used period by period, and as many with parent proctors): every answer checked, every
-//!   proof verified, the same seed gives the same JSON;
+//!   used period by period, as many with parent proctors, and as many repaired after a
+//!   teacher is away for a day): every answer checked, every proof verified, the same seed
+//!   gives the same JSON;
 //! - the three fixture schools (여유, 빠듯, 불가능), locks kept on a re-run, locks that break
 //!   a rule reported, 3,000 mutated inputs through every operation without a panic.
 
@@ -447,34 +453,18 @@ fn cost_of(p: &Problem, duties: &[Duty]) -> u64 {
     cost
 }
 
-/// Every timetable of a tiny school: the distinct sets of broken rules, and the least cost
-/// of a timetable breaking none.
-fn enumerate(p: &Problem) -> (Vec<BTreeSet<Origin>>, Option<u64>) {
+/// Call `f` with every timetable of a tiny school: each post given to a teacher or left
+/// empty, no teacher in two places at once (posts alike in a room in increasing teacher order).
+fn each_timetable(p: &Problem, f: &mut dyn FnMut(&[Duty])) {
     let ns = p.slots.len();
     let nt = p.teachers.len();
     let posts: Vec<Vec<(Place, Role)>> = (0..ns).map(|s| posts_of(p, s)).collect();
     let flat: Vec<(usize, Place, Role)> = (0..ns).flat_map(|s| posts[s].iter().map(move |&(pl, r)| (s, pl, r))).collect();
-    let mut sigs: BTreeSet<BTreeSet<Origin>> = BTreeSet::new();
-    let mut best: Option<u64> = None;
     let mut choice: Vec<Option<usize>> = vec![None; flat.len()];
-    fn rec(
-        i: usize,
-        p: &Problem,
-        nt: usize,
-        flat: &[(usize, Place, Role)],
-        choice: &mut Vec<Option<usize>>,
-        sigs: &mut BTreeSet<BTreeSet<Origin>>,
-        best: &mut Option<u64>,
-    ) {
+    fn rec(i: usize, nt: usize, flat: &[(usize, Place, Role)], choice: &mut Vec<Option<usize>>, f: &mut dyn FnMut(&[Duty])) {
         if i == flat.len() {
             let duties: Vec<Duty> = flat.iter().zip(choice.iter()).filter_map(|(&(s, pl, r), c)| c.map(|t| Duty { slot: s, place: pl, role: r, teacher: t })).collect();
-            if let Some(sig) = broken(p, &duties) {
-                if sig.is_empty() {
-                    let c = cost_of(p, &duties);
-                    *best = Some(best.map_or(c, |b| b.min(c)));
-                }
-                sigs.insert(sig);
-            }
+            f(&duties);
             return;
         }
         let s = flat[i].0;
@@ -494,12 +484,41 @@ fn enumerate(p: &Problem) -> (Vec<BTreeSet<Origin>>, Option<u64>) {
                 }
             }
             choice[i] = c;
-            rec(i + 1, p, nt, flat, choice, sigs, best);
+            rec(i + 1, nt, flat, choice, f);
         }
         choice[i] = None;
     }
-    rec(0, p, nt, &flat, &mut choice, &mut sigs, &mut best);
+    rec(0, nt, &flat, &mut choice, f);
+}
+
+/// Every timetable of a tiny school: the distinct sets of broken rules, and the least cost
+/// of a timetable breaking none.
+fn enumerate(p: &Problem) -> (Vec<BTreeSet<Origin>>, Option<u64>) {
+    let mut sigs: BTreeSet<BTreeSet<Origin>> = BTreeSet::new();
+    let mut best: Option<u64> = None;
+    each_timetable(p, &mut |duties| {
+        if let Some(sig) = broken(p, duties) {
+            if sig.is_empty() {
+                let c = cost_of(p, duties);
+                best = Some(best.map_or(c, |b| b.min(c)));
+            }
+            sigs.insert(sig);
+        }
+    });
     (sigs.into_iter().collect(), best)
+}
+
+/// 바뀐 곳만 고치기 by enumeration: the fewest places changed from `p.from` of a timetable
+/// breaking no rule, and the least cost among those (`None`: no timetable).
+fn enumerate_repair(p: &Problem) -> Option<(usize, u64)> {
+    let mut best: Option<(usize, u64)> = None;
+    each_timetable(p, &mut |duties| {
+        if check::check(p, duties).ok() {
+            let x = (check::changes(&p.from, duties).1, cost_of(p, duties));
+            best = Some(best.map_or(x, |b| b.min(x)));
+        }
+    });
+    best
 }
 
 fn feasible(sigs: &[BTreeSet<Origin>], rules: &BTreeSet<Origin>) -> bool {
@@ -698,6 +717,164 @@ fn tiny_gate(n: usize, seed: u64, kind: Kind) -> String {
         line.push_str(&format!("; {seated_home} with a homeroom teacher kept from two rooms by their class, {seated_mixed} with a room of several exams or of students studying"));
     }
     line
+}
+
+/// 바뀐 곳만 고치기 against enumeration: tiny schools solved, then changed (a teacher or
+/// parent away at one of their duties, a teacher exempt, one more 부감독 in a room, or
+/// nothing), and solved again from the first timetable. Every answer passes the checker,
+/// its cost is the timetable's, "optimal" answers change the fewest places that any
+/// timetable keeping every rule does and are the fairest of those, nothing changed gives
+/// the first timetable back post for post, and a clash means no timetable exists.
+#[test]
+fn tiny_repairs_against_enumeration() {
+    let n = env("PROCTOR_TINY", 5_000) / 5;
+    let mut rng = Rng(0x5EED_4E9A);
+    let t0 = Instant::now();
+    let (mut done, mut optimal, mut clash, mut kept, mut changed, mut moved) = (0, 0, 0, 0, 0, 0);
+    let mut kinds = [0usize; 4];
+    while done < n {
+        // a teacher more than the other tiny gates: one away more often leaves a timetable
+        let teachers = 3 + rng.below(3) as usize;
+        let days = 1 + rng.below(2) as usize;
+        let periods = 1 + rng.below(2) as usize;
+        let grades = 1 + rng.below(2) as usize;
+        let kind = [Kind::Plain, Kind::Seated, Kind::Parents][done % 3];
+        let rooms = if rng.chance(70) { 2 } else { 1 };
+        let text = match kind {
+            Kind::Seated => random_seated_school(&mut rng, teachers, days, periods, grades, rooms, true),
+            _ => random_school(&mut rng, teachers, days, periods, grades, 1, true, false),
+        };
+        let text = if kind == Kind::Parents { add_parents(&mut rng, &text, false, teachers, 1) } else { text };
+        let Some(mut p) = parse(&text) else { continue };
+        let total_posts: usize = (0..p.slots.len()).map(|s| p.posts(s)).sum();
+        if total_posts > 5 || total_posts == 0 {
+            continue;
+        }
+        let Answer::Assigned { duties: first, .. } = solve::solve(&p).0 else { continue };
+        // the change: 0 away at a duty, 1 exempt, 2 one more 부감독, 3 nothing
+        let change = rng.below(4) as usize;
+        let d = first[rng.below(first.len() as u64) as usize];
+        match change {
+            0 => p.teachers[d.teacher].off[d.slot] = true,
+            1 if !p.teachers[d.teacher].parent => p.teachers[d.teacher].reduce = 100,
+            2 if !p.seated() => {
+                let Place::Room(r) = d.place else { continue };
+                p.rooms[r].assistant += 1;
+            }
+            3 => {}
+            _ => continue,
+        }
+        p.from = first.clone();
+        done += 1;
+        kinds[change] += 1;
+        let best = enumerate_repair(&p);
+        match solve::solve(&p).0 {
+            Answer::Assigned { duties, optimal: opt, cost, .. } => {
+                let r = check::check(&p, &duties);
+                assert!(r.ok(), "repair {done}: checker refuses the answer: {:?}\n{text}", r.violations);
+                assert_eq!(cost, cost_of(&p, &duties), "repair {done}: solver cost is not the timetable's\n{text}");
+                let (list, ch) = check::changes(&p.from, &duties);
+                assert!(best.is_some(), "repair {done}: assigned but enumeration finds no timetable\n{text}");
+                changed += ch;
+                moved += list.len();
+                if opt == Some(true) {
+                    optimal += 1;
+                    assert_eq!(Some((ch, cost)), best, "repair {done} (change {change}): 'optimal' changes {ch} places at cost {cost}, enumeration finds {best:?}\n{text}");
+                    if change == 3 {
+                        let (mut a, mut b) = (duties.clone(), first.clone());
+                        a.sort();
+                        b.sort();
+                        assert_eq!(a, b, "repair {done}: nothing changed, yet the timetable did\n{text}");
+                        kept += 1;
+                    }
+                }
+            }
+            Answer::Conflict { .. } => {
+                clash += 1;
+                assert!(best.is_none(), "repair {done}: clash reported but a timetable exists\n{text}");
+            }
+            Answer::Unknown => panic!("repair {done}: no answer within the budget\n{text}"),
+        }
+    }
+    assert!((optimal + clash) * 100 >= n * 99 && clash * 5 <= n * 2, "{optimal} of {n} repairs proven fewest changes, {clash} clashes");
+    assert!(kinds.iter().all(|&k| k * 8 >= n) && clash * 50 >= n, "the changes {kinds:?} and {clash} clashes of {n} repairs do not test what they are for");
+    println!(
+        "repair: {n} tiny schools changed and solved again from their first timetable in {:.1} s ({} away at a duty, {} exempt, {} one more 부감독, {} unchanged): {optimal} proven fewest places changed then fairest (= enumeration), {kept} unchanged kept post for post, {clash} clashes (no timetable, by enumeration); {changed} places and {moved} posts changed in all",
+        t0.elapsed().as_secs_f64(),
+        kinds[0],
+        kinds[1],
+        kinds[2],
+        kinds[3]
+    );
+}
+
+/// 바뀐 곳만 고치기 in random schools: a teacher with duties is away for a day after the
+/// timetable went out. The repair passes the checker, costs what its timetable costs, and
+/// changes no more places than a timetable made afresh for the changed school when proven.
+#[test]
+fn random_repairs_checked() {
+    let n = env("PROCTOR_RANDOM", 300) / 3;
+    let mut rng = Rng(0x5EED_4E9B);
+    let t0 = Instant::now();
+    let (mut done, mut repaired, mut proven, mut clash, mut unknown) = (0, 0, 0, 0, 0);
+    let (mut posts, mut most, mut afresh, mut fresh_posts) = (0usize, 0usize, 0usize, 0usize);
+    let mut slowest = 0f64;
+    while done < n {
+        let teachers = 6 + rng.below(55) as usize;
+        let days = 2 + rng.below(3) as usize;
+        let periods = 1 + rng.below(3) as usize;
+        let grades = 1 + rng.below(3) as usize;
+        let rpg = 1 + rng.below(((teachers / grades) / 2).clamp(1, 8) as u64) as usize;
+        let text = random_school(&mut rng, teachers, days, periods, grades, rpg, false, false);
+        let Some(mut p) = parse(&text) else { continue };
+        let Answer::Assigned { duties: first, .. } = solve::solve(&p).0 else { continue };
+        let Some(d) = first.get(rng.below(first.len().max(1) as u64) as usize).copied() else { continue };
+        let day = p.slots[d.slot].day;
+        for s in 0..p.slots.len() {
+            if p.slots[s].day == day {
+                p.teachers[d.teacher].off[s] = true;
+            }
+        }
+        done += 1;
+        let fresh = solve::solve(&p).0;
+        p.from = first.clone();
+        let t = Instant::now();
+        let (answer, _) = solve::solve(&p);
+        slowest = slowest.max(t.elapsed().as_secs_f64());
+        match answer {
+            Answer::Assigned { duties, cost, optimal, .. } => {
+                repaired += 1;
+                let r = check::check(&p, &duties);
+                assert!(r.ok(), "repair {done}: checker refuses: {:?}\n{text}", r.violations);
+                assert_eq!(cost, cost_of(&p, &duties), "repair {done}: cost differs\n{text}");
+                let (list, ch) = check::changes(&p.from, &duties);
+                posts += list.len();
+                most = most.max(list.len());
+                if let Answer::Assigned { duties: f, .. } = &fresh {
+                    let (fl, fc) = check::changes(&p.from, f);
+                    afresh += 1;
+                    fresh_posts += fl.len();
+                    if optimal == Some(true) {
+                        proven += 1;
+                        assert!(ch <= fc, "repair {done}: proven fewest changes {ch} but a fresh timetable changes {fc}\n{text}");
+                    }
+                }
+            }
+            Answer::Conflict { .. } => {
+                clash += 1;
+                assert!(!matches!(fresh, Answer::Assigned { .. }), "repair {done}: clash, but the changed school has a timetable\n{text}");
+            }
+            Answer::Unknown => unknown += 1,
+        }
+    }
+    assert!(unknown * 50 <= n && repaired * 2 >= n, "{repaired} repaired and {unknown} out of budget of {n}");
+    println!(
+        "repair: {n} random schools of 6 to 60 teachers, a teacher away for a day, in {:.1} s (slowest repair {:.2} s): {repaired} repaired and checked ({proven} proven fewest changes), {} posts changed on average (most {most}) against {} for a timetable made afresh, {clash} clashes, {unknown} out of budget",
+        t0.elapsed().as_secs_f64(),
+        slowest,
+        if repaired > 0 { format!("{:.1}", posts as f64 / repaired as f64) } else { "-".into() },
+        if afresh > 0 { format!("{:.1}", fresh_posts as f64 / afresh as f64) } else { "-".into() }
+    );
 }
 
 #[test]
@@ -989,6 +1166,94 @@ fn hand_edits_are_checked() {
     body.push_str("]}");
     let o = json::parse(&proctor::run("check", body.as_bytes(), b"").meta).unwrap();
     assert_eq!(o.get("ok").and_then(Json::as_bool), Some(false));
+}
+
+/// 바뀐 곳만 고치기 through JSON: the previous timetable as a list (this problem's numbering)
+/// or as a saved work file (matched by day, period, room and name), a teacher who left the
+/// list named on the list of changes, a period gone from the timetable dropped with a note,
+/// what changed reported by `solve` and by `check`, and the Excel sheet of changes.
+#[test]
+fn repairs_read_the_previous_timetable() {
+    let text = fixture("easy");
+    let old = json::parse(&text).unwrap();
+    let r = solve_text(&text);
+    let first = r.get("duties").unwrap().clone();
+    let with = |j: &Json, k: &str, v: Json| -> String {
+        let mut j = j.clone();
+        if let Json::Obj(o) = &mut j {
+            o.retain(|(a, _)| a != k);
+            o.push((k.into(), v));
+        }
+        let mut t = String::new();
+        json::write(&mut t, &j);
+        t
+    };
+    // nothing changed: the same timetable, nothing to tell anyone
+    let same = solve_text(&with(&old, "from", first.clone()));
+    assert_eq!(same.get("duties"), Some(&first));
+    assert_eq!(same.get("changed").and_then(Json::as_usize), Some(0));
+    assert_eq!(same.get("changes").and_then(Json::as_arr).map(<[Json]>::len), Some(0));
+    // an ordinary search says nothing of changes
+    assert!(r.get("changes").is_none());
+    // the busiest teacher leaves the list: a saved work file matches the rest by name
+    let p = parse(&text).unwrap();
+    let duties = proctor::duties_from(&first, &p).unwrap();
+    let gone = (0..p.teachers.len()).max_by_key(|&t| duties.iter().filter(|d| d.teacher == t).count()).unwrap();
+    let theirs = duties.iter().filter(|d| d.teacher == gone).count();
+    let mut new = old.clone();
+    if let Some(Json::Arr(ts)) = new.get("teachers").cloned().as_ref() {
+        let mut ts = ts.clone();
+        ts.remove(gone);
+        new = json::parse(&with(&new, "teachers", Json::Arr(ts))).unwrap();
+    }
+    let work = Json::Obj(vec![("proctor".into(), Json::Num(1.0)), ("problem".into(), old.clone()), ("duties".into(), first.clone())]);
+    let fixed_text = with(&new, "from", work);
+    let fixed = solve_text(&fixed_text);
+    assert_eq!(fixed.get("status").and_then(Json::as_str), Some("assigned"), "{fixed:?}");
+    assert_eq!(fixed.get("ok").and_then(Json::as_bool), Some(true));
+    let changes = fixed.get("changes").and_then(Json::as_arr).unwrap();
+    let named = changes.iter().filter(|c| c.get("gone").and_then(Json::as_str) == Some(p.teachers[gone].name.as_str())).count();
+    assert_eq!(named, theirs, "every duty of the teacher who left is on the list of changes by name: {changes:?}");
+    assert!(changes.len() < theirs + 4, "a teacher's {theirs} duties moved {} posts", changes.len());
+    let notes = fixed.get("warnings").and_then(Json::as_arr).unwrap();
+    assert!(notes.iter().any(|w| w.as_str().is_some_and(|w| w.contains(&p.teachers[gone].name) && w.contains("다른 사람이 맡아요"))), "{notes:?}");
+    // everyone else keeps their duties (the teachers after the one who left move up a row)
+    let q = parse(&fixed_text).unwrap();
+    let after = proctor::duties_from(fixed.get("duties").unwrap(), &q).unwrap();
+    let kept = duties.iter().filter(|d| d.teacher != gone).filter(|d| after.contains(&Duty { teacher: if d.teacher > gone { d.teacher - 1 } else { d.teacher }, ..**d })).count();
+    assert!(kept + 2 * theirs >= duties.len() - theirs, "only {kept} of {} duties kept", duties.len() - theirs);
+    // check reports the changes of a hand-edited timetable too
+    let body = format!("{{\"problem\":{fixed_text},\"duties\":{}}}", {
+        let mut t = String::new();
+        json::write(&mut t, fixed.get("duties").unwrap());
+        t
+    });
+    let c = json::parse(&proctor::run("check", body.as_bytes(), b"").meta).unwrap();
+    assert_eq!(c.get("changed"), fixed.get("changed"));
+    // the workbook gains a sheet of the changes, a row per post that changed hands
+    let x = proctor::run("xlsx", body.as_bytes(), b"");
+    let ar = zipkit::read::Archive::open(&x.data[..]).unwrap();
+    let parts: Vec<(String, Vec<u8>)> = ar.entries.iter().map(|e| (String::from_utf8_lossy(&e.name).into_owned(), ar.extract(&x.data[..], e, 1 << 26).unwrap())).collect();
+    let get = |n: &str| parts.iter().find(|p| p.0 == n).map(|p| p.1.as_slice());
+    let wb = xlsxread::Workbook::open(&get).unwrap();
+    let names: Vec<&str> = wb.sheets().iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, vec!["교사별", "고사실별", "바뀐 곳"]);
+    let sheet = wb.read(2).unwrap();
+    let head = sheet.rows.iter().position(|r| r.first().is_some_and(|c| c.display == "날짜·교시")).unwrap();
+    assert_eq!(sheet.rows.len() - head - 1, changes.len());
+    assert!(sheet.rows.iter().flatten().any(|c| c.display == format!("{}(명단에서 빠짐)", p.teachers[gone].name)));
+    // a period no longer in the timetable: its duties dropped, with a note
+    let mut exams = old.get("exams").and_then(Json::as_arr).unwrap().to_vec();
+    let day = exams[0].get("day").cloned().unwrap();
+    exams.retain(|e| !(e.get("day") == Some(&day) && e.get("period").and_then(Json::as_usize) == Some(1)));
+    let shorter = json::parse(&with(&old, "exams", Json::Arr(exams))).unwrap();
+    let work = Json::Obj(vec![("problem".into(), old.clone()), ("duties".into(), first.clone())]);
+    let o = solve_text(&with(&shorter, "from", work));
+    assert_eq!(o.get("status").and_then(Json::as_str), Some("assigned"));
+    assert!(o.get("warnings").and_then(Json::as_arr).unwrap().iter().any(|w| w.as_str().is_some_and(|w| w.contains("시간표·고사실에 없어"))));
+    // not a timetable: an error in words
+    let bad = proctor::run("solve", with(&old, "from", Json::Str("x".into())).as_bytes(), b"");
+    assert!(bad.meta.contains("지난 배정"), "{}", bad.meta);
 }
 
 #[test]

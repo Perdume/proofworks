@@ -15,7 +15,13 @@
 //! - [`solve`]: a timetable that keeps every rule, shares optimised; or, when none exists,
 //!   the rules that clash, in words, with a checked DRAT proof.
 //! - [`check`]: the independent checker (rules read straight from the problem), run on every
-//!   answer and on every hand edit.
+//!   answer and on every hand edit; and what changed from a previous timetable.
+//!
+//! 바뀐 곳만 고치기 (a teacher away after the rota went out): a problem with `from`, the
+//! timetable handed out, is solved keeping every rule while changing the fewest places, then
+//! as fairly as can be ([`model`] keeps each place by a soft clause heavier than all the fair
+//! shares together; [`rooms`] keeps each teacher in their room), and the answer lists the
+//! posts that changed hands ([`change_list`]).
 //! - [`export`]: the timetables as an Excel workbook (by teacher, by room) and each
 //!   teacher's duties as a calendar file (.ics).
 //!
@@ -71,8 +77,8 @@ pub fn frame(o: &Output) -> Vec<u8> {
 /// | `read` | a workbook, CSV or pasted text (`opts.kind`: `timetable`, `teachers`, `rooms`) | the exams, teachers and rooms found |
 /// | `template` | — | the template workbook (.xlsx) |
 /// | `prepare` | problem JSON | the problem as read (slots, posts, fair shares) and clashes found by counting |
-/// | `solve` | problem JSON | the duties and the checks, or the clashing rules |
-/// | `check` | `{problem, duties}` | checks of a (hand-edited) timetable |
+/// | `solve` | problem JSON | the duties and the checks, or the clashing rules; with `from` (a timetable to change as little as possible) also what changed |
+/// | `check` | `{problem, duties}` | checks of a (hand-edited) timetable; what changed when the problem has `from` |
 /// | `xlsx` | `{problem, duties, title}` | the timetables as `.xlsx` |
 /// | `ics` | `{problem, duties, teacher, stamp}` | one teacher's `.ics`, or all in a `.zip` |
 pub fn run(op: &str, input: &[u8], opts: &[u8]) -> Output {
@@ -109,6 +115,10 @@ pub fn run(op: &str, input: &[u8], opts: &[u8]) -> Output {
             let duties = duties_from(j.get("duties").ok_or("duties가 없어요")?, &p)?;
             let mut m = String::from("{");
             checks_json(&mut m, &p, &duties);
+            if p.repairing() {
+                m.push(',');
+                changes_json(&mut m, &p, &duties);
+            }
             m.push('}');
             Ok(Output { meta: m, data: Vec::new() })
         }),
@@ -401,6 +411,64 @@ pub fn checks_json(m: &mut String, p: &Problem, duties: &[Duty]) -> bool {
     ok
 }
 
+/// 바뀐 곳만 고치기: the posts that changed hands from the previous timetable ([`check::changes`]),
+/// a post of someone no longer on the list with their name, and how many places changed
+/// (theirs included).
+pub fn change_list<'a>(p: &'a Problem, duties: &[Duty]) -> (Vec<(check::Change, Option<&'a str>)>, usize) {
+    let (list, n) = check::changes(&p.from, duties);
+    let mut rows: Vec<(check::Change, Option<&str>)> = list.into_iter().map(|c| (c, None)).collect();
+    for (slot, place, role, name) in &p.from_gone {
+        let key = (*slot, *place, *role);
+        match rows.iter_mut().find(|(c, g)| (c.slot, c.place, c.role) == key && c.before.is_none() && g.is_none()) {
+            Some(row) => row.1 = Some(name.as_str()),
+            None => {
+                // in order: by slot, then rooms before corridors, then 정 before 부
+                let at = rows.iter().position(|(c, _)| (c.slot, c.place, c.role) > key).unwrap_or(rows.len());
+                rows.insert(at, (check::Change { slot: *slot, place: *place, role: *role, before: None, after: None }, Some(name.as_str())));
+            }
+        }
+    }
+    (rows, n + p.from_gone.len())
+}
+
+/// [`change_list`] in words, a row per post: when (`12/14(월) 1교시`), where (`1-3 정`,
+/// `1층 복도`), who before and who now (`-`: nobody; `(학부모)` after a parent's name, `(명단에서
+/// 빠짐)` after someone no longer on the list).
+pub fn change_rows(p: &Problem, duties: &[Duty]) -> Vec<[String; 4]> {
+    let name = |t: Option<usize>| {
+        t.map_or_else(|| "-".to_string(), |t| if p.teachers[t].parent { format!("{}(학부모)", p.teachers[t].name) } else { p.teachers[t].name.clone() })
+    };
+    change_list(p, duties)
+        .0
+        .iter()
+        .map(|(c, gone)| {
+            let before = gone.map_or_else(|| name(c.before), |g| format!("{g}(명단에서 빠짐)"));
+            let d = Duty { slot: c.slot, place: c.place, role: c.role, teacher: 0 };
+            [p.slot_label(c.slot), duty_cell(p, &d), before, name(c.after)]
+        })
+        .collect()
+}
+
+/// `"changed":n,"changes":[{"slot","place","role","before","after"}..]` ([`change_list`]); a
+/// post of someone no longer on the list has `"before":null` and `"gone"`, their name.
+fn changes_json(m: &mut String, p: &Problem, duties: &[Duty]) {
+    let (rows, n) = change_list(p, duties);
+    let who = |t: Option<usize>| t.map_or_else(|| "null".to_string(), |t| t.to_string());
+    m.push_str(&format!("\"changed\":{n},\"changes\":["));
+    for (i, (c, gone)) in rows.iter().enumerate() {
+        if i > 0 {
+            m.push(',');
+        }
+        m.push_str(&format!("{{\"slot\":{},\"place\":{},\"role\":\"{}\",\"before\":{},\"after\":{}", c.slot, p.place_index(c.place), c.role.name(), who(c.before), who(c.after)));
+        if let Some(g) = gone {
+            m.push_str(",\"gone\":");
+            push_str(m, g);
+        }
+        m.push('}');
+    }
+    m.push(']');
+}
+
 fn stats_json(m: &mut String, s: &Stats) {
     m.push_str(&format!(
         "\"stats\":{{\"vars\":{},\"clauses\":{},\"soft\":{},\"conflicts\":{},\"sat_calls\":{},\"late_cuts\":{}}}",
@@ -435,6 +503,10 @@ pub fn solve_json(p: &Problem) -> String {
                 None => "null",
             };
             m.push_str(&format!("],\"optimal\":{opt},\"cost\":{cost},\"lower_bound\":{lower_bound},"));
+            if p.repairing() {
+                changes_json(&mut m, p, duties);
+                m.push(',');
+            }
             m.push_str(&body);
             m.push(',');
         }
