@@ -1,0 +1,211 @@
+//! Solving made-up schools: every plan is judged by the engine's checker, a spare block gives
+//! a proven optimum, the tight case improves on plain linear search, the time limit holds,
+//! and the special endings (relaxed, no plan, nothing found) say so.
+
+mod common;
+
+use std::time::Instant;
+
+use blockmodel::{Model, check};
+use blockplan::solve::{SolveOptions, Solved, Status, solve, to_satkit};
+use common::*;
+use satkit::maxsat::{self, Hooks, Options};
+
+fn run(m: &Model, o: SolveOptions) -> (Solved, Vec<u64>) {
+    let t0 = Instant::now();
+    let mut now = || t0.elapsed().as_secs_f64() * 1000.0;
+    let mut seen = Vec::new();
+    // Plans along the way may leave choices out even when the model forbids it (the
+    // relaxed search); each is valid otherwise and costs what it says.
+    let mut judged = m.clone();
+    judged.allow_drop = true;
+    let s = solve(m, &o, &mut now, &mut |cost, plan| {
+        let r = check(&judged, plan).unwrap();
+        assert!(r.feasible());
+        assert_eq!(r.cost, cost);
+        seen.push(cost);
+    })
+    .unwrap();
+    (s, seen)
+}
+
+/// The answer agrees with the checker and with what was reported along the way.
+fn sound(m: &Model, s: &Solved, seen: &[u64]) {
+    let plan = s.plan.as_ref().unwrap();
+    let r = check(&s.model, plan).unwrap();
+    assert!(r.feasible(), "{:?}", r.violations);
+    assert_eq!(Some(r.cost), s.cost);
+    assert_eq!(s.report.as_ref().unwrap(), &r);
+    assert!(s.lower_bound <= r.cost);
+    assert!(s.bound.drops <= s.lower_bound);
+    assert_eq!(seen.last().copied(), s.cost, "the last plan reported is the answer");
+    assert!(seen.windows(2).all(|w| w[0] > w[1]), "each report is better: {seen:?}");
+    assert_eq!(s.model.students.len(), m.students.len());
+}
+
+fn polls(n: u64) -> SolveOptions {
+    SolveOptions { seconds: 600.0, polls: Some(n) }
+}
+
+#[test]
+fn spare_block_is_proven() {
+    let p = project_for(&kids(11, 240, 5), 6, 10);
+    let (s, seen) = run(&p.model, polls(40_000));
+    assert_eq!(s.status, Status::Optimal);
+    assert_eq!(s.cost, Some(0));
+    sound(&p.model, &s, &seen);
+    println!("school 240x5 in 6 blocks: optimum 0, {} improvements, {:.0} ms", s.improvements, s.elapsed_ms);
+}
+
+/// Plain linear search with the same total budget, for comparison.
+fn plain(m: &Model, budget: u64) -> Option<u64> {
+    let (w, _) = blockmodel::encode(m).unwrap();
+    let base = to_satkit(&w);
+    let mut n = 0u64;
+    let mut stop = || {
+        n += 1;
+        n >= budget
+    };
+    maxsat::solve(&base, &Options::default(), &mut Hooks { terminate: Some(&mut stop), improved: None }).cost
+}
+
+fn full() -> bool {
+    std::env::var_os("BLOCKPLAN_FULL").is_some()
+}
+
+#[test]
+fn tight_case() {
+    // As many blocks as choices: every student's courses must use every block. Plain linear
+    // search with 20% more budget leaves 25 out (measured; `verify-full` runs it again).
+    let p = project_for(&kids(12, 240, 5), 5, 10);
+    let (s, seen) = run(&p.model, polls(4_000));
+    sound(&p.model, &s, &seen);
+    assert!(s.steps > 0, "re-solving steps ran");
+    println!("tight 240x5 in 5 blocks, 4,000 polls: {} left out after {} steps", s.cost.unwrap(), s.steps);
+    assert!(s.cost.unwrap() <= 12, "{}", s.cost.unwrap());
+    if full() {
+        let lin = plain(&p.model, 4_800).unwrap();
+        println!("  plain linear search, 4,800 polls: {lin} left out");
+        assert!(s.cost.unwrap() < lin);
+    }
+}
+
+#[test]
+fn same_budget_same_plan() {
+    let p = project_for(&kids(16, 120, 5), 5, 10);
+    let (a, _) = run(&p.model, polls(3_000));
+    let (b, _) = run(&p.model, polls(3_000));
+    assert_eq!(a.plan, b.plan);
+    assert_eq!((a.cost, a.lower_bound, a.steps), (b.cost, b.lower_bound, b.steps));
+}
+
+/// The README table: five made-up schools, plain linear search against blockplan with the
+/// same deterministic budget (`verify-full` only).
+#[test]
+fn schools_table() {
+    if !full() {
+        return;
+    }
+    println!("| school | choices | blockplan | plain linear search |");
+    println!("|---|---|---|---|");
+    for (name, seed, n, k, nb, budget) in [
+        ("240 students, 5 choices, 6 blocks", 21, 240, 5, 6, 8_000),
+        ("240 students, 5 choices, 5 blocks", 22, 240, 5, 5, 8_000),
+        ("240 students, 6 choices, 6 blocks", 23, 240, 6, 6, 8_000),
+        ("300 students, 4 choices, 4 blocks", 24, 300, 4, 4, 8_000),
+        ("60 students, 5 choices, 5 blocks", 14, 60, 5, 5, 8_000),
+    ] {
+        let p = project_for(&kids(seed, n, k), nb, 10);
+        let (s, seen) = run(&p.model, polls(budget));
+        sound(&p.model, &s, &seen);
+        let lin = plain(&p.model, budget * 6 / 5);
+        let choices: usize = p.model.students.iter().map(|s| s.courses.len()).sum();
+        let lb = if s.lower_bound > 0 { format!(", at least {}", s.lower_bound) } else { String::new() };
+        println!(
+            "| {name} | {choices} | {} left out ({}{lb}) | {} |",
+            s.cost.unwrap(),
+            s.status.code(),
+            lin.map_or(String::from("none"), |c| format!("{c} left out"))
+        );
+        assert!(lin.is_none_or(|l| s.cost.unwrap() <= l), "{name}");
+    }
+}
+
+#[test]
+fn time_limit_holds() {
+    let p = project_for(&kids(13, 240, 5), 5, 10);
+    let t0 = Instant::now();
+    let (s, seen) = run(&p.model, SolveOptions { seconds: 2.0, polls: None });
+    let el = t0.elapsed().as_secs_f64();
+    sound(&p.model, &s, &seen);
+    assert!(el < 4.0, "2 s limit took {el:.1} s");
+    println!("tight 240x5, 2 s: {} left out, {} steps, {el:.2} s", s.cost.unwrap(), s.steps);
+}
+
+#[test]
+fn small_school_gets_a_lower_bound() {
+    // 60 students choosing from 20 courses with few takers each: single sections, and many
+    // choices cannot fit (a separate annealing search finds 44 at best, sizes ignored).
+    let p = project_for(&kids(14, 60, 5), 5, 10);
+    let (s, seen) = run(&p.model, polls(10_000));
+    sound(&p.model, &s, &seen);
+    println!(
+        "small 60x5 in 5 blocks: {:?}, {} left out, lower bound {} (hand-checkable {})",
+        s.status,
+        s.cost.unwrap(),
+        s.lower_bound,
+        s.bound.drops
+    );
+    assert_eq!(s.status, Status::Best);
+    assert!(s.lower_bound >= 2, "core-guided search proves some choices must go");
+    assert!(s.cost.unwrap() <= 50);
+}
+
+fn model(json: &str) -> Model {
+    Model::from_json(json).unwrap()
+}
+
+#[test]
+fn every_choice_required_but_impossible() {
+    // Three courses chosen together, two blocks: one must give.
+    let m = model(
+        r#"{"blocks": ["A", "B"], "courses": ["물리학", "화학", "경제"], "allow_drop": false,
+            "students": [{"id": "1", "courses": ["물리학", "화학", "경제"]}, {"id": "2", "courses": ["화학"]}]}"#,
+    );
+    let (s, seen) = run(&m, polls(5_000));
+    assert_eq!(s.status, Status::Relaxed);
+    assert_eq!(s.cost, Some(1));
+    assert_eq!(s.lower_bound, 1);
+    assert!(s.model.allow_drop);
+    sound(&m, &s, &seen);
+    // Possible after all: the answer is the strict model's.
+    let m = model(
+        r#"{"blocks": ["A", "B", "C"], "courses": ["물리학", "화학", "경제"], "allow_drop": false,
+            "students": [{"id": "1", "courses": ["물리학", "화학", "경제"]}]}"#,
+    );
+    let (s, seen) = run(&m, polls(5_000));
+    assert_eq!(s.status, Status::Optimal);
+    assert_eq!(s.cost, Some(0));
+    assert!(!s.model.allow_drop);
+    sound(&m, &s, &seen);
+}
+
+#[test]
+fn contradicting_settings_have_no_plan() {
+    // A section of 지리 must open, but only two students chose it and a section needs five.
+    let m = model(
+        r#"{"blocks": ["A", "B"], "courses": [{"id": "지리", "min": 5, "sections": {"min": 1}}, "화학"],
+            "students": [{"id": "1", "courses": ["지리", "화학"]}, {"id": "2", "courses": ["지리"]}]}"#,
+    );
+    let (s, _) = run(&m, polls(5_000));
+    assert_eq!(s.status, Status::NoPlan);
+    assert!(s.plan.is_none() && s.cost.is_none());
+}
+
+#[test]
+fn nothing_found_in_no_time() {
+    let p = project_for(&kids(15, 240, 5), 5, 10);
+    let (s, seen) = run(&p.model, polls(1));
+    assert_eq!(s.status, Status::NotFound);
+    assert!(s.plan.is_none() && seen.is_empty());
+}

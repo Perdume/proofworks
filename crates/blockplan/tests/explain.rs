@@ -1,0 +1,104 @@
+//! Every kind of reason for a left-out choice, on a small plan made by hand.
+
+use blockmodel::{Model, Plan, check};
+use blockplan::explain::{Move, advice, explain};
+
+const MODEL: &str = r#"{
+  "blocks": ["A", "B", "C"],
+  "courses": [
+    {"id": "물리학", "max": 2},
+    {"id": "지리", "min": 3},
+    {"id": "화학", "sections": {"max": 2}},
+    "생명과학",
+    "경제"
+  ],
+  "students": [
+    {"id": "x", "courses": ["물리학", "화학", "지리"]},
+    {"id": "p1", "courses": ["물리학"]},
+    {"id": "p2", "courses": ["물리학"]},
+    {"id": "z", "courses": ["화학", "생명과학"]},
+    {"id": "q", "courses": ["화학"]},
+    {"id": "r", "courses": ["화학"]},
+    {"id": "t", "courses": ["생명과학"]},
+    {"id": "u", "courses": ["경제"]},
+    {"id": "w", "courses": ["경제"]}
+  ]
+}"#;
+
+const PLAN: &str = r#"{
+  "sections": [
+    {"course": "물리학", "block": "A", "students": ["p1", "p2"]},
+    {"course": "화학", "block": "B", "students": ["x", "z", "q"]},
+    {"course": "생명과학", "block": "B", "students": ["t"]},
+    {"course": "화학", "block": "C", "students": ["r"]},
+    {"course": "경제", "block": "C", "students": ["u"]}
+  ],
+  "dropped": [
+    {"student": "x", "course": "물리학"},
+    {"student": "x", "course": "지리"},
+    {"student": "z", "course": "생명과학"},
+    {"student": "w", "course": "경제"}
+  ]
+}"#;
+
+#[test]
+fn reasons() {
+    let m = Model::from_json(MODEL).unwrap();
+    let plan = Plan::from_json(&m, PLAN).unwrap();
+    let r = check(&m, &plan).unwrap();
+    assert!(r.feasible(), "{:?}", r.violations);
+    assert_eq!(r.cost, 4);
+    let whys = explain(&m, &plan);
+    assert_eq!(whys.len(), 4);
+    let c = |n: &str| m.course_index(n).unwrap();
+    let b = |n: &str| m.block_index(n).unwrap();
+
+    // A full section.
+    let w = &whys[0];
+    assert_eq!(w.reason, "A 블록 반은 다 참 (2/2명)");
+    assert_eq!(w.fits, None);
+    assert!(w.moves.is_empty());
+    assert_eq!(w.free_blocks, [b("A"), b("C")]);
+    assert_eq!(w.instead, [(c("경제"), b("C"), None)]);
+    assert_eq!(advice(&m, w), "대신 들을 수 있는 과목: 경제(C 블록)");
+
+    // A course that did not open.
+    let w = &whys[1];
+    assert_eq!(w.reason, "반이 열리지 않았어요: 고른 학생이 1명뿐이라 반의 최소 인원 3명이 안 돼요");
+
+    // A clash, with a move that makes room.
+    let w = &whys[2];
+    assert_eq!(w.reason, "B 블록은 화학 수업");
+    assert_eq!(w.moves, [Move { course: c("화학"), from: b("B"), to: b("C") }]);
+    assert_eq!(advice(&m, w), "화학을 C 블록으로 옮기면 B 블록에 넣을 수 있어요");
+
+    // A seat the plan already has.
+    let w = &whys[3];
+    assert_eq!(w.reason, "C 블록에 자리가 있음");
+    assert_eq!(w.fits, Some(b("C")));
+    assert_eq!(advice(&m, w), "C 블록에 바로 넣을 수 있어요");
+}
+
+#[test]
+fn no_move_that_would_empty_a_section() {
+    // z's 화학 is the only student in its B section with min 1: moving it would leave the
+    // section empty, so no move is offered.
+    let m = Model::from_json(
+        r#"{"blocks": ["A", "B"], "courses": [{"id": "화학", "sections": {"max": 2}}, "생명과학"],
+            "students": [{"id": "z", "courses": ["화학", "생명과학"]}, {"id": "r", "courses": ["화학"]},
+                         {"id": "t", "courses": ["생명과학"]}]}"#,
+    )
+    .unwrap();
+    let plan = Plan::from_json(
+        &m,
+        r#"{"sections": [{"course": "화학", "block": "A", "students": ["z"]},
+                         {"course": "생명과학", "block": "A", "students": ["t"]},
+                         {"course": "화학", "block": "B", "students": ["r"]}],
+            "dropped": [{"student": "z", "course": "생명과학"}]}"#,
+    )
+    .unwrap();
+    let whys = explain(&m, &plan);
+    assert_eq!(whys[0].reason, "A 블록은 화학 수업");
+    assert!(whys[0].moves.is_empty());
+    assert_eq!(advice(&m, &whys[0]), "빈 블록에 자리가 있는 다른 과목이 없어요");
+}

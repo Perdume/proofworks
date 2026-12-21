@@ -1,0 +1,355 @@
+//! The operations the page and the CLI share, JSON in and out (the WebAssembly exports in
+//! [`crate::wasm`] only move bytes).
+//!
+//! - [`import_op`]: a registration file → what was read, and a first project.
+//! - [`bound_op`]: a project → counts per course and the reasons choices must be left out.
+//! - [`solve_op`]: a project → the plan, its check, and each left-out choice explained.
+//! - [`check_op`]: a project and a plan (edited by hand) → the same report.
+//! - [`xlsx_op`]: a project and a plan → the workbook.
+//! - [`wcnf_op`]: a project → the MaxSAT instance in DIMACS WCNF.
+
+use blockmodel::json::{self, Value};
+use blockmodel::{Model, Plan, Report, check};
+
+use crate::explain::{advice, explain};
+use crate::export::labels;
+use crate::import::{Registration, import};
+use crate::project::{self, DraftOptions, Project};
+use crate::solve::{SolveOptions, Solved, solve};
+use crate::table::{self, Table, col_letter};
+
+fn arr<T>(items: impl IntoIterator<Item = T>, f: impl Fn(T) -> Value) -> Value {
+    Value::Arr(items.into_iter().map(f).collect())
+}
+
+fn num(v: Option<&Value>) -> Option<i64> {
+    match v {
+        Some(Value::Int(n)) => Some(*n),
+        Some(Value::Str(s)) => s.trim().parse().ok(),
+        _ => None,
+    }
+}
+
+fn opt_u32(v: Option<&Value>) -> Option<u32> {
+    num(v).and_then(|n| u32::try_from(n).ok())
+}
+
+/// Draft options from JSON (`{"blocks", "rooms", "max", "min", "title"}`; `"max": null`
+/// or 0 for no limit).
+pub fn draft_options(j: &Value) -> DraftOptions {
+    let d = DraftOptions::default();
+    DraftOptions {
+        blocks: opt_u32(j.get("blocks")).filter(|&b| b > 0).map(|b| b as usize),
+        rooms: opt_u32(j.get("rooms")).filter(|&r| r > 0),
+        max: match j.get("max") {
+            Some(Value::Null) => None,
+            v => match opt_u32(v) {
+                Some(0) => None,
+                Some(x) => Some(x),
+                None => d.max,
+            },
+        },
+        min: opt_u32(j.get("min")).filter(|&x| x > 0).unwrap_or(d.min),
+        title: match j.get("title") {
+            Some(Value::Str(t)) => t.trim().to_string(),
+            _ => d.title,
+        },
+    }
+}
+
+fn table_json(t: &Table, header: Option<usize>) -> Value {
+    let from = header.unwrap_or(0);
+    let preview = arr(t.rows.iter().skip(from).take(6), |r| arr(r.iter().take(30), |c| json::s(c)));
+    json::obj([
+        ("format", json::s(t.format)),
+        ("sheet", json::s(&t.sheet)),
+        ("encoding", json::s(t.encoding)),
+        ("rows", json::int(t.rows.len())),
+        ("preview", preview),
+        ("warnings", arr(&t.warnings, |w| json::s(w))),
+    ])
+}
+
+fn registration_json(r: &Registration) -> Value {
+    let choices: usize = r.students.iter().map(|s| s.courses.len()).sum();
+    let most = r.students.iter().map(|s| s.courses.len()).max().unwrap_or(0);
+    json::obj([
+        ("layout", json::s(r.layout.code())),
+        ("layout_words", json::s(r.layout.words())),
+        ("header_row", json::int(r.header + 1)),
+        ("id_columns", arr(&r.id_cols, |&c| json::s(&col_letter(c)))),
+        ("name_column", r.name_col.map_or(Value::Null, |c| json::s(&col_letter(c)))),
+        ("data_columns", arr(&r.data_cols, |&c| json::s(&col_letter(c)))),
+        ("students", json::int(r.students.len())),
+        ("choices", json::int(choices)),
+        ("most_choices", json::int(most)),
+        (
+            "courses",
+            arr(&r.courses, |c| {
+                json::obj([
+                    ("name", json::s(&c.name)),
+                    ("count", json::int(c.count)),
+                    ("variants", arr(&c.variants, |v| json::s(v))),
+                ])
+            }),
+        ),
+        ("warnings", arr(&r.warnings, |w| json::s(w))),
+    ])
+}
+
+/// `op_import`: read a registration file (bytes of .xlsx, .xls, CSV or pasted text) and
+/// draft a project with options `{"blocks", "rooms", "max", "min", "title"}`.
+pub fn import_op(bytes: &[u8], opts: &str) -> Result<String, String> {
+    let t = table::read(bytes)?;
+    if t.rows.is_empty() {
+        return Err("표에 내용이 없어요".into());
+    }
+    let reg = import(&t.rows)?;
+    let o = draft_options(&json::parse(opts).unwrap_or(Value::Null));
+    let p = project::draft(&reg, &o)?;
+    Ok(json::to_string(&json::obj([
+        ("table", table_json(&t, Some(reg.header))),
+        ("registration", registration_json(&reg)),
+        ("project", project::to_value(&p)),
+    ])))
+}
+
+fn read_project(src: &str) -> Result<Project, String> {
+    project::parse(src)
+}
+
+/// Counts per course and the hand-checkable reasons, as JSON.
+fn overview(m: &Model) -> Result<Value, String> {
+    let b = blockmodel::bound(m).map_err(|e| e.to_string())?;
+    let chosen = m.chosen_counts();
+    let choices: u32 = chosen.iter().sum();
+    let most = m.students.iter().map(|s| s.courses.len()).max().unwrap_or(0);
+    Ok(json::obj([
+        ("students", json::int(m.students.len())),
+        ("choices", json::int(choices)),
+        ("most_choices", json::int(most)),
+        ("blocks", json::int(m.blocks.len())),
+        (
+            "courses",
+            arr(m.courses.iter().enumerate(), |(c, course)| {
+                json::obj([
+                    ("id", json::s(&course.id)),
+                    ("chosen", json::int(chosen[c])),
+                    ("min_sections", json::int(course.min_sections)),
+                    ("max_sections", json::int(course.max_sections)),
+                ])
+            }),
+        ),
+        ("bound", json::obj([("drops", json::int(b.drops)), ("messages", arr(b.messages(m), |x| json::s(&x)))])),
+    ]))
+}
+
+/// `op_bound`: counts and reasons before solving.
+pub fn bound_op(project_src: &str) -> Result<String, String> {
+    let p = read_project(project_src)?;
+    Ok(json::to_string(&overview(&p.model)?))
+}
+
+fn report_json(r: &Report) -> Value {
+    json::obj([
+        ("cost", json::int(r.cost)),
+        ("hard", json::int(r.hard)),
+        ("feasible", Value::Bool(r.feasible())),
+        (
+            "violations",
+            arr(&r.violations, |v| {
+                json::obj([
+                    ("kind", json::s(v.kind.as_str())),
+                    ("hard", Value::Bool(v.hard)),
+                    ("cost", json::int(v.cost)),
+                    ("message", json::s(&v.message)),
+                ])
+            }),
+        ),
+    ])
+}
+
+/// The plan with everything the page shows about it: section labels, the check, each
+/// left-out choice explained, and counts per course.
+pub fn result_json(p: &Project, m: &Model, plan: &Plan, r: &Report) -> Value {
+    let label = labels(m, plan);
+    let name = |s: usize| p.names.get(s).map_or("", String::as_str);
+    let whys = explain(m, plan);
+    let dropped = arr(&whys, |w| {
+        json::obj([
+            ("student", json::s(&m.students[w.student].id)),
+            ("name", json::s(name(w.student))),
+            ("course", json::s(&m.courses[w.course].id)),
+            ("reason", json::s(&w.reason)),
+            ("advice", json::s(&advice(m, w))),
+            ("fits", w.fits.map_or(Value::Null, |b| json::s(&m.blocks[b].id))),
+            (
+                "moves",
+                arr(&w.moves, |mv| {
+                    json::obj([
+                        ("course", json::s(&m.courses[mv.course].id)),
+                        ("from", json::s(&m.blocks[mv.from].id)),
+                        ("to", json::s(&m.blocks[mv.to].id)),
+                    ])
+                }),
+            ),
+            ("free_blocks", arr(&w.free_blocks, |&b| json::s(&m.blocks[b].id))),
+            (
+                "instead",
+                arr(&w.instead, |&(c, b, seats)| {
+                    json::obj([
+                        ("course", json::s(&m.courses[c].id)),
+                        ("block", json::s(&m.blocks[b].id)),
+                        ("seats", seats.map_or(Value::Null, json::int)),
+                    ])
+                }),
+            ),
+        ])
+    });
+    let chosen = m.chosen_counts();
+    let courses = arr(m.courses.iter().enumerate(), |(c, course)| {
+        let secs: Vec<usize> = (0..plan.sections.len()).filter(|&i| plan.sections[i].course == c).collect();
+        let placed: usize = secs.iter().map(|&i| plan.sections[i].students.len()).sum();
+        json::obj([
+            ("id", json::s(&course.id)),
+            ("chosen", json::int(chosen[c])),
+            ("placed", json::int(placed)),
+            ("dropped", json::int(plan.dropped.iter().filter(|d| d.1 == c).count())),
+            ("sections", json::int(secs.len())),
+        ])
+    });
+    json::obj([
+        ("plan", plan.to_value(m)),
+        ("labels", arr(&label, |l| json::s(l))),
+        ("names", arr(&p.names, |n| json::s(n))),
+        ("report", report_json(r)),
+        ("dropped", dropped),
+        ("courses", courses),
+    ])
+}
+
+/// Solve options from JSON (`{"seconds", "polls"}`).
+pub fn solve_options(j: &Value) -> SolveOptions {
+    let d = SolveOptions::default();
+    let seconds = match num(j.get("seconds")) {
+        Some(s) if s > 0 => (s as f64).min(3600.0),
+        _ => d.seconds,
+    };
+    let polls = num(j.get("polls")).and_then(|p| u64::try_from(p).ok()).filter(|&p| p > 0);
+    SolveOptions { seconds, polls }
+}
+
+/// The report of a solve.
+pub fn solved_json(p: &Project, s: &Solved) -> Value {
+    let mut fields = vec![
+        (String::from("status"), json::s(s.status.code())),
+        (String::from("words"), json::s(s.status.words())),
+        (String::from("cost"), s.cost.map_or(Value::Null, json::int)),
+        (String::from("lower_bound"), json::int(s.lower_bound)),
+        (
+            String::from("bound"),
+            json::obj([
+                ("drops", json::int(s.bound.drops)),
+                ("messages", arr(s.bound.messages(&s.model), |x| json::s(&x))),
+            ]),
+        ),
+        (
+            String::from("size"),
+            json::obj([("vars", json::int(s.size.0)), ("hard", json::int(s.size.1)), ("soft", json::int(s.size.2))]),
+        ),
+        (String::from("elapsed_ms"), json::int(s.elapsed_ms.max(0.0) as u64)),
+        (String::from("improvements"), json::int(s.improvements)),
+        (String::from("steps"), json::int(s.steps)),
+    ];
+    if let (Some(plan), Some(r)) = (&s.plan, &s.report) {
+        fields.push((String::from("result"), result_json(p, &s.model, plan, r)));
+    }
+    Value::Obj(fields)
+}
+
+/// `op_solve` without the memory plumbing. `progress` gets `{"cost", "plan"}` of each
+/// better plan.
+pub fn solve_op(
+    project_src: &str,
+    opts: &str,
+    now: &mut dyn FnMut() -> f64,
+    progress: &mut dyn FnMut(&str),
+) -> Result<String, String> {
+    let p = read_project(project_src)?;
+    let o = solve_options(&json::parse(opts).unwrap_or(Value::Null));
+    let m = &p.model;
+    let s = solve(m, &o, now, &mut |cost, plan| {
+        // A plan with drops comes from the relaxed model, whose students are the same.
+        let v = json::obj([("cost", json::int(cost)), ("plan", plan.to_value(m))]);
+        progress(&json::to_string(&v));
+    })?;
+    Ok(json::to_string(&solved_json(&p, &s)))
+}
+
+/// The model a hand-edited plan is judged by: leaving out is allowed (the page lists what
+/// is left out rather than refusing the plan).
+fn judged(m: &Model) -> Model {
+    let mut j = m.clone();
+    j.allow_drop = true;
+    j
+}
+
+/// `op_check` without the memory plumbing.
+pub fn check_op(project_src: &str, plan_src: &str) -> Result<String, String> {
+    let p = read_project(project_src)?;
+    let m = judged(&p.model);
+    let plan = Plan::from_json(&m, plan_src).map_err(|e| e.to_string())?;
+    let r = check(&m, &plan).map_err(|e| e.to_string())?;
+    Ok(json::to_string(&result_json(&p, &m, &plan, &r)))
+}
+
+/// A file name from a title.
+pub fn file_name(title: &str, ext: &str) -> String {
+    let t = title.trim();
+    let base = if t.is_empty() { "선택과목 블록 편성" } else { t };
+    format!("{}.{ext}", base.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_"))
+}
+
+/// `op_xlsx` without the memory plumbing: (JSON meta, workbook bytes). The plan JSON may
+/// carry `"title"` and `"notes"` (lines for the last sheet).
+pub fn xlsx_op(project_src: &str, plan_src: &str) -> Result<(String, Vec<u8>), String> {
+    let mut p = read_project(project_src)?;
+    p.model = judged(&p.model);
+    let plan = Plan::from_json(&p.model, plan_src).map_err(|e| e.to_string())?;
+    let j = json::parse(plan_src).unwrap_or(Value::Null);
+    if let Some(Value::Str(t)) = j.get("title") {
+        if !t.trim().is_empty() {
+            p.title = t.trim().to_string();
+        }
+    }
+    let notes: Vec<String> = match j.get("notes") {
+        Some(Value::Arr(a)) => a
+            .iter()
+            .filter_map(|x| match x {
+                Value::Str(s) => Some(s.clone()),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let bytes = crate::export::xlsx(&p, &plan, &notes);
+    let filename = file_name(&p.title, "xlsx");
+    Ok((json::to_string(&json::obj([("filename", json::s(&filename)), ("size", json::int(bytes.len()))])), bytes))
+}
+
+/// `op_wcnf` without the memory plumbing: the instance as DIMACS WCNF.
+pub fn wcnf_op(project_src: &str) -> Result<(String, Vec<u8>), String> {
+    let p = read_project(project_src)?;
+    let (w, _) = blockmodel::encode(&p.model).map_err(|e| e.msg)?;
+    let meta = json::obj([
+        ("vars", json::int(w.num_vars)),
+        ("hard", json::int(w.hard.len())),
+        ("soft", json::int(w.soft.len())),
+    ]);
+    Ok((json::to_string(&meta), w.to_dimacs().into_bytes()))
+}
+
+/// An error as the JSON the page reads.
+pub fn error_json(e: &str) -> String {
+    json::to_string(&json::obj([("error", json::s(e))]))
+}

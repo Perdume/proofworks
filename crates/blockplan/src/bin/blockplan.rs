@@ -1,0 +1,468 @@
+//! `blockplan`: read a course-registration spreadsheet, make the elective block plan, check
+//! a plan, write the workbook. Follows the workspace's command-line conventions (CLI.md).
+
+use std::process::ExitCode;
+
+#[rustfmt::skip]
+#[path = "../cli_std.rs"]
+mod cli;
+
+use blockmodel::json::{self, Value};
+use blockplan::ops::{bound_op, check_op, import_op, solve_op, wcnf_op, xlsx_op};
+
+const USAGE: &str = "\
+blockplan: high-school elective blocks (고교학점제 선택과목 블록·분반 편성), made on this computer
+
+usage:
+  blockplan import REGISTRATION [--blocks N] [--rooms N] [--max N] [--min N]
+                   [--title TEXT] [-o PROJECT.json] [--json]
+      Read the course registration (.xlsx, .xls, CSV or text in any Korean
+      encoding: a column per course with marks, course names in the cells, or a
+      row per choice) and draft a project: N blocks (default: the most courses one
+      student chose), N rooms per block (default: no limit), sections of --min to
+      --max students (default 1 to 30; --max 0 for no limit).
+  blockplan bound PROJECT.json [--json]
+      Counts per course and the reasons some choices must be left out, before
+      solving, each checkable by hand.
+  blockplan solve PROJECT.json [--seconds S] [--polls N] [-o PLAN.json] [--json]
+      Make the plan: sections in blocks, students in sections, as few choices left
+      out as it can find, each one explained. --seconds  time limit (default 30);
+      --polls N  deterministic budget instead; -o  write the plan for check and xlsx.
+  blockplan check PROJECT.json PLAN.json [--json]
+      Check a plan (for example one edited by hand) against every rule.
+  blockplan xlsx PROJECT.json PLAN.json [-o OUT.xlsx] [--title TEXT]
+      Write the workbook: block table, rolls, every student by block, the choices to
+      talk over with reasons, counts per course, the check.
+  blockplan wcnf PROJECT.json [-o OUT.wcnf]
+      Write the project as weighted MaxSAT (DIMACS WCNF) for any MaxSAT solver.
+
+PROJECT.json is a blockmodel model (crates/blockmodel/README.md) with an optional
+\"title\" and student \"name\" fields, as import writes it and the web page saves it;
+- reads standard input.
+
+--json prints one JSON line: input, ok, findings (one per choice left out or rule
+broken), then the full report the web page uses.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 nothing left out and every rule kept (import: the file was read;
+bound: nothing must be left out), 1 choices left out, a rule broken, no plan
+exists, or a file cannot be read as a registration, project or plan; 2 usage or
+I/O error; 3 (solve) no plan found in the time";
+
+/// Why a command did not finish: bad input (exit 1, an `error` field with `--json`) or a
+/// usage problem (exit 2).
+enum Fail {
+    Input(Vec<String>, String),
+    Usage(String),
+}
+
+impl From<String> for Fail {
+    fn from(e: String) -> Self {
+        Fail::Usage(e)
+    }
+}
+
+impl From<&str> for Fail {
+    fn from(e: &str) -> Self {
+        Fail::Usage(e.to_string())
+    }
+}
+
+fn read_bytes(path: &str) -> Vec<u8> {
+    if path == "-" {
+        return cli::read_stdin(USAGE);
+    }
+    std::fs::read(path).unwrap_or_else(|e| cli::fatal(format_args!("{path}: {e}")))
+}
+
+fn read(path: &str) -> String {
+    if path == "-" {
+        return cli::read_stdin_text(USAGE);
+    }
+    std::fs::read_to_string(path).unwrap_or_else(|e| cli::fatal(format_args!("{path}: {e}")))
+}
+
+fn write(path: &str, data: &[u8]) {
+    std::fs::write(path, data).unwrap_or_else(|e| cli::fatal(format_args!("{path}: {e}")));
+}
+
+fn get<'a>(v: &'a Value, path: &[&str]) -> Option<&'a Value> {
+    path.iter().try_fold(v, |v, k| v.get(k))
+}
+
+fn str_of<'a>(v: &'a Value, path: &[&str]) -> &'a str {
+    match get(v, path) {
+        Some(Value::Str(s)) => s,
+        _ => "",
+    }
+}
+
+fn int_of(v: &Value, path: &[&str]) -> i64 {
+    match get(v, path) {
+        Some(Value::Int(n)) => *n,
+        _ => 0,
+    }
+}
+
+fn list<'a>(v: &'a Value, path: &[&str]) -> &'a [Value] {
+    match get(v, path) {
+        Some(Value::Arr(a)) => a,
+        _ => &[],
+    }
+}
+
+/// Findings of a result: one per choice left out (medium), one per hard violation (high).
+fn findings(result: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    for v in list(result, &["report", "violations"]) {
+        if matches!(v.get("hard"), Some(Value::Bool(true))) {
+            let kind = str_of(v, &["kind"]).replace('_', "-");
+            out.push(cli::finding_json(&format!("blockplan/{kind}"), "high", str_of(v, &["message"])));
+        }
+    }
+    for d in list(result, &["dropped"]) {
+        let msg = format!(
+            "{} {}: {}. {}",
+            str_of(d, &["student"]),
+            str_of(d, &["course"]),
+            str_of(d, &["reason"]),
+            str_of(d, &["advice"])
+        );
+        let extra = format!(
+            "\"student\":{},\"course\":{}",
+            cli::json_str(str_of(d, &["student"])),
+            cli::json_str(str_of(d, &["course"]))
+        );
+        out.push(cli::finding_with("blockplan/left-out", "medium", &msg, &extra));
+    }
+    out
+}
+
+fn result_ok(result: &Value) -> bool {
+    matches!(get(result, &["report", "feasible"]), Some(Value::Bool(true))) && int_of(result, &["report", "cost"]) == 0
+}
+
+/// The plan part of a result, as the JSON check and xlsx read.
+fn plan_text(result: &Value) -> String {
+    get(result, &["plan"]).map(json::to_string).unwrap_or_else(|| String::from("{\"sections\":[]}"))
+}
+
+fn print_result(result: &Value) {
+    let labels = list(result, &["labels"]);
+    let sections = list(result, &["plan", "sections"]);
+    let mut blocks: Vec<&str> = Vec::new();
+    for s in sections {
+        let b = str_of(s, &["block"]);
+        if !blocks.contains(&b) {
+            blocks.push(b);
+        }
+    }
+    for b in &blocks {
+        let mut cells = Vec::new();
+        for (i, s) in sections.iter().enumerate() {
+            if str_of(s, &["block"]) == *b {
+                let label = labels.get(i).and_then(|l| if let Value::Str(x) = l { Some(x.as_str()) } else { None });
+                let teacher = str_of(s, &["teacher"]);
+                let who = if teacher.is_empty() { String::new() } else { format!(", {teacher}") };
+                cells.push(format!("{} {}명{who}", label.unwrap_or(""), int_of(s, &["size"])));
+            }
+        }
+        println!("{b} 블록: {}", cells.join(" / "));
+    }
+    let dropped = list(result, &["dropped"]);
+    if dropped.is_empty() {
+        println!("조정이 필요한 선택이 없어요.");
+    } else {
+        println!("조정 필요 {}개:", dropped.len());
+        for d in dropped {
+            let name = str_of(d, &["name"]);
+            let who = if name.is_empty() {
+                str_of(d, &["student"]).to_string()
+            } else {
+                format!("{} {name}", str_of(d, &["student"]))
+            };
+            println!("  {who} {}: {}. {}", str_of(d, &["course"]), str_of(d, &["reason"]), str_of(d, &["advice"]));
+        }
+    }
+    for v in list(result, &["report", "violations"]) {
+        if matches!(v.get("hard"), Some(Value::Bool(true))) {
+            println!("[지키지 못한 조건] {}", str_of(v, &["message"]));
+        }
+    }
+}
+
+fn opts_json(pairs: &[(&str, Option<String>)]) -> String {
+    let fields: Vec<String> =
+        pairs.iter().filter_map(|(k, v)| v.as_ref().map(|v| format!("{}:{v}", cli::json_str(k)))).collect();
+    format!("{{{}}}", fields.join(","))
+}
+
+fn run(args: &[String]) -> Result<ExitCode, Fail> {
+    let cmd = args.first().map(String::as_str).ok_or("give a command: import, bound, solve, check, xlsx or wcnf")?;
+    let mut pos: Vec<&str> = Vec::new();
+    let (mut as_json, mut out) = (false, None::<String>);
+    let mut num: Vec<(&str, Option<String>)> =
+        ["--blocks", "--rooms", "--max", "--min", "--seconds", "--polls"].iter().map(|k| (*k, None)).collect();
+    let mut title: Option<String> = None;
+    let mut it = args[1..].iter();
+    let mut rest = false;
+    while let Some(a) = it.next() {
+        if rest {
+            pos.push(a);
+            continue;
+        }
+        let mut val = |n: &str| it.next().cloned().ok_or(format!("{n} needs a value"));
+        match a.as_str() {
+            "--" => rest = true,
+            "--json" => as_json = true,
+            "-o" | "--out" => out = Some(val("-o")?),
+            "--title" => title = Some(val("--title")?),
+            k if num.iter().any(|(n, _)| *n == k) => {
+                let v = val(k)?;
+                let ok =
+                    if k == "--seconds" { v.parse::<f64>().is_ok_and(|x| x > 0.0) } else { v.parse::<u64>().is_ok() };
+                if !ok {
+                    return Err(Fail::Usage(format!("{k} needs a number")));
+                }
+                if let Some(slot) = num.iter_mut().find(|(n, _)| *n == k) {
+                    slot.1 = Some(v);
+                }
+            }
+            "-" => pos.push(a),
+            s if s.starts_with('-') => cli::usage_error(format_args!("unknown option '{s}'")),
+            s => pos.push(s),
+        }
+    }
+    let n = |k: &str| num.iter().find(|(x, _)| *x == k).and_then(|(_, v)| v.clone());
+    let allowed: &[&str] = match cmd {
+        "import" => &["--blocks", "--rooms", "--max", "--min"],
+        "solve" => &["--seconds", "--polls"],
+        _ => &[],
+    };
+    if let Some((k, _)) = num.iter().find(|(k, v)| v.is_some() && !allowed.contains(k)) {
+        return Err(Fail::Usage(format!("{k} is not an option of {cmd}")));
+    }
+    if title.is_some() && !matches!(cmd, "import" | "xlsx") {
+        return Err(Fail::Usage(format!("--title is not an option of {cmd}")));
+    }
+    if out.is_some() && !matches!(cmd, "import" | "solve" | "xlsx" | "wcnf") {
+        return Err(Fail::Usage(format!("-o is not an option of {cmd}")));
+    }
+    if as_json && matches!(cmd, "xlsx" | "wcnf") {
+        return Err(Fail::Usage(format!("--json is not an option of {cmd}")));
+    }
+    match (cmd, pos.as_slice()) {
+        ("import", [path]) => {
+            let bytes = read_bytes(path);
+            let opts = opts_json(&[
+                ("blocks", n("--blocks")),
+                ("rooms", n("--rooms")),
+                ("max", n("--max")),
+                ("min", n("--min")),
+                ("title", title.as_deref().map(cli::json_str)),
+            ]);
+            let report = import_op(&bytes, &opts).map_err(|e| Fail::Input(vec![path.to_string()], e))?;
+            let j = json::parse(&report).map_err(|_| "internal: report is not JSON")?;
+            let project = get(&j, &["project"]).map(json::to_string).unwrap_or_default();
+            if let Some(p) = &out {
+                write(p, project.as_bytes());
+            }
+            if as_json {
+                let warnings: Vec<String> = list(&j, &["table", "warnings"])
+                    .iter()
+                    .chain(list(&j, &["registration", "warnings"]))
+                    .filter_map(|w| if let Value::Str(s) = w { Some(s.as_str()) } else { None })
+                    .map(|w| cli::finding_json("blockplan/import-note", "low", w))
+                    .collect();
+                println!("{}", cli::json_line(path, true, &warnings, &report));
+                return Ok(ExitCode::SUCCESS);
+            }
+            println!(
+                "{} 형식, {} ({}번째 줄이 머리글)",
+                str_of(&j, &["table", "format"]),
+                str_of(&j, &["registration", "layout_words"]),
+                int_of(&j, &["registration", "header_row"])
+            );
+            println!(
+                "학생 {}명, 선택 {}개, 과목 {}개 (한 학생이 가장 많이 고른 수 {})",
+                int_of(&j, &["registration", "students"]),
+                int_of(&j, &["registration", "choices"]),
+                list(&j, &["registration", "courses"]).len(),
+                int_of(&j, &["registration", "most_choices"])
+            );
+            for c in list(&j, &["registration", "courses"]) {
+                println!("  {} {}명", str_of(c, &["name"]), int_of(c, &["count"]));
+            }
+            for w in list(&j, &["table", "warnings"]).iter().chain(list(&j, &["registration", "warnings"])) {
+                if let Value::Str(s) = w {
+                    println!("참고: {s}");
+                }
+            }
+            if out.is_none() {
+                println!("{project}");
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        ("bound", [path]) => {
+            let report = bound_op(&read(path)).map_err(|e| Fail::Input(vec![path.to_string()], e))?;
+            let j = json::parse(&report).map_err(|_| "internal: report is not JSON")?;
+            let drops = int_of(&j, &["bound", "drops"]);
+            let msgs: Vec<&str> = list(&j, &["bound", "messages"])
+                .iter()
+                .filter_map(|m| if let Value::Str(s) = m { Some(s.as_str()) } else { None })
+                .collect();
+            if as_json {
+                let fs: Vec<String> =
+                    msgs.iter().map(|m| cli::finding_json("blockplan/must-leave-out", "medium", m)).collect();
+                println!("{}", cli::json_line(path, drops == 0, &fs, &report));
+            } else {
+                println!(
+                    "학생 {}명, 선택 {}개, 블록 {}개",
+                    int_of(&j, &["students"]),
+                    int_of(&j, &["choices"]),
+                    int_of(&j, &["blocks"])
+                );
+                if drops == 0 {
+                    println!("미리 알 수 있는 조정은 없어요.");
+                } else {
+                    println!("적어도 {drops}개는 조정이 필요해요:");
+                }
+                for m in &msgs {
+                    println!("  {m}");
+                }
+            }
+            Ok(if drops == 0 { ExitCode::SUCCESS } else { ExitCode::from(1) })
+        }
+        ("solve", [path]) => {
+            let src = read(path);
+            let opts = opts_json(&[("seconds", n("--seconds")), ("polls", n("--polls"))]);
+            let t0 = std::time::Instant::now();
+            let mut now = || t0.elapsed().as_secs_f64() * 1000.0;
+            let mut progress = |p: &str| {
+                if !as_json {
+                    if let Ok(v) = json::parse(p) {
+                        eprintln!(
+                            "  더 나은 편성: 조정 {}개 ({:.1}초)",
+                            int_of(&v, &["cost"]),
+                            t0.elapsed().as_secs_f64()
+                        );
+                    }
+                }
+            };
+            let report =
+                solve_op(&src, &opts, &mut now, &mut progress).map_err(|e| Fail::Input(vec![path.to_string()], e))?;
+            let j = json::parse(&report).map_err(|_| "internal: report is not JSON")?;
+            let status = str_of(&j, &["status"]).to_string();
+            let result = get(&j, &["result"]);
+            if let (Some(p), Some(r)) = (&out, result) {
+                write(p, plan_text(r).as_bytes());
+            }
+            let ok = result.is_some_and(result_ok);
+            let code = match (status.as_str(), ok) {
+                ("notfound", _) => ExitCode::from(3),
+                (_, true) => ExitCode::SUCCESS,
+                _ => ExitCode::from(1),
+            };
+            if as_json {
+                let fs = result.map(findings).unwrap_or_default();
+                println!("{}", cli::json_line(path, ok, &fs, &report));
+                return Ok(code);
+            }
+            if let Some(r) = result {
+                print_result(r);
+            }
+            println!("{}", str_of(&j, &["words"]));
+            let lb = int_of(&j, &["lower_bound"]);
+            if result.is_some() && status != "optimal" && lb > 0 {
+                println!("어떤 편성이든 적어도 {lb}개는 조정이 필요해요.");
+            }
+            for m in list(&j, &["bound", "messages"]) {
+                if let Value::Str(s) = m {
+                    println!("  {s}");
+                }
+            }
+            Ok(code)
+        }
+        ("check", [project_path, plan_path]) => {
+            let (ps, ls) = (read(project_path), read(plan_path));
+            let inputs = vec![project_path.to_string(), plan_path.to_string()];
+            let report = check_op(&ps, &ls).map_err(|e| Fail::Input(inputs.clone(), e))?;
+            let j = json::parse(&report).map_err(|_| "internal: report is not JSON")?;
+            let ok = result_ok(&j);
+            if as_json {
+                println!("{}", cli::json_line_all(&inputs, ok, &findings(&j), &report));
+            } else {
+                print_result(&j);
+                if ok {
+                    println!("모든 조건을 지켰어요.");
+                }
+            }
+            Ok(if ok { ExitCode::SUCCESS } else { ExitCode::from(1) })
+        }
+        ("xlsx", [project_path, plan_path]) => {
+            let (ps, mut ls) = (read(project_path), read(plan_path));
+            if let Some(t) = &title {
+                if let Ok(Value::Obj(mut f)) = json::parse(&ls) {
+                    f.retain(|(k, _)| k != "title");
+                    f.push((String::from("title"), json::s(t)));
+                    ls = json::to_string(&Value::Obj(f));
+                }
+            }
+            let (meta, bytes) =
+                xlsx_op(&ps, &ls).map_err(|e| Fail::Input(vec![project_path.to_string(), plan_path.to_string()], e))?;
+            let j = json::parse(&meta).map_err(|_| "internal: meta is not JSON")?;
+            let path = out.unwrap_or_else(|| str_of(&j, &["filename"]).to_string());
+            write(&path, &bytes);
+            eprintln!("{path}: {} bytes", bytes.len());
+            Ok(ExitCode::SUCCESS)
+        }
+        ("wcnf", [path]) => {
+            let (meta, bytes) = wcnf_op(&read(path)).map_err(|e| Fail::Input(vec![path.to_string()], e))?;
+            match out {
+                Some(p) => {
+                    write(&p, &bytes);
+                    eprintln!("{p}: {meta}");
+                }
+                None => {
+                    use std::io::Write as _;
+                    // a closed pipe (`| head`) is not an error
+                    let _ = std::io::stdout().write_all(&bytes);
+                }
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        _ => Err(Fail::Usage(format!("unknown command or wrong number of files: {cmd}"))),
+    }
+}
+
+fn main() -> ExitCode {
+    cli::std_flags(USAGE);
+    let args: Vec<String> = cli::args().skip(1).collect();
+    if args.is_empty() {
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("give a command: import, bound, solve, check, xlsx or wcnf");
+    }
+    if args[0] != "--" && args[0] != "-" {
+        cli::reject_option(&args[0]);
+    }
+    let as_json = args.iter().take_while(|a| *a != "--").any(|a| a == "--json");
+    match run(&args) {
+        Ok(code) => code,
+        Err(Fail::Input(input, e)) => {
+            if as_json {
+                let line = match input.as_slice() {
+                    [one] => cli::json_line(one, false, &[], "{}"),
+                    many => cli::json_line_all(many, false, &[], "{}"),
+                };
+                println!("{},\"error\":{}}}", &line[..line.len() - 1], cli::json_str(&e));
+            } else {
+                eprintln!("{}: {e}", cli::tool());
+            }
+            ExitCode::from(1)
+        }
+        Err(Fail::Usage(e)) => cli::usage_error(e),
+    }
+}

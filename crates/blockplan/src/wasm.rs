@@ -1,0 +1,153 @@
+//! WebAssembly exports for the offline page.
+//!
+//! `mem_alloc(len) -> ptr`, `mem_free(ptr, len)`, and per operation
+//! `op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64` (high 32 bits the result pointer,
+//! low 32 bits its length). A result is `[u32 LE JSON length][JSON][binary]`; the caller
+//! frees it with `mem_free`. Errors are `{"error": "..."}` with no binary part. The JSON of
+//! each operation is described in [`crate::ops`].
+//!
+//! - `op_import(file bytes, draft options)`, `op_bound(project)`,
+//!   `op_check(project, plan)`, `op_xlsx(project, plan)` (binary: the workbook),
+//!   `op_wcnf(project)` (binary: DIMACS WCNF);
+//! - `op_solve(project, {"seconds", "polls"})` imports `env.now_ms() -> f64` (the clock)
+//!   and `env.progress(ptr, len)`, called with `{"cost", "plan"}` of each better plan at
+//!   most every 250 ms, so a Web Worker can show the best plan so far and keep it if the
+//!   user stops the search.
+#![allow(unsafe_code)]
+
+use crate::ops::{bound_op, check_op, error_json, import_op, solve_op, wcnf_op, xlsx_op};
+
+#[cfg(target_arch = "wasm32")]
+mod host {
+    #[link(wasm_import_module = "env")]
+    unsafe extern "C" {
+        /// Milliseconds from the host (performance.now()).
+        pub fn now_ms() -> f64;
+        /// A better plan: JSON bytes at ptr..ptr+len.
+        pub fn progress(ptr: *const u8, len: usize);
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn host_now() -> f64 {
+    // SAFETY: a host function without arguments.
+    unsafe { host::now_ms() }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn host_now() -> f64 {
+    use std::sync::OnceLock;
+    static T0: OnceLock<std::time::Instant> = OnceLock::new();
+    T0.get_or_init(std::time::Instant::now).elapsed().as_secs_f64() * 1000.0
+}
+
+#[cfg(target_arch = "wasm32")]
+fn host_progress(s: &str) {
+    // SAFETY: the host copies the bytes out during the call.
+    unsafe { host::progress(s.as_ptr(), s.len()) }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn host_progress(_: &str) {}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn mem_alloc(len: usize) -> *mut u8 {
+    let mut v = Vec::<u8>::with_capacity(len.max(1));
+    let p = v.as_mut_ptr();
+    std::mem::forget(v);
+    p
+}
+
+/// # Safety
+/// `ptr` and `len` must come from `mem_alloc(len)` or be an `op_*` result.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn mem_free(ptr: *mut u8, len: usize) {
+    if !ptr.is_null() {
+        // SAFETY: allocated as a Vec<u8> with capacity `len.max(1)` (mem_alloc) or a boxed
+        // slice of exactly `len` bytes (result), both with alignment 1.
+        drop(unsafe { Vec::from_raw_parts(ptr, 0, len.max(1)) });
+    }
+}
+
+fn slice<'a>(p: *const u8, len: usize) -> &'a [u8] {
+    if p.is_null() || len == 0 {
+        return &[];
+    }
+    // SAFETY: the host wrote `len` bytes at `p`, a buffer from mem_alloc.
+    unsafe { std::slice::from_raw_parts(p, len) }
+}
+
+fn text<'a>(p: *const u8, len: usize) -> &'a str {
+    std::str::from_utf8(slice(p, len)).unwrap_or("")
+}
+
+fn result(meta: &str, data: &[u8]) -> u64 {
+    let mut v = Vec::with_capacity(4 + meta.len() + data.len());
+    v.extend_from_slice(&(meta.len() as u32).to_le_bytes());
+    v.extend_from_slice(meta.as_bytes());
+    v.extend_from_slice(data);
+    // keep capacity == len so mem_free(ptr, len) frees it exactly
+    let b = v.into_boxed_slice();
+    let len = b.len();
+    let p = Box::into_raw(b) as *mut u8;
+    ((p as usize as u64) << 32) | len as u64
+}
+
+fn answer(r: Result<String, String>) -> u64 {
+    match r {
+        Ok(meta) => result(&meta, &[]),
+        Err(e) => result(&error_json(&e), &[]),
+    }
+}
+
+fn answer_bytes(r: Result<(String, Vec<u8>), String>) -> u64 {
+    match r {
+        Ok((meta, bytes)) => result(&meta, &bytes),
+        Err(e) => result(&error_json(&e), &[]),
+    }
+}
+
+/// Read a registration file (input: its bytes) and draft a project (options).
+#[unsafe(no_mangle)]
+pub extern "C" fn op_import(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
+    answer(import_op(slice(ip, il), text(op, ol)))
+}
+
+/// Counts and reasons before solving.
+#[unsafe(no_mangle)]
+pub extern "C" fn op_bound(ip: *const u8, il: usize, _op: *const u8, _ol: usize) -> u64 {
+    answer(bound_op(text(ip, il)))
+}
+
+/// Solve a project (input) with options `{"seconds", "polls"}`.
+#[unsafe(no_mangle)]
+pub extern "C" fn op_solve(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
+    let mut last = f64::NEG_INFINITY;
+    let mut now = host_now;
+    let mut progress = |s: &str| {
+        let t = host_now();
+        if t - last >= 250.0 {
+            last = t;
+            host_progress(s);
+        }
+    };
+    answer(solve_op(text(ip, il), text(op, ol), &mut now, &mut progress))
+}
+
+/// Check a plan (options) against a project (input).
+#[unsafe(no_mangle)]
+pub extern "C" fn op_check(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
+    answer(check_op(text(ip, il), text(op, ol)))
+}
+
+/// The workbook of a plan (options: the plan with `"title"` and `"notes"`).
+#[unsafe(no_mangle)]
+pub extern "C" fn op_xlsx(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
+    answer_bytes(xlsx_op(text(ip, il), text(op, ol)))
+}
+
+/// The project as DIMACS WCNF.
+#[unsafe(no_mangle)]
+pub extern "C" fn op_wcnf(ip: *const u8, il: usize, _op: *const u8, _ol: usize) -> u64 {
+    answer_bytes(wcnf_op(text(ip, il)))
+}
