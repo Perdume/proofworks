@@ -718,8 +718,9 @@ pub fn exam_proctor_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>)
     Ok((json::to_string(&meta), b.bytes))
 }
 
-/// `op_exam_xlsx`: an exam week (input) and a timetable (options, with optional `"title"`
-/// and `"notes"`) → the workbook.
+/// `op_exam_xlsx`: an exam week (input) and a timetable (options, with optional `"title"`,
+/// `"notes"` and `"seating"`, a seating as exam-rooms writes it) → the workbook
+/// ([`crate::export::SEATED_SHEETS`] with a seating) and `{"filename", "size", "sheets"}`.
 pub fn exam_xlsx_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>), String> {
     let mut m = read_exam(exam_src)?;
     let t = crate::exam::Timetable::parse(&m, tt_src)?;
@@ -730,10 +731,34 @@ pub fn exam_xlsx_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>), S
         }
     }
     let notes = strings(j.get("notes"));
-    let bytes = crate::export::exam_xlsx(&m, &t, &notes);
+    let seated = seating_in(&m, &t, &j)?;
+    let bytes = crate::export::exam_xlsx(&m, &t, seated.as_ref().map(|(sm, x)| (sm, x)), &notes);
     let title = if m.title.is_empty() { "고사 시간표" } else { m.title.as_str() };
     let filename = file_name(title, "xlsx");
-    Ok((json::to_string(&json::obj([("filename", json::s(&filename)), ("size", json::int(bytes.len()))])), bytes))
+    let sheets: &[&str] = if seated.is_some() { &crate::export::SEATED_SHEETS } else { &crate::export::EXAM_SHEETS };
+    let meta = json::obj([
+        ("filename", json::s(&filename)),
+        ("size", json::int(bytes.len())),
+        ("sheets", arr(sheets, |x| json::s(x))),
+    ]);
+    Ok((json::to_string(&meta), bytes))
+}
+
+/// The seating in options (`"seating"`, as exam-rooms writes it), for timetable `t`.
+fn seating_in(
+    m: &crate::exam::ExamModel,
+    t: &crate::exam::Timetable,
+    j: &Value,
+) -> Result<Option<(crate::seating::SeatModel, crate::seating::Seating)>, String> {
+    match j.get("seating") {
+        None | Some(Value::Null) => Ok(None),
+        Some(v @ Value::Obj(_)) => {
+            refuse_clash(m, t)?;
+            let (setup, x) = crate::seating::Seating::from_value(m, t, v)?;
+            Ok(Some((crate::seating::SeatModel::new(m, t, &setup), x)))
+        }
+        Some(x) => Err(format!("고사실 배정(seating)은 exam-rooms가 쓴 JSON 객체여야 하는데 {}이에요", x.type_name())),
+    }
 }
 
 // ---- exam rooms (고사실 배정) ----------------------------------------------------------
@@ -746,7 +771,13 @@ fn timetable_in(m: &crate::exam::ExamModel, j: &Value) -> Result<crate::exam::Ti
         Some(x @ Value::Arr(_)) => crate::exam::Timetable::from_value(m, &json::obj([("exams", x.clone())]))?,
         _ => return Err(String::from("고사 시간표(timetable)가 없어요")),
     };
-    let r = crate::exam::check(m, &t);
+    refuse_clash(m, &t)?;
+    Ok(t)
+}
+
+/// Seating needs a timetable in which no student sits two exams at once.
+fn refuse_clash(m: &crate::exam::ExamModel, t: &crate::exam::Timetable) -> Result<(), String> {
+    let r = crate::exam::check(m, t);
     if let Some(c) = r.clashes.first() {
         let who = c.students.first().map(|&s| &m.students[s]).map_or(String::from("학생"), |st| {
             let more = if c.students.len() > 1 { format!(" 외 {}명", c.students.len() - 1) } else { String::new() };
@@ -762,7 +793,7 @@ fn timetable_in(m: &crate::exam::ExamModel, j: &Value) -> Result<crate::exam::Ti
             m.slot_name(c.slot)
         ));
     }
-    Ok(t)
+    Ok(())
 }
 
 fn read_options(opts: &str, what: &str) -> Result<Value, String> {

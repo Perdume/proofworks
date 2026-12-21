@@ -1,6 +1,6 @@
 //! The command line: import, bound, solve, check, xlsx and wcnf on a made-up school, then
-//! the exam timetable and exam room commands on its plan, and whatif on a small school,
-//! with the exit codes CLI.md asks for.
+//! the exam timetable and exam room commands on its plan (with the workbook by exam room),
+//! and whatif on a small school, with the exit codes CLI.md asks for.
 
 mod common;
 
@@ -173,6 +173,20 @@ fn cli() {
     assert_eq!(o.status.code(), Some(0), "{}", out(&o));
     let j = line(&o);
     assert_eq!(j.get("findings"), Some(&Value::Arr(vec![])));
+    // the workbook with the seating: rolls and envelopes by exam room
+    let o = run(&["exam-xlsx", &p("exam.json"), &p("tt.json"), "--seating", &p("seat.json"), "-o", &p("고사실.xlsx")]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let sheets = blockplan::table::xlsx_sheets(&std::fs::read(p("고사실.xlsx")).unwrap()).unwrap();
+    assert_eq!(sheets.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), blockplan::export::SEATED_SHEETS);
+    assert_eq!(sheets[2].1[0][2..4], ["고사실", "좌석"]);
+    std::fs::write(p("not.json"), "고사실").unwrap();
+    let o = run(&["exam-xlsx", &p("exam.json"), &p("tt.json"), "--seating", &p("not.json")]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("고사실 배정 파일이 JSON이 아니에요"));
+    assert_eq!(
+        run(&["exam-check", &p("exam.json"), &p("tt.json"), "--seating", &p("seat.json")]).status.code(),
+        Some(2)
+    );
     let fixed = j.get("result").and_then(|r| r.get("report")).and_then(|r| r.get("cost")).cloned();
     let o = run(&["exam-rooms", &p("exam.json"), &p("tt.json"), "--mode", "move", "--polls", "300", "--json"]);
     assert_eq!(o.status.code(), Some(0), "{}", out(&o));

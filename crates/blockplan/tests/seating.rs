@@ -739,3 +739,128 @@ fn ops_json() {
         assert_eq!(solve(opts).unwrap_err(), want);
     }
 }
+
+/// The exam workbook with a seating: every sheet agrees with the seating and its check, both
+/// ways of seating, and through the op as the page calls it.
+#[test]
+fn workbook_by_exam_room() {
+    use blockplan::export::{SEATED_SHEETS, exam_xlsx};
+    use blockplan::table::xlsx_sheets;
+    let (m, t) = school(3, 12, 5);
+    for mode in [Mode::Fixed, Mode::Move] {
+        let mut rooms = classrooms(&m, Some(14));
+        rooms.push(Room { name: String::from("시청각실"), seats: 40 });
+        let setup = Setup { rooms, rules: Rules { mode, ..Rules::default() } };
+        let sm = SeatModel::new(&m, &t, &setup);
+        let s = run(&m, &sm, &polls(300));
+        let (x, r) = (s.seating.as_ref().unwrap(), s.report.as_ref().unwrap());
+        let book = xlsx_sheets(&exam_xlsx(&m, &t, Some((&sm, x)), &[])).unwrap();
+        assert_eq!(book.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), SEATED_SHEETS, "{mode:?}");
+        let sheet = |name: &str| &book.iter().find(|s| s.0 == name).unwrap().1;
+        let room = |k: usize| setup.rooms[k].name.as_str();
+        let student = |id: &str| m.students.iter().position(|st| st.id == id).unwrap();
+        let slot_of = |day: &str, p: &str| {
+            sm.slots.iter().position(|sl| m.days[sl.day].name == day && sl.period.to_string() == p).unwrap()
+        };
+        // 학생별: one room and seat for the week in their own columns, else in each cell
+        let rows = sheet("학생별");
+        let fixed = mode == Mode::Fixed;
+        let first = if fixed { 4 } else { 2 };
+        let want: &[&str] = if fixed { &["학번", "이름", "고사실", "좌석"] } else { &["학번", "이름"] };
+        assert_eq!(rows[0][..first].iter().map(String::as_str).collect::<Vec<_>>(), want);
+        assert_eq!(rows.len(), 1 + m.students.len());
+        for row in &rows[1..] {
+            let s = student(&row[0]);
+            if fixed {
+                let (k, seat) = x.place[s][0];
+                assert_eq!((row[2].as_str(), row[3].as_str()), (room(k), seat.to_string().as_str()));
+            }
+            for (i, cell) in row[first..first + sm.slots.len()].iter().enumerate() {
+                let what = sm.exam_at(s, i).map_or("자습", |e| m.exams[e].id.as_str());
+                let want = match x.at(&sm, s, i) {
+                    None => String::new(),
+                    Some(_) if fixed => what.to_string(),
+                    Some((k, seat)) => format!("{what} ({} {seat}번)", room(k)),
+                };
+                assert_eq!(*cell, want, "{mode:?} {}", row[0]);
+            }
+        }
+        // 고사실 명단: a row for every student in every period they are in a room
+        let rows = sheet("고사실 명단");
+        assert_eq!(rows[0], ["날짜", "교시", "고사실", "좌석", "학번", "이름", "과목"]);
+        assert_eq!(rows.len() - 1, sm.present.iter().map(Vec::len).sum::<usize>());
+        let mut seen = BTreeSet::new();
+        for row in &rows[1..] {
+            let (s, i) = (student(&row[4]), slot_of(&row[0], &row[1]));
+            let (k, seat) = x.at(&sm, s, i).unwrap();
+            assert_eq!((row[2].as_str(), row[3].as_str()), (room(k), seat.to_string().as_str()));
+            assert_eq!(row[6], sm.exam_at(s, i).map_or("자습", |e| m.exams[e].id.as_str()));
+            assert!(seen.insert((i, k, seat)), "one student a seat: {row:?}");
+        }
+        // 시험지 봉투: each exam's papers add up to its takers, room by room as the check has them
+        let rows = sheet("시험지 봉투");
+        let takers = m.takers();
+        for (e, ex) in m.exams.iter().enumerate() {
+            let papers: usize =
+                rows[1..].iter().filter(|r| r[2] == ex.id).map(|r| r[4].parse::<usize>().unwrap()).sum();
+            assert_eq!(papers, takers[e].len(), "{}", ex.id);
+        }
+        for row in &rows[1..] {
+            let (i, k) = (slot_of(&row[0], &row[1]), setup.rooms.iter().position(|q| q.name == row[3]).unwrap());
+            let e = m.exams.iter().position(|q| q.id == row[2]).unwrap();
+            let u = r.uses[k].iter().find(|u| u.slot == i).unwrap();
+            assert_eq!(u.exams.iter().find(|q| q.0 == e).unwrap().1.to_string(), row[4]);
+        }
+        // 고사실 사용: a row for each room in use in each period; its proctors are the cost
+        let rows = sheet("고사실 사용");
+        assert_eq!(rows[0], ["날짜", "교시", "고사실", "좌석", "시험 인원", "과목", "자습 인원", "감독"]);
+        assert_eq!(rows.len() - 1, r.uses.iter().map(Vec::len).sum::<usize>());
+        let staff: u64 = rows[1..].iter().map(|r| r[7].parse::<u64>().unwrap()).sum();
+        assert_eq!(staff, r.cost);
+        // 점검: the seating's verdict and its proctors against the bound
+        let rows = sheet("점검");
+        let find = |k: &str| rows.iter().find(|r| r[0] == k).map(|r| r[1].clone());
+        assert_eq!(find("고사실 배정"), Some(mode.word().to_string()));
+        assert_eq!(find("감독 합계"), Some(format!("{}회 (하한 {}회)", r.cost, s.bound.cost)));
+        assert_eq!(find("고사실 점검"), Some(String::from("모든 조건을 지켰어요")));
+        let periods = rows.iter().filter(|r| r[0] == "교시별 감독").count();
+        assert_eq!(periods, (0..sm.slots.len()).filter(|&i| r.staff[i] > 0 || s.bound.periods[i].staff > 0).count());
+        println!(
+            "seating: workbook of a school of 3 grades x 3 classes x 12, {}: {} rows on 고사실 명단, {} proctors",
+            mode.word(),
+            sheet("고사실 명단").len() - 1,
+            r.cost
+        );
+        // The op, as the page calls it: the seating as exam-rooms writes it.
+        let exam = json::to_string(&m.to_value());
+        let mut tt = match json::obj([("exams", t.to_value(&m))]) {
+            Value::Obj(f) => f,
+            _ => unreachable!(),
+        };
+        tt.push((String::from("seating"), x.to_value(&m, &sm)));
+        let (meta, bytes) = blockplan::ops::exam_xlsx_op(&exam, &json::to_string(&Value::Obj(tt))).unwrap();
+        assert_eq!(xlsx_sheets(&bytes).unwrap(), book, "{mode:?}");
+        let meta = json::parse(&meta).unwrap();
+        assert_eq!(meta.get("sheets"), Some(&Value::Arr(SEATED_SHEETS.iter().map(|s| json::s(s)).collect())));
+    }
+    // Refusals word for word.
+    let exam = json::to_string(&m.to_value());
+    let tt = json::to_string(&t.to_value(&m));
+    let clash = r#"[{"exam":"국어","day":"7/6(화)","period":1},{"exam":"수학","day":"7/6(화)","period":1}]"#;
+    for (opts, want) in [
+        (
+            format!(r#"{{"exams":{tt},"seating":3}}"#),
+            "고사실 배정(seating)은 exam-rooms가 쓴 JSON 객체여야 하는데 integer이에요",
+        ),
+        (
+            format!(r#"{{"exams":{clash},"seating":{{}}}}"#),
+            "시간표에서 10101 외 35명이 국어와 수학을 같은 교시(7/6(화) 1교시)에 봐요 (시간표를 먼저 고쳐 주세요)",
+        ),
+        (
+            format!(r#"{{"exams":{tt},"seating":{{"mode":"move","places":[{{"id":"99999"}}]}}}}"#),
+            "places[0]: 학번 99999인 학생이 없어요",
+        ),
+    ] {
+        assert_eq!(blockplan::ops::exam_xlsx_op(&exam, &opts).unwrap_err(), want);
+    }
+}

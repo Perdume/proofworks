@@ -30,6 +30,7 @@ blockplan exam-xlsx 고사.json 시간표.json --title '1학기 기말고사'
 blockplan exam-proctor 고사.json 시간표.json --first-day 2027-07-06   # for the proctor app
 blockplan exam-rooms 고사.json 시간표.json --mode move -o 고사실.json  # rooms and seats, fewest proctors
 blockplan exam-rooms-check 고사.json 시간표.json 손본고사실.json       # a seating edited by hand
+blockplan exam-xlsx 고사.json 시간표.json --seating 고사실.json        # rolls and envelopes by exam room
 ```
 
 ## Registration files it reads
@@ -294,6 +295,15 @@ to the periods its start leaves room to better. `exam-rooms -o SEATING.json` wri
 seating with its rooms and rules, which `exam-rooms-check` checks again (for example after a
 hand edit).
 
+`exam-xlsx --seating SEATING.json` writes the exam workbook by exam room (eight sheets):
+**학생별** gains each student's room and seat (one room for the week: in two columns; a room
+for each period: in each period's cell, `국어 (2-5 12번)`, or `자습 (2-5 12번)` for a period
+they study), **과목별** each exam's takers by exam room, **고사실 명단** lists each period by
+room and seat (자습 for those studying), **시험지 봉투** counts each exam's papers for the
+rooms it is sat in, the new **고사실 사용** has each room's periods in use (the exams sat in
+it with their sitters, those studying, the proctors) and **점검** adds the rules, the proctors
+against the bound, any rule broken and each period's proctors.
+
 ## CLI
 
 `blockplan import | bound | solve | check | whatif | xlsx | wcnf`, `blockplan exam-draft |
@@ -315,12 +325,13 @@ finding each), and `exam-solve` 3 when nothing was found in the time. `exam-proc
 when the students' 학번s name no homerooms or `--first-day` is no date. `exam-rooms` exits 1
 when no seating can exist (one `blockplan/seat-reason` finding per reason) or the timetable
 has a student sit two exams at once, and 3 when nothing was found in the time;
-`exam-rooms-check` exits 1 with one `blockplan/seat-rule` finding per broken rule.
+`exam-rooms-check` exits 1 with one `blockplan/seat-rule` finding per broken rule, and
+`exam-xlsx --seating` when the seating is not JSON or not one of that week and timetable.
 
 ## WebAssembly
 
 `mem_alloc`, `mem_free` and `op_import`, `op_bound`, `op_solve`, `op_check`, `op_whatif`,
-`op_xlsx`, `op_wcnf`, `op_exam_draft`, `op_exam_bound`, `op_exam_solve`, `op_exam_check`, `op_exam_xlsx`,
+`op_xlsx`, `op_wcnf`, `op_exam_draft`, `op_exam_bound`, `op_exam_solve`, `op_exam_check`, `op_exam_xlsx` (with an optional `"seating"`),
 `op_exam_proctor`, `op_exam_rooms`, `op_exam_rooms_check` (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
 `[u32 LE JSON length][JSON][binary]`), the same protocol as the other bundles. `op_solve`
 imports `env.now_ms()` and `env.progress(ptr, len)` (`{"cost", "plan"}` of each better plan,

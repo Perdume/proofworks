@@ -196,7 +196,7 @@ fn days_without_dates_and_ids_without_classes() {
 #[test]
 fn envelopes_hold_every_paper() {
     let (m, t) = school();
-    let bytes = blockplan::export::exam_xlsx(&m, &t, &[]);
+    let bytes = blockplan::export::exam_xlsx(&m, &t, None, &[]);
     let sheets = blockplan::table::xlsx_sheets(&bytes).unwrap();
     let (name, rows) = &sheets[4];
     assert_eq!(name, "시험지 봉투");

@@ -66,9 +66,12 @@ exam timetable (고사 시간표):
       limit, as few exams as it can beyond the easy number a day.
   blockplan exam-check EXAM.json TT.json [--json]
       Check a timetable (for example one edited by hand).
-  blockplan exam-xlsx EXAM.json TT.json [-o OUT.xlsx] [--title TEXT]
+  blockplan exam-xlsx EXAM.json TT.json [--seating SEATING.json] [-o OUT.xlsx]
+                       [--title TEXT]
       Write the workbook: the timetable, each exam's takers by homeroom, every
       student's timetable, the roll of each period, heavy days, the check.
+      --seating  a seating from exam-rooms: the rolls and envelopes go by exam
+      room and seat, with each room's periods and proctors.
   blockplan exam-proctor EXAM.json TT.json [-o OUT.xlsx] [--title TEXT]
                          [--first-day YYYY-MM-DD]
       Write the workbook the proctor app (시험 감독 배정) reads: the timetable by
@@ -286,7 +289,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     let mut skip: Option<String> = None;
     let mut common: Option<String> = None;
     let mut first_day: Option<String> = None;
-    let (mut room_file, mut mode) = (None::<String>, None::<String>);
+    let (mut room_file, mut mode, mut seating_file) = (None::<String>, None::<String>, None::<String>);
     let (mut own_room, mut no_study) = (false, false);
     let mut it = args[1..].iter();
     let mut rest = false;
@@ -307,6 +310,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             "--common" => common = Some(val("--common")?),
             "--first-day" => first_day = Some(val("--first-day")?),
             "--rooms" if cmd == "exam-rooms" => room_file = Some(val("--rooms")?),
+            "--seating" => seating_file = Some(val("--seating")?),
             "--mode" => mode = Some(val("--mode")?),
             "--own-room" => own_room = true,
             "--no-study" => no_study = true,
@@ -345,6 +349,9 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     }
     if first_day.is_some() && cmd != "exam-proctor" {
         return Err(Fail::Usage(format!("--first-day is an option of exam-proctor, not of {cmd}")));
+    }
+    if seating_file.is_some() && cmd != "exam-xlsx" {
+        return Err(Fail::Usage(format!("--seating is an option of exam-xlsx, not of {cmd}")));
     }
     if (mode.is_some() || own_room || no_study) && cmd != "exam-rooms" {
         return Err(Fail::Usage(format!("--mode, --own-room and --no-study are options of exam-rooms, not of {cmd}")));
@@ -781,7 +788,10 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
         }
         ("exam-xlsx", [exam_path, tt_path]) => {
             let es = read(exam_path);
-            let ts = with_fields(read(tt_path), &[("title", &title)]);
+            let mut ts = with_fields(read(tt_path), &[("title", &title)]);
+            if let Some(p) = &seating_file {
+                ts = with_seating(ts, p)?;
+            }
             let (meta, bytes) =
                 exam_xlsx_op(&es, &ts).map_err(|e| Fail::Input(vec![exam_path.to_string(), tt_path.to_string()], e))?;
             let j = json::parse(&meta).map_err(|_| "internal: meta is not JSON")?;
@@ -957,6 +967,21 @@ fn with_fields(text: String, fields: &[(&str, &Option<String>)]) -> String {
         }
     }
     json::to_string(&Value::Obj(f))
+}
+
+/// The timetable's JSON with the seating file under `"seating"` (a timetable list becomes
+/// `{"exams": [...]}`; text that is not JSON is left for the op to refuse).
+fn with_seating(text: String, path: &str) -> Result<String, Fail> {
+    let seating = json::parse(&read(path))
+        .map_err(|_| Fail::Input(vec![path.to_string()], String::from("고사실 배정 파일이 JSON이 아니에요")))?;
+    let mut f = match json::parse(&text) {
+        Ok(Value::Obj(f)) => f,
+        Ok(x @ Value::Arr(_)) => vec![(String::from("exams"), x)],
+        _ => return Ok(text),
+    };
+    f.retain(|(k, _)| k != "seating");
+    f.push((String::from("seating"), seating));
+    Ok(json::to_string(&Value::Obj(f)))
 }
 
 fn strs<'a>(v: &'a Value, path: &[&str]) -> Vec<&'a str> {

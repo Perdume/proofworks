@@ -279,6 +279,14 @@ fn zip(pkg: &ooxml::Package) -> Vec<u8> {
 pub const EXAM_SHEETS: [&str; 7] =
     ["고사 시간표", "과목별", "학생별", "고사실 명단", "시험지 봉투", "하루 많은 날", "점검"];
 
+/// Sheet names of the exam workbook with a seating (고사실 배정), in order: the rolls and
+/// the envelopes go by exam room, and `고사실 사용` has each room's periods and proctors.
+pub const SEATED_SHEETS: [&str; 8] =
+    ["고사 시간표", "과목별", "학생별", "고사실 명단", "시험지 봉투", "고사실 사용", "하루 많은 날", "점검"];
+
+/// A seating of the exam week (고사실 배정) for the workbook.
+pub type Seated<'a> = (&'a crate::seating::SeatModel, &'a crate::seating::Seating);
+
 /// "2-3" for 학번 20305 (학년, 반 in two digits, 번호 in two), else empty.
 pub fn homeroom(id: &str) -> String {
     let b = id.as_bytes();
@@ -295,17 +303,43 @@ pub fn homeroom(id: &str) -> String {
 /// takers by homeroom, every student's timetable, the roll of each period by homeroom (for
 /// exams sat in the students' own rooms), the envelopes of papers to pack (each exam's count
 /// for each room), the days heavier than wanted, the check. `notes` go on the last sheet.
-pub fn exam_xlsx(m: &crate::exam::ExamModel, t: &crate::exam::Timetable, notes: &[String]) -> Vec<u8> {
+///
+/// With a seating ([`SEATED_SHEETS`]) the students sit where it puts them: each exam's
+/// takers by exam room too, every student's room and seat, the roll of each period by
+/// room and seat (자습 for those studying), the envelopes by exam room, each room's
+/// periods with what is sat in it and its proctors, and the seating's check.
+pub fn exam_xlsx(
+    m: &crate::exam::ExamModel,
+    t: &crate::exam::Timetable,
+    seated: Option<Seated<'_>>,
+    notes: &[String],
+) -> Vec<u8> {
     use crate::exam::{Slot, bound, check};
+    use crate::seating::Mode;
     let slots = m.slots();
     let takers = m.takers();
     let at = |e: usize| t.at.get(e).copied().flatten();
     let in_slot = |s: Slot| -> Vec<usize> { (0..m.exams.len()).filter(|&e| at(e) == Some(s)).collect() };
     let most = m.days.iter().map(|d| d.periods).max().unwrap_or(1);
+    let sheets: &[&str] = if seated.is_some() { &SEATED_SHEETS } else { &EXAM_SHEETS };
+    // the seating's check: which exams each room holds in which period
+    let seat_report = seated.map(|(sm, x)| crate::seating::check(m, sm, x));
+    let fixed = seated.is_some_and(|(sm, _)| sm.setup.rules.mode == Mode::Fixed);
+    let room_name = |r: usize| seated.map_or(String::new(), |(sm, _)| sm.setup.rooms[r].name.clone());
+    // (period index, exam, room, sitters), in that order
+    let mut sat_in: Vec<(usize, usize, usize, usize)> = Vec::new();
+    if let Some(rep) = &seat_report {
+        for (r, uses) in rep.uses.iter().enumerate() {
+            for u in uses {
+                sat_in.extend(u.exams.iter().map(|&(e, k)| (u.slot, e, r, k)));
+            }
+        }
+    }
+    sat_in.sort_unstable();
     let mut w = WorkbookWriter::new();
 
     // 1. The timetable.
-    w.start_sheet(EXAM_SHEETS[0], head(2, Vec::new(), false));
+    w.start_sheet(sheets[0], head(2, Vec::new(), false));
     let title = if m.title.is_empty() { String::from("고사 시간표") } else { m.title.clone() };
     row(&mut w, &[t_(&title)], bold());
     let mut h = vec![t_("날짜")];
@@ -329,9 +363,13 @@ pub fn exam_xlsx(m: &crate::exam::ExamModel, t: &crate::exam::Timetable, notes: 
         row(&mut w, &cells, plain());
     }
 
-    // 2. Each exam, its takers by homeroom.
-    w.start_sheet(EXAM_SHEETS[1], head(1, Vec::new(), true));
-    row(&mut w, &[t_("과목"), t_("날짜"), t_("교시"), t_("응시 인원"), t_("반별 인원")], bold());
+    // 2. Each exam, its takers by homeroom (and by exam room).
+    w.start_sheet(sheets[1], head(1, Vec::new(), true));
+    let mut h = vec![t_("과목"), t_("날짜"), t_("교시"), t_("응시 인원"), t_("반별 인원")];
+    if seated.is_some() {
+        h.push(t_("고사실별 인원"));
+    }
+    row(&mut w, &h, bold());
     let mut order: Vec<usize> = (0..m.exams.len()).collect();
     order.sort_by_key(|&e| (at(e).map_or((usize::MAX, 0), |s| (s.day, s.period)), e));
     for e in order {
@@ -352,12 +390,27 @@ pub fn exam_xlsx(m: &crate::exam::ExamModel, t: &crate::exam::Timetable, notes: 
             Some(s) => (C::T(m.days[s.day].name.clone()), n(s.period)),
             None => (t_("(시간 없음)"), C::E),
         };
-        row(&mut w, &[C::T(m.exams[e].id.clone()), day, period, n(takers[e].len()), C::T(rooms)], plain());
+        let mut cells = vec![C::T(m.exams[e].id.clone()), day, period, n(takers[e].len()), C::T(rooms)];
+        if seated.is_some() {
+            let by_room = sat_in
+                .iter()
+                .filter(|x| x.1 == e)
+                .map(|&(_, _, r, k)| format!("{} {k}명", room_name(r)))
+                .collect::<Vec<_>>()
+                .join(", ");
+            cells.push(C::T(by_room));
+        }
+        row(&mut w, &cells, plain());
     }
 
-    // 3. Every student's timetable.
-    w.start_sheet(EXAM_SHEETS[2], head(1, vec![0], true));
+    // 3. Every student's timetable (with a seating, where they sit: one room and seat for
+    // the week in its own columns, or the room and seat of each period in its cell; 자습
+    // when they study in a room).
+    w.start_sheet(sheets[2], head(1, vec![0], true));
     let mut h = vec![t_("학번"), t_("이름")];
+    if fixed {
+        h.extend([t_("고사실"), t_("좌석")]);
+    }
     h.extend(slots.iter().map(|&s| C::T(m.slot_name(s))));
     h.push(t_("하루 최다"));
     row(&mut w, &h, bold());
@@ -366,24 +419,68 @@ pub fn exam_xlsx(m: &crate::exam::ExamModel, t: &crate::exam::Timetable, notes: 
     for &s in &by_student {
         let st = &m.students[s];
         let mut cells = vec![C::T(st.id.clone()), C::T(st.name.clone())];
-        let mut per_day = vec![0usize; m.days.len()];
-        for &slot in &slots {
-            match st.exams.iter().find(|&&e| at(e) == Some(slot)) {
-                Some(&e) => {
-                    per_day[slot.day] += 1;
-                    cells.push(C::T(m.exams[e].id.clone()));
-                }
-                None => cells.push(C::E),
+        if let (true, Some((_, x))) = (fixed, seated) {
+            match x.place.get(s).and_then(|p| p.first()) {
+                Some(&(r, seat)) => cells.extend([C::T(room_name(r)), n(seat)]),
+                None => cells.extend([C::E, C::E]),
             }
+        }
+        let mut per_day = vec![0usize; m.days.len()];
+        for (i, &slot) in slots.iter().enumerate() {
+            let exam = st.exams.iter().find(|&&e| at(e) == Some(slot)).copied();
+            if exam.is_some() {
+                per_day[slot.day] += 1;
+            }
+            let place = seated.and_then(|(sm, x)| x.at(sm, s, i));
+            let what = exam.map_or("자습", |e| m.exams[e].id.as_str());
+            cells.push(match (exam, place) {
+                (_, Some((r, seat))) if !fixed => C::T(format!("{what} ({} {seat}번)", room_name(r))),
+                (None, None) => C::E,
+                _ => C::T(what.to_string()),
+            });
         }
         cells.push(n(per_day.iter().max().copied().unwrap_or(0)));
         row(&mut w, &cells, plain());
     }
 
-    // 4. The roll of each period by homeroom.
-    w.start_sheet(EXAM_SHEETS[3], head(1, vec![3], true));
-    row(&mut w, &[t_("날짜"), t_("교시"), t_("반"), t_("학번"), t_("이름"), t_("과목")], bold());
-    for &slot in &slots {
+    // 4. The roll of each period by homeroom (with a seating, by room and seat).
+    match seated {
+        None => {
+            w.start_sheet(sheets[3], head(1, vec![3], true));
+            row(&mut w, &[t_("날짜"), t_("교시"), t_("반"), t_("학번"), t_("이름"), t_("과목")], bold());
+        }
+        Some(_) => {
+            w.start_sheet(sheets[3], head(1, vec![4], true));
+            let h = [t_("날짜"), t_("교시"), t_("고사실"), t_("좌석"), t_("학번"), t_("이름"), t_("과목")];
+            row(&mut w, &h, bold());
+        }
+    }
+    for (i, &slot) in slots.iter().enumerate() {
+        let day = || C::T(m.days[slot.day].name.clone());
+        if let Some((sm, x)) = seated {
+            let mut here: Vec<(usize, u32, usize)> =
+                (0..m.students.len()).filter_map(|s| x.at(sm, s, i).map(|(r, seat)| (r, seat, s))).collect();
+            here.sort_by(|a, b| {
+                (a.0, a.1)
+                    .cmp(&(b.0, b.1))
+                    .then_with(|| natural(&m.students[a.2].id).cmp(&natural(&m.students[b.2].id)))
+            });
+            for (r, seat, s) in here {
+                let st = &m.students[s];
+                let what = sm.exam_at(s, i).map_or("자습", |e| m.exams[e].id.as_str());
+                let cells = [
+                    day(),
+                    n(slot.period),
+                    C::T(room_name(r)),
+                    n(seat),
+                    C::T(st.id.clone()),
+                    C::T(st.name.clone()),
+                    t_(what),
+                ];
+                row(&mut w, &cells, plain());
+            }
+            continue;
+        }
         let mut sitting: Vec<(usize, usize)> = Vec::new();
         for &e in &in_slot(slot) {
             sitting.extend(takers[e].iter().map(|&s| (s, e)));
@@ -394,7 +491,7 @@ pub fn exam_xlsx(m: &crate::exam::ExamModel, t: &crate::exam::Timetable, notes: 
             row(
                 &mut w,
                 &[
-                    C::T(m.days[slot.day].name.clone()),
+                    day(),
                     n(slot.period),
                     C::T(homeroom(&st.id)),
                     C::T(st.id.clone()),
@@ -407,10 +504,23 @@ pub fn exam_xlsx(m: &crate::exam::ExamModel, t: &crate::exam::Timetable, notes: 
     }
 
     // 5. The envelopes to pack: the papers of each exam for each room, the students sitting
-    // it in their homerooms.
-    w.start_sheet(EXAM_SHEETS[4], head(1, Vec::new(), true));
+    // it in their homerooms (with a seating, in the rooms it puts them).
+    w.start_sheet(sheets[4], head(1, Vec::new(), true));
     row(&mut w, &[t_("날짜"), t_("교시"), t_("과목"), t_("고사실"), t_("부수")], bold());
-    for &slot in &slots {
+    if seated.is_some() {
+        for &(i, e, r, k) in &sat_in {
+            let slot = slots[i];
+            let cells = [
+                C::T(m.days[slot.day].name.clone()),
+                n(slot.period),
+                C::T(m.exams[e].id.clone()),
+                C::T(room_name(r)),
+                n(k),
+            ];
+            row(&mut w, &cells, plain());
+        }
+    }
+    for &slot in slots.iter().filter(|_| seated.is_none()) {
         for e in in_slot(slot) {
             let mut by: Vec<(String, usize)> = Vec::new();
             for &s in &takers[e] {
@@ -438,9 +548,43 @@ pub fn exam_xlsx(m: &crate::exam::ExamModel, t: &crate::exam::Timetable, notes: 
         }
     }
 
-    // 6. Days heavier than wanted.
+    // 6. With a seating, each room's periods: what is sat in it, who studies, its proctors.
+    if let (Some((sm, _)), Some(rep)) = (seated, &seat_report) {
+        w.start_sheet(sheets[5], head(1, vec![2], true));
+        let h = [
+            t_("날짜"),
+            t_("교시"),
+            t_("고사실"),
+            t_("좌석"),
+            t_("시험 인원"),
+            t_("과목"),
+            t_("자습 인원"),
+            t_("감독"),
+        ];
+        row(&mut w, &h, bold());
+        let mut used: Vec<(usize, usize, &crate::seating::RoomUse)> =
+            rep.uses.iter().enumerate().flat_map(|(r, us)| us.iter().map(move |u| (u.slot, r, u))).collect();
+        used.sort_by_key(|x| (x.0, x.1));
+        for (i, r, u) in used {
+            let slot = slots[i];
+            let what = u.exams.iter().map(|&(e, k)| format!("{} {k}명", m.exams[e].id)).collect::<Vec<_>>().join(", ");
+            let cells = [
+                C::T(m.days[slot.day].name.clone()),
+                n(slot.period),
+                C::T(room_name(r)),
+                n(sm.setup.rooms[r].seats),
+                n(u.exams.iter().map(|x| x.1).sum::<usize>()),
+                if what.is_empty() { C::E } else { C::T(what) },
+                n(u.study),
+                n(u.staff),
+            ];
+            row(&mut w, &cells, plain());
+        }
+    }
+
+    // 7. Days heavier than wanted.
     let r = check(m, t);
-    w.start_sheet(EXAM_SHEETS[5], head(1, vec![0], true));
+    w.start_sheet(sheets[sheets.len() - 2], head(1, vec![0], true));
     row(&mut w, &[t_("학번"), t_("이름"), t_("날짜"), t_("시험 수"), t_("과목")], bold());
     for l in &r.heavy {
         let st = &m.students[l.student];
@@ -458,8 +602,8 @@ pub fn exam_xlsx(m: &crate::exam::ExamModel, t: &crate::exam::Timetable, notes: 
         );
     }
 
-    // 7. The check.
-    w.start_sheet(EXAM_SHEETS[6], head(1, Vec::new(), false));
+    // 8. The check.
+    w.start_sheet(sheets[sheets.len() - 1], head(1, Vec::new(), false));
     row(&mut w, &[t_("항목"), t_("내용")], bold());
     row(&mut w, &[t_("제목"), C::T(title.clone())], plain());
     row(&mut w, &[t_("시험 날"), C::T(format!("{}일, 시험 시간 {}개", m.days.len(), slots.len()))], plain());
@@ -483,7 +627,66 @@ pub fn exam_xlsx(m: &crate::exam::ExamModel, t: &crate::exam::Timetable, notes: 
     for msg in bound(m).messages(m) {
         row(&mut w, &[t_("미리 알 수 있는 것"), C::T(msg)], plain());
     }
+    if let (Some((sm, _)), Some(rep)) = (seated, &seat_report) {
+        seat_check_rows(&mut w, m, sm, rep);
+    }
     zip(&w.finish())
+}
+
+/// The seating's rows of the check sheet: the rules, the proctors against the bound, the
+/// rules broken, each period's proctors.
+fn seat_check_rows(
+    w: &mut WorkbookWriter,
+    m: &crate::exam::ExamModel,
+    sm: &crate::seating::SeatModel,
+    rep: &crate::seating::SeatReport,
+) {
+    let rules = sm.setup.rules;
+    let b = crate::seating::bound(m, sm);
+    let seats: u64 = sm.setup.rooms.iter().map(|r| u64::from(r.seats)).sum();
+    let own = if rules.own_room {
+        "자기 반 교실에서 시험 봐도 돼요"
+    } else {
+        "자기 반 교실에서는 시험 보지 않아요"
+    };
+    let study = if rules.study {
+        "시험이 없는 교시에도 자기 학년 시험이 있으면 고사실에서 자습해요"
+    } else {
+        "시험이 없는 교시에는 고사실에 오지 않아요"
+    };
+    let lines = [
+        ("고사실 배정", String::from(rules.mode.word())),
+        ("고사실", format!("{}곳, 좌석 {seats}개", sm.setup.rooms.len())),
+        ("자기 반 교실", String::from(own)),
+        ("자습", String::from(study)),
+        ("고사실 감독", format!("시험 보는 고사실 {}명, 자습만 하는 고사실 {}명", rules.exam_staff, rules.study_staff)),
+        ("감독 합계", format!("{}회 (하한 {}회)", rep.cost, b.cost)),
+        (
+            "고사실 점검",
+            if rep.ok() {
+                String::from("모든 조건을 지켰어요")
+            } else {
+                format!("지키지 못한 조건 {}개", rep.problems.len())
+            },
+        ),
+    ];
+    for (k, v) in lines {
+        row(w, &[t_(k), C::T(v)], plain());
+    }
+    for p in &rep.problems {
+        row(w, &[t_("지키지 못한 조건"), C::T(p.clone())], red());
+    }
+    for msg in &b.short {
+        row(w, &[t_("미리 알 수 있는 것"), C::T(msg.clone())], plain());
+    }
+    for (i, &slot) in sm.slots.iter().enumerate() {
+        let rooms = rep.uses.iter().filter(|us| us.iter().any(|u| u.slot == i)).count();
+        if rep.staff[i] == 0 && b.periods[i].staff == 0 {
+            continue;
+        }
+        let v = format!("{}: {}회 (하한 {}회), 고사실 {rooms}곳", m.slot_name(slot), rep.staff[i], b.periods[i].staff);
+        row(w, &[t_("교시별 감독"), C::T(v)], plain());
+    }
 }
 
 fn t_(s: &str) -> C {
