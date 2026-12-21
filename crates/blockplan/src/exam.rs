@@ -1492,7 +1492,28 @@ pub fn draft(p: &crate::project::Project, plan: Option<&blockmodel::Plan>, o: &E
             exams.push(Exam { id: course.id.clone(), day: None, period: None });
         }
     }
-    // Everyone's exams, after the electives.
+    let takers = m
+        .students
+        .iter()
+        .enumerate()
+        .map(|(s, st)| Taker {
+            id: st.id.clone(),
+            name: p.names.get(s).cloned().unwrap_or_default(),
+            exams: takes[s].iter().map(|&c| index[c]).collect(),
+        })
+        .collect();
+    let title = o.title.clone().unwrap_or_else(|| {
+        if p.title.is_empty() { String::from("고사 시간표") } else { format!("{} 고사", p.title) }
+    });
+    build(title, exams, takers, o)
+}
+
+/// The week of these exams and takers with the days, periods and limits of `o`, and its
+/// `common` exams added for every student (after the others; a name that is already an
+/// exam makes that exam everyone's). Fixed days and periods are kept where the days have
+/// them. `o.skip` and `o.title` are the caller's.
+fn build(title: String, mut exams: Vec<Exam>, mut takers: Vec<Taker>, o: &ExamDraft) -> Result<ExamModel, String> {
+    // Everyone's exams, after the others.
     let mut common: Vec<usize> = Vec::new();
     for name in o.common.iter().map(|s| s.trim()).filter(|s| !s.is_empty()) {
         let e = match exams.iter().position(|x| x.id == name) {
@@ -1506,22 +1527,17 @@ pub fn draft(p: &crate::project::Project, plan: Option<&blockmodel::Plan>, o: &E
             common.push(e);
         }
     }
-    let sits: Vec<Vec<usize>> = takes
-        .iter()
-        .map(|list| {
-            let mut v: Vec<usize> = list.iter().map(|&c| index[c]).collect();
-            for &e in &common {
-                if !v.contains(&e) {
-                    v.push(e);
-                }
+    for t in &mut takers {
+        for &e in &common {
+            if !t.exams.contains(&e) {
+                t.exams.push(e);
             }
-            v
-        })
-        .collect();
+        }
+    }
     let periods = o.periods.unwrap_or(3).clamp(1, MAX_PERIODS);
     let max_per_day = o.max_per_day.unwrap_or(periods).clamp(1, MAX_PERIODS);
     let easy_per_day = o.easy_per_day.unwrap_or(2).min(max_per_day);
-    let most = sits.iter().map(Vec::len).max().unwrap_or(0);
+    let most = takers.iter().map(|t| t.exams.len()).max().unwrap_or(0);
     let names: Vec<String> = if o.days.is_empty() {
         let n = if o.day_count > 0 {
             o.day_count
@@ -1529,9 +1545,9 @@ pub fn draft(p: &crate::project::Project, plan: Option<&blockmodel::Plan>, o: &E
             // Enough days for two exams a day each, and a period for each exam of the
             // largest set that pairwise share students.
             let mut pairs: BTreeMap<(usize, usize), u32> = BTreeMap::new();
-            for list in &sits {
-                for (i, &a) in list.iter().enumerate() {
-                    for &b in &list[i + 1..] {
+            for t in &takers {
+                for (i, &a) in t.exams.iter().enumerate() {
+                    for &b in &t.exams[i + 1..] {
                         *pairs.entry((a.min(b), a.max(b))).or_insert(0) += 1;
                     }
                 }
@@ -1546,23 +1562,53 @@ pub fn draft(p: &crate::project::Project, plan: Option<&blockmodel::Plan>, o: &E
     } else {
         o.days.iter().map(|d| d.trim().to_string()).collect()
     };
-    let days = names.into_iter().map(|name| Day { name, periods }).collect();
-    let students = m
+    let days: Vec<Day> = names.into_iter().map(|name| Day { name, periods }).collect();
+    for x in &mut exams {
+        x.day = x.day.filter(|&d| d < days.len());
+        x.period = x.period.filter(|&p| p <= periods);
+    }
+    let em = ExamModel { title, days, exams, students: takers, max_per_day, easy_per_day };
+    // Through JSON once, so a week made here is exactly what the reader accepts.
+    ExamModel::from_value(&em.to_value())
+}
+
+/// The exam week of a grade whose students all sit the same exams (1학년's 공통과목): the
+/// students of a roster ([`crate::import::roster`]), each sitting every exam of `o.common`.
+/// Without `common` the week has the students and no exams yet.
+pub fn roster_week(students: &[(String, String)], o: &ExamDraft) -> Result<ExamModel, String> {
+    let takers =
+        students.iter().map(|(id, name)| Taker { id: id.clone(), name: name.clone(), exams: Vec::new() }).collect();
+    let title = o.title.clone().unwrap_or_else(|| match students_grade(students.iter().map(|s| s.0.as_str())) {
+        Some(g) => format!("{g}학년 고사"),
+        None => String::from("고사 시간표"),
+    });
+    build(title, Vec::new(), takers, o)
+}
+
+/// A week made again with the days, periods, limits and exams of `o`: `o.skip` taken out,
+/// `o.common` added for everyone, the days counted or named afresh (fixed days and periods
+/// kept where the new days have them), its title unless `o.title`. A grade's week drafted
+/// once, then shaped to the school's week each time the settings change.
+pub fn reshape(m: &ExamModel, o: &ExamDraft) -> Result<ExamModel, String> {
+    let skip: Vec<&str> = o.skip.iter().map(|s| s.trim()).collect();
+    let mut index = vec![usize::MAX; m.exams.len()];
+    let mut exams = Vec::new();
+    for (e, x) in m.exams.iter().enumerate() {
+        if !skip.contains(&x.id.as_str()) {
+            index[e] = exams.len();
+            exams.push(x.clone());
+        }
+    }
+    let takers = m
         .students
         .iter()
-        .enumerate()
-        .map(|(s, st)| Taker {
-            id: st.id.clone(),
-            name: p.names.get(s).cloned().unwrap_or_default(),
-            exams: sits[s].clone(),
+        .map(|t| Taker {
+            id: t.id.clone(),
+            name: t.name.clone(),
+            exams: t.exams.iter().map(|&e| index[e]).filter(|&e| e != usize::MAX).collect(),
         })
         .collect();
-    let title = o.title.clone().unwrap_or_else(|| {
-        if p.title.is_empty() { String::from("고사 시간표") } else { format!("{} 고사", p.title) }
-    });
-    let em = ExamModel { title, days, exams, students, max_per_day, easy_per_day };
-    // Through JSON once, so a draft is exactly what the reader accepts.
-    ExamModel::from_value(&em.to_value())
+    build(o.title.clone().unwrap_or_else(|| m.title.clone()), exams, takers, o)
 }
 
 // ---- a school's grades as one exam week ----------------------------------------------------
@@ -1570,9 +1616,13 @@ pub fn draft(p: &crate::project::Project, plan: Option<&blockmodel::Plan>, o: &E
 /// The grade of a week's students: the first digit of their five-digit 학번s (20305: 2),
 /// when they all share it.
 pub fn grade_of(m: &ExamModel) -> Option<u32> {
+    students_grade(m.students.iter().map(|s| s.id.as_str()))
+}
+
+fn students_grade<'a>(ids: impl Iterator<Item = &'a str>) -> Option<u32> {
     let mut g = None;
-    for st in &m.students {
-        let b = st.id.as_bytes();
+    for id in ids {
+        let b = id.as_bytes();
         if b.len() == 5 && b.iter().all(u8::is_ascii_digit) && b[0] != b'0' {
             let x = u32::from(b[0] - b'0');
             match g {

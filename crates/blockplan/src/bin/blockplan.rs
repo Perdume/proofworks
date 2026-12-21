@@ -10,7 +10,8 @@ mod cli;
 use blockmodel::json::{self, Value};
 use blockplan::ops::{
     bound_op, check_op, exam_bound_op, exam_check_op, exam_draft_op, exam_merge_op, exam_proctor_op,
-    exam_rooms_check_op, exam_rooms_op, exam_solve_op, exam_xlsx_op, import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
+    exam_rooms_check_op, exam_rooms_op, exam_roster_op, exam_solve_op, exam_xlsx_op, import_op, solve_op, wcnf_op,
+    whatif_op, xlsx_op,
 };
 
 const USAGE: &str = "\
@@ -58,6 +59,12 @@ exam timetable (고사 시간표):
       choices) and the --common exams (everyone's, such as 문학); --days  how
       many days or their names (default: enough for two exams a day each),
       --periods  exam periods a day (default 3).
+  blockplan exam-roster ROSTER.xlsx --common EXAM,... [--days N|NAME,NAME,...]
+                        [--periods N] [--title TEXT] [-o EXAM.json] [--json]
+      The exam week of a grade whose students all sit the same exams (1학년's
+      공통과목): the students of a list (.xlsx, .xls, CSV or text with 학번 and
+      이름, or 학년·반·번호), each sitting every --common exam; --days and
+      --periods as exam-draft's. Merge it with the other grades' weeks.
   blockplan exam-merge EXAM.json EXAM.json... [--shared NAMES] [--title TEXT]
                        [-o EXAM.json] [--json]
       One exam week of several (each grade's, drafted on its own), sat in the
@@ -344,7 +351,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     let allowed: &[&str] = match cmd {
         "import" => &["--blocks", "--rooms", "--max", "--min"],
         "solve" | "exam-solve" | "whatif" => &["--seconds", "--polls"],
-        "exam-draft" => &["--periods"],
+        "exam-draft" | "exam-roster" => &["--periods"],
         "exam-rooms" => &["--seconds", "--polls", "--seats", "--exam-staff", "--study-staff"],
         _ => &[],
     };
@@ -354,8 +361,16 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     if start.is_some() && !matches!(cmd, "solve" | "exam-solve") {
         return Err(Fail::Usage(format!("--start is not an option of {cmd}")));
     }
-    if (days.is_some() || skip.is_some() || common.is_some()) && cmd != "exam-draft" {
-        return Err(Fail::Usage(format!("--days, --skip and --common are options of exam-draft, not of {cmd}")));
+    if skip.is_some() && cmd != "exam-draft" {
+        return Err(Fail::Usage(format!("--skip is an option of exam-draft, not of {cmd}")));
+    }
+    if (days.is_some() || common.is_some()) && !matches!(cmd, "exam-draft" | "exam-roster") {
+        return Err(Fail::Usage(format!(
+            "--days and --common are options of exam-draft and exam-roster, not of {cmd}"
+        )));
+    }
+    if cmd == "exam-roster" && common.as_deref().is_none_or(|c| c.split(',').all(|x| x.trim().is_empty())) {
+        return Err(Fail::Usage(String::from("exam-roster needs --common: the exams every student on the list sits")));
     }
     if shared.is_some() && cmd != "exam-merge" {
         return Err(Fail::Usage(format!("--shared is an option of exam-merge, not of {cmd}")));
@@ -374,7 +389,11 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             return Err(Fail::Usage(format!("--mode is fixed or move, not {x}")));
         }
     }
-    if title.is_some() && !matches!(cmd, "import" | "xlsx" | "exam-draft" | "exam-merge" | "exam-xlsx" | "exam-proctor")
+    if title.is_some()
+        && !matches!(
+            cmd,
+            "import" | "xlsx" | "exam-draft" | "exam-roster" | "exam-merge" | "exam-xlsx" | "exam-proctor"
+        )
     {
         return Err(Fail::Usage(format!("--title is not an option of {cmd}")));
     }
@@ -386,6 +405,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 | "xlsx"
                 | "wcnf"
                 | "exam-draft"
+                | "exam-roster"
                 | "exam-merge"
                 | "exam-solve"
                 | "exam-xlsx"
@@ -706,6 +726,69 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 let fs: Vec<String> = msgs.iter().map(|m| cli::finding_json("blockplan/exam-reason", sev, m)).collect();
                 println!("{}", cli::json_line_all(&inputs, !none, &fs, &report));
                 return Ok(if none { ExitCode::from(1) } else { ExitCode::SUCCESS });
+            }
+            print_exam_overview(&j);
+            if out.is_none() {
+                println!("{exam}");
+            }
+            Ok(if none { ExitCode::from(1) } else { ExitCode::SUCCESS })
+        }
+        ("exam-roster", [path]) => {
+            let list = |v: &Option<String>| {
+                v.as_ref().map(|x| {
+                    let items: Vec<String> =
+                        x.split(',').map(str::trim).filter(|s| !s.is_empty()).map(cli::json_str).collect();
+                    format!("[{}]", items.join(","))
+                })
+            };
+            let days_json = match &days {
+                Some(d) if d.trim().parse::<u32>().is_ok() => Some(d.trim().to_string()),
+                Some(_) => list(&days),
+                None => None,
+            };
+            let opts = opts_json(&[
+                ("days", days_json),
+                ("periods", n("--periods")),
+                ("common", list(&common)),
+                ("title", title.as_deref().map(cli::json_str)),
+            ]);
+            let report =
+                exam_roster_op(&read_bytes(path), &opts).map_err(|e| Fail::Input(vec![path.to_string()], e))?;
+            let j = json::parse(&report).map_err(|_| "internal: report is not JSON")?;
+            let exam = get(&j, &["exam"]).map(json::to_string).unwrap_or_default();
+            if let Some(p) = &out {
+                write(p, exam.as_bytes());
+            }
+            let none = matches!(get(&j, &["bound", "none"]), Some(Value::Bool(true)));
+            if as_json {
+                let sev = if none { "medium" } else { "low" };
+                let fs: Vec<String> = strs(&j, &["table", "warnings"])
+                    .into_iter()
+                    .chain(strs(&j, &["roster", "warnings"]))
+                    .map(|w| cli::finding_json("blockplan/import-note", "low", w))
+                    .chain(
+                        strs(&j, &["bound", "messages"])
+                            .iter()
+                            .map(|m| cli::finding_json("blockplan/exam-reason", sev, m)),
+                    )
+                    .collect();
+                println!("{}", cli::json_line(path, !none, &fs, &report));
+                return Ok(if none { ExitCode::from(1) } else { ExitCode::SUCCESS });
+            }
+            let ids = strs(&j, &["roster", "id_columns"]);
+            println!(
+                "{} 형식, 학생 {}명 ({}번째 줄이 머리글, 학번 {}, 이름 {})",
+                str_of(&j, &["table", "format"]),
+                int_of(&j, &["roster", "students"]),
+                int_of(&j, &["roster", "header_row"]),
+                if ids.is_empty() { String::from("없음") } else { ids.join("·") + "열" },
+                match get(&j, &["roster", "name_column"]) {
+                    Some(Value::Str(c)) => format!("{c}열"),
+                    _ => String::from("없음"),
+                }
+            );
+            for w in strs(&j, &["table", "warnings"]).into_iter().chain(strs(&j, &["roster", "warnings"])) {
+                println!("참고: {w}");
             }
             print_exam_overview(&j);
             if out.is_none() {

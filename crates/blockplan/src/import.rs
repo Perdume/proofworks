@@ -176,8 +176,16 @@ fn cell(row: &[String], c: usize) -> &str {
     row.get(c).map_or("", |s| s.as_str())
 }
 
-/// Read the registration from table rows.
-pub fn import(rows: &[Vec<String>]) -> Result<Registration, String> {
+/// The columns that name a student, under the header row.
+struct Who {
+    header: usize,
+    id_cols: Vec<usize>,
+    name_col: Option<usize>,
+    /// Every column read for who the student is (학번, 학년·반·번호, name).
+    used: Vec<usize>,
+}
+
+fn who(rows: &[Vec<String>]) -> Result<Who, String> {
     let Some(header) = find_header(rows) else {
         return Err("머리글 줄을 찾지 못했어요: 표 위쪽에 '학번'이나 '이름' 칸이 있어야 해요".into());
     };
@@ -199,17 +207,17 @@ pub fn import(rows: &[Vec<String>]) -> Result<Registration, String> {
     }
     let used: Vec<usize> =
         id_cols.iter().copied().chain(name_col).chain(grade_col).chain(class_col).chain(number_col).collect();
-    let data_all: Vec<usize> = (0..width).filter(|c| !used.contains(c) && !ignored_header(h(*c))).collect();
-    let body = &rows[header + 1..];
-    let mut warnings = Vec::new();
+    Ok(Who { header, id_cols, name_col, used })
+}
 
-    // The student's id: 학번, or 학년·반·번호 put together, or the name.
-    let id_of = |r: &[String]| -> String {
-        match id_cols.len() {
-            0 => norm(cell(r, name_col.unwrap_or(0))),
-            1 => norm(cell(r, id_cols[0])),
+impl Who {
+    /// The student's id: 학번, or 학년·반·번호 put together, or the name.
+    fn id_of(&self, r: &[String]) -> String {
+        match self.id_cols.len() {
+            0 => norm(cell(r, self.name_col.unwrap_or(0))),
+            1 => norm(cell(r, self.id_cols[0])),
             _ => {
-                let parts: Vec<String> = id_cols.iter().map(|&c| norm(cell(r, c))).collect();
+                let parts: Vec<String> = self.id_cols.iter().map(|&c| norm(cell(r, c))).collect();
                 if parts.iter().any(String::is_empty) {
                     return String::new();
                 }
@@ -222,9 +230,24 @@ pub fn import(rows: &[Vec<String>]) -> Result<Registration, String> {
                 }
             }
         }
-    };
+    }
 
-    let ids: Vec<String> = body.iter().map(|r| id_of(r)).collect();
+    fn name_of(&self, r: &[String]) -> String {
+        self.name_col.map(|c| norm(cell(r, c))).unwrap_or_default()
+    }
+}
+
+/// Read the registration from table rows.
+pub fn import(rows: &[Vec<String>]) -> Result<Registration, String> {
+    let w = who(rows)?;
+    let header = w.header;
+    let head = &rows[header];
+    let width = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let h = |c: usize| cell(head, c);
+    let data_all: Vec<usize> = (0..width).filter(|c| !w.used.contains(c) && !ignored_header(h(*c))).collect();
+    let body = &rows[header + 1..];
+    let mut warnings = Vec::new();
+    let ids: Vec<String> = body.iter().map(|r| w.id_of(r)).collect();
     let nonempty = ids.iter().filter(|s| !s.is_empty()).count();
     let mut distinct: Vec<&str> = ids.iter().filter(|s| !s.is_empty()).map(String::as_str).collect();
     distinct.sort_unstable();
@@ -297,7 +320,7 @@ pub fn import(rows: &[Vec<String>]) -> Result<Registration, String> {
                 }
             }
         }
-        let name = name_col.map(|c| norm(cell(r, c))).unwrap_or_default();
+        let name = w.name_of(r);
         match index.get(id) {
             Some(&i) if layout == Layout::Rows => raw[i].extend(picks),
             Some(&i) => {
@@ -395,5 +418,69 @@ pub fn import(rows: &[Vec<String>]) -> Result<Registration, String> {
     if !merged.is_empty() {
         warnings.push(format!("띄어쓰기만 다른 과목 이름을 합쳤어요: {}", merged.join("; ")));
     }
-    Ok(Registration { layout, header, id_cols, name_col, data_cols, students, courses, warnings })
+    Ok(Registration {
+        layout,
+        header,
+        id_cols: w.id_cols,
+        name_col: w.name_col,
+        data_cols,
+        students,
+        courses,
+        warnings,
+    })
+}
+
+/// A list of students (학생 명단): who each is, no courses. For a grade whose students all
+/// sit the same exams (1학년's 공통과목), read for its exam week.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Roster {
+    /// Header row (index into the table's rows).
+    pub header: usize,
+    /// Columns that name the student: 학번, or 학년·반·번호, or the name.
+    pub id_cols: Vec<usize>,
+    /// Name column.
+    pub name_col: Option<usize>,
+    /// `(id, name)` of each student, in table order, each once.
+    pub students: Vec<(String, String)>,
+    /// Notes for the reader.
+    pub warnings: Vec<String>,
+}
+
+/// Read a list of students from table rows: the columns as [`import`] finds them, any other
+/// column left alone.
+pub fn roster(rows: &[Vec<String>]) -> Result<Roster, String> {
+    let w = who(rows)?;
+    let mut students: Vec<(String, String)> = Vec::new();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let (mut no_id, mut twice) = (0usize, 0usize);
+    for r in &rows[w.header + 1..] {
+        let id = w.id_of(r);
+        if id.is_empty() {
+            if w.used.iter().any(|&c| !cell(r, c).trim().is_empty()) {
+                no_id += 1;
+            }
+            continue;
+        }
+        if !seen.insert(id.clone()) {
+            twice += 1;
+            continue;
+        }
+        students.push((id, w.name_of(r)));
+    }
+    let mut warnings = Vec::new();
+    if w.id_cols.is_empty() {
+        warnings.push(String::from(
+            "학번 칸이 없어 이름으로 학생을 구별해요: 고사실 배정에는 학번(또는 학년·반·번호)이 있어야 해요",
+        ));
+    }
+    if no_id > 0 {
+        warnings.push(format!("학번(또는 이름)이 비어 있는 줄 {no_id}개는 뺐어요"));
+    }
+    if twice > 0 {
+        warnings.push(format!("같은 학생이 두 번 나온 줄 {twice}개는 한 번으로 셌어요"));
+    }
+    if students.is_empty() {
+        return Err("학생을 찾지 못했어요".into());
+    }
+    Ok(Roster { header: w.header, id_cols: w.id_cols, name_col: w.name_col, students, warnings })
 }

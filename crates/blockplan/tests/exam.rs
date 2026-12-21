@@ -11,7 +11,7 @@ use std::time::Instant;
 
 use blockplan::exam::{
     Day, Exam, ExamDraft, ExamModel, ExamOptions, ExamSolved, Slot, Taker, Timetable, bound, check, draft, encode,
-    grade_of, merge, solve,
+    grade_of, merge, reshape, roster_week, solve,
 };
 use blockplan::solve::{SolveOptions, Status};
 use common::*;
@@ -635,4 +635,92 @@ fn random_grades_merged_keep_their_rules() {
     println!(
         "exam: 60 random merges of 2 to 4 grades, every student's papers by the merged names, {solved} solved and read back for each grade"
     );
+}
+
+#[test]
+fn a_grade_of_common_exams_and_weeks_shaped_again() {
+    // 1학년: 4 classes of 30, every student sits the same six exams.
+    let students: Vec<(String, String)> =
+        (1..=4).flat_map(|c| (1..=30).map(move |n| (format!("1{c:02}{n:02}"), format!("학생{c}-{n}")))).collect();
+    let common: Vec<String> =
+        ["공통국어1", "공통수학1", "공통영어1", "한국사1", "통합사회1", "통합과학1"].map(String::from).to_vec();
+    let o = ExamDraft { common: common.clone(), ..ExamDraft::default() };
+    let first = roster_week(&students, &o).unwrap();
+    assert_eq!(first.title, "1학년 고사");
+    assert_eq!(grade_of(&first), Some(1));
+    assert_eq!(first.exams.iter().map(|x| x.id.clone()).collect::<Vec<_>>(), common);
+    assert_eq!(first.days.len(), 3, "six exams at two a day");
+    assert!(first.students.iter().all(|s| s.exams == (0..6).collect::<Vec<_>>()));
+    assert_eq!(first.students[31].name, "학생2-2");
+    let (s, _) = run(&first, &polls(2_000));
+    assert_eq!((s.status, s.cost), (Status::Optimal, Some(0)));
+    // Without common exams: the students and no exams yet; shaped with them, the same week.
+    let bare = roster_week(&students, &ExamDraft::default()).unwrap();
+    assert!(bare.exams.is_empty() && bare.students.len() == 120);
+    assert_eq!(reshape(&bare, &o).unwrap(), first);
+
+    // A grade's week drafted once and shaped again is the week drafted with those settings.
+    let p = project_for(&kids(41, 150, 4), 5, 6);
+    let base = draft(&p, None, &ExamDraft::default()).unwrap();
+    let names: Vec<String> = base.exams.iter().map(|x| x.id.clone()).collect();
+    for o in [
+        ExamDraft::default(),
+        ExamDraft {
+            skip: vec![names[0].clone(), String::from("없는 과목")],
+            common: vec![String::from("문학"), names[1].clone()],
+            day_count: 4,
+            periods: Some(4),
+            ..ExamDraft::default()
+        },
+        ExamDraft {
+            days: ["월", "화", "수", "목", "금"].map(String::from).to_vec(),
+            max_per_day: Some(2),
+            easy_per_day: Some(1),
+            title: Some(String::from("기말")),
+            ..ExamDraft::default()
+        },
+        // a skipped course that is also everyone's: one exam for all, after the others
+        ExamDraft { skip: vec![names[2].clone()], common: vec![names[2].clone()], ..ExamDraft::default() },
+    ] {
+        assert_eq!(reshape(&base, &o).unwrap(), draft(&p, None, &o).unwrap(), "{o:?}");
+    }
+    // Fixed days and periods stay where the new days have them.
+    let mut fixed = first.clone();
+    fixed.exams[0].day = Some(2);
+    fixed.exams[0].period = Some(3);
+    fixed.exams[1].period = Some(3);
+    let kept = reshape(&fixed, &ExamDraft { day_count: 3, ..ExamDraft::default() }).unwrap();
+    assert_eq!((kept.exams[0].day, kept.exams[0].period, kept.exams[1].period), (Some(2), Some(3), Some(3)));
+    let short = reshape(&fixed, &ExamDraft { day_count: 2, periods: Some(2), ..ExamDraft::default() }).unwrap();
+    assert_eq!((short.exams[0].day, short.exams[0].period, short.exams[1].period), (None, None, None));
+
+    // With the 2학년 week (its own days, more than 1학년's): one school week, the grades'
+    // exams sharing periods.
+    let second = base;
+    assert!(second.days.len() > first.days.len());
+    let mg = merge(&[second.clone(), first.clone()], &[]).unwrap();
+    assert!(mg.renamed.is_empty(), "no exam of one name in both grades");
+    assert_eq!(mg.model.students.len(), 270);
+    assert_eq!(mg.model.exams.len(), second.exams.len() + 6);
+    let (s, _) = run(&mg.model, &polls(5_000));
+    let t = s.timetable.unwrap();
+    assert!(check(&mg.model, &t).feasible());
+    let shared_periods = mg
+        .model
+        .slots()
+        .iter()
+        .filter(|&&x| {
+            (0..second.exams.len()).any(|e| t.at[e] == Some(x))
+                && (second.exams.len()..mg.model.exams.len()).any(|e| t.at[e] == Some(x))
+        })
+        .count();
+    println!(
+        "exam: 1학년 120 (6 common exams) with 2학년 150 ({} exams) in {} days of 3: {:?}, {} over two a day, {} periods with both grades",
+        second.exams.len(),
+        second.days.len(),
+        s.status,
+        s.cost.unwrap(),
+        shared_periods
+    );
+    assert!(shared_periods > 0);
 }

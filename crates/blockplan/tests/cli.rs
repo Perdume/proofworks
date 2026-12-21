@@ -126,6 +126,37 @@ fn cli() {
         "{}",
         String::from_utf8_lossy(&o.stderr)
     );
+    // 1학년 from its list of students, every student sitting the common exams, merged too.
+    let mut roster = String::from("학번,이름,비고\n");
+    for c in 1..=8 {
+        for n in 1..=30 {
+            roster.push_str(&format!("1{c:02}{n:02},학생{c}-{n},\n"));
+        }
+    }
+    std::fs::write(p("1학년.csv"), &roster).unwrap();
+    let o = run(&[
+        "exam-roster",
+        &p("1학년.csv"),
+        "--common",
+        "공통국어1,공통수학1,공통영어1,한국사1",
+        "--days",
+        "7",
+        "-o",
+        &p("exam1.json"),
+    ]);
+    assert_eq!(o.status.code(), Some(0), "{}{}", out(&o), String::from_utf8_lossy(&o.stderr));
+    assert!(out(&o).contains("학생 240명 (1번째 줄이 머리글, 학번 A열, 이름 B열)"), "{}", out(&o));
+    assert!(out(&o).contains("공통수학1 240명"), "{}", out(&o));
+    let o = run(&["exam-roster", &p("1학년.csv"), "--common", "공통국어1", "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", out(&o));
+    assert_eq!(line(&o).get("roster").and_then(|r| r.get("grade")), Some(&Value::Int(1)));
+    assert_eq!(run(&["exam-roster", &p("1학년.csv")]).status.code(), Some(2), "needs --common");
+    assert_eq!(run(&["exam-roster", &p("1학년.csv"), "--common", "국어", "--skip", "x"]).status.code(), Some(2));
+    let o = run(&["exam-merge", &p("exam1.json"), &p("exam.json"), &p("exam3.json"), "-o", &p("all3.json")]);
+    assert_eq!(o.status.code(), Some(0), "{}{}", out(&o), String::from_utf8_lossy(&o.stderr));
+    assert!(out(&o).contains("학생 720명"), "{}", out(&o));
+    let o = run(&["exam-solve", &p("all3.json"), "--polls", "20000", "-o", &p("tt3.json"), "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", out(&o));
     let o = run(&["exam-xlsx", &p("exam.json"), &p("tt.json"), "-o", &p("고사.xlsx"), "--title", "1학기 기말고사"]);
     assert_eq!(o.status.code(), Some(0));
     let sheets = blockplan::table::xlsx_sheets(&std::fs::read(p("고사.xlsx")).unwrap()).unwrap();

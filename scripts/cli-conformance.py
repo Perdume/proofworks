@@ -264,6 +264,8 @@ JSON_CASES = [
                                        "dropped": [{"student": NASTY, "course": "b"}]}) + "}"]),
     ("blockplan", ["exam-draft", "--json", "--days", "2", "{f:" + json.dumps({"title": NASTY, "blocks": ["A", "B"], "courses": [NASTY, "b"],
                                                                             "students": [{"id": NASTY, "name": NASTY, "courses": [NASTY, "b"]}]}) + "}"]),
+    ("blockplan", ["exam-roster", "--json", "--common", NASTY.replace(",", " "),
+                   "{f:학번,이름\n" + NASTY.replace(",", " ") + "," + NASTY.replace(",", " ") + "\n}"]),
     ("blockplan", ["exam-merge", "--json", "--shared", NASTY.replace(",", " "), "{f:" + json.dumps(EXAM) + "}",
                    "{f:" + json.dumps({**EXAM, "students": [{"id": "s" + NASTY, "exams": [NASTY]}]}) + "}"]),
     ("blockplan", ["exam-bound", "--json", "{f:" + json.dumps(EXAM) + "}"]),

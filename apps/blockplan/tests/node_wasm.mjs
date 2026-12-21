@@ -4,9 +4,9 @@
 // course names in the cells, and as a row per choice) read into the same projects; then for
 // the example school the same counts before solving, the same plan (deterministic poll
 // budget), the same check of it and byte-identical workbooks; the exam week of that plan
-// drafted, merged with another grade's week, solved, checked and written the same, its exam
-// rooms seated, checked and written the same; what one change would buy on a small
-// school the same; WCNF, errors, and a 2 s time limit that ends on time.
+// drafted, merged with other grades' weeks (one from a list of students), solved, checked
+// and written the same, its exam rooms seated, checked and written the same; what one change
+// would buy on a small school the same; WCNF, errors, and a 2 s time limit that ends on time.
 // usage: node node_wasm.mjs DIST_DIR CLI_BIN
 import fs from 'node:fs';
 import path from 'node:path';
@@ -159,6 +159,28 @@ else {
       if (mw.students !== 384 || mw.exams.length !== 2 * ids.length - 1 || mw.renamed.length !== 2 * (ids.length - 1)) fail(`exam_merge: ${mw.students} students, ${mw.exams.length} exams, ${mw.renamed.length} renamed`);
       if (mw.exams.find((e) => e.id === '영어Ⅰ')?.takers !== 384) fail('the shared exam is not one paper for both grades');
     }
+    // 1학년 from its list of students (학번 1xxxx), every student sitting the common exams =
+    // CLI exam-roster; the school's week drafted at once (with "grades": that list's week and
+    // the 3학년 copy, each with its own common exams) = CLI exam-draft and exam-merge
+    const roster1 = ['학년,반,번호,이름', ...rows.slice(1).map((r) => ['1', r[1], r[2], r[3]].join(','))].join('\n');
+    const rf = path.join(tmp, 'roster1.csv');
+    fs.writeFileSync(rf, roster1);
+    const COMMON1 = ['공통국어1', '공통수학1', '공통영어1', '한국사1'];
+    const r1 = call('exam_roster', new TextEncoder().encode(roster1), { common: COMMON1, days: DAYS }).meta;
+    if (r1.error) fail(`exam_roster: ${r1.error}`);
+    else {
+      if (!same(r1, strip(JSON.parse(cli('exam-roster', rf, '--common', COMMON1.join(','), '--days', DAYS.join(','), '--json'))))) fail('exam_roster differs from the CLI');
+      if (r1.roster.students !== 192 || r1.roster.grade !== 1 || r1.exams.some((e) => e.takers !== 192)) fail(`exam_roster: ${JSON.stringify(r1.roster)}`);
+      const bare = call('exam_roster', new TextEncoder().encode(roster1), {}).meta;
+      const grades = [{ week: bare.exam, common: COMMON1 }, { week: JSON.parse(third), common: ['문학', '영어Ⅰ'], skip: ['정보'] }];
+      const sw = call('exam_draft', project, { plan, days: DAYS, common: ['문학', '영어Ⅰ'], skip: ['정보'], grades, shared: ['영어Ⅰ'] }).meta;
+      const f1 = path.join(tmp, 'exam1.json');
+      fs.writeFileSync(f1, JSON.stringify(r1.exam));
+      const swCli = strip(JSON.parse(cli('exam-merge', ef, f1, f3, '--shared', '영어Ⅰ', '--json')));
+      if (sw.error) fail(`exam_draft with grades: ${sw.error}`);
+      else if (!same(sw, swCli)) fail('exam_draft with grades differs from exam-draft and exam-merge');
+      else if (sw.students !== 576 || sw.exams.find((e) => e.id === '영어Ⅰ')?.takers !== 384 || sw.exams.find((e) => e.id === '공통국어1')?.takers !== 192) fail(`the school's week: ${sw.students} students`);
+    }
     const es = call('exam_solve', exam, { polls: POLLS }).meta;
     const esCli = JSON.parse(cli('exam-solve', ef, '--polls', String(POLLS), '--json'));
     if (es.error || !es.result) fail(`exam_solve: ${es.error || es.words}`);
@@ -236,7 +258,7 @@ else {
       const againCli = JSON.parse(cli('exam-solve', ef, '--polls', '500', '--start', tf, '--json'));
       if (!same(strip(again), strip(againCli))) fail('exam_solve from a timetable differs from the CLI');
       if (again.started !== es.cost || !(again.cost <= es.cost)) fail(`exam_solve from a timetable began at ${again.started}, ended at ${again.cost}; the timetable costs ${es.cost}`);
-      console.log(`blockplan app: the exam week of that plan (${ids.length} exams, ${DAYS.length} days of 3 periods, 문학 and 영어Ⅰ for everyone, no exam for 정보): draft, bound, merging it with a 3학년 copy, solve (${es.status}, ${es.cost} over two a day), check, .xlsx, the proctoring workbook and solving again from the timetable = CLI`);
+      console.log(`blockplan app: the exam week of that plan (${ids.length} exams, ${DAYS.length} days of 3 periods, 문학 and 영어Ⅰ for everyone, no exam for 정보): draft, bound, merging it with a 3학년 copy and a 1학년 roster, solve (${es.status}, ${es.cost} over two a day), check, .xlsx, the proctoring workbook and solving again from the timetable = CLI`);
     }
   }
 }
@@ -311,7 +333,7 @@ if (!wtext.startsWith('c ') || !wtext.includes(`${wc.meta.vars}`)) fail('wcnf he
 if (wtext.split('\n').filter((l) => /^(h|\d)/.test(l)).length !== wc.meta.hard + wc.meta.soft) fail('wcnf clause count');
 const noDays = JSON.stringify({ days: [], exams: [], students: [] });
 for (const [op, input, opts] of [['import', '', {}], ['import', 'PK\u0003\u0004broken', {}], ['bound', '{', {}], ['solve', '{"blocks": []}', {}], ['check', project, { sections: [{ course: '없는 과목', block: 'A' }] }], ['xlsx', 'null', {}],
-  ['exam_draft', '{', {}], ['exam_merge', '[]', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}], ['exam_proctor', 'null', {}], ['exam_rooms', 'null', {}], ['exam_rooms_check', 'null', {}]]) {
+  ['exam_draft', '{', {}], ['exam_draft', project, { grades: [{ common: ['국어'] }] }], ['exam_roster', 'a,b', {}], ['exam_merge', '[]', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}], ['exam_proctor', 'null', {}], ['exam_rooms', 'null', {}], ['exam_rooms_check', 'null', {}]]) {
   const r = call(op, input, opts).meta;
   if (!r.error) fail(`${op} on bad input should answer {"error"}`);
   else if (!/[가-힣]/.test(r.error)) fail(`${op}: the error is not in Korean: ${r.error}`);

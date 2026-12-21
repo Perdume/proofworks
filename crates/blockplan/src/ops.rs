@@ -9,9 +9,10 @@
 //!   section or one more classroom would buy, each with its plan.
 //! - [`xlsx_op`]: a project and a plan → the workbook.
 //! - [`wcnf_op`]: a project → the MaxSAT instance in DIMACS WCNF.
-//! - the exam timetable: [`exam_draft_op`], [`exam_bound_op`], [`exam_solve_op`],
-//!   [`exam_check_op`], [`exam_xlsx_op`], [`exam_proctor_op`], [`exam_merge_op`]; and its rooms (고사실
-//!   배정): [`exam_rooms_op`], [`exam_rooms_check_op`].
+//! - the exam timetable: [`exam_draft_op`], [`exam_roster_op`], [`exam_merge_op`],
+//!   [`exam_bound_op`], [`exam_solve_op`], [`exam_check_op`], [`exam_xlsx_op`],
+//!   [`exam_proctor_op`]; and its rooms (고사실 배정): [`exam_rooms_op`],
+//!   [`exam_rooms_check_op`].
 
 use blockmodel::json::{self, Value};
 use blockmodel::{Model, Plan, Report, check};
@@ -533,6 +534,13 @@ fn exam_overview(m: &crate::exam::ExamModel) -> Value {
 /// `op_exam_draft`: a project (input) and `{"plan": plan or null, ...}` (the options of
 /// [`exam_draft_options`]) → `{"exam": the exam week, ...counts and reasons}`. With a plan,
 /// each student sits the exams of the sections they are in; without, of their choices.
+///
+/// With `"grades": [{"week", "common", "skip"}, ...]` (other grades' weeks, as exam-draft or
+/// exam-roster made them) the week is the whole school's: each grade's week made again with
+/// these days, periods and limits and its own `common` and `skip`
+/// ([`crate::exam::reshape`]), then all merged after this one ([`crate::exam::merge`], with
+/// `"shared"`), and the answer has `renamed` and `notes` as op_exam_merge's (weeks counted
+/// from 1, this one first).
 pub fn exam_draft_op(project_src: &str, opts: &str) -> Result<String, String> {
     let p = read_project(project_src)?;
     let j = json::parse(opts).unwrap_or(Value::Null);
@@ -542,9 +550,75 @@ pub fn exam_draft_op(project_src: &str, opts: &str) -> Result<String, String> {
         }
         _ => None,
     };
-    let m = crate::exam::draft(&p, plan.as_ref(), &exam_draft_options(&j))?;
+    let o = exam_draft_options(&j);
+    let m = crate::exam::draft(&p, plan.as_ref(), &o)?;
+    let grades: &[Value] = match j.get("grades") {
+        Some(Value::Arr(a)) => a,
+        _ => &[],
+    };
+    if grades.is_empty() {
+        let Value::Obj(mut fields) = exam_overview(&m) else { unreachable!("an object") };
+        fields.insert(0, (String::from("exam"), m.to_value()));
+        return Ok(json::to_string(&Value::Obj(fields)));
+    }
+    let mut weeks = vec![m];
+    for (k, g) in grades.iter().enumerate() {
+        let at = |e: String| format!("더한 학년 {}번째: {e}", k + 1);
+        let week = match g.get("week") {
+            Some(w @ Value::Obj(_)) => crate::exam::ExamModel::from_value(w).map_err(at)?,
+            _ => return Err(at(String::from("고사 주간(\"week\")이 없어요"))),
+        };
+        let go = crate::exam::ExamDraft {
+            skip: strings(g.get("skip")),
+            common: strings(g.get("common")),
+            title: None,
+            ..o.clone()
+        };
+        weeks.push(crate::exam::reshape(&week, &go).map_err(at)?);
+    }
+    merged_json(crate::exam::merge(&weeks, &strings(j.get("shared")))?)
+}
+
+/// `op_exam_roster`: a list of students (bytes of .xlsx, .xls, CSV or pasted text with
+/// 학번 and 이름 columns, or 학년·반·번호) and the options of [`exam_draft_options`] → their
+/// exam week ([`crate::exam::roster_week`]: every student sits each exam of `common`) as
+/// op_exam_draft gives a week, with `table` and `roster` (what was read: `header_row`,
+/// `id_columns`, `name_column`, `students`, `grade` from the 학번s or null, `warnings`).
+pub fn exam_roster_op(bytes: &[u8], opts: &str) -> Result<String, String> {
+    let t = table::read(bytes)?;
+    if t.rows.is_empty() {
+        return Err("표에 내용이 없어요".into());
+    }
+    let r = crate::import::roster(&t.rows)?;
+    let j = json::parse(opts).unwrap_or(Value::Null);
+    let m = crate::exam::roster_week(&r.students, &exam_draft_options(&j))?;
     let Value::Obj(mut fields) = exam_overview(&m) else { unreachable!("an object") };
     fields.insert(0, (String::from("exam"), m.to_value()));
+    fields.push((String::from("table"), table_json(&t, Some(r.header))));
+    fields.push((
+        String::from("roster"),
+        json::obj([
+            ("header_row", json::int(r.header + 1)),
+            ("id_columns", arr(&r.id_cols, |&c| json::s(&col_letter(c)))),
+            ("name_column", r.name_col.map_or(Value::Null, |c| json::s(&col_letter(c)))),
+            ("students", json::int(r.students.len())),
+            ("grade", crate::exam::grade_of(&m).map_or(Value::Null, json::int)),
+            ("warnings", arr(&r.warnings, |w| json::s(w))),
+        ]),
+    ));
+    Ok(json::to_string(&Value::Obj(fields)))
+}
+
+fn merged_json(mg: crate::exam::Merged) -> Result<String, String> {
+    let Value::Obj(mut fields) = exam_overview(&mg.model) else { unreachable!("an object") };
+    fields.insert(0, (String::from("exam"), mg.model.to_value()));
+    fields.push((
+        String::from("renamed"),
+        arr(&mg.renamed, |(k, from, to)| {
+            json::obj([("week", json::int(k + 1)), ("from", json::s(from)), ("to", json::s(to))])
+        }),
+    ));
+    fields.push((String::from("notes"), arr(&mg.notes, |x| json::s(x))));
     Ok(json::to_string(&Value::Obj(fields)))
 }
 
@@ -575,16 +649,7 @@ pub fn exam_merge_op(weeks_src: &str, opts: &str) -> Result<String, String> {
             mg.model.title = t.trim().to_string();
         }
     }
-    let Value::Obj(mut fields) = exam_overview(&mg.model) else { unreachable!("an object") };
-    fields.insert(0, (String::from("exam"), mg.model.to_value()));
-    fields.push((
-        String::from("renamed"),
-        arr(&mg.renamed, |(k, from, to)| {
-            json::obj([("week", json::int(k + 1)), ("from", json::s(from)), ("to", json::s(to))])
-        }),
-    ));
-    fields.push((String::from("notes"), arr(&mg.notes, |x| json::s(x))));
-    Ok(json::to_string(&Value::Obj(fields)))
+    merged_json(mg)
 }
 
 /// `op_exam_bound`: an exam week → exams with their takers and the reasons before solving.

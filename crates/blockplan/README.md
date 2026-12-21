@@ -25,6 +25,7 @@ blockplan xlsx 2학년.json 편성.json                      # 선택과목 블�
 blockplan check 2학년.json 손본편성.json                  # a plan edited by hand, checked again
 blockplan whatif 2학년.json 편성.json --seconds 60        # what one more section, seat or room would buy
 blockplan exam-draft 2학년.json 편성.json --days '7/6(화),7/7(수),7/8(목),7/9(금)' --common 문학,영어Ⅰ -o 고사.json
+blockplan exam-roster 1학년명단.xlsx --common 공통국어1,공통수학1,공통영어1,한국사1 -o 1학년.json
 blockplan exam-merge 1학년.json 고사.json 3학년.json -o 전교.json # the grades' weeks as one, to share rooms
 blockplan exam-solve 고사.json --seconds 30 -o 시간표.json # the exam timetable
 blockplan exam-xlsx 고사.json 시간표.json --title '1학기 기말고사'
@@ -248,6 +249,17 @@ may hold 1학년 and 3학년 at once, and a teacher proctors for every grade. `e
 - Students are matched by 학번: one in two weeks sits the exams of both. The title (or
   `--title`) and the day limits are the first week's, and it notes limits that differ.
 
+A grade whose students all sit the same exams (1학년's 공통과목) has no registration:
+`exam-roster` ([`roster_week`](src/exam.rs)) makes its week from a list of students (.xlsx,
+.xls, CSV or text, the 학번 and 이름 columns found as a registration's, or 학년·반·번호; other
+columns such as 생년월일 are left alone), each student sitting every `--common` exam.
+
+The page does it in one step: `op_exam_draft` with `"grades"` (each grade's week, drafted
+once from its project file, registration or list of students, with its own `common` and
+`skip`) makes each grade's week again with the page's days, periods and limits
+([`reshape`](src/exam.rs): the same as drafting it with those settings, which
+`tests/exam.rs` checks) and merges them after the page's own grade.
+
 The merged week is solved, checked and written as any other. Grades without a student in
 common share periods freely, and every rule of a grade holds in the merged week, so a
 timetable of it is a timetable of each grade's week: `tests/exam.rs` merges 60 random sets
@@ -345,7 +357,7 @@ workbook into the proctor page with a teacher list and assigns.
 ## CLI
 
 `blockplan import | bound | solve | check | whatif | xlsx | wcnf`, `blockplan exam-draft |
-exam-merge | exam-bound | exam-solve | exam-check | exam-xlsx | exam-proctor` and `blockplan exam-rooms |
+exam-roster | exam-merge | exam-bound | exam-solve | exam-check | exam-xlsx | exam-proctor` and `blockplan exam-rooms |
 exam-rooms-check` (`blockplan --help`). `--json`
 prints one JSON line per CLI.md (`input`, `ok`, `findings`: one `blockplan/left-out` per
 left-out choice with its reason and advice, one per broken rule; for `whatif` one
@@ -357,8 +369,9 @@ a setting changed): its sections, blocks and left-out choices are pinned for a m
 when they still fit the project the search goes on from there, so the answer leaves out no
 more choices than that plan (`started` in the JSON is its count). A plan that no longer fits
 is set aside, and the text output says so. `exam-solve --start TT.json` does the same for a
-timetable. The exam commands exit 1 when no timetable can exist (`exam-draft`, `exam-merge`,
-`exam-bound`, `exam-solve`; `exam-merge` also when the weeks cannot be one) or a timetable breaks a hard rule (`exam-check`, one `blockplan/exam-rule`
+timetable. The exam commands exit 1 when no timetable can exist (`exam-draft`, `exam-roster`,
+`exam-merge`, `exam-bound`, `exam-solve`; `exam-roster` also when the list has no students,
+`exam-merge` when the weeks cannot be one, and `exam-roster` exits 2 without `--common`) or a timetable breaks a hard rule (`exam-check`, one `blockplan/exam-rule`
 finding each), and `exam-solve` 3 when nothing was found in the time. `exam-proctor` exits 1
 when the students' 학번s name no homerooms or `--first-day` is no date. `exam-rooms` exits 1
 when no seating can exist (one `blockplan/seat-reason` finding per reason) or the timetable
@@ -370,7 +383,8 @@ that week and timetable.
 ## WebAssembly
 
 `mem_alloc`, `mem_free` and `op_import`, `op_bound`, `op_solve`, `op_check`, `op_whatif`,
-`op_xlsx`, `op_wcnf`, `op_exam_draft`, `op_exam_merge` (a list of weeks; `shared`, `title`), `op_exam_bound`, `op_exam_solve`, `op_exam_check`, `op_exam_xlsx` (with an optional `"seating"`),
+`op_xlsx`, `op_wcnf`, `op_exam_draft` (with `grades` and `shared`, the whole school), `op_exam_roster` (file
+bytes; `common`, `days`, `periods`), `op_exam_merge` (a list of weeks; `shared`, `title`), `op_exam_bound`, `op_exam_solve`, `op_exam_check`, `op_exam_xlsx` (with an optional `"seating"`),
 `op_exam_proctor` (with an optional `"seating"`), `op_exam_rooms`, `op_exam_rooms_check` (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
 `[u32 LE JSON length][JSON][binary]`), the same protocol as the other bundles. `op_solve`
 imports `env.now_ms()` and `env.progress(ptr, len)` (`{"cost", "plan"}` of each better plan,

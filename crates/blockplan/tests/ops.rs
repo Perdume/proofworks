@@ -5,7 +5,9 @@ mod common;
 
 use blockmodel::json::{self, Value};
 use blockplan::export::SHEETS;
-use blockplan::ops::{bound_op, check_op, exam_merge_op, import_op, solve_op, wcnf_op, xlsx_op};
+use blockplan::ops::{
+    bound_op, check_op, exam_draft_op, exam_merge_op, exam_roster_op, import_op, solve_op, wcnf_op, xlsx_op,
+};
 use blockplan::table;
 use common::*;
 
@@ -175,4 +177,87 @@ fn exam_weeks_merge_through_json() {
     assert!(exam_merge_op("3", "{}").unwrap_err().contains("목록"));
     let e = exam_merge_op(&format!("[{two},{{}}]"), "{}").unwrap_err();
     assert!(e.starts_with("2번째 고사 주간:"), "{e}");
+}
+
+#[test]
+fn a_grade_from_its_roster_and_the_school_in_one_draft() {
+    // 1학년 from a list of students (학년·반·번호·성명 and a column that is not a course).
+    let mut rows = vec![["학년", "반", "번호", "성명", "생년월일"].map(String::from).to_vec()];
+    for c in 1..=2 {
+        for n in 1..=3 {
+            rows.push(vec![
+                String::from("1"),
+                c.to_string(),
+                n.to_string(),
+                format!("학생{c}{n}"),
+                format!("2010-0{c}-1{n}"),
+            ]);
+        }
+    }
+    rows.push(["1", "2", "3", "또", ""].map(String::from).to_vec());
+    let bytes = csv(&rows).into_bytes();
+    let j = parse(&exam_roster_op(&bytes, r#"{"common":["공통국어1","공통수학1"," ","공통국어1"],"days":2}"#).unwrap());
+    assert_eq!(int(&j, &["roster", "students"]), 6);
+    assert_eq!(int(&j, &["roster", "grade"]), 1);
+    assert_eq!(int(&j, &["roster", "header_row"]), 1);
+    let ids: Vec<&str> = arr(&j, &["roster", "id_columns"]).iter().map(|c| text(c, &[])).collect();
+    assert_eq!(ids, ["A", "B", "C"]);
+    assert_eq!(text(&j, &["roster", "name_column"]), "D");
+    let warn: Vec<&str> = arr(&j, &["roster", "warnings"]).iter().map(|w| text(w, &[])).collect();
+    assert_eq!(warn, ["같은 학생이 두 번 나온 줄 1개는 한 번으로 셌어요"]);
+    assert_eq!(text(&j, &["table", "format"]), "csv");
+    assert_eq!(text(&j, &["exam", "title"]), "1학년 고사");
+    assert_eq!(arr(&j, &["exam", "days"]).len(), 2);
+    assert_eq!(
+        json::to_string(get(&j, &["exam", "students"])),
+        r#"[{"id":"10101","name":"학생11","exams":["공통국어1","공통수학1"]},{"id":"10102","name":"학생12","exams":["공통국어1","공통수학1"]},{"id":"10103","name":"학생13","exams":["공통국어1","공통수학1"]},{"id":"10201","name":"학생21","exams":["공통국어1","공통수학1"]},{"id":"10202","name":"학생22","exams":["공통국어1","공통수학1"]},{"id":"10203","name":"학생23","exams":["공통국어1","공통수학1"]}]"#
+    );
+    // no common exams: the students, no exams; a table without a 학번 or 이름: says so
+    let bare = parse(&exam_roster_op(&bytes, "{}").unwrap());
+    assert!(arr(&bare, &["exam", "exams"]).is_empty());
+    assert_eq!(arr(&bare, &["exam", "students"]).len(), 6);
+    assert!(exam_roster_op(b"a,b\n1,2\n", "{}").unwrap_err().contains("머리글"));
+    assert!(exam_roster_op(b"", "{}").unwrap_err().contains("내용이 없어요"));
+
+    // The 2학년 project drafts the school's week with 1학년 added: the same as the 2학년
+    // draft merged with 1학년's week shaped to the same settings.
+    let p = csv(&names_rows(&kids(5, 60, 3)));
+    let project = json::to_string(get(&parse(&import_op(p.as_bytes(), r#"{"blocks":4}"#).unwrap()), &["project"]));
+    let opts = r#"{"days":3,"periods":3,"common":["문학"]}"#;
+    let own = parse(&exam_draft_op(&project, opts).unwrap());
+    let grade1 = format!(
+        r#"{{"week":{bare},"common":["공통국어1","공통수학1","문학"]}}"#,
+        bare = json::to_string(get(&bare, &["exam"]))
+    );
+    let school = parse(
+        &exam_draft_op(
+            &project,
+            &format!(r#"{{"days":3,"periods":3,"common":["문학"],"grades":[{grade1}],"shared":["문학"]}}"#),
+        )
+        .unwrap(),
+    );
+    let first3 =
+        parse(&exam_roster_op(&bytes, r#"{"common":["공통국어1","공통수학1","문학"],"days":3,"periods":3}"#).unwrap());
+    let merged = parse(
+        &exam_merge_op(
+            &format!("[{},{}]", json::to_string(get(&own, &["exam"])), json::to_string(get(&first3, &["exam"]))),
+            r#"{"shared":["문학"]}"#,
+        )
+        .unwrap(),
+    );
+    assert_eq!(json::to_string(&school), json::to_string(&merged));
+    assert_eq!(int(&school, &["students"]), 66);
+    let lit = arr(&school, &["exams"]).iter().find(|e| text(e, &["id"]) == "문학").unwrap();
+    assert_eq!(int(lit, &["takers"]), 66, "one 문학 paper for both grades");
+    // without "shared", 문학 is each grade's own
+    let apart =
+        parse(&exam_draft_op(&project, &format!(r#"{{"days":3,"common":["문학"],"grades":[{grade1}]}}"#)).unwrap());
+    let renamed: Vec<(i64, &str, &str)> =
+        arr(&apart, &["renamed"]).iter().map(|r| (int(r, &["week"]), text(r, &["from"]), text(r, &["to"]))).collect();
+    assert_eq!(renamed, [(1, "문학", "문학(2학년)"), (2, "문학", "문학(1학년)")]);
+    // a grade without its week, or a week that does not read, is named in the refusal
+    let e = exam_draft_op(&project, r#"{"grades":[{"common":["국어"]}]}"#).unwrap_err();
+    assert!(e.starts_with("더한 학년 1번째:"), "{e}");
+    let e = exam_draft_op(&project, r#"{"grades":[{"week":{"days":[]}}]}"#).unwrap_err();
+    assert!(e.starts_with("더한 학년 1번째:"), "{e}");
 }

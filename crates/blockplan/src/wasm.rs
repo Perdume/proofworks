@@ -16,8 +16,10 @@
 //! - `op_whatif(project, {"plan", "seconds", "polls", "limit"})`: what one more section, one
 //!   more student per section or one more classroom would buy; `env.progress` hears
 //!   `{"done", "of", "same", "trial"}` after each search (a handful in all, none dropped);
-//! - the exam timetable: `op_exam_draft(project, {"plan", "days", "periods", ...})`,
-//!   `op_exam_bound(exam week)`, `op_exam_solve(exam week, {"seconds", "polls", "start"})`
+//! - the exam timetable: `op_exam_draft(project, {"plan", "days", "periods", ...,
+//!   "grades", "shared"})` (with other grades' weeks, the whole school's),
+//!   `op_exam_roster(file bytes, {"common", "days", ...})` (a grade that sits the same
+//!   exams, from its list of students), `op_exam_bound(exam week)`, `op_exam_solve(exam week, {"seconds", "polls", "start"})`
 //!   (the same imports, `{"cost", "timetable"}` of each better timetable),
 //!   `op_exam_merge([exam week, ...], {"shared"})` (a school's grades as one week),
 //!   `op_exam_check(exam week, timetable)`, `op_exam_xlsx(exam week, timetable)` (binary:
@@ -30,7 +32,8 @@
 
 use crate::ops::{
     bound_op, check_op, error_json, exam_bound_op, exam_check_op, exam_draft_op, exam_merge_op, exam_proctor_op,
-    exam_rooms_check_op, exam_rooms_op, exam_solve_op, exam_xlsx_op, import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
+    exam_rooms_check_op, exam_rooms_op, exam_roster_op, exam_solve_op, exam_xlsx_op, import_op, solve_op, wcnf_op,
+    whatif_op, xlsx_op,
 };
 
 #[cfg(target_arch = "wasm32")]
@@ -176,10 +179,17 @@ pub extern "C" fn op_wcnf(ip: *const u8, il: usize, _op: *const u8, _ol: usize) 
     answer_bytes(wcnf_op(text(ip, il)))
 }
 
-/// The exam week of a project (input), options `{"plan", "days", "periods", ...}`.
+/// The exam week of a project (input), options `{"plan", "days", "periods", ...}` (with
+/// `"grades"`, the whole school's).
 #[unsafe(no_mangle)]
 pub extern "C" fn op_exam_draft(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
     answer(exam_draft_op(text(ip, il), text(op, ol)))
+}
+
+/// The exam week of a list of students (input: file bytes), options `{"common", "days", ...}`.
+#[unsafe(no_mangle)]
+pub extern "C" fn op_exam_roster(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
+    answer(exam_roster_op(slice(ip, il), text(op, ol)))
 }
 
 /// One exam week of several (input: their list), options `{"shared": [names]}`.
