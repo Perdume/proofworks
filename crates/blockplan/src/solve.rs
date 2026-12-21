@@ -10,8 +10,8 @@
 use blockmodel::{Bound, Decoder, Model, Plan, Report, Wcnf, bound, check, decode, encode};
 use satkit::maxsat::{self, Algorithm, Hooks, Options, Outcome};
 
-/// How long to search.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// How long to search, and from where.
+#[derive(Clone, Debug, PartialEq)]
 pub struct SolveOptions {
     /// Time limit in seconds.
     pub seconds: f64,
@@ -19,11 +19,16 @@ pub struct SolveOptions {
     /// in all (the solver polls about every 16 conflicts). The tests use it to compare the
     /// native build with the WebAssembly in the page.
     pub polls: Option<u64>,
+    /// A plan to start from, for example the one on screen before a course was fixed to its
+    /// block. When the solver can complete it (its sections, places and left-out choices
+    /// kept; teachers may change) it is the first plan, so the answer leaves out no more
+    /// choices than it does. A plan that no longer fits the project is ignored.
+    pub start: Option<Plan>,
 }
 
 impl Default for SolveOptions {
     fn default() -> Self {
-        SolveOptions { seconds: 30.0, polls: None }
+        SolveOptions { seconds: 30.0, polls: None, start: None }
     }
 }
 
@@ -94,6 +99,8 @@ pub struct Solved {
     pub improvements: usize,
     /// Re-solving steps taken.
     pub steps: u64,
+    /// The choices the start plan left out, when the search began from it.
+    pub started: Option<u64>,
 }
 
 /// The engine's instance as satkit's.
@@ -140,6 +147,9 @@ pub fn solve(
     let (w, dec) = encode(m).map_err(|e| e.msg)?;
     let size = (w.num_vars, w.hard.len(), w.soft.len());
     let mut run = Run::new(m, &w, &dec, b.drops, opts.polls);
+    if let Some(p) = &opts.start {
+        run.start_from(p, progress);
+    }
     let first = run.go(t0, t0 + limit_ms, now, progress);
     let strict_failed = matches!(first, Outcome::HardUnsat | Outcome::Unknown);
     if !strict_failed || m.allow_drop {
@@ -159,6 +169,9 @@ pub fn solve(
     let (w2, dec2) = encode(&relaxed).map_err(|e| e.msg)?;
     let proven = first == Outcome::HardUnsat;
     let mut run2 = Run::new(&relaxed, &w2, &dec2, if proven { b2.drops.max(1) } else { b2.drops }, opts.polls);
+    if let Some(p) = &opts.start {
+        run2.start_from(p, progress);
+    }
     let t1 = now();
     let second = run2.go(t1, (t0 + limit_ms).max(t1 + 0.3 * limit_ms), now, progress);
     let status = match second {
@@ -174,6 +187,7 @@ pub fn solve(
     let mut out = run2.finish(status, model, b2, size, el);
     out.improvements += run.improvements;
     out.steps += run.steps;
+    out.started = out.started.or(run.started);
     Ok(out)
 }
 
@@ -190,6 +204,7 @@ struct Run<'a> {
     lb: u64,
     improvements: usize,
     steps: u64,
+    started: Option<u64>,
 }
 
 impl<'a> Run<'a> {
@@ -206,7 +221,30 @@ impl<'a> Run<'a> {
             lb,
             improvements: 0,
             steps: 0,
+            started: None,
         }
+    }
+
+    /// Begin with `plan`: pin its sections, places and left-out choices, let the solver
+    /// fill in the rest (teachers, counters) within a small budget, and keep the result if
+    /// the checker agrees. Every later search starts from it.
+    fn start_from(&mut self, plan: &Plan, progress: &mut dyn FnMut(u64, &Plan)) -> bool {
+        let mut sub = self.base.clone();
+        for p in pins_plan(self.m, self.dec, plan) {
+            sub.add_hard(&satkit::lits(&[p]));
+        }
+        let mut polls = 0u64;
+        let mut stop = || {
+            polls += 1;
+            polls >= 200
+        };
+        let o = Options { algorithm: Algorithm::Linear, ..Options::default() };
+        let r = maxsat::solve(&sub, &o, &mut Hooks { terminate: Some(&mut stop), improved: None });
+        let ok = matches!(r.outcome, Outcome::Optimum | Outcome::Feasible) && self.offer(&r.model, progress);
+        if ok {
+            self.started = Some(self.cost);
+        }
+        ok
     }
 
     /// Keep `bits` if the checker agrees they leave fewer choices out.
@@ -239,6 +277,8 @@ impl<'a> Run<'a> {
         // Phase 1: linear search on everything. The instance is lent out of `self` so the
         // improvement hook can keep each better plan as it comes.
         let base = core::mem::take(&mut self.base);
+        // From the start plan when there is one: its cost is the first bound to beat.
+        let hint = self.best.clone();
         let found = core::cell::Cell::new(0u64);
         let (mut polls, mut seen, mut seen_at) = (0u64, 0u64, start);
         let stall_ms = (0.15 * span).max(1500.0);
@@ -261,7 +301,7 @@ impl<'a> Run<'a> {
                 found.set(found.get() + 1);
                 self.offer(bits, progress);
             };
-            let o = Options { algorithm: Algorithm::Linear, ..Options::default() };
+            let o = Options { algorithm: Algorithm::Linear, hint, ..Options::default() };
             maxsat::solve(&base, &o, &mut Hooks { terminate: Some(&mut stop), improved: Some(&mut imp) })
         };
         self.base = base;
@@ -428,6 +468,7 @@ impl<'a> Run<'a> {
             elapsed_ms: el,
             improvements: self.improvements,
             steps: self.steps,
+            started: self.started,
         }
     }
 }
@@ -438,6 +479,64 @@ fn val(bits: &[bool], v: i32) -> bool {
 
 fn lit(bits: &[bool], v: i32) -> i32 {
     if val(bits, v) { v } else { -v }
+}
+
+/// Unit clauses that give a plan's sections (how many of each course in each block), each
+/// student's place for each choice, and the choices it leaves out (a choice in no section);
+/// teachers are free. A plan the encoding cannot express (a section in a block its course
+/// may not use, more sections in a block than the course may have there, a choice left out
+/// where none may be) makes these clauses unsatisfiable rather than wrong.
+pub fn pins_plan(m: &Model, dec: &Decoder, plan: &Plan) -> Vec<i32> {
+    let (nb, nc) = (m.blocks.len(), m.courses.len());
+    let mut count = vec![vec![0usize; nb]; nc];
+    let mut at: Vec<Vec<Option<usize>>> = m.students.iter().map(|s| vec![None; s.courses.len()]).collect();
+    let mut out = Vec::new();
+    for sec in &plan.sections {
+        if sec.course >= nc || sec.block >= nb {
+            continue;
+        }
+        count[sec.course][sec.block] += 1;
+        if !m.courses[sec.course].blocks.contains(&sec.block) {
+            out.push(1);
+            out.push(-1); // a section where its course may not go
+        }
+        for &s in &sec.students {
+            if let Some(i) = m.students.get(s).and_then(|st| st.courses.iter().position(|&c| c == sec.course)) {
+                at[s][i].get_or_insert(sec.block);
+            }
+        }
+    }
+    for (c, course) in m.courses.iter().enumerate() {
+        for &b in &course.blocks {
+            if count[c][b] > course.per_block as usize {
+                out.push(1);
+                out.push(-1);
+            }
+            for k in 0..course.per_block as usize {
+                if let Some(v) = dec.sec_var(c, b, k) {
+                    out.push(if k < count[c][b] { v } else { -v });
+                }
+            }
+        }
+    }
+    for (s, st) in m.students.iter().enumerate() {
+        for (i, &c) in st.courses.iter().enumerate() {
+            for &b in &m.courses[c].blocks {
+                if let Some(v) = dec.take_var(s, i, b) {
+                    out.push(if at[s][i] == Some(b) { v } else { -v });
+                }
+            }
+            match dec.drop_var(s, i) {
+                Some(v) => out.push(if at[s][i].is_none() { v } else { -v }),
+                None if at[s][i].is_none() => {
+                    out.push(1);
+                    out.push(-1);
+                }
+                None => {}
+            }
+        }
+    }
+    out
 }
 
 /// Unit clauses that keep the sections (how many in each block) of every course outside

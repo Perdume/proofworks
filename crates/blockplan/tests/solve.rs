@@ -44,7 +44,7 @@ fn sound(m: &Model, s: &Solved, seen: &[u64]) {
 }
 
 fn polls(n: u64) -> SolveOptions {
-    SolveOptions { seconds: 600.0, polls: Some(n) }
+    SolveOptions { seconds: 600.0, polls: Some(n), start: None }
 }
 
 #[test]
@@ -132,10 +132,51 @@ fn schools_table() {
 }
 
 #[test]
+fn start_plan_is_the_floor() {
+    // The tight school: a short search, then the course of the first section fixed to the
+    // blocks it is in, and a second search from that plan. Its first plan is the start, the
+    // answer leaves out no more, and the course stays where it was fixed.
+    let p = project_for(&kids(22, 120, 5), 5, 6);
+    let (s1, _) = run(&p.model, polls(600));
+    let (plan, c1) = (s1.plan.clone().unwrap(), s1.cost.unwrap());
+    let c = plan.sections[0].course;
+    let mut blocks: Vec<usize> = plan.sections.iter().filter(|x| x.course == c).map(|x| x.block).collect();
+    blocks.sort_unstable();
+    blocks.dedup();
+    let mut fixed = p.model.clone();
+    fixed.courses[c].blocks = blocks.clone();
+    let (s2, seen) = run(&fixed, SolveOptions { start: Some(plan.clone()), ..polls(300) });
+    sound(&fixed, &s2, &seen);
+    assert_eq!(s2.started, Some(c1));
+    assert_eq!(seen.first(), Some(&c1), "the first plan reported is the start");
+    assert!(s2.cost.unwrap() <= c1);
+    assert!(s2.plan.as_ref().unwrap().sections.iter().filter(|x| x.course == c).all(|x| blocks.contains(&x.block)));
+    // A start that no longer fits (the course now kept out of those blocks) is ignored.
+    let mut moved = p.model.clone();
+    moved.courses[c].blocks = (0..moved.blocks.len()).filter(|b| !blocks.contains(b)).collect();
+    let (s3, seen) = run(&moved, SolveOptions { start: Some(plan.clone()), ..polls(300) });
+    sound(&moved, &s3, &seen);
+    assert_eq!(s3.started, None);
+    // When every choice must be placed, a start that leaves some out is used by the relaxed
+    // search that follows.
+    let mut strict = p.model.clone();
+    strict.allow_drop = false;
+    let (s4, seen) = run(&strict, SolveOptions { start: Some(plan), ..polls(300) });
+    assert!(matches!(s4.status, Status::Best | Status::Relaxed), "{:?}", s4.status);
+    assert_eq!(s4.started, Some(c1));
+    assert!(s4.cost.unwrap() <= c1 && seen.first() == Some(&c1));
+    println!(
+        "start plan: 120 students, {c1} left out after 600 polls; a course fixed and 300 more polls from there: {}; every choice required: {}",
+        s2.cost.unwrap(),
+        s4.cost.unwrap()
+    );
+}
+
+#[test]
 fn time_limit_holds() {
     let p = project_for(&kids(13, 240, 5), 5, 10);
     let t0 = Instant::now();
-    let (s, seen) = run(&p.model, SolveOptions { seconds: 2.0, polls: None });
+    let (s, seen) = run(&p.model, SolveOptions { seconds: 2.0, ..SolveOptions::default() });
     let el = t0.elapsed().as_secs_f64();
     sound(&p.model, &s, &seen);
     assert!(el < 4.0, "2 s limit took {el:.1} s");

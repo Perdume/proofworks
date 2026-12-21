@@ -24,10 +24,13 @@ usage:
   blockplan bound PROJECT.json [--json]
       Counts per course and the reasons some choices must be left out, before
       solving, each checkable by hand.
-  blockplan solve PROJECT.json [--seconds S] [--polls N] [-o PLAN.json] [--json]
+  blockplan solve PROJECT.json [--seconds S] [--polls N] [--start PLAN.json]
+                  [-o PLAN.json] [--json]
       Make the plan: sections in blocks, students in sections, as few choices left
       out as it can find, each one explained. --seconds  time limit (default 30);
-      --polls N  deterministic budget instead; -o  write the plan for check and xlsx.
+      --polls N  deterministic budget instead; --start  begin from this plan (for
+      example after fixing a course to its block), so the answer leaves out no
+      more; -o  write the plan for check and xlsx.
   blockplan check PROJECT.json PLAN.json [--json]
       Check a plan (for example one edited by hand) against every rule.
   blockplan xlsx PROJECT.json PLAN.json [-o OUT.xlsx] [--title TEXT]
@@ -207,6 +210,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     let mut num: Vec<(&str, Option<String>)> =
         ["--blocks", "--rooms", "--max", "--min", "--seconds", "--polls"].iter().map(|k| (*k, None)).collect();
     let mut title: Option<String> = None;
+    let mut start: Option<String> = None;
     let mut it = args[1..].iter();
     let mut rest = false;
     while let Some(a) = it.next() {
@@ -220,6 +224,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             "--json" => as_json = true,
             "-o" | "--out" => out = Some(val("-o")?),
             "--title" => title = Some(val("--title")?),
+            "--start" => start = Some(val("--start")?),
             k if num.iter().any(|(n, _)| *n == k) => {
                 let v = val(k)?;
                 let ok =
@@ -244,6 +249,9 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     };
     if let Some((k, _)) = num.iter().find(|(k, v)| v.is_some() && !allowed.contains(k)) {
         return Err(Fail::Usage(format!("{k} is not an option of {cmd}")));
+    }
+    if start.is_some() && cmd != "solve" {
+        return Err(Fail::Usage(format!("--start is not an option of {cmd}")));
     }
     if title.is_some() && !matches!(cmd, "import" | "xlsx") {
         return Err(Fail::Usage(format!("--title is not an option of {cmd}")));
@@ -338,7 +346,17 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
         }
         ("solve", [path]) => {
             let src = read(path);
-            let opts = opts_json(&[("seconds", n("--seconds")), ("polls", n("--polls"))]);
+            let start = match &start {
+                Some(p) => {
+                    let text = read(p);
+                    let v = json::parse(&text)
+                        .map_err(|_| Fail::Input(vec![p.clone()], String::from("시작 편성 파일이 JSON이 아니에요")))?;
+                    Some(json::to_string(&v))
+                }
+                None => None,
+            };
+            let had_start = start.is_some();
+            let opts = opts_json(&[("seconds", n("--seconds")), ("polls", n("--polls")), ("start", start)]);
             let t0 = std::time::Instant::now();
             let mut now = || t0.elapsed().as_secs_f64() * 1000.0;
             let mut progress = |p: &str| {
@@ -375,6 +393,11 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 print_result(r);
             }
             println!("{}", str_of(&j, &["words"]));
+            match get(&j, &["started"]) {
+                Some(Value::Int(c)) => println!("시작 편성(조정 {c}개)에서 출발했어요."),
+                _ if had_start => println!("시작 편성이 지금 설정과 맞지 않아 처음부터 짰어요."),
+                _ => {}
+            }
             let lb = int_of(&j, &["lower_bound"]);
             if result.is_some() && status != "optimal" && lb > 0 {
                 println!("어떤 편성이든 적어도 {lb}개는 조정이 필요해요.");

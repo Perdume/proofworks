@@ -170,6 +170,22 @@ fn draft_and_round_trip() {
     assert!(text.starts_with("{\"title\":\"2학년\""), "{}", &text[..40]);
     let back = project::parse(&text).unwrap();
     assert_eq!(back, p);
+    // What the engine works out is left out, so an edit of max (or of the blocks) is
+    // followed; what a person set stays.
+    assert!(!text.contains("\"sections\"") && !text.contains("\"per_block\"") && !text.contains("\"blocks\":[\"A\""));
+    let edited =
+        text.replace("\"max\":30", "\"max\":20").replacen("{\"id\":\"A\"}", "{\"id\":\"A\"},{\"id\":\"F\"}", 1);
+    let e = project::parse(&edited).unwrap();
+    for (c, course) in e.model.courses.iter().enumerate() {
+        assert_eq!(course.max_sections, e.model.chosen_counts()[c].div_ceil(20), "{}", course.id);
+        assert_eq!(course.blocks.len(), 6, "{} goes in the new block too", course.id);
+    }
+    let mut set = p.clone();
+    set.model.courses[0].blocks = vec![1];
+    set.model.courses[0].min_sections = 1;
+    set.model.courses[1].per_block = 1;
+    let back = project::parse(&blockmodel::json::to_string(&project::to_value(&set))).unwrap();
+    assert_eq!(back, set);
     // Options from the page.
     let o = blockplan::ops::draft_options(
         &blockmodel::json::parse(r#"{"blocks": 7, "rooms": 9, "max": null, "min": "5", "title": " 가 "}"#).unwrap(),

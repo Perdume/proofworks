@@ -7,11 +7,13 @@ are left out (선택 조정). blockplan reads the registration spreadsheet as sc
 solves the [`blockmodel`](../blockmodel) engine's weighted MaxSAT with [`satkit`](../satkit),
 improves the plan by re-solving parts of it, says why each left-out choice is left out and
 what could change, and writes the workbook to print. Names and choices never leave the
-computer. The offline page comes next (`apps/blockplan`); this crate is its engine and a CLI.
+computer. This crate is the engine of the offline page
+[`apps/blockplan`](../../apps/blockplan) (one HTML file) and a CLI.
 
 ```sh
 blockplan import 수강신청.xlsx --blocks 6 --rooms 10 --max 28 --min 5 -o 2학년.json
 blockplan solve 2학년.json --seconds 60 -o 편성.json     # the plan, each left-out choice explained
+blockplan solve 2학년.json --start 편성.json -o 편성2.json # again from that plan (after fixing a course)
 blockplan xlsx 2학년.json 편성.json                      # 선택과목 블록 편성.xlsx
 blockplan check 2학년.json 손본편성.json                  # a plan edited by hand, checked again
 ```
@@ -67,24 +69,33 @@ When every choice must be placed (`allow_drop: false`) and no plan does that, th
 again with leaving out allowed, and the answer says so (`relaxed`). Settings that contradict
 each other (a section that must open but cannot fill, teachers' loads, rooms) give `noplan`.
 Before solving, [`blockmodel::bound`](../blockmodel) gives reasons a person can check by hand
-("홍길동: 고른 과목 3개 중 서로 다른 블록에 넣을 수 있는 것은 2개뿐").
+("홍길동: 고른 과목 3개 중 서로 다른 블록에 넣을 수 있는 것은 2개뿐"; "블록 A, B, C, D의 교실이
+모두 32개라 반은 32개까지인데, 신청 인원대로 열려면 반이 34개 필요해요. 반 2개를 줄이면 가장 적게
+빠지는 경우에도 3명이 빠져요"). Their count is where the search starts its lower bound, so a plan
+that reaches it ends the search as proven: the page's example school (192 students, 4 of 16
+courses, 4 blocks of 8 rooms) reaches 3 and stops in about 11 s of its 30.
 
 Thirty seconds on one core, made-up schools (20 electives, half the students leaning to
 science and half to social studies, sections of 5 to 28, 10 rooms per block):
 
 | school | choices | blockplan | plain linear search |
 |---|---|---|---|
-| 240 students, 5 choices, 6 blocks | 1,200 | 0 left out (proven) | 0 (proven) |
-| 240 students, 5 choices, 5 blocks | 1,200 | 22 left out | 38 |
-| 240 students, 6 choices, 6 blocks | 1,440 | 1 left out | 1 |
-| 300 students, 4 choices, 4 blocks | 1,200 | 131 left out | 175 |
+| 240 students, 5 choices, 6 blocks | 1,200 | 0 left out (proven in 1.5 s) | 0 (proven) |
+| 240 students, 5 choices, 5 blocks | 1,200 | 22 left out (at least 20) | 38 |
+| 240 students, 6 choices, 6 blocks | 1,440 | 1 left out (proven in 14 s) | 1 |
+| 300 students, 4 choices, 4 blocks | 1,200 | 131 to 150 left out (at least 123) | 175 |
 | 60 students, 5 choices, 5 blocks | 300 | 46 left out (at least 7) | 53 |
 
 With as many blocks as choices every student's courses must use every block, which is why
 those rows leave choices out; a school usually adds a block or offers courses in fixed
-groups (a course's allowed blocks). On the 60-student school a separate annealing search
-over where each section goes, ignoring section sizes, finds 44 at best. Another 240-student
-school with 5 blocks reaches 8 to 10 in 30 s (16 to 19 without the hint).
+groups (a course's allowed blocks). The "at least" of the 5-block and 4-block rows is the
+rooms reason, known before the search (50 rooms for the 55 sections the takers need, 40 for
+53), and the 6-choice row is proven when the search reaches the same reason's 1 (60 rooms
+for 61 sections); the 60-student row's 7 is the core-guided search's. The 300-student row
+moves with the clock: five runs gave 131, 131, 147, 147 and 150. On the 60-student school a
+separate annealing search over where each section goes, ignoring section sizes, finds 44 at
+best. Another 240-student school with 5 blocks reaches 8 to 10 in 30 s (16 to 19 without
+the hint).
 
 ## Why a choice is left out
 
@@ -114,7 +125,11 @@ prints one JSON line per CLI.md (`input`, `ok`, `findings`: one `blockplan/left-
 left-out choice with its reason and advice, one per broken rule), then the report the page
 uses. Exit status: 0 nothing left out and every rule kept, 1 choices left out or a rule broken
 or no plan, 2 usage or I/O error, 3 no plan found in the time. `wcnf` writes the instance for
-any MaxSAT solver.
+any MaxSAT solver. `solve --start PLAN.json` begins from a plan (a course fixed to a block,
+a setting changed): its sections, blocks and left-out choices are pinned for a moment, and
+when they still fit the project the search goes on from there, so the answer leaves out no
+more choices than that plan (`started` in the JSON is its count). A plan that no longer fits
+is set aside, and the text output says so.
 
 ## WebAssembly
 
@@ -122,13 +137,19 @@ any MaxSAT solver.
 `op_wcnf` (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
 `[u32 LE JSON length][JSON][binary]`), the same protocol as the other bundles. `op_solve`
 imports `env.now_ms()` and `env.progress(ptr, len)` (`{"cost", "plan"}` of each better plan,
-at most every 250 ms). The JSON of each operation is in [`ops`](src/ops.rs).
+at most every 250 ms); its options are `seconds`, `polls` and `start` (a plan, as `--start`;
+the page sends the plan on screen, so re-solving after fixing a course never ends worse). The JSON of each operation is in [`ops`](src/ops.rs). The project
+JSON leaves out what the engine works out from the rest (a course's blocks when it may use
+all of its kind, its section count when it is what the takers need, `per_block` when it does
+not limit), so an edit of `max`, of the blocks or of the students is followed.
 
 ## Gates
 
 `make verify.blockplan` (about a minute on 4 vCPU): import of every shape and file kind,
 solving (every plan checked by the engine's checker; proven optimum with a spare block; the
 tight case at most 12 left out with a fixed budget where plain linear search leaves 25; the
-same budget gives the same plan; the time limit; relaxed, no plan, nothing found), every
+same budget gives the same plan; the time limit; a start plan is the floor and keeps a fixed
+course; relaxed, no plan, nothing found), every
 reason, the workbook read back, the CLI. `make verify-full.blockplan` adds the comparison with
-plain linear search and the five-school table with a fixed budget.
+plain linear search and the five-school table with a fixed budget. Both also check the page
+(`apps/blockplan`): see its README.

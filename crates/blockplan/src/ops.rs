@@ -228,15 +228,20 @@ pub fn result_json(p: &Project, m: &Model, plan: &Plan, r: &Report) -> Value {
     ])
 }
 
-/// Solve options from JSON (`{"seconds", "polls"}`).
-pub fn solve_options(j: &Value) -> SolveOptions {
+/// Solve options from JSON (`{"seconds", "polls", "start"}`), `start` being a plan of the
+/// model `m` (one that does not read as such is ignored: the search starts afresh).
+pub fn solve_options(j: &Value, m: &Model) -> SolveOptions {
     let d = SolveOptions::default();
     let seconds = match num(j.get("seconds")) {
         Some(s) if s > 0 => (s as f64).min(3600.0),
         _ => d.seconds,
     };
     let polls = num(j.get("polls")).and_then(|p| u64::try_from(p).ok()).filter(|&p| p > 0);
-    SolveOptions { seconds, polls }
+    let start = match j.get("start") {
+        Some(p @ Value::Obj(_)) => Plan::from_json(&judged(m), &json::to_string(p)).ok(),
+        _ => None,
+    };
+    SolveOptions { seconds, polls, start }
 }
 
 /// The report of a solve.
@@ -260,6 +265,7 @@ pub fn solved_json(p: &Project, s: &Solved) -> Value {
         (String::from("elapsed_ms"), json::int(s.elapsed_ms.max(0.0) as u64)),
         (String::from("improvements"), json::int(s.improvements)),
         (String::from("steps"), json::int(s.steps)),
+        (String::from("started"), s.started.map_or(Value::Null, json::int)),
     ];
     if let (Some(plan), Some(r)) = (&s.plan, &s.report) {
         fields.push((String::from("result"), result_json(p, &s.model, plan, r)));
@@ -267,8 +273,10 @@ pub fn solved_json(p: &Project, s: &Solved) -> Value {
     Value::Obj(fields)
 }
 
-/// `op_solve` without the memory plumbing. `progress` gets `{"cost", "plan"}` of each
-/// better plan.
+/// `op_solve` without the memory plumbing, options `{"seconds", "polls", "start"}` (`start`:
+/// a plan to begin from, as `op_check` takes it). `progress` gets `{"cost", "plan"}` of
+/// each better plan; the answer's `started` is the start plan's count of left-out choices
+/// when the search began from it, else null.
 pub fn solve_op(
     project_src: &str,
     opts: &str,
@@ -276,7 +284,7 @@ pub fn solve_op(
     progress: &mut dyn FnMut(&str),
 ) -> Result<String, String> {
     let p = read_project(project_src)?;
-    let o = solve_options(&json::parse(opts).unwrap_or(Value::Null));
+    let o = solve_options(&json::parse(opts).unwrap_or(Value::Null), &p.model);
     let m = &p.model;
     let s = solve(m, &o, now, &mut |cost, plan| {
         // A plan with drops comes from the relaxed model, whose students are the same.

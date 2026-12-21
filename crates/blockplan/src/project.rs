@@ -41,9 +41,35 @@ pub fn parse(text: &str) -> Result<Project, String> {
 }
 
 /// The project as JSON: the model's own JSON with `title` first and each student's name.
+/// A course's `blocks`, `sections` and `per_block` are left out when they are what the
+/// engine would work out anyway (every block of its kind; 0 to as many sections as its
+/// takers need; no limit per block), so they follow later edits of `max` or of the
+/// choices instead of keeping a number worked out from the old ones.
 pub fn to_value(p: &Project) -> Value {
     let Value::Obj(mut fields) = p.model.to_value() else { unreachable!("a model is an object") };
+    let m = &p.model;
+    let chosen = m.chosen_counts();
     for (k, v) in fields.iter_mut() {
+        if k == "courses" {
+            if let Value::Arr(list) = v {
+                for ((c, course), x) in m.courses.iter().enumerate().zip(list.iter_mut()) {
+                    let Value::Obj(f) = x else { continue };
+                    let every = (0..m.blocks.len()).filter(|&b| m.blocks[b].kind == course.kind).count();
+                    let need = match course.max {
+                        _ if chosen[c] == 0 => 0,
+                        Some(mx) => chosen[c].div_ceil(mx),
+                        None => 1,
+                    };
+                    let auto_sections = course.min_sections == 0 && course.max_sections == need;
+                    f.retain(|(key, _)| match key.as_str() {
+                        "blocks" => course.blocks.len() != every,
+                        "sections" => !auto_sections,
+                        "per_block" => course.per_block != course.max_sections,
+                        _ => true,
+                    });
+                }
+            }
+        }
         if k == "students" {
             if let Value::Arr(list) = v {
                 for (s, name) in list.iter_mut().zip(&p.names) {

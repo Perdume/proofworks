@@ -18,26 +18,44 @@
 #              out); 240 students in 5 blocks (as many blocks as choices): at most 12 left out
 #              with a 4,000-poll budget (plain linear search leaves 25 with 4,800); the same
 #              budget gives the same plan; a 2 s limit ends in time; a small school gets a
-#              lower bound from core-guided search; "every choice must be placed" that cannot
-#              be is relaxed and says so; contradicting settings give no plan; no time, no plan
+#              lower bound from core-guided search; a plan to start from is the floor (solved
+#              again after fixing a course: never worse, the course stays; a plan that does not
+#              fit is set aside); "every choice must be placed" that cannot be is relaxed and
+#              says so; contradicting settings give no plan; no time, no plan
 #            - explain: a full section, a course that did not open, a clash with a move that
 #              makes room, a seat the plan already has, no move that would empty a section
 #            - ops: registration .xlsx -> project -> solve -> a hand edit re-checked (the seat it
 #              left is found) -> workbook with six sheets read back cell for cell, same bytes
 #              twice; errors in plain Korean
 #            - cli: import, bound, solve, check, xlsx and wcnf with CLI.md's exit codes
+#   app      apps/blockplan/dist is fresh (rebuilt from src/ around its compressed WASM) and
+#            under 1.5 MB; the page's own inflater = zlib = DecompressionStream; the WASM inside
+#            dist/blockplan.html, run in Node, reads the example school in three shapes as the
+#            CLI does and gives the CLI's counts, plan (deterministic poll budget), check and
+#            .xlsx bytes; solving again from that plan = CLI --start, never worse; bad input
+#            answers {"error"} in Korean; a 2 s time limit ends on time
 #
 # verify-full: verify, then the slow tests (BLOCKPLAN_FULL=1): the tight school against plain
-#   linear search with the same budget, and the README table of five made-up schools
+#   linear search with the same budget, and the README table of five made-up schools; then
+#   (needs Playwright + Chromium) rebuild the WASM and dist, and
+#   e2e      both editions in Chromium from file:// (one with the page's own inflater):
+#            example school, blocks and rules, a new registration and a pasted range over it
+#            (settings kept), stop a long search, solve, look a student up, fix a course and
+#            solve around it, .xlsx = CLI bytes, project file round trip; 0 network requests,
+#            0 console errors
 
 SHELL := /bin/bash
 CARGO ?= cargo
+PY ?= python3
+NODE ?= node
 ROOT := ../..
+APP := $(ROOT)/apps/blockplan
+BIN := $(ROOT)/target/release/blockplan
 LOG := $(ROOT)/target/blockplan-test.log
 
-.PHONY: verify verify-full hygiene wasm test
+.PHONY: verify verify-full hygiene wasm test app dist e2e
 
-verify: hygiene wasm test
+verify: hygiene wasm test app
 
 hygiene:
 	@grep -qx '#!\[deny(unsafe_code)\]' src/lib.rs || { echo 'blockplan: src/lib.rs lacks #![deny(unsafe_code)]'; exit 1; }
@@ -54,8 +72,21 @@ test:
 	@grep -E '^test result' $(LOG) | awk '{p+=$$4; f+=$$6} END {print "blockplan: " p " tests passed, " f " failed"}'
 	@grep -oE '(school|tight|small) [0-9]+x.*|plain linear search, .*|\| (school|[0-9]+ students).*' $(LOG) | sed 's/^/blockplan: /' || true
 
+app:
+	$(CARGO) build -q --release -p blockplan
+	$(PY) $(APP)/build.py --check
+	@if command -v $(NODE) >/dev/null; then $(NODE) $(APP)/tests/node_wasm.mjs $(APP)/dist $(BIN); else echo 'blockplan: node missing, app engine check skipped'; fi
+
 verify-full: hygiene wasm
 	@mkdir -p $(ROOT)/target
 	BLOCKPLAN_FULL=1 $(CARGO) test -q --release -p blockplan -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -E '^test result' $(LOG) | awk '{p+=$$4; f+=$$6} END {print "blockplan: " p " tests passed, " f " failed"}'
 	@grep -oE '(school|tight|small) [0-9]+x.*|plain linear search, .*|\| (school|[0-9]+ students).*' $(LOG) | sed 's/^/blockplan: /' || true
+	$(MAKE) --no-print-directory app dist e2e
+
+dist:
+	$(PY) $(APP)/build.py
+	@git -C $(ROOT) diff --quiet -- apps/blockplan/dist || echo 'blockplan: note: rebuilding the WASM here changed dist/ (toolchain difference); the committed dist still passed `app`'
+
+e2e:
+	$(NODE) $(APP)/tests/e2e.mjs $(APP)/dist $(BIN)
