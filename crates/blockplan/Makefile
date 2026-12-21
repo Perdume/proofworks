@@ -24,6 +24,14 @@
 #              says so; contradicting settings give no plan; no time, no plan
 #            - explain: a full section, a course that did not open, a clash with a move that
 #              makes room, a seat the plan already has, no move that would empty a section
+#            - whatif: what one more section, seat or classroom buys; two small schools word
+#              for word (a section that needs its own room, a bigger class); on 180 students
+#              in 5 blocks of 8 rooms every change's edit of the JSON gives the settings it
+#              was solved with, the plan on screen fits them leaving out as many, every plan
+#              passes the checker, a plan that does not need its change counts for the
+#              unchanged settings, a section with its room that used only the room leaves
+#              out as many as that room; the JSON answer the same twice, sorted by gain, each
+#              plan checked against the project with its edit; refusals in plain Korean
 #            - ops: registration .xlsx -> project -> solve -> a hand edit re-checked (the seat it
 #              left is found) -> workbook with six sheets read back cell for cell, same bytes
 #              twice; errors in plain Korean
@@ -41,16 +49,17 @@
 #              teacher list added, the rota assigned by its solver and checked; against
 #              blockplan's timetable no teacher on duty while their own exam (electives side
 #              by side included) is sat
-#            - cli: import, bound, solve, check, xlsx, wcnf and the exam commands with
-#              CLI.md's exit codes
+#            - cli: import, bound, solve, check, whatif, xlsx, wcnf and the exam commands
+#              with CLI.md's exit codes
 #   app      apps/blockplan/dist is fresh (rebuilt from src/ around its compressed WASM) and
 #            under 1.5 MB; the page's own inflater = zlib = DecompressionStream; the WASM inside
 #            dist/blockplan.html, run in Node, reads the example school in three shapes as the
 #            CLI does and gives the CLI's counts, plan (deterministic poll budget), check and
 #            .xlsx bytes; solving again from that plan = CLI --start, never worse; the exam
 #            week of that plan drafted, bounded, solved, checked and written (both workbooks)
-#            as the CLI does, and a week the annealing works on with the CLI's timetable; bad
-#            input answers
+#            as the CLI does, and a week the annealing works on with the CLI's timetable;
+#            what one change would buy on a small school = CLI whatif, word after each
+#            search, the best change's plan checked with its edit made; bad input answers
 #            {"error"} in Korean; a 2 s time limit ends on time
 #
 # verify-full: verify, then the slow tests (BLOCKPLAN_FULL=1): the tight school against plain
@@ -63,8 +72,10 @@
 #            timetable of that plan (named days, common exams, a course without one, a fixed
 #            exam, solved again from it, a hand move onto a clash and solved away, .xlsx and
 #            the proctoring workbook = CLI bytes, that workbook dropped into the proctor page
-#            with a teacher list and assigned, project file round trip); 0 network requests,
-#            0 console errors
+#            with a teacher list and assigned, project file round trip); a course cut to one
+#            section, solved, what-if run, one more section of it taken (the setting shows
+#            1~2, the plan on screen = its plan = CLI check); 0 network requests, 0 console
+#            errors
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -92,7 +103,7 @@ test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p blockplan -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -E '^test result' $(LOG) | awk '{p+=$$4; f+=$$6} END {print "blockplan: " p " tests passed, " f " failed"}'
-	@grep -oE '(school|tight|small) [0-9]+x.*|plain linear search, .*|\| (school|[0-9]+ students).*|[0-9]+ exams in [0-9]+ periods .*' $(LOG) | sed 's/^/blockplan: /' || true
+	@grep -oE 'what-if: .*|(school|tight|small) [0-9]+x.*|plain linear search, .*|\| (school|[0-9]+ students).*|[0-9]+ exams in [0-9]+ periods .*' $(LOG) | sed 's/^/blockplan: /' || true
 
 app:
 	$(CARGO) build -q --release -p blockplan
@@ -103,7 +114,7 @@ verify-full: hygiene wasm
 	@mkdir -p $(ROOT)/target
 	BLOCKPLAN_FULL=1 $(CARGO) test -q --release -p blockplan -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -E '^test result' $(LOG) | awk '{p+=$$4; f+=$$6} END {print "blockplan: " p " tests passed, " f " failed"}'
-	@grep -oE '(school|tight|small) [0-9]+x.*|plain linear search, .*|\| (school|[0-9]+ students).*' $(LOG) | sed 's/^/blockplan: /' || true
+	@grep -oE 'what-if: .*|(school|tight|small) [0-9]+x.*|plain linear search, .*|\| (school|[0-9]+ students).*' $(LOG) | sed 's/^/blockplan: /' || true
 	$(MAKE) --no-print-directory app dist e2e
 
 dist:

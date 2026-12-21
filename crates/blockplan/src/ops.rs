@@ -5,6 +5,8 @@
 //! - [`bound_op`]: a project → counts per course and the reasons choices must be left out.
 //! - [`solve_op`]: a project → the plan, its check, and each left-out choice explained.
 //! - [`check_op`]: a project and a plan (edited by hand) → the same report.
+//! - [`whatif_op`]: a project and its plan → what one more section, one more student per
+//!   section or one more classroom would buy, each with its plan.
 //! - [`xlsx_op`]: a project and a plan → the workbook.
 //! - [`wcnf_op`]: a project → the MaxSAT instance in DIMACS WCNF.
 
@@ -17,6 +19,7 @@ use crate::import::{Registration, import};
 use crate::project::{self, DraftOptions, Project};
 use crate::solve::{SolveOptions, Solved, Status, solve};
 use crate::table::{self, Table, col_letter};
+use crate::whatif::{NO_BETTER, Trial, WhatIf, candidates, effect, what_if};
 
 fn arr<T>(items: impl IntoIterator<Item = T>, f: impl Fn(T) -> Value) -> Value {
     Value::Arr(items.into_iter().map(f).collect())
@@ -309,6 +312,101 @@ pub fn check_op(project_src: &str, plan_src: &str) -> Result<String, String> {
     let plan = Plan::from_json(&m, plan_src).map_err(|e| e.to_string())?;
     let r = check(&m, &plan).map_err(|e| e.to_string())?;
     Ok(json::to_string(&result_json(&p, &m, &plan, &r)))
+}
+
+/// A change tried, as JSON: what it is, how the page makes it, the count of left-out choices
+/// of its plan, and what it does there; with `w`, the gain over the unchanged settings and,
+/// when there is one, the plan.
+fn trial_json(t: &Trial, w: Option<&WhatIf>) -> Value {
+    let mut f = vec![
+        (String::from("kind"), json::s(t.change.code())),
+        (String::from("words"), json::s(&t.change.words(&t.model))),
+        (String::from("edit"), t.edit.to_value()),
+        (String::from("status"), json::s(t.status.code())),
+        (String::from("cost"), t.cost.map_or(Value::Null, json::int)),
+        (String::from("used"), Value::Bool(t.used)),
+        (String::from("effect"), json::s(&effect(t))),
+    ];
+    if let Some(w) = w {
+        let gain = w.gain(t);
+        if gain == 0 {
+            f[6].1 = json::s(NO_BETTER);
+        }
+        f.push((String::from("gain"), json::int(gain)));
+        let plan = match &t.plan {
+            Some(p) if gain > 0 => p.to_value(&t.model),
+            _ => Value::Null,
+        };
+        f.push((String::from("plan"), plan));
+    }
+    Value::Obj(f)
+}
+
+/// `op_whatif` without the memory plumbing: options `{"plan", "seconds", "polls", "limit"}`
+/// (`plan`: the plan on screen, as `op_check` takes it; `seconds`: for all the searches
+/// together, default 30; `polls`: each search's deterministic budget instead; `limit`: most
+/// changes, default 8). `progress` gets `{"done", "of", "same", "trial"}` after each search
+/// (`same`: the unchanged settings' best count so far; `trial`: null for their own search).
+/// The answer: `before` (the plan on screen), `same` (`cost`, and the `plan` when searching
+/// longer left out fewer), the `trials` that help most first with their `gain` and `plan`,
+/// and `words`.
+pub fn whatif_op(
+    project_src: &str,
+    opts: &str,
+    now: &mut dyn FnMut() -> f64,
+    progress: &mut dyn FnMut(&str),
+) -> Result<String, String> {
+    let p = read_project(project_src)?;
+    let pv = json::parse(project_src).map_err(|e| e.msg.to_string())?;
+    let j = json::parse(opts).unwrap_or(Value::Null);
+    let m = &p.model;
+    let plan = match j.get("plan") {
+        Some(v @ Value::Obj(_)) => {
+            Plan::from_json(&judged(m), &json::to_string(v)).map_err(|e| format!("편성을 읽지 못했어요: {e}"))?
+        }
+        _ => return Err(String::from("편성이 없어요. 먼저 편성을 짜 주세요")),
+    };
+    let limit = opt_u32(j.get("limit")).map_or(8, |x| x as usize).min(32);
+    let changes = candidates(m, &plan, limit);
+    let total = match num(j.get("seconds")) {
+        Some(s) if s > 0 => (s as f64).min(3600.0),
+        _ => 30.0,
+    };
+    let each = SolveOptions {
+        seconds: (total / (changes.len() + 1) as f64).max(1.0),
+        polls: num(j.get("polls")).and_then(|p| u64::try_from(p).ok()).filter(|&p| p > 0),
+        start: None,
+    };
+    let w = what_if(&pv, m, &plan, &changes, &each, now, &mut |done, of, same, t| {
+        let v = json::obj([
+            ("done", json::int(done)),
+            ("of", json::int(of)),
+            ("same", json::int(same)),
+            ("trial", t.map_or(Value::Null, |t| trial_json(t, None))),
+        ]);
+        progress(&json::to_string(&v));
+    })?;
+    let ranked = w.ranked();
+    let words = match ranked.first() {
+        _ if w.trials.is_empty() && w.before == 0 => String::from("조정이 필요한 선택이 없어요"),
+        _ if w.trials.is_empty() => String::from(
+            "바꿔 볼 것이 없어요: 조정이 걸린 과목의 반이 다 열리거나 차 있지 않고, 교실이 모자란 블록도 없어요",
+        ),
+        Some(t) if w.gain(t) > 0 => format!(
+            "가장 많이 줄이는 것: {} (조정 {}개 → {}개)",
+            t.change.words(&t.model),
+            w.same_cost,
+            t.cost.unwrap_or(w.same_cost)
+        ),
+        _ => String::from("하나씩 바꿔서는 조정이 줄지 않았어요"),
+    };
+    let same_plan = if w.same_cost < w.before { w.same.to_value(m) } else { Value::Null };
+    Ok(json::to_string(&json::obj([
+        ("before", json::int(w.before)),
+        ("same", json::obj([("cost", json::int(w.same_cost)), ("plan", same_plan)])),
+        ("trials", arr(ranked, |t| trial_json(t, Some(&w)))),
+        ("words", json::s(&words)),
+    ])))
 }
 
 /// A file name from a title.

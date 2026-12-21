@@ -4,8 +4,8 @@
 // course names in the cells, and as a row per choice) read into the same projects; then for
 // the example school the same counts before solving, the same plan (deterministic poll
 // budget), the same check of it and byte-identical workbooks; the exam week of that plan
-// drafted, solved, checked and written the same; WCNF, errors, and a 2 s time limit that
-// ends on time.
+// drafted, solved, checked and written the same; what one change would buy on a small
+// school the same; WCNF, errors, and a 2 s time limit that ends on time.
 // usage: node node_wasm.mjs DIST_DIR CLI_BIN
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,12 +43,13 @@ for (const bad of [gz.subarray(0, gz.length - 9), Buffer.concat([gz.subarray(0, 
 console.log(`blockplan app: engine ${wasm.length.toLocaleString()} B stored as gzip ${gz.length.toLocaleString()} B; the page inflater = zlib = DecompressionStream (${inflateMs.toFixed(0)} ms)`);
 
 let progressCalls = 0;
+let heard = [];
 let ex;
 const { instance } = await WebAssembly.instantiate(wasm, {
   env: {
     now_ms: () => performance.now(),
     progress: (p, l) => {
-      JSON.parse(new TextDecoder().decode(new Uint8Array(ex.memory.buffer, p >>> 0, l)));
+      heard.push(JSON.parse(new TextDecoder().decode(new Uint8Array(ex.memory.buffer, p >>> 0, l))));
       progressCalls++;
     },
   },
@@ -192,6 +193,40 @@ else {
       if (again.started !== es.cost || !(again.cost <= es.cost)) fail(`exam_solve from a timetable began at ${again.started}, ended at ${again.cost}; the timetable costs ${es.cost}`);
       console.log(`blockplan app: the exam week of that plan (${ids.length} exams, ${DAYS.length} days of 3 periods, 문학 and 영어Ⅰ for everyone, no exam for 정보): draft, bound, solve (${es.status}, ${es.cost} over two a day), check, .xlsx, the proctoring workbook and solving again from the timetable = CLI`);
     }
+  }
+}
+
+// what one change would buy (op_whatif): X's one section of 10 leaves 5 of its 15 out, a
+// second section needs a classroom in the block without Y; the same changes, counts, edits
+// and plans as the CLI, word after each search, and a change's plan passes the check of the
+// project with its edit made
+{
+  const students = Array.from({ length: 30 }, (_, i) => ({ id: `2${String(i).padStart(4, '0')}`, courses: [i < 15 ? 'X' : 'Z', 'Y'] }));
+  const small = { blocks: [{ id: 'A', rooms: 2 }, { id: 'B', rooms: 2 }], courses: [{ id: 'X', max: 10, sections: 1 }, { id: 'Y', max: 30 }, { id: 'Z', max: 30 }], students };
+  const text = JSON.stringify(small);
+  const sf = path.join(tmp, 'small.json');
+  fs.writeFileSync(sf, text);
+  const sv = call('solve', text, { polls: 4000 }).meta;
+  const plan = { sections: sv.result.plan.sections, dropped: sv.result.plan.dropped };
+  const spf = path.join(tmp, 'small-plan.json');
+  fs.writeFileSync(spf, JSON.stringify(plan));
+  heard = [];
+  const wi = call('whatif', text, { plan, polls: 2000 }).meta;
+  const wiCli = JSON.parse(cli('whatif', sf, spf, '--polls', '2000', '--json'));
+  if (wi.error) fail(`whatif: ${wi.error}`);
+  else {
+    if (!same(wi, strip(wiCli))) fail('whatif differs from the CLI');
+    if (wi.before !== 5 || wi.trials.length !== 3) fail(`whatif: ${wi.before} left out, ${wi.trials.length} changes`);
+    if (heard.length !== wi.trials.length + 1 || heard.some((m, i) => m.done !== i + 1 || m.of !== heard.length)) fail(`whatif: heard ${JSON.stringify(heard.map((m) => [m.done, m.of]))}`);
+    const best = wi.trials[0];
+    if (best.kind !== 'section_room' || best.cost !== 0 || best.gain !== 5 || !best.plan) fail(`whatif: best ${JSON.stringify(best).slice(0, 200)}`);
+    const edited = JSON.parse(text);
+    for (const part of best.edit) Object.assign(part.course !== undefined ? edited.courses.find((c) => c.id === part.course) : edited.blocks.find((b) => b.id === part.block), part.set);
+    const c = call('check', JSON.stringify(edited), best.plan).meta;
+    if (c.error || c.report.hard || c.dropped.length !== 0) fail(`whatif: the best change's plan with its edit: ${c.error || JSON.stringify(c.report).slice(0, 200)}`);
+    const none = call('whatif', text, {}).meta;
+    if (!none.error || !/[가-힣]/.test(none.error)) fail(`whatif without a plan: ${JSON.stringify(none)}`);
+    console.log(`blockplan app: what one change would buy on a small school (${wi.before} left out): ${wi.trials.map((t) => `${t.words} → ${t.cost}`).join('; ')} = CLI, word after each of ${heard.length} searches, the best change's plan checks with its edit made`);
   }
 }
 

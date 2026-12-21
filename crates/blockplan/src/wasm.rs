@@ -13,6 +13,9 @@
 //!   and `env.progress(ptr, len)`, called with `{"cost", "plan"}` of each better plan at
 //!   most every 250 ms, so a Web Worker can show the best plan so far and keep it if the
 //!   user stops the search;
+//! - `op_whatif(project, {"plan", "seconds", "polls", "limit"})`: what one more section, one
+//!   more student per section or one more classroom would buy; `env.progress` hears
+//!   `{"done", "of", "same", "trial"}` after each search (a handful in all, none dropped);
 //! - the exam timetable: `op_exam_draft(project, {"plan", "days", "periods", ...})`,
 //!   `op_exam_bound(exam week)`, `op_exam_solve(exam week, {"seconds", "polls", "start"})`
 //!   (the same imports, `{"cost", "timetable"}` of each better timetable),
@@ -23,7 +26,7 @@
 
 use crate::ops::{
     bound_op, check_op, error_json, exam_bound_op, exam_check_op, exam_draft_op, exam_proctor_op, exam_solve_op,
-    exam_xlsx_op, import_op, solve_op, wcnf_op, xlsx_op,
+    exam_xlsx_op, import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
 };
 
 #[cfg(target_arch = "wasm32")]
@@ -141,6 +144,14 @@ pub extern "C" fn op_solve(ip: *const u8, il: usize, op: *const u8, ol: usize) -
         }
     };
     answer(solve_op(text(ip, il), text(op, ol), &mut now, &mut progress))
+}
+
+/// What one change of the settings would buy, options `{"plan", "seconds", "polls", "limit"}`.
+#[unsafe(no_mangle)]
+pub extern "C" fn op_whatif(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
+    let mut now = host_now;
+    let mut progress = |s: &str| host_progress(s);
+    answer(whatif_op(text(ip, il), text(op, ol), &mut now, &mut progress))
 }
 
 /// Check a plan (options) against a project (input).

@@ -10,7 +10,7 @@ mod cli;
 use blockmodel::json::{self, Value};
 use blockplan::ops::{
     bound_op, check_op, exam_bound_op, exam_check_op, exam_draft_op, exam_proctor_op, exam_solve_op, exam_xlsx_op,
-    import_op, solve_op, wcnf_op, xlsx_op,
+    import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
 };
 
 const USAGE: &str = "\
@@ -36,6 +36,13 @@ usage:
       more; -o  write the plan for check and xlsx.
   blockplan check PROJECT.json PLAN.json [--json]
       Check a plan (for example one edited by hand) against every rule.
+  blockplan whatif PROJECT.json PLAN.json [--seconds S] [--polls N] [--json]
+      What one change would buy (바꿔 보기): for the courses and blocks behind the
+      choices left out, one more section, one more student per section or one
+      more classroom, each solved from the plan, against searching as long with
+      no change. --seconds  for all the searches (default 30); --polls N  each
+      search's deterministic budget instead. --json has each change's edit of
+      the project and its plan.
   blockplan xlsx PROJECT.json PLAN.json [-o OUT.xlsx] [--title TEXT]
       Write the workbook: block table, rolls, every student by block, the choices to
       talk over with reasons, counts per course, the check.
@@ -238,7 +245,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     let cmd = args
         .first()
         .map(String::as_str)
-        .ok_or("give a command: import, bound, solve, check, xlsx, wcnf or exam-...")?;
+        .ok_or("give a command: import, bound, solve, check, whatif, xlsx, wcnf or exam-...")?;
     let mut pos: Vec<&str> = Vec::new();
     let (mut as_json, mut out) = (false, None::<String>);
     let mut num: Vec<(&str, Option<String>)> =
@@ -289,7 +296,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     let n = |k: &str| num.iter().find(|(x, _)| *x == k).and_then(|(_, v)| v.clone());
     let allowed: &[&str] = match cmd {
         "import" => &["--blocks", "--rooms", "--max", "--min"],
-        "solve" | "exam-solve" => &["--seconds", "--polls"],
+        "solve" | "exam-solve" | "whatif" => &["--seconds", "--polls"],
         "exam-draft" => &["--periods"],
         _ => &[],
     };
@@ -479,6 +486,73 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 if ok {
                     println!("모든 조건을 지켰어요.");
                 }
+            }
+            Ok(if ok { ExitCode::SUCCESS } else { ExitCode::from(1) })
+        }
+        ("whatif", [project_path, plan_path]) => {
+            let (ps, ls) = (read(project_path), read(plan_path));
+            let inputs = vec![project_path.to_string(), plan_path.to_string()];
+            let plan = json::parse(&ls)
+                .map_err(|_| Fail::Input(vec![plan_path.to_string()], String::from("편성 파일이 JSON이 아니에요")))?;
+            let opts = opts_json(&[
+                ("plan", Some(json::to_string(&plan))),
+                ("seconds", n("--seconds")),
+                ("polls", n("--polls")),
+            ]);
+            let t0 = std::time::Instant::now();
+            let mut now = || t0.elapsed().as_secs_f64() * 1000.0;
+            let mut progress = |p: &str| {
+                if !as_json {
+                    if let Ok(v) = json::parse(p) {
+                        let what = str_of(&v, &["trial", "words"]);
+                        eprintln!(
+                            "  {}/{} {} ({:.1}초)",
+                            int_of(&v, &["done"]),
+                            int_of(&v, &["of"]),
+                            if what.is_empty() { "설정 그대로" } else { what },
+                            t0.elapsed().as_secs_f64()
+                        );
+                    }
+                }
+            };
+            let report = whatif_op(&ps, &opts, &mut now, &mut progress).map_err(|e| Fail::Input(inputs.clone(), e))?;
+            let j = json::parse(&report).map_err(|_| "internal: report is not JSON")?;
+            let (before, same) = (int_of(&j, &["before"]), int_of(&j, &["same", "cost"]));
+            let ok = before == 0;
+            let helps: Vec<&Value> = list(&j, &["trials"]).iter().filter(|t| int_of(t, &["gain"]) > 0).collect();
+            if as_json {
+                let fs: Vec<String> = helps
+                    .iter()
+                    .map(|t| {
+                        let msg = format!(
+                            "{}: 조정 {same}개 → {}개. {}",
+                            str_of(t, &["words"]),
+                            int_of(t, &["cost"]),
+                            str_of(t, &["effect"])
+                        );
+                        cli::finding_json("blockplan/what-if", "low", &msg)
+                    })
+                    .collect();
+                println!("{}", cli::json_line_all(&inputs, ok, &fs, &report));
+            } else {
+                println!("지금 편성: 조정 {before}개");
+                if same < before {
+                    println!("설정을 그대로 두고 더 찾으면: 조정 {same}개");
+                }
+                for t in list(&j, &["trials"]) {
+                    let gain = int_of(t, &["gain"]);
+                    if gain > 0 {
+                        println!(
+                            "  {}: 조정 {}개 ({gain}개 적게). {}",
+                            str_of(t, &["words"]),
+                            int_of(t, &["cost"]),
+                            str_of(t, &["effect"])
+                        );
+                    } else {
+                        println!("  {}: 줄지 않아요", str_of(t, &["words"]));
+                    }
+                }
+                println!("{}", str_of(&j, &["words"]));
             }
             Ok(if ok { ExitCode::SUCCESS } else { ExitCode::from(1) })
         }
@@ -769,7 +843,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = cli::args().skip(1).collect();
     if args.is_empty() {
         cli::stdin_or_usage(USAGE);
-        cli::usage_error("give a command: import, bound, solve, check, xlsx, wcnf or exam-...");
+        cli::usage_error("give a command: import, bound, solve, check, whatif, xlsx, wcnf or exam-...");
     }
     if args[0] != "--" && args[0] != "-" {
         cli::reject_option(&args[0]);

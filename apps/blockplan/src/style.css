@@ -107,6 +107,10 @@ table.blocks{width:auto;min-width:100%;border-collapse:separate;border-spacing:0
 .sec:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
 .list-t th,.list-t td{font-size:14.5px;padding:6px 10px}
 .list-t td.adv{color:var(--ok)}
+.list-t tr.helps td:nth-child(2){color:var(--ok);font-weight:600}
+#wi-t td:first-child{white-space:normal;min-width:14em}
+#wi-t td:nth-child(3){white-space:normal}
+#wi-t td:last-child{white-space:nowrap}
 .list-t td:nth-child(-n+3){white-space:nowrap}
 .list-t td.n{text-align:right;font-variant-numeric:tabular-nums}
 .find{display:flex;align-items:center;gap:8px;font-weight:700}

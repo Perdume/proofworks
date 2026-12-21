@@ -5,7 +5,8 @@
 // block and solve again around it, download the workbook and the project file and compare
 // them with the CLI, open the project file again; then the exam timetable of that plan
 // (settings, a fixed exam, solving, a hand move onto a clash, the workbook = CLI, the
-// project file). Zero network requests and zero console errors throughout.
+// project file); what one change would buy after cutting a course to one section, and the
+// change taken. Zero network requests and zero console errors throughout.
 // usage: node e2e.mjs DIST_DIR CLI_BIN
 import fs from 'node:fs';
 import path from 'node:path';
@@ -257,6 +258,45 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
   await page.waitForFunction(() => /with-exam\.json/.test(document.getElementById('file-status').textContent) && !document.getElementById('ex-result').hidden && /편성 파일에서 연 시간표/.test(document.getElementById('ex-words').textContent), null, { timeout: 20000 });
   if ((await X(() => window.__blockplan.projectText())) !== withExam) fail(`${tag}: the project file does not reopen to the same exam settings and timetable`);
   if (/꼭 지킬/.test(await page.textContent('#ex-headline'))) fail(`${tag}: the reopened exam timetable breaks a rule`);
+
+  // what one change would buy: one section for the most chosen course (확률과 통계, 91
+  // takers) leaves out at least 61; the what-if table has one more section of it, which
+  // helps; taking it puts "1~2" in the settings and its plan on screen, and the CLI checks
+  // that plan against the project file to the same count
+  const top = '확률과 통계';
+  const secIn = `#courses-t input[aria-label="${top} 반 수"]`;
+  await page.fill(secIn, '1');
+  await page.dispatchEvent(secIn, 'change');
+  await page.waitForFunction((c) => window.__blockplan.S.project.courses.find((x) => x.id === c).sections === 1, top);
+  await page.selectOption('#seconds', '10');
+  await page.evaluate(() => { document.getElementById('tech-text').textContent = ''; });
+  await page.click('#solve');
+  await solved(page);
+  const cut = await page.locator('#dropped-t tbody tr').count();
+  if (cut < 61) fail(`${tag}: one ${top} section leaves only ${cut} out`);
+  if (await page.locator('#wi-box').isHidden()) fail(`${tag}: no what-if box with ${cut} left out`);
+  await page.click('#wi-go');
+  await page.waitForFunction(() => document.getElementById('wi-stop').hidden && window.__blockplan.whatIf()?.meta, null, { timeout: 60000 });
+  const wi = await X(() => window.__blockplan.whatIf().meta);
+  const more = wi.trials.find((t) => t.kind.startsWith('section') && t.edit.some((x) => x.course === top));
+  if (!more || !(more.gain > 0)) fail(`${tag}: one more ${top} section does not help: ${JSON.stringify(wi.trials.map((t) => [t.words, t.cost, t.gain]))}`);
+  else {
+    if ((await page.locator('#wi-t tbody tr').count()) !== wi.trials.length + 1) fail(`${tag}: the what-if table has another number of rows than ${wi.trials.length} changes and the settings as they are`);
+    if (!(await page.textContent('#wi-status')).startsWith('가장 많이 줄이는 것: ')) fail(`${tag}: what-if status "${await page.textContent('#wi-status')}"`);
+    await page.locator('#wi-t tbody tr', { hasText: more.words }).locator('button').click();
+    await page.waitForFunction(() => /바꿔 보기에서 고른 편성/.test(document.getElementById('status-words').textContent));
+    const shown = await page.inputValue(secIn);
+    if (shown !== '1~2') fail(`${tag}: ${top} sections show "${shown}" after taking one more`);
+    const now = await page.locator('#dropped-t tbody tr').count();
+    if (now !== more.cost) fail(`${tag}: ${now} left out after taking "${more.words}", its plan leaves out ${more.cost}`);
+    const { app: _app, version: _version, plan: wiPlan, exam: _exam, ...wiProject } = JSON.parse(await X(() => window.__blockplan.projectText()));
+    const wpf = path.join(tmp, `${tag}-whatif-project.json`), wlf = path.join(tmp, `${tag}-whatif-plan.json`);
+    fs.writeFileSync(wpf, JSON.stringify(wiProject));
+    fs.writeFileSync(wlf, JSON.stringify(wiPlan));
+    const wc = JSON.parse(cli('check', wpf, wlf, '--json'));
+    if (wc.report.hard || wc.dropped.length !== more.cost) fail(`${tag}: the CLI check of the taken plan: ${wc.report.hard} rules broken, ${wc.dropped.length} left out`);
+    console.log(`blockplan e2e: ${tag}: what-if with one ${top} section (${cut} left out): ${wi.trials.length} changes, "${more.words}" ${wi.same.cost} → ${more.cost}, taken (settings and plan = CLI check)`);
+  }
 
   if (external.length) fail(`${tag}: network requests: ${external.join(', ')}`);
   if (errors.length) fail(`${tag}: console errors: ${errors.join(' | ')}`);

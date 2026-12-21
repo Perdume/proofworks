@@ -14,6 +14,9 @@
 //!   best plan (large-neighbourhood search), and proves what it can about the minimum;
 //! - [`explain`] says why each left-out choice is left out and what could change, for the
 //!   talk with the student;
+//! - [`whatif`] tries one change of the settings at a time (one more section, one more
+//!   student per section, one more classroom) and says how many fewer choices each leaves
+//!   out, with the plan, for the decision to open a section or take a bigger class;
 //! - [`export`] writes the workbook (block table, rolls, timetables by student, choices to
 //!   talk over, counts, the checker's verdict);
 //! - [`exam`] is the exam timetable (고사 시간표) of the same students: the period of each
@@ -32,6 +35,7 @@ pub mod project;
 pub mod solve;
 pub mod table;
 pub mod wasm;
+pub mod whatif;
 
 /// The particle that follows `word`: `a` after a final consonant (을, 은, 이, 과), `b` after
 /// a vowel (를, 는, 가, 와), "a(b)" when the text does not tell. A closing parenthesis is

@@ -97,6 +97,17 @@
     </div>
     <h3 id="dropped-title"></h3>
     <div class="scroll"><table class="list-t" id="dropped-t"></table></div>
+    <div id="wi-box" hidden>
+      <h3>조정을 줄이려면: 바꿔 보기</h3>
+      <p class="hint-p">조정이 걸린 과목과 블록에 반 하나 더, 정원 한 명 더, 교실 하나 더를 하나씩 넣고 지금 편성에서 다시 찾아, 조정이 몇 개로 줄어드는지 보여 줘요. 같은 시간 동안 설정을 그대로 두고 더 찾은 것과 견주니, 줄어든 만큼이 그 바꿈의 몫이에요. 고르면 설정 칸에도 바꿈이 들어가요.</p>
+      <div class="row-btns">
+        <button type="button" class="secondary" id="wi-go">바꿔 보기</button>
+        <button type="button" class="secondary" id="wi-stop" hidden>멈추기</button>
+      </div>
+      <div class="progress" id="wi-progress" hidden><div class="bar"><span id="wi-bar"></span></div><p id="wi-progress-text" role="status"></p></div>
+      <p class="status" id="wi-status" role="status"></p>
+      <div class="scroll"><table class="list-t" id="wi-t"></table></div>
+    </div>
     <h3>학생 찾기</h3>
     <label class="find">학번이나 이름 <input type="text" id="find" autocomplete="off"></label>
     <div id="find-out" class="stu-out"></div>
@@ -191,7 +202,7 @@
   </div>
   <div>
     <h2>다 넣을 수 없으면</h2>
-    <p>"해가 없음"으로 끝나지 않아요. 조정할 선택이 가장 적은 편성을 만들고, 학생마다 왜 넣지 못했는지(반이 다 참, 같은 블록에 다른 과목)와 어떻게 하면 되는지(과목을 다른 블록으로 옮기기, 대신 들을 수 있는 과목)를 알려 줘요. 어떻게 짜도 조정이 필요한 선택은 짜기 전에 이유와 함께 보여 줘요.</p>
+    <p>"해가 없음"으로 끝나지 않아요. 조정할 선택이 가장 적은 편성을 만들고, 학생마다 왜 넣지 못했는지(반이 다 참, 같은 블록에 다른 과목)와 어떻게 하면 되는지(과목을 다른 블록으로 옮기기, 대신 들을 수 있는 과목)를 알려 줘요. 어떻게 짜도 조정이 필요한 선택은 짜기 전에 이유와 함께 보여 줘요. "바꿔 보기"는 반 하나 더, 정원 한 명 더, 교실 하나 더를 하나씩 해 보고 조정이 몇 개로 줄어드는지 편성과 함께 보여 줘서, 강사를 더 구할지 반을 키울지 정할 근거가 돼요.</p>
   </div>
   <div>
     <h2>고사 시간표도 짜요</h2>

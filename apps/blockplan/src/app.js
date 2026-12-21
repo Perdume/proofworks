@@ -437,7 +437,10 @@ function setBlockCount(n) {
 
 // ---- before solving: counts and the reasons some choices must be left out
 let refreshTimer = null;
-function changed() { clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, 250); }
+function changed() {
+  clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, 250);
+  if (W && !wiWorker) W = null; // its changes were of the settings before this edit
+}
 async function refresh() {
   clearTimeout(refreshTimer);
   if (!S.project) return;
@@ -477,7 +480,7 @@ function renderBound() {
 // ---- 3. solving
 let worker = null, best = null, timer = null;
 function setBusy(on) {
-  $('solve').disabled = on; $('resolve').disabled = on;
+  $('solve').disabled = on; $('resolve').disabled = on; $('wi-go').disabled = on;
   $('stop').hidden = !on; $('progress').hidden = !on;
 }
 async function solve() {
@@ -580,12 +583,13 @@ function statusWords(R) {
   if (R.status === 'stopped') return '멈춘 때까지 찾은 가장 좋은 편성이에요.';
   if (R.status === 'loaded') return '편성 파일에서 연 편성이에요. 지금 설정으로 다시 점검했어요.';
   if (R.status === 'changed') return '짠 뒤에 설정이 바뀌어 지금 설정으로 다시 점검했어요. 다시 짜면 더 나아질 수 있어요.';
+  if (R.status === 'whatif') return `바꿔 보기에서 고른 편성이에요: ${R.note}. 다시 짜면 더 나아질 수 있어요.`;
   return R.solved?.words || '';
 }
 let at = null; // student id -> course -> section index
 function renderResult() {
   const R = S.result;
-  if (!R || !R.check) { $('result').hidden = true; return; }
+  if (!R || !R.check) { $('result').hidden = true; renderWhatIf(); return; }
   const c = R.check, p = S.project, plan = c.plan, ids = blockIds();
   $('result').hidden = false;
   $('headline').textContent = headline(R);
@@ -643,6 +647,7 @@ function renderResult() {
   $('problems').replaceChildren(...c.report.violations.slice(0, 300).map((v) => el('li', { class: v.hard ? 'bad' : '', text: (v.hard ? '꼭 지킬 조건: ' : '') + v.message })));
   $('tech-text').textContent = R.solved && sv ? `변수 ${fmt(sv.size.vars)}개, 꼭 지킬 절 ${fmt(sv.size.hard)}개, 가능하면 절 ${fmt(sv.size.soft)}개 · ${(sv.elapsed_ms / 1000).toFixed(1)}초 동안 ${fmt(sv.improvements)}번 나아짐, 부분 다시 짜기 ${fmt(sv.steps)}번 · 조정 ${sv.cost ?? '-'}개 (증명된 아래 한계 ${fmt(sv.lower_bound)}개)${sv.started != null ? ` · 앞의 편성(조정 ${fmt(sv.started)}개)에서 출발` : ''}` : '점검만 했어요 (풀이 정보 없음)';
   renderFind();
+  renderWhatIf();
 }
 
 // student search
@@ -713,12 +718,123 @@ function openMenu(btn, i) {
 document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('#plan-t, #ex-grid, #ex-unplaced')) closeMenu(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) closeMenu(); });
 
+// ---- what one change would buy (바꿔 보기): one more section, one more student per section,
+// one more classroom, each tried alone from the plan on screen (op_whatif in a worker), next
+// to searching as long with the settings as they are. Taking one makes its edit in the
+// settings and puts its plan on screen.
+let W = null; // { plan (the plan it ran on), text (the settings), before, same, of, done, rows (heard so far), meta (the answer) }
+let wiWorker = null, wiTimer = null;
+const NO_BETTER = '이 바꿈으로 조정을 더 줄이는 편성은 찾지 못했어요';
+function wiBusy(on) {
+  $('wi-go').disabled = on; $('solve').disabled = on; $('resolve').disabled = on;
+  $('wi-stop').hidden = !on; $('wi-progress').hidden = !on;
+}
+function wiEnded() { clearInterval(wiTimer); wiTimer = null; wiWorker = null; wiBusy(false); }
+async function whatIf() {
+  const R = S.result;
+  if (!R?.check || R.status === 'searching' || !R.check.dropped.length || wiWorker) return;
+  closeMenu();
+  const seconds = +$('seconds').value;
+  const text = JSON.stringify(S.project);
+  const opts = { plan: R.plan, seconds };
+  const run = { plan: R.plan, text, before: R.check.dropped.length, same: R.check.dropped.length, of: 0, done: 0, rows: [], meta: null };
+  W = run;
+  $('wi-status').textContent = ''; $('wi-status').className = 'status';
+  wiBusy(true);
+  renderWhatIf();
+  const t0 = performance.now();
+  const tick = () => {
+    const s = (performance.now() - t0) / 1000;
+    $('wi-bar').style.width = Math.min(100, (s / seconds) * 100) + '%';
+    $('wi-progress-text').textContent = `하나씩 바꿔 보는 중… ${run.done}/${run.of || '?'} (${Math.floor(s)}초 / ${seconds}초)`;
+  };
+  tick();
+  wiTimer = setInterval(tick, 250);
+  const finish = (meta) => {
+    wiEnded();
+    if (W !== run) return;
+    if (meta.error) { W = null; renderWhatIf(); $('wi-status').textContent = meta.error; $('wi-status').className = 'status err'; return; }
+    if (S.result?.plan !== run.plan || JSON.stringify(S.project) !== run.text) {
+      W = null; renderWhatIf();
+      $('wi-status').textContent = '바꿔 보는 사이에 편성이나 설정이 바뀌었어요. 다시 해 주세요.';
+      return;
+    }
+    run.meta = meta;
+    $('wi-status').textContent = meta.words;
+    renderWhatIf();
+  };
+  const heard = (m) => { run.of = m.of; run.done = m.done; run.same = m.same; if (m.trial) run.rows.push(m.trial); renderWhatIf(); };
+  let w = null;
+  try { w = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }))); } catch { w = null; }
+  if (!w) { // no worker: here (the page waits)
+    await new Promise((r) => setTimeout(r, 50));
+    try { finish((await call('whatif', text, opts)).meta); } catch (e) { finish({ error: String(e.message || e) }); }
+    return;
+  }
+  wiWorker = w;
+  w.onmessage = (e) => {
+    const m = e.data;
+    if (m.progress) { heard(m.progress); return; }
+    if (m.done) { w.terminate(); finish(m.done); return; }
+    if (m.failed) { w.terminate(); finish({ error: '계산 중 문제가 생겼어요: ' + m.failed }); }
+  };
+  w.onerror = (e) => { w.terminate(); finish({ error: '계산을 시작하지 못했어요: ' + (e.message || e) }); };
+  w.postMessage({ module: await getModule(), op: 'whatif', project: text, opts });
+}
+function stopWhatIf() {
+  if (!wiWorker) return;
+  wiWorker.terminate();
+  wiEnded();
+  $('wi-status').textContent = `멈췄어요. 해 본 ${W ? W.rows.length : 0}가지만 보여요. 바꿈을 고르려면 끝까지 해 봐야 해요.`;
+  renderWhatIf();
+}
+function renderWhatIf() {
+  const R = S.result;
+  if (W && !wiWorker && R?.plan !== W.plan) W = null;
+  const can = !!(R?.check && R.status !== 'searching' && R.check.dropped.length);
+  $('wi-box').hidden = !can && !wiWorker;
+  const t = $('wi-t');
+  if (!W) { t.replaceChildren(); return; }
+  const meta = W.meta, same = meta ? meta.same.cost : W.same;
+  const take = (label, fn) => el('button', { type: 'button', class: 'secondary', text: label, onclick: fn });
+  const rows = [el('tr', {},
+    el('td', { text: '설정은 그대로 두고 더 찾기' }),
+    el('td', { class: 'n', text: same < W.before ? `${fmt(W.before)} → ${fmt(same)}` : `${fmt(W.before)} 그대로` }),
+    el('td', { text: same < W.before ? '설정을 바꾸지 않고 찾은 편성' : '' }),
+    el('td', {}, meta?.same.plan ? take('이 편성 쓰기', () => takeWhatIf(null)) : ''))];
+  for (const r of meta ? meta.trials : W.rows) {
+    const gain = meta ? r.gain : r.used && r.cost != null ? Math.max(0, same - r.cost) : 0;
+    rows.push(el('tr', { class: gain > 0 ? 'helps' : '' },
+      el('td', { text: r.words }),
+      el('td', { class: 'n', text: gain > 0 ? `${fmt(same)} → ${fmt(r.cost)} (${fmt(gain)}개 적게)` : '줄지 않아요' }),
+      el('td', { text: gain > 0 ? r.effect : NO_BETTER }),
+      el('td', {}, meta && r.plan ? take('이대로 바꾸기', () => takeWhatIf(r)) : '')));
+  }
+  t.replaceChildren(el('thead', {}, el('tr', {}, ...['바꿔 보기', '조정', '어떻게 되나', ''].map((h) => el('th', { text: h })))), el('tbody', {}, ...rows));
+}
+function takeWhatIf(r) {
+  const plan = r ? r.plan : W?.meta?.same.plan;
+  if (!plan) return;
+  if (r) {
+    for (const part of r.edit) {
+      const obj = part.course !== undefined ? course(part.course) : S.project.blocks.find((b) => b.id === part.block);
+      if (obj) Object.assign(obj, part.set);
+    }
+  }
+  S.result = { plan: planOnly(plan), status: 'whatif', note: r ? r.words : '설정은 그대로 두고 더 찾은 편성' };
+  W = null;
+  $('wi-status').textContent = r ? `바꿨어요: ${r.words}. 설정 칸에도 들어갔어요.` : '설정은 그대로 두고 더 찾은 편성을 쓰기로 했어요.';
+  renderSettings();
+  refresh();
+}
+
 // ---- files
 function xlsxPlan() {
   const R = S.result, sv = R.solved;
   const notes = [];
   if (R.status === 'stopped') notes.push('찾는 도중 멈춘 때의 가장 좋은 편성');
   else if (R.status === 'changed') notes.push('짠 뒤 설정이 바뀌어 지금 설정으로 점검한 편성');
+  else if (R.status === 'whatif') notes.push(`바꿔 보기에서 고른 편성: ${R.note}`);
   else if (sv) {
     notes.push(sv.words);
     if (sv.lower_bound > 0) notes.push(`어떻게 짜도 적어도 ${sv.lower_bound}개 선택은 조정이 필요함 (증명됨)`);
@@ -1307,6 +1423,8 @@ $('strict').addEventListener('change', (e) => { S.project.allow_drop = !e.target
 $('solve').addEventListener('click', solve);
 $('resolve').addEventListener('click', solve);
 $('stop').addEventListener('click', stop);
+$('wi-go').addEventListener('click', whatIf);
+$('wi-stop').addEventListener('click', stopWhatIf);
 $('unpin').addEventListener('click', () => { for (const c of S.project.courses) delete c.blocks; renderSettings(); renderResult(); changed(); });
 $('find').addEventListener('input', () => {
   renderFind();
@@ -1353,5 +1471,5 @@ $('ex-xlsx').addEventListener('click', getExamXlsx);
 $('ex-proctor').addEventListener('click', getProctorXlsx);
 $('ex-project').addEventListener('click', () => getProject('ex-get-status'));
 renderAll();
-window.__blockplan = { S, X, projectText, xlsxPlan, exampleCsv, refresh, examDraft, examNotes };
+window.__blockplan = { S, X, projectText, xlsxPlan, exampleCsv, refresh, examDraft, examNotes, whatIf: () => W };
 }

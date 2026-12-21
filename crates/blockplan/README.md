@@ -6,7 +6,9 @@ courses at once, sections stay within their sizes and rooms, and as few choices 
 are left out (선택 조정). blockplan reads the registration spreadsheet as schools keep it,
 solves the [`blockmodel`](../blockmodel) engine's weighted MaxSAT with [`satkit`](../satkit),
 improves the plan by re-solving parts of it, says why each left-out choice is left out and
-what could change, and writes the workbook to print. Then it makes the exam timetable
+what could change, tries one change of the settings at a time (one more section, one more
+student per section, one more classroom) to say how many fewer choices each would leave
+out, and writes the workbook to print. Then it makes the exam timetable
 (고사 시간표) of the same students: the period of each course's written exam, so that no
 student has two at once and as few as possible have a heavy day, and hands it to the
 proctoring app [`proctor`](../proctor) (시험 감독 배정) as the workbook it reads. Names and
@@ -19,6 +21,7 @@ blockplan solve 2학년.json --seconds 60 -o 편성.json     # the plan, each le
 blockplan solve 2학년.json --start 편성.json -o 편성2.json # again from that plan (after fixing a course)
 blockplan xlsx 2학년.json 편성.json                      # 선택과목 블록 편성.xlsx
 blockplan check 2학년.json 손본편성.json                  # a plan edited by hand, checked again
+blockplan whatif 2학년.json 편성.json --seconds 60        # what one more section, seat or room would buy
 blockplan exam-draft 2학년.json 편성.json --days '7/6(화),7/7(수),7/8(목),7/9(금)' --common 문학,영어Ⅰ -o 고사.json
 blockplan exam-solve 고사.json --seconds 30 -o 시간표.json # the exam timetable
 blockplan exam-xlsx 고사.json 시간표.json --title '1학기 기말고사'
@@ -116,6 +119,39 @@ and what could change:
 | a course that did not open | `반이 열리지 않았어요: 고른 학생이 4명뿐이라 반의 최소 인원 5명이 안 돼요` | |
 | a seat the plan already has (a hand edit, or a search stopped early) | `C 블록에 자리가 있음` | `C 블록에 바로 넣을 수 있어요` |
 
+## What one change would buy (바꿔 보기)
+
+When choices are left out, the question in the room is what to change: open one more section
+(a teacher's hours), take one more student in each section, find one more classroom.
+[`whatif`](src/whatif.rs) tries each alone, from the plan on screen, and says how many
+choices the plan with that change leaves out:
+
+- **which changes**: for each course with choices left out, one more section when its
+  sections are all open (with one more classroom in the block where most of its left-out
+  students are free, when that block's rooms are all in use) and one more student each when
+  one of its sections is full; one more classroom in each block whose rooms are all in use
+  where such a course may go. Those that may help the most left-out choices first, ties
+  cheapest first (a seat, a room, a section, a section with its room), at most 8.
+- **credited fairly**: the settings as they are get the same search time first, from the
+  plan on screen, and each change is solved from the best plan of the unchanged settings
+  found so far. A change's plan that does not need the change is a plan of the unchanged
+  settings (it lowers their count instead), and a plan found for one change that fits
+  another's settings is shared (a section with its room whose plan uses only the room counts
+  for that room alone too). A change's gain is how many fewer it leaves out than the
+  unchanged settings' best, so searching longer is not taken for the change's doing.
+- **the same settings the page will have**: a change is an edit of the project JSON (a
+  course's `sections` or `max`, a block's `rooms`); one more student each keeps the course's
+  section count when the count worked out from the takers would fall. The plan a change
+  found passes the checker against the project with that edit, so taking it is one click.
+  Each change only loosens the settings, so the plan on screen still fits and no change
+  leaves out more.
+
+On a small school where X's one section of 10 leaves 5 of its 15 out and the classrooms of
+X's block are all in use: `X 반 하나 더 (1개 → 2개), A 블록 교실도 하나 더 (2개 → 3개)` 5 → 0,
+`X 반 정원 한 명 더 (10명 → 11명)` 5 → 4, `A 블록 교실 하나 더` alone 5 → 5 (no section to put
+there). On a made-up school of 180 students in 5 blocks of 8 classrooms (16 left out, 1,000
+polls a search), one more room in B gives 3, in A 8, in E 9.
+
 ## Workbook
 
 Six sheets, the same bytes for the same input: **블록 편성** (a row per block: each section
@@ -210,11 +246,12 @@ downloaded workbook into the proctor page and assigns.
 
 ## CLI
 
-`blockplan import | bound | solve | check | xlsx | wcnf` and `blockplan exam-draft |
+`blockplan import | bound | solve | check | whatif | xlsx | wcnf` and `blockplan exam-draft |
 exam-bound | exam-solve | exam-check | exam-xlsx | exam-proctor` (`blockplan --help`). `--json`
 prints one JSON line per CLI.md (`input`, `ok`, `findings`: one `blockplan/left-out` per
-left-out choice with its reason and advice, one per broken rule), then the report the page
-uses. Exit status: 0 nothing left out and every rule kept, 1 choices left out or a rule broken
+left-out choice with its reason and advice, one per broken rule; for `whatif` one
+`blockplan/what-if` per change that helps, low), then the report the page uses (for `whatif`
+each change's edit of the project and its plan). Exit status: 0 nothing left out and every rule kept, 1 choices left out or a rule broken
 or no plan, 2 usage or I/O error, 3 no plan found in the time. `wcnf` writes the instance for
 any MaxSAT solver. `solve --start PLAN.json` begins from a plan (a course fixed to a block,
 a setting changed): its sections, blocks and left-out choices are pinned for a moment, and
@@ -228,15 +265,17 @@ when the students' 학번s name no homerooms or `--first-day` is no date.
 
 ## WebAssembly
 
-`mem_alloc`, `mem_free` and `op_import`, `op_bound`, `op_solve`, `op_check`, `op_xlsx`,
-`op_wcnf`, `op_exam_draft`, `op_exam_bound`, `op_exam_solve`, `op_exam_check`, `op_exam_xlsx`,
+`mem_alloc`, `mem_free` and `op_import`, `op_bound`, `op_solve`, `op_check`, `op_whatif`,
+`op_xlsx`, `op_wcnf`, `op_exam_draft`, `op_exam_bound`, `op_exam_solve`, `op_exam_check`, `op_exam_xlsx`,
 `op_exam_proctor` (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
 `[u32 LE JSON length][JSON][binary]`), the same protocol as the other bundles. `op_solve`
 imports `env.now_ms()` and `env.progress(ptr, len)` (`{"cost", "plan"}` of each better plan,
 at most every 250 ms); its options are `seconds`, `polls` and `start` (a plan, as `--start`;
 the page sends the plan on screen, so re-solving after fixing a course never ends worse).
 `op_exam_solve` reports `{"cost", "timetable"}` the same way and takes the same options
-with a timetable as `start`. The JSON of each operation is in [`ops`](src/ops.rs). The project
+with a timetable as `start`. `op_whatif` takes the plan on screen (`plan`), `seconds` for all
+its searches (or `polls` for each) and `limit`, and reports `{"done", "of", "same", "trial"}`
+after each search. The JSON of each operation is in [`ops`](src/ops.rs). The project
 JSON leaves out what the engine works out from the rest (a course's blocks when it may use
 all of its kind, its section count when it is what the takers need, `per_block` when it does
 not limit), so an edit of `max`, of the blocks or of the students is followed.
@@ -248,7 +287,11 @@ solving (every plan checked by the engine's checker; proven optimum with a spare
 tight case at most 12 left out with a fixed budget where plain linear search leaves 25; the
 same budget gives the same plan; the time limit; a start plan is the floor and keeps a fixed
 course; relaxed, no plan, nothing found), every
-reason, the workbook read back, the CLI; for exams, 600 random weeks against every timetable
+reason, what one change would buy (the small schools word for word; on the 180-student school
+every change's edit gives the settings it was solved with, the plan on screen fits them
+leaving out as many, every plan passes the checker, a plan that does not need its change
+counts for the unchanged settings; the JSON answer the same twice and sorted by gain), the
+workbook read back, the CLI; for exams, 600 random weeks against every timetable
 there is (the encoding's cost is the checker's on each, the solver's answer is the optimum,
 the reasons never claim too much), the reasons word for word, a school after its block plan
 (common exams, a fixed exam, a start timetable as the floor), the spread-course school

@@ -1,5 +1,6 @@
 //! The command line: import, bound, solve, check, xlsx and wcnf on a made-up school, then
-//! the exam timetable commands on its plan, with the exit codes CLI.md asks for.
+//! the exam timetable commands on its plan, and whatif on a small school, with the exit
+//! codes CLI.md asks for.
 
 mod common;
 
@@ -203,6 +204,64 @@ fn cli() {
     assert!(fs.iter().all(|f| f.get("rule") == Some(&json::s("blockplan/left-out"))));
     let o = run(&["solve", &p("four.json"), "--polls", "1"]);
     assert_eq!(o.status.code(), Some(3));
+
+    // What one change would buy: X's one section of 10 leaves 5 of its 15 out; a second
+    // section needs a classroom where Y is not (the five take Y), one more seat takes one.
+    let students: Vec<String> = (0..30)
+        .map(|i| format!("{{\"id\":\"2{i:04}\",\"courses\":[\"{}\",\"Y\"]}}", if i < 15 { "X" } else { "Z" }))
+        .collect();
+    std::fs::write(
+        p("small.json"),
+        format!(
+            "{{\"blocks\":[{{\"id\":\"A\",\"rooms\":2}},{{\"id\":\"B\",\"rooms\":2}}],\"courses\":[{{\"id\":\"X\",\"max\":10,\"sections\":1}},{{\"id\":\"Y\",\"max\":30}},{{\"id\":\"Z\",\"max\":30}}],\"students\":[{}]}}",
+            students.join(",")
+        ),
+    )
+    .unwrap();
+    let o = run(&["solve", &p("small.json"), "--polls", "4000", "-o", &p("small-plan.json")]);
+    assert_eq!(o.status.code(), Some(1), "{}", out(&o));
+    let o = run(&["whatif", &p("small.json"), &p("small-plan.json"), "--polls", "2000"]);
+    assert_eq!(o.status.code(), Some(1), "{}{}", out(&o), String::from_utf8_lossy(&o.stderr));
+    let text = out(&o);
+    assert!(text.starts_with("지금 편성: 조정 5개\n  X 반 하나 더 (1개 → 2개), "), "{text}");
+    assert!(text.contains("블록 교실도 하나 더 (2개 → 3개): 조정 0개 (5개 적게). X 반 2개("), "{text}");
+    assert!(text.contains("\n  X 반 정원 한 명 더 (10명 → 11명): 조정 4개 (1개 적게). 11명인 X 반 1개\n"), "{text}");
+    assert!(String::from_utf8_lossy(&o.stderr).contains("1/4 설정 그대로"), "{}", String::from_utf8_lossy(&o.stderr));
+    let o = run(&["whatif", &p("small.json"), &p("small-plan.json"), "--polls", "2000", "--json"]);
+    assert_eq!(o.status.code(), Some(1));
+    let j = line(&o);
+    let Some(Value::Arr(fs)) = j.get("findings") else { panic!() };
+    assert_eq!(fs.len(), 2);
+    assert!(fs.iter().all(|f| f.get("rule") == Some(&json::s("blockplan/what-if"))));
+    let Some(Value::Arr(trials)) = j.get("trials") else { panic!() };
+    assert!(matches!(trials[0].get("plan"), Some(Value::Obj(_))));
+    assert_eq!(trials[0].get("cost"), Some(&Value::Int(0)));
+    // the trial's plan is one of the project with its edit made
+    let mut pj = json::parse(&std::fs::read_to_string(p("small.json")).unwrap()).unwrap();
+    let Some(Value::Arr(edit)) = trials[0].get("edit") else { panic!() };
+    for part in edit {
+        let Some(Value::Obj(set)) = part.get("set") else { panic!() };
+        let (list, id) = match (part.get("course"), part.get("block")) {
+            (Some(Value::Str(c)), _) => ("courses", c.clone()),
+            (_, Some(Value::Str(b))) => ("blocks", b.clone()),
+            _ => panic!(),
+        };
+        let e = blockplan::whatif::Edit { parts: vec![blockplan::whatif::Part { list, id, set: set.clone() }] };
+        pj = blockplan::whatif::apply(&pj, &e);
+    }
+    std::fs::write(p("small2.json"), json::to_string(&pj)).unwrap();
+    std::fs::write(p("small2-plan.json"), json::to_string(trials[0].get("plan").unwrap())).unwrap();
+    let o = run(&["check", &p("small2.json"), &p("small2-plan.json")]);
+    assert_eq!(o.status.code(), Some(0), "{}", out(&o));
+    assert_eq!(run(&["whatif", &p("small.json"), &p("small-plan.json"), "-o", &p("x.json")]).status.code(), Some(2));
+    assert_eq!(run(&["whatif", &p("small.json")]).status.code(), Some(2));
+    assert_eq!(
+        run(&["whatif", &p("small.json"), &p("small-plan.json"), "--start", &p("small-plan.json")]).status.code(),
+        Some(2)
+    );
+    let o = run(&["whatif", &p("small.json"), &p("small.json"), "--json"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(line(&o).get("error").is_some());
 
     // Input and usage errors.
     std::fs::write(p("bad.json"), "{").unwrap();
