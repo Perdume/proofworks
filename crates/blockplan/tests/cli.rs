@@ -1,6 +1,6 @@
 //! The command line: import, bound, solve, check, xlsx and wcnf on a made-up school, then
-//! the exam timetable commands on its plan, and whatif on a small school, with the exit
-//! codes CLI.md asks for.
+//! the exam timetable and exam room commands on its plan, and whatif on a small school,
+//! with the exit codes CLI.md asks for.
 
 mod common;
 
@@ -162,6 +162,56 @@ fn cli() {
     assert_eq!(o.status.code(), Some(1));
     let Some(Value::Arr(fs)) = line(&o).get("findings").cloned() else { panic!() };
     assert!(!fs.is_empty() && fs.iter().all(|f| f.get("rule") == Some(&json::s("blockplan/exam-rule"))));
+    // The rooms of that week (고사실 배정), in the students' eight classrooms: one room for
+    // the week, written and checked again; a room for each period, no more proctors; a
+    // student moved into their own classroom by hand (exit 1, one finding); too few seats
+    // (exit 1, why); the timetable with the clash refused.
+    let o = run(&["exam-rooms", &p("exam.json"), &p("tt.json"), "--polls", "300", "-o", &p("seat.json")]);
+    assert_eq!(o.status.code(), Some(0), "{}{}", out(&o), String::from_utf8_lossy(&o.stderr));
+    assert!(out(&o).contains("2-8 (좌석 30): 학생 30명"), "{}", out(&o));
+    let o = run(&["exam-rooms-check", &p("exam.json"), &p("tt.json"), &p("seat.json"), "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", out(&o));
+    let j = line(&o);
+    assert_eq!(j.get("findings"), Some(&Value::Arr(vec![])));
+    let fixed = j.get("result").and_then(|r| r.get("report")).and_then(|r| r.get("cost")).cloned();
+    let o = run(&["exam-rooms", &p("exam.json"), &p("tt.json"), "--mode", "move", "--polls", "300", "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", out(&o));
+    let moving = line(&o).get("cost").cloned();
+    let num = |v: &Option<Value>| if let Some(Value::Int(n)) = v { *n } else { panic!("{v:?}") };
+    assert!(num(&moving) <= num(&fixed), "{moving:?} {fixed:?}");
+    let seat = std::fs::read_to_string(p("seat.json")).unwrap();
+    let Ok(Value::Obj(mut f)) = json::parse(&seat) else { panic!("{seat}") };
+    for (k, v) in f.iter_mut() {
+        if k == "students" {
+            let Value::Arr(list) = v else { panic!() };
+            let Value::Obj(first) = &mut list[0] else { panic!() };
+            let id = first
+                .iter()
+                .find(|x| x.0 == "id")
+                .and_then(|x| if let Value::Str(s) = &x.1 { Some(s.clone()) } else { None })
+                .unwrap();
+            for x in first.iter_mut() {
+                if x.0 == "room" {
+                    x.1 = json::s(&blockplan::export::homeroom(&id));
+                }
+            }
+        }
+    }
+    std::fs::write(p("own.json"), json::to_string(&Value::Obj(f))).unwrap();
+    let o = run(&["exam-rooms-check", &p("exam.json"), &p("tt.json"), &p("own.json"), "--json"]);
+    assert_eq!(o.status.code(), Some(1), "{}", out(&o));
+    let Some(Value::Arr(fs)) = line(&o).get("findings").cloned() else { panic!() };
+    assert!(!fs.is_empty() && fs.iter().all(|f| f.get("rule") == Some(&json::s("blockplan/seat-rule"))), "{fs:?}");
+    std::fs::write(p("rooms.txt"), "시청각실 100\n강당 120\n").unwrap();
+    let o = run(&["exam-rooms", &p("exam.json"), &p("tt.json"), "--rooms", &p("rooms.txt")]);
+    assert_eq!(o.status.code(), Some(1), "{}", out(&o));
+    assert!(out(&o).contains("앉을 학생은 240명인데 좌석은 220개예요"), "{}", out(&o));
+    let o = run(&["exam-rooms", &p("exam.json"), &p("one.json")]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("같은 교시"), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(run(&["exam-rooms", &p("exam.json"), &p("tt.json"), "--mode", "sideways"]).status.code(), Some(2));
+    assert_eq!(run(&["exam-solve", &p("exam.json"), "--own-room"]).status.code(), Some(2));
+    assert_eq!(run(&["exam-rooms", &p("exam.json"), &p("tt.json"), "--periods", "3"]).status.code(), Some(2));
     // Two days of one period for five exams each: no timetable, said before solving.
     let o = run(&[
         "exam-draft",

@@ -216,7 +216,9 @@ impl SeatModel {
         }
         let present = (0..m.students.len())
             .map(|s| {
-                let mine: Vec<usize> = sits[s].iter().map(|x| x.0).collect();
+                // (a period twice only if the timetable has the student sit two exams at once)
+                let mut mine: Vec<usize> = sits[s].iter().map(|x| x.0).collect();
+                mine.dedup();
                 match (setup.rules.study, class[s], mine.is_empty()) {
                     (true, Some((g, _)), false) => grade_sits[&g]
                         .iter()

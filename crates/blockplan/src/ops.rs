@@ -9,6 +9,9 @@
 //!   section or one more classroom would buy, each with its plan.
 //! - [`xlsx_op`]: a project and a plan → the workbook.
 //! - [`wcnf_op`]: a project → the MaxSAT instance in DIMACS WCNF.
+//! - the exam timetable: [`exam_draft_op`], [`exam_bound_op`], [`exam_solve_op`],
+//!   [`exam_check_op`], [`exam_xlsx_op`], [`exam_proctor_op`]; and its rooms (고사실
+//!   배정): [`exam_rooms_op`], [`exam_rooms_check_op`].
 
 use blockmodel::json::{self, Value};
 use blockmodel::{Model, Plan, Report, check};
@@ -731,4 +734,207 @@ pub fn exam_xlsx_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>), S
     let title = if m.title.is_empty() { "고사 시간표" } else { m.title.as_str() };
     let filename = file_name(title, "xlsx");
     Ok((json::to_string(&json::obj([("filename", json::s(&filename)), ("size", json::int(bytes.len()))])), bytes))
+}
+
+// ---- exam rooms (고사실 배정) ----------------------------------------------------------
+
+/// The timetable in options: `"timetable"`, as exam-solve writes it (`{"exams": [...]}`)
+/// or its list; refused when a student would sit two exams at once.
+fn timetable_in(m: &crate::exam::ExamModel, j: &Value) -> Result<crate::exam::Timetable, String> {
+    let t = match j.get("timetable") {
+        Some(x @ Value::Obj(_)) => crate::exam::Timetable::from_value(m, x)?,
+        Some(x @ Value::Arr(_)) => crate::exam::Timetable::from_value(m, &json::obj([("exams", x.clone())]))?,
+        _ => return Err(String::from("고사 시간표(timetable)가 없어요")),
+    };
+    let r = crate::exam::check(m, &t);
+    if let Some(c) = r.clashes.first() {
+        let who = c.students.first().map(|&s| &m.students[s]).map_or(String::from("학생"), |st| {
+            let more = if c.students.len() > 1 { format!(" 외 {}명", c.students.len() - 1) } else { String::new() };
+            let name = if st.name.trim().is_empty() { st.id.clone() } else { format!("{} {}", st.id, st.name.trim()) };
+            format!("{name}{more}")
+        });
+        let (a, b) = (&m.exams[c.exams.0].id, &m.exams[c.exams.1].id);
+        return Err(format!(
+            "시간표에서 {who}{} {a}{} {b}{} 같은 교시({})에 봐요 (시간표를 먼저 고쳐 주세요)",
+            crate::josa(&who, "이", "가"),
+            crate::josa(a, "과", "와"),
+            crate::josa(b, "을", "를"),
+            m.slot_name(c.slot)
+        ));
+    }
+    Ok(t)
+}
+
+fn read_options(opts: &str, what: &str) -> Result<Value, String> {
+    json::parse(opts).map_err(|e| format!("{what}이 JSON이 아니에요 ({}번째 바이트: {})", e.pos, e.msg))
+}
+
+/// What any seating needs, per period.
+fn seat_bound_json(m: &crate::exam::ExamModel, sm: &crate::seating::SeatModel, b: &crate::seating::SeatBound) -> Value {
+    json::obj([
+        ("students", json::int(b.students)),
+        ("seats", json::int(b.seats)),
+        ("short", arr(&b.short, |x| json::s(x))),
+        ("cost", json::int(b.cost)),
+        (
+            "periods",
+            arr(b.periods.iter().enumerate(), |(i, p)| {
+                let slot = sm.slots[i];
+                json::obj([
+                    ("day", json::s(&m.days[slot.day].name)),
+                    ("period", json::int(slot.period)),
+                    ("sitting", json::int(p.sitting)),
+                    ("present", json::int(p.present)),
+                    ("exam_rooms", json::int(p.exam_rooms)),
+                    ("rooms", json::int(p.rooms)),
+                    ("staff", json::int(p.staff)),
+                ])
+            }),
+        ),
+    ])
+}
+
+/// A seating with what the page shows: the seating itself (with its setup), the check,
+/// each period's proctors against what any seating needs, and each room's use.
+pub fn seat_result_json(
+    m: &crate::exam::ExamModel,
+    sm: &crate::seating::SeatModel,
+    b: &crate::seating::SeatBound,
+    x: &crate::seating::Seating,
+    r: &crate::seating::SeatReport,
+) -> Value {
+    let periods = arr(0..sm.slots.len(), |i| {
+        let slot = sm.slots[i];
+        let used: Vec<&crate::seating::RoomUse> = r.uses.iter().flatten().filter(|u| u.slot == i).collect();
+        json::obj([
+            ("day", json::s(&m.days[slot.day].name)),
+            ("period", json::int(slot.period)),
+            ("sitting", json::int(b.periods[i].sitting)),
+            ("present", json::int(b.periods[i].present)),
+            ("rooms", json::int(used.len())),
+            ("exam_rooms", json::int(used.iter().filter(|u| !u.exams.is_empty()).count())),
+            ("staff", json::int(r.staff[i])),
+            ("bound", json::int(b.periods[i].staff)),
+        ])
+    });
+    let rooms = arr(sm.setup.rooms.iter().enumerate(), |(k, room)| {
+        json::obj([
+            ("name", json::s(&room.name)),
+            ("seats", json::int(room.seats)),
+            ("students", json::int(r.counts[k])),
+            ("staff", json::int(r.uses[k].iter().map(|u| u64::from(u.staff)).sum::<u64>())),
+            (
+                "uses",
+                arr(&r.uses[k], |u| {
+                    let slot = sm.slots[u.slot];
+                    json::obj([
+                        ("day", json::s(&m.days[slot.day].name)),
+                        ("period", json::int(slot.period)),
+                        (
+                            "exams",
+                            arr(&u.exams, |&(e, n)| {
+                                json::obj([("exam", json::s(&m.exams[e].id)), ("count", json::int(n))])
+                            }),
+                        ),
+                        ("study", json::int(u.study)),
+                        ("staff", json::int(u.staff)),
+                    ])
+                }),
+            ),
+        ])
+    });
+    json::obj([
+        ("seating", x.to_value(m, sm)),
+        (
+            "report",
+            json::obj([
+                ("ok", Value::Bool(r.ok())),
+                ("problems", arr(&r.problems, |p| json::s(p))),
+                ("cost", json::int(r.cost)),
+                ("spread", json::int(r.spread)),
+            ]),
+        ),
+        ("periods", periods),
+        ("rooms", rooms),
+    ])
+}
+
+/// For people.
+pub fn seat_words(s: &crate::seating::SeatSolved, mode: crate::seating::Mode) -> String {
+    match (s.status, s.cost) {
+        (Status::Optimal, _) => String::from("감독이 가장 적게 드는 배치예요 (더 줄일 수 없음을 확인했어요)"),
+        (Status::Best | Status::Relaxed, Some(c)) => {
+            let gap = c.saturating_sub(s.bound.cost);
+            match mode {
+                crate::seating::Mode::Fixed => format!(
+                    "찾은 것 중 감독이 가장 적게 드는 배치예요 (하한보다 {gap}회 많아요. 하한은 교시마다 옮겨 앉을 때의 수라, 고사실을 고정하면 닿지 못할 수 있어요)"
+                ),
+                crate::seating::Mode::Move => {
+                    format!("찾은 것 중 감독이 가장 적게 드는 배치예요 (하한보다 {gap}회 많아요)")
+                }
+            }
+        }
+        (Status::NoPlan, _) => String::from("정한 고사실로는 모두 앉힐 수 없어요 (고사실이나 좌석을 늘려 주세요)"),
+        _ => String::from("시간 안에 배치를 찾지 못했어요 (시간을 늘려 주세요)"),
+    }
+}
+
+/// `op_exam_rooms` without the memory plumbing: an exam week (input) and options
+/// `{"timetable", "rooms", "seats", "mode", "own_room", "study", "exam_staff",
+/// "study_staff", "seconds", "polls"}` (the setup as [`crate::seating::Setup::from_value`]
+/// reads it) → `{"status", "words", "cost", "lower_bound", "bound", "start", "moves",
+/// "elapsed_ms", "result"}`. `progress` gets `{"cost"}` of each better seating.
+pub fn exam_rooms_op(
+    exam_src: &str,
+    opts: &str,
+    now: &mut dyn FnMut() -> f64,
+    progress: &mut dyn FnMut(&str),
+) -> Result<String, String> {
+    let m = read_exam(exam_src)?;
+    let j = read_options(opts, "고사실 배정 설정")?;
+    let t = timetable_in(&m, &j)?;
+    let setup = crate::seating::Setup::from_value(&m, &j)?;
+    let sm = crate::seating::SeatModel::new(&m, &t, &setup);
+    let o = crate::seating::SeatOptions {
+        seconds: match num(j.get("seconds")) {
+            Some(s) if s > 0 => (s as f64).min(3600.0),
+            _ => 10.0,
+        },
+        polls: num(j.get("polls")).and_then(|p| u64::try_from(p).ok()).filter(|&p| p > 0),
+    };
+    let s = crate::seating::solve(&m, &sm, &o, now, &mut |c| {
+        progress(&json::to_string(&json::obj([("cost", json::int(c))])));
+    });
+    let mut fields = vec![
+        (String::from("status"), json::s(s.status.code())),
+        (String::from("words"), json::s(&seat_words(&s, setup.rules.mode))),
+        (String::from("mode"), json::s(setup.rules.mode.code())),
+        (String::from("cost"), s.cost.map_or(Value::Null, json::int)),
+        (String::from("lower_bound"), json::int(s.bound.cost)),
+        (String::from("bound"), seat_bound_json(&m, &sm, &s.bound)),
+        (String::from("start"), s.start.map_or(Value::Null, json::int)),
+        (String::from("moves"), json::int(s.moves)),
+        (String::from("elapsed_ms"), json::int(s.elapsed_ms.max(0.0) as u64)),
+    ];
+    if let (Some(x), Some(r)) = (&s.seating, &s.report) {
+        fields.push((String::from("result"), seat_result_json(&m, &sm, &s.bound, x, r)));
+    }
+    Ok(json::to_string(&Value::Obj(fields)))
+}
+
+/// `op_exam_rooms_check`: an exam week (input) and options, a seating as exam-rooms writes
+/// it with `"timetable"` → `{"bound", "result"}`.
+pub fn exam_rooms_check_op(exam_src: &str, opts: &str) -> Result<String, String> {
+    let m = read_exam(exam_src)?;
+    let j = read_options(opts, "고사실 배정 파일")?;
+    let t = timetable_in(&m, &j)?;
+    let (setup, x) = crate::seating::Seating::from_value(&m, &t, &j)?;
+    let sm = crate::seating::SeatModel::new(&m, &t, &setup);
+    let b = crate::seating::bound(&m, &sm);
+    let r = crate::seating::check(&m, &sm, &x);
+    Ok(json::to_string(&json::obj([
+        ("mode", json::s(setup.rules.mode.code())),
+        ("bound", seat_bound_json(&m, &sm, &b)),
+        ("result", seat_result_json(&m, &sm, &b, &x, &r)),
+    ])))
 }

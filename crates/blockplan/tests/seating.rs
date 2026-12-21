@@ -9,7 +9,7 @@ mod common;
 use std::collections::BTreeSet;
 use std::time::Instant;
 
-use blockmodel::json;
+use blockmodel::json::{self, Value};
 use blockplan::exam::{Day, Exam, ExamModel, Slot, Taker, Timetable};
 use blockplan::seating::{
     Mode, Room, Rules, SeatModel, SeatOptions, SeatSolved, Seating, Setup, bound, check, classrooms, fixed_seating,
@@ -655,5 +655,87 @@ fn room_by_period_when_electives_scatter() {
             cost.push(r.cost);
         }
         assert!(cost[1] * 4 <= cost[0] * 3, "room by period saves a quarter or more: {cost:?}");
+    }
+}
+
+#[test]
+fn ops_json() {
+    use blockplan::ops::{exam_rooms_check_op, exam_rooms_op};
+    let (m, t) = four();
+    let exam = json::to_string(&m.to_value());
+    let tt = json::to_string(&json::obj([("exams", t.to_value(&m))]));
+    let t0 = Instant::now();
+    let rooms = r#""rooms":"1-1 2\n1-2, 2석\n시청각실 1""#;
+    let solve = |opts: String| -> Result<Value, String> {
+        let mut told = Vec::new();
+        let out = exam_rooms_op(&exam, &opts, &mut || t0.elapsed().as_secs_f64() * 1000.0, &mut |p| {
+            told.push(p.to_string())
+        })?;
+        let j = json::parse(&out).unwrap();
+        // the first cost told is the start
+        let first = told.first().map(|p| json::parse(p).unwrap());
+        let start = j.get("start").filter(|v| **v != Value::Null);
+        assert_eq!(first.as_ref().and_then(|v| v.get("cost")), start, "{told:?}");
+        Ok(j)
+    };
+    let j = solve(format!(r#"{{"timetable":{tt},{rooms},"polls":50}}"#)).unwrap();
+    let at = |v: &Value, path: &[&str]| path.iter().try_fold(v, |v, k| v.get(k)).cloned();
+    assert_eq!(at(&j, &["status"]), Some(json::s("optimal")));
+    assert_eq!(at(&j, &["words"]), Some(json::s("감독이 가장 적게 드는 배치예요 (더 줄일 수 없음을 확인했어요)")));
+    assert_eq!((at(&j, &["cost"]), at(&j, &["lower_bound"])), (Some(Value::Int(7)), Some(Value::Int(7))));
+    assert_eq!(at(&j, &["result", "report", "ok"]), Some(Value::Bool(true)));
+    let Some(Value::Arr(periods)) = at(&j, &["result", "periods"]) else { panic!("{j:?}") };
+    let staff: Vec<_> = periods.iter().map(|p| (at(p, &["staff"]), at(p, &["bound"]))).collect();
+    assert_eq!(staff, [(Some(Value::Int(3)), Some(Value::Int(3))), (Some(Value::Int(4)), Some(Value::Int(4)))]);
+    // The seating it gives, with its timetable, checks the same.
+    let Some(Value::Obj(mut seat)) = at(&j, &["result", "seating"]) else { panic!("{j:?}") };
+    seat.push((String::from("timetable"), json::parse(&tt).unwrap()));
+    let c = json::parse(&exam_rooms_check_op(&exam, &json::to_string(&Value::Obj(seat.clone()))).unwrap()).unwrap();
+    assert_eq!(at(&c, &["result", "report", "cost"]), Some(Value::Int(7)));
+    assert_eq!(at(&c, &["result", "report", "ok"]), Some(Value::Bool(true)));
+    // 가람 moved into 1-1, their own classroom: one problem, word for word.
+    let Some(Value::Arr(list)) = seat.iter().find(|f| f.0 == "students").map(|f| f.1.clone()) else { panic!() };
+    let moved: Vec<Value> = list
+        .into_iter()
+        .map(|x| {
+            if x.get("id") == Some(&json::s("10101")) {
+                json::obj([("id", json::s("10101")), ("room", json::s("1-1")), ("seat", Value::Int(2))])
+            } else {
+                x
+            }
+        })
+        .collect();
+    for f in seat.iter_mut() {
+        if f.0 == "students" {
+            f.1 = Value::Arr(moved.clone());
+        }
+    }
+    let c = json::parse(&exam_rooms_check_op(&exam, &json::to_string(&Value::Obj(seat))).unwrap()).unwrap();
+    let Some(Value::Arr(problems)) = at(&c, &["result", "report", "problems"]) else { panic!("{c:?}") };
+    assert_eq!(problems, [json::s("자기 반 교실에서 시험 보는 학생 1명: 10101 가람")]);
+    // Room by period with own classrooms allowed: 6.
+    let j =
+        solve(format!(r#"{{"timetable":{tt},{rooms},"mode":"교시마다 이동","own_room":true,"polls":50}}"#)).unwrap();
+    assert_eq!((at(&j, &["mode"]), at(&j, &["cost"])), (Some(json::s("move")), Some(Value::Int(6))));
+    // Too few seats: no seating, why, before solving.
+    let j = solve(format!(r#"{{"timetable":{tt},"rooms":"강당 2","polls":50}}"#)).unwrap();
+    assert_eq!(at(&j, &["status"]), Some(json::s("noplan")));
+    assert_eq!(at(&j, &["bound", "short"]), Some(Value::Arr(vec![json::s("앉을 학생은 3명인데 좌석은 2개예요")])));
+    assert_eq!(at(&j, &["result"]), None);
+    // Refusals word for word.
+    let clash = r#"{"exams":[{"exam":"국어","day":"7/6(월)","period":1},{"exam":"수학","day":"7/6(월)","period":1}]}"#;
+    for (opts, want) in [
+        (String::from(r#"{"rooms":"강당 9"}"#), "고사 시간표(timetable)가 없어요"),
+        (
+            format!(r#"{{"timetable":{clash}}}"#),
+            "시간표에서 10101 가람이 국어와 수학을 같은 교시(7/6(월) 1교시)에 봐요 (시간표를 먼저 고쳐 주세요)",
+        ),
+        (format!(r#"{{"timetable":{tt},"mode":"sideways"}}"#), "mode는 fixed나 move여야 하는데 'sideways'이에요"),
+        (format!(r#"{{"timetable":{tt},"rooms":"강당 9\n강당 3"}}"#), "고사실 '강당'이 두 번 나와요"),
+        (format!(r#"{{"timetable":{tt},"rooms":"강당"}}"#), "1번째 줄: '강당' 고사실의 좌석 수가 없어요 (예: 강당 28)"),
+        (format!(r#"{{"timetable":{tt},"rooms":"강당 0"}}"#), "1번째 줄: 좌석 수 0은(는) 1부터 1000까지여야 해요"),
+        (String::from("{"), "고사실 배정 설정이 JSON이 아니에요 (1번째 바이트: expected a string key)"),
+    ] {
+        assert_eq!(solve(opts).unwrap_err(), want);
     }
 }

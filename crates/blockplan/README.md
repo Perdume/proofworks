@@ -10,8 +10,10 @@ what could change, tries one change of the settings at a time (one more section,
 student per section, one more classroom) to say how many fewer choices each would leave
 out, and writes the workbook to print. Then it makes the exam timetable
 (고사 시간표) of the same students: the period of each course's written exam, so that no
-student has two at once and as few as possible have a heavy day, and hands it to the
-proctoring app [`proctor`](../proctor) (시험 감독 배정) as the workbook it reads. Names and
+student has two at once and as few as possible have a heavy day, seats the students for
+each exam out of their own classrooms with as few proctors as the rooms allow (고사실 배정),
+and hands it to the proctoring app [`proctor`](../proctor) (시험 감독 배정) as the workbook it
+reads. Names and
 choices never leave the computer. This crate is the engine of the offline page
 [`apps/blockplan`](../../apps/blockplan) (one HTML file) and a CLI.
 
@@ -26,6 +28,8 @@ blockplan exam-draft 2학년.json 편성.json --days '7/6(화),7/7(수),7/8(목)
 blockplan exam-solve 고사.json --seconds 30 -o 시간표.json # the exam timetable
 blockplan exam-xlsx 고사.json 시간표.json --title '1학기 기말고사'
 blockplan exam-proctor 고사.json 시간표.json --first-day 2027-07-06   # for the proctor app
+blockplan exam-rooms 고사.json 시간표.json --mode move -o 고사실.json  # rooms and seats, fewest proctors
+blockplan exam-rooms-check 고사.json 시간표.json 손본고사실.json       # a seating edited by hand
 ```
 
 ## Registration files it reads
@@ -244,10 +248,57 @@ that no teacher watches a room while their own exam is sat (240 students, 22 exa
 periods, 6 of them with electives side by side: 96 duties); the page's e2e drops the
 downloaded workbook into the proctor page and assigns.
 
+## Exam rooms (고사실 배정)
+
+From the 2026 2학기 기말고사 high school students sit their exams in a room other than their
+own classroom, two proctors to a room (교육부, 「스마트기기 활용 부정행위 대응 방안」,
+2026-11-24). `exam-rooms` ([`seating`](src/seating.rs)) gives every student a room and a seat
+for each exam of a timetable, one of two ways:
+
+- **고사실 고정** (`--mode fixed`, the default): one room and seat for the whole week; then as
+  few (class, room) pairs as it can, so that a class moves together;
+- **교시마다 이동** (`--mode move`): a room and seat for each period, the sitters of an exam
+  side by side; then as few (exam, room) pairs, so that the papers of an exam go to few rooms.
+
+Either way no room holds more than its seats, nobody sits in their own classroom (the room
+named `2-3` or `2학년 3반` for 학번 203xx; `--own-room` allows it), and the proctors over the
+week are as few as it can find: 2 for a room in a period an exam is sat in it, 1 for a room
+whose students only study then (`--exam-staff`, `--study-staff`). A student with no exam in a
+period their grade sits one studies in a room (`--no-study`: they are elsewhere). The rooms are
+the students' classrooms, each with as many seats as its class has students (or `--seats`),
+or a file of lines such as `2-1 28` and `시청각실 40`.
+
+What any seating needs comes first: in each period, the fewest rooms that seat its sitters and
+the fewest that seat everyone present, each kept out of their own classroom (a set of rooms
+does when its seats hold them all and, for each room in it, the others hold that room's class:
+Hall's condition, as a room keeps out at most one class). The bound says no, word for word,
+exactly when no seating exists, and an answer that meets it is the optimum. A room for each
+period meets it unless those two sets of rooms clash; one room for the week cannot when
+electives scatter, as a room then holds a sitter in nearly every period:
+
+| week | one room for the week | a room for each period | bound |
+|---|---|---|---|
+| three grades of 10 classes of 28 in their 30 classrooms, electives in 6 periods | 271 | 271 | 271 |
+| the same, students without an exam elsewhere | 262 | 262 | 262 |
+| one grade of 8 classes of 30, 5 of 20 electives, one exam a period (20 periods) | 285 | 211 | 211 |
+| the same, students without an exam elsewhere | 254 | 102 | 102 |
+| 3,000 random small weeks, half each way | the fewest proctors, then the fewest pairs, every time, against every seating there is | | |
+
+The search: a greedy start (one room for the week: students by grade, periods present and
+class, filling the rooms from each place in their list in turn, so that grade 1 fills grade
+2's classrooms and so on; a room for each period: the period's sitters by exam, the biggest
+first, then those studying), then simulated annealing over moves, swaps, ejection chains,
+three-cycles, swaps of whole rooms and gathering a class or an exam into one room, the cost
+kept as the checker counts it; room by period it takes each period in turn, the budget going
+to the periods its start leaves room to better. `exam-rooms -o SEATING.json` writes the
+seating with its rooms and rules, which `exam-rooms-check` checks again (for example after a
+hand edit).
+
 ## CLI
 
-`blockplan import | bound | solve | check | whatif | xlsx | wcnf` and `blockplan exam-draft |
-exam-bound | exam-solve | exam-check | exam-xlsx | exam-proctor` (`blockplan --help`). `--json`
+`blockplan import | bound | solve | check | whatif | xlsx | wcnf`, `blockplan exam-draft |
+exam-bound | exam-solve | exam-check | exam-xlsx | exam-proctor` and `blockplan exam-rooms |
+exam-rooms-check` (`blockplan --help`). `--json`
 prints one JSON line per CLI.md (`input`, `ok`, `findings`: one `blockplan/left-out` per
 left-out choice with its reason and advice, one per broken rule; for `whatif` one
 `blockplan/what-if` per change that helps, low), then the report the page uses (for `whatif`
@@ -261,19 +312,24 @@ is set aside, and the text output says so. `exam-solve --start TT.json` does the
 timetable. The exam commands exit 1 when no timetable can exist (`exam-draft`, `exam-bound`,
 `exam-solve`) or a timetable breaks a hard rule (`exam-check`, one `blockplan/exam-rule`
 finding each), and `exam-solve` 3 when nothing was found in the time. `exam-proctor` exits 1
-when the students' 학번s name no homerooms or `--first-day` is no date.
+when the students' 학번s name no homerooms or `--first-day` is no date. `exam-rooms` exits 1
+when no seating can exist (one `blockplan/seat-reason` finding per reason) or the timetable
+has a student sit two exams at once, and 3 when nothing was found in the time;
+`exam-rooms-check` exits 1 with one `blockplan/seat-rule` finding per broken rule.
 
 ## WebAssembly
 
 `mem_alloc`, `mem_free` and `op_import`, `op_bound`, `op_solve`, `op_check`, `op_whatif`,
 `op_xlsx`, `op_wcnf`, `op_exam_draft`, `op_exam_bound`, `op_exam_solve`, `op_exam_check`, `op_exam_xlsx`,
-`op_exam_proctor` (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
+`op_exam_proctor`, `op_exam_rooms`, `op_exam_rooms_check` (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
 `[u32 LE JSON length][JSON][binary]`), the same protocol as the other bundles. `op_solve`
 imports `env.now_ms()` and `env.progress(ptr, len)` (`{"cost", "plan"}` of each better plan,
 at most every 250 ms); its options are `seconds`, `polls` and `start` (a plan, as `--start`;
 the page sends the plan on screen, so re-solving after fixing a course never ends worse).
 `op_exam_solve` reports `{"cost", "timetable"}` the same way and takes the same options
-with a timetable as `start`. `op_whatif` takes the plan on screen (`plan`), `seconds` for all
+with a timetable as `start`; `op_exam_rooms` reports `{"cost"}` of each better seating, its
+options the timetable and the rules (`timetable`, `rooms`, `seats`, `mode`, `own_room`,
+`study`, `exam_staff`, `study_staff`, `seconds`, `polls`). `op_whatif` takes the plan on screen (`plan`), `seconds` for all
 its searches (or `polls` for each) and `limit`, and reports `{"done", "of", "same", "trial"}`
 after each search. The JSON of each operation is in [`ops`](src/ops.rs). The project
 JSON leaves out what the engine works out from the rest (a course's blocks when it may use
@@ -296,7 +352,10 @@ there is (the encoding's cost is the checker's on each, the solver's answer is t
 the reasons never claim too much), the reasons word for word, a school after its block plan
 (common exams, a fixed exam, a start timetable as the floor), the spread-course school
 against plain linear search, the annealing's counts against the checker after every move,
-the exam commands, and the proctoring workbook read and solved by the proctor app's code
+the exam commands, the exam rooms (3,000 random weeks both ways against every seating, the
+reasons word for word, a week worked out by hand, a grade whose electives scatter, three
+grades in their classrooms, the JSON operation and its refusals, the CLI's exit codes), and
+the proctoring workbook read and solved by the proctor app's code
 (`tests/proctor.rs`, with the school days from a first day over weekends, month and leap
 year ends). `make verify-full.blockplan` adds the comparison with plain linear
 search and the five-school table with a fixed budget. Both also check the page

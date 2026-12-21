@@ -9,8 +9,8 @@ mod cli;
 
 use blockmodel::json::{self, Value};
 use blockplan::ops::{
-    bound_op, check_op, exam_bound_op, exam_check_op, exam_draft_op, exam_proctor_op, exam_solve_op, exam_xlsx_op,
-    import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
+    bound_op, check_op, exam_bound_op, exam_check_op, exam_draft_op, exam_proctor_op, exam_rooms_check_op,
+    exam_rooms_op, exam_solve_op, exam_xlsx_op, import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
 };
 
 const USAGE: &str = "\
@@ -76,6 +76,22 @@ exam timetable (고사 시간표):
       rooms, a teacher list to fill. --first-day  the date of the first exam day:
       the school days from it fill the date column (else the days' names do).
 
+exam rooms (고사실 배정):
+  blockplan exam-rooms EXAM.json TT.json [--rooms FILE] [--seats N]
+                       [--mode fixed|move] [--own-room] [--no-study]
+                       [--exam-staff N] [--study-staff N] [--seconds S]
+                       [--polls N] [-o SEATING.json] [--json]
+      Seat every student for each exam out of their own classroom (--own-room:
+      allowed), one room and seat for the week (--mode fixed, the default) or
+      for each period (--mode move), with as few proctors as it can: 2 to a room
+      where an exam is sat, 1 to a room whose students study then (--exam-staff,
+      --study-staff; --no-study: students without an exam that period are
+      elsewhere). --rooms  a file of lines \"2-1 28\" (name, seats; default: the
+      classrooms of the students' 학번s); --seats  seats of a room given none
+      (default: as many as its class); --seconds  time limit (default 10).
+  blockplan exam-rooms-check EXAM.json TT.json SEATING.json [--json]
+      Check a seating (for example one edited by hand).
+
 PROJECT.json is a blockmodel model (crates/blockmodel/README.md) with an optional
 \"title\" and student \"name\" fields, as import writes it and the web page saves it;
 - reads standard input.
@@ -88,10 +104,11 @@ options:
   -V, --version  print the version
 
 exit status: 0 nothing left out and every rule kept (import: the file was read;
-bound: nothing must be left out; exam commands: a timetable keeps every rule),
-1 choices left out, a rule broken, no plan or timetable exists, or a file cannot
-be read as a registration, project, plan, exam week or timetable; 2 usage or
-I/O error; 3 (solve, exam-solve) nothing found in the time";
+bound: nothing must be left out; exam commands: a timetable or seating keeps
+every rule), 1 choices left out, a rule broken, no plan, timetable or seating
+exists, or a file cannot be read as a registration, project, plan, exam week,
+timetable or seating; 2 usage or I/O error; 3 (solve, exam-solve, exam-rooms)
+nothing found in the time";
 
 /// Why a command did not finish: bad input (exit 1, an `error` field with `--json`) or a
 /// usage problem (exit 2).
@@ -248,17 +265,29 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
         .ok_or("give a command: import, bound, solve, check, whatif, xlsx, wcnf or exam-...")?;
     let mut pos: Vec<&str> = Vec::new();
     let (mut as_json, mut out) = (false, None::<String>);
-    let mut num: Vec<(&str, Option<String>)> =
-        ["--blocks", "--rooms", "--max", "--min", "--seconds", "--polls", "--periods"]
-            .iter()
-            .map(|k| (*k, None))
-            .collect();
+    let mut num: Vec<(&str, Option<String>)> = [
+        "--blocks",
+        "--rooms",
+        "--max",
+        "--min",
+        "--seconds",
+        "--polls",
+        "--periods",
+        "--seats",
+        "--exam-staff",
+        "--study-staff",
+    ]
+    .iter()
+    .map(|k| (*k, None))
+    .collect();
     let mut title: Option<String> = None;
     let mut start: Option<String> = None;
     let mut days: Option<String> = None;
     let mut skip: Option<String> = None;
     let mut common: Option<String> = None;
     let mut first_day: Option<String> = None;
+    let (mut room_file, mut mode) = (None::<String>, None::<String>);
+    let (mut own_room, mut no_study) = (false, false);
     let mut it = args[1..].iter();
     let mut rest = false;
     while let Some(a) = it.next() {
@@ -277,6 +306,10 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             "--skip" => skip = Some(val("--skip")?),
             "--common" => common = Some(val("--common")?),
             "--first-day" => first_day = Some(val("--first-day")?),
+            "--rooms" if cmd == "exam-rooms" => room_file = Some(val("--rooms")?),
+            "--mode" => mode = Some(val("--mode")?),
+            "--own-room" => own_room = true,
+            "--no-study" => no_study = true,
             k if num.iter().any(|(n, _)| *n == k) => {
                 let v = val(k)?;
                 let ok =
@@ -298,6 +331,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
         "import" => &["--blocks", "--rooms", "--max", "--min"],
         "solve" | "exam-solve" | "whatif" => &["--seconds", "--polls"],
         "exam-draft" => &["--periods"],
+        "exam-rooms" => &["--seconds", "--polls", "--seats", "--exam-staff", "--study-staff"],
         _ => &[],
     };
     if let Some((k, _)) = num.iter().find(|(k, v)| v.is_some() && !allowed.contains(k)) {
@@ -312,13 +346,29 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     if first_day.is_some() && cmd != "exam-proctor" {
         return Err(Fail::Usage(format!("--first-day is an option of exam-proctor, not of {cmd}")));
     }
+    if (mode.is_some() || own_room || no_study) && cmd != "exam-rooms" {
+        return Err(Fail::Usage(format!("--mode, --own-room and --no-study are options of exam-rooms, not of {cmd}")));
+    }
+    if let Some(x) = &mode {
+        if !matches!(x.as_str(), "fixed" | "move") {
+            return Err(Fail::Usage(format!("--mode is fixed or move, not {x}")));
+        }
+    }
     if title.is_some() && !matches!(cmd, "import" | "xlsx" | "exam-draft" | "exam-xlsx" | "exam-proctor") {
         return Err(Fail::Usage(format!("--title is not an option of {cmd}")));
     }
     if out.is_some()
         && !matches!(
             cmd,
-            "import" | "solve" | "xlsx" | "wcnf" | "exam-draft" | "exam-solve" | "exam-xlsx" | "exam-proctor"
+            "import"
+                | "solve"
+                | "xlsx"
+                | "wcnf"
+                | "exam-draft"
+                | "exam-solve"
+                | "exam-xlsx"
+                | "exam-proctor"
+                | "exam-rooms"
         )
     {
         return Err(Fail::Usage(format!("-o is not an option of {cmd}")));
@@ -759,7 +809,138 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             }
             Ok(ExitCode::SUCCESS)
         }
+        ("exam-rooms", [exam_path, tt_path]) => {
+            let inputs = vec![exam_path.to_string(), tt_path.to_string()];
+            let tt = json::parse(&read(tt_path))
+                .map_err(|_| Fail::Input(vec![tt_path.to_string()], String::from("시간표 파일이 JSON이 아니에요")))?;
+            let opts = opts_json(&[
+                ("timetable", Some(json::to_string(&tt))),
+                ("rooms", room_file.as_deref().map(|p| cli::json_str(&read(p)))),
+                ("seats", n("--seats")),
+                ("mode", mode.as_deref().map(cli::json_str)),
+                ("own_room", own_room.then(|| String::from("true"))),
+                ("study", no_study.then(|| String::from("false"))),
+                ("exam_staff", n("--exam-staff")),
+                ("study_staff", n("--study-staff")),
+                ("seconds", n("--seconds")),
+                ("polls", n("--polls")),
+            ]);
+            let t0 = std::time::Instant::now();
+            let mut now = || t0.elapsed().as_secs_f64() * 1000.0;
+            let mut progress = |p: &str| {
+                if !as_json {
+                    if let Ok(v) = json::parse(p) {
+                        eprintln!(
+                            "  더 나은 배치: 감독 {}회 ({:.1}초)",
+                            int_of(&v, &["cost"]),
+                            t0.elapsed().as_secs_f64()
+                        );
+                    }
+                }
+            };
+            let report = exam_rooms_op(&read(exam_path), &opts, &mut now, &mut progress)
+                .map_err(|e| Fail::Input(inputs.clone(), e))?;
+            let j = json::parse(&report).map_err(|_| "internal: report is not JSON")?;
+            let result = get(&j, &["result"]);
+            if let (Some(p), Some(x)) = (&out, result.and_then(|r| get(r, &["seating"]))) {
+                write(p, json::to_string(x).as_bytes());
+            }
+            let ok = result.is_some_and(|r| matches!(get(r, &["report", "ok"]), Some(Value::Bool(true))));
+            let code = match (str_of(&j, &["status"]), ok) {
+                ("notfound", _) => ExitCode::from(3),
+                (_, true) => ExitCode::SUCCESS,
+                _ => ExitCode::from(1),
+            };
+            if as_json {
+                let fs = result.map(seat_findings).unwrap_or_else(|| {
+                    strs(&j, &["bound", "short"])
+                        .iter()
+                        .map(|m| cli::finding_json("blockplan/seat-reason", "high", m))
+                        .collect()
+                });
+                println!("{}", cli::json_line_all(&inputs, ok, &fs, &report));
+                return Ok(code);
+            }
+            if let Some(r) = result {
+                print_seat_result(r);
+            }
+            println!("{}", str_of(&j, &["words"]));
+            for m in strs(&j, &["bound", "short"]) {
+                println!("  {m}");
+            }
+            Ok(code)
+        }
+        ("exam-rooms-check", [exam_path, tt_path, seat_path]) => {
+            let inputs = vec![exam_path.to_string(), tt_path.to_string(), seat_path.to_string()];
+            let tt = json::parse(&read(tt_path))
+                .map_err(|_| Fail::Input(vec![tt_path.to_string()], String::from("시간표 파일이 JSON이 아니에요")))?;
+            let seating = match json::parse(&read(seat_path)) {
+                Ok(Value::Obj(mut f)) => {
+                    f.retain(|(k, _)| k != "timetable");
+                    f.push((String::from("timetable"), tt));
+                    Value::Obj(f)
+                }
+                _ => {
+                    return Err(Fail::Input(
+                        vec![seat_path.to_string()],
+                        String::from("고사실 배정 파일이 JSON 객체가 아니에요"),
+                    ));
+                }
+            };
+            let report = exam_rooms_check_op(&read(exam_path), &json::to_string(&seating))
+                .map_err(|e| Fail::Input(inputs.clone(), e))?;
+            let j = json::parse(&report).map_err(|_| "internal: report is not JSON")?;
+            let result = get(&j, &["result"]).ok_or("internal: no result")?;
+            let ok = matches!(get(result, &["report", "ok"]), Some(Value::Bool(true)));
+            if as_json {
+                println!("{}", cli::json_line_all(&inputs, ok, &seat_findings(result), &report));
+            } else {
+                print_seat_result(result);
+                if ok {
+                    println!(
+                        "모든 조건을 지켰어요. 감독 {}회 (하한 {}회)",
+                        int_of(result, &["report", "cost"]),
+                        int_of(&j, &["bound", "cost"])
+                    );
+                }
+            }
+            Ok(if ok { ExitCode::SUCCESS } else { ExitCode::from(1) })
+        }
         _ => Err(Fail::Usage(format!("unknown command or wrong number of files: {cmd}"))),
+    }
+}
+
+/// One finding per broken rule of a seating.
+fn seat_findings(result: &Value) -> Vec<String> {
+    strs(result, &["report", "problems"]).iter().map(|m| cli::finding_json("blockplan/seat-rule", "high", m)).collect()
+}
+
+/// Each period's proctors against what any seating needs, then each room's.
+fn print_seat_result(r: &Value) {
+    for p in list(r, &["periods"]) {
+        println!(
+            "{} {}교시: 감독 {}회 (하한 {}), 고사실 {}곳 가운데 시험 {}곳, 시험 {}명, 자리에 {}명",
+            str_of(p, &["day"]),
+            int_of(p, &["period"]),
+            int_of(p, &["staff"]),
+            int_of(p, &["bound"]),
+            int_of(p, &["rooms"]),
+            int_of(p, &["exam_rooms"]),
+            int_of(p, &["sitting"]),
+            int_of(p, &["present"])
+        );
+    }
+    for room in list(r, &["rooms"]) {
+        println!(
+            "{} (좌석 {}): 학생 {}명, 감독 {}회",
+            str_of(room, &["name"]),
+            int_of(room, &["seats"]),
+            int_of(room, &["students"]),
+            int_of(room, &["staff"])
+        );
+    }
+    for m in strs(r, &["report", "problems"]) {
+        println!("[지키지 못한 조건] {m}");
     }
 }
 
