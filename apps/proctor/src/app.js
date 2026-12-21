@@ -225,6 +225,8 @@ const PASTE_HINT = {
   rooms: '고사실·학년·정감독·부감독 열을 붙여넣으세요. 이름에 "복도"가 들어간 줄은 복도 감독이에요.\n예) 고사실	학년	정감독	부감독\n1-1	1	1	0',
 };
 
+/** The exams grade g sits in slot s: "국어", or "물리학Ⅰ, 화학Ⅰ" for electives. */
+const examsOf = (s, g) => s.exams.filter((x) => x[0] === g).map((x) => x[1]).join(', ');
 function renderData() {
   const has = S.exams.length > 0 || S.teachers.length > 0;
   $('data-cards').hidden = !has;
@@ -240,7 +242,7 @@ function renderData() {
   const info = S.info;
   if (info) {
     $('exam-table').innerHTML = `<thead><tr><th>날짜</th><th>교시</th><th>시간</th>${grades.map((g) => `<th>${g}학년</th>`).join('')}<th>감독 자리</th></tr></thead><tbody>` +
-      info.slots.map((s) => `<tr><td>${esc(info.days[s.day].label)}</td><td>${s.period}교시</td><td>${esc(s.start || '')}${s.end ? '~' + esc(s.end) : ''}</td>${grades.map((g) => `<td>${esc((s.exams.find((x) => x[0] === g) || [0, ''])[1])}</td>`).join('')}<td>${s.posts}</td></tr>`).join('') + '</tbody>';
+      info.slots.map((s) => `<tr><td>${esc(info.days[s.day].label)}</td><td>${s.period}교시</td><td>${esc(s.start || '')}${s.end ? '~' + esc(s.end) : ''}</td>${grades.map((g) => `<td>${esc(examsOf(s, g))}</td>`).join('')}<td>${s.posts}</td></tr>`).join('') + '</tbody>';
   }
   // teachers
   const red = S.teachers.filter((t) => +String(t.reduce).replace(/[^\d.]/g, '') > 0).length;
@@ -526,7 +528,7 @@ function renderResult() {
     };
     let body = '';
     for (const g of grades) {
-      body += `<tr class="grade"><th scope="row" class="name">${g}학년 시험</th>${info.slots.map((s) => `<td>${esc((s.exams.find((e) => e[0] === g) || [0, ''])[1])}</td>`).join('')}</tr>`;
+      body += `<tr class="grade"><th scope="row" class="name">${g}학년 시험</th>${info.slots.map((s) => `<td>${esc(examsOf(s, g))}</td>`).join('')}</tr>`;
       info.places.forEach((p, pi) => { if (p.kind === 'room' && p.grade === g) body += placeRow(pi); });
     }
     if (info.places.some((p) => p.kind === 'hall')) {

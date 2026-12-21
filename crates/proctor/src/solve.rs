@@ -90,8 +90,12 @@ pub fn origin_label(p: &Problem, o: Origin) -> String {
             }
         }
         Origin::Subject(s) => {
-            let mut subs: Vec<String> = p.slots[s].exams.iter().map(|e| e.1.clone()).collect();
-            subs.dedup();
+            let mut subs: Vec<String> = Vec::new();
+            for e in &p.slots[s].exams {
+                if !subs.contains(&e.1) {
+                    subs.push(e.1.clone());
+                }
+            }
             let what = if p.own_subject == SubjectRule::Grade { "자기 과목 시험 학년 감독 안 함" } else { "자기 과목 시험 시간 감독 안 함" };
             format!("{} {what}({})", p.slot_label(s), subs.join(", "))
         }

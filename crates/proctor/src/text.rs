@@ -366,6 +366,20 @@ pub fn same_subject(teaches: &str, exam: &str) -> bool {
     !a.is_empty() && !b.is_empty() && (a == b || b.starts_with(&a))
 }
 
+/// The exams of one timetable cell: electives sat in the same period are listed as
+/// `물리학Ⅰ, 화학Ⅰ` (or with `/`, `;` or line breaks). Unlike [`split_list`] a `·` stays,
+/// since it belongs to names like `기술·가정`.
+pub fn split_exams(s: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for x in s.split([',', '/', ';', '、', '，', '\n']) {
+        let x = x.trim();
+        if !x.is_empty() && !out.iter().any(|y| y == x) {
+            out.push(x.to_string());
+        }
+    }
+    out
+}
+
 /// Split a list cell: `국어, 문학` / `국어/문학` / `국어·문학`.
 pub fn split_list(s: &str) -> Vec<String> {
     s.split([',', '/', '·', ';', '、', '，'])

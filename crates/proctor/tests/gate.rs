@@ -5,6 +5,8 @@
 //!   answers have the least cost computed from the timetable alone (and the solver's cost is
 //!   that cost), every clash is a set of rules that cannot hold together, and (when minimal)
 //!   each rule in it is needed; every SAT clash carries a DRAT proof that replays;
+//! - the same for 1,000 tiny schools with electives (a fifth of `PROCTOR_TINY`): a grade
+//!   sits two exams in one period, written as two rows or as one cell `국어, 수학`;
 //! - random schools of 6 to 60 teachers (300; `PROCTOR_RANDOM`): every answer checked,
 //!   every proof verified, the same seed gives the same JSON;
 //! - the three fixture schools (여유, 빠듯, 불가능), locks kept on a re-run, locks that break
@@ -41,15 +43,29 @@ fn env(name: &str, d: usize) -> usize {
 
 const SUBJECTS: [&str; 4] = ["국어", "수학", "영어", "과학"];
 
-/// A random school as problem JSON.
-fn random_school(rng: &mut Rng, teachers: usize, days: usize, periods: usize, grades: usize, rooms_per_grade: usize, tiny: bool) -> String {
+/// A random school as problem JSON. With `electives` a grade may sit a second exam in the
+/// same period, as a row of its own or in the same cell (`국어, 수학`); without, the random
+/// stream is the one the counts in the README were measured on.
+#[allow(clippy::too_many_arguments)]
+fn random_school(rng: &mut Rng, teachers: usize, days: usize, periods: usize, grades: usize, rooms_per_grade: usize, tiny: bool, electives: bool) -> String {
     let mut exams = Vec::new();
     for d in 0..days {
         for p in 1..=periods {
             for g in 1..=grades {
                 if rng.chance(80) {
                     let s = SUBJECTS[rng.below(SUBJECTS.len() as u64) as usize];
-                    exams.push(format!("{{\"day\":\"2026-12-{}\",\"period\":{p},\"grade\":{g},\"subject\":\"{s}\"}}", 14 + d));
+                    let mut cell = s.to_string();
+                    if electives && rng.chance(60) {
+                        let o = SUBJECTS[rng.below(SUBJECTS.len() as u64) as usize];
+                        if o != s {
+                            if rng.chance(50) {
+                                cell = format!("{s}, {o}");
+                            } else {
+                                exams.push(format!("{{\"day\":\"2026-12-{}\",\"period\":{p},\"grade\":{g},\"subject\":\"{o}\"}}", 14 + d));
+                            }
+                        }
+                    }
+                    exams.push(format!("{{\"day\":\"2026-12-{}\",\"period\":{p},\"grade\":{g},\"subject\":\"{cell}\"}}", 14 + d));
                 }
             }
         }
@@ -286,23 +302,41 @@ fn is_rule(p: &Problem, o: Origin) -> bool {
 #[test]
 fn tiny_schools_against_enumeration() {
     let n = env("PROCTOR_TINY", 5_000);
-    let mut rng = Rng(0x5EED_0001);
+    let line = tiny_gate(n, 0x5EED_0001, false);
+    println!("tiny: {n} schools against enumeration in {line}");
+}
+
+#[test]
+fn tiny_elective_schools_against_enumeration() {
+    let n = env("PROCTOR_TINY", 5_000) / 5;
+    let line = tiny_gate(n, 0x5EED_0E1E, true);
+    println!("tiny: {n} schools with electives against enumeration in {line}");
+}
+
+/// `n` tiny schools, each solved and compared with the enumeration of every timetable;
+/// the counts in words.
+fn tiny_gate(n: usize, seed: u64, electives: bool) -> String {
+    let mut rng = Rng(seed);
     let t0 = Instant::now();
     let (mut assigned, mut optimal, mut clash, mut minimal, mut proofs, mut precheck) = (0, 0, 0, 0, 0, 0);
     let mut not_proven = 0;
     let mut done = 0;
+    let mut two_at_once = 0;
     while done < n {
         let teachers = 2 + rng.below(3) as usize;
         let days = 1 + rng.below(2) as usize;
         let periods = 1 + rng.below(2) as usize;
         let grades = 1 + rng.below(2) as usize;
-        let text = random_school(&mut rng, teachers, days, periods, grades, 1, true);
+        let text = random_school(&mut rng, teachers, days, periods, grades, 1, true, electives);
         let Some(p) = parse(&text) else { continue };
         let total_posts: usize = (0..p.slots.len()).map(|s| p.posts(s)).sum();
         if total_posts > 6 || total_posts == 0 {
             continue;
         }
         done += 1;
+        if p.slots.iter().any(|s| s.exams.windows(2).any(|w| w[0].0 == w[1].0)) {
+            two_at_once += 1;
+        }
         let (sigs, best) = enumerate(&p);
         let exists = sigs.iter().any(BTreeSet::is_empty);
         let (answer, _) = solve::solve(&p);
@@ -349,11 +383,16 @@ fn tiny_schools_against_enumeration() {
             Answer::Unknown => panic!("case {done}: no answer within the budget\n{text}"),
         }
     }
-    println!(
-        "tiny: {n} schools against enumeration in {:.1} s: {assigned} assigned ({optimal} proven optimal, cost = enumeration; {not_proven} not proven in budget), {clash} clashes ({precheck} counted in words, {minimal} minimal, {proofs} DRAT proofs replayed)",
+    assert!(not_proven * 100 <= assigned, "{not_proven} of {assigned} tiny answers not proven optimal");
+    let mut line = format!(
+        "{:.1} s: {assigned} assigned ({optimal} proven optimal, cost = enumeration; {not_proven} not proven in budget), {clash} clashes ({precheck} counted in words, {minimal} minimal, {proofs} DRAT proofs replayed)",
         t0.elapsed().as_secs_f64()
     );
-    assert!(not_proven * 100 <= assigned, "{not_proven} of {assigned} tiny answers not proven optimal");
+    if electives {
+        assert!(two_at_once * 3 >= n, "only {two_at_once} of {n} schools have a grade sitting two exams at once");
+        line.push_str(&format!("; {two_at_once} with a grade sitting two exams at once"));
+    }
+    line
 }
 
 #[test]
@@ -369,7 +408,7 @@ fn random_schools_checked() {
         let periods = 1 + rng.below(3) as usize;
         let grades = 1 + rng.below(3) as usize;
         let rpg = 1 + rng.below(((teachers / grades) / 2).clamp(1, 8) as u64) as usize;
-        let text = random_school(&mut rng, teachers, days, periods, grades, rpg, false);
+        let text = random_school(&mut rng, teachers, days, periods, grades, rpg, false, false);
         let Some(p) = parse(&text) else { continue };
         let t = Instant::now();
         let (answer, stats) = solve::solve(&p);
@@ -416,7 +455,7 @@ fn cost_is_the_timetables_when_cut_short() {
         let teachers = 20 + rng.below(35) as usize;
         let days = 2 + rng.below(3) as usize;
         let rooms = 2 + rng.below(3) as usize;
-        let text = random_school(&mut rng, teachers, days, 3, 3, rooms, false);
+        let text = random_school(&mut rng, teachers, days, 3, 3, rooms, false, false);
         let Some(mut p) = parse(&text) else { continue };
         done += 1;
         p.polls = 2 + rng.below(30);

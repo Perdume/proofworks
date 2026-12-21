@@ -4,7 +4,8 @@
 // stay), download the Excel workbook, a teacher's calendar file and the work file and compare
 // the first two byte for byte with the CLI given the same problem and duties, open the work
 // file again, show the clash of the impossible school in words and apply a suggested fix,
-// paste a teacher list. Fails on any network request, console error or page error.
+// paste a teacher list, paste a timetable whose cell lists two electives sat at once. Fails
+// on any network request, console error or page error.
 //
 //   node apps/proctor/tests/e2e.js [screenshot dir]
 'use strict';
@@ -191,6 +192,15 @@ const cli = (args) => { try { execFileSync(CLI, args, { stdio: 'pipe' }); return
     await page.click('#paste-go');
     await page.waitForFunction(() => document.querySelector('#sum-teachers').textContent.startsWith('3명'));
     must((await page.textContent('#sum-teachers')).includes('감면 1명'), 'pasted teachers: ' + await page.textContent('#sum-teachers'));
+    steps++;
+
+    // 11. electives: a grade sitting two exams in one period, typed in one cell
+    await page.click('[data-kind=timetable]');
+    await page.fill('#paste', '날짜\t교시\t1학년\t2학년\n12/15\t1\t국어\t물리학Ⅰ, 화학Ⅰ\n12/15\t2\t수학\t기술·가정\n');
+    await page.click('#paste-go');
+    await page.waitForFunction(() => document.querySelector('#exam-table').textContent.includes('물리학Ⅰ, 화학Ⅰ'), null, { timeout: 60000 });
+    must((await page.textContent('#sum-exams')).includes('시험 5개'), 'electives: ' + await page.textContent('#sum-exams'));
+    must((await page.textContent('#exam-table')).includes('기술·가정'), 'a middle dot stays in the name');
     steps++;
 
     must(requests.length === 0, `${edition}: network requests: ${requests.join(' ')}`);

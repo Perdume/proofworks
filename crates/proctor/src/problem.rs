@@ -85,7 +85,8 @@ pub struct Day {
     pub date: Option<Date>,
 }
 
-/// An exam slot: one period of one day, with the exam each grade sits.
+/// An exam slot: one period of one day, with the exams each grade sits (several for a
+/// grade whose students sit different electives in the same period).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Slot {
     /// Index into [`Problem::days`].
@@ -96,7 +97,8 @@ pub struct Slot {
     pub start: Option<u32>,
     /// End.
     pub end: Option<u32>,
-    /// `(grade, subject)`, grades ascending.
+    /// `(grade, subject)`, ascending: one pair per exam, so a grade sitting electives
+    /// appears once for each.
     pub exams: Vec<(u32, String)>,
 }
 
@@ -291,18 +293,23 @@ impl Problem {
         let sl = &self.slots[s];
         format!("{} {}교시", self.days[sl.day].label, sl.period)
     }
-    /// The subject grade `g` sits in slot `s`.
-    pub fn exam_of(&self, s: usize, g: u32) -> Option<&str> {
-        self.slots[s].exams.iter().find(|e| e.0 == g).map(|e| e.1.as_str())
+    /// Grade `g` sits an exam in slot `s`.
+    pub fn sits(&self, s: usize, g: u32) -> bool {
+        self.slots[s].exams.iter().any(|e| e.0 == g)
+    }
+    /// The exams grade `g` sits in slot `s`, as a cell: `국어`, or `물리학Ⅰ, 화학Ⅰ` for
+    /// electives (empty when none).
+    pub fn subjects_of(&self, s: usize, g: u32) -> String {
+        self.slots[s].exams.iter().filter(|e| e.0 == g).map(|e| e.1.as_str()).collect::<Vec<_>>().join(", ")
     }
     /// Room `r` is in use in slot `s` (its grade sits an exam).
     pub fn room_active(&self, s: usize, r: usize) -> bool {
-        self.exam_of(s, self.rooms[r].grade).is_some()
+        self.sits(s, self.rooms[r].grade)
     }
     /// Proctors corridor `h` needs in slot `s`.
     pub fn hall_need(&self, s: usize, h: usize) -> usize {
         let hall = &self.halls[h];
-        let on = if hall.grades.is_empty() { !self.slots[s].exams.is_empty() } else { hall.grades.iter().any(|&g| self.exam_of(s, g).is_some()) };
+        let on = if hall.grades.is_empty() { !self.slots[s].exams.is_empty() } else { hall.grades.iter().any(|&g| self.sits(s, g)) };
         if on { hall.count } else { 0 }
     }
     /// Posts of `role` in room `r` (0 when the room is not in use in `s`).
@@ -338,7 +345,7 @@ impl Problem {
     }
     /// The own-subject rule keeps `t` away from grade `g`'s rooms in slot `s`.
     pub fn subject_blocks_grade(&self, t: usize, s: usize, g: u32) -> bool {
-        self.own_subject == SubjectRule::Grade && self.exam_of(s, g).is_some_and(|e| self.teaches(t, e))
+        self.own_subject == SubjectRule::Grade && self.slots[s].exams.iter().any(|e| e.0 == g && self.teaches(t, &e.1))
     }
     /// The own-subject rule keeps `t` out of corridor `h` in slot `s`.
     pub fn subject_blocks_hall(&self, t: usize, s: usize, h: usize) -> bool {
@@ -404,8 +411,12 @@ impl Problem {
     }
     /// Subjects of `t` that are examined in slot `s` (for words).
     pub fn own_exams(&self, t: usize, s: usize) -> Vec<String> {
-        let mut v: Vec<String> = self.slots[s].exams.iter().filter(|e| self.teaches(t, &e.1)).map(|e| e.1.clone()).collect();
-        v.dedup();
+        let mut v: Vec<String> = Vec::new();
+        for e in self.slots[s].exams.iter().filter(|e| self.teaches(t, &e.1)) {
+            if !v.contains(&e.1) {
+                v.push(e.1.clone());
+            }
+        }
         v
     }
 }
@@ -448,7 +459,10 @@ pub fn from_json(j: &Json) -> Result<Problem, String> {
         let date = text::parse_date(&day);
         let start = text::time_of(&string(e.get("start")));
         let end = text::time_of(&string(e.get("end")));
-        ex.push(Ex { day, date, period, grade, subject, start, end });
+        // electives sat in the same period: "물리학Ⅰ, 화학Ⅰ" is two exams
+        for subject in text::split_exams(&subject) {
+            ex.push(Ex { day: day.clone(), date, period, grade, subject, start, end });
+        }
     }
     if ex.is_empty() {
         return Err("시험 시간표에 시험이 하나도 없어요".into());
@@ -519,12 +533,9 @@ pub fn from_json(j: &Json) -> Result<Problem, String> {
         if e.end.is_some() {
             sl.end = e.end;
         }
-        match sl.exams.iter_mut().find(|x| x.0 == e.grade) {
-            Some(x) if x.1 != e.subject => {
-                warnings.push(format!("{} {}교시 {}학년 시험이 둘이에요({}, {}): 앞의 것만 써요", days[d].label, e.period, e.grade, x.1, e.subject));
-            }
-            Some(_) => {}
-            None => sl.exams.push((e.grade, e.subject.clone())),
+        // a grade may sit several exams at once (electives); each is listed once
+        if !sl.exams.iter().any(|x| x.0 == e.grade && x.1 == e.subject) {
+            sl.exams.push((e.grade, e.subject.clone()));
         }
     }
     for s in &mut slots {

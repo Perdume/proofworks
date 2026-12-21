@@ -2,8 +2,9 @@
 //! visible sheet, each recognised by its headings), a CSV/TSV file in any Korean encoding,
 //! or a range pasted from a spreadsheet. Also the template workbook ([`template`]).
 //!
-//! Timetable: `날짜 | 교시 | 1학년 | 2학년 | ...` (a column per grade holding the subject),
-//! or `날짜 | 교시 | 학년 | 과목` (a row per exam); optional `시작`, `끝` or `시간`
+//! Timetable: `날짜 | 교시 | 1학년 | 2학년 | ...` (a column per grade holding the subject, or
+//! the electives sat in that period as `물리학Ⅰ, 화학Ⅰ`), or `날짜 | 교시 | 학년 | 과목` (a row
+//! per exam, several rows for a grade's electives); optional `시작`, `끝` or `시간`
 //! (`09:00~09:50`). Dates left empty under a date (merged cells) carry down.
 //! Teachers: `이름 | 과목 | 담임 | 감면 | 제외` (more `제외`-like columns are joined).
 //! Rooms: `고사실 | 학년 | 정감독 | 부감독`; a row named `...복도...` is a corridor duty.
@@ -410,7 +411,10 @@ fn timetable(rows: &Table, header: Option<usize>, out: &mut Imported) {
             if subject.is_empty() || matches!(subject, "-" | "–" | "없음" | "x" | "X") {
                 return;
             }
-            out.exams.push(ExamRow { day: day.clone(), period, grade, subject: subject.to_string(), start: start.clone(), end: end.clone() });
+            // electives sat in the same period: "물리학Ⅰ, 화학Ⅰ" is a row for each
+            for subject in text::split_exams(subject) {
+                out.exams.push(ExamRow { day: day.clone(), period, grade, subject, start: start.clone(), end: end.clone() });
+            }
         };
         if !grade_cols.is_empty() {
             for &(c, g) in &grade_cols {

@@ -171,3 +171,84 @@ fn excel_and_calendar_files() {
     assert_eq!(z.entries.len(), on_duty);
     println!("io: Excel timetables read back (교사별, 고사실별); {events} events for one teacher, lines ≤ 75 octets; {on_duty} calendars in the zip");
 }
+
+/// 고교학점제: students of one grade sit different electives in the same period, listed in
+/// one cell (`물리학Ⅰ, 화학Ⅰ`, `생명과학Ⅰ/지구과학Ⅰ`) or a row each. Every elective's teacher
+/// is kept out of that period (own subject by slot) or out of the grade's rooms (by grade),
+/// and the timetables show the whole cell.
+#[test]
+fn electives_in_one_period() {
+    let wide = "날짜\t교시\t2학년\n2027-07-06\t1\t문학\n2027-07-06\t2\t물리학Ⅰ, 화학Ⅰ\n2027-07-07\t1\t생명과학Ⅰ/지구과학Ⅰ\n2027-07-07\t2\t기술·가정\n";
+    let long = "날짜\t교시\t학년\t과목\n2027-07-06\t1\t2\t문학\n2027-07-06\t2\t2\t물리학Ⅰ\n2027-07-06\t2\t2\t화학Ⅰ\n2027-07-07\t1\t2\t생명과학Ⅰ\n2027-07-07\t1\t2\t지구과학Ⅰ\n2027-07-07\t2\t2\t기술·가정\n";
+    let a = read_op(wide.as_bytes(), Some("timetable"));
+    let b = read_op(long.as_bytes(), Some("timetable"));
+    let rows = |j: &Json| -> Vec<(String, f64, String)> {
+        j.get("exams")
+            .and_then(Json::as_arr)
+            .unwrap()
+            .iter()
+            .map(|e| (e.get("day").and_then(Json::as_str).unwrap().to_string(), e.get("period").and_then(Json::as_f64).unwrap(), e.get("subject").and_then(Json::as_str).unwrap().to_string()))
+            .collect()
+    };
+    assert_eq!(rows(&a), rows(&b), "a cell of electives reads as a row for each");
+    assert_eq!(rows(&a).len(), 6, "기술·가정 is one subject");
+    let teachers = "이름\t과목\n물리\t물리학\n화학\t화학\n생명\t생명과학\n지구\t지구과학\n국어\t국어\n기가\t기술·가정\n수학1\t수학\n수학2\t수학\n영어1\t영어\n영어2\t영어\n";
+    let rooms = "고사실\t학년\t정감독\t부감독\n2-1\t2\t1\t0\n2-2\t2\t1\t0\n2-3\t2\t1\t0\n";
+    let t = read_op(teachers.as_bytes(), None);
+    let r = read_op(rooms.as_bytes(), None);
+    for (own, joined) in [("slot", false), ("grade", true)] {
+        // the JSON may also carry the cell as it was typed
+        let exams = if joined {
+            "[{\"day\":\"2027-07-06\",\"period\":1,\"grade\":2,\"subject\":\"문학\"},{\"day\":\"2027-07-06\",\"period\":2,\"grade\":2,\"subject\":\"물리학Ⅰ, 화학Ⅰ\"},{\"day\":\"2027-07-07\",\"period\":1,\"grade\":2,\"subject\":\"생명과학Ⅰ/지구과학Ⅰ\"},{\"day\":\"2027-07-07\",\"period\":2,\"grade\":2,\"subject\":\"기술·가정\"}]".to_string()
+        } else {
+            let mut s = String::new();
+            json::write(&mut s, a.get("exams").unwrap());
+            s
+        };
+        let (mut ts, mut rs) = (String::new(), String::new());
+        json::write(&mut ts, t.get("teachers").unwrap());
+        json::write(&mut rs, r.get("rooms").unwrap());
+        let text = format!("{{\"title\":\"선택과목\",\"exams\":{exams},\"rooms\":{rs},\"halls\":[],\"teachers\":{ts},\"rules\":{{\"own_subject\":\"{own}\",\"homeroom\":false,\"max_per_day\":2,\"max_consecutive\":2}}}}");
+        let p = problem::from_json(&json::parse(&text).unwrap()).unwrap();
+        assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+        let cells: Vec<String> = (0..p.slots.len()).map(|s| p.subjects_of(s, 2)).collect();
+        assert_eq!(cells, vec!["문학", "물리학Ⅰ, 화학Ⅰ", "생명과학Ⅰ, 지구과학Ⅰ", "기술·가정"]);
+        let who = |n: &str| p.teachers.iter().position(|t| t.name == n).unwrap();
+        for (s, names) in [(1, ["물리", "화학"]), (2, ["생명", "지구"])] {
+            for n in names {
+                let off = if own == "slot" { !p.can_work(who(n), s) } else { (0..p.rooms.len()).all(|r| !p.room_ok(who(n), s, r)) };
+                assert!(off, "{own}: {n} may proctor {}", p.slot_label(s));
+            }
+            assert!(p.can_work(who("수학1"), s) && p.room_ok(who("수학1"), s, 0));
+        }
+        let o = proctor::run("solve", text.as_bytes(), b"");
+        let j = json::parse(&o.meta).unwrap();
+        assert_eq!(j.get("status").and_then(Json::as_str), Some("assigned"), "{}", o.meta);
+        let duties = j.get("duties").and_then(Json::as_arr).unwrap();
+        let name = |d: &Json| p.teachers[d.get("teacher").and_then(Json::as_usize).unwrap()].name.clone();
+        for d in duties {
+            let s = d.get("slot").and_then(Json::as_usize).unwrap();
+            let who = name(d);
+            let busy: &[&str] = match s {
+                1 => &["물리", "화학"],
+                2 => &["생명", "지구"],
+                3 => &["기가"],
+                _ => &[],
+            };
+            assert!(!busy.contains(&who.as_str()), "{own}: {who} proctors {} while their elective is sat", p.slot_label(s));
+        }
+        // the 고사실별 timetable shows the whole cell
+        let mut ds = String::new();
+        json::write(&mut ds, j.get("duties").unwrap());
+        let x = proctor::run("xlsx", format!("{{\"problem\":{text},\"duties\":{ds}}}").as_bytes(), b"");
+        let ar = zipkit::read::Archive::open(&x.data[..]).unwrap();
+        let parts: Vec<(String, Vec<u8>)> = ar.entries.iter().map(|e| (String::from_utf8_lossy(&e.name).into_owned(), ar.extract(&x.data[..], e, 1 << 26).unwrap())).collect();
+        let get = |n: &str| parts.iter().find(|p| p.0 == n).map(|p| p.1.as_slice());
+        let wb = xlsxread::Workbook::open(&get).unwrap();
+        let rooms = wb.read(1).unwrap();
+        let row = rooms.rows.iter().find(|r| r.first().is_some_and(|c| c.display == "2학년 시험")).unwrap();
+        let shown: Vec<&str> = row.iter().skip(1).map(|c| c.display.as_str()).collect();
+        assert_eq!(shown, vec!["문학", "물리학Ⅰ, 화학Ⅰ", "생명과학Ⅰ, 지구과학Ⅰ", "기술·가정"]);
+    }
+    println!("io: electives in one period (a cell or a row each) keep every elective's teacher off duty, by slot and by grade");
+}

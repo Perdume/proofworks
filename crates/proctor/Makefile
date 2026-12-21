@@ -7,8 +7,9 @@
 #   test       cargo test --release:
 #              - 80 schools cut short by a tiny MaxSAT budget report the cost of the
 #                timetable they give
-#              - 5,000 tiny schools (100,000 in verify-full) against enumeration of every
-#                timetable: assigned iff one exists, every answer passes the independent
+#              - 5,000 tiny schools (100,000 in verify-full), and a fifth as many with
+#                electives (a grade sitting two exams in one period), against enumeration of
+#                every timetable: assigned iff one exists, every answer passes the independent
 #                checker (crates/proctor/src/check.rs reads the rules from the problem
 #                alone), "optimal" answers cost what the best enumerated one costs (cost
 #                recomputed in the test), every clash is unsatisfiable on its own, a clash

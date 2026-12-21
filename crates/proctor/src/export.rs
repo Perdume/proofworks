@@ -121,7 +121,7 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
     grades.sort();
     grades.dedup();
     for g in grades {
-        let subj: Vec<String> = (0..ns).map(|s| p.exam_of(s, g).unwrap_or("").to_string()).collect();
+        let subj: Vec<String> = (0..ns).map(|s| p.subjects_of(s, g)).collect();
         let gl = format!("{g}학년 시험");
         let mut row: Vec<(Value, Look)> = vec![(Value::Text(&gl), shade)];
         for s in 0..ns {
