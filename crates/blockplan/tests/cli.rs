@@ -179,6 +179,28 @@ fn cli() {
     let sheets = blockplan::table::xlsx_sheets(&std::fs::read(p("고사실.xlsx")).unwrap()).unwrap();
     assert_eq!(sheets.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), blockplan::export::SEATED_SHEETS);
     assert_eq!(sheets[2].1[0][2..4], ["고사실", "좌석"]);
+    // and the proctor app's workbook: the rooms period by period
+    let o = run(&[
+        "exam-proctor",
+        &p("exam.json"),
+        &p("tt.json"),
+        "--seating",
+        &p("seat.json"),
+        "--first-day",
+        "2027-07-06",
+        "-o",
+        &p("감독-고사실.xlsx"),
+    ]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(
+        String::from_utf8_lossy(&o.stderr).contains("교시별 고사실 사용"),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let sheets = blockplan::table::xlsx_sheets(&std::fs::read(p("감독-고사실.xlsx")).unwrap()).unwrap();
+    assert_eq!(sheets.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), blockplan::export::SEATED_PROCTOR_SHEETS);
+    assert_eq!(sheets[2].1[0][..5], ["날짜", "교시", "고사실", "정감독", "부감독"]);
+    assert!(sheets[2].1[1..].iter().all(|r| r[3] == "1"), "a 정감독 in every room in use");
     std::fs::write(p("not.json"), "고사실").unwrap();
     let o = run(&["exam-xlsx", &p("exam.json"), &p("tt.json"), "--seating", &p("not.json")]);
     assert_eq!(o.status.code(), Some(1));

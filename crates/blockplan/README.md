@@ -31,6 +31,7 @@ blockplan exam-proctor 고사.json 시간표.json --first-day 2027-07-06   # for
 blockplan exam-rooms 고사.json 시간표.json --mode move -o 고사실.json  # rooms and seats, fewest proctors
 blockplan exam-rooms-check 고사.json 시간표.json 손본고사실.json       # a seating edited by hand
 blockplan exam-xlsx 고사.json 시간표.json --seating 고사실.json        # rolls and envelopes by exam room
+blockplan exam-proctor 고사.json 시간표.json --seating 고사실.json --first-day 2027-07-06  # proctors by exam room
 ```
 
 ## Registration files it reads
@@ -304,6 +305,20 @@ rooms it is sat in, the new **고사실 사용** has each room's periods in use 
 it with their sitters, those studying, the proctors) and **점검** adds the rules, the proctors
 against the bound, any rule broken and each period's proctors.
 
+`exam-proctor --seating SEATING.json` (the "감독 배정 양식 받기 (이 고사실대로)" button of the
+page's card 5) writes the proctor app's workbook for that seating: **고사실 사용** takes the
+place of **고사실**, a row for each room in each period it is used (날짜, 교시, 고사실,
+정감독 1 and the rest 부감독 as the seating counts its proctors, the exams sat in it or 자습,
+the classes sitting one there, the head counts). The proctor app reads it as rooms used slot
+by slot: each slot's posts are the room's own, a teacher whose own exam is sat in a room keeps
+off that room (by-room subject rule) and a homeroom teacher off the rooms where their class
+sits an exam, so the posts are the seating's proctors. `tests/proctor.rs` seats the made-up
+school both ways, reads the workbook back through the proctor app's reader, assigns every post
+(고사실 고정 167 duties, 교시마다 이동 149, the seatings' counts) and checks against
+blockplan's own seating that no homeroom teacher watches a room where their class sits an
+exam and no teacher a room where their own exam is sat; the page's e2e drops the downloaded
+workbook into the proctor page with a teacher list and assigns.
+
 ## CLI
 
 `blockplan import | bound | solve | check | whatif | xlsx | wcnf`, `blockplan exam-draft |
@@ -326,13 +341,14 @@ when the students' 학번s name no homerooms or `--first-day` is no date. `exam-
 when no seating can exist (one `blockplan/seat-reason` finding per reason) or the timetable
 has a student sit two exams at once, and 3 when nothing was found in the time;
 `exam-rooms-check` exits 1 with one `blockplan/seat-rule` finding per broken rule, and
-`exam-xlsx --seating` when the seating is not JSON or not one of that week and timetable.
+`exam-xlsx --seating` and `exam-proctor --seating` when the seating is not JSON or not one of
+that week and timetable.
 
 ## WebAssembly
 
 `mem_alloc`, `mem_free` and `op_import`, `op_bound`, `op_solve`, `op_check`, `op_whatif`,
 `op_xlsx`, `op_wcnf`, `op_exam_draft`, `op_exam_bound`, `op_exam_solve`, `op_exam_check`, `op_exam_xlsx` (with an optional `"seating"`),
-`op_exam_proctor`, `op_exam_rooms`, `op_exam_rooms_check` (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
+`op_exam_proctor` (with an optional `"seating"`), `op_exam_rooms`, `op_exam_rooms_check` (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
 `[u32 LE JSON length][JSON][binary]`), the same protocol as the other bundles. `op_solve`
 imports `env.now_ms()` and `env.progress(ptr, len)` (`{"cost", "plan"}` of each better plan,
 at most every 250 ms); its options are `seconds`, `polls` and `start` (a plan, as `--start`;

@@ -72,12 +72,14 @@ exam timetable (고사 시간표):
       student's timetable, the roll of each period, heavy days, the check.
       --seating  a seating from exam-rooms: the rolls and envelopes go by exam
       room and seat, with each room's periods and proctors.
-  blockplan exam-proctor EXAM.json TT.json [-o OUT.xlsx] [--title TEXT]
-                         [--first-day YYYY-MM-DD]
+  blockplan exam-proctor EXAM.json TT.json [--seating SEATING.json]
+                         [-o OUT.xlsx] [--title TEXT] [--first-day YYYY-MM-DD]
       Write the workbook the proctor app (시험 감독 배정) reads: the timetable by
       grade (the electives of one period in one cell), the homerooms as exam
       rooms, a teacher list to fill. --first-day  the date of the first exam day:
       the school days from it fill the date column (else the days' names do).
+      --seating  a seating from exam-rooms: its rooms period by period instead
+      of the homerooms, with their proctors, exams and the classes sitting there.
 
 exam rooms (고사실 배정):
   blockplan exam-rooms EXAM.json TT.json [--rooms FILE] [--seats N]
@@ -350,8 +352,8 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     if first_day.is_some() && cmd != "exam-proctor" {
         return Err(Fail::Usage(format!("--first-day is an option of exam-proctor, not of {cmd}")));
     }
-    if seating_file.is_some() && cmd != "exam-xlsx" {
-        return Err(Fail::Usage(format!("--seating is an option of exam-xlsx, not of {cmd}")));
+    if seating_file.is_some() && !matches!(cmd, "exam-xlsx" | "exam-proctor") {
+        return Err(Fail::Usage(format!("--seating is an option of exam-xlsx and exam-proctor, not of {cmd}")));
     }
     if (mode.is_some() || own_room || no_study) && cmd != "exam-rooms" {
         return Err(Fail::Usage(format!("--mode, --own-room and --no-study are options of exam-rooms, not of {cmd}")));
@@ -802,17 +804,22 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
         }
         ("exam-proctor", [exam_path, tt_path]) => {
             let es = read(exam_path);
-            let ts = with_fields(read(tt_path), &[("title", &title), ("first_day", &first_day)]);
+            let mut ts = with_fields(read(tt_path), &[("title", &title), ("first_day", &first_day)]);
+            if let Some(p) = &seating_file {
+                ts = with_seating(ts, p)?;
+            }
             let (meta, bytes) = exam_proctor_op(&es, &ts)
                 .map_err(|e| Fail::Input(vec![exam_path.to_string(), tt_path.to_string()], e))?;
             let j = json::parse(&meta).map_err(|_| "internal: meta is not JSON")?;
             let path = out.unwrap_or_else(|| str_of(&j, &["filename"]).to_string());
             write(&path, &bytes);
+            let uses = int_of(&j, &["uses"]);
             eprintln!(
-                "{path}: {} bytes (시험 {}교시, 고사실 {}곳)",
+                "{path}: {} bytes (시험 {}교시, 고사실 {}곳{})",
                 bytes.len(),
                 int_of(&j, &["periods"]),
-                list(&j, &["rooms"]).len()
+                list(&j, &["rooms"]).len(),
+                if uses > 0 { format!(", 교시별 고사실 사용 {uses}줄") } else { String::new() }
             );
             for note in strs(&j, &["notes"]) {
                 eprintln!("참고: {note}");

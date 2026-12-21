@@ -226,28 +226,36 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
   if (!fs.readFileSync(prX.path).equals(fs.readFileSync(cliPrX))) fail(`${tag}: proctoring workbook bytes differ from the CLI`);
   if (!/감독 배정 양식\.xlsx$/.test(prX.suggested)) fail(`${tag}: proctoring workbook named ${prX.suggested}`);
   if (!/'시험 감독 배정' 화면에 놓고/.test(await page.textContent('#ex-get-status'))) fail(`${tag}: no word on where the proctoring workbook goes`);
-  if (!inflater) {
-    // ... and where it goes: the proctor page reads it with a teacher list and assigns
-    const proctorPage = path.resolve(dist, '..', '..', 'proctor', 'dist', 'proctor.html');
-    const ids = await X(() => window.__blockplan.X.model.exams.map((e) => e.id));
+  // ... and where it goes: the proctor page reads it with a teacher list (36, eight of them
+  // homeroom teachers of 2-1..2-8) and assigns; with a seating, its rooms period by period
+  const ids = await X(() => window.__blockplan.X.model.exams.map((e) => e.id));
+  const staff = path.join(tmp, `${tag}-교사.tsv`);
+  {
     const rows = ['이름\t과목\t담임'];
     for (let i = 0; i < 36; i++) rows.push(`교사${i + 1}\t${i < ids.length ? ids[i] : ['수학', '체육', '음악', '미술'][i % 4]}\t${i >= 28 ? `2-${i - 27}` : ''}`);
-    const staff = path.join(tmp, `${tag}-교사.tsv`);
     fs.writeFileSync(staff, rows.join('\n') + '\n');
+  }
+  const proctorAssigns = async (file, seated) => {
+    const proctorPage = path.resolve(dist, '..', '..', 'proctor', 'dist', 'proctor.html');
     const pp = await browser.newPage({ acceptDownloads: true, viewport: { width: 1300, height: 900 } });
     pp.on('request', (r) => { if (!/^(file|blob|data):/.test(r.url())) external.push(r.url()); });
     pp.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     pp.on('pageerror', (e) => errors.push(String(e)));
     await pp.goto('file://' + proctorPage);
-    await pp.setInputFiles('#in', [prX.path, staff]);
+    await pp.setInputFiles('#in', [file, staff]);
     await pp.waitForFunction(() => /36명/.test(document.getElementById('sum-teachers').textContent) && /, /.test(document.getElementById('exam-table').textContent), null, { timeout: 30000 });
     const sumExams = await pp.textContent('#sum-exams');
     if (!sumExams.includes(`시험 ${ids.length}개`) || !sumExams.includes('2학년')) fail(`${tag}: the proctor page read ${sumExams}`);
+    if (seated) {
+      if (!/고사실 사용대로/.test(await pp.textContent('#room-rows'))) fail(`${tag}: the proctor page did not read the rooms period by period: ${await pp.textContent('#sum-rooms')}`);
+      if (!/학생이 있는 고사실/.test(await pp.textContent('#r-homeroom-text'))) fail(`${tag}: the proctor page keeps the homeroom rule by room: ${await pp.textContent('#r-homeroom-text')}`);
+    }
     await pp.click('#go');
     await pp.waitForFunction(() => !document.querySelector('#out').hidden && /규칙을 모두 지키고/.test(document.getElementById('headline').textContent), null, { timeout: 60000 })
-      .catch(async () => fail(`${tag}: the proctor page did not assign: ${await pp.textContent('#headline')}`));
+      .catch(async () => fail(`${tag}: the proctor page did not assign${seated ? ' by the seating' : ''}: ${await pp.textContent('#headline')}`));
     await pp.close();
-  }
+  };
+  if (!inflater) await proctorAssigns(prX.path, false);
   // exam rooms (고사실 배정) of that timetable, a room for each period in the students'
   // classrooms: the seating file checks with the CLI to the same proctors, the workbook by
   // exam room = the CLI's bytes from that file, the settings go in the project file, and a
@@ -272,8 +280,16 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
   cli('exam-xlsx', examFile, ttFile, '--seating', seatJ.path, '-o', cliSrX);
   if (!fs.readFileSync(srX.path).equals(fs.readFileSync(cliSrX))) fail(`${tag}: the workbook by exam room differs from the CLI`);
   if (!/고사실 배정\.xlsx$/.test(srX.suggested)) fail(`${tag}: the workbook by exam room is named ${srX.suggested}`);
+  // the proctoring workbook of the seating = the CLI's from the seating file, read and assigned
+  const spX = await download(page, '#sr-proctor', `${tag}-seat-proctor.xlsx`);
+  const cliSpX = path.join(tmp, `${tag}-cli-seat-proctor.xlsx`);
+  cli('exam-proctor', examFile, ttFile, '--seating', seatJ.path, '--first-day', '2027-07-06', '-o', cliSpX);
+  if (!fs.readFileSync(spX.path).equals(fs.readFileSync(cliSpX))) fail(`${tag}: the proctoring workbook of the seating differs from the CLI`);
+  if (!/감독 배정 양식 \(고사실 배정\)\.xlsx$/.test(spX.suggested)) fail(`${tag}: the proctoring workbook of the seating is named ${spX.suggested}`);
+  if (!/교시마다 \d+번 쓰임/.test(await page.textContent('#sr-get-status'))) fail(`${tag}: no word on the rooms of the seating: ${await page.textContent('#sr-get-status')}`);
+  if (!inflater) await proctorAssigns(spX.path, true);
   await page.uncheck('#sr-study');
-  await page.waitForFunction(() => /다시 배정해 주세요/.test(document.getElementById('sr-headline').textContent) && document.getElementById('sr-xlsx').disabled);
+  await page.waitForFunction(() => /다시 배정해 주세요/.test(document.getElementById('sr-headline').textContent) && document.getElementById('sr-xlsx').disabled && document.getElementById('sr-proctor').disabled);
   await page.check('#sr-study');
   await page.waitForFunction(() => !/다시 배정해 주세요/.test(document.getElementById('sr-headline').textContent));
   const exCheck = JSON.parse(cli('exam-check', examFile, ttFile, '--json'));
@@ -329,7 +345,7 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
 
   if (external.length) fail(`${tag}: network requests: ${external.join(', ')}`);
   if (errors.length) fail(`${tag}: console errors: ${errors.join(' | ')}`);
-  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx and the proctoring workbook = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room = CLI bytes, stale on a changed setting); 0 network requests, 0 console errors`);
+  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx and the proctoring workbook = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room and the proctoring workbook of the seating = CLI bytes${inflater ? '' : ', the latter assigned by the proctor page'}, stale on a changed setting); 0 network requests, 0 console errors`);
   await page.close();
 }
 await browser.close();

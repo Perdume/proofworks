@@ -681,9 +681,12 @@ pub fn exam_solve_op(
 }
 
 /// `op_exam_proctor`: an exam week (input) and a timetable (options, with optional
-/// `"title"` and `"first_day"`, the date of the first exam day as `2027-07-06`) → the
-/// workbook the proctor app reads (시험 시간표 with the dates of the school days from
-/// `first_day`, else the days' names; 교사 명단 to fill; 고사실 from the homerooms).
+/// `"title"`, `"first_day"`, the date of the first exam day as `2027-07-06`, and
+/// `"seating"`, a seating as exam-rooms writes it) → the workbook the proctor app reads
+/// (시험 시간표 with the dates of the school days from `first_day`, else the days' names;
+/// 교사 명단 to fill; 고사실 from the homerooms, or with a seating 고사실 사용, its rooms
+/// period by period, named `<title> 감독 배정 양식 (고사실 배정).xlsx`) and `{"filename",
+/// "size", "sheets", "grades", "rooms", "periods", "uses", "dates", "notes"}`.
 pub fn exam_proctor_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>), String> {
     let mut m = read_exam(exam_src)?;
     let t = crate::exam::Timetable::parse(&m, tt_src)?;
@@ -698,20 +701,26 @@ pub fn exam_proctor_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>)
         None | Some(Value::Null) | Some(Value::Str(_)) => None,
         Some(x) => return Err(format!("first_day는 2027-07-06 같은 날짜여야 하는데 {}이에요", x.type_name())),
     };
-    let b = crate::export::proctor_xlsx(&m, &t, dates.as_deref())?;
+    let seated = seating_in(&m, &t, &j)?;
+    let b = crate::export::proctor_xlsx(&m, &t, dates.as_deref(), seated.as_ref().map(|(sm, x)| (sm, x)))?;
     let title = if m.title.is_empty() {
         String::from("감독 배정 양식")
     } else {
         format!("{} 감독 배정 양식", m.title)
     };
-    let filename = file_name(&title, "xlsx");
+    let (filename, sheets) = match seated {
+        Some(_) => (file_name(&format!("{title} (고사실 배정)"), "xlsx"), crate::export::SEATED_PROCTOR_SHEETS),
+        None => (file_name(&title, "xlsx"), crate::export::PROCTOR_SHEETS),
+    };
     let strs = |v: &[String]| Value::Arr(v.iter().map(|x| json::s(x)).collect());
     let meta = json::obj([
         ("filename", json::s(&filename)),
         ("size", json::int(b.bytes.len())),
+        ("sheets", arr(&sheets, |x| json::s(x))),
         ("grades", Value::Arr(b.grades.iter().map(|&g| json::int(g)).collect())),
         ("rooms", strs(&b.rooms)),
         ("periods", json::int(b.periods)),
+        ("uses", json::int(b.uses)),
         ("dates", dates.as_deref().map_or(Value::Null, strs)),
         ("notes", strs(&b.notes)),
     ]);

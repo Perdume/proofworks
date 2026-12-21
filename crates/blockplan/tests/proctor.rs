@@ -3,14 +3,17 @@
 //! reader (crates/proctor) as its timetable and rooms, a teacher list is added, and the
 //! proctor solver assigns every room of every exam period. Checked against blockplan's
 //! timetable, not proctor's reading of it: no teacher watches a room while an exam of their
-//! own subject is sat, electives sharing a period included.
+//! own subject is sat, electives sharing a period included. With a seating (고사실 배정)
+//! the workbook has the rooms period by period, and the rota keeps homeroom teachers out
+//! of the rooms where their class sits an exam.
 
 mod common;
 
 use std::time::Instant;
 
 use blockplan::exam::{ExamDraft, ExamModel, ExamOptions, Slot, Timetable, draft, solve, weekdays_from};
-use blockplan::export::{PROCTOR_SHEETS, proctor_xlsx};
+use blockplan::export::{PROCTOR_SHEETS, SEATED_PROCTOR_SHEETS, proctor_xlsx};
+use blockplan::seating::{self, Mode, Rules, SeatModel, SeatOptions, Setup};
 use blockplan::solve::SolveOptions;
 use common::*;
 use proctor::json::{self as pj, Json};
@@ -79,7 +82,7 @@ fn pj_str(s: &str) -> String {
 fn exam_timetable_to_proctoring_rota() {
     let (m, t) = school();
     let dates = weekdays_from("2027-07-06", m.days.len()).unwrap();
-    let book = proctor_xlsx(&m, &t, Some(&dates)).unwrap();
+    let book = proctor_xlsx(&m, &t, Some(&dates), None).unwrap();
     assert_eq!(book.grades, [2]);
     assert_eq!(book.rooms, (1..=8).map(|c| format!("2-{c}")).collect::<Vec<_>>());
     assert!(book.notes.is_empty(), "{:?}", book.notes);
@@ -163,32 +166,163 @@ fn exam_timetable_to_proctoring_rota() {
 fn days_without_dates_and_ids_without_classes() {
     let (m, t) = school();
     // without a first day, the days' names fill the date column and proctor keeps them
-    let book = proctor_xlsx(&m, &t, None).unwrap();
+    let book = proctor_xlsx(&m, &t, None, None).unwrap();
     let found = read(&book.bytes);
     let days: Vec<&str> = arr(&found, "exams").iter().map(|e| e.get("day").and_then(Json::as_str).unwrap()).collect();
     assert!(days.iter().all(|d| m.days.iter().any(|x| x.name == *d)), "{days:?}");
     let help = &blockplan::table::xlsx_sheets(&book.bytes).unwrap()[3].1;
     assert!(help.iter().any(|r| r[0].contains("실제 날짜")), "the help asks for real dates");
     // dates must be one per day
-    assert!(proctor_xlsx(&m, &t, Some(&[String::from("2027-07-06")])).is_err());
+    assert!(proctor_xlsx(&m, &t, Some(&[String::from("2027-07-06")]), None).is_err());
     // an exam without a period is left out, and said so
     let mut short = t.clone();
     short.at[0] = None;
-    let b = proctor_xlsx(&m, &short, None).unwrap();
+    let b = proctor_xlsx(&m, &short, None, None).unwrap();
     assert!(b.notes.iter().any(|n| n.contains(&m.exams[0].id)), "{:?}", b.notes);
     // students named only by name: no grade or class to make rooms of
     let mut named = m.clone();
     for (i, s) in named.students.iter_mut().enumerate() {
         s.id = format!("학생{i}");
     }
-    let e = proctor_xlsx(&named, &t, None).unwrap_err();
+    let e = proctor_xlsx(&named, &t, None, None).unwrap_err();
     assert!(e.contains("학번"), "{e}");
     // a few such students among the rest are counted, not placed
     let mut some = m.clone();
     some.students[0].id = String::from("전학생");
-    let b = proctor_xlsx(&some, &t, None).unwrap();
+    let b = proctor_xlsx(&some, &t, None, None).unwrap();
     assert_eq!(b.rooms.len(), 8);
     assert!(b.notes.iter().any(|n| n.contains("1명")), "{:?}", b.notes);
+}
+
+/// With a seating (고사실 배정), for each of its modes: `고사실 사용` holds each room in
+/// each period it is used, which proctor reads as the room's posts slot by slot, with the
+/// exams sat there and the classes sitting one. The solver fills every post the seating
+/// counts, and, checked against blockplan's seating itself: no homeroom teacher watches a
+/// room where their class sits an exam, and (by-room subject rule) no teacher watches a
+/// room where their own exam is sat.
+#[test]
+fn seated_exam_rooms_to_proctoring_rota() {
+    let (m, t) = school();
+    let dates = weekdays_from("2027-07-06", m.days.len()).unwrap();
+    for mode in [Mode::Fixed, Mode::Move] {
+        let setup = Setup { rooms: seating::classrooms(&m, None), rules: Rules { mode, ..Rules::default() } };
+        let sm = SeatModel::new(&m, &t, &setup);
+        let t0 = Instant::now();
+        let mut now = || t0.elapsed().as_secs_f64() * 1000.0;
+        let solved =
+            seating::solve(&m, &sm, &SeatOptions { seconds: 600.0, polls: Some(3_000) }, &mut now, &mut |_| {});
+        let x = solved.seating.unwrap();
+        let rep = seating::check(&m, &sm, &x);
+        assert!(rep.ok(), "{:?}", rep.problems);
+        let book = proctor_xlsx(&m, &t, Some(&dates), Some((&sm, &x))).unwrap();
+        assert!(book.notes.is_empty(), "{:?}", book.notes);
+        let sheets = blockplan::table::xlsx_sheets(&book.bytes).unwrap();
+        assert_eq!(sheets.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), SEATED_PROCTOR_SHEETS);
+        let rows = &sheets[2].1;
+        assert_eq!(rows[0], ["날짜", "교시", "고사실", "정감독", "부감독", "과목", "반", "시험 인원", "자습 인원"]);
+        let used: usize = rep.uses.iter().map(Vec::len).sum();
+        assert_eq!((book.uses, rows.len() - 1), (used, used));
+        let posts: u64 = rows[1..].iter().map(|r| r[3].parse::<u64>().unwrap() + r[4].parse::<u64>().unwrap()).sum();
+        assert_eq!(posts, rep.cost, "the posts are the seating's proctors");
+        assert!(sheets[3].1.iter().any(|r| r[0].contains("고사실 사용")), "the help speaks of the room use");
+
+        // proctor reads the timetable and the room use (no 고사실 sheet: the rooms are those used)
+        let found = read(&book.bytes);
+        let kinds: Vec<(&str, usize)> = arr(&found, "found")
+            .iter()
+            .map(|f| (f.get("kind").and_then(Json::as_str).unwrap(), f.get("rows").and_then(Json::as_usize).unwrap()))
+            .collect();
+        let placed: usize = t.at.iter().flatten().count();
+        assert_eq!(kinds, [("timetable", placed), ("teachers", 0), ("uses", used)]);
+        assert!(arr(&found, "warnings").is_empty(), "{:?}", arr(&found, "warnings"));
+        let room_names: Vec<&str> =
+            arr(&found, "rooms").iter().map(|r| r.get("name").and_then(Json::as_str).unwrap()).collect();
+        assert_eq!(room_names, book.rooms.iter().map(String::as_str).collect::<Vec<_>>());
+
+        let (mut exams, mut rooms) = (String::new(), String::new());
+        pj::write(&mut exams, found.get("exams").unwrap());
+        pj::write(&mut rooms, found.get("rooms").unwrap());
+        let text = format!(
+            "{{\"title\":\"기말고사\",\"exams\":{exams},\"rooms\":{rooms},\"halls\":[],\"teachers\":{},\"rules\":{{\"own_subject\":\"grade\",\"homeroom\":true,\"max_per_day\":2,\"max_consecutive\":2}},\"seed\":7}}",
+            teachers(&m)
+        );
+        let p = proctor::problem::from_json(&pj::parse(&text).unwrap()).unwrap();
+        assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+        assert!(p.seated());
+        let names: Vec<&str> = p.days.iter().map(|d| d.label.as_str()).collect();
+        let slot_of = |i: usize| {
+            let s = sm.slots[i];
+            p.slots.iter().position(|x| p.days[x.day].label == names[s.day] && x.period == s.period).unwrap()
+        };
+        let room_of = |r: usize| p.rooms.iter().position(|x| x.name == sm.setup.rooms[r].name).unwrap();
+        // each room's posts and exams in each slot are the seating's
+        let mut seen = 0;
+        for (r, us) in rep.uses.iter().enumerate() {
+            for u in us {
+                let (s, pr) = (slot_of(u.slot), room_of(r));
+                assert_eq!(
+                    p.room_size(s, pr),
+                    u.staff as usize,
+                    "{} {}",
+                    sm.setup.rooms[r].name,
+                    m.slot_name(sm.slots[u.slot])
+                );
+                let mut theirs = p.room_exams(s, pr);
+                theirs.sort_unstable();
+                let mut ours: Vec<&str> = u.exams.iter().map(|&(e, _)| m.exams[e].id.as_str()).collect();
+                ours.sort_unstable();
+                assert_eq!(theirs, ours);
+                seen += 1;
+            }
+        }
+        let all: usize = (0..p.slots.len()).map(|s| (0..p.rooms.len()).filter(|&r| p.room_active(s, r)).count()).sum();
+        assert_eq!(all, seen, "no room in use beyond the seating's");
+
+        // the rota, by the checker
+        let o = proctor::run("solve", text.as_bytes(), b"");
+        let j = pj::parse(&o.meta).unwrap();
+        assert_eq!(j.get("status").and_then(Json::as_str), Some("assigned"), "{}", &o.meta[..o.meta.len().min(600)]);
+        let duties = proctor::duties_from(j.get("duties").unwrap(), &p).unwrap();
+        let r = proctor::check::check(&p, &duties);
+        assert!(r.ok(), "{:?}", r.violations.iter().map(|v| &v.text).collect::<Vec<_>>());
+        assert_eq!(duties.len() as u64, rep.cost, "a duty for each proctor the seating needs");
+        // and from blockplan's seating: who sits an exam where
+        let mut classes_in = std::collections::BTreeSet::new(); // (proctor slot, proctor room, class)
+        let mut exams_in = std::collections::BTreeSet::new(); // (proctor slot, proctor room, exam)
+        for s in 0..m.students.len() {
+            for &(i, sitting) in &sm.present[s] {
+                let (Some((r, _)), true) = (x.at(&sm, s, i), sitting) else { continue };
+                let (ps, pr) = (slot_of(i), room_of(r));
+                if let Some(c) = sm.class[s] {
+                    classes_in.insert((ps, pr, c));
+                }
+                exams_in.insert((ps, pr, sm.exam_at(s, i).unwrap()));
+            }
+        }
+        let mut kept_from_own_room = 0;
+        for d in &duties {
+            let proctor::problem::Place::Room(pr) = d.place else { continue };
+            let who = &p.teachers[d.teacher].name;
+            if let Some(c) =
+                who.strip_prefix('G').and_then(|k| k.parse::<u32>().ok()).filter(|&k| k < 8).map(|k| (2, k + 1))
+            {
+                assert!(
+                    !classes_in.contains(&(d.slot, pr, c)),
+                    "{who}, homeroom teacher of {c:?}, watches a room where the class sits"
+                );
+                kept_from_own_room += usize::from(p.rooms[pr].name == seating::class_name(c));
+            }
+            if let Some(e) = who.strip_prefix('T').and_then(|k| k.parse::<usize>().ok()) {
+                assert!(!exams_in.contains(&(d.slot, pr, e)), "{who} watches a room where {} is sat", m.exams[e].id);
+            }
+        }
+        println!(
+            "proctor, seated ({}): {} rooms, {used} room periods → {} duties assigned and checked, no homeroom teacher where their class sits, no teacher where their exam is sat ({kept_from_own_room} duties in a homeroom teacher's own classroom, holding other classes)",
+            mode.word(),
+            book.rooms.len(),
+            duties.len()
+        );
+    }
 }
 
 /// The 시험지 봉투 sheet: an envelope for each exam and room, holding a paper for each of

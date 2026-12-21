@@ -1311,15 +1311,19 @@ async function getExamXlsx() {
     gs.textContent = `${r.meta.filename}${josa(r.meta.filename, '을', '를')} 받았어요.`; gs.className = 'status';
   } catch (e) { gs.textContent = String(e.message || e); gs.className = 'status err'; }
 }
-async function getProctorXlsx() { // the workbook the proctor app reads
-  const gs = $('ex-get-status');
+async function getProctorXlsx(seated) { // the workbook the proctor app reads (with the seating: its rooms period by period)
+  const gs = $(seated ? 'sr-get-status' : 'ex-get-status');
   try {
-    const r = await call('exam_proctor', JSON.stringify(X.model), { exams: X.result.timetable, title: X.model.title, first_day: X.set.start || '' });
+    if (seated && seatStale()) throw new Error('설정이나 고사 시간표가 바뀌었어요. 고사실을 다시 배정한 뒤 받아 주세요.');
+    const opts = { exams: X.result.timetable, title: X.model.title, first_day: X.set.start || '' };
+    if (seated) opts.seating = Y.result.meta.result.seating;
+    const r = await call('exam_proctor', JSON.stringify(X.model), opts);
     if (r.meta.error) throw new Error(r.meta.error);
-    await save(r.meta.filename, r.data, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    await save(r.meta.filename, r.data, XLSX);
     const more = r.meta.dates ? '' : ' 첫 시험 날을 정하면 날짜도 들어가요.';
     const notes = r.meta.notes.length ? ` 참고: ${r.meta.notes.join(' / ')}` : '';
-    gs.textContent = `${r.meta.filename}${josa(r.meta.filename, '을', '를')} 받았어요. '시험 감독 배정' 화면에 놓고 교사 명단만 더하면 시험 ${r.meta.periods}교시, 고사실 ${r.meta.rooms.length}곳의 감독을 배정해요.${more}${notes}`;
+    const what = seated ? `고사실 ${r.meta.rooms.length}곳(교시마다 ${r.meta.uses}번 쓰임)` : `고사실 ${r.meta.rooms.length}곳`;
+    gs.textContent = `${r.meta.filename}${josa(r.meta.filename, '을', '를')} 받았어요. '시험 감독 배정' 화면에 놓고 교사 명단만 더하면 시험 ${r.meta.periods}교시, ${what}의 감독을 배정해요.${more}${notes}`;
     gs.className = 'status';
   } catch (e) { gs.textContent = String(e.message || e); gs.className = 'status err'; }
 }
@@ -1441,7 +1445,7 @@ function renderSeatResult() {
   $('sr-rooms-t').replaceChildren(
     el('thead', {}, el('tr', {}, ...['고사실', '좌석', '앉는 학생 (한 주)', '감독'].map((h, i) => el('th', { class: i ? 'n' : '', text: h })))),
     el('tbody', {}, ...res.rooms.map((r) => tr([[r.name], [fmt(r.seats), 'n'], [fmt(r.students), 'n'], [fmt(r.staff), 'n']]))));
-  $('sr-xlsx').disabled = stale; $('sr-json').disabled = stale;
+  $('sr-xlsx').disabled = stale; $('sr-json').disabled = stale; $('sr-proctor').disabled = stale;
 }
 
 let srWorker = null, srBest = null, srTick = null;
@@ -1645,7 +1649,7 @@ $('ex-find').addEventListener('input', () => {
   for (const b of document.querySelectorAll('#ex-grid .sec')) b.classList.toggle('lit', lit.has(b.dataset.exam));
 });
 $('ex-xlsx').addEventListener('click', getExamXlsx);
-$('ex-proctor').addEventListener('click', getProctorXlsx);
+$('ex-proctor').addEventListener('click', () => getProctorXlsx(false));
 $('ex-project').addEventListener('click', () => getProject('ex-get-status'));
 // exam rooms
 $('sr-mode').addEventListener('change', (e) => { Y.set.mode = e.target.value === 'move' ? 'move' : 'fixed'; renderSeat(); });
@@ -1662,6 +1666,7 @@ $('sr-rooms').addEventListener('change', (e) => { Y.set.rooms = e.target.value; 
 $('sr-solve').addEventListener('click', seatSolve);
 $('sr-stop').addEventListener('click', seatStop);
 $('sr-xlsx').addEventListener('click', getSeatXlsx);
+$('sr-proctor').addEventListener('click', () => getProctorXlsx(true));
 $('sr-json').addEventListener('click', getSeatJson);
 renderAll();
 window.__blockplan = { S, X, Y, projectText, xlsxPlan, exampleCsv, refresh, examDraft, examNotes, whatIf: () => W };

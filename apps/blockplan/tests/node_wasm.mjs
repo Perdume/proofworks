@@ -209,6 +209,16 @@ else {
           if (!Buffer.from(sx.data).equals(fs.readFileSync(out4))) fail('workbook by exam room bytes differ from the CLI');
           if (sx.meta.filename !== `${EXAM_TITLE} 고사실 배정.xlsx` || sx.meta.sheets.length !== 8) fail(`workbook by exam room named ${sx.meta.filename}, ${sx.meta.sheets.length} sheets`);
         }
+        // the proctoring workbook of the seating: its rooms period by period, the CLI's bytes
+        const sp = call('exam_proctor', exam, { ...withDay, seating: sr.result.seating });
+        const out5 = path.join(tmp, 'cli-seat-proctor.xlsx');
+        cli('exam-proctor', ef, pf3, '--seating', sf, '--first-day', '2027-07-06', '--title', EXAM_TITLE, '-o', out5);
+        if (sp.meta.error) fail(`exam_proctor with a seating: ${sp.meta.error}`);
+        else {
+          if (!Buffer.from(sp.data).equals(fs.readFileSync(out5))) fail('proctoring workbook of the seating differs from the CLI');
+          const uses = sr.result.rooms.reduce((a, r) => a + r.uses.length, 0);
+          if (sp.meta.filename !== `${EXAM_TITLE} 감독 배정 양식 (고사실 배정).xlsx` || sp.meta.sheets.join() !== '시험 시간표,교사 명단,고사실 사용,쓰는 법' || sp.meta.uses !== uses) fail(`proctoring workbook of the seating: ${sp.meta.filename}, ${sp.meta.sheets}, ${sp.meta.uses} room periods (the seating has ${uses})`);
+        }
         console.log(`blockplan app: exam rooms of that timetable, room by period in the 8 classrooms: ${sr.status}, ${sr.cost} proctors (bound ${sr.lower_bound}), check and the workbook by exam room = CLI`);
       }
       const again = call('exam_solve', exam, { polls: 500, start: tt.exams }).meta;

@@ -697,6 +697,11 @@ fn t_(s: &str) -> C {
 /// app (apps/proctor, 시험 감독 배정), which finds each sheet by its headings.
 pub const PROCTOR_SHEETS: [&str; 4] = ["시험 시간표", "교사 명단", "고사실", "쓰는 법"];
 
+/// Sheet names of the proctoring workbook with a seating (고사실 배정), in order: `고사실
+/// 사용` (each room in each period it is used, with its proctors) takes the place of
+/// `고사실`.
+pub const SEATED_PROCTOR_SHEETS: [&str; 4] = ["시험 시간표", "교사 명단", "고사실 사용", "쓰는 법"];
+
 /// The proctoring workbook and what is in it, for the words around it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProctorBook {
@@ -704,10 +709,12 @@ pub struct ProctorBook {
     pub bytes: Vec<u8>,
     /// Grades with a column on the timetable.
     pub grades: Vec<u32>,
-    /// Exam rooms (the students' homerooms).
+    /// Exam rooms: the students' homerooms, or with a seating its rooms in use.
     pub rooms: Vec<String>,
     /// Rows of the timetable (periods with an exam).
     pub periods: usize,
+    /// Rows of `고사실 사용` (a room in a period), 0 without a seating.
+    pub uses: usize,
     /// What was left out and why.
     pub notes: Vec<String>,
 }
@@ -726,16 +733,22 @@ fn grade_class(id: &str) -> Option<(u32, u32)> {
 /// students' own rooms, so a grade's rooms are watched whenever any of it sits an exam) and
 /// `쓰는 법`. Grade and homeroom come from five-digit 학번s. `dates` (one per day,
 /// `2027-07-06`) fill the date column, else the days' names do.
+///
+/// With a seating ([`SEATED_PROCTOR_SHEETS`]) the students sit where it puts them, so
+/// `고사실 사용` takes the place of `고사실`: each room in each period it is used, its
+/// proctors (정 1, the rest 부), the exams sat in it (자습 when only studied in), the
+/// classes sitting one there (for the homeroom rule) and the head counts.
 pub fn proctor_xlsx(
     m: &crate::exam::ExamModel,
     t: &crate::exam::Timetable,
     dates: Option<&[String]>,
+    seated: Option<Seated<'_>>,
 ) -> Result<ProctorBook, String> {
     let takers = m.takers();
     let gc: Vec<Option<(u32, u32)>> = m.students.iter().map(|s| grade_class(&s.id)).collect();
     if gc.iter().all(Option::is_none) {
         return Err("학번에서 학년과 반을 알 수 없어요(20305처럼 학년 1자리, 반 2자리, 번호 2자리). \
-                    감독 배정 양식은 반을 고사실로 쓰니 이런 학번이 있어야 해요"
+                    감독 배정 양식은 학년마다 시험 시간표를 쓰니 이런 학번이 있어야 해요"
             .into());
     }
     if let Some(d) = dates {
@@ -779,6 +792,12 @@ pub fn proctor_xlsx(
         notes.push(format!("시간이 정해지지 않은 시험은 빠졌어요: {}", unplaced.join(", ")));
     }
 
+    let rep = seated.map(|(sm, x)| crate::seating::check(m, sm, x));
+    if let Some(p) = rep.as_ref().and_then(|r| r.problems.first()) {
+        notes.push(format!("고사실 배정 점검에서 지키지 못한 조건이 있어요: {p}"));
+    }
+    let sheets = if seated.is_some() { SEATED_PROCTOR_SHEETS } else { PROCTOR_SHEETS };
+    let day_of = |slot: crate::exam::Slot| dates.map_or(m.days[slot.day].name.clone(), |d| d[slot.day].clone());
     let mut w = WorkbookWriter::new();
     let head_look = Look { fill: Fill::Changed, bold: true, text: true };
     let hdr = |w: &mut WorkbookWriter, cells: &[String]| {
@@ -786,7 +805,7 @@ pub fn proctor_xlsx(
     };
     // 1. The timetable, one row per period with an exam.
     let width = 4 + grades.len();
-    w.start_sheet(PROCTOR_SHEETS[0], head(1, (0..width).collect(), false));
+    w.start_sheet(sheets[0], head(1, (0..width).collect(), false));
     let mut h: Vec<String> = ["날짜", "교시", "시작", "끝"].iter().map(|x| x.to_string()).collect();
     h.extend(grades.iter().map(|g| format!("{g}학년")));
     hdr(&mut w, &h);
@@ -806,23 +825,72 @@ pub fn proctor_xlsx(
             continue;
         }
         periods += 1;
-        let day = dates.map_or(m.days[slot.day].name.clone(), |d| d[slot.day].clone());
-        let mut r = vec![C::T(day), C::T(slot.period.to_string()), C::E, C::E];
+        let mut r = vec![C::T(day_of(slot)), C::T(slot.period.to_string()), C::E, C::E];
         r.extend(cells.into_iter().map(|c| if c.is_empty() { C::E } else { C::T(c) }));
         row(&mut w, &r, plain());
     }
     // 2. The teacher list, to fill.
-    w.start_sheet(PROCTOR_SHEETS[1], head(1, (0..6).collect(), false));
+    w.start_sheet(sheets[1], head(1, (0..6).collect(), false));
     hdr(&mut w, &["이름", "과목", "담임", "감면(%)", "제외", "비고"].map(String::from));
-    // 3. The rooms: every homeroom, one 정감독.
-    w.start_sheet(PROCTOR_SHEETS[2], head(1, vec![0], false));
-    hdr(&mut w, &["고사실", "학년", "정감독", "부감독"].map(String::from));
-    let names: Vec<String> = rooms.iter().map(|(g, c)| format!("{g}-{c}")).collect();
-    for ((g, _), name) in rooms.iter().zip(&names) {
-        row(&mut w, &[C::T(name.clone()), n(g), n(1), n(0)], plain());
-    }
+    // 3. The rooms: with a seating, each room in each period it is used; else every
+    // homeroom, one 정감독.
+    let (names, uses) = match (seated, &rep) {
+        (Some((sm, x)), Some(rep)) => {
+            w.start_sheet(sheets[2], head(1, vec![0, 2, 5, 6], false));
+            let h = ["날짜", "교시", "고사실", "정감독", "부감독", "과목", "반", "시험 인원", "자습 인원"];
+            hdr(&mut w, &h.map(String::from));
+            // the classes sitting an exam in each room in each period
+            let mut classes: Vec<Vec<Vec<(u32, u32)>>> = vec![vec![Vec::new(); sm.slots.len()]; sm.setup.rooms.len()];
+            for s in 0..m.students.len() {
+                let Some(c) = sm.class[s] else { continue };
+                for &(i, sitting) in &sm.present[s] {
+                    if let (true, Some((r, _))) = (sitting, x.at(sm, s, i)) {
+                        classes[r][i].push(c);
+                    }
+                }
+            }
+            let mut used: Vec<(usize, usize, &crate::seating::RoomUse)> =
+                rep.uses.iter().enumerate().flat_map(|(r, us)| us.iter().map(move |u| (u.slot, r, u))).collect();
+            used.sort_by_key(|x| (x.0, x.1));
+            for &(i, r, u) in &used {
+                let slot = sm.slots[i];
+                let exams = u.exams.iter().map(|&(e, _)| m.exams[e].id.as_str()).collect::<Vec<_>>().join(", ");
+                let mut cs = core::mem::take(&mut classes[r][i]);
+                cs.sort_unstable();
+                cs.dedup();
+                let cs = cs.into_iter().map(crate::seating::class_name).collect::<Vec<_>>().join(", ");
+                let chief = u.staff.min(1);
+                let cells = [
+                    C::T(day_of(slot)),
+                    C::T(slot.period.to_string()),
+                    C::T(sm.setup.rooms[r].name.clone()),
+                    n(chief),
+                    n(u.staff - chief),
+                    if exams.is_empty() { t_("자습") } else { C::T(exams) },
+                    if cs.is_empty() { C::E } else { C::T(cs) },
+                    n(u.exams.iter().map(|x| x.1).sum::<usize>()),
+                    n(u.study),
+                ];
+                row(&mut w, &cells, plain());
+            }
+            let names = (0..sm.setup.rooms.len())
+                .filter(|&r| !rep.uses[r].is_empty())
+                .map(|r| sm.setup.rooms[r].name.clone())
+                .collect();
+            (names, used.len())
+        }
+        _ => {
+            w.start_sheet(sheets[2], head(1, vec![0], false));
+            hdr(&mut w, &["고사실", "학년", "정감독", "부감독"].map(String::from));
+            let names: Vec<String> = rooms.iter().map(|(g, c)| format!("{g}-{c}")).collect();
+            for ((g, _), name) in rooms.iter().zip(&names) {
+                row(&mut w, &[C::T(name.clone()), n(g), n(1), n(0)], plain());
+            }
+            (names, 0)
+        }
+    };
     // 4. How to use it.
-    w.start_sheet(PROCTOR_SHEETS[3], SheetOptions::default());
+    w.start_sheet(sheets[3], SheetOptions::default());
     let title = if m.title.is_empty() {
         String::from("감독 배정 양식")
     } else {
@@ -841,13 +909,27 @@ pub fn proctor_xlsx(
             "2. '시험 시간표'는 고사 시간표에서 옮겼어요. 한 칸에 과목이 여럿이면(예: 물리학Ⅰ, 화학Ⅰ) 그 교시에 함께 보는 선택과목이에요. 그 과목 선생님은 모두 그 시간 감독에서 빠져요.",
         ),
         String::from("   시작·끝 시간을 적으면 교사별 일정 파일(.ics)에 들어가요. 비워 두면 화면의 기본 시간을 써요."),
-        String::from(
-            "3. '고사실'은 학생들의 반이에요. 시험이 있는 교시에는 그 학년 모든 반에 감독을 둬요(그 시간 시험이 없는 학생은 자기 반에서 자습해요).",
-        ),
-        String::from(
-            "   정감독·부감독 수를 고치거나, 이름에 '복도'가 들어간 줄을 더해 복도 감독을 둘 수 있어요(학년 칸: 맡는 학년, 정감독 칸: 인원).",
-        ),
     ];
+    if seated.is_some() {
+        help.extend([
+            String::from(
+                "3. '고사실 사용'은 고사실 배정에서 옮겼어요. 교시마다 학생이 있는 고사실, 정감독·부감독 수, 그 고사실에서 보는 과목(시험 없이 자습만 하면 '자습'), 시험 보는 학생의 반이 한 줄씩 있어요. 감독 수는 고쳐도 돼요.",
+            ),
+            String::from(
+                "   담임 선생님은 자기 반 학생이 시험 보는 고사실을 감독하지 않아요. 화면에서 자기 과목 시험 규칙을 '그 과목 시험 보는 고사실만 피하기'로 고르면 과목 선생님은 그 과목을 보는 고사실만 피해요.",
+            ),
+            String::from("   복도 감독은 화면의 '복도 감독 추가'로 더할 수 있어요(맡는 학년과 인원)."),
+        ]);
+    } else {
+        help.extend([
+            String::from(
+                "3. '고사실'은 학생들의 반이에요. 시험이 있는 교시에는 그 학년 모든 반에 감독을 둬요(그 시간 시험이 없는 학생은 자기 반에서 자습해요).",
+            ),
+            String::from(
+                "   정감독·부감독 수를 고치거나, 이름에 '복도'가 들어간 줄을 더해 복도 감독을 둘 수 있어요(학년 칸: 맡는 학년, 정감독 칸: 인원).",
+            ),
+        ]);
+    }
     if dates.is_none() {
         help.push(String::from("4. 날짜 칸에는 고사 시간표의 날 이름이 들어 있어요. 실제 날짜(예: 2027-07-06)로 고치면 빠지는 날과 일정 파일이 날짜에 맞춰져요."));
     }
@@ -855,7 +937,7 @@ pub fn proctor_xlsx(
     for x in &help {
         row(&mut w, &[C::T(x.clone())], plain());
     }
-    Ok(ProctorBook { bytes: zip(&w.finish()), grades, rooms: names, periods, notes })
+    Ok(ProctorBook { bytes: zip(&w.finish()), grades, rooms: names, periods, uses, notes })
 }
 
 /// Sort key that puts "2-10" after "2-9" and 20110 after 20109.

@@ -20,8 +20,8 @@
 //!   `op_exam_bound(exam week)`, `op_exam_solve(exam week, {"seconds", "polls", "start"})`
 //!   (the same imports, `{"cost", "timetable"}` of each better timetable),
 //!   `op_exam_check(exam week, timetable)`, `op_exam_xlsx(exam week, timetable)` (binary:
-//!   the workbook), `op_exam_proctor(exam week, timetable with "first_day")` (binary: the
-//!   workbook for the proctor app);
+//!   the workbook), `op_exam_proctor(exam week, timetable with "first_day" and
+//!   "seating")` (binary: the workbook for the proctor app);
 //! - the exam rooms (고사실 배정): `op_exam_rooms(exam week, {"timetable", "rooms",
 //!   "mode", ..., "seconds", "polls"})` (`env.progress` hears `{"cost"}` of each better
 //!   seating), `op_exam_rooms_check(exam week, seating with "timetable")`.
