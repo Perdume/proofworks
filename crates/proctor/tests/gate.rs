@@ -10,6 +10,10 @@
 //! - the same for 1,000 tiny schools with parent proctors (학부모 감독) and 1,000 more with
 //!   rooms used period by period: 부감독 only, never where their child's class sits, exactly
 //!   the duties they take;
+//! - the same for 1,000 tiny schools with duties from earlier exams (지난 감독) written for
+//!   some teachers: the fairest timetable spreads the year's duties, not this exam's;
+//!   the shares themselves checked against the level that explains them all
+//!   (`shares_spread_the_year_evenly`), a blank counting as the others' average;
 //! - 바뀐 곳만 고치기 for 1,000 tiny schools solved, changed (a teacher or parent away at a
 //!   duty, a teacher exempt, one more 부감독, nothing) and solved again from the first
 //!   timetable: "optimal" repairs change the fewest places of any timetable keeping every
@@ -354,6 +358,34 @@ fn add_parents(rng: &mut Rng, text: &str, seated: bool, teachers: usize, count: 
     out
 }
 
+/// Duties from earlier exams (지난 감독) for some teachers of a school from [`random_school`],
+/// written as a number, as text (`3번`, `1+2`) or `없음`; the others left blank (counted as
+/// the others' average).
+fn add_priors(rng: &mut Rng, text: &str) -> String {
+    let mut j = json::parse(text).unwrap();
+    if let Some(Json::Arr(ts)) = j.get("teachers").cloned() {
+        let mut ts = ts;
+        let first = rng.below(ts.len() as u64) as usize;
+        for (i, t) in ts.iter_mut().enumerate() {
+            if i != first && rng.chance(30) {
+                continue;
+            }
+            let n = rng.below(5);
+            let v = match rng.below(4) {
+                0 => Json::Str(format!("{n}번")),
+                1 if n >= 2 => Json::Str(format!("{}+{}", n - 1, 1)),
+                2 if n == 0 => Json::Str("없음".into()),
+                _ => Json::Num(n as f64),
+            };
+            set(t, "prior", v);
+        }
+        set(&mut j, "teachers", Json::Arr(ts));
+    }
+    let mut out = String::new();
+    json::write(&mut out, &j);
+    out
+}
+
 fn parse(text: &str) -> Option<Problem> {
     problem::from_json(&json::parse(text).ok()?).ok()
 }
@@ -568,6 +600,13 @@ fn tiny_parent_schools_against_enumeration() {
 }
 
 #[test]
+fn tiny_prior_schools_against_enumeration() {
+    let n = env("PROCTOR_TINY", 5_000) / 5;
+    let line = tiny_gate(n, 0x5EED_9410, Kind::Prior);
+    println!("tiny: {n} schools with duties from earlier exams against enumeration in {line}");
+}
+
+#[test]
 fn tiny_seated_parent_schools_against_enumeration() {
     let n = env("PROCTOR_TINY", 5_000) / 5;
     let line = tiny_gate(n, 0x5EED_9A9F, Kind::SeatedParents);
@@ -587,6 +626,9 @@ enum Kind {
     Parents,
     /// [`Kind::Seated`] with one or two parent proctors.
     SeatedParents,
+    /// [`Kind::Plain`] with duties from earlier exams written for some teachers
+    /// ([`add_priors`]).
+    Prior,
 }
 
 /// `n` tiny schools, each solved and compared with the enumeration of every timetable;
@@ -600,6 +642,7 @@ fn tiny_gate(n: usize, seed: u64, kind: Kind) -> String {
     let mut two_at_once = 0;
     let (mut seated_home, mut seated_mixed) = (0, 0);
     let (mut parent_duty, mut child_kept, mut parent_clash) = (0, 0, 0);
+    let mut prior_moved = 0;
     let parents = matches!(kind, Kind::Parents | Kind::SeatedParents);
     let seated = matches!(kind, Kind::Seated | Kind::SeatedParents);
     while done < n {
@@ -616,6 +659,8 @@ fn tiny_gate(n: usize, seed: u64, kind: Kind) -> String {
         let text = if parents {
             let count = 1 + rng.below(2) as usize;
             add_parents(&mut rng, &text, seated, teachers, count)
+        } else if kind == Kind::Prior {
+            add_priors(&mut rng, &text)
         } else {
             text
         };
@@ -631,6 +676,18 @@ fn tiny_gate(n: usize, seed: u64, kind: Kind) -> String {
             continue;
         }
         done += 1;
+        if kind == Kind::Prior {
+            // the earlier duties move some share (else this school tests nothing new)
+            let mut q = p.clone();
+            for t in &mut q.teachers {
+                t.prior = None;
+            }
+            let cap = model::caps(&p);
+            let (a, b) = (model::targets(&p, &cap), model::targets(&q, &cap));
+            if a.iter().zip(&b).any(|(x, y)| (x - y).abs() > 1e-6) {
+                prior_moved += 1;
+            }
+        }
         if (0..p.slots.len()).any(|s| (0..p.teachers.len()).any(|t| p.child_binds(t, s))) {
             child_kept += 1;
         }
@@ -711,6 +768,10 @@ fn tiny_gate(n: usize, seed: u64, kind: Kind) -> String {
     if parents {
         assert!(parent_duty * 5 >= n && child_kept * 5 >= n && parent_clash * 20 >= n, "only {parent_duty}, {child_kept} and {parent_clash} of {n} schools with parents test what they are for");
         line.push_str(&format!("; {parent_duty} answers with parents' duties, {child_kept} with a parent kept from their child's class's room, {parent_clash} clashes naming a parent's rule"));
+    }
+    if kind == Kind::Prior {
+        assert!(prior_moved * 4 >= n, "only {prior_moved} of {n} schools have shares moved by earlier duties");
+        line.push_str(&format!("; {prior_moved} with shares moved by earlier duties"));
     }
     if kind == Kind::Seated {
         assert!(seated_home * 10 >= n && seated_mixed * 3 >= n, "only {seated_home} and {seated_mixed} of {n} seated schools test what they are for");
@@ -1037,6 +1098,140 @@ fn random_parent_schools_checked() {
         t0.elapsed().as_secs_f64(),
         slowest
     );
+}
+
+/// 지난 감독: the shares checked against what they promise, without the bisection that
+/// finds them. Over random schools with earlier duties written for some teachers: each share
+/// lies between none and what the teacher can take; they add up to the teachers' posts
+/// whenever the teachers can take them; one level explains them all (a teacher in between
+/// ends the year at the level times their weight, one at none had done at least that before,
+/// one at what they can take ends at most at it); a blank counts as the others' average for
+/// their 감면. Three schools worked by hand come out as worked.
+#[test]
+fn shares_spread_the_year_evenly() {
+    // three teachers alike, one exam after another (no daily limit)
+    let school = |slots: usize, posts: usize, priors: &[&str]| -> Problem {
+        let exams: Vec<String> = (0..slots).map(|s| format!("{{\"day\":\"2026-12-{}\",\"period\":{},\"grade\":1,\"subject\":\"국어\"}}", 14 + s / 3, s % 3 + 1)).collect();
+        let ts: Vec<String> = priors.iter().enumerate().map(|(i, x)| format!("{{\"name\":\"T{i}\",\"subjects\":[\"수학\"]{}}}", if x.is_empty() { String::new() } else { format!(",\"prior\":{x}") })).collect();
+        let text = format!(
+            "{{\"exams\":[{}],\"rooms\":[{{\"name\":\"1-1\",\"grade\":1,\"chief\":1,\"assistant\":{}}}],\"teachers\":[{}],\"rules\":{{\"own_subject\":\"off\",\"homeroom\":false,\"max_per_day\":0,\"max_consecutive\":0}}}}",
+            exams.join(","),
+            posts - 1,
+            ts.join(",")
+        );
+        parse(&text).unwrap()
+    };
+    let shares = |p: &Problem| model::shares(p, &model::caps(p));
+    let near = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-6);
+    // 12 duties, 4 before for the first: the year's 16 are 16/3 each
+    let (t, l) = shares(&school(6, 2, &["4", "0", "0"]));
+    assert!(near(&t, &[4.0 / 3.0, 16.0 / 3.0, 16.0 / 3.0]) && (l - 16.0 / 3.0).abs() < 1e-6, "{t:?} {l}");
+    // 6 duties: the first's 4 are more than the 3 the others reach, so none now
+    let (t, l) = shares(&school(6, 1, &["4", "0", "0"]));
+    assert!(near(&t, &[0.0, 3.0, 3.0]) && (l - 3.0).abs() < 1e-6, "{t:?} {l}");
+    // a blank beside 4 and 2 counts as 3: 9 duties, the year's 18 are 6 each
+    let p = school(9, 1, &["4", "2", ""]);
+    assert!(near(&model::priors(&p), &[4.0, 2.0, 3.0]));
+    assert!(near(&shares(&p).0, &[2.0, 4.0, 3.0]), "{:?}", shares(&p).0);
+    // nothing written: the shares of old (an even split)
+    assert!(near(&shares(&school(6, 1, &["", "", ""])).0, &[2.0, 2.0, 2.0]));
+
+    let mut rng = Rng(0x5EED_9411);
+    let (mut done, mut none_now, mut at_cap, mut blank) = (0, 0, 0, 0);
+    while done < 3_000 {
+        let teachers = 3 + rng.below(30) as usize;
+        let days = 1 + rng.below(4) as usize;
+        let periods = 1 + rng.below(3) as usize;
+        let grades = 1 + rng.below(3) as usize;
+        let rooms = 1 + rng.below(3) as usize;
+        let text = random_school(&mut rng, teachers, days, periods, grades, rooms, false, false);
+        let text = add_priors(&mut rng, &text);
+        let Some(p) = parse(&text) else { continue };
+        done += 1;
+        let nt = p.teachers.len();
+        let cap = model::caps(&p);
+        let (tau, level) = model::shares(&p, &cap);
+        let prior = model::priors(&p);
+        let w = |t: usize| f64::from(100 - p.teachers[t].reduce.min(100)) / 100.0;
+        // a blank: the others' average per weight, times theirs
+        let known: Vec<usize> = (0..nt).filter(|&t| p.teachers[t].prior.is_some() && w(t) > 0.0).collect();
+        let per = if known.is_empty() { 0.0 } else { known.iter().map(|&t| p.teachers[t].prior.unwrap()).sum::<f64>() / known.iter().map(|&t| w(t)).sum::<f64>() };
+        for (t, &got) in prior.iter().enumerate() {
+            let want = p.teachers[t].prior.unwrap_or(per * w(t));
+            assert!((got - want).abs() < 1e-9, "case {done}: teacher {t} counted {got} before, want {want}\n{text}");
+            if p.teachers[t].prior.is_none() && w(t) > 0.0 {
+                blank += 1;
+            }
+        }
+        let total = model::teacher_posts(&p) as f64;
+        let room: f64 = (0..nt).filter(|&t| w(t) > 0.0).map(|t| cap[t] as f64).sum();
+        let sum: f64 = tau.iter().sum();
+        if room >= total {
+            assert!((sum - total).abs() < 1e-6, "case {done}: shares add up to {sum}, posts {total}\n{text}");
+        }
+        for t in 0..nt {
+            assert!(tau[t] >= 0.0 && tau[t] <= cap[t] as f64 + 1e-9, "case {done}: share {} outside 0..{}\n{text}", tau[t], cap[t]);
+            if w(t) == 0.0 || cap[t] == 0 {
+                assert!(tau[t] == 0.0, "case {done}: an exempt or absent teacher's share {}\n{text}", tau[t]);
+                continue;
+            }
+            let year = level * w(t);
+            if tau[t] > 1e-6 && tau[t] < cap[t] as f64 - 1e-6 {
+                assert!((tau[t] + prior[t] - year).abs() < 1e-6, "case {done}: teacher {t} ends the year at {} not {year}\n{text}", tau[t] + prior[t]);
+            } else if tau[t] <= 1e-6 {
+                assert!(prior[t] >= year - 1e-6, "case {done}: teacher {t} takes none though {} before is under {year}\n{text}", prior[t]);
+                if total > 0.0 {
+                    none_now += 1;
+                }
+            } else {
+                assert!(cap[t] as f64 + prior[t] <= year + 1e-6, "case {done}: teacher {t} at what they can take ends above {year}\n{text}");
+                at_cap += 1;
+            }
+        }
+    }
+    assert!(none_now >= 100 && at_cap >= 100 && blank >= 1_000, "only {none_now} shares of none, {at_cap} at what they can take, {blank} blanks: the test no longer tests them");
+    println!("shares: {done} schools with earlier duties: one level explains every share ({none_now} none now, {at_cap} at what they can take), {blank} blanks counted as the others' average");
+}
+
+/// 지난 감독 year after year: the easy school's timetable, its counts taken as the duties
+/// before, the same exams again. Whoever did fewer must now take more, which leaves the
+/// MaxSAT search on one hard SAT call (it reached a cost of 190 alone); the parts solved
+/// again ([`solve`]'s large-neighbourhood search) bring it down. The year's totals are even
+/// (full-time teachers within one), every rule holds, and the same seed gives the same JSON.
+#[test]
+fn year_after_year_shares() {
+    let text = fixture("easy");
+    let r = solve_text(&text);
+    let p = parse(&text).unwrap();
+    let duties = proctor::duties_from(r.get("duties").unwrap(), &p).unwrap();
+    let mut j = json::parse(&text).unwrap();
+    if let Some(Json::Arr(ts)) = j.get("teachers").cloned() {
+        let mut ts = ts;
+        for (t, x) in ts.iter_mut().enumerate() {
+            set(x, "prior", Json::Num(duties.iter().filter(|d| d.teacher == t).count() as f64));
+        }
+        set(&mut j, "teachers", Json::Arr(ts));
+    }
+    let mut next = String::new();
+    json::write(&mut next, &j);
+    let t0 = Instant::now();
+    let a = proctor::run("solve", next.as_bytes(), b"").meta;
+    let ms = t0.elapsed().as_millis();
+    assert_eq!(a, proctor::run("solve", next.as_bytes(), b"").meta, "the same seed, another answer");
+    let r2 = json::parse(&a).unwrap();
+    assert_eq!(r2.get("status").and_then(Json::as_str), Some("assigned"), "{a}");
+    let q = parse(&next).unwrap();
+    let second = proctor::duties_from(r2.get("duties").unwrap(), &q).unwrap();
+    assert!(check::check(&q, &second).ok());
+    let year: Vec<usize> = (0..q.teachers.len())
+        .filter(|&t| q.teachers[t].reduce == 0 && !q.teachers[t].off.iter().any(|b| *b))
+        .map(|t| [&duties, &second].iter().map(|ds| ds.iter().filter(|d| d.teacher == t).count()).sum())
+        .collect();
+    let (lo, hi) = (*year.iter().min().unwrap(), *year.iter().max().unwrap());
+    assert!(hi - lo <= 1, "full-time teachers' year totals spread {lo}..{hi}");
+    let cost = r2.get("cost").and_then(Json::as_usize).unwrap();
+    assert!(cost <= 150, "the second exam's timetable costs {cost} (190 from MaxSAT alone)");
+    println!("year: the easy school twice, its counts as 지난 감독: full-time teachers {lo}-{hi} over the year, cost {cost} in {ms} ms (190 before the parts solved again)");
 }
 
 /// Answers cut short by a tiny MaxSAT budget still report the cost of the timetable they

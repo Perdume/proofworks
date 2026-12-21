@@ -105,6 +105,25 @@ fn cases() -> Vec<(&'static str, Vec<u8>, String)> {
     }
     let mut repair = String::new();
     json::write(&mut repair, &away);
+    // 지난 감독: the first timetable's counts as the duties before the same exams again (the
+    // first teacher left blank: the others' average), its timetable and workbook
+    let mut again = json::parse(&easy).unwrap();
+    if let Json::Obj(o) = &mut again {
+        for (k, v) in o.iter_mut() {
+            if let (Json::Arr(ts), "teachers") = (&mut *v, k.as_str()) {
+                for (t, x) in ts.iter_mut().enumerate().skip(1) {
+                    if let Json::Obj(f) = x {
+                        f.push(("prior".into(), Json::Str(format!("{}번", ds.iter().filter(|d| d.teacher == t).count()))));
+                    }
+                }
+            }
+        }
+    }
+    let mut year = String::new();
+    json::write(&mut year, &again);
+    let second = json::parse(&proctor::run("solve", year.as_bytes(), b"").meta).unwrap();
+    let mut year_duties = String::new();
+    json::write(&mut year_duties, second.get("duties").unwrap());
     vec![
         ("prepare", easy.clone().into_bytes(), String::new()),
         ("solve", easy.clone().into_bytes(), String::new()),
@@ -124,6 +143,10 @@ fn cases() -> Vec<(&'static str, Vec<u8>, String)> {
         ("read", "이름\t자녀 반\t올 수 있는 날짜·교시\t횟수\n김민지\t1-1\t12/14\t\n".as_bytes().to_vec(), String::new()),
         ("solve", repair.clone().into_bytes(), String::new()),
         ("xlsx", format!("{{\"problem\":{repair},\"duties\":{duties},\"title\":\"결원 대체\"}}").into_bytes(), String::new()),
+        ("prepare", year.clone().into_bytes(), String::new()),
+        ("solve", year.clone().into_bytes(), String::new()),
+        ("xlsx", format!("{{\"problem\":{year},\"duties\":{year_duties},\"title\":\"한 해 누적\"}}").into_bytes(), String::new()),
+        ("read", "이름\t과목\t지난 감독\n김하늘\t국어\t2+1\n이바다\t수학\t\n".as_bytes().to_vec(), String::new()),
     ]
 }
 

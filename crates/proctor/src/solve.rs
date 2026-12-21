@@ -1,7 +1,8 @@
 //! From a problem to an answer: counting checks in plain words first, then SAT with every
 //! rule assumed, then (on failure) the smallest set of rules that cannot hold together with
-//! a DRAT proof that they cannot, or (on success) MaxSAT for the fair shares and the room
-//! matching of stage 2.
+//! a DRAT proof that they cannot, or (on success) MaxSAT for the fair shares (and, where it
+//! stops short of a proof, a few teachers' places at a time solved again: [`improve`]) and
+//! the room matching of stage 2.
 
 use std::collections::BTreeMap;
 
@@ -158,8 +159,16 @@ pub fn solve(p: &Problem) -> (Answer, Stats) {
             }
             Status::Sat => {
                 let first = s.model().to_vec();
-                let (bits, optimal, cost, lb, calls) = if m.soft.is_empty() { (first, None, 0, 0, 0) } else { optimise(p, &m, &first) };
+                let (mut bits, mut optimal, mut cost, lb, calls) = if m.soft.is_empty() { (first, None, 0, 0, 0) } else { optimise(p, &m, &first) };
                 stats.sat_calls += calls;
+                if optimal == Some(false) && m.keep.is_empty() {
+                    let (b, c, calls) = improve(p, &m, bits, p.polls);
+                    stats.sat_calls += calls;
+                    (bits, cost) = (b, c);
+                    if cost <= lb {
+                        optimal = Some(true);
+                    }
+                }
                 let (room, hall) = m.decode(&bits);
                 match rooms::assign(p, &room, &hall) {
                     Ok(duties) => return (Answer::Assigned { duties, optimal, cost, lower_bound: lb }, stats),
@@ -195,9 +204,8 @@ pub fn solve(p: &Problem) -> (Answer, Stats) {
     (Answer::Unknown, stats)
 }
 
-/// MaxSAT over the soft clauses with every rule hard. Returns the model, whether it is
-/// optimal, its cost, the lower bound and the SAT calls made.
-fn optimise(p: &Problem, m: &Model, fallback: &[bool]) -> (Vec<bool>, Option<bool>, u64, u64, u64) {
+/// The MaxSAT instance: every rule hard, the soft clauses of the fair shares.
+fn instance(m: &Model) -> Wcnf {
     let mut w = Wcnf::new();
     w.hard = m.cnf.clone();
     for (s, _) in &m.selectors {
@@ -206,6 +214,13 @@ fn optimise(p: &Problem, m: &Model, fallback: &[bool]) -> (Vec<bool>, Option<boo
     for (c, wt) in &m.soft {
         w.add_soft(c, *wt);
     }
+    w
+}
+
+/// MaxSAT over the soft clauses with every rule hard. Returns the model, whether it is
+/// optimal, its cost, the lower bound and the SAT calls made.
+fn optimise(p: &Problem, m: &Model, fallback: &[bool]) -> (Vec<bool>, Option<bool>, u64, u64, u64) {
+    let w = instance(m);
     // The terminate hook is polled about every 16 conflicts: a deterministic budget.
     let mut polls = 0u64;
     let polls_max = p.polls;
@@ -231,6 +246,125 @@ fn optimise(p: &Problem, m: &Model, fallback: &[bool]) -> (Vec<bool>, Option<boo
     let optimal = (r.outcome == maxsat::Outcome::Optimum && r.cost == Some(whole)) || whole <= r.lower_bound;
     let lb = r.lower_bound.saturating_sub(kept(&bits));
     (bits, Some(optimal), cost, lb.min(cost), r.sat_calls)
+}
+
+/// Large-neighbourhood search after a MaxSAT search that stopped short of a proof: from the
+/// best model, part of it is freed, everything else fixed as it is, and that part solved
+/// again under a small budget; a model that costs less is kept. The parts take turns: the
+/// places of a few teachers (one whose counts cost something, with others drawn at random;
+/// more teachers when such parts stop paying), and every teacher's places in a few exam
+/// periods (one where someone over a share of 1st or last periods is on duty, with others
+/// drawn at random), where a 1st-period duty can change hands for a later one. Tight shares
+/// (지난 감독 asking whoever did fewer before to take more now) can leave the whole search on
+/// one hard SAT call that such a part solves at once. Deterministic: the draws come from the
+/// problem's seed, the budget is `polls` terminate polls in all. Returns the model, its cost
+/// by the counts ([`Model::cost`]) and the SAT calls made.
+fn improve(p: &Problem, m: &Model, mut best: Vec<bool>, polls: u64) -> (Vec<bool>, u64, u64) {
+    const PER: u64 = 64;
+    let (nt, ns) = (p.teachers.len(), p.slots.len());
+    let w = instance(m);
+    // each teacher's place variables by slot, and the teacher each counted term belongs to
+    let places: Vec<Vec<Vec<Lit>>> = (0..nt)
+        .map(|t| {
+            (0..ns)
+                .map(|s| {
+                    let mut v: Vec<Lit> = m.room[t][s].iter().copied().collect();
+                    v.extend(m.hall[t][s].iter().flatten().copied());
+                    v
+                })
+                .collect()
+        })
+        .collect();
+    let mut owner = vec![usize::MAX; m.cnf.num_vars() as usize];
+    for (t, (busy, place)) in m.busy.iter().zip(&places).enumerate() {
+        for l in busy.iter().flatten().chain(place.iter().flatten()) {
+            owner[l.var().index()] = t;
+        }
+    }
+    let val = |b: &[bool], l: Lit| b.get(l.var().index()).copied().unwrap_or(false) == l.is_positive();
+    let busy = |b: &[bool], t: usize, s: usize| m.busy[t][s].is_some_and(|l| val(b, l));
+    let edge = |s: usize| p.is_first(s) || p.is_last(s);
+    let mut cost = m.cost(&best);
+    let mut rng = p.seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    let mut next = move |n: usize| {
+        rng ^= rng << 13;
+        rng ^= rng >> 7;
+        rng ^= rng << 17;
+        (rng % n.max(1) as u64) as usize
+    };
+    let (mut used, mut calls, mut idle, mut turn) = (0u64, 0u64, 0usize, 0usize);
+    // parts of 8 teachers or 3 periods; when they stop paying, larger ones
+    let (mut size, mut periods) = (8.min(nt), 3.min(ns));
+    let give_up = (3 * nt / 8).max(12);
+    while used < polls && cost > 0 && nt > 1 {
+        if idle >= give_up {
+            if size == nt && periods == ns {
+                break;
+            }
+            (size, periods, idle) = ((size * 3 / 2).min(nt), (periods + 1).min(ns), 0);
+        }
+        // the teachers whose terms cost something now, dearest first
+        let mut owes = vec![0u64; nt];
+        for term in &m.terms {
+            let Some(t) = term.lits.first().map(|l| owner[l.var().index()]).filter(|&t| t < nt) else { continue };
+            owes[t] += term.cost(term.lits.iter().filter(|&&l| val(&best, l)).count());
+        }
+        let mut hot: Vec<usize> = (0..nt).filter(|&t| owes[t] > 0).collect();
+        hot.sort_by(|&a, &b| owes[b].cmp(&owes[a]).then(a.cmp(&b)));
+        let (mut free_t, mut free_s) = (vec![false; nt], vec![false; ns]);
+        if turn % 2 == 0 {
+            if !hot.is_empty() {
+                free_t[hot[(turn / 2) % hot.len()]] = true;
+                free_t[hot[next(hot.len())]] = true;
+            }
+            let mut n = free_t.iter().filter(|&&f| f).count();
+            while n < size {
+                let t = next(nt);
+                if !free_t[t] {
+                    free_t[t] = true;
+                    n += 1;
+                }
+            }
+        } else {
+            // a 1st or last period where someone who owes is on duty, and others
+            let owing: Vec<usize> = (0..ns).filter(|&s| edge(s) && hot.iter().any(|&t| busy(&best, t, s))).collect();
+            if !owing.is_empty() {
+                free_s[owing[next(owing.len())]] = true;
+            }
+            let mut n = free_s.iter().filter(|&&f| f).count();
+            while n < periods {
+                let s = next(ns);
+                if !free_s[s] {
+                    free_s[s] = true;
+                    n += 1;
+                }
+            }
+        }
+        turn += 1;
+        let mut part = w.clone();
+        for t in 0..nt {
+            for s in (0..ns).filter(|&s| !free_t[t] && !free_s[s]) {
+                for &l in &places[t][s] {
+                    part.hard.push(&[if val(&best, l) { l } else { !l }]);
+                }
+            }
+        }
+        let (mut spent, per) = (0u64, PER.min(polls - used));
+        let mut stop = || {
+            spent += 1;
+            spent > per
+        };
+        let r = maxsat::solve(&part, &Options { hint: best.clone(), ..Options::default() }, &mut Hooks { terminate: Some(&mut stop), improved: None });
+        used += spent;
+        calls += r.sat_calls;
+        let c = if matches!(r.outcome, maxsat::Outcome::Optimum | maxsat::Outcome::Feasible) { m.cost(&r.model) } else { u64::MAX };
+        if c < cost {
+            (best, cost, idle) = (r.model, c, 0);
+        } else {
+            idle += 1;
+        }
+    }
+    (best, cost, calls)
 }
 
 /// On UNSAT: shrink the failed selectors to a set where every member is needed, and prove

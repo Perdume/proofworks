@@ -21,7 +21,7 @@ PROBLEM.json is the exam (crates/proctor/README.md):
    \"rooms\": [{\"name\": \"1-1\", \"grade\": 1, \"chief\": 1, \"assistant\": 0}, ...],
    \"halls\": [{\"name\": \"1층 복도\", \"grades\": [1], \"count\": 1}],
    \"teachers\": [{\"name\": \"김하늘\", \"subjects\": [\"국어\"], \"homeroom\": \"1-1\",
-                 \"reduce\": 50, \"off\": [\"12/16\", \"12/15 3교시\"]}, ...],
+                 \"reduce\": 50, \"off\": [\"12/16\", \"12/15 3교시\"], \"prior\": 3}, ...],
    \"parents\": [{\"name\": \"김민지\", \"child\": \"1-3\", \"available\": \"12/15 1,2교시\", \"duties\": 1}],
    \"rules\": {\"own_subject\": \"slot\", \"homeroom\": true, \"max_per_day\": 2, \"max_consecutive\": 2}}
 A room of a seating (students away from their own classrooms) is used period by period
@@ -32,6 +32,9 @@ from the rooms where their class sits.
 Parents (학부모 감독, optional) take 부감독 posts only, never in a room where their child's
 class sits, as many as \"duties\" in the periods they are \"available\" (either may be left
 out: any period, or every period they come); they are numbered after the teachers.
+\"prior\" (지난 감독, optional) counts a teacher's duties in earlier exams this year (3,
+\"2번\", \"1+2\"; a blank is the others' average): the shares then even out the year's
+totals, so whoever did more before takes fewer now.
 solve prints each teacher's duties and every rule checked, or the rules that cannot hold
 together (exit 0 assigned, 1 clash, 3 out of time). DUTIES.json is solve --json output
 (or any {\"duties\": [{\"slot\": 0, \"place\": 3, \"role\": \"chief\", \"teacher\": 5}, ...]});
@@ -141,10 +144,16 @@ fn table(problem: &Json, res: &Json) -> Result<String, String> {
     // a parent proctor (학부모 감독) is marked as on the sheets
     let shown: Vec<String> = p.teachers.iter().map(|t| if t.parent { format!("{}(학부모)", t.name) } else { t.name.clone() }).collect();
     let width = shown.iter().map(|n| n.chars().count()).max().unwrap_or(2);
+    // with 지난 감독 the year's total too (a blank counted as the others' average)
+    let prior = p.has_prior().then(|| proctor::model::priors(&p));
     for (t, name) in shown.iter().enumerate() {
         let mine: Vec<String> = duties.iter().filter(|d| d.teacher == t).map(|d| format!("{} {}", p.slot_label(d.slot), proctor::duty_cell(&p, d))).collect();
         let pad = " ".repeat(width.saturating_sub(name.chars().count()));
-        out.push_str(&format!("{name}{pad} {:>2}번  {}\n", r.tally[t].count, mine.join(" · ")));
+        let year = match &prior {
+            Some(pr) if !p.teachers[t].parent => format!(" (누적 {})", proctor::fmt_f(pr[t] + r.tally[t].count as f64)),
+            _ => String::new(),
+        };
+        out.push_str(&format!("{name}{pad} {:>2}번{year}  {}\n", r.tally[t].count, mine.join(" · ")));
     }
     Ok(out)
 }

@@ -437,3 +437,65 @@ fn parents_from_a_sheet() {
     assert!(json::parse(&o.meta).unwrap().get("parents").is_none(), "{}", o.meta);
     println!("io: a 학부모 감독 sheet (class, 학번, count only) read, solved with the parents as 부감독 away from their children's rooms, checked, and marked in the workbook");
 }
+
+/// 지난 감독: a teacher list's `지난 감독` column (a number, `1+1`, blank), a stranger's
+/// `합계` column not taken for it; the workbook of a timetable made with it carries
+/// `지난 감독` and `누적`, and read back as a teacher list gives each teacher's 누적 (a blank
+/// counted as the others' average); without any, its `합계` is what carries over.
+#[test]
+fn prior_duties_carry_over() {
+    let tsv = "이름\t과목\t감면\t지난 감독\n김하늘\t국어\t\t3\n이바다\t수학\t\t\n박구름\t영어\t50\t1+1\n";
+    let r = read_op(tsv.as_bytes(), None);
+    let t = r.get("teachers").and_then(Json::as_arr).unwrap();
+    let prior = |x: &Json| x.get("prior").and_then(Json::as_str).map(String::from);
+    assert_eq!(t.iter().map(prior).collect::<Vec<_>>(), vec![Some("3".into()), None, Some("1+1".into())]);
+    // as counted: written in any of these ways, or not at all
+    for (cell, want) in [("3", Ok(Some(3.0))), ("3번", Ok(Some(3.0))), ("2 + 1회", Ok(Some(3.0))), ("없음", Ok(Some(0.0))), ("", Ok(None)), ("-", Ok(None)), ("셋", Err(())), ("-2", Err(()))] {
+        assert_eq!(problem::parse_prior(Some(&Json::Str(cell.into()))).map_err(|_| ()), want, "{cell}");
+    }
+    // 합계 in someone else's list (시수, say) is not 지난 감독
+    let r = read_op("이름\t과목\t합계\n김하늘\t국어\t18\n".as_bytes(), None);
+    assert!(r.get("teachers").and_then(Json::as_arr).unwrap()[0].get("prior").is_none());
+    // a school of six periods, two posts each: 12 duties for four teachers
+    let exams: Vec<String> = (0..6).map(|s| format!("{{\"day\":\"2026-12-{}\",\"period\":{},\"grade\":1,\"subject\":\"국어\"}}", 14 + s / 3, s % 3 + 1)).collect();
+    let school = |teachers: &str| {
+        format!(
+            "{{\"title\":\"누적\",\"exams\":[{}],\"rooms\":[{{\"name\":\"1-1\",\"grade\":1,\"chief\":1,\"assistant\":1}}],\"teachers\":[{teachers}],\"rules\":{{\"own_subject\":\"off\",\"homeroom\":false,\"max_per_day\":0,\"max_consecutive\":0}}}}",
+            exams.join(",")
+        )
+    };
+    let solve_and_read = |text: &str| -> (problem::Problem, Vec<usize>, Json) {
+        let p = problem::from_json(&json::parse(text).unwrap()).unwrap();
+        let o = proctor::run("solve", text.as_bytes(), b"");
+        let j = json::parse(&o.meta).unwrap();
+        assert_eq!(j.get("status").and_then(Json::as_str), Some("assigned"), "{}", o.meta);
+        let duties = proctor::duties_from(j.get("duties").unwrap(), &p).unwrap();
+        let counts: Vec<usize> = (0..p.teachers.len()).map(|t| duties.iter().filter(|d| d.teacher == t).count()).collect();
+        let mut ds = String::new();
+        json::write(&mut ds, j.get("duties").unwrap());
+        let x = proctor::run("xlsx", format!("{{\"problem\":{text},\"duties\":{ds}}}").as_bytes(), b"");
+        assert!(!x.data.is_empty(), "{}", x.meta);
+        (p, counts, read_op(&x.data, None))
+    };
+    // 6, 2 and 4 duties before; none written for 최바람, counted as the others' 4: the year's
+    // 28 duties (12 now) are 7 each
+    let text = school("{\"name\":\"김하늘\",\"subjects\":[\"수학\"],\"prior\":6},{\"name\":\"이바다\",\"subjects\":[\"수학\"],\"prior\":\"2번\"},{\"name\":\"박구름\",\"subjects\":[\"수학\"],\"prior\":\"1+3\"},{\"name\":\"최바람\",\"subjects\":[\"수학\"]}");
+    let (p, counts, back) = solve_and_read(&text);
+    assert!(p.has_prior());
+    assert_eq!(counts, vec![1, 5, 3, 3], "the fewer before, the more now");
+    let t = back.get("teachers").and_then(Json::as_arr).unwrap();
+    let year: Vec<(String, String)> = t.iter().map(|x| (x.get("name").and_then(Json::as_str).unwrap().to_string(), prior(x).unwrap_or_default())).collect();
+    assert_eq!(year, vec![("김하늘".into(), "7".into()), ("이바다".into(), "7".into()), ("박구름".into(), "7".into()), ("최바람".into(), "7".into())], "누적 read back as 지난 감독");
+    // the next exam with that list: the four alike again, three each
+    let next = school(&t.iter().map(|x| format!("{{\"name\":\"{}\",\"subjects\":[\"수학\"],\"prior\":\"{}\"}}", x.get("name").and_then(Json::as_str).unwrap(), prior(x).unwrap())).collect::<Vec<_>>().join(","));
+    let (_, counts, back) = solve_and_read(&next);
+    assert_eq!(counts, vec![3, 3, 3, 3]);
+    let t = back.get("teachers").and_then(Json::as_arr).unwrap();
+    assert!(t.iter().all(|x| prior(x).as_deref() == Some("10")), "{t:?}");
+    // no 지난 감독 anywhere: 합계 carries over (this tool's timetable: 끝 교시 beside it)
+    let plain = school("{\"name\":\"김하늘\",\"subjects\":[\"수학\"]},{\"name\":\"이바다\",\"subjects\":[\"수학\"]},{\"name\":\"박구름\",\"subjects\":[\"수학\"]}");
+    let (_, counts, back) = solve_and_read(&plain);
+    let t = back.get("teachers").and_then(Json::as_arr).unwrap();
+    assert_eq!(t.iter().map(|x| prior(x).unwrap()).collect::<Vec<_>>(), counts.iter().map(usize::to_string).collect::<Vec<_>>());
+    println!("io: 지난 감독 read from a list (a number, 1+1, blank), the year's shares kept, 누적 read back from the timetable's workbook (합계 without any)");
+}

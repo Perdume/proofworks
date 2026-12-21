@@ -165,6 +165,10 @@ pub struct Teacher {
     pub homeroom_text: String,
     /// 감면: percent of an even share taken off (100 = no proctoring).
     pub reduce: u32,
+    /// 지난 감독: duties done in earlier exams this year (`None`: not written). Shares are
+    /// made even over the year: whoever did more before gets less now, never below none
+    /// ([`crate::model::priors`] counts a blank as the others' average).
+    pub prior: Option<f64>,
     /// Slots they are away (days and periods off; for a parent, the slots they do not come).
     pub off: Vec<bool>,
     /// Days off as typed (for a parent, the days and periods they come, as typed).
@@ -302,6 +306,39 @@ fn list(j: Option<&Json>) -> Vec<String> {
         Some(Json::Str(s)) => text::split_list(s),
         _ => Vec::new(),
     }
+}
+
+/// Most duties counted from earlier exams (지난 감독).
+pub const MAX_PRIOR: f64 = 1000.0;
+
+/// `3`, `"3번"`, `"2+1"`, `"없음"` -> duties done in earlier exams; `""`, `"-"`, nothing ->
+/// not written.
+pub fn parse_prior(j: Option<&Json>) -> Result<Option<f64>, String> {
+    let v = match j {
+        None | Some(Json::Null) => return Ok(None),
+        Some(Json::Num(n)) => *n,
+        Some(Json::Str(s)) => {
+            let t = s.trim();
+            if t.is_empty() || t == "-" {
+                return Ok(None);
+            }
+            if t == "없음" {
+                return Ok(Some(0.0));
+            }
+            // a sum over exams as typed (2+1), each maybe with 번 or 회
+            let mut sum = 0.0;
+            for part in t.split('+') {
+                let x = part.trim().trim_end_matches(['번', '회']).trim();
+                sum += x.parse::<f64>().map_err(|_| format!("지난 감독 '{t}'을(를) 횟수로 읽지 못했어요"))?;
+            }
+            sum
+        }
+        _ => return Err("지난 감독은 횟수(숫자)로 적어 주세요".into()),
+    };
+    if !(0.0..=MAX_PRIOR).contains(&v) {
+        return Err(format!("지난 감독은 0에서 {MAX_PRIOR}번 사이여야 해요: {v}"));
+    }
+    Ok(Some((v * 100.0).round() / 100.0))
 }
 
 /// `50`, `"50%"`, `0.5`, `"면제"` -> percent.
@@ -469,6 +506,10 @@ impl Problem {
     /// Some parent proctors (학부모 감독) are listed.
     pub fn has_parents(&self) -> bool {
         self.teachers.iter().any(|t| t.parent)
+    }
+    /// Some teacher's 지난 감독 is written: the shares are of the year.
+    pub fn has_prior(&self) -> bool {
+        self.teachers.iter().any(|t| !t.parent && t.prior.is_some())
     }
     /// A 부감독 post parent `t` may take is open in slot `s` (whether they come or not).
     pub fn parent_can(&self, t: usize, s: usize) -> bool {
@@ -857,6 +898,7 @@ fn parse(j: &Json) -> Result<Problem, String> {
             r
         };
         let reduce = parse_reduce(obj.and_then(|o| o.get("reduce"))).map_err(|e| format!("{name}: {e}"))?;
+        let prior = parse_prior(obj.and_then(|o| o.get("prior"))).map_err(|e| format!("{name}: {e}"))?;
         let (off, off_text) = slot_marks(
             obj.and_then(|o| o.get("off")),
             &days,
@@ -866,7 +908,7 @@ fn parse(j: &Json) -> Result<Problem, String> {
             &|b| format!("{name}의 제외 '{b}'을(를) 날짜나 교시로 읽지 못했어요"),
             &|e| format!("{name}의 제외 '{e}'에 해당하는 시험 시간이 없어요"),
         );
-        teachers.push(Teacher { name, subjects, homeroom, class, homeroom_text, reduce, off, off_text, parent: false, duties: None });
+        teachers.push(Teacher { name, subjects, homeroom, class, homeroom_text, reduce, prior, off, off_text, parent: false, duties: None });
     }
     if teachers.is_empty() {
         return Err("교사 명단이 비어 있어요".into());
@@ -937,7 +979,7 @@ fn parse(j: &Json) -> Result<Problem, String> {
             (vec![true; slots.len()], String::new())
         };
         let off = come.iter().map(|b| !b).collect();
-        teachers.push(Teacher { name, subjects: Vec::new(), homeroom, class, homeroom_text: child, reduce: 0, off, off_text: come_text, parent: true, duties });
+        teachers.push(Teacher { name, subjects: Vec::new(), homeroom, class, homeroom_text: child, reduce: 0, prior: None, off, off_text: come_text, parent: true, duties });
     }
     for i in first_parent..teachers.len() {
         let n = &teachers[i].name;

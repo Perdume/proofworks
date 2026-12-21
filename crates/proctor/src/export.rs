@@ -48,7 +48,13 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
     let away = Look { fill: Fill::Removed, text: true, ..Look::default() };
     let ns = p.slots.len();
     let labels: Vec<String> = (0..ns).map(|s| p.slot_label(s)).collect();
-    let rules = crate::rules_words(p).join(" · ");
+    let mut rules = crate::rules_words(p).join(" · ");
+    // 지난 감독 left blank: counted as the others' average (said above the table, where a
+    // reading of this sheet as a teacher list does not take it for a teacher)
+    let guessed: Vec<&str> = p.teachers.iter().filter(|x| !x.parent && x.prior.is_none()).map(|x| x.name.as_str()).collect();
+    if p.has_prior() && !guessed.is_empty() {
+        rules.push_str(&format!(" (지난 감독 빈 칸은 다른 선생님 평균으로: {})", guessed.join(", ")));
+    }
 
     let mut w = WorkbookWriter::new();
     // ---- by teacher
@@ -62,6 +68,14 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
     header.extend(labels.iter().cloned());
     for h in ["합계", "1교시", "끝 교시", "정", "부", "복도"] {
         header.push(h.into());
+    }
+    // 지난 감독: the duties before this exam as counted, and the year's so far (누적: what the
+    // next exam's 지난 감독 is)
+    let year = p.has_prior();
+    let prior = if year { crate::model::priors(p) } else { Vec::new() };
+    if year {
+        header.push("지난 감독".into());
+        header.push("누적".into());
     }
     w.push_row_styled(&header.iter().map(|h| (Value::Text(h), head)).collect::<Vec<_>>());
     let report = crate::check::check(p, duties);
@@ -99,6 +113,12 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
         }
         for n in &numbers[t] {
             row.push((Value::Number(n), Look::default()));
+        }
+        let year_cells = if year && !x.parent { [crate::fmt_f(prior[t]), crate::fmt_f(prior[t] + report.tally[t].count as f64)] } else { Default::default() };
+        for n in &year_cells {
+            if !n.is_empty() {
+                row.push((Value::Number(n), Look::default()));
+            }
         }
         w.push_row_styled(&row);
     }

@@ -19,7 +19,7 @@
 use satkit::encode::{self, Totalizer};
 use satkit::{ClauseSink, Cnf, Lit, Var};
 
-use crate::problem::{Place, Problem, Role, SubjectRule};
+use crate::problem::{Place, Problem, Role, SubjectRule, Teacher};
 
 /// What a selector stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -251,12 +251,38 @@ pub fn teacher_posts(p: &Problem) -> usize {
     total.saturating_sub((0..p.teachers.len()).map(|t| p.need(t)).sum())
 }
 
+/// 지난 감독 as counted for the shares: as written; a teacher with none written while others
+/// have one (new this term, say) as the others' average for their 감면, so that they take an
+/// ordinary share; none written at all, none. Parents: none.
+pub fn priors(p: &Problem) -> Vec<f64> {
+    let w = |t: &Teacher| f64::from(100 - t.reduce.min(100)) / 100.0;
+    let (mut sum, mut ws) = (0.0, 0.0);
+    for t in p.teachers.iter().filter(|t| !t.parent && w(t) > 0.0) {
+        if let Some(x) = t.prior {
+            sum += x;
+            ws += w(t);
+        }
+    }
+    let per = if ws > 0.0 { sum / ws } else { 0.0 };
+    p.teachers.iter().map(|t| if t.parent { 0.0 } else { t.prior.unwrap_or(per * w(t)) }).collect()
+}
+
 /// Fair shares: the teachers' posts spread in proportion to `100 - 감면%`, no one above what
 /// they can take (water filling). A parent's share is the duties they take.
 pub fn targets(p: &Problem, cap: &[usize]) -> Vec<f64> {
+    shares(p, cap).0
+}
+
+/// [`targets`] and the level they fill to: a teacher without 감면 who is not held back by
+/// what they can take ends the year with this many duties. With 지난 감독 ([`priors`]) the
+/// year's duties are what is spread: a share is the year's share less those done before,
+/// never below none, so whoever did more before takes less now.
+pub fn shares(p: &Problem, cap: &[usize]) -> (Vec<f64>, f64) {
     let total = teacher_posts(p);
     let w: Vec<f64> = p.teachers.iter().map(|t| if t.parent { 0.0 } else { f64::from(100 - t.reduce.min(100)) / 100.0 }).collect();
-    let fill = |lambda: f64| -> f64 { (0..w.len()).map(|t| (lambda * w[t]).min(cap[t] as f64)).sum() };
+    let prior = priors(p);
+    let share = |lambda: f64, t: usize| (lambda * w[t] - prior[t]).clamp(0.0, cap[t] as f64);
+    let fill = |lambda: f64| -> f64 { (0..w.len()).map(|t| share(lambda, t)).sum() };
     let (mut lo, mut hi) = (0.0f64, 1.0f64);
     while fill(hi) < total as f64 && hi < 1e9 {
         hi *= 2.0;
@@ -265,7 +291,7 @@ pub fn targets(p: &Problem, cap: &[usize]) -> Vec<f64> {
         let mid = (lo + hi) / 2.0;
         if fill(mid) < total as f64 { lo = mid } else { hi = mid }
     }
-    (0..w.len()).map(|t| if p.teachers[t].parent { p.need(t) as f64 } else { (hi * w[t]).min(cap[t] as f64) }).collect()
+    ((0..w.len()).map(|t| if p.teachers[t].parent { p.need(t) as f64 } else { share(hi, t) }).collect(), hi)
 }
 
 /// Rooms `t` may watch in slot `s` (own subject by grade, homeroom), as a bit set over

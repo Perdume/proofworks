@@ -198,7 +198,9 @@ fn strings_json(m: &mut String, v: &[String]) {
     m.push(']');
 }
 
-fn fmt_f(x: f64) -> String {
+/// `x` to two places, without a fraction when whole (as the page and the sheets show
+/// shares and 지난 감독).
+pub fn fmt_f(x: f64) -> String {
     let r = (x * 100.0).round() / 100.0;
     if r.fract() == 0.0 { format!("{}", r as i64) } else { format!("{r}") }
 }
@@ -206,7 +208,8 @@ fn fmt_f(x: f64) -> String {
 /// The problem as read: days, slots (posts, who is free), places, teachers (fair shares).
 pub fn info_json(m: &mut String, p: &Problem) {
     let cap = model::caps(p);
-    let target = model::targets(p, &cap);
+    let (target, level) = model::shares(p, &cap);
+    let prior = model::priors(p);
     m.push_str("\"days\":[");
     for (i, d) in p.days.iter().enumerate() {
         if i > 0 {
@@ -317,6 +320,13 @@ pub fn info_json(m: &mut String, p: &Problem) {
         m.push_str("],\"off_text\":");
         push_str(m, &x.off_text);
         m.push_str(&format!(",\"target\":{},\"cap\":{}", fmt_f(target[t]), cap[t]));
+        if p.has_prior() && !x.parent {
+            // 지난 감독 as counted: as written, or the others' average (prior_avg) for a blank
+            m.push_str(&format!(",\"prior\":{}", fmt_f(prior[t])));
+            if x.prior.is_none() {
+                m.push_str(",\"prior_avg\":true");
+            }
+        }
         if x.parent {
             // a parent: the duties they take; off_text is when they come, homeroom_text the
             // child's class as written
@@ -325,8 +335,15 @@ pub fn info_json(m: &mut String, p: &Problem) {
         m.push('}');
     }
     let total: usize = (0..p.slots.len()).map(|s| p.posts(s)).sum();
+    if p.has_prior() && level < 1e8 {
+        // the year's duties of a teacher without 감면 who can take their share
+        m.push_str(&format!("],\"level\":{}", fmt_f(level)));
+        m.push_str(",\"total_posts\":");
+    } else {
+        m.push_str("],\"total_posts\":");
+    }
     m.push_str(&format!(
-        "],\"total_posts\":{total},\"rules\":{{\"own_subject\":\"{}\",\"homeroom\":{},\"max_per_day\":{},\"max_consecutive\":{}}}",
+        "{total},\"rules\":{{\"own_subject\":\"{}\",\"homeroom\":{},\"max_per_day\":{},\"max_consecutive\":{}}}",
         p.own_subject.name(),
         p.homeroom,
         p.max_day,
@@ -546,6 +563,9 @@ pub fn rules_words(p: &Problem) -> Vec<String> {
     }
     if p.has_parents() {
         v.push(if seated { "학부모는 부감독만, 자녀 반 학생이 있는 고사실은 맡지 않아요" } else { "학부모는 부감독만, 자녀 반 고사실은 맡지 않아요" }.to_string());
+    }
+    if p.has_prior() {
+        v.push("지난 감독까지 더해 한 해 횟수를 고르게".to_string());
     }
     v
 }

@@ -6,7 +6,9 @@
 //! the electives sat in that period as `물리학Ⅰ, 화학Ⅰ`), or `날짜 | 교시 | 학년 | 과목` (a row
 //! per exam, several rows for a grade's electives); optional `시작`, `끝` or `시간`
 //! (`09:00~09:50`). Dates left empty under a date (merged cells) carry down.
-//! Teachers: `이름 | 과목 | 담임 | 감면 | 제외` (more `제외`-like columns are joined).
+//! Teachers: `이름 | 과목 | 담임 | 감면 | 제외` (more `제외`-like columns are joined), and
+//! optionally `지난 감독` (duties in earlier exams this year; `누적` of a timetable this
+//! tool wrote, or its `합계` when it had no `누적`, reads as that).
 //! Rooms: `고사실 | 학년 | 정감독 | 부감독`; a row named `...복도...` is a corridor duty.
 //! Room use (a seating, students away from their own classrooms): `날짜 | 교시 | 고사실 |
 //! 정감독 | 부감독 | 과목 | 반`, a row per room in use in a period (`감독` alone: 정 1, the
@@ -52,6 +54,8 @@ pub struct TeacherRow {
     pub reduce: String,
     /// Days off as written.
     pub off: String,
+    /// 지난 감독 as written (empty: none written).
+    pub prior: String,
 }
 
 /// One room (or corridor) row as read.
@@ -365,6 +369,12 @@ fn role(kind: &str, h: &str) -> Option<&'static str> {
                 Some("homeroom")
             } else if has(&["감면", "경감"]) {
                 Some("reduce")
+            } else if has(&["누적"]) {
+                Some("cumul")
+            } else if has(&["prior"]) || (has(&["지난", "이전", "앞선", "학기"]) && has(&["감독", "횟수"])) {
+                Some("prior")
+            } else if h == "합계" {
+                Some("sum")
             } else if has(&["제외", "불가", "출장", "연수", "사정", "빠지"]) {
                 Some("off")
             } else if has(&["과목", "교과", "subject"]) {
@@ -436,7 +446,9 @@ fn classify(rows: &Table) -> Option<(&'static str, usize)> {
             let ok = match kind {
                 "timetable" => roles.contains(&"period") && (roles.contains(&"gradecol") || (roles.contains(&"grade") && roles.contains(&"subject"))),
                 "teachers" => !students && roles.contains(&"name") && roles.len() >= 2,
-                "parents" => !students && roles.contains(&"name") && roles.len() >= 2,
+                // a list with subjects is the teachers' (this tool's timetable by teacher too,
+                // its period columns looking like the days parents come)
+                "parents" => !students && roles.contains(&"name") && roles.len() >= 2 && !row.iter().any(|c| role("teachers", c) == Some("subjects")),
                 "uses" => ["name", "period", "day"].iter().all(|r| roles.contains(r)) && ["chief", "assistant", "staff"].iter().any(|r| roles.contains(r)),
                 _ => roles.contains(&"name") && (roles.contains(&"chief") || roles.contains(&"assistant") || roles.contains(&"grade")),
             };
@@ -527,6 +539,10 @@ fn teachers(rows: &Table, header: Option<usize>, out: &mut Imported) {
     };
     let find = |r: &str| cols.iter().position(|c| *c == Some(r));
     let offs: Vec<usize> = cols.iter().enumerate().filter(|(_, c)| **c == Some("off")).map(|(i, _)| i).collect();
+    // 지난 감독: a timetable this tool wrote (its 끝 교시 column) carries the year's duties in
+    // 누적, or in 합계 when it had none before
+    let ours = header.is_some_and(|h| rows[h].iter().any(|c| norm(c) == "끝교시"));
+    let prior = find("cumul").or(find("prior")).or(find("sum").filter(|_| ours));
     for row in rows.iter().skip(start_row) {
         let name = cell(row, find("name")).trim();
         if name.is_empty() || role("teachers", name) == Some("name") {
@@ -539,6 +555,7 @@ fn teachers(rows: &Table, header: Option<usize>, out: &mut Imported) {
             homeroom: cell(row, find("homeroom")).trim().to_string(),
             reduce: cell(row, find("reduce")).trim().to_string(),
             off: off.join(", "),
+            prior: cell(row, prior).trim().to_string(),
         });
     }
 }
@@ -715,6 +732,10 @@ pub fn to_json(r: &Imported) -> String {
         push_str(&mut m, &t.reduce);
         m.push_str(",\"off\":");
         push_str(&mut m, &t.off);
+        if !t.prior.is_empty() {
+            m.push_str(",\"prior\":");
+            push_str(&mut m, &t.prior);
+        }
         m.push('}');
     }
     m.push_str("],\"rooms\":[");
