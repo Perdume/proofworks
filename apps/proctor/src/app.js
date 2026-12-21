@@ -210,6 +210,7 @@ async function openWork(w, name) {
   renderTech({ stats: {} });
   st.textContent = `작업 파일 ${name}을(를) 열었어요: 시간표, 명단, 규칙, 배정${S.locks.length ? `, 고정 ${S.locks.length}칸` : ''}`;
 }
+const ROLE_ORDER = ['chief', 'assistant', 'hall']; // 정감독 first in a room's cell
 const kindWord = (k) => ({ timetable: '시험 시간표', teachers: '교사 명단', rooms: '고사실', uses: '고사실 사용' })[k] || k;
 /** The rooms come from a seating: each room has its own exams and posts period by period. */
 const seated = () => S.rooms.some((r) => Array.isArray(r.uses));
@@ -538,7 +539,7 @@ function renderResult() {
     const placeRow = (pi) => {
       const p = info.places[pi];
       const cells = info.slots.map((s, si) => {
-        const here = S.duties.map((d, i) => [d, i]).filter(([d]) => d.slot === si && d.place === pi).sort((a, b) => (a[0].role > b[0].role ? 1 : -1));
+        const here = S.duties.map((d, i) => [d, i]).filter(([d]) => d.slot === si && d.place === pi).sort((a, b) => ROLE_ORDER.indexOf(a[0].role) - ROLE_ORDER.indexOf(b[0].role));
         if (!here.length) return '<td class="none">-</td>';
         const what = p.uses?.[si] ? `<div class="subj">${esc(p.uses[si].subjects.join(', ') || '자습')}</div>` : '';
         return `<td>${what}${here.map(([d, i]) => `<div class="post"><span class="role">${d.role === 'assistant' ? '부' : d.role === 'hall' ? '' : (twoRoles(p, si) ? '정' : '')}</span>` +

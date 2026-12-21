@@ -570,7 +570,15 @@ fn uses(rows: &Table, header: Option<usize>, out: &mut Imported) {
             let all = num(find("staff"), 1);
             (all.min(1), all.saturating_sub(1))
         };
-        let subjects: Vec<String> = text::split_exams(cell(row, find("subjects"))).into_iter().filter(|x| !matches!(x.as_str(), "자습" | "-" | "없음")).collect();
+        // `국어 28명` (the exam workbook counts the sitters): the exam is `국어`
+        let subjects: Vec<String> = text::split_exams(cell(row, find("subjects")))
+            .into_iter()
+            .map(|x| match x.strip_suffix('명').map(|y| y.trim_end_matches(|c: char| c.is_ascii_digit())) {
+                Some(y) if y.len() < x.len() - '명'.len_utf8() && y.ends_with(' ') => y.trim_end().to_string(),
+                _ => x,
+            })
+            .filter(|x| !matches!(x.as_str(), "자습" | "-" | "없음"))
+            .collect();
         let classes = text::split_list(cell(row, find("classes")));
         out.uses.push(UseRow { day: day.clone(), period, room: room.to_string(), chief: chief.min(9), assistant: assistant.min(9), subjects, classes });
     }

@@ -332,8 +332,8 @@ fn seated_rooms_from_a_room_use_sheet() {
     // the exam workbook's own 고사실 사용 sheet: one 감독 count, 시험·자습 인원 beside it
     let wide: &[&[&str]] = &[
         &["날짜", "교시", "고사실", "좌석", "시험 인원", "과목", "자습 인원", "감독"],
-        &["2026-12-15", "1", "1-1", "30", "28", "수학", "0", "2"],
-        &["2026-12-15", "1", "2-1", "30", "30", "국어, 수학", "0", "2"],
+        &["2026-12-15", "1", "1-1", "30", "28", "수학 28명", "0", "2"],
+        &["2026-12-15", "1", "2-1", "30", "30", "국어 28명, 수학 2명", "0", "2"],
         &["2026-12-15", "1", "시청각실", "40", "0", "", "12", "1"],
     ];
     let f = read_op(&book(wide), None);
@@ -341,7 +341,8 @@ fn seated_rooms_from_a_room_use_sheet() {
     let u = |i: usize| rs[i].get("uses").and_then(Json::as_arr).unwrap()[0].clone();
     assert_eq!((u(0).get("chief").and_then(Json::as_usize), u(0).get("assistant").and_then(Json::as_usize)), (Some(1), Some(1)));
     assert_eq!((u(2).get("chief").and_then(Json::as_usize), u(2).get("assistant").and_then(Json::as_usize)), (Some(1), Some(0)));
-    assert_eq!(u(1).get("subjects").and_then(Json::as_arr).unwrap().len(), 2);
+    let subjects = |j: Json| j.get("subjects").and_then(Json::as_arr).unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect::<Vec<_>>();
+    assert_eq!((subjects(u(0)), subjects(u(1)), subjects(u(2))), (vec!["수학".to_string()], vec!["국어".to_string(), "수학".to_string()], vec![]), "sitters counted beside the exam");
     // a room without a grade: kept when the room use names it, else a warning
     let r = read_op("고사실\t정감독\n시청각실\t1\n도서실\t1\n".as_bytes(), Some("rooms"));
     assert!(r.get("rooms").and_then(Json::as_arr).unwrap().is_empty());
