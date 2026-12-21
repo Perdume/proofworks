@@ -29,6 +29,9 @@ fn problem_from(found: &Json, rules: &Json, title: &str) -> String {
     ]);
     if let Json::Obj(o) = &mut j {
         o.push(("year".into(), Json::Num(2026.0)));
+        if let Some(x) = found.get("parents") {
+            o.push(("parents".into(), x.clone()));
+        }
     }
     let mut s = String::new();
     json::write(&mut s, &j);
@@ -66,12 +69,16 @@ fn template_round_trip() {
     let found = read_op(&o.data, None);
     let n = |k: &str| found.get(k).and_then(Json::as_arr).map_or(0, <[Json]>::len);
     assert_eq!((n("exams"), n("teachers"), n("rooms"), n("halls")), (16, 6, 6, 2));
+    // the parents' sheet is there, empty: no parents (and no key for them)
+    let kinds: Vec<(String, usize)> = found.get("found").and_then(Json::as_arr).unwrap().iter().map(|f| (f.get("kind").and_then(Json::as_str).unwrap().to_string(), f.get("rows").and_then(Json::as_usize).unwrap())).collect();
+    assert_eq!(kinds.last(), Some(&("parents".to_string(), 0)), "{kinds:?}");
+    assert!(found.get("parents").is_none());
     let rules = json::parse("{\"own_subject\":\"slot\",\"homeroom\":true,\"max_per_day\":2}").unwrap();
     let text = problem_from(&found, &rules, "양식");
     let r = json::parse(&proctor::run("solve", text.as_bytes(), b"").meta).unwrap();
     // six teachers, one exempt, for six rooms and two corridors: a clash, named in words
     assert_eq!(r.get("status").and_then(Json::as_str), Some("conflict"), "{}", proctor::run("solve", text.as_bytes(), b"").meta);
-    println!("io: template has 3 sheets + help; read back 16 exams, 6 teachers, 6 rooms, 2 corridors");
+    println!("io: template has 4 sheets + help; read back 16 exams, 6 teachers, 6 rooms, 2 corridors, no parents");
 }
 
 #[test]
@@ -348,4 +355,85 @@ fn seated_rooms_from_a_room_use_sheet() {
     assert!(r.get("rooms").and_then(Json::as_arr).unwrap().is_empty());
     assert_eq!(r.get("warnings").and_then(Json::as_arr).unwrap().len(), 2);
     println!("io: a 고사실 사용 sheet (rooms without grades, two grades or students studying in a room, homeroom by class) read, solved and checked; the exam workbook's sheet reads too");
+}
+
+#[test]
+fn parents_from_a_sheet() {
+    use ooxml::{SheetOptions, Value, WorkbookWriter};
+    let sheet = |w: &mut WorkbookWriter, name: &str, rows: &[&[&str]]| {
+        w.start_sheet(name, SheetOptions { header_rows: 1, text_columns: (0..10).collect(), autofilter: false });
+        for r in rows {
+            w.push_row(&r.iter().map(|c| if c.is_empty() { Value::Empty } else { Value::Text(c) }).collect::<Vec<_>>());
+        }
+    };
+    let mut w = WorkbookWriter::new();
+    sheet(&mut w, "시험 시간표", &[&["날짜", "교시", "1학년", "2학년"], &["2026-12-15", "1", "국어", "수학"], &["2026-12-15", "2", "영어", "과학"]]);
+    sheet(&mut w, "교사 명단", &[&["이름", "과목", "담임"], &["국어1", "국어", "1-1"], &["수학1", "수학", "1-2"], &["영어1", "영어", "2-1"], &["과학1", "과학", "2-2"], &["사회1", "사회", ""], &["음악1", "음악", ""]]);
+    sheet(&mut w, "고사실", &[&["고사실", "학년", "정감독", "부감독"], &["1-1", "1", "1", "1"], &["1-2", "1", "1", "1"], &["2-1", "2", "1", "1"], &["2-2", "2", "1", "1"]]);
+    sheet(
+        &mut w,
+        "학부모 감독",
+        &[&["이름", "자녀 반", "올 수 있는 날짜·교시", "횟수", "비고"], &["김민지", "1-1", "12/15", "", ""], &["이수진", "20203", "12/15 2교시", "", "학번"], &["박지훈", "", "", "1", "아무 때나"]],
+    );
+    let book = proctor::export::zip(&w.finish().parts.iter().map(|p| (p.name.clone(), p.data.clone())).collect::<Vec<_>>());
+    let found = read_op(&book, None);
+    let kinds: Vec<&str> = found.get("found").and_then(Json::as_arr).unwrap().iter().filter_map(|f| f.get("kind").and_then(Json::as_str)).collect();
+    assert_eq!(kinds, vec!["timetable", "teachers", "rooms", "parents"]);
+    let parents = found.get("parents").and_then(Json::as_arr).unwrap();
+    assert_eq!(parents.len(), 3);
+    assert_eq!(parents[1].get("child").and_then(Json::as_str), Some("20203"));
+    assert_eq!(parents[2].get("duties").and_then(Json::as_str), Some("1"));
+    // by grade: with the slot rule two teachers would sit out the first period, and six
+    // people cannot fill its eight posts (the engine says so in words)
+    let rules = json::parse("{\"own_subject\":\"grade\",\"homeroom\":true}").unwrap();
+    let text = problem_from(&found, &rules, "학부모 감독");
+    let p = problem::from_json(&json::parse(&text).unwrap()).unwrap();
+    assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+    let who = |n: &str| p.teachers.iter().position(|t| t.name == n).unwrap();
+    let (kim, lee, park) = (who("김민지"), who("이수진"), who("박지훈"));
+    assert!(p.teachers[kim].parent && kim == 6, "parents come after the teachers");
+    assert_eq!(p.teachers[lee].class, Some((2, 2)), "a 학번 reads as the child's class");
+    assert_eq!((p.need(kim), p.need(lee), p.need(park)), (2, 1, 1));
+    // 8 posts a period, 6 teachers: the parents fill what the teachers cannot
+    let o = proctor::run("solve", text.as_bytes(), b"");
+    let j = json::parse(&o.meta).unwrap();
+    assert_eq!(j.get("status").and_then(Json::as_str), Some("assigned"), "{}", o.meta);
+    let duties = proctor::duties_from(j.get("duties").unwrap(), &p).unwrap();
+    assert!(proctor::check::check(&p, &duties).ok());
+    let theirs: Vec<&problem::Duty> = duties.iter().filter(|d| p.teachers[d.teacher].parent).collect();
+    assert_eq!(theirs.len(), 4);
+    assert!(theirs.iter().all(|d| d.role == problem::Role::Assistant), "parents only as 부감독");
+    assert!(!theirs.iter().any(|d| d.teacher == kim && d.place == problem::Place::Room(0)), "not in the child's class's room");
+    assert!(!theirs.iter().any(|d| d.teacher == lee && d.place == problem::Place::Room(3)));
+    // a hand edit putting 김민지 in 1-1: the checker names the child's class
+    let mut edited = duties.clone();
+    let i = edited.iter().position(|d| d.teacher == kim).unwrap();
+    let k = edited.iter().position(|d| d.slot == edited[i].slot && d.place == problem::Place::Room(0) && d.role == problem::Role::Assistant).unwrap();
+    let (a, b) = (edited[i].teacher, edited[k].teacher);
+    edited[i].teacher = b;
+    edited[k].teacher = a;
+    let rep = proctor::check::check(&p, &edited);
+    assert!(rep.violations.iter().any(|v| v.rule == "child" && v.text.contains("김민지의 자녀 반(1-1)")), "{:?}", rep.violations);
+    // the workbook marks them: 학부모 in the by-teacher sheet, (학부모) in the by-room sheet
+    let mut ds = String::new();
+    json::write(&mut ds, j.get("duties").unwrap());
+    let x = proctor::run("xlsx", format!("{{\"problem\":{text},\"duties\":{ds}}}").as_bytes(), b"");
+    let ar = zipkit::read::Archive::open(&x.data[..]).unwrap();
+    let parts: Vec<(String, Vec<u8>)> = ar.entries.iter().map(|e| (String::from_utf8_lossy(&e.name).into_owned(), ar.extract(&x.data[..], e, 1 << 26).unwrap())).collect();
+    let get = |n: &str| parts.iter().find(|p| p.0 == n).map(|p| p.1.as_slice());
+    let wb = xlsxread::Workbook::open(&get).unwrap();
+    let by_teacher = wb.read(0).unwrap();
+    let row = by_teacher.rows.iter().find(|r| r.first().is_some_and(|c| c.display == "김민지")).unwrap();
+    assert_eq!(row[1].display, "학부모");
+    let by_room = wb.read(1).unwrap();
+    assert!(by_room.rows.iter().flatten().any(|c| c.display.contains("김민지(학부모)")));
+    // a pasted range, with and without its heading; a list of students is not a parents' list
+    let r = read_op("이름\t자녀 반\t올 수 있는 날짜·교시\t횟수\n최하늘\t2-1\t12/15 1교시\t\n".as_bytes(), None);
+    assert_eq!(r.get("parents").and_then(Json::as_arr).map(<[Json]>::len), Some(1));
+    let r = read_op("최하늘\t2-1\t12/15 1교시\t1\n".as_bytes(), Some("parents"));
+    let x = &r.get("parents").and_then(Json::as_arr).unwrap()[0];
+    assert_eq!((x.get("child").and_then(Json::as_str), x.get("duties").and_then(Json::as_str)), (Some("2-1"), Some("1")));
+    let o = proctor::run("read", "학번\t이름\t반\n20101\t김학생\t2-1\n".as_bytes(), b"{}");
+    assert!(json::parse(&o.meta).unwrap().get("parents").is_none(), "{}", o.meta);
+    println!("io: a 학부모 감독 sheet (class, 학번, count only) read, solved with the parents as 부감독 away from their children's rooms, checked, and marked in the workbook");
 }

@@ -6,6 +6,8 @@ use crate::text::{self, Date};
 
 /// Most teachers, slots, rooms and halls a problem may have.
 pub const MAX_TEACHERS: usize = 400;
+/// Parent proctors (학부모 감독), besides the teachers.
+pub const MAX_PARENTS: usize = 200;
 /// Exam slots (day and period).
 pub const MAX_SLOTS: usize = 80;
 /// Rooms.
@@ -163,10 +165,18 @@ pub struct Teacher {
     pub homeroom_text: String,
     /// 감면: percent of an even share taken off (100 = no proctoring).
     pub reduce: u32,
-    /// Slots they are away (days and periods off).
+    /// Slots they are away (days and periods off; for a parent, the slots they do not come).
     pub off: Vec<bool>,
-    /// Days off as typed.
+    /// Days off as typed (for a parent, the days and periods they come, as typed).
     pub off_text: String,
+    /// A parent proctor (학부모 감독), listed after the teachers: only 부감독 in rooms, never
+    /// in a room where their child's class sits (`class`, `homeroom` and `homeroom_text`
+    /// are the child's class), exactly [`Problem::need`] duties in the slots they come, no
+    /// share of the teachers' duties and no daily or run limit.
+    pub parent: bool,
+    /// For a parent: duties to take as written (`None`: one in each slot they come where a
+    /// 부감독 post they may take is open).
+    pub duties: Option<usize>,
 }
 
 /// Where a post is.
@@ -432,9 +442,40 @@ impl Problem {
         let hall = &self.halls[h];
         self.slots[s].exams.iter().any(|e| (hall.grades.is_empty() || hall.grades.contains(&e.0)) && self.teaches(t, &e.1))
     }
-    /// `t` may watch room `r` in slot `s` (own subject by grade, homeroom).
+    /// `t` may watch room `r` in slot `s` (own subject by grade, homeroom; a parent never
+    /// watches a room where their child's class sits, whatever the homeroom rule).
     pub fn room_ok(&self, t: usize, s: usize, r: usize) -> bool {
-        !self.subject_blocks_room(t, s, r) && !(self.homeroom && self.is_homeroom(t, s, r))
+        !self.subject_blocks_room(t, s, r) && !((self.homeroom || self.teachers[t].parent) && self.is_homeroom(t, s, r))
+    }
+    /// `t` may take a post of `role` in room `r` in slot `s`: [`Problem::room_ok`], and a
+    /// parent only as 부감독.
+    pub fn post_ok(&self, t: usize, s: usize, r: usize, role: Role) -> bool {
+        self.room_ok(t, s, r) && (role == Role::Assistant || !self.teachers[t].parent)
+    }
+    /// Some parent proctors (학부모 감독) are listed.
+    pub fn has_parents(&self) -> bool {
+        self.teachers.iter().any(|t| t.parent)
+    }
+    /// A 부감독 post parent `t` may take is open in slot `s` (whether they come or not).
+    pub fn parent_can(&self, t: usize, s: usize) -> bool {
+        (0..self.rooms.len()).any(|r| self.room_need(s, r, Role::Assistant) > 0 && self.room_ok(t, s, r))
+    }
+    /// The child rule keeps parent `t` from some room with a 부감독 post in slot `s`.
+    pub fn child_binds(&self, t: usize, s: usize) -> bool {
+        self.teachers[t].parent && (0..self.rooms.len()).any(|r| self.room_need(s, r, Role::Assistant) > 0 && self.is_homeroom(t, s, r))
+    }
+    /// Slots parent `t` comes in with a 부감독 post they may take.
+    pub fn parent_slots(&self, t: usize) -> Vec<usize> {
+        (0..self.slots.len()).filter(|&s| !self.away(t, s) && self.parent_can(t, s)).collect()
+    }
+    /// Duties parent `t` takes: as many as written, or one in each of
+    /// [`Problem::parent_slots`] (0 for a teacher).
+    pub fn need(&self, t: usize) -> usize {
+        let x = &self.teachers[t];
+        if !x.parent {
+            return 0;
+        }
+        x.duties.unwrap_or_else(|| self.parent_slots(t).len())
     }
     /// `t` may proctor at all in slot `s`.
     pub fn can_work(&self, t: usize, s: usize) -> bool {
@@ -724,64 +765,16 @@ pub fn from_json(j: &Json) -> Result<Problem, String> {
             r
         };
         let reduce = parse_reduce(obj.and_then(|o| o.get("reduce"))).map_err(|e| format!("{name}: {e}"))?;
-        let mut off = vec![false; slots.len()];
-        let mut off_parts: Vec<String> = Vec::new();
-        if let Some(o) = obj {
-            let items: Vec<Json> = match o.get("off") {
-                Some(Json::Arr(a)) => a.clone(),
-                Some(Json::Str(s)) => vec![Json::Str(s.clone())],
-                _ => Vec::new(),
-            };
-            for it in &items {
-                let entries = match it {
-                    Json::Str(s) => {
-                        off_parts.push(s.trim().to_string());
-                        let (v, bad) = text::parse_offs(s, &labels);
-                        for b in bad {
-                            warnings.push(format!("{name}의 제외 '{b}'을(를) 날짜나 교시로 읽지 못했어요"));
-                        }
-                        v
-                    }
-                    Json::Obj(_) => {
-                        let ds = string(it.get("day").or_else(|| it.get("date")));
-                        let periods: Option<Vec<u32>> = match it.get("periods").or_else(|| it.get("period")) {
-                            Some(Json::Arr(a)) => Some(a.iter().filter_map(num).map(|p| p as u32).collect()),
-                            Some(x) => num(x).map(|p| vec![p as u32]),
-                            None => None,
-                        };
-                        let date = text::parse_date(&ds);
-                        let label = if ds.is_empty() || date.is_some() { None } else { Some(ds.clone()) };
-                        let txt = match &periods {
-                            Some(p) => format!("{ds} {}교시", p.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")),
-                            None => ds.clone(),
-                        };
-                        off_parts.push(txt.trim().to_string());
-                        vec![text::OffEntry { date, label, periods, text: txt }]
-                    }
-                    _ => Vec::new(),
-                };
-                for e in entries {
-                    let mut hit = false;
-                    for (s, sl) in slots.iter().enumerate() {
-                        let d = &days[sl.day];
-                        let day_ok = match (&e.date, &e.label) {
-                            (Some(x), _) => d.date.is_some_and(|y| (y.month, y.day) == (x.month, x.day)),
-                            (None, Some(l)) => &d.key == l,
-                            (None, None) => true,
-                        };
-                        let p_ok = e.periods.as_ref().is_none_or(|p| p.contains(&sl.period));
-                        if day_ok && p_ok {
-                            off[s] = true;
-                            hit = true;
-                        }
-                    }
-                    if !hit {
-                        warnings.push(format!("{name}의 제외 '{}'에 해당하는 시험 시간이 없어요", e.text));
-                    }
-                }
-            }
-        }
-        teachers.push(Teacher { name, subjects, homeroom, class, homeroom_text, reduce, off, off_text: off_parts.join(", ") });
+        let (off, off_text) = slot_marks(
+            obj.and_then(|o| o.get("off")),
+            &days,
+            &slots,
+            &labels,
+            &mut warnings,
+            &|b| format!("{name}의 제외 '{b}'을(를) 날짜나 교시로 읽지 못했어요"),
+            &|e| format!("{name}의 제외 '{e}'에 해당하는 시험 시간이 없어요"),
+        );
+        teachers.push(Teacher { name, subjects, homeroom, class, homeroom_text, reduce, off, off_text, parent: false, duties: None });
     }
     if teachers.is_empty() {
         return Err("교사 명단이 비어 있어요".into());
@@ -796,6 +789,68 @@ pub fn from_json(j: &Json) -> Result<Problem, String> {
             if w[0] == w[1] {
                 warnings.push(format!("교사 이름 {}이(가) 두 번 나와요: 감독표에서 구별되도록 이름을 바꿔 주세요(예: {}A)", w[0], w[0]));
             }
+        }
+    }
+
+    // ---- parents (학부모 감독): after the teachers, in the same list
+    let parents = j.get("parents").and_then(Json::as_arr).unwrap_or(&[]);
+    if parents.len() > MAX_PARENTS {
+        return Err(format!("학부모 감독이 너무 많아요(최대 {MAX_PARENTS}명)"));
+    }
+    let first_parent = teachers.len();
+    for (i, x) in parents.iter().enumerate() {
+        let (name, obj) = match x {
+            Json::Str(s) => (s.trim().to_string(), None),
+            Json::Obj(_) => (string(x.get("name")), Some(x)),
+            _ => return Err(format!("학부모 {}번째를 읽지 못했어요", i + 1)),
+        };
+        if name.is_empty() {
+            return Err(format!("학부모 {}번째에 이름이 없어요", i + 1));
+        }
+        let field = |keys: &[&str]| obj.and_then(|o| keys.iter().find_map(|k| o.get(k)));
+        let child = string(field(&["child", "class"]));
+        let none = ["-", "없음", "x", "X"].contains(&child.as_str());
+        let class = if none { None } else { text::child_class(&child) };
+        if !child.is_empty() && !none && class.is_none() {
+            warnings.push(format!("학부모 {name}의 자녀 반 '{child}'을(를) 읽지 못했어요: 자녀 반을 가리지 않고 배정해요"));
+        }
+        let homeroom = class.and_then(|k| rooms.iter().position(|r| r.class == Some(k)));
+        let duties = match field(&["duties", "count"]) {
+            None | Some(Json::Null) => None,
+            Some(Json::Str(t)) if t.trim().is_empty() => None,
+            Some(v) => Some(num(v).filter(|n| *n >= 1.0 && *n <= MAX_SLOTS as f64).ok_or_else(|| format!("학부모 {name}의 횟수는 1에서 {MAX_SLOTS} 사이의 수로 적어 주세요"))? as usize),
+        };
+        let available = field(&["available", "come"]);
+        let given = match available {
+            None | Some(Json::Null) => false,
+            Some(Json::Str(t)) => !t.trim().is_empty(),
+            Some(Json::Arr(a)) => !a.is_empty(),
+            Some(_) => true,
+        };
+        if !given && duties.is_none() {
+            return Err(format!("학부모 {name}: 올 수 있는 날짜·교시나 맡을 횟수를 적어 주세요"));
+        }
+        // the slots they come in: as written, or every slot when only a count is given
+        let (come, come_text) = if given {
+            slot_marks(
+                available,
+                &days,
+                &slots,
+                &labels,
+                &mut warnings,
+                &|b| format!("학부모 {name}의 '{b}'을(를) 날짜나 교시로 읽지 못했어요"),
+                &|e| format!("학부모 {name}이(가) 오는 '{e}'에 해당하는 시험 시간이 없어요"),
+            )
+        } else {
+            (vec![true; slots.len()], String::new())
+        };
+        let off = come.iter().map(|b| !b).collect();
+        teachers.push(Teacher { name, subjects: Vec::new(), homeroom, class, homeroom_text: child, reduce: 0, off, off_text: come_text, parent: true, duties });
+    }
+    for i in first_parent..teachers.len() {
+        let n = &teachers[i].name;
+        if teachers[..i].iter().any(|t| &t.name == n) {
+            warnings.push(format!("학부모 이름 {n}이(가) 이미 나와요: 감독표에서 구별되도록 이름을 바꿔 주세요(예: {n} 학부모)"));
         }
     }
 
@@ -841,6 +896,70 @@ pub fn from_json(j: &Json) -> Result<Problem, String> {
         p.locks.push(d);
     }
     Ok(p)
+}
+
+/// Slots named by a days-and-periods field (a teacher's `off`, a parent's `available`): a
+/// cell like `12/15 1,2교시, 12/16` (day labels in `labels` for a timetable without dates), a
+/// list of such cells, or `{"day", "periods"}` objects. The marks and the words as typed;
+/// what does not read, or names no slot of the timetable, is a warning (`unread`,
+/// `unmatched`).
+fn slot_marks(field: Option<&Json>, days: &[Day], slots: &[Slot], labels: &[String], warnings: &mut Vec<String>, unread: &dyn Fn(&str) -> String, unmatched: &dyn Fn(&str) -> String) -> (Vec<bool>, String) {
+    let mut marks = vec![false; slots.len()];
+    let mut parts: Vec<String> = Vec::new();
+    let items: Vec<Json> = match field {
+        Some(Json::Arr(a)) => a.clone(),
+        Some(Json::Str(s)) => vec![Json::Str(s.clone())],
+        _ => Vec::new(),
+    };
+    for it in &items {
+        let entries = match it {
+            Json::Str(s) => {
+                parts.push(s.trim().to_string());
+                let (v, bad) = text::parse_offs(s, labels);
+                for b in bad {
+                    warnings.push(unread(&b));
+                }
+                v
+            }
+            Json::Obj(_) => {
+                let ds = string(it.get("day").or_else(|| it.get("date")));
+                let periods: Option<Vec<u32>> = match it.get("periods").or_else(|| it.get("period")) {
+                    Some(Json::Arr(a)) => Some(a.iter().filter_map(num).map(|p| p as u32).collect()),
+                    Some(x) => num(x).map(|p| vec![p as u32]),
+                    None => None,
+                };
+                let date = text::parse_date(&ds);
+                let label = if ds.is_empty() || date.is_some() { None } else { Some(ds.clone()) };
+                let txt = match &periods {
+                    Some(p) => format!("{ds} {}교시", p.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")),
+                    None => ds.clone(),
+                };
+                parts.push(txt.trim().to_string());
+                vec![text::OffEntry { date, label, periods, text: txt }]
+            }
+            _ => Vec::new(),
+        };
+        for e in entries {
+            let mut hit = false;
+            for (s, sl) in slots.iter().enumerate() {
+                let d = &days[sl.day];
+                let day_ok = match (&e.date, &e.label) {
+                    (Some(x), _) => d.date.is_some_and(|y| (y.month, y.day) == (x.month, x.day)),
+                    (None, Some(l)) => &d.key == l,
+                    (None, None) => true,
+                };
+                let p_ok = e.periods.as_ref().is_none_or(|p| p.contains(&sl.period));
+                if day_ok && p_ok {
+                    marks[s] = true;
+                    hit = true;
+                }
+            }
+            if !hit {
+                warnings.push(unmatched(&e.text));
+            }
+        }
+    }
+    (marks, parts.join(", "))
 }
 
 /// A room's `uses`: `[{"day", "period", "chief", "assistant", "subjects", "classes"}]`, one

@@ -5,7 +5,9 @@
 // the first two byte for byte with the CLI given the same problem and duties, open the work
 // file again, show the clash of the impossible school in words and apply a suggested fix,
 // paste a teacher list, paste a timetable whose cell lists two electives sat at once, drop
-// a timetable for each grade with rooms and teachers at once (they add up). Fails on any
+// a timetable for each grade with rooms and teachers at once (they add up), then parent
+// proctors (학부모 감독) pasted beside 1학년 rooms given a 부감독 post: they take only 부감독
+// posts, their duties as offered, and the Excel download equals the CLI's. Fails on any
 // network request, console error or page error.
 //
 //   node apps/proctor/tests/e2e.js [screenshot dir]
@@ -215,6 +217,48 @@ const cli = (args) => { try { execFileSync(CLI, args, { stdio: 'pipe' }); return
     await page.waitForFunction(() => /1학년, 2학년/.test(document.getElementById('sum-exams').textContent) && document.getElementById('sum-teachers').textContent.startsWith('5명'), null, { timeout: 60000 });
     must((await page.textContent('#sum-exams')).includes('시험 5개'), 'two timetables add up: ' + await page.textContent('#sum-exams'));
     await page.waitForFunction(() => /물리학Ⅰ, 화학Ⅰ/.test(document.getElementById('exam-table').textContent) && /수학/.test(document.getElementById('exam-table').textContent), null, { timeout: 60000 });
+    steps++;
+
+    // 13. parent proctors: the roomy school with a 부감독 post in each 1학년 room, three
+    // parents pasted (one whose child is in 1-1 on 12/14, one by 학번 for one duty, one for
+    // two duties at any time)
+    await page.setInputFiles('#in', path.join(FIX, 'easy.xlsx'));
+    await page.waitForFunction(() => document.querySelector('#sum-teachers').textContent.startsWith('42명'));
+    await page.click('#room-edit summary');
+    await page.selectOption('#mk-asst', '1');
+    await page.uncheck('#mk-hall');
+    await page.click('#mk-go');
+    must((await page.textContent('#sum-rooms')).includes('부감독 있는 곳 6'), 'rooms: ' + await page.textContent('#sum-rooms'));
+    if (await page.isHidden('#paste-box')) await page.click('#paste-open');
+    await page.click('[data-kind=parents]');
+    await page.fill('#paste', '이름\t자녀 반\t올 수 있는 날짜·교시\t횟수\n김민지\t1-1\t12/14\t\n이수진\t20203\t12/15 1,2교시\t1\n박지훈\t\t\t2\n');
+    await page.click('#paste-go');
+    await page.waitForFunction(() => document.querySelector('#sum-teachers').textContent.includes('학부모 3명'));
+    await page.fill('#r-day', '3');
+    await page.fill('#r-run', '3');
+    await page.waitForFunction(() => document.querySelector('#precheck').textContent.includes('학부모 3명이 부감독 6자리') && document.querySelector('#precheck').textContent.includes('✓'), null, { timeout: 60000 });
+    await runBy(() => page.click('#go'));
+    await headline('규칙을 모두 지키');
+    must((await page.textContent('#facts')).includes('학부모 3명이 부감독 6자리를 맡아요'), 'parent facts: ' + await page.textContent('#facts'));
+    await page.click('[data-tab=teacher]');
+    must((await page.$$('#by-teacher tr.parent')).length === 3, 'a row per parent');
+    const roles = await page.$$eval('#by-teacher tr.parent .cell.duty', (l) => l.map((b) => b.className));
+    must(roles.length === 6 && roles.every((c) => / assistant\b/.test(c)), 'parents take 부감독 posts only: ' + roles);
+    await shot('parents');
+    await page.click('[data-tab=room]');
+    must((await page.textContent('#by-room')).includes('김민지(학부모)'), 'parents named in the room sheet');
+    await page.click('[data-tab=fair]');
+    must((await page.textContent('#fair')).includes('학부모 3명은 몫 계산에서 빼고'), 'parents apart from the fair shares');
+    await page.fill('#title', '학부모 보조감독');
+    const [pwork] = await download(() => page.click('#get-work'));
+    const pw = JSON.parse(fs.readFileSync(pwork, 'utf8'));
+    must(pw.problem.parents.length === 3 && pw.problem.parents[1].child === '20203', 'parents in the work file');
+    const pprob = path.join(tmp, edition + '.parents.json');
+    fs.writeFileSync(pprob, JSON.stringify(pw.problem));
+    const [pxlsx] = await download(() => page.click('#get-xlsx'));
+    const pref = path.join(tmp, edition + '.parents-ref.xlsx');
+    must(cli(['check', pprob, pwork, '--xlsx', pref, '--title', '학부모 보조감독']) === 0, 'the CLI checker refuses the parents\' duties');
+    must(Buffer.compare(fs.readFileSync(pxlsx), fs.readFileSync(pref)) === 0, 'Excel download with parents differs from the CLI');
     steps++;
 
     must(requests.length === 0, `${edition}: network requests: ${requests.join(' ')}`);

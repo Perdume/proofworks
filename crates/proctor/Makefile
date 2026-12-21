@@ -19,9 +19,12 @@
 #                exam-rooms): rooms used period by period with their own 정·부 posts, exams
 #                (two grades' or none: students studying) and classes, the homeroom rule by
 #                class, against the same enumeration
+#              - a fifth as many tiny schools with parent proctors (부감독 only, never the
+#                room of their child's class, their duties as offered), with and without a
+#                seating's rooms, against the same enumeration
 #              - 300 random schools of 6 to 60 teachers (3,000 in verify-full), and a third as
-#                many with a seating's rooms: every answer checked, cost recomputed, same
-#                seed same JSON
+#                many with a seating's rooms and a third as many with parent proctors: every
+#                answer checked, cost recomputed, same seed same JSON
 #              - the three fixture schools: 여유 (roomy) and 빠듯 (tight) assigned, checked
 #                and proven fairest; 불가능 (impossible) refused in words
 #              - locks kept, hand edits re-checked, 3,000 mutated inputs through every
@@ -42,7 +45,8 @@
 #              the rule check, an assignment, a hand edit flagged and undone, three locks
 #              kept through a re-assignment, the template, Excel and calendar downloads
 #              equal to the CLI byte for byte, the work file opened again, the impossible
-#              school explained and fixed with the suggested buttons, a pasted list; zero
+#              school explained and fixed with the suggested buttons, a pasted list, parent
+#              proctors pasted and given 부감독 posts only (Excel equal to the CLI); zero
 #              network requests, no console errors
 
 SHELL := /bin/bash
@@ -64,7 +68,7 @@ hygiene:
 test:
 	@mkdir -p $(ROOT)/target
 	@$(CARGO) test -q --release -p proctor -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -E '^\.*((tiny|random|seated|mutated|golden|cut short):|fixture )' $(LOG) | cut -c1-260 | sed 's/^\.*/proctor: /'
+	@grep -E '^\.*((tiny|random|seated|parents|mutated|golden|cut short):|fixture )' $(LOG) | cut -c1-260 | sed 's/^\.*/proctor: /'
 	@echo "proctor: cargo test ok ($$(grep -c '^test result: ok' $(LOG)) suites: gate, io, golden, unit)"
 
 wasm:
@@ -81,7 +85,7 @@ node: wasm
 verify-full: verify long e2e
 
 long:
-	@set -o pipefail; PROCTOR_TINY=100000 PROCTOR_RANDOM=3000 $(CARGO) test -q --release -p proctor --test gate -- --nocapture 2>&1 | tee $(ROOT)/target/proctor-long.log | grep -E '^\.*(tiny|random|seated)|panicked|test result' | cut -c1-300 | sed 's/^\.*/proctor: /'
+	@set -o pipefail; PROCTOR_TINY=100000 PROCTOR_RANDOM=3000 $(CARGO) test -q --release -p proctor --test gate -- --nocapture 2>&1 | tee $(ROOT)/target/proctor-long.log | grep -E '^\.*(tiny|random|seated|parents)|panicked|test result' | cut -c1-300 | sed 's/^\.*/proctor: /'
 
 e2e:
 	@node $(APP)/tests/e2e.js

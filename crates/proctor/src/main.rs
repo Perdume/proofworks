@@ -12,7 +12,7 @@ const USAGE: &str = "proctor - 시험 감독 배정: exam proctoring timetables 
 usage:
   proctor solve PROBLEM.json [--seed N] [--effort N] [--polls N] [--json] [FILES]
   proctor check PROBLEM.json DUTIES.json [FILES]
-  proctor read FILE [--kind timetable|teachers|rooms|uses]
+  proctor read FILE [--kind timetable|teachers|rooms|uses|parents]
   proctor template OUT.xlsx
 
 PROBLEM.json is the exam (crates/proctor/README.md):
@@ -21,12 +21,16 @@ PROBLEM.json is the exam (crates/proctor/README.md):
    \"halls\": [{\"name\": \"1층 복도\", \"grades\": [1], \"count\": 1}],
    \"teachers\": [{\"name\": \"김하늘\", \"subjects\": [\"국어\"], \"homeroom\": \"1-1\",
                  \"reduce\": 50, \"off\": [\"12/16\", \"12/15 3교시\"]}, ...],
+   \"parents\": [{\"name\": \"김민지\", \"child\": \"1-3\", \"available\": \"12/15 1,2교시\", \"duties\": 1}],
    \"rules\": {\"own_subject\": \"slot\", \"homeroom\": true, \"max_per_day\": 2, \"max_consecutive\": 2}}
 A room of a seating (students away from their own classrooms) is used period by period
 instead: {\"name\": \"2-1\", \"uses\": [{\"day\": \"2026-12-15\", \"period\": 1, \"chief\": 1,
 \"assistant\": 1, \"subjects\": [\"국어\"], \"classes\": [\"1-3\", \"1-4\"]}, ...]}: the own-subject
 rule by grade then keeps a teacher from the rooms sitting their subject, the homeroom rule
 from the rooms where their class sits.
+Parents (학부모 감독, optional) take 부감독 posts only, never in a room where their child's
+class sits, as many as \"duties\" in the periods they are \"available\" (either may be left
+out: any period, or every period they come); they are numbered after the teachers.
 solve prints each teacher's duties and every rule checked, or the rules that cannot hold
 together (exit 0 assigned, 1 clash, 3 out of time). DUTIES.json is solve --json output
 (or any {\"duties\": [{\"slot\": 0, \"place\": 3, \"role\": \"chief\", \"teacher\": 5}, ...]});
@@ -125,11 +129,13 @@ fn table(problem: &Json, res: &Json) -> Result<String, String> {
     let duties = proctor::duties_from(res.get("duties").unwrap_or(&Json::Arr(Vec::new())), &p)?;
     let r = proctor::check::check(&p, &duties);
     let mut out = String::new();
-    let width = p.teachers.iter().map(|t| t.name.chars().count()).max().unwrap_or(2);
-    for (t, x) in p.teachers.iter().enumerate() {
+    // a parent proctor (학부모 감독) is marked as on the sheets
+    let shown: Vec<String> = p.teachers.iter().map(|t| if t.parent { format!("{}(학부모)", t.name) } else { t.name.clone() }).collect();
+    let width = shown.iter().map(|n| n.chars().count()).max().unwrap_or(2);
+    for (t, name) in shown.iter().enumerate() {
         let mine: Vec<String> = duties.iter().filter(|d| d.teacher == t).map(|d| format!("{} {}", p.slot_label(d.slot), proctor::duty_cell(&p, d))).collect();
-        let pad = " ".repeat(width.saturating_sub(x.name.chars().count()));
-        out.push_str(&format!("{}{pad} {:>2}번  {}\n", x.name, r.tally[t].count, mine.join(" · ")));
+        let pad = " ".repeat(width.saturating_sub(name.chars().count()));
+        out.push_str(&format!("{name}{pad} {:>2}번  {}\n", r.tally[t].count, mine.join(" · ")));
     }
     Ok(out)
 }

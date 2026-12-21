@@ -5,7 +5,7 @@
 <!--CSP-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시험 감독 배정</title>
-<meta name="claude:search" content="학교 정기고사 시험 감독 배정 도구. 시험 시간표, 교사 명단(과목, 담임 반, 감면 비율, 출장·연수로 빠지는 날짜와 교시), 고사실(정감독·부감독 수, 복도 감독)을 엑셀로 넣으면 자기 과목 시험 시간 감독 안 함, 담임 반 고사실 피하기, 하루 최대 횟수, 연속 교시 제한을 모두 지키면서 총 감독 횟수를 감면 비율대로 고르게, 1교시·마지막 교시와 정·부감독도 고르게 나눈다. 안 되면 부딪치는 조건을 말로 알려 준다. 교사별·고사실별 감독표 인쇄와 엑셀, 교사별 일정 파일(.ics). 명단은 컴퓨터 밖으로 나가지 않는다.">
+<meta name="claude:search" content="학교 정기고사 시험 감독 배정 도구. 시험 시간표, 교사 명단(과목, 담임 반, 감면 비율, 출장·연수로 빠지는 날짜와 교시), 고사실(정감독·부감독 수, 복도 감독), 학부모 보조감독(올 수 있는 날짜·교시, 횟수, 자녀 반)을 엑셀로 넣으면 자기 과목 시험 시간 감독 안 함, 담임 반 고사실 피하기, 하루 최대 횟수, 연속 교시 제한을 모두 지키고 학부모는 부감독만, 자녀 반 고사실은 빼고 배정하면서 총 감독 횟수를 감면 비율대로 고르게, 1교시·마지막 교시와 정·부감독도 고르게 나눈다. 안 되면 부딪치는 조건을 말로 알려 준다. 교사별·고사실별 감독표 인쇄와 엑셀, 교사별 일정 파일(.ics). 명단은 컴퓨터 밖으로 나가지 않는다.">
 <style>/*CSS*/</style>
 </head>
 <body>
@@ -30,7 +30,7 @@
         <rect x="178" y="82" width="28" height="12" rx="4" class="chip a"/>
       </svg>
       <span class="big">양식 엑셀 파일을 여기에 놓으세요</span>
-      <span class="small">또는 눌러서 고르기 · 시험 시간표, 교사 명단, 고사실 시트를 한꺼번에 읽어요 · CSV도 되고, 저장해 둔 작업 파일(.json)을 놓으면 그 배정을 이어서 고칠 수 있어요</span>
+      <span class="small">또는 눌러서 고르기 · 시험 시간표, 교사 명단, 고사실, 학부모 감독 시트를 한꺼번에 읽어요 · CSV도 되고, 저장해 둔 작업 파일(.json)을 놓으면 그 배정을 이어서 고칠 수 있어요</span>
     </label>
     <p class="alt">
       <button type="button" class="link" id="get-template">빈 양식 받기</button>
@@ -44,6 +44,7 @@
         <button type="button" role="radio" aria-checked="true" data-kind="timetable">시험 시간표</button>
         <button type="button" role="radio" aria-checked="false" data-kind="teachers">교사 명단</button>
         <button type="button" role="radio" aria-checked="false" data-kind="rooms">고사실</button>
+        <button type="button" role="radio" aria-checked="false" data-kind="parents">학부모 감독</button>
       </div>
       <textarea id="paste" rows="6" aria-label="붙여넣을 표"></textarea>
       <button type="button" class="secondary" id="paste-go">이 표 쓰기</button>
@@ -61,6 +62,11 @@
         <details id="teacher-edit"><summary>명단 보기·고치기</summary>
           <div class="scroll"><table class="edit-t"><thead><tr><th>이름</th><th>과목</th><th>담임</th><th>감면 %</th><th>제외(날짜·교시)</th><th></th></tr></thead><tbody id="teacher-rows"></tbody></table></div>
           <button type="button" class="secondary small-btn" id="add-teacher">선생님 추가</button>
+        </details>
+        <details id="parent-edit"><summary>학부모 감독:&nbsp;<span id="sum-parents">없음</span></summary>
+          <p class="hint">감독할 사람이 모자랄 때 학부모가 부감독을 맡아요. 부감독 자리가 있는 고사실에만, 자녀 반 학생이 시험 보는 고사실은 빼고 배정해요. 날짜·교시를 비우면 언제나, 횟수를 비우면 오는 시간마다 맡아요.</p>
+          <div class="scroll"><table class="edit-t"><thead><tr><th>이름</th><th>자녀 반</th><th>올 수 있는 날짜·교시</th><th>횟수</th><th></th></tr></thead><tbody id="parent-rows"></tbody></table></div>
+          <button type="button" class="secondary small-btn" id="add-parent">학부모 추가</button>
         </details>
       </div>
       <div class="card">

@@ -7,7 +7,9 @@ use crate::problem::{Duty, Place, Problem, Role, SubjectRule};
 /// One rule broken.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Violation {
-    /// `posts`, `double`, `away`, `subject`, `homeroom`, `daily`, `run`, `lock`, `bad`.
+    /// `posts`, `double`, `away`, `subject`, `homeroom`, `daily`, `run`, `lock`, `bad`; for a
+    /// parent proctor `parent` (a post other than 부감독), `child` (a room where their child's
+    /// class sits), `duties` (not the duties they take).
     pub rule: &'static str,
     /// Slot concerned.
     pub slot: Option<usize>,
@@ -73,6 +75,25 @@ pub fn check(p: &Problem, duties: &[Duty]) -> Report {
     let ns = p.slots.len();
     let mut v: Vec<Violation> = Vec::new();
     let name = |t: usize| p.teachers.get(t).map_or("?", |x| x.name.as_str());
+    // a room's 부감독 posts in a slot, read from the timetable and the room
+    let assistants = |s: usize, r: usize| -> usize {
+        let room = &p.rooms[r];
+        if room.uses.is_empty() {
+            if p.slots[s].exams.iter().any(|e| e.0 == room.grade) { room.assistant } else { 0 }
+        } else {
+            room.uses.get(s).and_then(Option::as_ref).map_or(0, |u| u.assistant)
+        }
+    };
+    // parent `t`'s child's class sits in room `r` in slot `s`: by the room's classes when known,
+    // else the room is the class's own
+    let child_room = |t: usize, s: usize, r: usize| -> Option<String> {
+        let x = &p.teachers[t];
+        let child = crate::text::child_class(&x.homeroom_text);
+        match p.rooms[r].uses.get(s).and_then(Option::as_ref) {
+            Some(u) if !u.classes.is_empty() => child.filter(|c| u.classes.contains(c)).map(crate::text::class_name),
+            _ => (x.homeroom == Some(r)).then(|| child.map_or_else(|| p.rooms[r].name.clone(), crate::text::class_name)),
+        }
+    };
     // well-formed duties only
     let mut good: Vec<Duty> = Vec::new();
     for d in duties {
@@ -132,6 +153,20 @@ pub fn check(p: &Problem, duties: &[Duty]) -> Report {
     // per duty: days off, exemption, own subject, homeroom
     for d in &good {
         let t = &p.teachers[d.teacher];
+        if t.parent {
+            if d.role != Role::Assistant {
+                add(&mut v, "parent", Some(d.slot), Some(d.teacher), format!("학부모 {}은(는) 부감독만 맡는데 {} {} {}예요", t.name, p.slot_label(d.slot), p.place_name(d.place), d.role.word()));
+            }
+            if t.off[d.slot] {
+                add(&mut v, "away", Some(d.slot), Some(d.teacher), format!("학부모 {}은(는) {}에 오지 않는데({}에 와요) 감독이에요", t.name, p.slot_label(d.slot), t.off_text));
+            }
+            if let Place::Room(r) = d.place {
+                if let Some(c) = child_room(d.teacher, d.slot, r) {
+                    add(&mut v, "child", Some(d.slot), Some(d.teacher), format!("학부모 {}의 자녀 반({c}) 학생이 시험 보는 {} 고사실 감독이에요({})", t.name, p.rooms[r].name, p.slot_label(d.slot)));
+                }
+            }
+            continue;
+        }
         if t.reduce >= 100 {
             add(&mut v, "away", Some(d.slot), Some(d.teacher), format!("{} 선생님은 감독 면제인데 {}에 감독이에요", t.name, p.slot_label(d.slot)));
         } else if t.off[d.slot] {
@@ -176,8 +211,8 @@ pub fn check(p: &Problem, duties: &[Duty]) -> Report {
             }
         }
     }
-    // a day and periods in a row
-    for t in 0..nt {
+    // a day and periods in a row (a parent comes when they said: no limit)
+    for t in (0..nt).filter(|&t| !p.teachers[t].parent) {
         for (di, day) in p.days.iter().enumerate() {
             let mut periods: Vec<u32> = good.iter().filter(|d| d.teacher == t && p.slots[d.slot].day == di).map(|d| p.slots[d.slot].period).collect();
             periods.sort();
@@ -207,6 +242,16 @@ pub fn check(p: &Problem, duties: &[Duty]) -> Report {
         if !good.contains(l) {
             add(&mut v, "lock", Some(l.slot), Some(l.teacher), format!("고정한 칸이 바뀌었어요: {}", p.duty_label(l)));
             set_last(&mut v, None, Some(i));
+        }
+    }
+    // a parent takes the duties written, or one in each slot they come in where a 부감독
+    // post away from their child's class is open
+    for t in (0..nt).filter(|&t| p.teachers[t].parent) {
+        let x = &p.teachers[t];
+        let want = x.duties.unwrap_or_else(|| (0..ns).filter(|&s| !x.off[s] && (0..p.rooms.len()).any(|r| assistants(s, r) > 0 && child_room(t, s, r).is_none())).count());
+        let got = good.iter().filter(|d| d.teacher == t).count();
+        if got != want {
+            add(&mut v, "duties", None, Some(t), format!("학부모 {} 감독이 {got}번이에요(맡기로 한 횟수 {want}번)", x.name));
         }
     }
     // tallies

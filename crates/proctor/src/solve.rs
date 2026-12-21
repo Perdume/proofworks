@@ -83,6 +83,9 @@ pub fn origin_label(p: &Problem, o: Origin) -> String {
         Origin::Need(s) => format!("{} 감독 {}자리 채우기", p.slot_label(s), p.posts(s)),
         Origin::Teacher(t) => {
             let x = &p.teachers[t];
+            if x.parent {
+                return parent_label(p, t);
+            }
             if x.reduce >= 100 {
                 format!("{} 감독 면제", x.name)
             } else {
@@ -104,6 +107,17 @@ pub fn origin_label(p: &Problem, o: Origin) -> String {
         Origin::Run(d) => format!("{} 연속 최대 {}교시", p.days[d].label, p.max_run),
         Origin::Lock(i) => format!("고정: {}", p.duty_label(&p.locks[i])),
     }
+}
+
+/// A parent's own rule in words: `학부모 김민지(12/16 1,2교시에 2번, 자녀 반 2-3 고사실 피하기)`.
+pub fn parent_label(p: &Problem, t: usize) -> String {
+    let x = &p.teachers[t];
+    let when = if x.off_text.is_empty() { String::new() } else { format!("{}에 ", x.off_text) };
+    let mut parts = vec![format!("{when}{}번", p.need(t))];
+    if let Some(c) = x.class {
+        parts.push(format!("자녀 반 {} 고사실 피하기", crate::text::class_name(c)));
+    }
+    format!("학부모 {}({})", x.name, parts.join(", "))
 }
 
 fn conflict(rules: Vec<Origin>, reason: String) -> Answer {
@@ -161,6 +175,8 @@ pub fn solve(p: &Problem) -> (Answer, Stats) {
                                 origins.push(Origin::Lock(i));
                             }
                         }
+                        // parents kept from their child's class's rooms
+                        origins.extend(cut.who.iter().filter(|&&t| p.child_binds(t, cut.slot)).map(|&t| Origin::Teacher(t)));
                         let before = m.cuts;
                         m.add_cut(cut.slot, &cut.who, cut.bound, &origins);
                         stats.late_cuts += 1;
@@ -246,7 +262,7 @@ fn explain(p: &Problem, m: &Model, solver: &mut Solver) -> Answer {
                 // the rules still on, else this rule may not be needed after all
                 let on = |o: Origin| trial.iter().any(|l| origin[l] == o);
                 let (room, _) = m.decode(solver.model());
-                if !rooms::matchable(p, &room, &|s| on(Origin::Homeroom(s)), &|s| on(Origin::Subject(s)), &|k| on(Origin::Lock(k))) {
+                if !rooms::matchable(p, &room, &|s| on(Origin::Homeroom(s)), &|s| on(Origin::Subject(s)), &|k| on(Origin::Lock(k)), &|t| on(Origin::Teacher(t))) {
                     minimal = false;
                 }
                 i += 1;
@@ -288,32 +304,62 @@ pub fn precheck(p: &Problem) -> Option<Answer> {
         return Some(a);
     }
     let nt = p.teachers.len();
+    let teachers: Vec<usize> = (0..nt).filter(|&t| !p.teachers[t].parent).collect();
+    let parents: Vec<usize> = (0..nt).filter(|&t| p.teachers[t].parent).collect();
+    // a parent down for more duties than the slots they come in can give
+    for &t in &parents {
+        let can = p.parent_slots(t).len();
+        if p.need(t) > can {
+            return Some(conflict(
+                vec![Origin::Teacher(t)],
+                format!("학부모 {}은(는) {}번 맡기로 했는데, 오는 시간 가운데 맡을 수 있는 부감독 자리(자녀 반 고사실 말고)가 있는 때는 {can}번이에요", p.teachers[t].name, p.need(t)),
+            ));
+        }
+    }
     for s in 0..p.slots.len() {
         let posts = p.posts(s);
         if posts == 0 {
             continue;
         }
-        let away: Vec<usize> = (0..nt).filter(|&t| p.away(t, s)).collect();
-        let subj: Vec<usize> = (0..nt).filter(|&t| !p.away(t, s) && (p.subject_blocks_slot(t, s) || !model_any_post(p, t, s))).collect();
-        let free = nt - away.len() - subj.len();
-        if free < posts {
-            let mut rules = vec![Origin::Need(s)];
-            rules.extend(away.iter().map(|&t| Origin::Teacher(t)));
-            if !subj.is_empty() {
-                rules.push(Origin::Subject(s));
+        let away: Vec<usize> = teachers.iter().copied().filter(|&t| p.away(t, s)).collect();
+        let subj: Vec<usize> = teachers.iter().copied().filter(|&t| !p.away(t, s) && (p.subject_blocks_slot(t, s) || !model_any_post(p, t, s))).collect();
+        let free = teachers.len() - away.len() - subj.len();
+        let assistant: usize = (0..p.rooms.len()).map(|r| p.room_need(s, r, Role::Assistant)).sum();
+        // parents who come and may take a 부감독 post; those kept away by their own rule
+        let come: Vec<usize> = parents.iter().copied().filter(|&t| !p.away(t, s) && p.parent_can(t, s)).collect();
+        let kept: Vec<usize> = if assistant > 0 { parents.iter().copied().filter(|t| !come.contains(t)).collect() } else { Vec::new() };
+        let mut why = Vec::new();
+        if !away.is_empty() {
+            why.push(format!("빠지는 선생님 {}명", away.len()));
+        }
+        if !subj.is_empty() {
+            why.push(format!("자기 과목 시험이라 빠지는 선생님 {}명", subj.len()));
+        }
+        let why = if why.is_empty() { String::new() } else { format!(" ({})", why.join(", ")) };
+        let mut rules = vec![Origin::Need(s)];
+        rules.extend(away.iter().map(|&t| Origin::Teacher(t)));
+        if !subj.is_empty() {
+            rules.push(Origin::Subject(s));
+        }
+        if free + come.len() < posts {
+            rules.extend(kept.iter().map(|&t| Origin::Teacher(t)));
+            let who = if parents.is_empty() { format!("감독할 수 있는 선생님은 {free}명이에요") } else { format!("감독할 수 있는 사람은 선생님 {free}명과 학부모 {}명이에요", come.len()) };
+            return Some(conflict(rules, format!("{}에는 감독 자리가 {posts}개인데 {who}{why}. 선생님을 더하거나 감독 자리를 줄여 주세요", p.slot_label(s))));
+        }
+        if !parents.is_empty() {
+            // 정감독 and corridors are the teachers' alone
+            let theirs = posts - assistant;
+            if free < theirs {
+                return Some(conflict(rules, format!("{}에는 정감독·복도 감독 자리가 {theirs}개인데 맡을 수 있는 선생님은 {free}명이에요{why}. 학부모는 부감독만 맡아요", p.slot_label(s))));
             }
-            let mut why = Vec::new();
-            if !away.is_empty() {
-                why.push(format!("빠지는 선생님 {}명", away.len()));
+            // parents who take every slot they come in, all of them in this one
+            let all: Vec<usize> = come.iter().copied().filter(|&t| p.need(t) == p.parent_slots(t).len()).collect();
+            if all.len() > assistant {
+                return Some(conflict(
+                    all.iter().map(|&t| Origin::Teacher(t)).collect(),
+                    format!("{}에는 부감독 자리가 {assistant}개인데 그때 오는 학부모가 {}명이에요. 학부모가 오는 시간이나 맡을 횟수를 줄여 주세요", p.slot_label(s), all.len()),
+                ));
             }
-            if !subj.is_empty() {
-                why.push(format!("자기 과목 시험이라 빠지는 선생님 {}명", subj.len()));
-            }
-            let why = if why.is_empty() { String::new() } else { format!(" ({})", why.join(", ")) };
-            return Some(conflict(
-                rules,
-                format!("{}에는 감독 자리가 {posts}개인데 감독할 수 있는 선생님은 {free}명이에요{why}. 선생님을 더하거나 감독 자리를 줄여 주세요", p.slot_label(s)),
-            ));
         }
         // a corridor no one may take (own subject by grade)
         for h in 0..p.halls.len() {
@@ -321,15 +367,20 @@ pub fn precheck(p: &Problem) -> Option<Answer> {
             if k == 0 {
                 continue;
             }
-            let ok = (0..nt).filter(|&t| p.can_work(t, s) && !p.subject_blocks_hall(t, s, h)).count();
+            let ok = teachers.iter().filter(|&&t| p.can_work(t, s) && !p.subject_blocks_hall(t, s, h)).count();
             if ok < k {
                 // those away then could have taken it: their days off are part of the clash
-                let away: Vec<usize> = (0..nt).filter(|&t| p.away(t, s) && !p.subject_blocks_slot(t, s) && !p.subject_blocks_hall(t, s, h)).collect();
+                let away: Vec<usize> = teachers.iter().copied().filter(|&t| p.away(t, s) && !p.subject_blocks_slot(t, s) && !p.subject_blocks_hall(t, s, h)).collect();
                 let mut rules = vec![Origin::Need(s), Origin::Subject(s)];
                 rules.extend(away.iter().map(|&t| Origin::Teacher(t)));
                 let who = if away.is_empty() { "자기 과목 시험이 아닌 선생님이" } else { "자기 과목 시험이 아니면서 그 시간에 빠지지 않는 선생님이" };
                 return Some(conflict(rules, format!("{} {}에는 {k}명이 필요한데, {who} {ok}명뿐이에요", p.slot_label(s), p.halls[h].name)));
             }
+        }
+        // the slot on its own: who may take which post (rooms kept from by subject, homeroom
+        // or a child's class; a parent only as 부감독)
+        if let Some(a) = slot_matching(p, s) {
+            return Some(a);
         }
     }
     // days: posts against what the daily and run limits let everyone take
@@ -346,7 +397,9 @@ pub fn precheck(p: &Problem) -> Option<Answer> {
                 rules.push(Origin::Run(d));
             }
             for t in 0..nt {
-                if ds.iter().any(|&s| p.away(t, s)) {
+                // a parent's own rule (when they come, how many, their child's class) bounds
+                // what they take that day
+                if p.teachers[t].parent || ds.iter().any(|&s| p.away(t, s)) {
                     rules.push(Origin::Teacher(t));
                 }
             }
@@ -365,13 +418,193 @@ pub fn precheck(p: &Problem) -> Option<Answer> {
                 limits.push(format!("연속 최대 {}교시", p.max_run));
             }
             let lim = if limits.is_empty() { String::new() } else { format!("{}이면 ", limits.join(", ")) };
-            return Some(conflict(
-                rules,
-                format!("{}에는 감독 자리가 모두 {posts}개인데, {lim}선생님들이 그날 맡을 수 있는 감독은 모두 {can}번이에요", p.days[d].label),
-            ));
+            let who = if parents.is_empty() { "선생님들이" } else { "선생님과 학부모가" };
+            return Some(conflict(rules, format!("{}에는 감독 자리가 모두 {posts}개인데, {lim}{who} 그날 맡을 수 있는 감독은 모두 {can}번이에요", p.days[d].label)));
         }
     }
     None
+}
+
+/// A maximum matching of posts to people (Kuhn, after a greedy start): `adj[j]` lists the
+/// people who may take post `j`; the post each person takes.
+fn max_matching(adj: &[Vec<usize>], people: usize) -> Vec<Option<usize>> {
+    let mut owner: Vec<Option<usize>> = vec![None; people];
+    let mut open: Vec<usize> = Vec::new();
+    for (j, a) in adj.iter().enumerate() {
+        match a.iter().find(|&&i| owner[i].is_none()) {
+            Some(&i) => owner[i] = Some(j),
+            None => open.push(j),
+        }
+    }
+    fn augment(j: usize, adj: &[Vec<usize>], owner: &mut [Option<usize>], seen: &mut [bool]) -> bool {
+        for &i in &adj[j] {
+            if seen[i] {
+                continue;
+            }
+            seen[i] = true;
+            if owner[i].is_none_or(|k| augment(k, adj, owner, seen)) {
+                owner[i] = Some(j);
+                return true;
+            }
+        }
+        false
+    }
+    for j in open {
+        let mut seen = vec![false; people];
+        augment(j, adj, &mut owner, &mut seen);
+    }
+    owner
+}
+
+/// With only `rules` holding (all but `lift`), every post of slot `s` can be filled: a
+/// parent still takes 부감독 posts only, everything else any rule outside `rules` forbids is
+/// allowed. Tells whether a clash of `slot_matching` is minimal.
+fn fills_without(p: &Problem, s: usize, posts: &[(Place, Role)], rules: &[Origin], lift: Origin) -> bool {
+    let on = |o: Origin| o != lift && rules.contains(&o);
+    let nt = p.teachers.len();
+    let ok = |t: usize, (place, role): (Place, Role)| {
+        let x = &p.teachers[t];
+        if x.parent && role != Role::Assistant {
+            return false;
+        }
+        if on(Origin::Teacher(t)) && p.away(t, s) {
+            return false;
+        }
+        if on(Origin::Subject(s)) {
+            let blocked = p.subject_blocks_slot(t, s)
+                || match place {
+                    Place::Room(r) => p.subject_blocks_room(t, s, r),
+                    Place::Hall(h) => p.subject_blocks_hall(t, s, h),
+                };
+            if blocked {
+                return false;
+            }
+        }
+        !matches!(place, Place::Room(r) if on(Origin::Homeroom(s)) && p.homeroom && !x.parent && p.is_homeroom(t, s, r))
+    };
+    let adj: Vec<Vec<usize>> = posts.iter().map(|&x| (0..nt).filter(|&t| ok(t, x)).collect()).collect();
+    max_matching(&adj, nt).iter().flatten().count() == posts.len()
+}
+
+/// A slot whose posts cannot all be filled at once even taken alone: a maximum matching of
+/// the people free then to the posts they may take, when a rule keeps someone from some
+/// rooms (by grade the subject rule, the homeroom rule, a parent). Slots with locks are left
+/// to the search.
+fn slot_matching(p: &Problem, s: usize) -> Option<Answer> {
+    let nt = p.teachers.len();
+    let parents = p.has_parents();
+    let homeroom = p.homeroom && (0..nt).any(|t| !p.teachers[t].parent && (0..p.rooms.len()).any(|r| p.room_size(s, r) > 0 && p.is_homeroom(t, s, r)));
+    let subject = p.own_subject == SubjectRule::Grade;
+    if !(parents || homeroom || subject) || p.locks.iter().any(|l| l.slot == s) {
+        return None;
+    }
+    let mut posts: Vec<(Place, Role)> = Vec::new();
+    for r in 0..p.rooms.len() {
+        for k in 0..p.room_size(s, r) {
+            posts.push((Place::Room(r), model::post_role(p, s, r, k)));
+        }
+    }
+    for h in 0..p.halls.len() {
+        for _ in 0..p.hall_need(s, h) {
+            posts.push((Place::Hall(h), Role::Hall));
+        }
+    }
+    let people: Vec<usize> = (0..nt).filter(|&t| p.can_work(t, s)).collect();
+    let ok = |t: usize, (place, role): (Place, Role)| match place {
+        Place::Room(r) => p.post_ok(t, s, r, role),
+        Place::Hall(h) => !p.teachers[t].parent && !p.subject_blocks_hall(t, s, h),
+    };
+    let adj: Vec<Vec<usize>> = posts.iter().map(|&x| people.iter().enumerate().filter(|&(_, &t)| ok(t, x)).map(|(i, _)| i).collect()).collect();
+    let owner = max_matching(&adj, people.len());
+    let j0 = (0..posts.len()).find(|j| !owner.contains(&Some(*j)))?;
+    // Hall's violator (König): the posts reached from an unfilled one by alternating paths,
+    // and the people who may take them, one fewer
+    let mut in_x = vec![false; posts.len()];
+    let mut reach = vec![false; people.len()];
+    let mut stack = vec![j0];
+    in_x[j0] = true;
+    while let Some(j) = stack.pop() {
+        for &i in &adj[j] {
+            if !reach[i] {
+                reach[i] = true;
+                if let Some(k) = owner[i] {
+                    if !in_x[k] {
+                        in_x[k] = true;
+                        stack.push(k);
+                    }
+                }
+            }
+        }
+    }
+    let x: Vec<(Place, Role)> = (0..posts.len()).filter(|&j| in_x[j]).map(|j| posts[j]).collect();
+    let can: usize = reach.iter().filter(|b| **b).count();
+    // everyone else is kept from every post of the set: by being away, by a rule (one already
+    // named if it can), or as a parent by the role
+    let mut rules = vec![Origin::Need(s)];
+    let mut away = 0;
+    let mut role = false;
+    for t in (0..nt).filter(|&t| !people.iter().zip(&reach).any(|(&u, &b)| u == t && b)) {
+        for &(place, r) in &x {
+            if p.teachers[t].parent && r != Role::Assistant {
+                role = true;
+                continue;
+            }
+            let mut why: Vec<Origin> = Vec::new();
+            if p.subject_blocks_slot(t, s) || matches!(place, Place::Room(q) if p.subject_blocks_room(t, s, q)) || matches!(place, Place::Hall(h) if p.subject_blocks_hall(t, s, h)) {
+                why.push(Origin::Subject(s));
+            }
+            if let Place::Room(q) = place {
+                if p.teachers[t].parent && p.is_homeroom(t, s, q) {
+                    why.push(Origin::Teacher(t));
+                } else if p.homeroom && !p.teachers[t].parent && p.is_homeroom(t, s, q) {
+                    why.push(Origin::Homeroom(s));
+                }
+            }
+            if p.away(t, s) {
+                why.push(Origin::Teacher(t));
+            }
+            if why.iter().any(|o| rules.contains(o)) || why.is_empty() {
+                continue;
+            }
+            if p.away(t, s) && why.len() == 1 {
+                away += 1;
+            }
+            rules.push(why[0]);
+        }
+    }
+    let mut places: Vec<&str> = Vec::new();
+    for &(place, _) in &x {
+        let n = p.place_name(place);
+        if !places.contains(&n) {
+            places.push(n);
+        }
+    }
+    let at = if places.len() <= 6 { places.join("·") } else { format!("{} 등 {}곳", places[..6].join("·"), places.len()) };
+    let mut what = Vec::new();
+    if away > 0 {
+        what.push(format!("빠지는 선생님 {away}명"));
+    }
+    if rules.contains(&Origin::Subject(s)) {
+        what.push("자기 과목 시험".to_string());
+    }
+    if rules.contains(&Origin::Homeroom(s)) {
+        what.push("담임 반".to_string());
+    }
+    if rules.iter().any(|o| matches!(o, Origin::Teacher(t) if p.teachers[*t].parent)) {
+        what.push("학부모의 자녀 반".to_string());
+    }
+    if role {
+        what.push("학부모는 부감독만".to_string());
+    }
+    let why = if what.is_empty() { String::new() } else { format!(" ({})", what.join(", ")) };
+    let who = if can == 0 { "맡을 수 있는 사람이 없어요".to_string() } else { format!("맡을 수 있는 사람이 {can}명뿐이에요") };
+    let reason = format!("{} {at} 감독 {}자리를 {who}{why}. 선생님을 더하거나 감독 자리를 줄여 주세요", p.slot_label(s), x.len());
+    // minimal when lifting any one of the rules fills the slot; a parent's own rule also
+    // counts their duties over the week, so a clash naming one is not called minimal
+    let minimal = !rules.iter().any(|o| matches!(o, Origin::Teacher(t) if p.teachers[*t].parent))
+        && rules.iter().all(|&o| o == Origin::Need(s) || fills_without(p, s, &posts, &rules, o));
+    let Answer::Conflict { rules, reason, proof, .. } = conflict(rules, reason) else { unreachable!() };
+    Some(Answer::Conflict { rules, reason, minimal, proof })
 }
 
 fn model_any_post(p: &Problem, t: usize, s: usize) -> bool {
@@ -391,6 +624,19 @@ fn lock_check(p: &Problem) -> Option<Answer> {
             let what = if l.role == Role::Assistant { "부감독 자리가 없어요" } else { "그 시간에 시험이 없어요" };
             return Some(conflict(vec![Origin::Lock(i)], format!("고정한 칸 {who} {at}: {what}")));
         }
+        let parent = p.teachers[l.teacher].parent;
+        if parent && l.role != Role::Assistant {
+            return Some(conflict(vec![Origin::Lock(i)], format!("학부모 {who}은(는) 부감독만 맡는데 {at} {}(으)로 고정했어요", l.role.word())));
+        }
+        if parent && p.away(l.teacher, l.slot) {
+            return Some(conflict(vec![Origin::Lock(i), Origin::Teacher(l.teacher)], format!("학부모 {who}은(는) {}에 오지 않는데 감독으로 고정했어요", p.slot_label(l.slot))));
+        }
+        if let (true, Place::Room(r)) = (parent, l.place) {
+            if p.is_homeroom(l.teacher, l.slot, r) {
+                let c = p.teachers[l.teacher].class.map(crate::text::class_name).unwrap_or_default();
+                return Some(conflict(vec![Origin::Lock(i), Origin::Teacher(l.teacher)], format!("학부모 {who}의 자녀 반({c}) 학생이 {}에서 시험을 보는데 그 고사실 감독으로 고정했어요", p.rooms[r].name)));
+            }
+        }
         if p.away(l.teacher, l.slot) {
             return Some(conflict(vec![Origin::Lock(i), Origin::Teacher(l.teacher)], format!("{who} 선생님은 {}에 빠지는데 감독으로 고정했어요", p.slot_label(l.slot))));
         }
@@ -406,7 +652,7 @@ fn lock_check(p: &Problem) -> Option<Answer> {
             ));
         }
         if let Place::Room(r) = l.place {
-            if p.homeroom && p.is_homeroom(l.teacher, l.slot, r) {
+            if p.homeroom && !parent && p.is_homeroom(l.teacher, l.slot, r) {
                 let words = match (p.use_of(l.slot, r), p.teachers[l.teacher].class) {
                     (Some(u), Some(c)) if u.classes.contains(&c) => format!("{who} 선생님 담임 반({}) 학생이 {}에서 시험을 보는데 그 고사실 감독으로 고정했어요", crate::text::class_name(c), p.rooms[r].name),
                     _ => format!("{who} 선생님은 {} 담임인데 그 고사실 감독으로 고정했어요", p.rooms[r].name),

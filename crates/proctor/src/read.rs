@@ -11,6 +11,8 @@
 //! Room use (a seating, students away from their own classrooms): `날짜 | 교시 | 고사실 |
 //! 정감독 | 부감독 | 과목 | 반`, a row per room in use in a period (`감독` alone: 정 1, the
 //! rest 부; 과목 empty or `자습`: students studying); a room named here needs no grade.
+//! Parent proctors (학부모 감독, optional): `이름 | 자녀 반 | 올 수 있는 날짜·교시 | 횟수`
+//! (자녀 반 as `2-3` or a 학번; 횟수 empty: every period they come).
 
 use ooxml::{Fill, Look, SheetOptions, Value, WorkbookWriter};
 
@@ -86,6 +88,19 @@ pub struct UseRow {
     pub classes: Vec<String>,
 }
 
+/// One parent proctor row as read (학부모 감독).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ParentRow {
+    /// Name.
+    pub name: String,
+    /// The child's class (or 학번) as written.
+    pub child: String,
+    /// The days and periods they come, as written.
+    pub available: String,
+    /// How many duties, as written (empty: one each period they come).
+    pub duties: String,
+}
+
 /// Everything found in a file.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Imported {
@@ -99,6 +114,8 @@ pub struct Imported {
     pub rooms: Vec<RoomRow>,
     /// Rooms in use period by period (a seating).
     pub uses: Vec<UseRow>,
+    /// Parent proctors.
+    pub parents: Vec<ParentRow>,
     /// `(sheet, kind, rows)` for each table used.
     pub found: Vec<(String, &'static str, usize)>,
     /// Notes.
@@ -108,7 +125,7 @@ pub struct Imported {
 type Table = Vec<Vec<String>>;
 
 /// Read a file (or pasted text). `kind` forces the table kind for text without headings:
-/// `timetable`, `teachers`, `rooms` or `uses`.
+/// `timetable`, `teachers`, `rooms`, `uses` or `parents`.
 pub fn read(bytes: &[u8], kind: Option<&str>) -> Result<Imported, String> {
     if bytes.len() > MAX_INPUT {
         return Err("파일이 너무 커요(16 MB까지)".into());
@@ -129,25 +146,27 @@ pub fn read(bytes: &[u8], kind: Option<&str>) -> Result<Imported, String> {
         if rows.iter().all(|r| r.iter().all(String::is_empty)) {
             continue;
         }
-        let forced = kind.filter(|k| matches!(*k, "timetable" | "teachers" | "rooms" | "uses"));
+        let forced = kind.filter(|k| matches!(*k, "timetable" | "teachers" | "rooms" | "uses" | "parents"));
         let (k, header) = match classify(&rows) {
             Some((k, h)) if forced.is_none_or(|f| f == k) => (k, Some(h)),
             _ => match forced {
-                Some(f) => (["timetable", "teachers", "uses"].into_iter().find(|x| *x == f).unwrap_or("rooms"), None),
+                Some(f) => (["timetable", "teachers", "uses", "parents"].into_iter().find(|x| *x == f).unwrap_or("rooms"), None),
                 None => continue,
             },
         };
-        let before = (out.exams.len(), out.teachers.len(), out.rooms.len(), out.uses.len());
+        let before = (out.exams.len(), out.teachers.len(), out.rooms.len(), out.uses.len(), out.parents.len());
         match k {
             "timetable" => timetable(&rows, header, &mut out),
             "teachers" => teachers(&rows, header, &mut out),
             "uses" => uses(&rows, header, &mut out),
+            "parents" => parents(&rows, header, &mut out),
             _ => rooms(&rows, header, &mut out),
         }
         let n = match k {
             "timetable" => out.exams.len() - before.0,
             "teachers" => out.teachers.len() - before.1,
             "uses" => out.uses.len() - before.3,
+            "parents" => out.parents.len() - before.4,
             _ => out.rooms.len() - before.2,
         };
         out.found.push((name, k, n));
@@ -354,6 +373,19 @@ fn role(kind: &str, h: &str) -> Option<&'static str> {
                 None
             }
         }
+        "parents" => {
+            if has(&["이름", "성명", "name"]) || h == "학부모" || h == "보호자" {
+                Some("name")
+            } else if has(&["자녀", "아이", "child"]) || h == "반" || h == "학급" || h == "학생반" {
+                Some("child")
+            } else if has(&["횟수", "번수", "회수"]) || h == "번" || h == "회" {
+                Some("duties")
+            } else if has(&["가능", "오는", "올수", "참여", "날짜", "일시", "시간", "교시", "available"]) {
+                Some("available")
+            } else {
+                None
+            }
+        }
         "uses" => {
             if has(&["교시", "period"]) {
                 Some("period")
@@ -399,11 +431,12 @@ fn classify(rows: &Table) -> Option<(&'static str, usize)> {
     for (i, row) in rows.iter().enumerate().take(8) {
         // a list of students (학번) is none of these
         let students = row.iter().any(|c| norm(c) == "학번");
-        for kind in ["timetable", "teachers", "rooms", "uses"] {
+        for kind in ["timetable", "teachers", "rooms", "uses", "parents"] {
             let roles: Vec<&str> = row.iter().filter_map(|c| role(kind, c)).collect();
             let ok = match kind {
                 "timetable" => roles.contains(&"period") && (roles.contains(&"gradecol") || (roles.contains(&"grade") && roles.contains(&"subject"))),
                 "teachers" => !students && roles.contains(&"name") && roles.len() >= 2,
+                "parents" => !students && roles.contains(&"name") && roles.len() >= 2,
                 "uses" => ["name", "period", "day"].iter().all(|r| roles.contains(r)) && ["chief", "assistant", "staff"].iter().any(|r| roles.contains(r)),
                 _ => roles.contains(&"name") && (roles.contains(&"chief") || roles.contains(&"assistant") || roles.contains(&"grade")),
             };
@@ -506,6 +539,29 @@ fn teachers(rows: &Table, header: Option<usize>, out: &mut Imported) {
             homeroom: cell(row, find("homeroom")).trim().to_string(),
             reduce: cell(row, find("reduce")).trim().to_string(),
             off: off.join(", "),
+        });
+    }
+}
+
+fn parents(rows: &Table, header: Option<usize>, out: &mut Imported) {
+    let (start_row, cols): (usize, Vec<Option<&str>>) = match header {
+        Some(h) => (h + 1, rows[h].iter().map(|c| role("parents", c)).collect()),
+        None => (0, vec![Some("name"), Some("child"), Some("available"), Some("duties")]),
+    };
+    let find = |r: &str| cols.iter().position(|c| *c == Some(r));
+    // the days and periods may take several columns (날짜 | 교시): joined
+    let when: Vec<usize> = cols.iter().enumerate().filter(|(_, c)| **c == Some("available")).map(|(i, _)| i).collect();
+    for row in rows.iter().skip(start_row) {
+        let name = cell(row, find("name")).trim();
+        if name.is_empty() || role("parents", name) == Some("name") {
+            continue;
+        }
+        let available: Vec<&str> = when.iter().map(|&i| cell(row, Some(i)).trim()).filter(|s| !s.is_empty()).collect();
+        out.parents.push(ParentRow {
+            name: name.to_string(),
+            child: cell(row, find("child")).trim().to_string(),
+            available: available.join(" "),
+            duties: cell(row, find("duties")).trim().to_string(),
         });
     }
 }
@@ -706,7 +762,27 @@ pub fn to_json(r: &Imported) -> String {
         m.push_str(&x.grades.iter().map(|g| g.to_string()).collect::<Vec<_>>().join(","));
         m.push_str(&format!("],\"count\":{}}}", x.chief));
     }
-    m.push_str("],\"found\":[");
+    m.push(']');
+    // parent proctors, when a table of them was read
+    if !r.parents.is_empty() {
+        m.push_str(",\"parents\":[");
+        for (i, x) in r.parents.iter().enumerate() {
+            if i > 0 {
+                m.push(',');
+            }
+            m.push_str("{\"name\":");
+            push_str(&mut m, &x.name);
+            m.push_str(",\"child\":");
+            push_str(&mut m, &x.child);
+            m.push_str(",\"available\":");
+            push_str(&mut m, &x.available);
+            m.push_str(",\"duties\":");
+            push_str(&mut m, &x.duties);
+            m.push('}');
+        }
+        m.push(']');
+    }
+    m.push_str(",\"found\":[");
     for (i, (s, k, n)) in r.found.iter().enumerate() {
         if i > 0 {
             m.push(',');
@@ -726,7 +802,8 @@ pub fn to_json(r: &Imported) -> String {
     m
 }
 
-/// The template workbook: `시험 시간표`, `교사 명단`, `고사실` with example rows, and `쓰는 법`.
+/// The template workbook: `시험 시간표`, `교사 명단`, `고사실` with example rows, an empty
+/// `학부모 감독` (optional: no example a school would have to delete), and `쓰는 법`.
 pub fn template() -> Vec<u8> {
     let head = Look { fill: Fill::Changed, bold: true, text: true };
     let mut w = WorkbookWriter::new();
@@ -764,6 +841,8 @@ pub fn template() -> Vec<u8> {
     }
     w.push_row(&[Value::Text("1층 복도"), Value::Text("1, 2"), Value::Number("1"), Value::Empty]);
     w.push_row(&[Value::Text("2층 복도"), Value::Text("3"), Value::Number("1"), Value::Empty]);
+    w.start_sheet("학부모 감독", SheetOptions { header_rows: 1, text_columns: (0..5).collect(), autofilter: false });
+    hdr(&mut w, &["이름", "자녀 반", "올 수 있는 날짜·교시", "횟수", "비고"]);
     w.start_sheet("쓰는 법", SheetOptions::default());
     let help = [
         "시험 감독 배정 양식",
@@ -773,7 +852,10 @@ pub fn template() -> Vec<u8> {
         "   감면(%)은 평균보다 덜 맡을 비율이에요. 50이면 다른 선생님의 절반, 100이면 감독하지 않아요.",
         "   제외에는 감독할 수 없는 날짜나 교시를 적어요. 예: 12/16, 12/15 3교시, 12/15 1,2교시, 1교시(모든 날).",
         "3. '고사실': 고사실마다 정감독·부감독 수를 적어요. 이름에 '복도'가 들어간 줄은 복도 감독이에요(학년 칸: 맡는 학년, 정감독 칸: 인원).",
-        "4. 이 파일을 '시험 감독 배정' 화면에 놓으면 세 표를 한꺼번에 읽어요. 파일은 컴퓨터 밖으로 나가지 않아요.",
+        "4. '학부모 감독'(쓰지 않으면 비워 두세요): 학부모는 부감독만 맡고, 자녀 반 학생이 시험 보는 고사실에는 들어가지 않아요.",
+        "   자녀 반은 2-3처럼, 또는 학번(20315)으로 적어요. 올 수 있는 날짜·교시는 제외처럼 적어요. 예: 12/16, 12/15 1,2교시.",
+        "   횟수를 비우면 오는 시간마다 한 번씩 맡아요. 횟수만 적으면 아무 때나 그만큼 맡아요. 학부모 감독은 선생님 몫에서 빠져요.",
+        "5. 이 파일을 '시험 감독 배정' 화면에 놓으면 표를 한꺼번에 읽어요. 파일은 컴퓨터 밖으로 나가지 않아요.",
     ];
     for h in help {
         w.push_row(&[Value::Text(h)]);

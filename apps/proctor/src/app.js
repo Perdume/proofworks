@@ -93,7 +93,7 @@ async function save(name, bytes, mime) {
 const DEFAULT_TIMES = { 1: ['09:00', '09:50'], 2: ['10:10', '11:00'], 3: ['11:20', '12:10'], 4: ['12:30', '13:20'], 5: ['14:10', '15:00'], 6: ['15:20', '16:10'] };
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 const S = {
-  exams: [], teachers: [], rooms: [], halls: [], times: { ...DEFAULT_TIMES }, year: new Date().getFullYear(), title: '',
+  exams: [], teachers: [], parents: [], rooms: [], halls: [], times: { ...DEFAULT_TIMES }, year: new Date().getFullYear(), title: '',
   rules: { own_subject: 'slot', homeroom: true, max_per_day: 2, max_consecutive: 2 },
   soft: { edge: true, hall: true, role: true, repeat: true },
   seed: newSeed(), locks: [], info: null, pre: null, result: null, duties: null, check: null, tab: 'teacher', pasteKind: 'timetable', running: false,
@@ -104,6 +104,7 @@ function problem(extra) {
   return {
     title: S.title, year: S.year, exams: S.exams, times: S.times, rooms: S.rooms, halls: S.halls,
     teachers: S.teachers.map((t) => ({ name: t.name, subjects: t.subjects, homeroom: t.homeroom, reduce: t.reduce, off: t.off })),
+    ...(S.parents.length ? { parents: S.parents.map((x) => ({ name: x.name, child: x.child, available: x.available, duties: x.duties })) } : {}),
     rules: { ...S.rules }, weights: w, locks: S.locks, seed: S.seed, ...extra,
   };
 }
@@ -112,6 +113,11 @@ function problem(extra) {
 function teacherRow(t) {
   return { name: String(t.name || '').trim(), subjects: Array.isArray(t.subjects) ? t.subjects : String(t.subjects || '').split(/[,/·]/).map((x) => x.trim()).filter(Boolean),
     homeroom: String(t.homeroom || ''), reduce: String(t.reduce ?? ''), off: Array.isArray(t.off) ? t.off.join(', ') : String(t.off || '') };
+}
+/** A parent proctor (학부모 감독): 부감독 only, never in a room where their child's class sits. */
+function parentRow(x) {
+  const s = (v) => (Array.isArray(v) ? v.join(', ') : String(v ?? '').trim());
+  return { name: s(x.name), child: s(x.child ?? x.class), available: s(x.available ?? x.come), duties: s(x.duties ?? x.count) };
 }
 function setData(d, note) {
   if (d.exams && d.exams.length) {
@@ -122,6 +128,7 @@ function setData(d, note) {
   }
   if (d.times) for (const [k, v] of Object.entries(d.times)) S.times[k] = v;
   if (d.teachers && d.teachers.length) S.teachers = d.teachers.map(teacherRow).filter((t) => t.name);
+  if (d.parents && d.parents.length) S.parents = d.parents.map(parentRow).filter((x) => x.name);
   // a seating's rooms (고사실 사용) carry their use period by period
   if (d.rooms && d.rooms.length) S.rooms = d.rooms.map((r) => ({ name: r.name, grade: r.grade ?? 0, chief: r.chief ?? 1, assistant: r.assistant ?? 0, ...(Array.isArray(r.uses) ? { uses: r.uses } : {}) }));
   if (d.halls && (d.halls.length || (d.rooms && d.rooms.length))) S.halls = d.halls.map((h) => ({ name: h.name, grades: h.grades || [], count: h.count ?? 1 }));
@@ -153,7 +160,7 @@ async function takeFiles(files) {
   const st = $('data-status');
   st.className = 'status';
   st.textContent = '읽는 중…';
-  const got = { exams: [], teachers: [], rooms: [], halls: [] };
+  const got = { exams: [], teachers: [], rooms: [], halls: [], parents: [] };
   const found = [], warns = [];
   try {
     for (const f of files) {
@@ -162,7 +169,7 @@ async function takeFiles(files) {
       if (work) { await openWork(work, f.name); return; }
       const r = await call('read', bytes, {});
       // files dropped together add up: a timetable and rooms for each grade, a teacher list
-      for (const k of Object.keys(got)) got[k].push(...r.meta[k]);
+      for (const k of Object.keys(got)) got[k].push(...(r.meta[k] || []));
       for (const x of r.meta.found) found.push(`${x.sheet ? `'${x.sheet}'` : f.name}: ${kindWord(x.kind)} ${x.rows}줄`);
       warns.push(...r.meta.warnings);
     }
@@ -170,6 +177,7 @@ async function takeFiles(files) {
     got.exams = once(got.exams, (e) => [e.day, e.period, e.grade, e.subject].join('\u0001'));
     got.rooms = once(got.rooms, (x) => x.name);
     got.halls = once(got.halls, (x) => x.name);
+    got.parents = once(got.parents, (x) => [x.name, x.child, x.available, x.duties].join('\u0001'));
     setData(got, `읽었어요 · ${found.join(' · ')}${warns.length ? ` · 참고: ${warns.slice(0, 3).join(' / ')}` : ''}`);
   } catch (e) {
     st.className = 'status err';
@@ -189,7 +197,8 @@ function workOf(bytes) {
 async function openWork(w, name) {
   const p = w.problem;
   S.times = { ...DEFAULT_TIMES };
-  setData({ exams: p.exams || [], times: p.times, teachers: p.teachers || [], rooms: p.rooms || [], halls: p.halls || [], rules: p.rules, title: w.title || p.title, year: p.year }, '');
+  S.parents = [];
+  setData({ exams: p.exams || [], times: p.times, teachers: p.teachers || [], parents: p.parents || [], rooms: p.rooms || [], halls: p.halls || [], rules: p.rules, title: w.title || p.title, year: p.year }, '');
   const wt = p.weights || {};
   for (const k of ['edge', 'hall', 'role', 'repeat']) S.soft[k] = wt[k] === undefined || wt[k] > 0;
   if (p.seed !== undefined) S.seed = p.seed;
@@ -208,10 +217,12 @@ async function openWork(w, name) {
   $('headline').textContent = `${w.saved ? w.saved.slice(0, 10) + '에 ' : ''}저장한 배정을 열었어요`;
   $('facts').innerHTML = `<li class="info"><span class="mk">·</span><span>${S.check?.ok ? '이 배정은 지금 규칙을 모두 지켜요' : '이 배정에 지금 규칙과 맞지 않는 칸이 있어요(아래 목록)'}</span></li>`;
   renderTech({ stats: {} });
-  st.textContent = `작업 파일 ${name}을(를) 열었어요: 시간표, 명단, 규칙, 배정${S.locks.length ? `, 고정 ${S.locks.length}칸` : ''}`;
+  st.textContent = `작업 파일 ${name}을(를) 열었어요: 시간표, 명단${S.parents.length ? `, 학부모 ${S.parents.length}명` : ''}, 규칙, 배정${S.locks.length ? `, 고정 ${S.locks.length}칸` : ''}`;
 }
 const ROLE_ORDER = ['chief', 'assistant', 'hall']; // 정감독 first in a room's cell
-const kindWord = (k) => ({ timetable: '시험 시간표', teachers: '교사 명단', rooms: '고사실', uses: '고사실 사용' })[k] || k;
+const kindWord = (k) => ({ timetable: '시험 시간표', teachers: '교사 명단', rooms: '고사실', uses: '고사실 사용', parents: '학부모 감독' })[k] || k;
+/** The object particle after a word: 을 after a final consonant (명단을), 를 after a vowel (시간표를). */
+const objectOf = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? '을' : '를'); };
 /** The rooms come from a seating: each room has its own exams and posts period by period. */
 const seated = () => S.rooms.some((r) => Array.isArray(r.uses));
 async function takePaste() {
@@ -221,7 +232,7 @@ async function takePaste() {
   try {
     const r = await call('read', text, { kind: S.pasteKind });
     const m = r.meta;
-    setData({ exams: m.exams, teachers: m.teachers, rooms: m.rooms, halls: m.halls }, `붙여넣은 ${kindWord(S.pasteKind)}를 읽었어요${m.warnings.length ? ` · 참고: ${m.warnings.slice(0, 3).join(' / ')}` : ''}`);
+    setData({ exams: m.exams, teachers: m.teachers, rooms: m.rooms, halls: m.halls, parents: m.parents }, `붙여넣은 ${objectOf(kindWord(S.pasteKind))} 읽었어요${m.warnings.length ? ` · 참고: ${m.warnings.slice(0, 3).join(' / ')}` : ''}`);
     $('paste').value = '';
   } catch (e) {
     st.className = 'status err';
@@ -232,6 +243,7 @@ const PASTE_HINT = {
   timetable: '엑셀에서 날짜·교시·1학년·2학년… 열을 제목 줄과 함께 복사해 붙여넣으세요.\n예) 날짜	교시	1학년	2학년\n12/15	1	국어	수학',
   teachers: '엑셀에서 이름·과목·담임·감면·제외 열을 제목 줄과 함께 복사해 붙여넣으세요.\n예) 이름	과목	담임	감면	제외\n김하늘	국어	1-1		12/16',
   rooms: '고사실·학년·정감독·부감독 열을 붙여넣으세요. 이름에 "복도"가 들어간 줄은 복도 감독이에요.\n예) 고사실	학년	정감독	부감독\n1-1	1	1	0',
+  parents: '이름·자녀 반·올 수 있는 날짜·교시·횟수 열을 제목 줄과 함께 붙여넣으세요. 학부모는 부감독만 맡고 자녀 반 학생이 있는 고사실은 맡지 않아요. 횟수를 비우면 오는 시간마다 맡아요.\n예) 이름	자녀 반	올 수 있는 날짜·교시	횟수\n김민지	1-3	12/15 1,2교시	1',
 };
 
 /** The exams grade g sits in slot s: "국어", or "물리학Ⅰ, 화학Ⅰ" for electives. */
@@ -257,9 +269,19 @@ function renderData() {
   const red = S.teachers.filter((t) => +String(t.reduce).replace(/[^\d.]/g, '') > 0).length;
   const off = S.teachers.filter((t) => t.off.trim()).length;
   const hr = S.teachers.filter((t) => t.homeroom.trim()).length;
-  $('sum-teachers').innerHTML = S.teachers.length
+  $('sum-teachers').innerHTML = (S.teachers.length
     ? `${S.teachers.length}명 · 담임 ${hr}명 · 감면 ${red}명 · 빠지는 날 있는 분 ${off}명`
-    : '<span class="w">아직 없어요. 양식의 \'교사 명단\' 시트나 붙여넣기로 넣어 주세요</span>';
+    : '<span class="w">아직 없어요. 양식의 \'교사 명단\' 시트나 붙여넣기로 넣어 주세요</span>') +
+    (S.parents.length ? ` · 학부모 ${S.parents.length}명` : '');
+  // parent proctors: when they come and how many duties (부감독 only)
+  const need = info ? info.teachers.filter((t) => t.parent).reduce((a, t) => a + t.need, 0) : 0;
+  $('sum-parents').textContent = S.parents.length ? `${S.parents.length}명${info ? ` · 부감독 ${need}자리` : ''}` : '없음';
+  $('parent-rows').innerHTML = S.parents.map((x, i) => `<tr data-i="${i}">
+    <td><input data-k="name" value="${esc(x.name)}" aria-label="학부모 이름"></td>
+    <td><input data-k="child" value="${esc(x.child)}" aria-label="자녀 반" class="n" placeholder="예: 1-3"></td>
+    <td><input data-k="available" value="${esc(x.available)}" aria-label="올 수 있는 날짜·교시" placeholder="비우면 언제나 · 예: 12/15 1,2교시"></td>
+    <td><input data-k="duties" value="${esc(x.duties)}" aria-label="맡을 횟수" class="n" placeholder="전부"></td>
+    <td><button type="button" class="x" data-del="${i}" aria-label="${esc(x.name)} 빼기">✕</button></td></tr>`).join('');
   $('teacher-rows').innerHTML = S.teachers.map((t, i) => `<tr data-i="${i}">
     <td><input data-k="name" value="${esc(t.name)}" aria-label="이름"></td>
     <td><input data-k="subjects" value="${esc(t.subjects.join(', '))}" aria-label="과목"></td>
@@ -339,14 +361,19 @@ async function prepare() {
 }
 function renderPrecheck(m) {
   const share = m.teachers.reduce((a, t) => a + (t.target || 0), 0);
-  const working = m.teachers.filter((t) => t.reduce < 100).length;
-  const avg = working ? m.total_posts / m.teachers.filter((t) => t.reduce < 100).reduce((a, t) => a + (100 - t.reduce) / 100, 0) : 0;
-  let h = `<h3>규칙 체크</h3><p>감독 자리 <b>${num(m.total_posts)}</b>개를 선생님 <b>${working}</b>명이 나눠요: 감면 없는 선생님은 한 분에 <b>${avg.toFixed(1)}</b>번쯤이에요.</p>`;
+  // parents take the 부감독 duties they offered; the teachers share the rest
+  const parents = m.teachers.filter((t) => t.parent), staff = m.teachers.filter((t) => !t.parent && t.reduce < 100);
+  const given = parents.reduce((a, t) => a + t.need, 0), rest = m.total_posts - given;
+  const working = staff.length;
+  const avg = working ? rest / staff.reduce((a, t) => a + (100 - t.reduce) / 100, 0) : 0;
+  let h = `<h3>규칙 체크</h3><p>감독 자리 <b>${num(m.total_posts)}</b>개` +
+    (parents.length ? ` 가운데 학부모 <b>${parents.length}</b>명이 부감독 <b>${num(given)}</b>자리를 맡고, 나머지 <b>${num(rest)}</b>개` : '') +
+    `를 선생님 <b>${working}</b>명이 나눠요: 감면 없는 선생님은 한 분에 <b>${avg.toFixed(1)}</b>번쯤이에요.</p>`;
   if (Math.abs(share - m.total_posts) > 0.5) h += `<p class="bad">빠지는 날과 하루 최대 횟수 때문에 모두 맡을 수 있는 횟수가 모자라요.</p>`;
   if (m.precheck) {
     h += `<p class="bad">✗ 이대로는 배정할 수 없어요: ${esc(m.precheck.reason || '')}</p>`;
   } else {
-    h += `<p>✓ 교시마다, 날마다 감독할 수 있는 선생님 수는 충분해요. 나머지는 배정하면서 확인해요.</p>`;
+    h += `<p>✓ 교시마다, 날마다 감독할 수 있는 ${parents.length ? '사람' : '선생님'} 수는 충분해요. 나머지는 배정하면서 확인해요.</p>`;
   }
   if (m.warnings.length) h += `<ul>${m.warnings.slice(0, 8).map((w) => `<li class="warn">${esc(w)}</li>`).join('')}${m.warnings.length > 8 ? `<li class="warn">외 ${m.warnings.length - 8}개</li>` : ''}</ul>`;
   $('precheck').innerHTML = h;
@@ -431,11 +458,13 @@ function show(m, running) {
       ? (running ? '규칙을 모두 지킨 배정을 찾았어요. 더 고르게 다듬는 중이에요' : '규칙을 모두 지킨 배정이에요 (시간 안에 찾은 가장 고른 배정)')
       : '규칙을 모두 지키고, 가장 고르게 나눈 배정이에요';
     const tally = m.tally, info = S.info;
-    const full = info.teachers.map((t, i) => ({ t, x: tally[i] })).filter((o) => o.t.reduce === 0 && !o.t.off.length);
+    const full = info.teachers.map((t, i) => ({ t, x: tally[i] })).filter((o) => !o.t.parent && o.t.reduce === 0 && !o.t.off.length);
     const cs = full.map((o) => o.x.count);
     facts.push(['ok', '✓', `감독 ${num(m.duties.length)}자리를 모두 채웠어요`, '']);
     for (const w of rulesWords()) facts.push(['ok', '✓', w, '']);
     if (cs.length) facts.push(['info', '·', `감면·제외 없는 선생님 ${cs.length}명은 ${Math.min(...cs)}~${Math.max(...cs)}번씩 맡아요`, '']);
+    const ps = info.teachers.map((t, i) => (t.parent ? tally[i].count : -1)).filter((c) => c >= 0);
+    if (ps.length) facts.push(['info', '·', `학부모 ${ps.length}명이 부감독 ${ps.reduce((a, c) => a + c, 0)}자리를 맡아요`, '']);
     const reps = tally.reduce((a, x) => a + x.repeats, 0);
     if (S.soft.repeat) facts.push(['info', '·', reps ? `같은 교실을 다시 맡는 경우 ${reps}번` : '같은 교실을 두 번 맡는 선생님이 없어요', '']);
   } else if (m.status === 'conflict') {
@@ -466,6 +495,7 @@ function rulesWords() {
   if (S.rules.own_subject === 'grade') v.push(seated() ? '자기 과목 시험 보는 고사실은 감독하지 않아요' : '자기 과목 시험 보는 학년은 감독하지 않아요');
   if (S.rules.homeroom) v.push(seated() ? '담임 반 학생이 있는 고사실은 감독하지 않아요' : '담임 반 고사실은 감독하지 않아요');
   v.push('빠지는 날짜·교시와 감독 면제를 지켰어요');
+  if (S.parents.length) v.push('학부모는 오는 시간에 정한 횟수만큼 부감독만 맡고, 자녀 반 학생이 있는 고사실은 맡지 않아요');
   if (+S.rules.max_per_day) v.push(`하루 최대 ${S.rules.max_per_day}번`);
   if (+S.rules.max_consecutive) v.push(`연속 최대 ${S.rules.max_consecutive}교시`);
   if (S.locks.length) v.push(`고정한 칸 ${S.locks.length}개를 그대로 두었어요`);
@@ -524,18 +554,22 @@ function renderResult() {
       const cells = info.slots.map((s, si) => {
         const mine = S.duties.filter((d) => d.teacher === ti && d.slot === si);
         if (mine.length) return `<td>${mine.map((d) => `<button type="button" class="cell duty ${d.role}${isLocked(d) ? ' locked' : ''}${bad.has(`${si}|${ti}`) ? ' bad' : ''}" data-lock="${S.duties.indexOf(d)}" aria-pressed="${isLocked(d)}" title="${esc(t.name)} · ${esc(s.label)} · ${esc(cellOf(d))}">${esc(cellOf(d))}</button>`).join('')}</td>`;
+        // a parent's row shows only their duties: they come when they said, no subject
+        if (t.parent) return '<td></td>';
         if (t.off.includes(si) || t.reduce >= 100) return `<td><span class="cell away" title="빠짐">제외</span></td>`;
         const own = s.exams.some((e) => t.subjects.some((sub) => sameSubject(sub, e[1])));
         if (own && S.rules.own_subject !== 'off') return `<td><span class="cell own" title="자기 과목 시험">과목</span></td>`;
         return '<td></td>';
       }).join('');
-      return `<tr><th scope="row" class="name">${esc(t.name)}</th>${cells}<td class="n">${x.count}번</td></tr>`;
+      const head = t.parent && !info.teachers[ti - 1]?.parent
+        ? `<tr class="grade"><th scope="row" class="name">학부모 감독</th><td colspan="${info.slots.length + 1}">부감독만 · 자녀 반 학생이 있는 고사실은 맡지 않아요</td></tr>` : '';
+      return `${head}<tr${t.parent ? ' class="parent"' : ''}><th scope="row" class="name">${esc(t.name)}</th>${cells}<td class="n">${x.count}번</td></tr>`;
     }).join('');
     $('by-teacher').innerHTML = `<div class="legend"><span class="lc">정감독</span><span class="la">부감독</span><span class="lh">복도</span><span class="lx">빠지는 시간</span></div>` +
       `<table class="tt"><thead><tr><th class="name" scope="col">이름</th>${head}<th scope="col">합계</th></tr></thead><tbody>${rows}</tbody></table>`;
   } else if (S.tab === 'room') {
     const grades = [...new Set(info.places.filter((p) => p.kind === 'room' && !p.uses).map((p) => p.grade))].sort((a, b) => a - b);
-    const names = info.teachers.map((t) => t.name);
+    const names = info.teachers.map((t) => (t.parent ? `${t.name}(학부모)` : t.name));
     const placeRow = (pi) => {
       const p = info.places[pi];
       const cells = info.slots.map((s, si) => {
@@ -570,7 +604,7 @@ function renderResult() {
   // ics choices
   const sel = $('ics-who');
   const keep = sel.value;
-  sel.innerHTML = `<option value="">모든 선생님(zip)</option>` + info.teachers.map((t, i) => S.check.tally[i].count ? `<option value="${i}">${esc(t.name)}</option>` : '').join('');
+  sel.innerHTML = `<option value="">모든 선생님(zip)</option>` + info.teachers.map((t, i) => S.check.tally[i].count ? `<option value="${i}">${esc(t.name)}${t.parent ? ' (학부모)' : ''}</option>` : '').join('');
   sel.value = keep;
 }
 function sameSubject(a, b) {
@@ -580,7 +614,8 @@ function sameSubject(a, b) {
 }
 function renderFair() {
   const info = S.info, tally = S.check.tally;
-  const rows = info.teachers.map((t, i) => ({ t, x: tally[i], i })).filter((o) => o.t.reduce < 100);
+  const rows = info.teachers.map((t, i) => ({ t, x: tally[i], i })).filter((o) => !o.t.parent && o.t.reduce < 100);
+  const parents = info.teachers.map((t, i) => ({ t, x: tally[i] })).filter((o) => o.t.parent);
   const max = Math.max(1, ...rows.map((o) => Math.max(o.x.count, o.t.target)));
   const over = rows.filter((o) => o.x.count > Math.ceil(o.t.target - 1e-9)).length;
   const under = rows.filter((o) => o.x.count < Math.floor(o.t.target + 1e-9)).length;
@@ -593,7 +628,8 @@ function renderFair() {
       `<span class="track" aria-hidden="true"><span class="bar" style="width:${w.toFixed(1)}%"></span><span class="tick" style="left:calc(${tk.toFixed(1)}% - 1px)"></span></span>` +
       `<span class="val"><b>${x.count}번</b> · 몫 ${t.target}${t.reduce ? ` (감면 ${t.reduce}%)` : ''} <span class="mark">${mark}</span></span></li>`;
   }).join('');
-  $('fair').innerHTML = head + `<ul class="fairlist">${list}</ul><p class="fair-key">막대: 맡은 횟수 · <i></i> 몫 · 한 분씩 자세한 수(1교시·끝 교시·정·부·복도)는 막대에 마우스를 올리거나 교사별 표의 합계를 보세요</p>`;
+  const pl = parents.length ? `<p class="fair-key">학부모 ${parents.length}명은 몫 계산에서 빼고, 정한 횟수만큼 맡아요: ${parents.map(({ t, x }) => `${esc(t.name)} ${x.count}번${x.count !== t.need ? ` (정한 횟수 ${t.need})` : ''}`).join(', ')}</p>` : '';
+  $('fair').innerHTML = head + `<ul class="fairlist">${list}</ul><p class="fair-key">막대: 맡은 횟수 · <i></i> 몫 · 한 분씩 자세한 수(1교시·끝 교시·정·부·복도)는 막대에 마우스를 올리거나 교사별 표의 합계를 보세요</p>` + pl;
 }
 function renderTech(m) {
   const st = m.stats || {};
@@ -622,7 +658,10 @@ function openEditor(btn) {
   const busy = new Map(S.duties.filter((x) => x.slot === d.slot).map((x) => [x.teacher, x]));
   const opts = info.teachers.map((t, ti) => {
     let why = '';
-    if (t.off.includes(d.slot) || t.reduce >= 100) why = ' (빠짐)';
+    if (t.parent && t.off.includes(d.slot)) why = ' (학부모, 오지 않는 시간)';
+    else if (t.parent && d.role !== 'assistant') why = ' (학부모는 부감독만)';
+    else if (t.parent && t.homeroom === d.place && !info.places[d.place].uses) why = ' (학부모, 자녀 반)';
+    else if (t.off.includes(d.slot) || t.reduce >= 100) why = ' (빠짐)';
     else if (s.exams.some((e) => t.subjects.some((sub) => sameSubject(sub, e[1]))) && S.rules.own_subject !== 'off') why = ' (자기 과목)';
     else if (busy.has(ti) && ti !== d.teacher) why = ` (${info.places[busy.get(ti).place].name}와 바꾸기)`;
     return `<option value="${ti}"${ti === d.teacher ? ' selected' : ''}>${esc(t.name)}${why}</option>`;
@@ -715,7 +754,7 @@ for (const b of document.querySelectorAll('[data-kind]')) b.addEventListener('cl
   $('paste').placeholder = PASTE_HINT[S.pasteKind];
 });
 $('paste-go').addEventListener('click', takePaste);
-$('sample').addEventListener('click', () => { setData(JSON.parse(JSON.stringify(SAMPLE)), '예시 학교(중학교 18학급, 선생님 42명, 4일)를 불러왔어요. 표를 고쳐 보거나 바로 배정해 보세요'); $('title').value = SAMPLE.title; });
+$('sample').addEventListener('click', () => { S.parents = []; setData(JSON.parse(JSON.stringify(SAMPLE)), '예시 학교(중학교 18학급, 선생님 42명, 4일)를 불러왔어요. 표를 고쳐 보거나 바로 배정해 보세요'); $('title').value = SAMPLE.title; });
 $('teacher-rows').addEventListener('input', (e) => {
   const tr = e.target.closest('tr'); if (!tr) return;
   const t = S.teachers[+tr.dataset.i], k = e.target.dataset.k;
@@ -724,6 +763,13 @@ $('teacher-rows').addEventListener('input', (e) => {
 });
 $('teacher-rows').addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (b) { S.teachers.splice(+b.dataset.del, 1); renderData(); invalidate(); } });
 $('add-teacher').addEventListener('click', () => { S.teachers.push(teacherRow({ name: `선생님${S.teachers.length + 1}` })); renderData(); invalidate(); });
+$('parent-rows').addEventListener('input', (e) => {
+  const tr = e.target.closest('tr'); if (!tr) return;
+  S.parents[+tr.dataset.i][e.target.dataset.k] = e.target.value;
+  invalidate();
+});
+$('parent-rows').addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (b) { S.parents.splice(+b.dataset.del, 1); renderData(); invalidate(); } });
+$('add-parent').addEventListener('click', () => { S.parents.push(parentRow({ name: `학부모${S.parents.length + 1}`, duties: 1 })); renderData(); invalidate(); });
 $('room-rows').addEventListener('input', (e) => {
   const tr = e.target.closest('tr'); if (!tr) return;
   const r = S.rooms[+tr.dataset.i], k = e.target.dataset.k;

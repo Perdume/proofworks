@@ -5,8 +5,10 @@
 //!   template from [`read::template`], or a school's own sheet), CSV in any Korean encoding,
 //!   or a range pasted from a spreadsheet.
 //! - [`problem`]: the timetable, rooms, corridors, teachers (subjects, homeroom, 감면 %,
-//!   days and periods off) and the rules: no proctoring during one's own subject's exam, not
-//!   in one's homeroom, at most n a day, at most n periods in a row, duties fixed by hand.
+//!   days and periods off), parents who help (학부모 감독: 부감독 only, never in the room of
+//!   their child's class, as many duties as they offered) and the rules: no proctoring during
+//!   one's own subject's exam, not in one's homeroom, at most n a day, at most n periods in a
+//!   row, duties fixed by hand.
 //! - [`model`]: who works when as clauses for [`satkit`], each rule behind a selector, fair
 //!   shares as weighted soft clauses (MaxSAT).
 //! - [`rooms`]: the room and 정/부 of each room proctor, a matching per slot.
@@ -304,7 +306,13 @@ pub fn info_json(m: &mut String, p: &Problem) {
         m.push_str(&off.join(","));
         m.push_str("],\"off_text\":");
         push_str(m, &x.off_text);
-        m.push_str(&format!(",\"target\":{},\"cap\":{}}}", fmt_f(target[t]), cap[t]));
+        m.push_str(&format!(",\"target\":{},\"cap\":{}", fmt_f(target[t]), cap[t]));
+        if x.parent {
+            // a parent: the duties they take; off_text is when they come, homeroom_text the
+            // child's class as written
+            m.push_str(&format!(",\"parent\":true,\"need\":{}", p.need(t)));
+        }
+        m.push('}');
     }
     let total: usize = (0..p.slots.len()).map(|s| p.posts(s)).sum();
     m.push_str(&format!(
@@ -463,6 +471,9 @@ pub fn rules_words(p: &Problem) -> Vec<String> {
     }
     if p.max_run > 0 {
         v.push(format!("연속 최대 {}교시", p.max_run));
+    }
+    if p.has_parents() {
+        v.push(if seated { "학부모는 부감독만, 자녀 반 학생이 있는 고사실은 맡지 않아요" } else { "학부모는 부감독만, 자녀 반 고사실은 맡지 않아요" }.to_string());
     }
     v
 }

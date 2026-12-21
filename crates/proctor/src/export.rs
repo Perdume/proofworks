@@ -70,7 +70,7 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
                     let mine: Vec<String> = duties.iter().filter(|d| d.teacher == t && d.slot == s).map(|d| cell_of(p, d)).collect();
                     if !mine.is_empty() {
                         mine.join(", ")
-                    } else if p.away(t, s) {
+                    } else if p.away(t, s) && !p.teachers[t].parent {
                         "제외".into()
                     } else {
                         String::new()
@@ -85,9 +85,10 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
         .map(|x| [x.count.to_string(), x.first.to_string(), x.last.to_string(), x.chief.to_string(), x.assistant.to_string(), x.hall.to_string()])
         .collect();
     for (t, x) in p.teachers.iter().enumerate() {
-        let subjects = x.subjects.join(", ");
+        // a parent (listed after the teachers): no subject, and their child's class not shown
+        let subjects = if x.parent { "학부모".to_string() } else { x.subjects.join(", ") };
         // with a seating the class is what counts, room or not
-        let homeroom = x.homeroom.map(|r| p.rooms[r].name.clone()).or_else(|| x.class.filter(|_| p.seated()).map(text::class_name)).unwrap_or_default();
+        let homeroom = if x.parent { String::new() } else { x.homeroom.map(|r| p.rooms[r].name.clone()).or_else(|| x.class.filter(|_| p.seated()).map(text::class_name)).unwrap_or_default() };
         let mut row: Vec<(Value, Look)> = vec![(Value::Text(&x.name), plain), (Value::Text(&subjects), plain), (Value::Text(&homeroom), plain)];
         for s in 0..ns {
             let c = &cells[t][s];
@@ -113,7 +114,13 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
         here.iter()
             .map(|d| {
                 let n = &p.teachers[d.teacher].name;
-                if d.role == Role::Assistant { format!("{n}(부)") } else { n.clone() }
+                if p.teachers[d.teacher].parent {
+                    format!("{n}(학부모)")
+                } else if d.role == Role::Assistant {
+                    format!("{n}(부)")
+                } else {
+                    n.clone()
+                }
             })
             .collect::<Vec<_>>()
             .join(", ")

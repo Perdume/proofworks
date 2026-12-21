@@ -181,6 +181,10 @@ fn exactly(cnf: &mut Cnf, lits: &[Lit], k: usize, guard: Lit) {
 /// Most duties `t` can take on the slots `day` (in period order): available slots, no more
 /// than `max_run` in consecutive periods, at most `max_day`.
 pub fn day_cap(p: &Problem, t: usize, day: &[usize]) -> usize {
+    // a parent comes when they said, with no daily or run limit, for the duties they take
+    if p.teachers[t].parent {
+        return day.iter().filter(|&&s| p.can_work(t, s) && any_post(p, t, s)).count().min(p.need(t));
+    }
     // DP over the day's slots: state = length of the current run of consecutive periods.
     let run_max = if p.max_run == 0 { usize::MAX } else { p.max_run };
     let mut best: Vec<Option<usize>> = vec![Some(0)]; // best[r] = most duties with current run r
@@ -210,8 +214,12 @@ pub fn day_cap(p: &Problem, t: usize, day: &[usize]) -> usize {
     if p.max_day == 0 { m } else { m.min(p.max_day) }
 }
 
-/// `t` could fill some post of slot `s` under the subject rule (rooms or corridors).
+/// `t` could fill some post of slot `s` under the subject rule (rooms or corridors; a parent,
+/// a 부감독 post away from their child's class).
 pub fn any_post(p: &Problem, t: usize, s: usize) -> bool {
+    if p.teachers[t].parent {
+        return p.parent_can(t, s);
+    }
     (0..p.rooms.len()).any(|r| p.room_size(s, r) > 0 && !p.subject_blocks_room(t, s, r)) || (0..p.halls.len()).any(|h| p.hall_need(s, h) > 0 && !p.subject_blocks_hall(t, s, h))
 }
 
@@ -221,11 +229,17 @@ pub fn caps(p: &Problem) -> Vec<usize> {
     (0..p.teachers.len()).map(|t| days.iter().map(|ds| day_cap(p, t, ds)).sum()).collect()
 }
 
-/// Fair shares: the posts spread in proportion to `100 - 감면%`, no one above what they
-/// can take (water filling).
-pub fn targets(p: &Problem, cap: &[usize]) -> Vec<f64> {
+/// The posts the teachers fill: all of them but the parents' duties.
+pub fn teacher_posts(p: &Problem) -> usize {
     let total: usize = (0..p.slots.len()).map(|s| p.posts(s)).sum();
-    let w: Vec<f64> = p.teachers.iter().map(|t| f64::from(100 - t.reduce.min(100)) / 100.0).collect();
+    total.saturating_sub((0..p.teachers.len()).map(|t| p.need(t)).sum())
+}
+
+/// Fair shares: the teachers' posts spread in proportion to `100 - 감면%`, no one above what
+/// they can take (water filling). A parent's share is the duties they take.
+pub fn targets(p: &Problem, cap: &[usize]) -> Vec<f64> {
+    let total = teacher_posts(p);
+    let w: Vec<f64> = p.teachers.iter().map(|t| if t.parent { 0.0 } else { f64::from(100 - t.reduce.min(100)) / 100.0 }).collect();
     let fill = |lambda: f64| -> f64 { (0..w.len()).map(|t| (lambda * w[t]).min(cap[t] as f64)).sum() };
     let (mut lo, mut hi) = (0.0f64, 1.0f64);
     while fill(hi) < total as f64 && hi < 1e9 {
@@ -235,13 +249,50 @@ pub fn targets(p: &Problem, cap: &[usize]) -> Vec<f64> {
         let mid = (lo + hi) / 2.0;
         if fill(mid) < total as f64 { lo = mid } else { hi = mid }
     }
-    (0..w.len()).map(|t| (hi * w[t]).min(cap[t] as f64)).collect()
+    (0..w.len()).map(|t| if p.teachers[t].parent { p.need(t) as f64 } else { (hi * w[t]).min(cap[t] as f64) }).collect()
 }
 
 /// Rooms `t` may watch in slot `s` (own subject by grade, homeroom), as a bit set over
 /// the slot's active rooms.
 pub fn allowed_rooms(p: &Problem, t: usize, s: usize, active: &[usize]) -> Vec<bool> {
     active.iter().map(|&r| p.room_ok(t, s, r)).collect()
+}
+
+/// Room `r` is open to `t` in slot `s` under the rules counted (`subject`: the by-grade
+/// subject rule, `homeroom`: the homeroom rule). A parent: a room with a 부감독 post where
+/// their child's class does not sit (that rule is theirs, always on).
+fn open_to(p: &Problem, t: usize, s: usize, r: usize, subject: bool, homeroom: bool) -> bool {
+    if p.teachers[t].parent {
+        return p.room_need(s, r, Role::Assistant) > 0 && !p.is_homeroom(t, s, r);
+    }
+    !(subject && p.subject_blocks_room(t, s, r)) && !(homeroom && p.homeroom && p.is_homeroom(t, s, r))
+}
+
+/// Hall cuts of slot `s` for the parents alone: they take only 부감독 posts, so the parents
+/// whose open rooms all lie in a set `Q` are at most the 부감독 posts in `Q`. The sets: every
+/// room, and each parent's open rooms (all but those of their child's class).
+pub fn parent_cuts(p: &Problem, s: usize) -> Vec<(Vec<usize>, usize)> {
+    let parents: Vec<usize> = (0..p.teachers.len()).filter(|&t| p.teachers[t].parent).collect();
+    let active: Vec<usize> = (0..p.rooms.len()).filter(|&r| p.room_need(s, r, Role::Assistant) > 0).collect();
+    if parents.is_empty() || active.is_empty() {
+        return Vec::new();
+    }
+    let open: Vec<Vec<bool>> = parents.iter().map(|&t| active.iter().map(|&r| !p.is_homeroom(t, s, r)).collect()).collect();
+    let mut sets: Vec<Vec<bool>> = vec![vec![true; active.len()]];
+    for o in &open {
+        if !sets.contains(o) {
+            sets.push(o.clone());
+        }
+    }
+    let mut out = Vec::new();
+    for q in sets {
+        let bound: usize = active.iter().zip(&q).filter(|(_, b)| **b).map(|(&r, _)| p.room_need(s, r, Role::Assistant)).sum();
+        let who: Vec<usize> = parents.iter().zip(&open).filter(|(_, o)| o.iter().zip(&q).all(|(a, b)| !*a || *b)).map(|(&t, _)| t).collect();
+        if who.len() > bound {
+            out.push((who, bound));
+        }
+    }
+    out
 }
 
 /// Hall's condition for the stage-2 matching of slot `s`, as cuts: for each set `Q` of
@@ -260,9 +311,7 @@ pub fn hall_cuts(p: &Problem, s: usize, subject: bool, homeroom: bool) -> Vec<(V
         return seated_cuts(p, s, subject, homeroom, &active);
     }
     let posts = |q: &[bool]| -> usize { active.iter().enumerate().filter(|(i, _)| q[*i]).map(|(_, &r)| p.room_size(s, r)).sum() };
-    let allowed: Vec<Vec<bool>> = (0..p.teachers.len())
-        .map(|t| active.iter().map(|&r| !(subject && p.subject_blocks_room(t, s, r)) && !(homeroom && p.homeroom && p.is_homeroom(t, s, r))).collect())
-        .collect();
+    let allowed: Vec<Vec<bool>> = (0..p.teachers.len()).map(|t| active.iter().map(|&r| open_to(p, t, s, r, subject, homeroom)).collect()).collect();
     let mut families: Vec<Vec<bool>> = Vec::new();
     let mut grades: Vec<u32> = active.iter().map(|&r| p.rooms[r].grade).collect();
     grades.sort();
@@ -328,7 +377,7 @@ fn seated_cuts(p: &Problem, s: usize, subject: bool, homeroom: bool, active: &[u
     let by_subject = subject && p.own_subject == SubjectRule::Grade;
     let by_home = homeroom && p.homeroom;
     let nt = p.teachers.len();
-    let allowed: Vec<Vec<u64>> = (0..nt).map(|t| bits(&|r| !(by_subject && p.subject_blocks_room(t, s, r)) && !(by_home && p.is_homeroom(t, s, r)))).collect();
+    let allowed: Vec<Vec<u64>> = (0..nt).map(|t| bits(&|r| open_to(p, t, s, r, by_subject, by_home))).collect();
     let all = bits(&|_| true);
     let mut sets: Vec<Vec<u64>> = vec![all.clone()];
     let mut subject_sets: Vec<Vec<u64>> = Vec::new();
@@ -435,15 +484,18 @@ pub fn build(p: &Problem) -> Model {
         cap: Vec::new(),
         cuts: 0,
     };
-    // variables, teacher order shuffled by the seed
+    // variables, teacher order shuffled by the seed; a parent only where a 부감독 post is
+    // open, never in a corridor
     for s in 0..ns {
         let rp = p.room_posts(s);
+        let ap: usize = (0..p.rooms.len()).map(|r| p.room_need(s, r, Role::Assistant)).sum();
         for &t in &order(nt, p.seed.wrapping_add(s as u64)) {
-            if rp > 0 {
+            let parent = p.teachers[t].parent;
+            if rp > 0 && (!parent || ap > 0) {
                 m.room[t][s] = Some(m.cnf.new_var().pos());
             }
             for h in 0..nh {
-                if p.hall_need(s, h) > 0 {
+                if p.hall_need(s, h) > 0 && !parent {
                     m.hall[t][s][h] = Some(m.cnf.new_var().pos());
                 }
             }
@@ -489,16 +541,30 @@ pub fn build(p: &Problem) -> Model {
             }
         }
     }
-    // Teacher(t): days off, exemption
+    // Teacher(t): days off, exemption; for a parent also the child rule where it leaves no
+    // room, and exactly the duties they take
     for t in 0..nt {
         let away: Vec<usize> = (0..ns).filter(|&s| p.away(t, s) && m.busy[t][s].is_some()).collect();
-        if away.is_empty() {
+        let parent = p.teachers[t].parent;
+        if away.is_empty() && !parent {
             continue;
         }
         let g = m.sel(Origin::Teacher(t));
         for s in away {
             let b = m.busy[t][s].unwrap_or(g);
             m.cnf.push(&[!g, !b]);
+        }
+        if parent {
+            let mut come: Vec<Lit> = Vec::new();
+            for s in (0..ns).filter(|&s| !p.away(t, s)) {
+                let Some(x) = m.room[t][s] else { continue };
+                if p.parent_can(t, s) {
+                    come.push(x);
+                } else {
+                    m.cnf.push(&[!g, !x]);
+                }
+            }
+            exactly(&mut m.cnf, &come, p.need(t), g);
         }
     }
     // Subject(s)
@@ -546,12 +612,25 @@ pub fn build(p: &Problem) -> Model {
         if hr && sj {
             modes.push((true, true, vec![Origin::Homeroom(s), Origin::Subject(s)]));
         }
+        // a parent's open rooms come from their own rule (the child's class): it guards
+        // the cuts they are in as well
+        let with_parents = |origins: &[Origin], who: &[usize]| -> Vec<Origin> {
+            let mut v = origins.to_vec();
+            v.extend(who.iter().filter(|&&t| p.child_binds(t, s)).map(|&t| Origin::Teacher(t)));
+            v
+        };
         for (subject, homeroom, origins) in modes {
             for cut in hall_cuts(p, s, subject, homeroom) {
                 if !seen.contains(&cut) {
-                    m.add_cut(s, &cut.0, cut.1, &origins);
+                    m.add_cut(s, &cut.0, cut.1, &with_parents(&origins, &cut.0));
                     seen.push(cut);
                 }
+            }
+        }
+        for cut in parent_cuts(p, s) {
+            if !seen.contains(&cut) {
+                m.add_cut(s, &cut.0, cut.1, &with_parents(&[], &cut.0));
+                seen.push(cut);
             }
         }
     }
@@ -560,7 +639,7 @@ pub fn build(p: &Problem) -> Model {
         let ds = p.day_slots(d);
         if p.max_day > 0 && ds.len() > p.max_day {
             let g = m.sel(Origin::Daily(d));
-            for t in 0..nt {
+            for t in (0..nt).filter(|&t| !p.teachers[t].parent) {
                 let lits: Vec<Lit> = ds.iter().filter_map(|&s| m.busy[t][s]).collect();
                 if lits.len() > p.max_day {
                     m.guarded(&[g], |c| encode::at_most_k(c, &lits, p.max_day));
@@ -578,7 +657,7 @@ pub fn build(p: &Problem) -> Model {
                 .collect();
             if !windows.is_empty() {
                 let g = m.sel(Origin::Run(d));
-                for t in 0..nt {
+                for t in (0..nt).filter(|&t| !p.teachers[t].parent) {
                     for w in &windows {
                         let mut c: Vec<Lit> = w.iter().filter_map(|&s| m.busy[t][s].map(|b| !b)).collect();
                         if c.len() == k {
@@ -619,9 +698,11 @@ fn soft(p: &Problem, m: &mut Model) {
     let first: f64 = (0..ns).filter(|&s| p.is_first(s)).map(|s| p.posts(s) as f64).sum();
     let last: f64 = (0..ns).filter(|&s| p.is_last(s)).map(|s| p.posts(s) as f64).sum();
     let halls: f64 = (0..ns).map(|s| (0..p.halls.len()).map(|h| p.hall_need(s, h)).sum::<usize>() as f64).sum();
+    // corridors are the teachers' alone: their share is of the teachers' posts
+    let teachers = teacher_posts(p) as f64;
     let w = p.weights;
     for t in 0..nt {
-        if p.teachers[t].reduce >= 100 {
+        if p.teachers[t].reduce >= 100 || p.teachers[t].parent {
             continue;
         }
         let tau = m.target[t];
@@ -660,7 +741,7 @@ fn soft(p: &Problem, m: &mut Model) {
         let l: Vec<Lit> = (0..ns).filter(|&s| p.is_last(s) && !p.away(t, s)).filter_map(|s| m.busy[t][s]).collect();
         over(m, l, tau * last / total, w.edge);
         let h: Vec<Lit> = (0..ns).flat_map(|s| m.hall[t][s].iter().flatten().copied().collect::<Vec<_>>()).collect();
-        over(m, h, tau * halls / total, w.hall);
+        over(m, h, if teachers > 0.0 { tau * halls / teachers } else { 0.0 }, w.hall);
     }
 }
 

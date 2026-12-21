@@ -60,6 +60,33 @@ fn cases() -> Vec<(&'static str, Vec<u8>, String)> {
     // a clash only SAT can find (no counting reason): three teachers, two rooms, three
     // periods, never two in a row (the middle period takes two, who then miss both others)
     let tiny = r#"{"exams":[{"day":"2026-12-14","period":1,"grade":1,"subject":"국어"},{"day":"2026-12-14","period":2,"grade":1,"subject":"수학"},{"day":"2026-12-14","period":3,"grade":1,"subject":"영어"}],"rooms":[{"name":"1-1","grade":1},{"name":"1-2","grade":1}],"teachers":[{"name":"김하늘","subjects":["과학"]},{"name":"이바다","subjects":["사회"]},{"name":"박산","subjects":["음악"]}],"rules":{"own_subject":"slot","max_consecutive":1}}"#;
+    // parent proctors (학부모 감독): 부감독 only, away from their child's class's room, the
+    // duties they take; the fixture with a 부감독 post in each first-grade room and up to
+    // three duties a day, in a row too
+    let mut fam = json::parse(&easy).unwrap();
+    if let Json::Obj(o) = &mut fam {
+        for (k, v) in o.iter_mut() {
+            if let (Json::Obj(rules), "rules") = (&mut *v, k.as_str()) {
+                rules.retain(|x| x.0 != "max_per_day" && x.0 != "max_consecutive");
+                rules.push(("max_per_day".into(), Json::Num(3.0)));
+                rules.push(("max_consecutive".into(), Json::Num(3.0)));
+            }
+            if k == "rooms" {
+                if let Json::Arr(rooms) = v {
+                    for r in rooms {
+                        let first = r.get("name").and_then(Json::as_str).is_some_and(|n| n.starts_with("1-"));
+                        if let (Json::Obj(f), true) = (r, first) {
+                            f.retain(|x| x.0 != "assistant");
+                            f.push(("assistant".into(), Json::Num(1.0)));
+                        }
+                    }
+                }
+            }
+        }
+        o.push(("parents".into(), json::parse(r#"[{"name":"김민지","child":"1-1","available":"12/14"},{"name":"이수진","child":"20203","available":["12/15 1,2교시"],"duties":1},{"name":"박지훈","duties":2}]"#).unwrap()));
+    }
+    let mut parents = String::new();
+    json::write(&mut parents, &fam);
     vec![
         ("prepare", easy.clone().into_bytes(), String::new()),
         ("solve", easy.clone().into_bytes(), String::new()),
@@ -74,6 +101,9 @@ fn cases() -> Vec<(&'static str, Vec<u8>, String)> {
         ("template", Vec::new(), String::new()),
         ("read", fixture("easy.xlsx"), String::new()),
         ("read", "이름\t과목\t담임\t감면\t제외\n김하늘\t국어\t1-1\t\t12/15\n".as_bytes().to_vec(), String::from("{\"kind\":\"teachers\"}")),
+        ("prepare", parents.clone().into_bytes(), String::new()),
+        ("solve", parents.into_bytes(), String::new()),
+        ("read", "이름\t자녀 반\t올 수 있는 날짜·교시\t횟수\n김민지\t1-1\t12/14\t\n".as_bytes().to_vec(), String::new()),
     ]
 }
 

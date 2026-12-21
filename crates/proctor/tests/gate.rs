@@ -7,8 +7,12 @@
 //!   each rule in it is needed; every SAT clash carries a DRAT proof that replays;
 //! - the same for 1,000 tiny schools with electives (a fifth of `PROCTOR_TINY`): a grade
 //!   sits two exams in one period, written as two rows or as one cell `국어, 수학`;
-//! - random schools of 6 to 60 teachers (300; `PROCTOR_RANDOM`): every answer checked,
-//!   every proof verified, the same seed gives the same JSON;
+//! - the same for 1,000 tiny schools with parent proctors (학부모 감독) and 1,000 more with
+//!   rooms used period by period: 부감독 only, never where their child's class sits, exactly
+//!   the duties they take;
+//! - random schools of 6 to 60 teachers (300; `PROCTOR_RANDOM`; a third as many with rooms
+//!   used period by period, and as many with parent proctors): every answer checked, every
+//!   proof verified, the same seed gives the same JSON;
 //! - the three fixture schools (여유, 빠듯, 불가능), locks kept on a re-run, locks that break
 //!   a rule reported, 3,000 mutated inputs through every operation without a panic.
 
@@ -254,6 +258,96 @@ fn random_seated_school(rng: &mut Rng, teachers: usize, days: usize, periods: us
     )
 }
 
+fn set(j: &mut Json, key: &str, v: Json) {
+    if let Json::Obj(o) = j {
+        match o.iter_mut().find(|x| x.0 == key) {
+            Some(x) => x.1 = v,
+            None => o.push((key.into(), v)),
+        }
+    }
+}
+
+/// `count` parent proctors (학부모 감독) added to a school from [`random_school`] or
+/// [`random_seated_school`] (`teachers` long), and more 부감독 posts for them: a child in one
+/// of the school's classes (as `1-2`, as a 학번, or none), the days and periods they come
+/// (or only how many duties), sometimes a lock on the first of them.
+fn add_parents(rng: &mut Rng, text: &str, seated: bool, teachers: usize, count: usize) -> String {
+    let mut j = json::parse(text).unwrap();
+    let mut when: Vec<(u32, u32)> = Vec::new();
+    for e in j.get("exams").and_then(Json::as_arr).unwrap_or(&[]) {
+        let day: u32 = e.get("day").and_then(Json::as_str).and_then(|d| d[8..].parse().ok()).unwrap();
+        let period = e.get("period").and_then(Json::as_usize).unwrap() as u32;
+        if !when.contains(&(day, period)) {
+            when.push((day, period));
+        }
+    }
+    let mut classes: Vec<String> = if seated { CLASSES.iter().map(|c| c.to_string()).collect() } else { Vec::new() };
+    let mut places = 0;
+    if let Some(Json::Arr(rooms)) = j.get("rooms").cloned() {
+        let mut rooms = rooms;
+        places = rooms.len();
+        for r in &mut rooms {
+            if seated {
+                if let Some(Json::Arr(uses)) = r.get("uses").cloned() {
+                    let mut uses = uses;
+                    for u in &mut uses {
+                        if rng.chance(70) {
+                            set(u, "assistant", Json::Num(1.0));
+                        }
+                    }
+                    set(r, "uses", Json::Arr(uses));
+                }
+            } else {
+                classes.push(r.get("name").and_then(Json::as_str).unwrap().to_string());
+                if rng.chance(70) {
+                    set(r, "assistant", Json::Num(1.0));
+                }
+            }
+        }
+        set(&mut j, "rooms", Json::Arr(rooms));
+    }
+    places += j.get("halls").and_then(Json::as_arr).map_or(0, <[Json]>::len);
+    let mut parents = Vec::new();
+    for i in 0..count {
+        let mut o: Vec<(String, Json)> = vec![("name".into(), Json::Str(format!("P{i}")))];
+        // a class of the school (written as a class or as a 학번), one with no room here, or none
+        let k = rng.below(100);
+        if k < 30 {
+            o.push(("child".into(), Json::Str(format!("{}-{}", 3 + rng.below(3), 5 + rng.below(4)))));
+        } else if k < 75 {
+            let c = &classes[rng.below(classes.len() as u64) as usize];
+            let child = match (rng.chance(20), proctor::text::class_key(c)) {
+                (true, Some((g, n))) => format!("{g}{n:02}{:02}", 1 + rng.below(30)),
+                _ => c.clone(),
+            };
+            o.push(("child".into(), Json::Str(child)));
+        } else if k < 85 {
+            o.push(("child".into(), Json::Str("-".into())));
+        }
+        let given = rng.chance(55);
+        if given {
+            let mut cells = Vec::new();
+            for _ in 0..1 + rng.below(3) {
+                let (d, p) = when[rng.below(when.len() as u64) as usize];
+                cells.push(Json::Str(if rng.chance(60) { format!("12/{d}") } else { format!("12/{d} {p}교시") }));
+            }
+            o.push(("available".into(), Json::Arr(cells)));
+        }
+        if !given || rng.chance(50) {
+            o.push(("duties".into(), Json::Num(if rng.chance(75) { 1.0 } else { 2.0 })));
+        }
+        parents.push(Json::Obj(o));
+    }
+    set(&mut j, "parents", Json::Arr(parents));
+    if rng.chance(12) && places > 0 {
+        let lock = format!("{{\"teacher\":{teachers},\"slot\":0,\"place\":{},\"role\":\"{}\"}}", rng.below(places as u64), ["chief", "assistant", "assistant"][rng.below(3) as usize]);
+        set(&mut j, "locks", Json::Arr(vec![json::parse(&lock).unwrap()]));
+    }
+    let mut out = String::new();
+    json::write(&mut out, &j);
+    out
+}
+
 fn parse(text: &str) -> Option<Problem> {
     problem::from_json(&json::parse(text).ok()?).ok()
 }
@@ -292,6 +386,8 @@ fn broken(p: &Problem, duties: &[Duty]) -> Option<BTreeSet<Origin>> {
             "daily" => Origin::Daily(v.day?),
             "run" => Origin::Run(v.day?),
             "lock" => Origin::Lock(v.lock?),
+            // a parent's own rule: their child's class, the duties they take
+            "child" | "duties" => Origin::Teacher(v.teacher?),
             _ => return None,
         };
         set.insert(o);
@@ -315,6 +411,8 @@ fn cost_of(p: &Problem, duties: &[Duty]) -> u64 {
     let first: f64 = (0..ns).filter(|&s| p.is_first(s)).map(|s| p.posts(s) as f64).sum();
     let last: f64 = (0..ns).filter(|&s| p.is_last(s)).map(|s| p.posts(s) as f64).sum();
     let halls: f64 = (0..ns).map(|s| (0..p.halls.len()).map(|h| p.hall_need(s, h)).sum::<usize>() as f64).sum();
+    // corridors are the teachers' alone: a share of the posts the teachers fill
+    let teachers = model::teacher_posts(p) as f64;
     let w = p.weights;
     let over = |x: usize, share: f64, weight: u64, n: usize| -> u64 {
         if weight == 0 || n == 0 {
@@ -328,7 +426,7 @@ fn cost_of(p: &Problem, duties: &[Duty]) -> u64 {
     };
     let mut cost = 0;
     for t in 0..p.teachers.len() {
-        if p.teachers[t].reduce >= 100 {
+        if p.teachers[t].reduce >= 100 || p.teachers[t].parent {
             continue;
         }
         let x = &r.tally[t];
@@ -344,7 +442,7 @@ fn cost_of(p: &Problem, duties: &[Duty]) -> u64 {
         let nl = (0..ns).filter(|&s| p.is_last(s) && !p.away(t, s) && p.posts(s) > 0).count();
         cost += over(x.last, tau[t] * last / total, w.edge, nl);
         let nh = (0..ns).map(|s| (0..p.halls.len()).filter(|&h| p.hall_need(s, h) > 0).count()).sum();
-        cost += over(x.hall, tau[t] * halls / total, w.hall, nh);
+        cost += over(x.hall, if teachers > 0.0 { tau[t] * halls / teachers } else { 0.0 }, w.hall, nh);
     }
     cost
 }
@@ -413,7 +511,7 @@ fn is_rule(p: &Problem, o: Origin) -> bool {
     use proctor::problem::SubjectRule;
     match o {
         Origin::Need(s) => s < p.slots.len() && p.posts(s) > 0,
-        Origin::Teacher(t) => t < p.teachers.len() && (0..p.slots.len()).any(|s| p.away(t, s)),
+        Origin::Teacher(t) => t < p.teachers.len() && (p.teachers[t].parent || (0..p.slots.len()).any(|s| p.away(t, s))),
         Origin::Subject(s) => s < p.slots.len() && p.own_subject != SubjectRule::Off,
         Origin::Homeroom(s) => s < p.slots.len() && p.homeroom,
         Origin::Daily(d) => d < p.days.len() && p.max_day > 0,
@@ -443,6 +541,20 @@ fn tiny_seated_schools_against_enumeration() {
     println!("tiny: {n} schools with rooms used period by period against enumeration in {line}");
 }
 
+#[test]
+fn tiny_parent_schools_against_enumeration() {
+    let n = env("PROCTOR_TINY", 5_000) / 5;
+    let line = tiny_gate(n, 0x5EED_9A9E, Kind::Parents);
+    println!("tiny: {n} schools with parent proctors against enumeration in {line}");
+}
+
+#[test]
+fn tiny_seated_parent_schools_against_enumeration() {
+    let n = env("PROCTOR_TINY", 5_000) / 5;
+    let line = tiny_gate(n, 0x5EED_9A9F, Kind::SeatedParents);
+    println!("tiny: {n} schools with rooms used period by period and parent proctors against enumeration in {line}");
+}
+
 /// Which random schools a gate draws.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -452,6 +564,10 @@ enum Kind {
     Electives,
     /// Rooms of a seating, used period by period ([`random_seated_school`]).
     Seated,
+    /// [`Kind::Plain`] with one or two parent proctors ([`add_parents`]).
+    Parents,
+    /// [`Kind::Seated`] with one or two parent proctors.
+    SeatedParents,
 }
 
 /// `n` tiny schools, each solved and compared with the enumeration of every timetable;
@@ -464,23 +580,41 @@ fn tiny_gate(n: usize, seed: u64, kind: Kind) -> String {
     let mut done = 0;
     let mut two_at_once = 0;
     let (mut seated_home, mut seated_mixed) = (0, 0);
+    let (mut parent_duty, mut child_kept, mut parent_clash) = (0, 0, 0);
+    let parents = matches!(kind, Kind::Parents | Kind::SeatedParents);
+    let seated = matches!(kind, Kind::Seated | Kind::SeatedParents);
     while done < n {
         let teachers = 2 + rng.below(3) as usize;
         let days = 1 + rng.below(2) as usize;
         let periods = 1 + rng.below(2) as usize;
         let grades = 1 + rng.below(2) as usize;
-        let text = if kind == Kind::Seated {
+        let text = if seated {
             let rooms = if rng.chance(70) { 2 } else { 1 };
             random_seated_school(&mut rng, teachers, days, periods, grades, rooms, true)
         } else {
             random_school(&mut rng, teachers, days, periods, grades, 1, true, kind == Kind::Electives)
         };
+        let text = if parents {
+            let count = 1 + rng.below(2) as usize;
+            add_parents(&mut rng, &text, seated, teachers, count)
+        } else {
+            text
+        };
         let Some(p) = parse(&text) else { continue };
         let total_posts: usize = (0..p.slots.len()).map(|s| p.posts(s)).sum();
-        if total_posts > 6 || total_posts == 0 {
+        // parents make more people to try at each post: fewer posts keep the enumeration short
+        if total_posts > if parents { 5 } else { 6 } || total_posts == 0 {
+            continue;
+        }
+        // in so small a school a parent is often down for more duties than its few rooms
+        // give (a clash in words): keep a quarter of those
+        if parents && (0..p.teachers.len()).any(|t| p.need(t) > p.parent_slots(t).len()) && !rng.chance(25) {
             continue;
         }
         done += 1;
+        if (0..p.slots.len()).any(|s| (0..p.teachers.len()).any(|t| p.child_binds(t, s))) {
+            child_kept += 1;
+        }
         if p.slots.iter().any(|s| s.exams.windows(2).any(|w| w[0].0 == w[1].0)) {
             two_at_once += 1;
         }
@@ -502,6 +636,9 @@ fn tiny_gate(n: usize, seed: u64, kind: Kind) -> String {
                 assigned += 1;
                 let r = check::check(&p, &duties);
                 assert!(r.ok(), "case {done}: checker refuses the answer: {:?}\n{text}", r.violations);
+                if duties.iter().any(|d| p.teachers[d.teacher].parent) {
+                    parent_duty += 1;
+                }
                 assert!(exists, "case {done}: assigned but enumeration finds no timetable\n{text}");
                 let own = cost_of(&p, &duties);
                 assert_eq!(cost, own, "case {done}: solver cost {cost} but the timetable costs {own}\n{text}");
@@ -521,6 +658,9 @@ fn tiny_gate(n: usize, seed: u64, kind: Kind) -> String {
                 assert!(!feasible(&sigs, &set), "case {done}: the rules {rules:?} can hold together\n{text}");
                 if reason.is_some() {
                     precheck += 1;
+                }
+                if set.iter().any(|o| matches!(o, Origin::Teacher(t) if p.teachers[*t].parent)) {
+                    parent_clash += 1;
                 }
                 if min {
                     minimal += 1;
@@ -548,6 +688,10 @@ fn tiny_gate(n: usize, seed: u64, kind: Kind) -> String {
     if kind == Kind::Electives {
         assert!(two_at_once * 3 >= n, "only {two_at_once} of {n} schools have a grade sitting two exams at once");
         line.push_str(&format!("; {two_at_once} with a grade sitting two exams at once"));
+    }
+    if parents {
+        assert!(parent_duty * 5 >= n && child_kept * 5 >= n && parent_clash * 20 >= n, "only {parent_duty}, {child_kept} and {parent_clash} of {n} schools with parents test what they are for");
+        line.push_str(&format!("; {parent_duty} answers with parents' duties, {child_kept} with a parent kept from their child's class's room, {parent_clash} clashes naming a parent's rule"));
     }
     if kind == Kind::Seated {
         assert!(seated_home * 10 >= n && seated_mixed * 3 >= n, "only {seated_home} and {seated_mixed} of {n} seated schools test what they are for");
@@ -650,6 +794,69 @@ fn random_schools_checked() {
     assert!(unknown * 50 <= n, "{unknown} of {n} random schools without an answer");
     println!(
         "random: {n} schools of 6 to 60 teachers in {:.1} s (slowest {:.2} s): {assigned} assigned and checked, {clash} clashes ({proofs} DRAT proofs replayed), {unknown} out of budget, {cuts} late Hall cuts",
+        t0.elapsed().as_secs_f64(),
+        slowest
+    );
+}
+
+/// Random schools with parent proctors (a fifth to a third as many as the teachers, half of
+/// them with rooms used period by period): every answer checked, its cost the timetable's,
+/// the teachers' shares even, the same seed the same JSON.
+#[test]
+fn random_parent_schools_checked() {
+    let n = env("PROCTOR_RANDOM", 300) / 3;
+    let mut rng = Rng(0x5EED_9AA0);
+    let t0 = Instant::now();
+    let (mut assigned, mut clash, mut proofs, mut unknown, mut cuts, mut parent_duties) = (0, 0, 0, 0, 0, 0);
+    let mut slowest = 0f64;
+    let mut k = 0;
+    while k < n {
+        let teachers = 6 + rng.below(55) as usize;
+        let days = 1 + rng.below(3) as usize;
+        let periods = 1 + rng.below(3) as usize;
+        let grades = 1 + rng.below(3) as usize;
+        let seated = k % 2 == 1;
+        let text = if seated {
+            let rooms = 2 + rng.below((teachers / 4).clamp(1, 14) as u64) as usize;
+            random_seated_school(&mut rng, teachers, days, periods, grades, rooms, false)
+        } else {
+            let rpg = 1 + rng.below(((teachers / grades) / 2).clamp(1, 8) as u64) as usize;
+            random_school(&mut rng, teachers, days, periods, grades, rpg, false, false)
+        };
+        let count = 1 + rng.below((teachers / 3) as u64) as usize;
+        let text = add_parents(&mut rng, &text, seated, teachers, count);
+        let Some(p) = parse(&text) else { continue };
+        k += 1;
+        let t = Instant::now();
+        let (answer, stats) = solve::solve(&p);
+        slowest = slowest.max(t.elapsed().as_secs_f64());
+        cuts += stats.late_cuts;
+        match answer {
+            Answer::Assigned { duties, cost, .. } => {
+                assigned += 1;
+                let r = check::check(&p, &duties);
+                assert!(r.ok(), "parents {k}: checker refuses: {:?}\n{text}", r.violations);
+                assert_eq!(cost, cost_of(&p, &duties), "parents {k}: cost differs\n{text}");
+                parent_duties += duties.iter().filter(|d| p.teachers[d.teacher].parent).count();
+            }
+            Answer::Conflict { proof, reason, rules, .. } => {
+                clash += 1;
+                assert!(!rules.is_empty() || reason.is_some());
+                if let Some(pr) = proof {
+                    proofs += 1;
+                    assert!(pr.verified, "parents {k}: DRAT proof does not replay\n{text}");
+                }
+            }
+            Answer::Unknown => unknown += 1,
+        }
+        if k % 25 == 0 {
+            assert_eq!(proctor::solve_json(&p), proctor::solve_json(&p), "parents {k}: not deterministic");
+        }
+    }
+    assert!(unknown * 50 <= n, "{unknown} of {n} schools with parents without an answer");
+    assert!(assigned * 4 >= n && parent_duties >= assigned, "only {assigned} of {n} schools with parents assigned ({parent_duties} parents' duties)");
+    println!(
+        "parents: {n} schools of 6 to 60 teachers with parent proctors in {:.1} s (slowest {:.2} s): {assigned} assigned and checked ({parent_duties} parents' duties), {clash} clashes ({proofs} DRAT proofs replayed), {unknown} out of budget, {cuts} late Hall cuts",
         t0.elapsed().as_secs_f64(),
         slowest
     );

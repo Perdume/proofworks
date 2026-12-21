@@ -134,7 +134,7 @@ pub fn assign(p: &Problem, room: &[Vec<bool>], hall: &[Vec<Option<usize>>]) -> R
             // whole slot so the caller stops
             return Err(Cut { slot: s, who: Vec::new(), bound: posts.len() });
         }
-        let ok = |t: usize, r: usize| p.room_ok(t, s, r);
+        let ok = |t: usize, r: usize, role: Role| p.post_ok(t, s, r, role);
         let w = p.weights;
         let cost: Vec<Vec<i64>> = who
             .iter()
@@ -142,7 +142,7 @@ pub fn assign(p: &Problem, room: &[Vec<bool>], hall: &[Vec<Option<usize>>]) -> R
                 posts
                     .iter()
                     .map(|&(r, role)| {
-                        if !ok(t, r) {
+                        if !ok(t, r, role) {
                             return FORBIDDEN;
                         }
                         let held = if role == Role::Chief { chief[t] } else { asst[t] };
@@ -183,9 +183,9 @@ pub fn assign(p: &Problem, room: &[Vec<bool>], hall: &[Vec<Option<usize>>]) -> R
 }
 
 /// A Hall violator of slot `s` (König from a teacher left unmatched), widened to every
-/// teacher whose allowed rooms lie in the same set.
+/// teacher whose allowed posts lie in the same set (a parent's are 부감독 posts only).
 fn violator(p: &Problem, s: usize, who: &[usize], posts: &[(usize, Role)], locked: &[usize]) -> Cut {
-    let adj: Vec<Vec<usize>> = who.iter().map(|&t| (0..posts.len()).filter(|&j| p.room_ok(t, s, posts[j].0)).collect()).collect();
+    let adj: Vec<Vec<usize>> = who.iter().map(|&t| (0..posts.len()).filter(|&j| p.post_ok(t, s, posts[j].0, posts[j].1)).collect()).collect();
     let mut owner: Vec<Option<usize>> = vec![None; posts.len()];
     fn augment(i: usize, adj: &[Vec<usize>], owner: &mut [Option<usize>], seen: &mut [bool]) -> bool {
         for &j in &adj[i] {
@@ -227,40 +227,31 @@ fn violator(p: &Problem, s: usize, who: &[usize], posts: &[(usize, Role)], locke
             }
         }
     }
-    let rooms_q: Vec<usize> = {
-        let mut v: Vec<usize> = (0..posts.len()).filter(|&j| post_seen[j]).map(|j| posts[j].0).collect();
-        v.sort();
-        v.dedup();
-        v
-    };
+    // the posts reached: everyone whose open posts all lie there is in the set (a teacher
+    // reaches all posts of a room, so for teachers alone these are whole rooms)
     let bound = post_seen.iter().filter(|b| **b).count();
-    let open: Vec<usize> = {
-        let mut v: Vec<usize> = posts.iter().map(|x| x.0).collect();
-        v.sort();
-        v.dedup();
-        v
-    };
-    let wide: Vec<usize> = (0..p.teachers.len()).filter(|t| !locked.contains(t)).filter(|&t| open.iter().all(|&r| !p.room_ok(t, s, r) || rooms_q.contains(&r))).collect();
+    let wide: Vec<usize> = (0..p.teachers.len()).filter(|t| !locked.contains(t)).filter(|&t| (0..posts.len()).all(|j| post_seen[j] || !p.post_ok(t, s, posts[j].0, posts[j].1))).collect();
     Cut { slot: s, who: wide, bound }
 }
 
 /// Whether every slot's room proctors (`room[t][s]`) can be given rooms under the rules
-/// that are on (`homeroom(s)`, `subject(s)`) and the locks that are on (`lock(i)`): a
-/// maximum matching per slot (Kuhn). Used to confirm that a clash is minimal.
-pub fn matchable(p: &Problem, room: &[Vec<bool>], homeroom: &dyn Fn(usize) -> bool, subject: &dyn Fn(usize) -> bool, lock: &dyn Fn(usize) -> bool) -> bool {
+/// that are on (`homeroom(s)`, `subject(s)`, a parent's own `teacher(t)`: their child's
+/// class) and the locks that are on (`lock(i)`): a maximum matching per slot (Kuhn). A
+/// parent takes only 부감독 posts whatever is on. Used to confirm that a clash is minimal.
+pub fn matchable(p: &Problem, room: &[Vec<bool>], homeroom: &dyn Fn(usize) -> bool, subject: &dyn Fn(usize) -> bool, lock: &dyn Fn(usize) -> bool, teacher: &dyn Fn(usize) -> bool) -> bool {
     use crate::problem::SubjectRule;
     for s in 0..p.slots.len() {
-        let mut posts: Vec<usize> = Vec::new();
+        let mut posts: Vec<(usize, Role)> = Vec::new();
         for r in 0..p.rooms.len() {
-            for _ in 0..p.room_size(s, r) {
-                posts.push(r);
+            for k in 0..p.room_size(s, r) {
+                posts.push((r, post_role(p, s, r, k)));
             }
         }
         let mut locked: Vec<usize> = Vec::new();
         for (i, l) in p.locks.iter().enumerate() {
             if l.slot == s && lock(i) {
                 if let Place::Room(r) = l.place {
-                    if let Some(k) = posts.iter().position(|&x| x == r) {
+                    if let Some(k) = posts.iter().position(|&x| x == (r, l.role)) {
                         posts.remove(k);
                         locked.push(l.teacher);
                     }
@@ -268,7 +259,12 @@ pub fn matchable(p: &Problem, room: &[Vec<bool>], homeroom: &dyn Fn(usize) -> bo
             }
         }
         let who: Vec<usize> = (0..p.teachers.len()).filter(|&t| room[t][s] && !locked.contains(&t)).collect();
-        let ok = |t: usize, r: usize| !(subject(s) && p.own_subject == SubjectRule::Grade && p.subject_blocks_room(t, s, r)) && !(homeroom(s) && p.homeroom && p.is_homeroom(t, s, r));
+        let ok = |t: usize, (r, role): (usize, Role)| {
+            if p.teachers[t].parent {
+                return role == Role::Assistant && !(teacher(t) && p.is_homeroom(t, s, r));
+            }
+            !(subject(s) && p.own_subject == SubjectRule::Grade && p.subject_blocks_room(t, s, r)) && !(homeroom(s) && p.homeroom && p.is_homeroom(t, s, r))
+        };
         let adj: Vec<Vec<usize>> = who.iter().map(|&t| (0..posts.len()).filter(|&j| ok(t, posts[j])).collect()).collect();
         let mut owner: Vec<Option<usize>> = vec![None; posts.len()];
         fn augment(i: usize, adj: &[Vec<usize>], owner: &mut [Option<usize>], seen: &mut [bool]) -> bool {
