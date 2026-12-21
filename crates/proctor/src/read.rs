@@ -8,6 +8,9 @@
 //! (`09:00~09:50`). Dates left empty under a date (merged cells) carry down.
 //! Teachers: `이름 | 과목 | 담임 | 감면 | 제외` (more `제외`-like columns are joined).
 //! Rooms: `고사실 | 학년 | 정감독 | 부감독`; a row named `...복도...` is a corridor duty.
+//! Room use (a seating, students away from their own classrooms): `날짜 | 교시 | 고사실 |
+//! 정감독 | 부감독 | 과목 | 반`, a row per room in use in a period (`감독` alone: 정 1, the
+//! rest 부; 과목 empty or `자습`: students studying); a room named here needs no grade.
 
 use ooxml::{Fill, Look, SheetOptions, Value, WorkbookWriter};
 
@@ -64,6 +67,25 @@ pub struct RoomRow {
     pub hall: bool,
 }
 
+/// One room in use in one period, as read (a seating's rooms).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UseRow {
+    /// Day as written (a date in `YYYY-MM-DD` when the cell was an Excel date).
+    pub day: String,
+    /// Period.
+    pub period: u32,
+    /// Room.
+    pub room: String,
+    /// 정감독.
+    pub chief: usize,
+    /// 부감독.
+    pub assistant: usize,
+    /// Exams sat there (empty: students studying).
+    pub subjects: Vec<String>,
+    /// Classes whose students sit there, as written (`1-3`).
+    pub classes: Vec<String>,
+}
+
 /// Everything found in a file.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Imported {
@@ -75,6 +97,8 @@ pub struct Imported {
     pub teachers: Vec<TeacherRow>,
     /// Rooms and corridors.
     pub rooms: Vec<RoomRow>,
+    /// Rooms in use period by period (a seating).
+    pub uses: Vec<UseRow>,
     /// `(sheet, kind, rows)` for each table used.
     pub found: Vec<(String, &'static str, usize)>,
     /// Notes.
@@ -84,7 +108,7 @@ pub struct Imported {
 type Table = Vec<Vec<String>>;
 
 /// Read a file (or pasted text). `kind` forces the table kind for text without headings:
-/// `timetable`, `teachers` or `rooms`.
+/// `timetable`, `teachers`, `rooms` or `uses`.
 pub fn read(bytes: &[u8], kind: Option<&str>) -> Result<Imported, String> {
     if bytes.len() > MAX_INPUT {
         return Err("파일이 너무 커요(16 MB까지)".into());
@@ -105,26 +129,39 @@ pub fn read(bytes: &[u8], kind: Option<&str>) -> Result<Imported, String> {
         if rows.iter().all(|r| r.iter().all(String::is_empty)) {
             continue;
         }
-        let forced = kind.filter(|k| matches!(*k, "timetable" | "teachers" | "rooms"));
+        let forced = kind.filter(|k| matches!(*k, "timetable" | "teachers" | "rooms" | "uses"));
         let (k, header) = match classify(&rows) {
             Some((k, h)) if forced.is_none_or(|f| f == k) => (k, Some(h)),
             _ => match forced {
-                Some(f) => (if f == "timetable" { "timetable" } else if f == "teachers" { "teachers" } else { "rooms" }, None),
+                Some(f) => (["timetable", "teachers", "uses"].into_iter().find(|x| *x == f).unwrap_or("rooms"), None),
                 None => continue,
             },
         };
-        let before = (out.exams.len(), out.teachers.len(), out.rooms.len());
+        let before = (out.exams.len(), out.teachers.len(), out.rooms.len(), out.uses.len());
         match k {
             "timetable" => timetable(&rows, header, &mut out),
             "teachers" => teachers(&rows, header, &mut out),
+            "uses" => uses(&rows, header, &mut out),
             _ => rooms(&rows, header, &mut out),
         }
         let n = match k {
             "timetable" => out.exams.len() - before.0,
             "teachers" => out.teachers.len() - before.1,
+            "uses" => out.uses.len() - before.3,
             _ => out.rooms.len() - before.2,
         };
         out.found.push((name, k, n));
+    }
+    // a room without a grade is fine when the room use names it (a seating's room)
+    let mut i = 0;
+    while i < out.rooms.len() {
+        let x = &out.rooms[i];
+        if !x.hall && x.grades.is_empty() && !out.uses.iter().any(|u| u.room == x.name) {
+            out.warnings.push(format!("고사실 {}의 학년을 모르겠어요: 학년 칸을 채워 주세요", x.name));
+            out.rooms.remove(i);
+        } else {
+            i += 1;
+        }
     }
     if out.found.is_empty() {
         return Err("시험 시간표, 교사 명단, 고사실 표를 찾지 못했어요. 첫 줄에 '날짜·교시·1학년', '이름·과목·담임', '고사실·학년·정감독' 같은 제목을 넣거나 양식을 받아 써 주세요".into());
@@ -317,6 +354,27 @@ fn role(kind: &str, h: &str) -> Option<&'static str> {
                 None
             }
         }
+        "uses" => {
+            if has(&["교시", "period"]) {
+                Some("period")
+            } else if has(&["날짜", "일자", "시험일", "date"]) || h == "날" || h == "일" {
+                Some("day")
+            } else if has(&["고사실", "교실", "장소", "시험실"]) {
+                Some("name")
+            } else if has(&["정감독"]) || h == "정" {
+                Some("chief")
+            } else if has(&["부감독"]) || h == "부" {
+                Some("assistant")
+            } else if h == "감독" || has(&["감독수", "감독인원", "감독합계"]) {
+                Some("staff")
+            } else if has(&["과목", "교과", "subject"]) {
+                Some("subjects")
+            } else if h == "반" || has(&["학생반", "학급", "class"]) {
+                Some("classes")
+            } else {
+                None
+            }
+        }
         _ => {
             if has(&["고사실", "교실", "장소", "시험실"]) {
                 Some("name")
@@ -339,11 +397,14 @@ fn role(kind: &str, h: &str) -> Option<&'static str> {
 fn classify(rows: &Table) -> Option<(&'static str, usize)> {
     let mut best: Option<(&'static str, usize, usize)> = None;
     for (i, row) in rows.iter().enumerate().take(8) {
-        for kind in ["timetable", "teachers", "rooms"] {
+        // a list of students (학번) is none of these
+        let students = row.iter().any(|c| norm(c) == "학번");
+        for kind in ["timetable", "teachers", "rooms", "uses"] {
             let roles: Vec<&str> = row.iter().filter_map(|c| role(kind, c)).collect();
             let ok = match kind {
                 "timetable" => roles.contains(&"period") && (roles.contains(&"gradecol") || (roles.contains(&"grade") && roles.contains(&"subject"))),
-                "teachers" => roles.contains(&"name") && roles.len() >= 2,
+                "teachers" => !students && roles.contains(&"name") && roles.len() >= 2,
+                "uses" => ["name", "period", "day"].iter().all(|r| roles.contains(r)) && ["chief", "assistant", "staff"].iter().any(|r| roles.contains(r)),
                 _ => roles.contains(&"name") && (roles.contains(&"chief") || roles.contains(&"assistant") || roles.contains(&"grade")),
             };
             if ok && best.is_none_or(|b| roles.len() > b.2) {
@@ -466,18 +527,88 @@ fn rooms(rows: &Table, header: Option<usize>, out: &mut Imported) {
         };
         let hall = name.contains("복도");
         let grades: Vec<u32> = text::split_list(cell(row, find("grade"))).iter().filter_map(|x| text::first_number(x)).collect();
+        // no grade: kept for now, a seating's room use may name it (see `read`)
         let grades = if grades.is_empty() && !hall { text::class_key(name).map(|k| vec![k.0]).unwrap_or_default() } else { grades };
-        if !hall && grades.is_empty() {
-            out.warnings.push(format!("고사실 {name}의 학년을 모르겠어요: 학년 칸을 채워 주세요"));
-            continue;
-        }
         let chief = if hall { n(find("count").or(find("chief")), 1) } else { n(find("chief"), 1) };
         out.rooms.push(RoomRow { name: name.to_string(), grades, chief, assistant: if hall { 0 } else { n(find("assistant"), 0) }, hall });
     }
 }
 
+fn uses(rows: &Table, header: Option<usize>, out: &mut Imported) {
+    let (start_row, cols): (usize, Vec<Option<&str>>) = match header {
+        Some(h) => (h + 1, rows[h].iter().map(|c| role("uses", c)).collect()),
+        None => (0, vec![Some("day"), Some("period"), Some("name"), Some("chief"), Some("assistant"), Some("subjects"), Some("classes")]),
+    };
+    let find = |r: &str| cols.iter().position(|c| *c == Some(r));
+    let posts = find("chief").is_some() || find("assistant").is_some();
+    let mut day = String::new();
+    for (n, row) in rows.iter().enumerate().skip(start_row) {
+        let d = cell(row, find("day")).trim();
+        if !d.is_empty() {
+            day = d.to_string();
+        }
+        let room = cell(row, find("name")).trim();
+        if room.is_empty() {
+            continue;
+        }
+        let Some(period) = text::first_number(cell(row, find("period"))) else {
+            out.warnings.push(format!("고사실 사용 {}번째 줄의 교시 '{}'을(를) 읽지 못했어요", n + 1, cell(row, find("period"))));
+            continue;
+        };
+        if day.is_empty() {
+            out.warnings.push(format!("고사실 사용 {}번째 줄에 날짜가 없어요", n + 1));
+            continue;
+        }
+        let num = |c: Option<usize>, d: usize| {
+            let s = cell(row, c).trim();
+            if s.is_empty() { d } else { text::first_number(s).map_or(d, |x| x as usize) }
+        };
+        // 정 and 부 as written, or one 감독 count: 정 1, the rest 부
+        let (chief, assistant) = if posts {
+            (num(find("chief"), if find("chief").is_some() { 0 } else { 1 }), num(find("assistant"), 0))
+        } else {
+            let all = num(find("staff"), 1);
+            (all.min(1), all.saturating_sub(1))
+        };
+        let subjects: Vec<String> = text::split_exams(cell(row, find("subjects"))).into_iter().filter(|x| !matches!(x.as_str(), "자습" | "-" | "없음")).collect();
+        let classes = text::split_list(cell(row, find("classes")));
+        out.uses.push(UseRow { day: day.clone(), period, room: room.to_string(), chief: chief.min(9), assistant: assistant.min(9), subjects, classes });
+    }
+}
+
+fn use_json(m: &mut String, u: &UseRow) {
+    m.push_str("{\"day\":");
+    push_str(m, &u.day);
+    m.push_str(&format!(",\"period\":{},\"chief\":{},\"assistant\":{},\"subjects\":[", u.period, u.chief, u.assistant));
+    for (k, s) in u.subjects.iter().enumerate() {
+        if k > 0 {
+            m.push(',');
+        }
+        push_str(m, s);
+    }
+    m.push_str("],\"classes\":[");
+    for (k, s) in u.classes.iter().enumerate() {
+        if k > 0 {
+            m.push(',');
+        }
+        push_str(m, s);
+    }
+    m.push_str("]}");
+}
+
+fn uses_json(m: &mut String, r: &Imported, room: &str) {
+    m.push_str(",\"uses\":[");
+    for (k, u) in r.uses.iter().filter(|u| u.room == room).enumerate() {
+        if k > 0 {
+            m.push(',');
+        }
+        use_json(m, u);
+    }
+    m.push(']');
+}
+
 /// What was read, as JSON in the problem's own shapes (`exams`, `teachers`, `rooms`,
-/// `halls`), plus `found` and `warnings`.
+/// `halls`), plus `found` and `warnings`. A room in the room use carries its `uses`.
 pub fn to_json(r: &Imported) -> String {
     let mut m = String::from("{\"format\":");
     push_str(&mut m, r.format);
@@ -531,7 +662,28 @@ pub fn to_json(r: &Imported) -> String {
         first = false;
         m.push_str("{\"name\":");
         push_str(&mut m, &x.name);
-        m.push_str(&format!(",\"grade\":{},\"chief\":{},\"assistant\":{}}}", x.grades.first().copied().unwrap_or(0), x.chief, x.assistant));
+        m.push_str(&format!(",\"grade\":{},\"chief\":{},\"assistant\":{}", x.grades.first().copied().unwrap_or(0), x.chief, x.assistant));
+        if r.uses.iter().any(|u| u.room == x.name) {
+            uses_json(&mut m, r, &x.name);
+        }
+        m.push('}');
+    }
+    // rooms named only in the room use, in the order they first appear
+    let mut named: Vec<&str> = Vec::new();
+    for u in &r.uses {
+        if !named.contains(&u.room.as_str()) && !r.rooms.iter().any(|x| !x.hall && x.name == u.room) {
+            named.push(&u.room);
+        }
+    }
+    for name in named {
+        if !first {
+            m.push(',');
+        }
+        first = false;
+        m.push_str("{\"name\":");
+        push_str(&mut m, name);
+        uses_json(&mut m, r, name);
+        m.push('}');
     }
     m.push_str("],\"halls\":[");
     let mut first = true;

@@ -37,7 +37,7 @@ fn cell_of(p: &Problem, d: &Duty) -> String {
 
 /// The timetables as an `.xlsx`: `교사별` (a row per teacher, a column per exam period, and
 /// their totals) and `고사실별` (a row per room and corridor, the subject each grade sits
-/// above its rooms).
+/// above its rooms; a seating's rooms with the exams sat in each room that period).
 pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
     let bold = Look { bold: true, ..Look::default() };
     let head = Look { fill: Fill::Changed, bold: true, text: true };
@@ -86,7 +86,8 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
         .collect();
     for (t, x) in p.teachers.iter().enumerate() {
         let subjects = x.subjects.join(", ");
-        let homeroom = x.homeroom.map(|r| p.rooms[r].name.clone()).unwrap_or_default();
+        // with a seating the class is what counts, room or not
+        let homeroom = x.homeroom.map(|r| p.rooms[r].name.clone()).or_else(|| x.class.filter(|_| p.seated()).map(text::class_name)).unwrap_or_default();
         let mut row: Vec<(Value, Look)> = vec![(Value::Text(&x.name), plain), (Value::Text(&subjects), plain), (Value::Text(&homeroom), plain)];
         for s in 0..ns {
             let c = &cells[t][s];
@@ -117,7 +118,7 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
             .collect::<Vec<_>>()
             .join(", ")
     };
-    let mut grades: Vec<u32> = p.rooms.iter().map(|r| r.grade).collect();
+    let mut grades: Vec<u32> = p.rooms.iter().filter(|r| r.uses.is_empty()).map(|r| r.grade).collect();
     grades.sort();
     grades.dedup();
     for g in grades {
@@ -128,8 +129,34 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
             row.push((Value::Text(&subj[s]), shade));
         }
         w.push_row_styled(&row);
-        for (r, room) in p.rooms.iter().enumerate().filter(|(_, x)| x.grade == g) {
+        for (r, room) in p.rooms.iter().enumerate().filter(|(_, x)| x.uses.is_empty() && x.grade == g) {
             let cells: Vec<String> = (0..ns).map(|s| if p.room_active(s, r) { names(s, Place::Room(r)) } else { "-".into() }).collect();
+            let mut row: Vec<(Value, Look)> = vec![(Value::Text(&room.name), bold)];
+            for c in &cells {
+                row.push((Value::Text(c), plain));
+            }
+            w.push_row_styled(&row);
+        }
+    }
+    // rooms of a seating: the exams sat in each room that period, then who watches it
+    if p.seated() {
+        let mut row: Vec<(Value, Look)> = vec![(Value::Text("고사실 배정"), shade)];
+        let used: Vec<String> = (0..ns).map(|s| format!("고사실 {}곳", (0..p.rooms.len()).filter(|&r| !p.rooms[r].uses.is_empty() && p.room_active(s, r)).count())).collect();
+        for c in &used {
+            row.push((Value::Text(c), shade));
+        }
+        w.push_row_styled(&row);
+        for (r, room) in p.rooms.iter().enumerate().filter(|(_, x)| !x.uses.is_empty()) {
+            let cells: Vec<String> = (0..ns)
+                .map(|s| {
+                    if !p.room_active(s, r) {
+                        return "-".into();
+                    }
+                    let exams = p.room_exams(s, r);
+                    let what = if exams.is_empty() { "자습".to_string() } else { exams.join(", ") };
+                    format!("{what}: {}", names(s, Place::Room(r)))
+                })
+                .collect();
             let mut row: Vec<(Value, Look)> = vec![(Value::Text(&room.name), bold)];
             for c in &cells {
                 row.push((Value::Text(c), plain));

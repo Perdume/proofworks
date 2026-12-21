@@ -251,7 +251,27 @@ pub fn info_json(m: &mut String, p: &Problem) {
         }
         m.push_str("{\"kind\":\"room\",\"name\":");
         push_str(m, &room.name);
-        m.push_str(&format!(",\"grade\":{},\"chief\":{},\"assistant\":{}}}", room.grade, room.chief, room.assistant));
+        m.push_str(&format!(",\"grade\":{},\"chief\":{},\"assistant\":{}", room.grade, room.chief, room.assistant));
+        if !room.uses.is_empty() {
+            // slot by slot: null where the room is not used
+            m.push_str(",\"uses\":[");
+            for (s, u) in room.uses.iter().enumerate() {
+                if s > 0 {
+                    m.push(',');
+                }
+                let Some(u) = u else {
+                    m.push_str("null");
+                    continue;
+                };
+                m.push_str(&format!("{{\"chief\":{},\"assistant\":{},\"subjects\":", u.chief, u.assistant));
+                strings_json(m, &u.subjects);
+                m.push_str(",\"classes\":");
+                strings_json(m, &u.classes.iter().map(|&c| text::class_name(c)).collect::<Vec<_>>());
+                m.push('}');
+            }
+            m.push(']');
+        }
+        m.push('}');
     }
     for (h, hall) in p.halls.iter().enumerate() {
         if h > 0 || !p.rooms.is_empty() {
@@ -428,13 +448,15 @@ pub fn solve_json(p: &Problem) -> String {
 /// Rule summary in words (for the command line and the page's 규칙 줄).
 pub fn rules_words(p: &Problem) -> Vec<String> {
     let mut v = Vec::new();
+    let seated = p.seated();
     match p.own_subject {
         SubjectRule::Slot => v.push("자기 과목 시험 시간에는 감독하지 않아요".to_string()),
+        SubjectRule::Grade if seated => v.push("자기 과목 시험을 보는 고사실은 감독하지 않아요".to_string()),
         SubjectRule::Grade => v.push("자기 과목 시험을 보는 학년은 감독하지 않아요".to_string()),
         SubjectRule::Off => {}
     }
     if p.homeroom {
-        v.push("담임 반 고사실은 감독하지 않아요".to_string());
+        v.push(if seated { "담임 반 학생이 있는 고사실은 감독하지 않아요" } else { "담임 반 고사실은 감독하지 않아요" }.to_string());
     }
     if p.max_day > 0 {
         v.push(format!("하루 최대 {}번", p.max_day));
@@ -449,7 +471,7 @@ pub fn rules_words(p: &Problem) -> Vec<String> {
 pub fn duty_cell(p: &Problem, d: &Duty) -> String {
     match d.place {
         Place::Room(r) => {
-            if p.rooms[r].assistant > 0 {
+            if p.has_assistant(d.slot, r) {
                 format!("{} {}", p.rooms[r].name, if d.role == problem::Role::Chief { "정" } else { "부" })
             } else {
                 p.rooms[r].name.clone()

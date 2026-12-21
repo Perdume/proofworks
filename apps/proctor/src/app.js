@@ -122,7 +122,8 @@ function setData(d, note) {
   }
   if (d.times) for (const [k, v] of Object.entries(d.times)) S.times[k] = v;
   if (d.teachers && d.teachers.length) S.teachers = d.teachers.map(teacherRow).filter((t) => t.name);
-  if (d.rooms && d.rooms.length) S.rooms = d.rooms.map((r) => ({ name: r.name, grade: r.grade, chief: r.chief ?? 1, assistant: r.assistant ?? 0 }));
+  // a seating's rooms (고사실 사용) carry their use period by period
+  if (d.rooms && d.rooms.length) S.rooms = d.rooms.map((r) => ({ name: r.name, grade: r.grade ?? 0, chief: r.chief ?? 1, assistant: r.assistant ?? 0, ...(Array.isArray(r.uses) ? { uses: r.uses } : {}) }));
   if (d.halls && (d.halls.length || (d.rooms && d.rooms.length))) S.halls = d.halls.map((h) => ({ name: h.name, grades: h.grades || [], count: h.count ?? 1 }));
   if (d.rules) S.rules = { ...S.rules, ...d.rules };
   if (d.title) S.title = d.title;
@@ -209,7 +210,9 @@ async function openWork(w, name) {
   renderTech({ stats: {} });
   st.textContent = `작업 파일 ${name}을(를) 열었어요: 시간표, 명단, 규칙, 배정${S.locks.length ? `, 고정 ${S.locks.length}칸` : ''}`;
 }
-const kindWord = (k) => ({ timetable: '시험 시간표', teachers: '교사 명단', rooms: '고사실' })[k] || k;
+const kindWord = (k) => ({ timetable: '시험 시간표', teachers: '교사 명단', rooms: '고사실', uses: '고사실 사용' })[k] || k;
+/** The rooms come from a seating: each room has its own exams and posts period by period. */
+const seated = () => S.rooms.some((r) => Array.isArray(r.uses));
 async function takePaste() {
   const text = $('paste').value;
   if (!text.trim()) return;
@@ -265,18 +268,28 @@ function renderData() {
     <td><button type="button" class="x" data-del="${i}" aria-label="${esc(t.name)} 빼기">✕</button></td></tr>`).join('');
   // rooms
   const posts = info ? info.slots.map((s) => s.posts) : [];
-  const roomGrades = [...new Set(S.rooms.map((r) => +r.grade))].sort((a, b) => a - b);
+  const roomGrades = [...new Set(S.rooms.filter((r) => !r.uses).map((r) => +r.grade))].sort((a, b) => a - b);
+  const used = S.rooms.filter((r) => r.uses);
   $('sum-rooms').innerHTML = (S.rooms.length || S.halls.length)
-    ? `고사실 ${S.rooms.length}개(${roomGrades.map((g) => `${g}학년 ${S.rooms.filter((r) => +r.grade === g).length}`).join(', ')})` +
-      (S.rooms.some((r) => +r.assistant > 0) ? ` · 부감독 있는 곳 ${S.rooms.filter((r) => +r.assistant > 0).length}` : '') +
+    ? (used.length ? `고사실 ${S.rooms.length}개(고사실 배정: 교시마다 그 방의 시험 과목과 정·부감독 수대로)`
+      : `고사실 ${S.rooms.length}개(${roomGrades.map((g) => `${g}학년 ${S.rooms.filter((r) => +r.grade === g).length}`).join(', ')})` +
+      (S.rooms.some((r) => +r.assistant > 0) ? ` · 부감독 있는 곳 ${S.rooms.filter((r) => +r.assistant > 0).length}` : '')) +
       (S.halls.length ? ` · 복도 ${S.halls.length}곳` : '') + (posts.length ? `<span class="w">교시마다 감독 ${Math.min(...posts)}~${Math.max(...posts)}명이 필요해요</span>` : '')
     : '<span class="w">고사실이 없어요. 아래 \'학년별 반 수로 만들기\'를 써 주세요</span>';
+  const useWords = (r) => {
+    const on = r.uses.filter((u) => +u.chief + +u.assistant > 0);
+    return `교시 ${on.length}개에 감독 ${on.reduce((a, u) => a + +u.chief + +u.assistant, 0)}명(고사실 사용대로)`;
+  };
   $('room-rows').innerHTML = S.rooms.map((r, i) => `<tr data-i="${i}">
-    <td><input data-k="name" value="${esc(r.name)}" aria-label="고사실" class="n"></td>
+    <td><input data-k="name" value="${esc(r.name)}" aria-label="고사실" class="n"></td>` +
+    (r.uses ? `<td colspan="3" class="w">${esc(useWords(r))}</td>` : `
     <td><input data-k="grade" type="number" min="1" max="12" value="${esc(r.grade)}" aria-label="학년"></td>
     <td><input data-k="chief" type="number" min="0" max="9" value="${esc(r.chief)}" aria-label="정감독 수"></td>
-    <td><input data-k="assistant" type="number" min="0" max="9" value="${esc(r.assistant)}" aria-label="부감독 수"></td>
+    <td><input data-k="assistant" type="number" min="0" max="9" value="${esc(r.assistant)}" aria-label="부감독 수"></td>`) + `
     <td><button type="button" class="x" data-del="${i}" aria-label="${esc(r.name)} 빼기">✕</button></td></tr>`).join('');
+  // with a seating the rules read by room: the room's own exams, its students' classes
+  $('r-subject').options[1].textContent = used.length ? '그 과목 시험 보는 고사실만 피하기' : '그 과목 시험 보는 학년만 피하기';
+  $('r-homeroom-text').textContent = used.length ? '담임 반 학생이 있는 고사실은 감독하지 않기' : '담임 반 고사실은 감독하지 않기';
   $('hall-rows').innerHTML = S.halls.map((h, i) => `<tr data-i="${i}">
     <td><input data-k="name" value="${esc(h.name)}" aria-label="복도 감독 이름"></td>
     <td><input data-k="grades" value="${esc((h.grades || []).join(', '))}" aria-label="맡는 학년" class="n" placeholder="모두"></td>
@@ -449,8 +462,8 @@ function show(m, running) {
 function rulesWords() {
   const v = [];
   if (S.rules.own_subject === 'slot') v.push('자기 과목 시험 시간에는 감독하지 않아요');
-  if (S.rules.own_subject === 'grade') v.push('자기 과목 시험 보는 학년은 감독하지 않아요');
-  if (S.rules.homeroom) v.push('담임 반 고사실은 감독하지 않아요');
+  if (S.rules.own_subject === 'grade') v.push(seated() ? '자기 과목 시험 보는 고사실은 감독하지 않아요' : '자기 과목 시험 보는 학년은 감독하지 않아요');
+  if (S.rules.homeroom) v.push(seated() ? '담임 반 학생이 있는 고사실은 감독하지 않아요' : '담임 반 고사실은 감독하지 않아요');
   v.push('빠지는 날짜·교시와 감독 면제를 지켰어요');
   if (+S.rules.max_per_day) v.push(`하루 최대 ${S.rules.max_per_day}번`);
   if (+S.rules.max_consecutive) v.push(`연속 최대 ${S.rules.max_consecutive}교시`);
@@ -462,7 +475,7 @@ function fixFor(r) {
   switch (r.kind) {
     case 'daily': return b('daily', `하루 최대 ${+S.rules.max_per_day + 1}번으로`);
     case 'run': return b('run', `연속 최대 ${+S.rules.max_consecutive + 1}교시로`);
-    case 'subject': return S.rules.own_subject === 'slot' ? b('subject', '그 학년만 피하기로') : b('subject-off', '자기 과목 규칙 끄기');
+    case 'subject': return S.rules.own_subject === 'slot' ? b('subject', seated() ? '그 고사실만 피하기로' : '그 학년만 피하기로') : b('subject-off', '자기 과목 규칙 끄기');
     case 'homeroom': return b('homeroom', '담임 반 피하기 끄기');
     case 'lock': return b('lock', '이 고정 풀기');
     default: return '';
@@ -496,10 +509,12 @@ function renderResult() {
   const bad = new Set((S.check?.violations || []).map((v) => `${v.slot}|${v.teacher}`));
   const viol = S.check?.violations || [];
   $('violations').innerHTML = viol.length ? viol.slice(0, 30).map((v) => `<li>${esc(v.text)}</li>`).join('') : (S.edited ? '<li class="good">고친 감독표도 규칙을 모두 지켜요</li>' : '');
+  // 정·부 told apart where the room has 부감독 (that period, for a seating's room)
+  const twoRoles = (p, si) => (p.uses ? (p.uses[si]?.assistant || 0) > 0 : p.assistant > 0);
   const cellOf = (d) => {
     const p = info.places[d.place];
     if (p.kind === 'hall') return p.name;
-    return p.assistant > 0 ? `${p.name} ${d.role === 'chief' ? '정' : '부'}` : p.name;
+    return twoRoles(p, d.slot) ? `${p.name} ${d.role === 'chief' ? '정' : '부'}` : p.name;
   };
   const head = info.slots.map((s, i) => `<th scope="col">${esc(info.days[s.day].label)}<small>${s.period}교시</small></th>`).join('');
   if (S.tab === 'teacher') {
@@ -518,14 +533,15 @@ function renderResult() {
     $('by-teacher').innerHTML = `<div class="legend"><span class="lc">정감독</span><span class="la">부감독</span><span class="lh">복도</span><span class="lx">빠지는 시간</span></div>` +
       `<table class="tt"><thead><tr><th class="name" scope="col">이름</th>${head}<th scope="col">합계</th></tr></thead><tbody>${rows}</tbody></table>`;
   } else if (S.tab === 'room') {
-    const grades = [...new Set(info.places.filter((p) => p.kind === 'room').map((p) => p.grade))].sort((a, b) => a - b);
+    const grades = [...new Set(info.places.filter((p) => p.kind === 'room' && !p.uses).map((p) => p.grade))].sort((a, b) => a - b);
     const names = info.teachers.map((t) => t.name);
     const placeRow = (pi) => {
       const p = info.places[pi];
       const cells = info.slots.map((s, si) => {
         const here = S.duties.map((d, i) => [d, i]).filter(([d]) => d.slot === si && d.place === pi).sort((a, b) => (a[0].role > b[0].role ? 1 : -1));
         if (!here.length) return '<td class="none">-</td>';
-        return `<td>${here.map(([d, i]) => `<div class="post"><span class="role">${d.role === 'assistant' ? '부' : d.role === 'hall' ? '' : (p.assistant > 0 ? '정' : '')}</span>` +
+        const what = p.uses?.[si] ? `<div class="subj">${esc(p.uses[si].subjects.join(', ') || '자습')}</div>` : '';
+        return `<td>${what}${here.map(([d, i]) => `<div class="post"><span class="role">${d.role === 'assistant' ? '부' : d.role === 'hall' ? '' : (twoRoles(p, si) ? '정' : '')}</span>` +
           `<button type="button" class="cell duty ${d.role}${bad.has(`${si}|${d.teacher}`) ? ' bad' : ''}" data-edit="${i}" title="${esc(s.label)} ${esc(p.name)}: 눌러서 바꾸기">${esc(names[d.teacher])}</button>` +
           `<button type="button" class="pin" data-lock="${i}" aria-pressed="${isLocked(d)}" aria-label="고정">📌</button></div>`).join('')}</td>`;
       }).join('');
@@ -534,7 +550,13 @@ function renderResult() {
     let body = '';
     for (const g of grades) {
       body += `<tr class="grade"><th scope="row" class="name">${g}학년 시험</th>${info.slots.map((s) => `<td>${esc(examsOf(s, g))}</td>`).join('')}</tr>`;
-      info.places.forEach((p, pi) => { if (p.kind === 'room' && p.grade === g) body += placeRow(pi); });
+      info.places.forEach((p, pi) => { if (p.kind === 'room' && !p.uses && p.grade === g) body += placeRow(pi); });
+    }
+    if (info.places.some((p) => p.uses)) {
+      // a seating's rooms: each cell names the exams sat there that period
+      const count = (si) => info.places.filter((p) => p.uses?.[si]).length;
+      body += `<tr class="grade"><th scope="row" class="name">고사실 배정</th>${info.slots.map((s, si) => `<td>고사실 ${count(si)}곳</td>`).join('')}</tr>`;
+      info.places.forEach((p, pi) => { if (p.uses) body += placeRow(pi); });
     }
     if (info.places.some((p) => p.kind === 'hall')) {
       body += `<tr class="grade"><th scope="row" class="name">복도 감독</th>${info.slots.map(() => '<td></td>').join('')}</tr>`;

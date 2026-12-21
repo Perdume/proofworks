@@ -323,10 +323,12 @@ pub fn precheck(p: &Problem) -> Option<Answer> {
             }
             let ok = (0..nt).filter(|&t| p.can_work(t, s) && !p.subject_blocks_hall(t, s, h)).count();
             if ok < k {
-                return Some(conflict(
-                    vec![Origin::Need(s), Origin::Subject(s)],
-                    format!("{} {}에는 {k}명이 필요한데, 자기 과목 시험이 아닌 선생님이 {ok}명뿐이에요", p.slot_label(s), p.halls[h].name),
-                ));
+                // those away then could have taken it: their days off are part of the clash
+                let away: Vec<usize> = (0..nt).filter(|&t| p.away(t, s) && !p.subject_blocks_slot(t, s) && !p.subject_blocks_hall(t, s, h)).collect();
+                let mut rules = vec![Origin::Need(s), Origin::Subject(s)];
+                rules.extend(away.iter().map(|&t| Origin::Teacher(t)));
+                let who = if away.is_empty() { "자기 과목 시험이 아닌 선생님이" } else { "자기 과목 시험이 아니면서 그 시간에 빠지지 않는 선생님이" };
+                return Some(conflict(rules, format!("{} {}에는 {k}명이 필요한데, {who} {ok}명뿐이에요", p.slot_label(s), p.halls[h].name)));
             }
         }
     }
@@ -373,8 +375,7 @@ pub fn precheck(p: &Problem) -> Option<Answer> {
 }
 
 fn model_any_post(p: &Problem, t: usize, s: usize) -> bool {
-    (0..p.rooms.len()).any(|r| p.room_active(s, r) && p.rooms[r].chief + p.rooms[r].assistant > 0 && !p.subject_blocks_grade(t, s, p.rooms[r].grade))
-        || (0..p.halls.len()).any(|h| p.hall_need(s, h) > 0 && !p.subject_blocks_hall(t, s, h))
+    model::any_post(p, t, s)
 }
 
 /// Locks that break a rule by themselves, or clash with each other.
@@ -395,7 +396,7 @@ fn lock_check(p: &Problem) -> Option<Answer> {
         }
         let subj_block = p.subject_blocks_slot(l.teacher, l.slot)
             || match l.place {
-                Place::Room(r) => p.subject_blocks_grade(l.teacher, l.slot, p.rooms[r].grade),
+                Place::Room(r) => p.subject_blocks_room(l.teacher, l.slot, r),
                 Place::Hall(h) => p.subject_blocks_hall(l.teacher, l.slot, h),
             };
         if subj_block {
@@ -405,8 +406,12 @@ fn lock_check(p: &Problem) -> Option<Answer> {
             ));
         }
         if let Place::Room(r) = l.place {
-            if p.homeroom && p.teachers[l.teacher].homeroom == Some(r) {
-                return Some(conflict(vec![Origin::Lock(i), Origin::Homeroom(l.slot)], format!("{who} 선생님은 {} 담임인데 그 고사실 감독으로 고정했어요", p.rooms[r].name)));
+            if p.homeroom && p.is_homeroom(l.teacher, l.slot, r) {
+                let words = match (p.use_of(l.slot, r), p.teachers[l.teacher].class) {
+                    (Some(u), Some(c)) if u.classes.contains(&c) => format!("{who} 선생님 담임 반({}) 학생이 {}에서 시험을 보는데 그 고사실 감독으로 고정했어요", crate::text::class_name(c), p.rooms[r].name),
+                    _ => format!("{who} 선생님은 {} 담임인데 그 고사실 감독으로 고정했어요", p.rooms[r].name),
+                };
+                return Some(conflict(vec![Origin::Lock(i), Origin::Homeroom(l.slot)], words));
             }
         }
         for (j, k) in p.locks.iter().enumerate().take(i) {

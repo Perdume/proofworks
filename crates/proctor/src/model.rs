@@ -211,9 +211,8 @@ pub fn day_cap(p: &Problem, t: usize, day: &[usize]) -> usize {
 }
 
 /// `t` could fill some post of slot `s` under the subject rule (rooms or corridors).
-fn any_post(p: &Problem, t: usize, s: usize) -> bool {
-    (0..p.rooms.len()).any(|r| p.room_active(s, r) && !p.subject_blocks_grade(t, s, p.rooms[r].grade) && p.rooms[r].chief + p.rooms[r].assistant > 0)
-        || (0..p.halls.len()).any(|h| p.hall_need(s, h) > 0 && !p.subject_blocks_hall(t, s, h))
+pub fn any_post(p: &Problem, t: usize, s: usize) -> bool {
+    (0..p.rooms.len()).any(|r| p.room_size(s, r) > 0 && !p.subject_blocks_room(t, s, r)) || (0..p.halls.len()).any(|h| p.hall_need(s, h) > 0 && !p.subject_blocks_hall(t, s, h))
 }
 
 /// Most duties each teacher can take over the whole exam.
@@ -250,15 +249,19 @@ pub fn allowed_rooms(p: &Problem, t: usize, s: usize, active: &[usize]) -> Vec<b
 /// with and without one room), the teachers who may only watch rooms in `Q` are at most
 /// the posts in `Q`. With the homeroom rule alone (each teacher kept from at most one room)
 /// these are exactly Hall's condition; other cases are caught when the matching is built,
-/// and a cut is added then.
+/// and a cut is added then. A slot with rooms used slot by slot (a seating) has its own
+/// sets (`seated_cuts`).
 pub fn hall_cuts(p: &Problem, s: usize, subject: bool, homeroom: bool) -> Vec<(Vec<usize>, usize)> {
-    let active: Vec<usize> = (0..p.rooms.len()).filter(|&r| p.room_active(s, r) && p.rooms[r].chief + p.rooms[r].assistant > 0).collect();
+    let active: Vec<usize> = (0..p.rooms.len()).filter(|&r| p.room_size(s, r) > 0).collect();
     if active.is_empty() {
         return Vec::new();
     }
-    let posts = |q: &[bool]| -> usize { active.iter().enumerate().filter(|(i, _)| q[*i]).map(|(_, &r)| p.rooms[r].chief + p.rooms[r].assistant).sum() };
+    if active.iter().any(|&r| !p.rooms[r].uses.is_empty()) {
+        return seated_cuts(p, s, subject, homeroom, &active);
+    }
+    let posts = |q: &[bool]| -> usize { active.iter().enumerate().filter(|(i, _)| q[*i]).map(|(_, &r)| p.room_size(s, r)).sum() };
     let allowed: Vec<Vec<bool>> = (0..p.teachers.len())
-        .map(|t| active.iter().map(|&r| !(subject && p.subject_blocks_grade(t, s, p.rooms[r].grade)) && !(homeroom && p.homeroom && p.teachers[t].homeroom == Some(r))).collect())
+        .map(|t| active.iter().map(|&r| !(subject && p.subject_blocks_room(t, s, r)) && !(homeroom && p.homeroom && p.is_homeroom(t, s, r))).collect())
         .collect();
     let mut families: Vec<Vec<bool>> = Vec::new();
     let mut grades: Vec<u32> = active.iter().map(|&r| p.rooms[r].grade).collect();
@@ -288,6 +291,110 @@ pub fn hall_cuts(p: &Problem, s: usize, subject: bool, homeroom: bool) -> Vec<(V
     for q in families {
         let bound = posts(&q);
         let who: Vec<usize> = (0..p.teachers.len()).filter(|&t| allowed[t].iter().zip(&q).all(|(a, b)| !*a || *b)).collect();
+        if who.len() > bound {
+            out.push((who, bound));
+        }
+    }
+    out
+}
+
+/// A room's group under the by-grade subject rule: the rooms of a group are kept from the
+/// same teachers. Its grade, or, for a room used slot by slot, the exams sat there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Key<'a> {
+    Grade(u32),
+    Exams(Vec<&'a str>),
+}
+
+/// Hall cuts for a slot whose rooms come from a seating, where each room holds its own
+/// exams and the homeroom rule keeps a teacher from every room their class sits in. The
+/// sets `Q`: all rooms; under the by-grade subject rule the unions of rooms sitting the same
+/// exams (up to six groups) and the rooms each teacher may watch; each of these without the
+/// rooms of a class. Sets as bit words, so a school's few hundred sets stay cheap; what they
+/// miss is caught when the matching is built.
+fn seated_cuts(p: &Problem, s: usize, subject: bool, homeroom: bool, active: &[usize]) -> Vec<(Vec<usize>, usize)> {
+    let words = active.len().div_ceil(64);
+    let bits = |f: &dyn Fn(usize) -> bool| -> Vec<u64> {
+        let mut v = vec![0u64; words];
+        for (i, &r) in active.iter().enumerate() {
+            if f(r) {
+                v[i / 64] |= 1 << (i % 64);
+            }
+        }
+        v
+    };
+    let size: Vec<usize> = active.iter().map(|&r| p.room_size(s, r)).collect();
+    let posts = |q: &[u64]| -> usize { (0..active.len()).filter(|i| q[i / 64] >> (i % 64) & 1 == 1).map(|i| size[i]).sum() };
+    let by_subject = subject && p.own_subject == SubjectRule::Grade;
+    let by_home = homeroom && p.homeroom;
+    let nt = p.teachers.len();
+    let allowed: Vec<Vec<u64>> = (0..nt).map(|t| bits(&|r| !(by_subject && p.subject_blocks_room(t, s, r)) && !(by_home && p.is_homeroom(t, s, r)))).collect();
+    let all = bits(&|_| true);
+    let mut sets: Vec<Vec<u64>> = vec![all.clone()];
+    let mut subject_sets: Vec<Vec<u64>> = Vec::new();
+    if by_subject {
+        // groups in the order they first appear (the exams as the room's use lists them)
+        let key = |r: usize| -> Key<'_> { if p.rooms[r].uses.is_empty() { Key::Grade(p.rooms[r].grade) } else { Key::Exams(p.room_exams(s, r)) } };
+        let keys_of: Vec<Key<'_>> = active.iter().map(|&r| key(r)).collect();
+        let mut keys: Vec<&Key<'_>> = Vec::new();
+        for k in &keys_of {
+            if !keys.contains(&k) {
+                keys.push(k);
+            }
+        }
+        if keys.len() > 1 && keys.len() <= 6 {
+            for mask in 1u32..(1 << keys.len()) - 1 {
+                let mut q = vec![0u64; words];
+                for (i, k) in keys_of.iter().enumerate() {
+                    if mask >> keys.iter().position(|x| *x == k).unwrap_or(0) & 1 == 1 {
+                        q[i / 64] |= 1 << (i % 64);
+                    }
+                }
+                sets.push(q);
+            }
+        }
+        for t in 0..nt {
+            let q = bits(&|r| !p.subject_blocks_room(t, s, r));
+            if !subject_sets.contains(&q) {
+                subject_sets.push(q);
+            }
+        }
+    }
+    let mut homes: Vec<Vec<u64>> = Vec::new();
+    if by_home {
+        for t in 0..nt {
+            let b = bits(&|r| p.is_homeroom(t, s, r));
+            if b.iter().any(|w| *w != 0) && !homes.contains(&b) {
+                homes.push(b);
+            }
+        }
+    }
+    let mut families: Vec<Vec<u64>> = Vec::new();
+    let push = |q: Vec<u64>, families: &mut Vec<Vec<u64>>| {
+        if q != all && !families.contains(&q) {
+            families.push(q);
+        }
+    };
+    for q in &sets {
+        push(q.clone(), &mut families);
+    }
+    // a teacher's own rooms, and those of each, all rooms too, without a class's rooms
+    let mut base = vec![all.clone()];
+    for q in subject_sets {
+        push(q.clone(), &mut families);
+        base.push(q);
+    }
+    for q in &base {
+        for b in &homes {
+            if q.iter().zip(b).any(|(x, y)| x & y != 0) {
+                push(q.iter().zip(b).map(|(x, y)| x & !y).collect(), &mut families);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for q in families {
+        let bound = posts(&q);
+        let who: Vec<usize> = (0..nt).filter(|&t| allowed[t].iter().zip(&q).all(|(a, b)| a & !b == 0)).collect();
         if who.len() > bound {
             out.push((who, bound));
         }
@@ -410,7 +517,7 @@ pub fn build(p: &Problem) -> Model {
                         }
                     }
                     let active: Vec<usize> = (0..p.rooms.len()).filter(|&r| p.room_active(s, r)).collect();
-                    if !active.is_empty() && active.iter().all(|&r| p.subject_blocks_grade(t, s, p.rooms[r].grade)) {
+                    if !active.is_empty() && active.iter().all(|&r| p.subject_blocks_room(t, s, r)) {
                         clauses.extend(m.room[t][s]);
                     }
                 }
@@ -426,7 +533,7 @@ pub fn build(p: &Problem) -> Model {
     // Hall's condition for the rooms: under each rule alone (guarded by it alone) and under
     // both together, so that a clash names only the rules it needs
     for s in 0..ns {
-        let hr = p.homeroom && p.teachers.iter().any(|t| t.homeroom.is_some_and(|r| p.room_active(s, r)));
+        let hr = p.homeroom && (0..nt).any(|t| (0..p.rooms.len()).any(|r| p.room_active(s, r) && p.is_homeroom(t, s, r)));
         let sj = p.own_subject == SubjectRule::Grade;
         let mut seen: Vec<(Vec<usize>, usize)> = Vec::new();
         let mut modes: Vec<(bool, bool, Vec<Origin>)> = Vec::new();
@@ -557,7 +664,7 @@ fn soft(p: &Problem, m: &mut Model) {
     }
 }
 
-/// Role of a room post index: the first `chief` posts of a room are 정, then 부.
-pub fn post_role(p: &Problem, r: usize, k: usize) -> Role {
-    if k < p.rooms[r].chief { Role::Chief } else { Role::Assistant }
+/// Role of a room post index in slot `s`: the first `chief` posts of a room are 정, then 부.
+pub fn post_role(p: &Problem, s: usize, r: usize, k: usize) -> Role {
+    if k < p.room_need(s, r, Role::Chief) { Role::Chief } else { Role::Assistant }
 }

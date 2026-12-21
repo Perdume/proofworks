@@ -15,8 +15,13 @@
 #                recomputed in the test), every clash is unsatisfiable on its own, a clash
 #                called minimal loses its clash when any one rule goes, every SAT clash
 #                carries a DRAT proof that replays
-#              - 300 random schools of 6 to 60 teachers (3,000 in verify-full): every
-#                answer checked, cost recomputed, same seed same JSON
+#              - a fifth as many tiny schools whose rooms come from a seating (blockplan
+#                exam-rooms): rooms used period by period with their own 정·부 posts, exams
+#                (two grades' or none: students studying) and classes, the homeroom rule by
+#                class, against the same enumeration
+#              - 300 random schools of 6 to 60 teachers (3,000 in verify-full), and a third as
+#                many with a seating's rooms: every answer checked, cost recomputed, same
+#                seed same JSON
 #              - the three fixture schools: 여유 (roomy) and 빠듯 (tight) assigned, checked
 #                and proven fairest; 불가능 (impossible) refused in words
 #              - locks kept, hand edits re-checked, 3,000 mutated inputs through every
@@ -59,7 +64,7 @@ hygiene:
 test:
 	@mkdir -p $(ROOT)/target
 	@$(CARGO) test -q --release -p proctor -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -E '^\.*((tiny|random|mutated|golden|cut short):|fixture )' $(LOG) | cut -c1-260 | sed 's/^\.*/proctor: /'
+	@grep -E '^\.*((tiny|random|seated|mutated|golden|cut short):|fixture )' $(LOG) | cut -c1-260 | sed 's/^\.*/proctor: /'
 	@echo "proctor: cargo test ok ($$(grep -c '^test result: ok' $(LOG)) suites: gate, io, golden, unit)"
 
 wasm:
@@ -76,7 +81,7 @@ node: wasm
 verify-full: verify long e2e
 
 long:
-	@set -o pipefail; PROCTOR_TINY=100000 PROCTOR_RANDOM=3000 $(CARGO) test -q --release -p proctor --test gate -- --nocapture 2>&1 | tee $(ROOT)/target/proctor-long.log | grep -E '^\.*(tiny|random)|panicked|test result' | cut -c1-300 | sed 's/^\.*/proctor: /'
+	@set -o pipefail; PROCTOR_TINY=100000 PROCTOR_RANDOM=3000 $(CARGO) test -q --release -p proctor --test gate -- --nocapture 2>&1 | tee $(ROOT)/target/proctor-long.log | grep -E '^\.*(tiny|random|seated)|panicked|test result' | cut -c1-300 | sed 's/^\.*/proctor: /'
 
 e2e:
 	@node $(APP)/tests/e2e.js

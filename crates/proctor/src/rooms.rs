@@ -114,11 +114,8 @@ pub fn assign(p: &Problem, room: &[Vec<bool>], hall: &[Vec<Option<usize>>]) -> R
         // posts left after the locks
         let mut posts: Vec<(usize, Role)> = Vec::new();
         for r in 0..p.rooms.len() {
-            if !p.room_active(s, r) {
-                continue;
-            }
-            for k in 0..p.rooms[r].chief + p.rooms[r].assistant {
-                posts.push((r, post_role(p, r, k)));
+            for k in 0..p.room_size(s, r) {
+                posts.push((r, post_role(p, s, r, k)));
             }
         }
         let mut locked_teachers: Vec<usize> = Vec::new();
@@ -255,10 +252,8 @@ pub fn matchable(p: &Problem, room: &[Vec<bool>], homeroom: &dyn Fn(usize) -> bo
     for s in 0..p.slots.len() {
         let mut posts: Vec<usize> = Vec::new();
         for r in 0..p.rooms.len() {
-            if p.room_active(s, r) {
-                for _ in 0..p.rooms[r].chief + p.rooms[r].assistant {
-                    posts.push(r);
-                }
+            for _ in 0..p.room_size(s, r) {
+                posts.push(r);
             }
         }
         let mut locked: Vec<usize> = Vec::new();
@@ -273,9 +268,7 @@ pub fn matchable(p: &Problem, room: &[Vec<bool>], homeroom: &dyn Fn(usize) -> bo
             }
         }
         let who: Vec<usize> = (0..p.teachers.len()).filter(|&t| room[t][s] && !locked.contains(&t)).collect();
-        let ok = |t: usize, r: usize| {
-            !(subject(s) && p.own_subject == SubjectRule::Grade && p.subject_blocks_grade(t, s, p.rooms[r].grade)) && !(homeroom(s) && p.homeroom && p.teachers[t].homeroom == Some(r))
-        };
+        let ok = |t: usize, r: usize| !(subject(s) && p.own_subject == SubjectRule::Grade && p.subject_blocks_room(t, s, r)) && !(homeroom(s) && p.homeroom && p.is_homeroom(t, s, r));
         let adj: Vec<Vec<usize>> = who.iter().map(|&t| (0..posts.len()).filter(|&j| ok(t, posts[j])).collect()).collect();
         let mut owner: Vec<Option<usize>> = vec![None; posts.len()];
         fn augment(i: usize, adj: &[Vec<usize>], owner: &mut [Option<usize>], seen: &mut [bool]) -> bool {

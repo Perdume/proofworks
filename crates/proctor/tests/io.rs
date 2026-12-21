@@ -252,3 +252,99 @@ fn electives_in_one_period() {
     }
     println!("io: electives in one period (a cell or a row each) keep every elective's teacher off duty, by slot and by grade");
 }
+
+/// A seating (students sit away from their own classrooms, 2026-11 대책): a `고사실 사용`
+/// sheet gives each room's posts, exams and classes period by period. The rooms need no
+/// grade, a room holds two grades' exams or only students studying, a homeroom teacher is
+/// kept from every room their class sits in, and a teacher from a room sitting their
+/// subject (by grade). The same sheet as the exam workbook writes it (`감독` alone: 정 1,
+/// the rest 부) reads too; a list of students is not a teacher list.
+#[test]
+fn seated_rooms_from_a_room_use_sheet() {
+    use ooxml::{SheetOptions, Value, WorkbookWriter};
+    let sheet = |w: &mut WorkbookWriter, name: &str, rows: &[&[&str]]| {
+        w.start_sheet(name, SheetOptions { header_rows: 1, text_columns: (0..10).collect(), autofilter: false });
+        for r in rows {
+            w.push_row(&r.iter().map(|c| if c.is_empty() { Value::Empty } else { Value::Text(c) }).collect::<Vec<_>>());
+        }
+    };
+    let book = |uses: &[&[&str]]| -> Vec<u8> {
+        let mut w = WorkbookWriter::new();
+        sheet(&mut w, "시험 시간표", &[&["날짜", "교시", "1학년", "2학년"], &["2026-12-15", "1", "국어", "수학"], &["2026-12-15", "2", "영어", ""]]);
+        sheet(&mut w, "교사 명단", &[&["이름", "과목", "담임"], &["국어1", "국어", "1-1"], &["수학1", "수학", "2-1"], &["영어1", "영어", "1-2"], &["과학1", "과학", ""], &["과학2", "과학", "2-2"], &["사회1", "사회", ""], &["음악1", "음악", ""]]);
+        sheet(&mut w, "고사실 사용", uses);
+        sheet(&mut w, "고사실 명단", &[&["날짜", "교시", "고사실", "좌석", "학번", "이름", "과목"], &["2026-12-15", "1", "1-1", "1", "20101", "김학생", "수학"]]);
+        proctor::export::zip(&w.finish().parts.iter().map(|p| (p.name.clone(), p.data.clone())).collect::<Vec<_>>())
+    };
+    let uses: &[&[&str]] = &[
+        &["날짜", "교시", "고사실", "정감독", "부감독", "과목", "반"],
+        &["2026-12-15", "1", "1-1", "1", "1", "수학", "2-1, 2-2"],
+        &["", "1", "2-1", "1", "1", "국어, 수학", "1-1, 2-2"],
+        &["", "1", "시청각실", "1", "0", "자습", "1-2"],
+        &["2026-12-15", "2", "1-1", "1", "1", "영어", "1-1"],
+        &["2026-12-15", "2", "2-1", "1", "0", "", "2-1"],
+    ];
+    let found = read_op(&book(uses), None);
+    let kinds: Vec<&str> = found.get("found").and_then(Json::as_arr).unwrap().iter().filter_map(|f| f.get("kind").and_then(Json::as_str)).collect();
+    assert_eq!(kinds, vec!["timetable", "teachers", "uses"], "the list of students is no teacher list");
+    let rules = json::parse("{\"own_subject\":\"grade\",\"homeroom\":true,\"max_per_day\":2}").unwrap();
+    let text = problem_from(&found, &rules, "고사실 배정");
+    let p = problem::from_json(&json::parse(&text).unwrap()).unwrap();
+    assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+    assert_eq!(p.rooms.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), vec!["1-1", "2-1", "시청각실"]);
+    assert!(p.seated() && p.rooms.iter().all(|r| r.grade == 0));
+    assert_eq!((p.room_posts(0), p.room_posts(1)), (5, 3));
+    assert_eq!(p.room_exams(0, 1), vec!["국어", "수학"]);
+    assert!(p.room_exams(0, 2).is_empty(), "자습 is no exam");
+    let who = |n: &str| p.teachers.iter().position(|t| t.name == n).unwrap();
+    // by grade: 수학1 not in rooms sitting 수학, yes in the study room; homeroom 2-1 sits in 1-1 and 2-1
+    assert!(!p.room_ok(who("수학1"), 0, 0) && !p.room_ok(who("수학1"), 0, 1) && p.room_ok(who("수학1"), 0, 2));
+    assert!(p.is_homeroom(who("과학2"), 0, 0) && p.is_homeroom(who("과학2"), 0, 1) && !p.is_homeroom(who("과학2"), 0, 2));
+    assert!(!p.is_homeroom(who("수학1"), 1, 0) && p.is_homeroom(who("수학1"), 1, 1), "1교시 2-1 sits in 1-1, 2교시 in 2-1");
+    let o = proctor::run("solve", text.as_bytes(), b"");
+    let j = json::parse(&o.meta).unwrap();
+    assert_eq!(j.get("status").and_then(Json::as_str), Some("assigned"), "{}", o.meta);
+    let duties = proctor::duties_from(j.get("duties").unwrap(), &p).unwrap();
+    assert!(proctor::check::check(&p, &duties).ok());
+    assert_eq!(duties.len(), 8);
+    // a hand edit putting 과학2 (homeroom 2-2) in 1-1, where 2-2 sits: the checker says so
+    let mut edited = duties.clone();
+    let i = edited.iter().position(|d| d.slot == 0 && d.place == problem::Place::Room(0)).unwrap();
+    let other = edited.iter().position(|d| d.slot == 0 && d.teacher == who("과학2"));
+    if let Some(k) = other {
+        edited[k].teacher = edited[i].teacher;
+    }
+    edited[i].teacher = who("과학2");
+    let rep = proctor::check::check(&p, &edited);
+    assert!(rep.violations.iter().any(|v| v.rule == "homeroom" && v.text.contains("담임 반(2-2) 학생이 시험 보는 1-1")), "{:?}", rep.violations);
+    // the by-room sheet lists each room's exams period by period
+    let mut ds = String::new();
+    json::write(&mut ds, j.get("duties").unwrap());
+    let x = proctor::run("xlsx", format!("{{\"problem\":{text},\"duties\":{ds}}}").as_bytes(), b"");
+    let ar = zipkit::read::Archive::open(&x.data[..]).unwrap();
+    let parts: Vec<(String, Vec<u8>)> = ar.entries.iter().map(|e| (String::from_utf8_lossy(&e.name).into_owned(), ar.extract(&x.data[..], e, 1 << 26).unwrap())).collect();
+    let get = |n: &str| parts.iter().find(|p| p.0 == n).map(|p| p.1.as_slice());
+    let wb = xlsxread::Workbook::open(&get).unwrap();
+    let rooms = wb.read(1).unwrap();
+    let row = |n: &str| rooms.rows.iter().find(|r| r.first().is_some_and(|c| c.display == n)).unwrap().iter().skip(1).map(|c| c.display.clone()).collect::<Vec<_>>();
+    assert_eq!(row("고사실 배정"), vec!["고사실 3곳", "고사실 2곳"]);
+    assert!(row("2-1")[0].starts_with("국어, 수학: ") && row("시청각실")[0].starts_with("자습: ") && row("시청각실")[1] == "-", "{:?}", row("2-1"));
+    // the exam workbook's own 고사실 사용 sheet: one 감독 count, 시험·자습 인원 beside it
+    let wide: &[&[&str]] = &[
+        &["날짜", "교시", "고사실", "좌석", "시험 인원", "과목", "자습 인원", "감독"],
+        &["2026-12-15", "1", "1-1", "30", "28", "수학", "0", "2"],
+        &["2026-12-15", "1", "2-1", "30", "30", "국어, 수학", "0", "2"],
+        &["2026-12-15", "1", "시청각실", "40", "0", "", "12", "1"],
+    ];
+    let f = read_op(&book(wide), None);
+    let rs = f.get("rooms").and_then(Json::as_arr).unwrap();
+    let u = |i: usize| rs[i].get("uses").and_then(Json::as_arr).unwrap()[0].clone();
+    assert_eq!((u(0).get("chief").and_then(Json::as_usize), u(0).get("assistant").and_then(Json::as_usize)), (Some(1), Some(1)));
+    assert_eq!((u(2).get("chief").and_then(Json::as_usize), u(2).get("assistant").and_then(Json::as_usize)), (Some(1), Some(0)));
+    assert_eq!(u(1).get("subjects").and_then(Json::as_arr).unwrap().len(), 2);
+    // a room without a grade: kept when the room use names it, else a warning
+    let r = read_op("고사실\t정감독\n시청각실\t1\n도서실\t1\n".as_bytes(), Some("rooms"));
+    assert!(r.get("rooms").and_then(Json::as_arr).unwrap().is_empty());
+    assert_eq!(r.get("warnings").and_then(Json::as_arr).unwrap().len(), 2);
+    println!("io: a 고사실 사용 sheet (rooms without grades, two grades or students studying in a room, homeroom by class) read, solved and checked; the exam workbook's sheet reads too");
+}

@@ -131,6 +131,129 @@ fn random_school(rng: &mut Rng, teachers: usize, days: usize, periods: usize, gr
     )
 }
 
+const CLASSES: [&str; 4] = ["1-1", "1-2", "2-1", "2-2"];
+
+/// A random school whose rooms come from a seating (students sit away from their own
+/// classrooms): each room is used slot by slot with its own 정·부 posts, some of that
+/// period's exams or none (students studying), and the classes whose students sit there;
+/// a homeroom is a class (or a room's name), so the homeroom rule can keep a teacher from
+/// several rooms at once.
+fn random_seated_school(rng: &mut Rng, teachers: usize, days: usize, periods: usize, grades: usize, rooms: usize, tiny: bool) -> String {
+    let mut exams = Vec::new();
+    let mut slots: Vec<(usize, usize, Vec<&str>)> = Vec::new();
+    for d in 0..days {
+        for p in 1..=periods {
+            let mut subjects: Vec<&str> = Vec::new();
+            for g in 1..=grades {
+                if !rng.chance(80) {
+                    continue;
+                }
+                let mut cell = vec![SUBJECTS[rng.below(SUBJECTS.len() as u64) as usize]];
+                if rng.chance(30) {
+                    let o = SUBJECTS[rng.below(SUBJECTS.len() as u64) as usize];
+                    if o != cell[0] {
+                        cell.push(o);
+                    }
+                }
+                exams.push(format!("{{\"day\":\"2026-12-{}\",\"period\":{p},\"grade\":{g},\"subject\":\"{}\"}}", 14 + d, cell.join(", ")));
+                for x in cell {
+                    if !subjects.contains(&x) {
+                        subjects.push(x);
+                    }
+                }
+            }
+            if !subjects.is_empty() {
+                slots.push((d, p, subjects));
+            }
+        }
+    }
+    if exams.is_empty() {
+        exams.push("{\"day\":\"2026-12-14\",\"period\":1,\"grade\":1,\"subject\":\"국어\"}".to_string());
+        slots.push((0, 1, vec!["국어"]));
+    }
+    let mut rs = Vec::new();
+    let mut names: Vec<String> = Vec::new();
+    for i in 0..rooms {
+        let name = if rng.chance(50) { CLASSES[i % CLASSES.len()].to_string() } else { format!("제{}고사실", i + 1) };
+        let name = if names.contains(&name) { format!("제{}고사실", i + 1) } else { name };
+        let mut uses = Vec::new();
+        for (d, p, subjects) in &slots {
+            if !rng.chance(if tiny { 70 } else { 85 }) {
+                continue;
+            }
+            let chief = u64::from(rng.chance(92));
+            let assistant = u64::from(rng.chance(if tiny { 25 } else { 60 }));
+            let mut mine: Vec<&str> = Vec::new();
+            if rng.chance(80) {
+                for x in subjects {
+                    if rng.chance(60) {
+                        mine.push(x);
+                    }
+                }
+                if mine.is_empty() {
+                    mine.push(subjects[rng.below(subjects.len() as u64) as usize]);
+                }
+            }
+            let mine = if rng.chance(50) { format!("[{}]", mine.iter().map(|x| format!("\"{x}\"")).collect::<Vec<_>>().join(",")) } else { format!("\"{}\"", mine.join(", ")) };
+            let classes: Vec<String> = CLASSES.iter().filter(|_| rng.chance(if tiny { 50 } else { 35 })).map(|c| format!("\"{c}\"")).collect();
+            uses.push(format!("{{\"day\":\"2026-12-{}\",\"period\":{p},\"chief\":{chief},\"assistant\":{assistant},\"subjects\":{mine},\"classes\":[{}]}}", 14 + d, classes.join(",")));
+        }
+        if rng.chance(5) {
+            // a period the timetable does not have: left out with a warning
+            uses.push("{\"day\":\"2026-12-20\",\"period\":1,\"chief\":1}".to_string());
+        }
+        rs.push(format!("{{\"name\":\"{name}\",\"uses\":[{}]}}", uses.join(",")));
+        names.push(name);
+    }
+    let mut halls = Vec::new();
+    if rng.chance(if tiny { 20 } else { 40 }) {
+        halls.push(format!("{{\"name\":\"복도\",\"grades\":[{}],\"count\":1}}", 1 + rng.below(grades as u64)));
+    }
+    let mut ts = Vec::new();
+    let nslots = days * periods;
+    for t in 0..teachers {
+        let mut subjects = vec![format!("\"{}\"", SUBJECTS[rng.below(4) as usize])];
+        if rng.chance(15) {
+            subjects.push(format!("\"{}\"", SUBJECTS[rng.below(4) as usize]));
+        }
+        let mut fields = vec![format!("\"name\":\"T{t}\""), format!("\"subjects\":[{}]", subjects.join(","))];
+        if rng.chance(55) {
+            let h = if rng.chance(80) { CLASSES[rng.below(CLASSES.len() as u64) as usize].to_string() } else { names[rng.below(names.len() as u64) as usize].clone() };
+            fields.push(format!("\"homeroom\":\"{h}\""));
+        }
+        if rng.chance(12) {
+            fields.push(format!("\"reduce\":{}", [50, 100, 30][rng.below(3) as usize]));
+        }
+        if rng.chance(25) {
+            let s = rng.below(nslots as u64) as usize;
+            fields.push(format!("\"off\":[\"12/{} {}교시\"]", 14 + s / periods, s % periods + 1));
+        }
+        ts.push(format!("{{{}}}", fields.join(",")));
+    }
+    let own = ["slot", "grade", "grade", "off"][rng.below(4) as usize];
+    let homeroom = rng.chance(75);
+    let max_day = [0, 1, 2, 2][rng.below(4) as usize];
+    let max_run = [0, 0, 1, 2][rng.below(4) as usize];
+    let mut locks = Vec::new();
+    if rng.chance(if tiny { 15 } else { 10 }) {
+        locks.push(format!(
+            "{{\"teacher\":{},\"slot\":0,\"place\":{},\"role\":\"{}\"}}",
+            rng.below(teachers as u64),
+            rng.below((names.len() + halls.len()) as u64),
+            ["chief", "assistant"][rng.below(2) as usize]
+        ));
+    }
+    format!(
+        "{{\"exams\":[{}],\"rooms\":[{}],\"halls\":[{}],\"teachers\":[{}],\"rules\":{{\"own_subject\":\"{own}\",\"homeroom\":{homeroom},\"max_per_day\":{max_day},\"max_consecutive\":{max_run}}},\"locks\":[{}],\"seed\":{}}}",
+        exams.join(","),
+        rs.join(","),
+        halls.join(","),
+        ts.join(","),
+        locks.join(","),
+        rng.below(1000)
+    )
+}
+
 fn parse(text: &str) -> Option<Problem> {
     problem::from_json(&json::parse(text).ok()?).ok()
 }
@@ -140,10 +263,10 @@ fn posts_of(p: &Problem, s: usize) -> Vec<(Place, Role)> {
     let mut v = Vec::new();
     for r in 0..p.rooms.len() {
         if p.room_active(s, r) {
-            for _ in 0..p.rooms[r].chief {
+            for _ in 0..p.room_need(s, r, Role::Chief) {
                 v.push((Place::Room(r), Role::Chief));
             }
-            for _ in 0..p.rooms[r].assistant {
+            for _ in 0..p.room_need(s, r, Role::Assistant) {
                 v.push((Place::Room(r), Role::Assistant));
             }
         }
@@ -302,32 +425,56 @@ fn is_rule(p: &Problem, o: Origin) -> bool {
 #[test]
 fn tiny_schools_against_enumeration() {
     let n = env("PROCTOR_TINY", 5_000);
-    let line = tiny_gate(n, 0x5EED_0001, false);
+    let line = tiny_gate(n, 0x5EED_0001, Kind::Plain);
     println!("tiny: {n} schools against enumeration in {line}");
 }
 
 #[test]
 fn tiny_elective_schools_against_enumeration() {
     let n = env("PROCTOR_TINY", 5_000) / 5;
-    let line = tiny_gate(n, 0x5EED_0E1E, true);
+    let line = tiny_gate(n, 0x5EED_0E1E, Kind::Electives);
     println!("tiny: {n} schools with electives against enumeration in {line}");
+}
+
+#[test]
+fn tiny_seated_schools_against_enumeration() {
+    let n = env("PROCTOR_TINY", 5_000) / 5;
+    let line = tiny_gate(n, 0x5EED_5EA7, Kind::Seated);
+    println!("tiny: {n} schools with rooms used period by period against enumeration in {line}");
+}
+
+/// Which random schools a gate draws.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// A room per class, in use whenever its grade sits an exam.
+    Plain,
+    /// The same, a grade sometimes sitting two exams in one period.
+    Electives,
+    /// Rooms of a seating, used period by period ([`random_seated_school`]).
+    Seated,
 }
 
 /// `n` tiny schools, each solved and compared with the enumeration of every timetable;
 /// the counts in words.
-fn tiny_gate(n: usize, seed: u64, electives: bool) -> String {
+fn tiny_gate(n: usize, seed: u64, kind: Kind) -> String {
     let mut rng = Rng(seed);
     let t0 = Instant::now();
     let (mut assigned, mut optimal, mut clash, mut minimal, mut proofs, mut precheck) = (0, 0, 0, 0, 0, 0);
     let mut not_proven = 0;
     let mut done = 0;
     let mut two_at_once = 0;
+    let (mut seated_home, mut seated_mixed) = (0, 0);
     while done < n {
         let teachers = 2 + rng.below(3) as usize;
         let days = 1 + rng.below(2) as usize;
         let periods = 1 + rng.below(2) as usize;
         let grades = 1 + rng.below(2) as usize;
-        let text = random_school(&mut rng, teachers, days, periods, grades, 1, true, electives);
+        let text = if kind == Kind::Seated {
+            let rooms = if rng.chance(70) { 2 } else { 1 };
+            random_seated_school(&mut rng, teachers, days, periods, grades, rooms, true)
+        } else {
+            random_school(&mut rng, teachers, days, periods, grades, 1, true, kind == Kind::Electives)
+        };
         let Some(p) = parse(&text) else { continue };
         let total_posts: usize = (0..p.slots.len()).map(|s| p.posts(s)).sum();
         if total_posts > 6 || total_posts == 0 {
@@ -336,6 +483,16 @@ fn tiny_gate(n: usize, seed: u64, electives: bool) -> String {
         done += 1;
         if p.slots.iter().any(|s| s.exams.windows(2).any(|w| w[0].0 == w[1].0)) {
             two_at_once += 1;
+        }
+        // a seating's rooms: one teacher kept from two rooms by their class, or a room of
+        // several exams or of students studying
+        let classes_apart = (0..p.slots.len()).any(|s| (0..p.teachers.len()).any(|t| (0..p.rooms.len()).filter(|&r| p.room_active(s, r) && p.is_homeroom(t, s, r)).count() >= 2));
+        let mixed = (0..p.slots.len()).any(|s| (0..p.rooms.len()).any(|r| p.room_active(s, r) && p.room_exams(s, r).len() != 1));
+        if p.homeroom && classes_apart {
+            seated_home += 1;
+        }
+        if mixed {
+            seated_mixed += 1;
         }
         let (sigs, best) = enumerate(&p);
         let exists = sigs.iter().any(BTreeSet::is_empty);
@@ -388,11 +545,65 @@ fn tiny_gate(n: usize, seed: u64, electives: bool) -> String {
         "{:.1} s: {assigned} assigned ({optimal} proven optimal, cost = enumeration; {not_proven} not proven in budget), {clash} clashes ({precheck} counted in words, {minimal} minimal, {proofs} DRAT proofs replayed)",
         t0.elapsed().as_secs_f64()
     );
-    if electives {
+    if kind == Kind::Electives {
         assert!(two_at_once * 3 >= n, "only {two_at_once} of {n} schools have a grade sitting two exams at once");
         line.push_str(&format!("; {two_at_once} with a grade sitting two exams at once"));
     }
+    if kind == Kind::Seated {
+        assert!(seated_home * 10 >= n && seated_mixed * 3 >= n, "only {seated_home} and {seated_mixed} of {n} seated schools test what they are for");
+        line.push_str(&format!("; {seated_home} with a homeroom teacher kept from two rooms by their class, {seated_mixed} with a room of several exams or of students studying"));
+    }
     line
+}
+
+#[test]
+fn random_seated_schools_checked() {
+    let n = env("PROCTOR_RANDOM", 300) / 3;
+    let mut rng = Rng(0x5EED_5EA8);
+    let t0 = Instant::now();
+    let (mut assigned, mut clash, mut proofs, mut unknown, mut cuts) = (0, 0, 0, 0, 0);
+    let mut slowest = 0f64;
+    let mut k = 0;
+    while k < n {
+        let teachers = 6 + rng.below(55) as usize;
+        let days = 1 + rng.below(3) as usize;
+        let periods = 1 + rng.below(3) as usize;
+        let grades = 1 + rng.below(3) as usize;
+        let rooms = 2 + rng.below((teachers / 4).clamp(1, 14) as u64) as usize;
+        let text = random_seated_school(&mut rng, teachers, days, periods, grades, rooms, false);
+        let Some(p) = parse(&text) else { continue };
+        k += 1;
+        let t = Instant::now();
+        let (answer, stats) = solve::solve(&p);
+        slowest = slowest.max(t.elapsed().as_secs_f64());
+        cuts += stats.late_cuts;
+        match answer {
+            Answer::Assigned { duties, cost, .. } => {
+                assigned += 1;
+                let r = check::check(&p, &duties);
+                assert!(r.ok(), "seated {k}: checker refuses: {:?}\n{text}", r.violations);
+                assert_eq!(cost, cost_of(&p, &duties), "seated {k}: cost differs\n{text}");
+            }
+            Answer::Conflict { proof, reason, rules, .. } => {
+                clash += 1;
+                assert!(!rules.is_empty() || reason.is_some());
+                if let Some(pr) = proof {
+                    proofs += 1;
+                    assert!(pr.verified, "seated {k}: DRAT proof does not replay\n{text}");
+                }
+            }
+            Answer::Unknown => unknown += 1,
+        }
+        if k % 25 == 0 {
+            assert_eq!(proctor::solve_json(&p), proctor::solve_json(&p), "seated {k}: not deterministic");
+        }
+    }
+    assert!(unknown * 50 <= n, "{unknown} of {n} seated schools without an answer");
+    println!(
+        "seated: {n} schools of 6 to 60 teachers with rooms used period by period in {:.1} s (slowest {:.2} s): {assigned} assigned and checked, {clash} clashes ({proofs} DRAT proofs replayed), {unknown} out of budget, {cuts} late Hall cuts",
+        t0.elapsed().as_secs_f64(),
+        slowest
+    );
 }
 
 #[test]

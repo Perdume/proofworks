@@ -12,7 +12,7 @@ const USAGE: &str = "proctor - 시험 감독 배정: exam proctoring timetables 
 usage:
   proctor solve PROBLEM.json [--seed N] [--effort N] [--polls N] [--json] [FILES]
   proctor check PROBLEM.json DUTIES.json [FILES]
-  proctor read FILE [--kind timetable|teachers|rooms]
+  proctor read FILE [--kind timetable|teachers|rooms|uses]
   proctor template OUT.xlsx
 
 PROBLEM.json is the exam (crates/proctor/README.md):
@@ -22,6 +22,11 @@ PROBLEM.json is the exam (crates/proctor/README.md):
    \"teachers\": [{\"name\": \"김하늘\", \"subjects\": [\"국어\"], \"homeroom\": \"1-1\",
                  \"reduce\": 50, \"off\": [\"12/16\", \"12/15 3교시\"]}, ...],
    \"rules\": {\"own_subject\": \"slot\", \"homeroom\": true, \"max_per_day\": 2, \"max_consecutive\": 2}}
+A room of a seating (students away from their own classrooms) is used period by period
+instead: {\"name\": \"2-1\", \"uses\": [{\"day\": \"2026-12-15\", \"period\": 1, \"chief\": 1,
+\"assistant\": 1, \"subjects\": [\"국어\"], \"classes\": [\"1-3\", \"1-4\"]}, ...]}: the own-subject
+rule by grade then keeps a teacher from the rooms sitting their subject, the homeroom rule
+from the rooms where their class sits.
 solve prints each teacher's duties and every rule checked, or the rules that cannot hold
 together (exit 0 assigned, 1 clash, 3 out of time). DUTIES.json is solve --json output
 (or any {\"duties\": [{\"slot\": 0, \"place\": 3, \"role\": \"chief\", \"teacher\": 5}, ...]});

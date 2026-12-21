@@ -90,13 +90,21 @@ pub fn check(p: &Problem, duties: &[Duty]) -> Report {
     for s in 0..ns {
         let exam_grades: Vec<u32> = p.slots[s].exams.iter().map(|e| e.0).collect();
         for (r, room) in p.rooms.iter().enumerate() {
-            let on = exam_grades.contains(&room.grade);
-            for (role, want) in [(Role::Chief, room.chief), (Role::Assistant, room.assistant)] {
+            // whenever its grade sits an exam, or, slot by slot, as the room's use that slot says
+            let (on, chief, assistant) = if room.uses.is_empty() {
+                (exam_grades.contains(&room.grade), room.chief, room.assistant)
+            } else {
+                match room.uses.get(s).and_then(Option::as_ref) {
+                    Some(u) => (true, u.chief, u.assistant),
+                    None => (false, 0, 0),
+                }
+            };
+            for (role, want) in [(Role::Chief, chief), (Role::Assistant, assistant)] {
                 let want = if on { want } else { 0 };
                 let got = good.iter().filter(|d| d.slot == s && d.place == Place::Room(r) && d.role == role).count();
                 if got != want {
                     let what = if got < want { format!("{}명 부족", want - got) } else { format!("{}명 넘침", got - want) };
-                    let what = if want == 0 { "시험이 없는 시간에 감독이 있어요".to_string() } else { what };
+                    let what = if want == 0 && !(on && !room.uses.is_empty()) { "시험이 없는 시간에 감독이 있어요".to_string() } else { what };
                     add(&mut v, "posts", Some(s), None, format!("{} {} {}: {what}", p.slot_label(s), room.name, role.word()));
                 }
             }
@@ -141,16 +149,29 @@ pub fn check(p: &Problem, duties: &[Duty]) -> Report {
                 }
             }
         };
-        let clash: Vec<&str> = match p.own_subject {
-            SubjectRule::Off => Vec::new(),
-            SubjectRule::Slot => exams.iter().filter(|e| own(&e.1)).map(|e| e.1.as_str()).collect(),
-            SubjectRule::Grade => exams.iter().filter(|e| watched.contains(&e.0) && own(&e.1)).map(|e| e.1.as_str()).collect(),
+        // a room used slot by slot: the exams sat there and whose students sit there
+        let used = match d.place {
+            Place::Room(r) if !p.rooms[r].uses.is_empty() => Some(p.rooms[r].uses.get(d.slot).and_then(Option::as_ref)),
+            _ => None,
+        };
+        let clash: Vec<&str> = match (p.own_subject, used) {
+            (SubjectRule::Off, _) => Vec::new(),
+            (SubjectRule::Slot, _) => exams.iter().filter(|e| own(&e.1)).map(|e| e.1.as_str()).collect(),
+            (SubjectRule::Grade, Some(u)) => u.map_or_else(Vec::new, |u| u.subjects.iter().filter(|x| own(x)).map(String::as_str).collect()),
+            (SubjectRule::Grade, None) => exams.iter().filter(|e| watched.contains(&e.0) && own(&e.1)).map(|e| e.1.as_str()).collect(),
         };
         if !clash.is_empty() {
             add(&mut v, "subject", Some(d.slot), Some(d.teacher), format!("{} 선생님의 과목({}) 시험 시간에 {} 감독이에요", t.name, clash.join(", "), p.place_name(d.place)));
         }
         if let Place::Room(r) = d.place {
-            if p.homeroom && t.homeroom == Some(r) {
+            let classes = used.flatten().map_or(&[][..], |u| u.classes.as_slice());
+            // with the classes known, the rooms where students of their class sit
+            let class = crate::text::class_key(&t.homeroom_text).filter(|c| classes.contains(c));
+            if p.homeroom && !classes.is_empty() {
+                if let Some(c) = class {
+                    add(&mut v, "homeroom", Some(d.slot), Some(d.teacher), format!("{} 선생님 담임 반({}) 학생이 시험 보는 {} 고사실 감독이에요({})", t.name, crate::text::class_name(c), p.rooms[r].name, p.slot_label(d.slot)));
+                }
+            } else if p.homeroom && t.homeroom == Some(r) {
                 add(&mut v, "homeroom", Some(d.slot), Some(d.teacher), format!("{} 선생님이 담임 반 {} 고사실 감독이에요({})", t.name, p.rooms[r].name, p.slot_label(d.slot)));
             }
         }
