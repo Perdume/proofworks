@@ -248,11 +248,40 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
       .catch(async () => fail(`${tag}: the proctor page did not assign: ${await pp.textContent('#headline')}`));
     await pp.close();
   }
+  // exam rooms (고사실 배정) of that timetable, a room for each period in the students'
+  // classrooms: the seating file checks with the CLI to the same proctors, the workbook by
+  // exam room = the CLI's bytes from that file, the settings go in the project file, and a
+  // changed setting marks the seating stale
+  await page.waitForFunction(() => !document.getElementById('seat-card').hidden);
+  await page.selectOption('#sr-mode', 'move');
+  await page.selectOption('#sr-seconds', '5');
+  await page.click('#sr-solve');
+  await page.waitForFunction(() => document.getElementById('sr-stop').hidden && !document.getElementById('sr-result').hidden, null, { timeout: 60000 })
+    .catch(async () => fail(`${tag}: no seating: ${await page.textContent('#sr-status')}`));
+  const seat = await X(() => window.__blockplan.Y.result?.meta);
+  const seatCost = seat?.result?.report.cost;
+  if (!seat?.result?.report.ok || seat.mode !== 'move') fail(`${tag}: the seating ${JSON.stringify(seat?.result?.report)}`);
+  if (!(await page.textContent('#sr-headline')).includes(`감독 ${seatCost}회`)) fail(`${tag}: seating headline "${await page.textContent('#sr-headline')}"`);
+  const periodsUsed = await X(() => window.__blockplan.X.result.check.grid.filter((g) => g.exams.length).length);
+  if ((await page.locator('#sr-periods tbody tr').count()) !== periodsUsed) fail(`${tag}: the seating table has another number of periods than ${periodsUsed}`);
+  const seatJ = await download(page, '#sr-json', `${tag}-seat.json`);
+  const sc = JSON.parse(cli('exam-rooms-check', examFile, ttFile, seatJ.path, '--json'));
+  if (!sc.ok || sc.result.report.cost !== seatCost) fail(`${tag}: the CLI check of the seating: ${JSON.stringify(sc.result?.report)} against ${seatCost}`);
+  const srX = await download(page, '#sr-xlsx', `${tag}-seat.xlsx`);
+  const cliSrX = path.join(tmp, `${tag}-cli-seat.xlsx`);
+  cli('exam-xlsx', examFile, ttFile, '--seating', seatJ.path, '-o', cliSrX);
+  if (!fs.readFileSync(srX.path).equals(fs.readFileSync(cliSrX))) fail(`${tag}: the workbook by exam room differs from the CLI`);
+  if (!/고사실 배정\.xlsx$/.test(srX.suggested)) fail(`${tag}: the workbook by exam room is named ${srX.suggested}`);
+  await page.uncheck('#sr-study');
+  await page.waitForFunction(() => /다시 배정해 주세요/.test(document.getElementById('sr-headline').textContent) && document.getElementById('sr-xlsx').disabled);
+  await page.check('#sr-study');
+  await page.waitForFunction(() => !/다시 배정해 주세요/.test(document.getElementById('sr-headline').textContent));
   const exCheck = JSON.parse(cli('exam-check', examFile, ttFile, '--json'));
   const exHeavy = await X(() => window.__blockplan.X.result.check.report.heavy_days);
   if (!exCheck.report.feasible || exCheck.report.heavy_days !== exHeavy) fail(`${tag}: the CLI check of the exam timetable: ${JSON.stringify(exCheck.report)}`);
   const withExam = await X(() => window.__blockplan.projectText());
   if (!JSON.parse(withExam).exam?.timetable?.length) fail(`${tag}: the project file has no exam timetable`);
+  if (JSON.parse(withExam).exam?.seat?.mode !== 'move') fail(`${tag}: the project file has no seating settings`);
   const pr2 = await download(page, '#ex-project', `${tag}-with-exam.json`);
   await page.setInputFiles('#open', pr2.path);
   await page.waitForFunction(() => /with-exam\.json/.test(document.getElementById('file-status').textContent) && !document.getElementById('ex-result').hidden && /편성 파일에서 연 시간표/.test(document.getElementById('ex-words').textContent), null, { timeout: 20000 });
@@ -300,7 +329,7 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
 
   if (external.length) fail(`${tag}: network requests: ${external.join(', ')}`);
   if (errors.length) fail(`${tag}: console errors: ${errors.join(' | ')}`);
-  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx and the proctoring workbook = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page'}, project file round trip); 0 network requests, 0 console errors`);
+  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx and the proctoring workbook = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room = CLI bytes, stale on a changed setting); 0 network requests, 0 console errors`);
   await page.close();
 }
 await browser.close();

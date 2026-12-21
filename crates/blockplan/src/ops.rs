@@ -720,7 +720,8 @@ pub fn exam_proctor_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>)
 
 /// `op_exam_xlsx`: an exam week (input) and a timetable (options, with optional `"title"`,
 /// `"notes"` and `"seating"`, a seating as exam-rooms writes it) → the workbook
-/// ([`crate::export::SEATED_SHEETS`] with a seating) and `{"filename", "size", "sheets"}`.
+/// ([`crate::export::SEATED_SHEETS`] with a seating, named `<title> 고사실 배정.xlsx`) and
+/// `{"filename", "size", "sheets"}`.
 pub fn exam_xlsx_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>), String> {
     let mut m = read_exam(exam_src)?;
     let t = crate::exam::Timetable::parse(&m, tt_src)?;
@@ -734,7 +735,10 @@ pub fn exam_xlsx_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>), S
     let seated = seating_in(&m, &t, &j)?;
     let bytes = crate::export::exam_xlsx(&m, &t, seated.as_ref().map(|(sm, x)| (sm, x)), &notes);
     let title = if m.title.is_empty() { "고사 시간표" } else { m.title.as_str() };
-    let filename = file_name(title, "xlsx");
+    let filename = match seated {
+        Some(_) => file_name(&format!("{title} 고사실 배정"), "xlsx"),
+        None => file_name(title, "xlsx"),
+    };
     let sheets: &[&str] = if seated.is_some() { &crate::export::SEATED_SHEETS } else { &crate::export::EXAM_SHEETS };
     let meta = json::obj([
         ("filename", json::s(&filename)),

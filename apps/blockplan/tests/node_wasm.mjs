@@ -4,7 +4,8 @@
 // course names in the cells, and as a row per choice) read into the same projects; then for
 // the example school the same counts before solving, the same plan (deterministic poll
 // budget), the same check of it and byte-identical workbooks; the exam week of that plan
-// drafted, solved, checked and written the same; what one change would buy on a small
+// drafted, solved, checked and written the same, its exam rooms seated, checked and written
+// the same; what one change would buy on a small
 // school the same; WCNF, errors, and a 2 s time limit that ends on time.
 // usage: node node_wasm.mjs DIST_DIR CLI_BIN
 import fs from 'node:fs';
@@ -187,6 +188,29 @@ else {
       }
       const bad = call('exam_proctor', exam, { ...tt, first_day: '2027-02-30' }).meta;
       if (!bad.error || !bad.error.includes('2027-02-30')) fail(`a first day that is no date: ${bad.error}`);
+      // its exam rooms, a room for each period in the students' classrooms: the same
+      // seating as the CLI's, checked the same, and the workbook by exam room the same bytes
+      const SEAT_POLLS = 200;
+      const sr = call('exam_rooms', exam, { timetable: tt, mode: 'move', polls: SEAT_POLLS }).meta;
+      const srCli = JSON.parse(cli('exam-rooms', ef, tf, '--mode', 'move', '--polls', String(SEAT_POLLS), '--json'));
+      if (sr.error || !sr.result) fail(`exam_rooms: ${sr.error || sr.words}`);
+      else {
+        if (!same(strip(sr), strip(srCli))) fail(`exam_rooms differs from the CLI: wasm ${sr.status}/${sr.cost} native ${srCli.status}/${srCli.cost}`);
+        const sf = path.join(tmp, 'seat.json');
+        fs.writeFileSync(sf, JSON.stringify(sr.result.seating));
+        const src = call('exam_rooms_check', exam, { ...sr.result.seating, timetable: tt }).meta;
+        if (!same(src, strip(JSON.parse(cli('exam-rooms-check', ef, tf, sf, '--json'))))) fail('exam_rooms_check differs from the CLI');
+        if (!same(src.result.report, sr.result.report)) fail('check of the seating differs from the solve report');
+        const sx = call('exam_xlsx', exam, { ...withNotes, seating: sr.result.seating });
+        const out4 = path.join(tmp, 'cli-seat.xlsx');
+        cli('exam-xlsx', ef, nf2, '--seating', sf, '-o', out4);
+        if (sx.meta.error) fail(`exam_xlsx with a seating: ${sx.meta.error}`);
+        else {
+          if (!Buffer.from(sx.data).equals(fs.readFileSync(out4))) fail('workbook by exam room bytes differ from the CLI');
+          if (sx.meta.filename !== `${EXAM_TITLE} 고사실 배정.xlsx` || sx.meta.sheets.length !== 8) fail(`workbook by exam room named ${sx.meta.filename}, ${sx.meta.sheets.length} sheets`);
+        }
+        console.log(`blockplan app: exam rooms of that timetable, room by period in the 8 classrooms: ${sr.status}, ${sr.cost} proctors (bound ${sr.lower_bound}), check and the workbook by exam room = CLI`);
+      }
       const again = call('exam_solve', exam, { polls: 500, start: tt.exams }).meta;
       const againCli = JSON.parse(cli('exam-solve', ef, '--polls', '500', '--start', tf, '--json'));
       if (!same(strip(again), strip(againCli))) fail('exam_solve from a timetable differs from the CLI');
@@ -266,7 +290,7 @@ if (!wtext.startsWith('c ') || !wtext.includes(`${wc.meta.vars}`)) fail('wcnf he
 if (wtext.split('\n').filter((l) => /^(h|\d)/.test(l)).length !== wc.meta.hard + wc.meta.soft) fail('wcnf clause count');
 const noDays = JSON.stringify({ days: [], exams: [], students: [] });
 for (const [op, input, opts] of [['import', '', {}], ['import', 'PK\u0003\u0004broken', {}], ['bound', '{', {}], ['solve', '{"blocks": []}', {}], ['check', project, { sections: [{ course: '없는 과목', block: 'A' }] }], ['xlsx', 'null', {}],
-  ['exam_draft', '{', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}], ['exam_proctor', 'null', {}]]) {
+  ['exam_draft', '{', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}], ['exam_proctor', 'null', {}], ['exam_rooms', 'null', {}], ['exam_rooms_check', 'null', {}]]) {
   const r = call(op, input, opts).meta;
   if (!r.error) fail(`${op} on bad input should answer {"error"}`);
   else if (!/[가-힣]/.test(r.error)) fail(`${op}: the error is not in Korean: ${r.error}`);

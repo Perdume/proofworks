@@ -5,7 +5,7 @@
 <!--CSP-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>선택과목 블록 편성</title>
-<meta name="claude:search" content="고교학점제 선택과목 블록 편성 도구. 수강신청 결과 엑셀(.xlsx, .xls, NEIS에서 받은 파일, 구글 설문 CSV)을 넣으면 과목마다 반을 몇 개 열지, 반을 어느 블록(같은 시간)에 둘지, 학생을 어느 반에 넣을지 정해, 한 학생의 과목이 같은 블록에 겹치지 않게 하고 반 인원(최소·최대), 블록마다 교실 수, 교사가 한 블록에 한 반만, 같은 블록에 두지 않을 과목을 지킨다. 다 넣을 수 없으면 조정할 선택이 가장 적은 편성을 찾고, 학생마다 왜 안 되는지와 어떻게 하면 되는지(다른 블록으로 옮기기, 대신 들을 수 있는 과목)를 알려 준다. 과목을 블록에 고정하고 다시 짤 수 있다. 블록 편성표, 반별 명단, 학생별 블록, 조정 필요 명단, 과목별 인원, 점검을 엑셀로 받는다. 같은 학생들로 고사 시간표(지필고사 시간표)도 짠다: 한 학생이 한 시간에 두 시험을 보지 않고 하루 최대 과목 수를 넘지 않게 하면서 하루에 몰리는 시험을 가장 적게 하고, 공통과목처럼 모두 보는 시험을 더하고, 과목을 날·교시에 고정하거나 손으로 옮기면 다시 점검하며, 고사 시간표, 과목별 응시 인원, 학생별 시간표, 고사실 명단을 엑셀로 받는다. 학생 명단은 이 컴퓨터 밖으로 나가지 않는다.">
+<meta name="claude:search" content="고교학점제 선택과목 블록 편성 도구. 수강신청 결과 엑셀(.xlsx, .xls, NEIS에서 받은 파일, 구글 설문 CSV)을 넣으면 과목마다 반을 몇 개 열지, 반을 어느 블록(같은 시간)에 둘지, 학생을 어느 반에 넣을지 정해, 한 학생의 과목이 같은 블록에 겹치지 않게 하고 반 인원(최소·최대), 블록마다 교실 수, 교사가 한 블록에 한 반만, 같은 블록에 두지 않을 과목을 지킨다. 다 넣을 수 없으면 조정할 선택이 가장 적은 편성을 찾고, 학생마다 왜 안 되는지와 어떻게 하면 되는지(다른 블록으로 옮기기, 대신 들을 수 있는 과목)를 알려 준다. 과목을 블록에 고정하고 다시 짤 수 있다. 블록 편성표, 반별 명단, 학생별 블록, 조정 필요 명단, 과목별 인원, 점검을 엑셀로 받는다. 같은 학생들로 고사 시간표(지필고사 시간표)도 짠다: 한 학생이 한 시간에 두 시험을 보지 않고 하루 최대 과목 수를 넘지 않게 하면서 하루에 몰리는 시험을 가장 적게 하고, 공통과목처럼 모두 보는 시험을 더하고, 과목을 날·교시에 고정하거나 손으로 옮기면 다시 점검하며, 고사 시간표, 과목별 응시 인원, 학생별 시간표, 고사실 명단을 엑셀로 받는다. 고사실 배정: 자기 반이 아닌 교실에서 시험 보도록 학생마다 고사실과 좌석을 고사실 고정이나 교시마다 이동으로 정하고, 고사실마다 감독 2명(자습만 하면 1명)으로 감독 연인원을 가장 적게 하며 하한을 보여 주고, 고사실·좌석별 명단, 시험지 봉투, 고사실 사용을 엑셀로 받는다. 학생 명단은 이 컴퓨터 밖으로 나가지 않는다.">
 <style>/*CSS*/</style>
 </head>
 <body>
@@ -192,6 +192,51 @@
     </div>
   </section>
 
+  <section class="card" id="seat-card" hidden>
+    <h2><span class="num">5</span>고사실 배정</h2>
+    <p class="hint-p">2026학년도 2학기 기말고사부터 고등학생은 자기 반이 아닌 교실에서 시험을 보고, 고사실마다 감독 2명을 둬요(교육부, 2026년 11월 24일). 위 고사 시간표대로 학생마다 고사실과 좌석을 정하면서 감독 연인원이 가장 적은 배치를 찾아요.</p>
+    <div class="set-grid">
+      <label>배정 방식 <select id="sr-mode">
+        <option value="fixed">고사실 고정 (한 주 내내 같은 자리)</option>
+        <option value="move">교시마다 이동 (같은 과목끼리 모여 앉기)</option>
+      </select></label>
+      <label>시험 보는 고사실 감독 <input type="number" id="sr-exam-staff" min="0" max="9"> 명</label>
+      <label>자습만 하는 고사실 감독 <input type="number" id="sr-study-staff" min="0" max="9"> 명</label>
+    </div>
+    <label class="chk-l"><input type="checkbox" id="sr-study"> 그 교시에 시험이 없는 학생도 자기 학년 시험 시간에는 고사실에서 자습해요</label>
+    <label class="chk-l"><input type="checkbox" id="sr-own"> 자기 반 교실에서 시험 봐도 돼요 (2026년 전처럼)</label>
+    <label class="block-l">고사실 (한 줄에 하나: 이름과 좌석 수. 비우면 학생들 반 교실을 반 인원만큼 써요)
+      <textarea id="sr-rooms" rows="4"></textarea></label>
+    <p class="status" id="sr-set-status" role="status"></p>
+    <div class="solve-row">
+      <button type="button" class="primary" id="sr-solve">고사실 배정하기</button>
+      <label>찾는 시간 <select id="sr-seconds"><option value="5">5초</option><option value="10" selected>10초</option><option value="30">30초</option><option value="60">1분</option></select></label>
+      <button type="button" class="secondary" id="sr-stop" hidden>멈추기</button>
+    </div>
+    <div class="progress" id="sr-progress" hidden><div class="bar"><span id="sr-bar"></span></div><p id="sr-progress-text" role="status"></p></div>
+    <p class="status" id="sr-status" role="status"></p>
+    <div id="sr-result" hidden>
+      <h3 id="sr-headline" class="headline"></h3>
+      <p class="hint-p" id="sr-words"></p>
+      <ul class="facts" id="sr-facts"></ul>
+      <ul class="notes" id="sr-problems"></ul>
+      <h3>교시마다</h3>
+      <div class="scroll"><table class="list-t" id="sr-periods"></table></div>
+      <details class="tech">
+        <summary>고사실마다</summary>
+        <div class="scroll"><table class="list-t" id="sr-rooms-t"></table></div>
+      </details>
+      <div class="get">
+        <div class="row-btns">
+          <button type="button" class="primary small-p" id="sr-xlsx">고사실 배정 엑셀로 받기 (8개 시트)</button>
+          <button type="button" class="secondary" id="sr-json">고사실 배정 파일 받기</button>
+        </div>
+        <p class="hint-p">엑셀: 고사 시간표, 과목별(반별·고사실별 인원), 학생별 고사실과 좌석, 고사실 명단(교시마다 고사실·좌석순, 자습 포함), 시험지 봉투(과목·고사실마다 부수), 고사실 사용(교시마다 시험·자습 인원과 감독 수), 하루 많은 날, 점검. 고사실 배정 파일은 손으로 고친 뒤 명령줄(blockplan exam-rooms-check)로 다시 점검할 수 있는 JSON이에요.</p>
+        <p class="status" id="sr-get-status" role="status"></p>
+      </div>
+    </div>
+  </section>
+
   <div class="menu" id="menu" role="dialog" aria-label="반 명단" hidden></div>
 </main>
 
@@ -206,7 +251,7 @@
   </div>
   <div>
     <h2>고사 시간표도 짜요</h2>
-    <p>편성한 반 배정(편성 전이면 수강신청)대로 과목마다 시험 시간을 정해요. 한 학생이 한 시간에 두 시험을 보지 않게 하고, 하루에 몰리는 시험을 가장 적게 해요. 과목별 응시 인원, 학생별 시간표, 시간마다 고사실 명단을 엑셀로 받아요. 감독 배정 양식을 받아 '시험 감독 배정' 화면에 놓으면 그 시간표대로 감독표까지 이어서 만들어요.</p>
+    <p>편성한 반 배정(편성 전이면 수강신청)대로 과목마다 시험 시간을 정해요. 한 학생이 한 시간에 두 시험을 보지 않게 하고, 하루에 몰리는 시험을 가장 적게 해요. 과목별 응시 인원, 학생별 시간표, 시간마다 고사실 명단을 엑셀로 받아요. 감독 배정 양식을 받아 '시험 감독 배정' 화면에 놓으면 그 시간표대로 감독표까지 이어서 만들어요. 자기 반이 아닌 교실에서 시험 보는 학교라면 고사실과 좌석도 정해요: 고사실을 한 주 내내 고정하거나 교시마다 옮겨 앉게 하고, 감독이 가장 적게 드는 배치와 어떻게 배치해도 필요한 감독 수(하한)를 함께 보여 줘요.</p>
   </div>
   <div>
     <h2>학생 명단은 어디로 가나요</h2>

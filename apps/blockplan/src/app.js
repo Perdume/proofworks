@@ -853,7 +853,7 @@ async function getXlsx() {
 function projectText() {
   const j = { app: 'anollim-blockplan', version: 1, ...S.project };
   if (S.result) j.plan = S.result.plan;
-  if (examTouched()) j.exam = { ...X.set, ...(X.result ? { timetable: X.result.timetable } : {}) };
+  if (examTouched() || seatTouched()) j.exam = { ...X.set, ...(X.result ? { timetable: X.result.timetable } : {}), ...(seatTouched() ? { seat: { ...Y.set } } : {}) };
   return JSON.stringify(j, null, 1);
 }
 async function getProject(where) {
@@ -878,6 +878,8 @@ async function openProject(text, label) {
   S.reg = null;
   S.result = plan && Array.isArray(plan.sections) ? { plan, status: 'loaded' } : null;
   X.set = readExamSet(exam);
+  Y.set = readSeatSet(exam?.seat);
+  Y.result = null;
   const tt = readTimetable(exam?.timetable);
   X.model = null; X.over = null; X.err = '';
   X.result = tt ? { timetable: tt, status: 'loaded' } : null;
@@ -1051,10 +1053,11 @@ async function examLive(tt) {
 
 function renderExam() {
   $('exam-card').hidden = !S.project;
-  if (!S.project) return;
+  if (!S.project) { renderSeat(); return; }
   keepFocus(renderExamSettings);
   renderExamBound();
   renderExamResult();
+  renderSeat();
 }
 const setVal = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
 function renderExamSettings() {
@@ -1304,7 +1307,7 @@ async function getExamXlsx() {
   try {
     const r = await call('exam_xlsx', JSON.stringify(X.model), { exams: X.result.timetable, title: X.model.title, notes: examNotes() });
     if (r.meta.error) throw new Error(r.meta.error);
-    await save(r.meta.filename, r.data, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    await save(r.meta.filename, r.data, XLSX);
     gs.textContent = `${r.meta.filename}${josa(r.meta.filename, '을', '를')} 받았어요.`; gs.className = 'status';
   } catch (e) { gs.textContent = String(e.message || e); gs.className = 'status err'; }
 }
@@ -1342,6 +1345,180 @@ function readExamSet(e) { // the exam settings of a project file, each field che
   };
 }
 const readTimetable = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x.exam === 'string' && typeof x.day === 'string' && Number.isInteger(x.period)).map((x) => ({ exam: x.exam, day: x.day, period: x.period })) : null);
+
+// ---- 6. exam rooms (고사실 배정): every student's room and seat in each exam of the timetable
+// on screen, out of their own classroom, with as few proctors as the engine finds (in a
+// worker, as the timetable; stopping ends it without a seating). The settings go in the
+// project file with the exam's; a seating belongs to the week, timetable and settings it was
+// made for and is stale once any changes.
+const SEAT_SET = () => ({ mode: 'fixed', own_room: false, study: true, exam_staff: 2, study_staff: 1, rooms: '' });
+const Y = {
+  set: SEAT_SET(),
+  result: null, // { meta: op_exam_rooms, key: seatKey() when it was made }
+};
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const seatKey = () => (X.model && X.result ? JSON.stringify([X.model, X.result.timetable, Y.set]) : '');
+const seatStale = () => !!Y.result && Y.result.key !== seatKey();
+const seatTouched = () => JSON.stringify(Y.set) !== JSON.stringify(SEAT_SET());
+function seatOpts(extra) {
+  const s = Y.set;
+  const o = { timetable: { exams: X.result.timetable }, mode: s.mode, own_room: s.own_room, study: s.study, exam_staff: s.exam_staff, study_staff: s.study_staff, ...extra };
+  if (s.rooms.trim()) o.rooms = s.rooms;
+  return o;
+}
+function classrooms() { // the students' classrooms from five-digit 학번s, as the engine takes them
+  const by = new Map();
+  for (const st of X.model?.students || []) {
+    const m = /^(\d)(\d\d)\d\d$/.exec(st.id);
+    if (!m || +m[2] === 0) continue;
+    const k = `${m[1]}-${+m[2]}`;
+    by.set(k, (by.get(k) || 0) + 1);
+  }
+  return [...by].sort((a, b) => a[0].localeCompare(b[0], 'ko', { numeric: true })).map(([k, n]) => `${k} ${n}`);
+}
+function readSeatSet(v) { // the seating settings of a project file, each field checked
+  const d = SEAT_SET();
+  if (!v || typeof v !== 'object') return d;
+  const int = (x, dflt) => (Number.isInteger(x) && x >= 0 && x <= 9 ? x : dflt);
+  const flag = (x, dflt) => (typeof x === 'boolean' ? x : dflt);
+  return {
+    mode: v.mode === 'move' ? 'move' : 'fixed', own_room: flag(v.own_room, d.own_room), study: flag(v.study, d.study),
+    exam_staff: int(v.exam_staff, d.exam_staff), study_staff: int(v.study_staff, d.study_staff), rooms: typeof v.rooms === 'string' ? v.rooms : '',
+  };
+}
+
+function renderSeat() {
+  const R = X.result, on = !!(S.project && X.model && R?.check && R.status !== 'searching');
+  $('seat-card').hidden = !on;
+  if (!on) return;
+  const s = Y.set;
+  setVal('sr-mode', s.mode);
+  setVal('sr-exam-staff', s.exam_staff);
+  setVal('sr-study-staff', s.study_staff);
+  $('sr-study').checked = s.study;
+  $('sr-own').checked = s.own_room;
+  setVal('sr-rooms', s.rooms);
+  const rooms = classrooms();
+  $('sr-rooms').placeholder = rooms.length ? rooms.slice(0, 5).join('\n') + (rooms.length > 5 ? `\n… (반 교실 ${rooms.length}곳)` : '') : '예: 2-1 30\n시청각실 60';
+  const hard = R.check.report.hard;
+  $('sr-solve').disabled = !!srWorker || hard > 0;
+  const st = $('sr-set-status');
+  if (hard) { st.textContent = '고사 시간표에 꼭 지킬 조건을 어긴 곳이 있어요. 시간표를 먼저 고쳐 주세요.'; st.className = 'status err'; }
+  else if (!rooms.length && !s.rooms.trim()) { st.textContent = '학번(20305처럼 다섯 자리)에서 반을 알 수 없어 반 교실을 쓸 수 없어요. 고사실을 적어 주세요.'; st.className = 'status err'; }
+  else { st.textContent = ''; st.className = 'status'; }
+  renderSeatResult();
+}
+function renderSeatResult() {
+  const Q = Y.result;
+  if (!Q?.meta.result) { $('sr-result').hidden = true; return; }
+  const meta = Q.meta, res = meta.result, rep = res.report, stale = seatStale(), lb = meta.lower_bound;
+  $('sr-result').hidden = false;
+  $('sr-headline').textContent = stale ? '설정이나 고사 시간표가 바뀌었어요. 고사실을 다시 배정해 주세요.'
+    : !rep.ok ? `고사실 배치가 조건 ${fmt(rep.problems.length)}가지를 어겨요`
+      : `감독 ${fmt(rep.cost)}회로 모두 앉혀요`;
+  $('sr-words').textContent = stale ? '아래는 바뀌기 전의 배치예요.' : meta.words;
+  const fixed = meta.mode === 'fixed';
+  const seats = res.rooms.reduce((a, r) => a + r.seats, 0);
+  const classes = new Set(X.model.students.map((x) => (/^(\d\d\d)\d\d$/.exec(x.id) || [])[1]).filter(Boolean)).size;
+  const sat = res.periods.reduce((a, p) => a + p.exam_rooms, 0);
+  const facts = [
+    [`<b>${fixed ? '고사실 고정' : '교시마다 이동'}</b>`, true],
+    [`고사실 <b>${fmt(res.rooms.length)}</b>곳, 좌석 ${fmt(seats)}개`, true],
+    [`감독 <b>${fmt(rep.cost)}</b>회`, rep.cost === lb],
+    [`어떻게 배치해도 감독 <b>${fmt(lb)}</b>회 이상`, true],
+  ];
+  if (meta.start != null && meta.start > rep.cost) facts.push([`처음 배치 ${fmt(meta.start)}회에서 <b>${fmt(meta.start - rep.cost)}</b>회 줄임`, true]);
+  if (fixed && classes) facts.push([`한 반이 평균 <b>${(rep.spread / classes).toFixed(1)}</b>개 고사실로`, true]);
+  if (!fixed && sat) facts.push([`한 과목이 평균 <b>${(rep.spread / X.result.timetable.length).toFixed(1)}</b>개 고사실에서`, true]);
+  facts.push([`<b>${(meta.elapsed_ms / 1000).toFixed(1)}</b>초 걸림`, true]);
+  $('sr-facts').replaceChildren(...facts.map(([h, good]) => { const li = el('li', { class: good ? 'good' : '' }); li.innerHTML = h; return li; }));
+  $('sr-problems').replaceChildren(...rep.problems.slice(0, 100).map((x) => el('li', { class: 'bad', text: '지키지 못한 조건: ' + x })));
+  const used = res.periods.filter((p) => p.rooms > 0 || p.bound > 0);
+  const tr = (cells, cls) => el('tr', { class: cls || '' }, ...cells.map(([t, c]) => el('td', { class: c || '', text: t })));
+  $('sr-periods').replaceChildren(
+    el('thead', {}, el('tr', {}, ...['날', '교시', '시험 보는 학생', '자리에 있는 학생', '시험 고사실', '쓰는 고사실', '감독', '하한'].map((h, i) => el('th', { class: i > 1 ? 'n' : '', text: h })))),
+    el('tbody', {}, ...used.map((p) => tr([[p.day], [`${p.period}교시`], [fmt(p.sitting), 'n'], [fmt(p.present), 'n'], [fmt(p.exam_rooms), 'n'], [fmt(p.rooms), 'n'], [fmt(p.staff), 'n'], [fmt(p.bound), 'n']], p.staff > p.bound ? 'over' : ''))));
+  $('sr-rooms-t').replaceChildren(
+    el('thead', {}, el('tr', {}, ...['고사실', '좌석', '앉는 학생 (한 주)', '감독'].map((h, i) => el('th', { class: i ? 'n' : '', text: h })))),
+    el('tbody', {}, ...res.rooms.map((r) => tr([[r.name], [fmt(r.seats), 'n'], [fmt(r.students), 'n'], [fmt(r.staff), 'n']]))));
+  $('sr-xlsx').disabled = stale; $('sr-json').disabled = stale;
+}
+
+let srWorker = null, srBest = null, srTick = null;
+function srBusy(on) {
+  $('sr-solve').disabled = on; $('sr-stop').hidden = !on; $('sr-progress').hidden = !on;
+}
+async function seatSolve() {
+  const st = $('sr-status');
+  st.className = 'status'; st.textContent = '';
+  if (srWorker || !X.model || !X.result?.check) return;
+  const seconds = +$('sr-seconds').value;
+  const text = JSON.stringify(X.model), key = seatKey(), opts = seatOpts({ seconds });
+  srBest = null;
+  srBusy(true);
+  const t0 = performance.now();
+  const tick = () => {
+    const s = (performance.now() - t0) / 1000;
+    $('sr-bar').style.width = Math.min(100, (s / seconds) * 100) + '%';
+    $('sr-progress-text').textContent = srBest ? `더 나은 배치를 찾는 중… 지금 감독 ${fmt(srBest.cost)}회 (${Math.floor(s)}초 / ${seconds}초)` : `배치를 찾는 중… (${Math.floor(s)}초 / ${seconds}초)`;
+  };
+  tick();
+  srTick = setInterval(tick, 250);
+  const finish = (meta) => {
+    clearInterval(srTick); srTick = null; srWorker = null;
+    srBusy(false);
+    if (meta.error) { st.textContent = meta.error; st.className = 'status err'; renderSeat(); return; }
+    if (!meta.result) {
+      const why = meta.bound?.short?.length ? ` 이유: ${meta.bound.short.join(' / ')}` : '';
+      st.textContent = (meta.words || '배치를 찾지 못했어요.') + why; st.className = 'status err';
+      Y.result = null; renderSeat(); return;
+    }
+    Y.result = { meta, key };
+    renderSeat();
+    $('sr-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  let w = null;
+  try { w = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }))); } catch { w = null; }
+  if (!w) {
+    await new Promise((r) => setTimeout(r, 50));
+    try { finish((await call('exam_rooms', text, opts)).meta); } catch (e) { finish({ error: String(e.message || e) }); }
+    return;
+  }
+  srWorker = w;
+  w.onmessage = (e) => {
+    const m = e.data;
+    if (m.progress) { srBest = m.progress; return; }
+    if (m.done) { w.terminate(); finish(m.done); return; }
+    if (m.failed) { w.terminate(); finish({ error: '계산 중 문제가 생겼어요: ' + m.failed }); }
+  };
+  w.onerror = (e) => { w.terminate(); finish({ error: '계산을 시작하지 못했어요: ' + (e.message || e) }); };
+  w.postMessage({ module: await getModule(), op: 'exam_rooms', project: text, opts });
+}
+function seatStop() {
+  if (!srWorker) return;
+  srWorker.terminate(); srWorker = null;
+  clearInterval(srTick); srTick = null;
+  srBusy(false);
+  $('sr-status').textContent = srBest ? `멈췄어요. 찾던 배치(감독 ${fmt(srBest.cost)}회)는 끝까지 찾아야 받을 수 있어요. 찾는 시간을 줄여 다시 해 보세요.` : '멈췄어요.';
+  renderSeat();
+}
+async function getSeatXlsx() {
+  const gs = $('sr-get-status');
+  try {
+    if (seatStale()) throw new Error('설정이나 고사 시간표가 바뀌었어요. 고사실을 다시 배정한 뒤 받아 주세요.');
+    const r = await call('exam_xlsx', JSON.stringify(X.model), { exams: X.result.timetable, title: X.model.title, notes: examNotes(), seating: Y.result.meta.result.seating });
+    if (r.meta.error) throw new Error(r.meta.error);
+    await save(r.meta.filename, r.data, XLSX);
+    gs.textContent = `${r.meta.filename}${josa(r.meta.filename, '을', '를')} 받았어요.`; gs.className = 'status';
+  } catch (e) { gs.textContent = String(e.message || e); gs.className = 'status err'; }
+}
+async function getSeatJson() {
+  const gs = $('sr-get-status');
+  if (seatStale()) { gs.textContent = '설정이나 고사 시간표가 바뀌었어요. 고사실을 다시 배정한 뒤 받아 주세요.'; gs.className = 'status err'; return; }
+  const name = `${(X.model.title || '고사 시간표').replace(/[/\\:*?"<>|]/g, '_')} 고사실 배정.json`;
+  await save(name, new TextEncoder().encode(JSON.stringify(Y.result.meta.result.seating, null, 1)), 'application/json');
+  gs.textContent = `${name}${josa(name, '을', '를')} 받았어요.`; gs.className = 'status';
+}
 
 // ---- the example school: made-up students, made the way a school's sheet looks
 function exampleCsv() {
@@ -1470,6 +1647,22 @@ $('ex-find').addEventListener('input', () => {
 $('ex-xlsx').addEventListener('click', getExamXlsx);
 $('ex-proctor').addEventListener('click', getProctorXlsx);
 $('ex-project').addEventListener('click', () => getProject('ex-get-status'));
+// exam rooms
+$('sr-mode').addEventListener('change', (e) => { Y.set.mode = e.target.value === 'move' ? 'move' : 'fixed'; renderSeat(); });
+const srNum = (id, key, dflt) => $(id).addEventListener('change', (e) => {
+  const v = e.target.value.trim(), n = Math.floor(+v);
+  Y.set[key] = v === '' || !Number.isFinite(n) ? dflt : Math.max(0, Math.min(9, n));
+  renderSeat();
+});
+srNum('sr-exam-staff', 'exam_staff', 2);
+srNum('sr-study-staff', 'study_staff', 1);
+$('sr-study').addEventListener('change', (e) => { Y.set.study = e.target.checked; renderSeat(); });
+$('sr-own').addEventListener('change', (e) => { Y.set.own_room = e.target.checked; renderSeat(); });
+$('sr-rooms').addEventListener('change', (e) => { Y.set.rooms = e.target.value; renderSeat(); });
+$('sr-solve').addEventListener('click', seatSolve);
+$('sr-stop').addEventListener('click', seatStop);
+$('sr-xlsx').addEventListener('click', getSeatXlsx);
+$('sr-json').addEventListener('click', getSeatJson);
 renderAll();
-window.__blockplan = { S, X, projectText, xlsxPlan, exampleCsv, refresh, examDraft, examNotes, whatIf: () => W };
+window.__blockplan = { S, X, Y, projectText, xlsxPlan, exampleCsv, refresh, examDraft, examNotes, whatIf: () => W };
 }
