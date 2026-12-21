@@ -1,8 +1,9 @@
 {
-// The WASM engine, gzip-compressed (base64, filled in by build.py). Solving runs in a Web
-// Worker started for each search (so "stop" can end it at once and keep the best plan
-// reported so far); reading the registration, the counts before solving, checking a plan
-// and writing the workbook run on a copy here, they take milliseconds.
+// The WASM engine, gzip-compressed (base64, filled in by build.py). Solving (the block plan
+// and the exam timetable) runs in a Web Worker started for each search (so "stop" can end
+// it at once and keep the best answer reported so far); reading the registration, the
+// counts before solving, checking and writing the workbooks run on a copy here, they take
+// milliseconds.
 const WASM_GZ_B64 = '__WASM_GZ_B64__';
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -157,7 +158,7 @@ onmessage = async (e) => {
       progress: (p, l) => postMessage({ progress: JSON.parse(new TextDecoder().decode(new Uint8Array(ex.memory.buffer, p >>> 0, l).slice())) }),
     } });
     ex = inst.exports;
-    const r = bpCall(ex, 'solve', new TextEncoder().encode(m.project), m.opts);
+    const r = bpCall(ex, m.op || 'solve', new TextEncoder().encode(m.project), m.opts);
     postMessage({ done: r.meta });
   } catch (err) { postMessage({ failed: String(err) }); }
 };`;
@@ -447,6 +448,7 @@ async function refresh() {
   } catch (e) { S.over = null; S.overErr = String(e.message || e); }
   renderBound();
   if (S.result) await recheck();
+  examChanged();
 }
 function renderBound() {
   const box = $('bound-box');
@@ -507,6 +509,7 @@ async function solve() {
     if (!meta.result) { st.textContent = meta.words || '편성을 찾지 못했어요.'; st.className = 'status err'; return; }
     S.result = { plan: planOnly(meta.result.plan), check: meta.result, status: meta.status, solved: meta };
     renderResult();
+    examChanged();
     $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   let w = null;
@@ -557,11 +560,13 @@ async function recheck() {
     renderResult();
     $('solve-status').textContent = `설정이 바뀌어 앞의 편성이 맞지 않아요. 다시 짜 주세요. (${meta.error})`;
     $('solve-status').className = 'status';
+    examChanged();
     return;
   }
   R.check = meta;
   if (R.status !== 'searching' && R.status !== 'stopped' && R.solved && JSON.stringify(R.solved.result?.report) !== JSON.stringify(meta.report)) R.status = 'changed';
   renderResult();
+  if (R.status !== 'searching') examChanged(); // the exam week of this plan
 }
 function headline(R) {
   const c = R.check, n = c.dropped.length, total = S.project.students.reduce((a, s) => a + s.courses.length, 0);
@@ -696,6 +701,7 @@ function openMenu(btn, i) {
       } }),
       el('button', { type: 'button', class: 'link', text: '닫기', onclick: closeMenu })),
   ];
+  menu.setAttribute('aria-label', '반 명단');
   menu.replaceChildren(...kids);
   menu.hidden = false;
   const r = btn.getBoundingClientRect(), host = menu.offsetParent || document.body;
@@ -704,7 +710,7 @@ function openMenu(btn, i) {
   menu.style.top = (r.bottom - hr.top + 4) + 'px';
   menu.querySelector('button')?.focus();
 }
-document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('#plan-t')) closeMenu(); });
+document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('#plan-t, #ex-grid, #ex-unplaced')) closeMenu(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) closeMenu(); });
 
 // ---- files
@@ -731,12 +737,13 @@ async function getXlsx() {
 function projectText() {
   const j = { app: 'anollim-blockplan', version: 1, ...S.project };
   if (S.result) j.plan = S.result.plan;
+  if (examTouched()) j.exam = { ...X.set, ...(X.result ? { timetable: X.result.timetable } : {}) };
   return JSON.stringify(j, null, 1);
 }
-async function getProject() {
+async function getProject(where) {
   await save(`${baseName()} 편성 파일.json`, new TextEncoder().encode(projectText()), 'application/json');
-  $('get-status').textContent = '편성 파일을 받았어요. 다음에 "편성 파일 열기"로 이어서 쓰세요.';
-  $('get-status').className = 'status';
+  $(where).textContent = '편성 파일을 받았어요. 다음에 "편성 파일 열기"로 이어서 쓰세요.';
+  $(where).className = 'status';
 }
 async function getWcnf() {
   const r = await call('wcnf', JSON.stringify(S.project), {});
@@ -748,18 +755,465 @@ async function openProject(text, label) {
   let j;
   try { j = JSON.parse(text); } catch (e) { fs.textContent = `${label}${josa(label, '은', '는')} 편성 파일이 아니에요 (JSON이 아님).`; fs.className = 'status err'; return; }
   if (!j || !Array.isArray(j.blocks) || !Array.isArray(j.courses) || !Array.isArray(j.students)) { fs.textContent = `${label}${josa(label, '은', '는')} 편성 파일이 아니에요.`; fs.className = 'status err'; return; }
-  const { app, version, plan, ...project } = j;
+  const { app, version, plan, exam, ...project } = j;
   const r = (await call('bound', JSON.stringify(project))).meta;
   if (r.error) { fs.textContent = `${label}${josa(label, '을', '를')} 열 수 없어요: ${r.error}`; fs.className = 'status err'; return; }
   S.project = normalize(project);
   S.reg = null;
   S.result = plan && Array.isArray(plan.sections) ? { plan, status: 'loaded' } : null;
+  X.set = readExamSet(exam);
+  const tt = readTimetable(exam?.timetable);
+  X.model = null; X.over = null; X.err = '';
+  X.result = tt ? { timetable: tt, status: 'loaded' } : null;
   $('reg-status').textContent = `편성 파일에서 학생 ${fmt(S.project.students.length)}명의 수강신청을 열었어요. 새 수강신청 파일을 넣으면 설정은 두고 학생만 바꿔요.`;
   $('reg-status').className = 'status';
   renderAll();
   await refresh();
   fs.textContent = `${label}${josa(label, '을', '를')} 열었어요.`; fs.className = 'status';
 }
+
+// ---- 5. exam timetable (고사 시간표): the exam week of the plan on screen (each student sits
+// the courses of the sections they are in), else of the choices. The engine drafts it from
+// the settings here; the page names the days from the first exam day, applies the fixed
+// periods, and solves in a worker as for the plan. Moving an exam by hand checks again.
+const EXAM_SET = () => ({ title: '', start: '', days: 0, periods: 3, max: 0, easy: 2, common: [], skip: [], fixed: {} });
+const X = {
+  set: EXAM_SET(), // fixed: exam -> { day: index or -1, period: 1.. or 0 for any }
+  model: null, // the engine's exam week, days named and fixed periods applied
+  over: null, // op_exam_bound: takers and the reasons before solving
+  err: '',
+  from: '', // 'plan' or 'choices'
+  result: null, // { timetable: [{ exam, day, period }], check (op_exam_check), status, solved }
+};
+const WEEK = '일월화수목금토';
+function examDayNames(n) { // weekdays from the first exam day: "7/6(월)"
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(X.set.start || '');
+  if (!m || !n) return null;
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  if (Number.isNaN(d.getTime())) return null;
+  const out = [];
+  for (let guard = 0; out.length < n && guard < 400; guard++, d.setDate(d.getDate() + 1)) {
+    const w = d.getDay();
+    if (w !== 0 && w !== 6) out.push(`${d.getMonth() + 1}/${d.getDate()}(${WEEK[w]})`);
+  }
+  return out.length === n ? out : null;
+}
+const examPlan = () => { const R = S.result; return R && R.check && R.status !== 'searching' ? R.plan : null; };
+const slotKey = (x) => `${x.day}\u0000${x.period}`;
+const slotName = (x) => `${x.day} ${x.period}교시`;
+function examSlots(m) {
+  const out = [];
+  for (const d of m.days) for (let p = 1; p <= d.periods; p++) out.push({ day: d.name, period: p });
+  return out;
+}
+let examTimer = null;
+function examChanged() { clearTimeout(examTimer); examTimer = setTimeout(examDraft, 250); }
+async function examDraft() {
+  clearTimeout(examTimer);
+  if (!S.project) { X.model = null; X.over = null; X.err = ''; renderExam(); return; }
+  const st = X.set, plan = examPlan();
+  const opts = { plan, days: st.days || 0, periods: st.periods || 3, easy_per_day: st.easy, skip: st.skip, common: st.common };
+  if (st.max) opts.max_per_day = st.max;
+  if (st.title) opts.title = st.title;
+  let r;
+  try { r = (await call('exam_draft', JSON.stringify(S.project), opts)).meta; } catch (e) { r = { error: String(e.message || e) }; }
+  if (r.error) { X.model = null; X.over = null; X.err = r.error; renderExam(); return; }
+  const m = r.exam;
+  const names = examDayNames(m.days.length);
+  if (names) m.days.forEach((d, i) => { d.name = names[i]; });
+  for (const e of m.exams) {
+    const f = st.fixed[e.id];
+    if (!f) continue;
+    if (f.day >= 0 && f.day < m.days.length) e.day = m.days[f.day].name;
+    if (f.period > 0 && f.period <= (m.days[Math.max(0, f.day)] || m.days[0]).periods) e.period = f.period;
+  }
+  const old = X.model;
+  if (old && X.result) { // the timetable on screen follows the days to their new names
+    const to = new Map(old.days.map((d, i) => [d.name, m.days[i]?.name]));
+    X.result.timetable = X.result.timetable.map((x) => ({ ...x, day: to.get(x.day) ?? x.day }));
+  }
+  let o;
+  try { o = (await call('exam_bound', JSON.stringify(m))).meta; } catch (e) { o = { error: String(e.message || e) }; }
+  if (o.error) { X.model = null; X.over = null; X.err = o.error; renderExam(); return; }
+  X.model = m; X.over = o; X.err = ''; X.from = plan ? 'plan' : 'choices';
+  if (X.result) await examRecheck(); else renderExam();
+}
+async function examRecheck() {
+  const R = X.result, m = X.model;
+  if (!R) return;
+  if (!m) { renderExam(); return; }
+  const per = new Map(m.days.map((d) => [d.name, d.periods]));
+  const ids = new Set(m.exams.map((e) => e.id));
+  const seen = new Set();
+  const tt = R.timetable.filter((x) => ids.has(x.exam) && per.has(x.day) && x.period >= 1 && x.period <= per.get(x.day) && !seen.has(x.exam) && seen.add(x.exam));
+  let meta;
+  try { meta = (await call('exam_check', JSON.stringify(m), { exams: tt })).meta; } catch (e) { meta = { error: String(e.message || e) }; }
+  if (X.result !== R) return;
+  if (meta.error) {
+    X.result = null;
+    $('ex-status').textContent = `설정이 바뀌어 앞의 시간표가 맞지 않아요. 다시 짜 주세요. (${meta.error})`;
+    $('ex-status').className = 'status';
+    renderExam();
+    return;
+  }
+  R.timetable = meta.timetable;
+  R.check = meta;
+  if (R.solved && !['searching', 'stopped', 'moved', 'loaded'].includes(R.status) && JSON.stringify(R.solved.result?.report) !== JSON.stringify(meta.report)) R.status = 'changed';
+  renderExam();
+}
+
+let exWorker = null, exBest = null, exTick = null;
+function exBusy(on) {
+  $('ex-solve').disabled = on; $('ex-resolve').disabled = on;
+  $('ex-stop').hidden = !on; $('ex-progress').hidden = !on;
+}
+async function examSolve() {
+  const st = $('ex-status');
+  st.className = 'status'; st.textContent = '';
+  if (!S.project || exWorker) return;
+  await examDraft();
+  if (!X.model) { st.textContent = '고사 설정을 먼저 고쳐 주세요: ' + X.err; st.className = 'status err'; return; }
+  closeMenu();
+  const seconds = +$('ex-seconds').value;
+  const text = JSON.stringify(X.model), easy = X.model.easy_per_day;
+  // From the timetable on screen, when there is one (the engine sets aside one that breaks
+  // a rule): the new one is no worse.
+  const opts = X.result?.timetable?.length ? { seconds, start: X.result.timetable } : { seconds };
+  exBest = null;
+  exBusy(true);
+  const t0 = performance.now();
+  const tick = () => {
+    const s = (performance.now() - t0) / 1000;
+    $('ex-bar').style.width = Math.min(100, (s / seconds) * 100) + '%';
+    $('ex-progress-text').textContent = exBest ? `더 나은 시간표를 찾는 중… 지금 하루 ${easy}과목을 넘겨 보는 시험 ${fmt(exBest.cost)}개 (${Math.floor(s)}초 / ${seconds}초)` : `시간표를 찾는 중… (${Math.floor(s)}초 / ${seconds}초)`;
+  };
+  tick();
+  exTick = setInterval(tick, 250);
+  const finish = async (meta) => {
+    clearInterval(exTick); exTick = null; exWorker = null;
+    exBusy(false);
+    if (meta.error) { st.textContent = meta.error; st.className = 'status err'; return; }
+    if (!meta.result) { st.textContent = meta.words || '시간표를 찾지 못했어요.'; st.className = 'status err'; return; }
+    X.result = { timetable: meta.result.timetable, check: meta.result, status: meta.status, solved: meta };
+    if (!X.model || JSON.stringify(X.model) !== text) await examRecheck(); else renderExam();
+    $('ex-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  let w = null;
+  try { w = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }))); } catch { w = null; }
+  if (!w) {
+    await new Promise((r) => setTimeout(r, 50));
+    try { await finish((await call('exam_solve', text, opts)).meta); } catch (e) { await finish({ error: String(e.message || e) }); }
+    return;
+  }
+  exWorker = w;
+  w.onmessage = (e) => {
+    const m = e.data;
+    if (m.progress) { exBest = m.progress; examLive(exBest.timetable); return; }
+    if (m.done) { w.terminate(); finish(m.done); return; }
+    if (m.failed) { w.terminate(); finish({ error: '계산 중 문제가 생겼어요: ' + m.failed }); }
+  };
+  w.onerror = (e) => { w.terminate(); finish({ error: '계산을 시작하지 못했어요: ' + (e.message || e) }); };
+  w.postMessage({ module: await getModule(), op: 'exam_solve', project: text, opts });
+}
+async function examStop() {
+  if (!exWorker) return;
+  exWorker.terminate(); exWorker = null;
+  clearInterval(exTick); exTick = null;
+  exBusy(false);
+  if (!exBest) { $('ex-status').textContent = '멈췄어요. 아직 찾은 시간표가 없어요.'; return; }
+  X.result = { timetable: exBest.timetable, status: 'stopped' };
+  await examRecheck();
+}
+let exLiveAt = 0;
+async function examLive(tt) {
+  const now = performance.now();
+  if (now - exLiveAt < 1000) return;
+  exLiveAt = now;
+  X.result = { timetable: tt, status: 'searching' };
+  await examRecheck();
+}
+
+function renderExam() {
+  $('exam-card').hidden = !S.project;
+  if (!S.project) return;
+  keepFocus(renderExamSettings);
+  renderExamBound();
+  renderExamResult();
+}
+const setVal = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+function renderExamSettings() {
+  const st = X.set, m = X.model, plan = examPlan();
+  const left = plan ? plan.dropped.length : 0;
+  $('ex-source').textContent = plan
+    ? `블록 편성의 반 배정대로 시험을 봐요${left ? ` (조정이 필요한 선택 ${fmt(left)}개는 빼고)` : ''}. 편성을 다시 짜면 따라 바뀌어요.`
+    : '아직 블록 편성이 없어 수강신청대로 시험을 봐요. 블록 편성을 짜면 반 배정대로 바뀌어요.';
+  setVal('ex-title', st.title);
+  $('ex-title').placeholder = m?.title || '예: 2027학년도 1학기 기말고사';
+  setVal('ex-start', st.start);
+  setVal('ex-days', st.days || '');
+  $('ex-days').placeholder = m ? `자동 ${m.days.length}` : '자동';
+  setVal('ex-periods', st.periods);
+  setVal('ex-max', st.max || '');
+  $('ex-max').placeholder = String(st.periods);
+  setVal('ex-easy', st.easy);
+  setVal('ex-common', st.common.join(', '));
+  // every course someone chose, then the exams everyone sits
+  const takers = new Map((X.over?.exams || []).map((x) => [x.id, x.takers]));
+  const chosen = chosenCounts();
+  const rows = S.project.courses.filter((c) => (chosen.get(c.id) || 0) > 0).map((c) => c.id);
+  for (const n of st.common) if (!rows.includes(n)) rows.push(n);
+  const days = m ? m.days.map((d) => d.name) : [];
+  const body = rows.map((id) => {
+    const common = st.common.includes(id);
+    const off = st.skip.includes(id) && !common;
+    const f = st.fixed[id] || { day: -1, period: 0 };
+    const daySel = el('select', { 'aria-label': `${id} 시험 날`, disabled: off, onchange: (e) => setFixed(id, { day: +e.target.value }) },
+      el('option', { value: -1, text: '자동' }), ...days.map((d, i) => el('option', { value: i, text: d, selected: f.day === i })));
+    const perSel = el('select', { 'aria-label': `${id} 시험 교시`, disabled: off, onchange: (e) => setFixed(id, { period: +e.target.value }) },
+      el('option', { value: 0, text: '자동' }), ...Array.from({ length: st.periods }, (_, i) => el('option', { value: i + 1, text: `${i + 1}교시`, selected: f.period === i + 1 })));
+    const n = takers.get(id);
+    return el('tr', { class: !off && (f.day >= 0 || f.period > 0) ? 'pinned' : '' },
+      el('td', { text: id }),
+      el('td', { class: 'n', text: off ? '–' : fmt(n ?? 0) }),
+      el('td', {}, common ? el('span', { class: 'hint-i', text: '모두 봄' }) : el('label', { class: 'bk' }, el('input', { type: 'checkbox', checked: !off, 'aria-label': `${id} 지필고사 있음`, onchange: (e) => {
+        st.skip = e.target.checked ? st.skip.filter((x) => x !== id) : [...st.skip, id];
+        examChanged(); keepFocus(renderExamSettings);
+      } }), '있음')),
+      el('td', {}, daySel), el('td', {}, perSel));
+  });
+  $('ex-courses').replaceChildren(el('thead', {}, el('tr', {}, ...['과목', '응시', '지필고사', '날', '교시'].map((h) => el('th', { text: h })))), el('tbody', {}, ...body));
+}
+function setFixed(id, change) {
+  const f = { day: -1, period: 0, ...(X.set.fixed[id] || {}), ...change };
+  if (f.day < 0 && f.period <= 0) delete X.set.fixed[id]; else X.set.fixed[id] = f;
+  examChanged();
+}
+function renderExamBound() {
+  const box = $('ex-bound');
+  if (X.err) { box.replaceChildren(el('div', { class: 'bound must' }, el('p', {}, el('b', { text: '고사 설정을 고쳐야 짤 수 있어요: ' }), X.err))); return; }
+  const o = X.over, m = X.model;
+  if (!o || !m) { box.replaceChildren(); return; }
+  const head = `학생 ${fmt(o.students)}명, 시험 ${fmt(o.exams.length)}과목, 시험 시간 ${fmt(o.slots)}개(${m.days.length}일, 하루 ${m.days[0]?.periods ?? 0}교시), 한 학생이 많아야 ${o.most_exams}과목. `;
+  const msgs = o.bound.messages;
+  const list = msgs.slice(0, 12).map((x) => el('li', { text: x }));
+  if (msgs.length > 12) list.push(el('li', { text: `…그리고 ${msgs.length - 12}가지 더` }));
+  if (o.bound.none) box.replaceChildren(el('div', { class: 'bound must' }, el('p', {}, head, el('b', { text: '이 조건으로는 시간표가 없어요.' }), ' 이유:'), el('ul', {}, ...list)));
+  else if (o.bound.cost > 0) box.replaceChildren(el('div', { class: 'bound' }, el('p', {}, head, el('b', { text: `어떻게 짜도 하루 ${m.easy_per_day}과목을 넘겨 보는 시험이 적어도 ${fmt(o.bound.cost)}개 있어요.` }), ' 이유:'), el('ul', {}, ...list)));
+  else box.replaceChildren(el('div', { class: 'bound' }, el('p', { text: head + '짜기 전에 찾은 걸림돌은 없어요.' })));
+}
+function examHeadline(R) {
+  const rep = R.check.report, easy = X.model.easy_per_day;
+  if (R.status === 'searching') return `찾는 중… 지금까지 가장 좋은 시간표 (하루 ${easy}과목을 넘겨 보는 경우 ${fmt(rep.heavy_days)}번)`;
+  if (rep.hard) return `꼭 지킬 조건을 ${fmt(rep.hard)}곳 어겼어요`;
+  if (!rep.heavy_days) return `모든 학생이 하루 ${easy}과목 이하로 시험을 봐요`;
+  return `하루 ${easy}과목을 넘겨 보는 경우가 ${fmt(rep.heavy_days)}번 있어요`;
+}
+function examWords(R) {
+  if (R.status === 'searching') return '더 나은 시간표를 찾고 있어요.';
+  if (R.status === 'stopped') return '멈춘 때까지 찾은 가장 좋은 시간표예요.';
+  if (R.status === 'loaded') return '편성 파일에서 연 시간표예요. 지금 설정으로 다시 점검했어요.';
+  if (R.status === 'moved') return '손으로 옮긴 시간표예요. 옮길 때마다 다시 점검해요.';
+  if (R.status === 'changed') return '짠 뒤에 설정이나 편성이 바뀌어 지금 설정으로 다시 점검했어요. 다시 짜면 나아질 수 있어요.';
+  return R.solved?.words || '';
+}
+function examClashes(m, tt) { // exams some student sits at the same time as another
+  const at = new Map(tt.map((x) => [x.exam, slotKey(x)]));
+  const bad = new Set();
+  for (const s of m.students) {
+    const seen = new Map();
+    for (const e of s.exams) {
+      const k = at.get(e);
+      if (k == null) continue;
+      if (seen.has(k)) { bad.add(e); bad.add(seen.get(k)); } else seen.set(k, e);
+    }
+  }
+  return bad;
+}
+function examChip(exam, takers, bad, lit) {
+  const f = X.set.fixed[exam];
+  return el('button', { type: 'button', class: ['sec', f ? 'pinned' : '', bad.has(exam) ? 'bad' : '', lit.has(exam) ? 'lit' : ''].filter(Boolean).join(' '), 'data-exam': exam, 'aria-label': `${exam}, ${takers}명${f ? ', 고정' : ''}${bad.has(exam) ? ', 겹침' : ''}`, onclick: (e) => openExamMenu(e.currentTarget, exam) },
+    el('span', { class: 'cn', text: exam }), el('span', { class: 'sz', text: `${fmt(takers)}명` }));
+}
+function renderExamResult() {
+  const R = X.result, m = X.model;
+  if (!R || !R.check || !m) { $('ex-result').hidden = true; return; }
+  const c = R.check, rep = c.report, easy = m.easy_per_day;
+  $('ex-result').hidden = false;
+  $('ex-headline').textContent = examHeadline(R);
+  $('ex-words').textContent = examWords(R);
+  const sv = ['searching', 'stopped', 'changed', 'moved', 'loaded'].includes(R.status) ? null : R.solved;
+  const used = c.grid.filter((g) => g.exams.length).length;
+  const facts = [
+    [`시험 <b>${fmt(m.exams.length)}</b>과목`, true],
+    [`학생 <b>${fmt(m.students.length)}</b>명`, true],
+    [`시험 시간 <b>${fmt(used)}</b>/${fmt(c.grid.length)}개 씀`, true],
+    [`하루 ${easy}과목을 넘겨 보는 경우 <b>${fmt(rep.heavy_days)}</b>번`, rep.heavy_days === 0],
+  ];
+  if (rep.cost !== rep.heavy_days) facts.push([`넘겨 보는 시험 <b>${fmt(rep.cost)}</b>개`, false]);
+  if (sv && sv.status === 'optimal' && rep.cost) facts.push(['더 줄일 수 없음을 <b>확인</b>했어요', true]);
+  else if (sv && sv.lower_bound > 0) facts.push([`어떻게 짜도 넘겨 보는 시험이 적어도 <b>${fmt(sv.lower_bound)}</b>개`, false]);
+  if (sv && sv.started != null) facts.push([`앞의 시간표(넘겨 보는 시험 <b>${fmt(sv.started)}</b>개)에서 출발`, true]);
+  if (sv) facts.push([`<b>${(sv.elapsed_ms / 1000).toFixed(1)}</b>초 걸림`, true]);
+  $('ex-facts').replaceChildren(...facts.map(([h, good]) => { const li = el('li', { class: good ? 'good' : '' }); li.innerHTML = h; return li; }));
+
+  // the grid: a row per period, a column per day, a chip per exam
+  const cell = new Map(c.grid.map((g) => [slotKey(g), g]));
+  const bad = examClashes(m, R.timetable), lit = exLit();
+  const perDay = new Map(c.per_day.map((x) => [x.day, x]));
+  const maxP = Math.max(1, ...m.days.map((d) => d.periods));
+  const head = el('tr', {}, el('th', { text: '' }), ...m.days.map((d) => {
+    const n = c.grid.filter((g) => g.day === d.name).reduce((a, g) => a + g.exams.length, 0);
+    const pd = perDay.get(d.name);
+    return el('th', { scope: 'col' }, d.name, el('small', { text: `시험 ${n}과목${pd?.heavy ? ` · ${easy}과목 넘김 ${fmt(pd.heavy)}명` : ''}${pd?.over ? ` · 최대 넘김 ${fmt(pd.over)}명` : ''}` }));
+  }));
+  const rows = Array.from({ length: maxP }, (_, i) => el('tr', {}, el('th', { scope: 'row', text: `${i + 1}교시` }), ...m.days.map((d) => {
+    if (i + 1 > d.periods) return el('td', { class: 'off' });
+    const g = cell.get(slotKey({ day: d.name, period: i + 1 }));
+    return el('td', {}, ...(g ? g.exams : []).map((x) => examChip(x.exam, x.takers, bad, lit)));
+  })));
+  $('ex-grid').replaceChildren(el('thead', {}, head), el('tbody', {}, ...rows));
+  const placed = new Set(R.timetable.map((x) => x.exam));
+  const takers = new Map((X.over?.exams || []).map((x) => [x.id, x.takers]));
+  const loose = m.exams.filter((e) => !placed.has(e.id));
+  $('ex-unplaced').replaceChildren(...(loose.length ? [el('span', { class: 'status err', text: '시간이 없는 시험:' }), ...loose.map((e) => examChip(e.id, takers.get(e.id) ?? 0, new Set([e.id]), lit))] : []));
+  $('ex-problems').replaceChildren(...rep.messages.slice(0, 300).map((x) => el('li', { class: 'bad', text: '꼭 지킬 조건: ' + x })));
+
+  const hv = c.heavy;
+  $('ex-heavy-title').textContent = rep.heavy_days ? `하루 ${easy}과목을 넘겨 보는 경우 ${fmt(rep.heavy_days)}번` : `하루 ${easy}과목을 넘겨 보는 학생이 없어요`;
+  const show = hv.slice(0, 300);
+  const trs = show.map((h) => el('tr', {}, el('td', { text: h.student }), el('td', { text: h.name }), el('td', { text: h.day }), el('td', { class: 'n', text: h.exams.length }), el('td', { text: h.exams.join(', ') })));
+  if (rep.heavy_days > show.length) trs.push(el('tr', {}, el('td', { colspan: 5, text: `…그리고 ${fmt(rep.heavy_days - show.length)}번 더 (엑셀의 '하루 많은 날' 시트에 모두 있어요)` })));
+  $('ex-heavy').replaceChildren(...(hv.length ? [el('thead', {}, el('tr', {}, ...['학번', '이름', '날', '과목 수', '과목'].map((h) => el('th', { text: h })))), el('tbody', {}, ...trs)] : []));
+  $('ex-tech').textContent = sv ? `변수 ${fmt(sv.size.vars)}개, 꼭 지킬 절 ${fmt(sv.size.hard)}개, 가능하면 절 ${fmt(sv.size.soft)}개 · ${(sv.elapsed_ms / 1000).toFixed(1)}초 동안 ${fmt(sv.improvements)}번 나아짐 · 넘겨 보는 시험 ${sv.cost ?? '-'}개 (증명된 아래 한계 ${fmt(sv.lower_bound)}개)${sv.started != null ? ` · 앞의 시간표(${fmt(sv.started)}개)에서 출발` : ''}` : '점검만 했어요 (풀이 정보 없음)';
+  renderExamFind();
+}
+
+// student search
+function exMatches() {
+  const q = $('ex-find').value.trim().toLowerCase();
+  if (!q || !X.model) return [];
+  const out = [];
+  X.model.students.forEach((s, i) => {
+    if (out.length < 30 && (s.id.toLowerCase().includes(q) || (s.name || '').toLowerCase().includes(q))) out.push(i);
+  });
+  return out;
+}
+function exLit() {
+  const m = exMatches();
+  return m.length === 1 ? new Set(X.model.students[m[0]].exams) : new Set();
+}
+function renderExamFind() {
+  const box = $('ex-find-out');
+  const R = X.result;
+  if (!R?.check || !$('ex-find').value.trim()) { box.replaceChildren(); return; }
+  const found = exMatches();
+  if (!found.length) { box.replaceChildren(el('p', { class: 'hint-p', text: '찾는 학생이 없어요.' })); return; }
+  const at = new Map(R.timetable.map((x) => [x.exam, x]));
+  const order = new Map(examSlots(X.model).map((s, i) => [slotKey(s), i]));
+  const rank = (e) => (at.has(e) ? order.get(slotKey(at.get(e))) ?? 1e9 : 1e9);
+  box.replaceChildren(...found.map((i) => {
+    const s = X.model.students[i];
+    return el('div', { class: 'stu' }, el('b', { text: `${s.id} ${s.name || ''}`.trim() }), ...[...s.exams].sort((a, b) => rank(a) - rank(b)).map((e) => {
+      const x = at.get(e);
+      return x ? el('span', { text: `${slotName(x)} ${e}` }) : el('span', { class: 'miss', text: `${e} → 시간 없음` });
+    }));
+  }));
+}
+
+// exam menu: takers, moving it by hand, fixing it
+function openExamMenu(btn, exam) {
+  const m = X.model, R = X.result;
+  if (!m || !R) return;
+  const here = R.timetable.find((x) => x.exam === exam);
+  const takers = m.students.filter((s) => s.exams.includes(exam));
+  const inSlot = new Map();
+  for (const x of R.timetable) {
+    if (x.exam === exam) continue;
+    const k = slotKey(x);
+    if (!inSlot.has(k)) inSlot.set(k, new Set());
+    inSlot.get(k).add(x.exam);
+  }
+  const clashAt = (k) => { const ex = inSlot.get(k); return ex ? takers.filter((s) => s.exams.some((e) => ex.has(e))).length : 0; };
+  const fixed = X.set.fixed[exam];
+  const sel = el('select', { 'aria-label': `${exam} 옮길 시간` }, ...examSlots(m).map((s) => {
+    const k = slotKey(s), n = clashAt(k), others = [...(inSlot.get(k) || [])];
+    return el('option', { value: k, selected: !!here && slotKey(here) === k, text: `${slotName(s)} ${others.length ? `(${others.slice(0, 3).join(', ')}${others.length > 3 ? ' 등' : ''})` : '(빈 시간)'}${n ? ` · 겹치는 학생 ${n}명` : ''}` });
+  }));
+  menu.setAttribute('aria-label', '시험');
+  menu.replaceChildren(
+    el('h4', { text: `${exam} · ${here ? slotName(here) : '시간 없음'}` }),
+    el('p', { text: `${fmt(takers.length)}명 응시${fixed ? ' · 고정한 시험' : ''}` }),
+    el('label', {}, '옮길 시간', sel),
+    el('div', { class: 'row-btns' },
+      el('button', { type: 'button', class: 'secondary', text: '옮기기', onclick: () => moveExam(exam, sel.value) }),
+      el('button', { type: 'button', class: 'secondary', text: fixed ? '고정 풀기' : '이 시간에 고정', disabled: !fixed && !here, onclick: () => {
+        if (fixed) delete X.set.fixed[exam];
+        else X.set.fixed[exam] = { day: m.days.findIndex((d) => d.name === here.day), period: here.period };
+        closeMenu(); renderExam(); examChanged();
+      } }),
+      el('button', { type: 'button', class: 'link', text: '닫기', onclick: closeMenu })));
+  menu.hidden = false;
+  const r = btn.getBoundingClientRect(), host = menu.offsetParent || document.body;
+  const hr = host.getBoundingClientRect();
+  menu.style.left = Math.max(4, Math.min(r.left - hr.left, hr.width - Math.min(420, hr.width * 0.92) - 4)) + 'px';
+  menu.style.top = (r.bottom - hr.top + 4) + 'px';
+  sel.focus();
+}
+async function moveExam(exam, k) {
+  const R = X.result, m = X.model;
+  const [day, p] = k.split('\u0000');
+  closeMenu();
+  R.timetable = [...R.timetable.filter((x) => x.exam !== exam), { exam, day, period: +p }];
+  R.status = 'moved';
+  if (X.set.fixed[exam]) { // a fixed exam keeps its fixing where it was moved
+    X.set.fixed[exam] = { day: m.days.findIndex((d) => d.name === day), period: +p };
+    await examDraft();
+  } else await examRecheck();
+}
+
+function examNotes() {
+  const R = X.result, sv = R.solved, notes = [X.from === 'plan' ? '블록 편성의 반 배정대로' : '수강신청대로 (블록 편성 전)'];
+  if (R.status === 'stopped') notes.push('찾는 도중 멈춘 때의 가장 좋은 시간표');
+  else if (R.status === 'moved') notes.push('손으로 옮긴 시간표');
+  else if (R.status === 'changed') notes.push('짠 뒤 설정이 바뀌어 지금 설정으로 점검한 시간표');
+  else if (R.status === 'loaded') notes.push('편성 파일에서 연 시간표');
+  else if (sv) {
+    notes.push(sv.words);
+    if (sv.lower_bound > 0) notes.push(`어떻게 짜도 하루 ${X.model.easy_per_day}과목을 넘겨 보는 시험이 적어도 ${sv.lower_bound}개 (증명됨)`);
+  }
+  return notes;
+}
+async function getExamXlsx() {
+  const gs = $('ex-get-status');
+  try {
+    const r = await call('exam_xlsx', JSON.stringify(X.model), { exams: X.result.timetable, title: X.model.title, notes: examNotes() });
+    if (r.meta.error) throw new Error(r.meta.error);
+    await save(r.meta.filename, r.data, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    gs.textContent = `${r.meta.filename}${josa(r.meta.filename, '을', '를')} 받았어요.`; gs.className = 'status';
+  } catch (e) { gs.textContent = String(e.message || e); gs.className = 'status err'; }
+}
+const examTouched = () => !!X.result || JSON.stringify(X.set) !== JSON.stringify(EXAM_SET());
+function readExamSet(e) { // the exam settings of a project file, each field checked
+  const d = EXAM_SET();
+  if (!e || typeof e !== 'object') return d;
+  const int = (v, lo, hi, dflt) => (Number.isInteger(v) && v >= lo && v <= hi ? v : dflt);
+  const strs = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()))] : []);
+  const fixed = {};
+  if (e.fixed && typeof e.fixed === 'object') {
+    for (const [k, v] of Object.entries(e.fixed)) {
+      if (!v || typeof v !== 'object') continue;
+      const f = { day: int(v.day, -1, 30, -1), period: int(v.period, 0, 12, 0) };
+      if (f.day >= 0 || f.period > 0) fixed[k] = f;
+    }
+  }
+  return {
+    title: typeof e.title === 'string' ? e.title.trim() : '',
+    start: typeof e.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.start) ? e.start : '',
+    days: int(e.days, 0, 31, 0), periods: int(e.periods, 1, 12, 3), max: int(e.max, 0, 12, 0), easy: int(e.easy, 0, 12, 2),
+    common: strs(e.common), skip: strs(e.skip), fixed,
+  };
+}
+const readTimetable = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x.exam === 'string' && typeof x.day === 'string' && Number.isInteger(x.period)).map((x) => ({ exam: x.exam, day: x.day, period: x.period })) : null);
 
 // ---- the example school: made-up students, made the way a school's sheet looks
 function exampleCsv() {
@@ -790,6 +1244,7 @@ function exampleCsv() {
 }
 async function example() {
   S.project = null; S.result = null;
+  X.set = EXAM_SET(); X.model = null; X.result = null;
   const ok = await importBytes(new TextEncoder().encode(exampleCsv()), '예시 학교 수강신청', { rooms: 8, title: '예시 고등학교 2학년 선택과목 (지어낸 학생)' });
   if (!ok) return;
   $('file-status').textContent = '예시 학교(2학년 8개 반 192명이 16과목 중 4과목을 고름, 블록 4개, 블록마다 교실 8개)를 넣었어요. 이름은 지어낸 것이에요.';
@@ -797,7 +1252,7 @@ async function example() {
 }
 
 // ---- wiring
-function renderAll() { renderReg(); renderSettings(); renderRuleBoxes(); renderBound(); renderResult(); }
+function renderAll() { renderReg(); renderSettings(); renderRuleBoxes(); renderBound(); renderResult(); renderExam(); examChanged(); }
 async function importFile(f) {
   if (!f) return;
   if (f.size > 50 * 1024 * 1024) { $('reg-status').textContent = `${f.name}: 파일이 너무 커요 (50MB까지)`; $('reg-status').className = 'status err'; return; }
@@ -847,7 +1302,7 @@ $('find').addEventListener('input', () => {
   for (const b of document.querySelectorAll('#plan-t .sec')) b.classList.toggle('lit', lit.has(+b.dataset.i));
 });
 $('get-xlsx').addEventListener('click', getXlsx);
-$('get-project').addEventListener('click', getProject);
+$('get-project').addEventListener('click', () => getProject('get-status'));
 $('get-wcnf').addEventListener('click', getWcnf);
 $('example').addEventListener('click', example);
 $('open').addEventListener('change', async (e) => {
@@ -855,6 +1310,35 @@ $('open').addEventListener('change', async (e) => {
   if (f) await openProject(await f.text(), f.name);
   e.target.value = '';
 });
+// exam timetable
+const exNum = (id, key, lo, hi, empty) => $(id).addEventListener('change', (e) => {
+  const v = e.target.value.trim(), n = Math.floor(+v);
+  X.set[key] = v === '' || !Number.isFinite(n) ? empty : Math.max(lo, Math.min(hi, n));
+  for (const [k, f] of Object.entries(X.set.fixed)) { // fixed periods past the new week
+    if (key === 'periods' && f.period > X.set.periods) f.period = 0;
+    if (key === 'days' && X.set.days && f.day >= X.set.days) f.day = -1;
+    if (f.day < 0 && f.period <= 0) delete X.set.fixed[k];
+  }
+  examChanged();
+});
+exNum('ex-days', 'days', 0, 31, 0);
+exNum('ex-periods', 'periods', 1, 12, 3);
+exNum('ex-max', 'max', 0, 12, 0);
+exNum('ex-easy', 'easy', 0, 12, 2);
+$('ex-title').addEventListener('change', (e) => { X.set.title = e.target.value.trim(); examChanged(); });
+$('ex-start').addEventListener('change', (e) => { X.set.start = e.target.value; examChanged(); });
+$('ex-common').addEventListener('change', (e) => { X.set.common = [...new Set(splitNames(e.target.value))]; examChanged(); });
+$('ex-solve').addEventListener('click', examSolve);
+$('ex-resolve').addEventListener('click', examSolve);
+$('ex-stop').addEventListener('click', examStop);
+$('ex-unpin').addEventListener('click', () => { X.set.fixed = {}; examChanged(); });
+$('ex-find').addEventListener('input', () => {
+  renderExamFind();
+  const lit = exLit();
+  for (const b of document.querySelectorAll('#ex-grid .sec')) b.classList.toggle('lit', lit.has(b.dataset.exam));
+});
+$('ex-xlsx').addEventListener('click', getExamXlsx);
+$('ex-project').addEventListener('click', () => getProject('ex-get-status'));
 renderAll();
-window.__blockplan = { S, projectText, xlsxPlan, exampleCsv, refresh };
+window.__blockplan = { S, X, projectText, xlsxPlan, exampleCsv, refresh, examDraft, examNotes };
 }

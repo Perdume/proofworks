@@ -27,13 +27,25 @@
 #            - ops: registration .xlsx -> project -> solve -> a hand edit re-checked (the seat it
 #              left is found) -> workbook with six sheets read back cell for cell, same bytes
 #              twice; errors in plain Korean
-#            - cli: import, bound, solve, check, xlsx and wcnf with CLI.md's exit codes
+#            - exam: 600 random small weeks against every timetable there is (the encoding's
+#              cost is the checker's on each; the solver's answer is the optimum; the reasons
+#              never claim too much), the reasons word for word, a 240-student school after
+#              its block plan (proven optimum; common exams each alone in a period; a fixed
+#              exam and a start timetable as the floor), a 400-student school with courses in
+#              two blocks (the annealing phase at least a quarter better than plain linear
+#              search with the same budget, the same budget the same timetable), too few
+#              periods said before solving; in the library, e^-x against exp and the
+#              annealing's counts against the checker after every move
+#            - cli: import, bound, solve, check, xlsx, wcnf and the exam commands with
+#              CLI.md's exit codes
 #   app      apps/blockplan/dist is fresh (rebuilt from src/ around its compressed WASM) and
 #            under 1.5 MB; the page's own inflater = zlib = DecompressionStream; the WASM inside
 #            dist/blockplan.html, run in Node, reads the example school in three shapes as the
 #            CLI does and gives the CLI's counts, plan (deterministic poll budget), check and
-#            .xlsx bytes; solving again from that plan = CLI --start, never worse; bad input
-#            answers {"error"} in Korean; a 2 s time limit ends on time
+#            .xlsx bytes; solving again from that plan = CLI --start, never worse; the exam
+#            week of that plan drafted, bounded, solved, checked and written as the CLI does,
+#            and a week the annealing works on with the CLI's timetable; bad input answers
+#            {"error"} in Korean; a 2 s time limit ends on time
 #
 # verify-full: verify, then the slow tests (BLOCKPLAN_FULL=1): the tight school against plain
 #   linear search with the same budget, and the README table of five made-up schools; then
@@ -41,8 +53,10 @@
 #   e2e      both editions in Chromium from file:// (one with the page's own inflater):
 #            example school, blocks and rules, a new registration and a pasted range over it
 #            (settings kept), stop a long search, solve, look a student up, fix a course and
-#            solve around it, .xlsx = CLI bytes, project file round trip; 0 network requests,
-#            0 console errors
+#            solve around it, .xlsx = CLI bytes, project file round trip; then the exam
+#            timetable of that plan (named days, common exams, a course without one, a fixed
+#            exam, solved again from it, a hand move onto a clash and solved away, .xlsx = CLI
+#            bytes, project file round trip); 0 network requests, 0 console errors
 
 SHELL := /bin/bash
 CARGO ?= cargo

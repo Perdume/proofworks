@@ -15,7 +15,7 @@ use crate::explain::{advice, explain};
 use crate::export::labels;
 use crate::import::{Registration, import};
 use crate::project::{self, DraftOptions, Project};
-use crate::solve::{SolveOptions, Solved, solve};
+use crate::solve::{SolveOptions, Solved, Status, solve};
 use crate::table::{self, Table, col_letter};
 
 fn arr<T>(items: impl IntoIterator<Item = T>, f: impl Fn(T) -> Value) -> Value {
@@ -360,4 +360,239 @@ pub fn wcnf_op(project_src: &str) -> Result<(String, Vec<u8>), String> {
 /// An error as the JSON the page reads.
 pub fn error_json(e: &str) -> String {
     json::to_string(&json::obj([("error", json::s(e))]))
+}
+
+// ---- exam timetables ------------------------------------------------------------------
+
+fn strings(v: Option<&Value>) -> Vec<String> {
+    match v {
+        Some(Value::Arr(a)) => a
+            .iter()
+            .filter_map(|x| match x {
+                Value::Str(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Exam week options from JSON: `{"days": [names] or a count, "periods", "max_per_day",
+/// "easy_per_day", "skip": [course names], "common": [exams everyone sits], "title"}`.
+pub fn exam_draft_options(j: &Value) -> crate::exam::ExamDraft {
+    let (days, day_count) = match j.get("days") {
+        Some(Value::Arr(_)) => (strings(j.get("days")), 0),
+        x => (Vec::new(), num(x).and_then(|n| usize::try_from(n).ok()).unwrap_or(0).min(crate::exam::MAX_DAYS)),
+    };
+    crate::exam::ExamDraft {
+        days,
+        day_count,
+        periods: opt_u32(j.get("periods")).filter(|&p| p > 0),
+        max_per_day: opt_u32(j.get("max_per_day")).filter(|&p| p > 0),
+        easy_per_day: opt_u32(j.get("easy_per_day")),
+        skip: strings(j.get("skip")),
+        common: strings(j.get("common")),
+        title: match j.get("title") {
+            Some(Value::Str(t)) if !t.trim().is_empty() => Some(t.trim().to_string()),
+            _ => None,
+        },
+    }
+}
+
+fn read_exam(src: &str) -> Result<crate::exam::ExamModel, String> {
+    crate::exam::ExamModel::parse(src)
+}
+
+/// Exams with their takers, and the reasons before solving.
+fn exam_overview(m: &crate::exam::ExamModel) -> Value {
+    let b = crate::exam::bound(m);
+    let takers = m.takers();
+    json::obj([
+        ("students", json::int(m.students.len())),
+        ("slots", json::int(m.slots().len())),
+        ("most_exams", json::int(m.students.iter().map(|s| s.exams.len()).max().unwrap_or(0))),
+        (
+            "exams",
+            arr(m.exams.iter().enumerate(), |(e, x)| {
+                json::obj([("id", json::s(&x.id)), ("takers", json::int(takers[e].len()))])
+            }),
+        ),
+        (
+            "bound",
+            json::obj([
+                ("none", Value::Bool(b.none)),
+                ("cost", json::int(b.cost)),
+                ("clique", arr(&b.clique, |&e| json::s(&m.exams[e].id))),
+                ("messages", arr(b.messages(m), |x| json::s(&x))),
+            ]),
+        ),
+    ])
+}
+
+/// `op_exam_draft`: a project (input) and `{"plan": plan or null, ...}` (the options of
+/// [`exam_draft_options`]) → `{"exam": the exam week, ...counts and reasons}`. With a plan,
+/// each student sits the exams of the sections they are in; without, of their choices.
+pub fn exam_draft_op(project_src: &str, opts: &str) -> Result<String, String> {
+    let p = read_project(project_src)?;
+    let j = json::parse(opts).unwrap_or(Value::Null);
+    let plan = match j.get("plan") {
+        Some(x @ Value::Obj(_)) => {
+            Some(Plan::from_json(&judged(&p.model), &json::to_string(x)).map_err(|e| e.to_string())?)
+        }
+        _ => None,
+    };
+    let m = crate::exam::draft(&p, plan.as_ref(), &exam_draft_options(&j))?;
+    let Value::Obj(mut fields) = exam_overview(&m) else { unreachable!("an object") };
+    fields.insert(0, (String::from("exam"), m.to_value()));
+    Ok(json::to_string(&Value::Obj(fields)))
+}
+
+/// `op_exam_bound`: an exam week → exams with their takers and the reasons before solving.
+pub fn exam_bound_op(exam_src: &str) -> Result<String, String> {
+    Ok(json::to_string(&exam_overview(&read_exam(exam_src)?)))
+}
+
+/// A timetable with what the page shows: the grid by day and period, the check, every
+/// student day heavier than wanted (the first 2,000), and counts per day.
+pub fn exam_result_json(m: &crate::exam::ExamModel, t: &crate::exam::Timetable, r: &crate::exam::ExamReport) -> Value {
+    let takers = m.takers();
+    let grid = arr(m.slots(), |s| {
+        let list: Vec<usize> = (0..m.exams.len()).filter(|&e| t.at[e] == Some(s)).collect();
+        json::obj([
+            ("day", json::s(&m.days[s.day].name)),
+            ("period", json::int(s.period)),
+            (
+                "exams",
+                arr(&list, |&e| json::obj([("exam", json::s(&m.exams[e].id)), ("takers", json::int(takers[e].len()))])),
+            ),
+            ("sitting", json::int(list.iter().map(|&e| takers[e].len()).sum::<usize>())),
+        ])
+    });
+    let per_day = arr(m.days.iter().enumerate(), |(d, day)| {
+        let heavy = r.heavy.iter().filter(|l| l.day == d).count();
+        let over = r.over.iter().filter(|l| l.day == d).count();
+        json::obj([("day", json::s(&day.name)), ("heavy", json::int(heavy)), ("over", json::int(over))])
+    });
+    json::obj([
+        ("timetable", t.to_value(m)),
+        ("grid", grid),
+        ("per_day", per_day),
+        (
+            "report",
+            json::obj([
+                ("feasible", Value::Bool(r.feasible())),
+                ("hard", json::int(r.hard())),
+                ("cost", json::int(r.cost)),
+                ("heavy_days", json::int(r.heavy.len())),
+                ("messages", arr(r.messages(m), |x| json::s(&x))),
+            ]),
+        ),
+        (
+            "heavy",
+            arr(r.heavy.iter().take(2000), |l| {
+                let st = &m.students[l.student];
+                json::obj([
+                    ("student", json::s(&st.id)),
+                    ("name", json::s(&st.name)),
+                    ("day", json::s(&m.days[l.day].name)),
+                    ("exams", arr(&l.exams, |&e| json::s(&m.exams[e].id))),
+                ])
+            }),
+        ),
+    ])
+}
+
+/// `op_exam_check`: an exam week (input) and a timetable (options) → the result.
+pub fn exam_check_op(exam_src: &str, tt_src: &str) -> Result<String, String> {
+    let m = read_exam(exam_src)?;
+    let t = crate::exam::Timetable::parse(&m, tt_src)?;
+    let r = crate::exam::check(&m, &t);
+    Ok(json::to_string(&exam_result_json(&m, &t, &r)))
+}
+
+/// For people.
+pub fn exam_words(s: &crate::exam::ExamSolved) -> &'static str {
+    match (s.status, s.cost) {
+        (Status::Optimal, Some(0)) => "모든 학생이 하루 편한 수 안에서 시험을 봐요",
+        (Status::Optimal, _) => "하루에 몰리는 시험이 가장 적은 시간표예요 (더 줄일 수 없음을 확인했어요)",
+        (Status::Best | Status::Relaxed, _) => "찾은 것 중 가장 좋은 시간표예요 (시간을 더 주면 나아질 수 있어요)",
+        (Status::NoPlan, _) => {
+            "정한 조건으로는 시간표가 없어요 (시험 날이나 교시를 늘리거나 고정한 시간을 풀어 주세요)"
+        }
+        (Status::NotFound, _) => "시간 안에 시간표를 찾지 못했어요 (시간을 늘려 주세요)",
+    }
+}
+
+/// `op_exam_solve` without the memory plumbing, options `{"seconds", "polls", "start"}`
+/// (`start`: a timetable to begin from). `progress` gets `{"cost", "timetable"}` of each
+/// better timetable.
+pub fn exam_solve_op(
+    exam_src: &str,
+    opts: &str,
+    now: &mut dyn FnMut() -> f64,
+    progress: &mut dyn FnMut(&str),
+) -> Result<String, String> {
+    let m = read_exam(exam_src)?;
+    let j = json::parse(opts).unwrap_or(Value::Null);
+    let o = crate::exam::ExamOptions {
+        seconds: match num(j.get("seconds")) {
+            Some(s) if s > 0 => (s as f64).min(3600.0),
+            _ => 30.0,
+        },
+        polls: num(j.get("polls")).and_then(|p| u64::try_from(p).ok()).filter(|&p| p > 0),
+        start: match j.get("start") {
+            Some(x @ (Value::Obj(_) | Value::Arr(_))) => {
+                let v = if matches!(x, Value::Arr(_)) { json::obj([("exams", x.clone())]) } else { x.clone() };
+                crate::exam::Timetable::from_value(&m, &v).ok()
+            }
+            _ => None,
+        },
+    };
+    let s = crate::exam::solve(&m, &o, now, &mut |cost, t| {
+        let v = json::obj([("cost", json::int(cost)), ("timetable", t.to_value(&m))]);
+        progress(&json::to_string(&v));
+    });
+    let mut fields = vec![
+        (String::from("status"), json::s(s.status.code())),
+        (String::from("words"), json::s(exam_words(&s))),
+        (String::from("cost"), s.cost.map_or(Value::Null, json::int)),
+        (String::from("lower_bound"), json::int(s.lower_bound)),
+        (
+            String::from("bound"),
+            json::obj([
+                ("none", Value::Bool(s.bound.none)),
+                ("cost", json::int(s.bound.cost)),
+                ("messages", arr(s.bound.messages(&m), |x| json::s(&x))),
+            ]),
+        ),
+        (
+            String::from("size"),
+            json::obj([("vars", json::int(s.size.0)), ("hard", json::int(s.size.1)), ("soft", json::int(s.size.2))]),
+        ),
+        (String::from("elapsed_ms"), json::int(s.elapsed_ms.max(0.0) as u64)),
+        (String::from("improvements"), json::int(s.improvements)),
+        (String::from("started"), s.started.map_or(Value::Null, json::int)),
+    ];
+    if let (Some(t), Some(r)) = (&s.timetable, &s.report) {
+        fields.push((String::from("result"), exam_result_json(&m, t, r)));
+    }
+    Ok(json::to_string(&Value::Obj(fields)))
+}
+
+/// `op_exam_xlsx`: an exam week (input) and a timetable (options, with optional `"title"`
+/// and `"notes"`) → the workbook.
+pub fn exam_xlsx_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>), String> {
+    let mut m = read_exam(exam_src)?;
+    let t = crate::exam::Timetable::parse(&m, tt_src)?;
+    let j = json::parse(tt_src).unwrap_or(Value::Null);
+    if let Some(Value::Str(title)) = j.get("title") {
+        if !title.trim().is_empty() {
+            m.title = title.trim().to_string();
+        }
+    }
+    let notes = strings(j.get("notes"));
+    let bytes = crate::export::exam_xlsx(&m, &t, &notes);
+    let title = if m.title.is_empty() { "고사 시간표" } else { m.title.as_str() };
+    let filename = file_name(title, "xlsx");
+    Ok((json::to_string(&json::obj([("filename", json::s(&filename)), ("size", json::int(bytes.len()))])), bytes))
 }

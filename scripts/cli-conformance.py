@@ -143,6 +143,7 @@ def check(binary, crate, version, crate_dir, bindir):
 # holding TEXT; {r:PATH} a file of this repository.
 NASTY = 'a"b\\c\x01\x1f\x7f\t\u00e9\u2028z'
 PRINTABLE = 'a"b\\c \u00e9\u2028z'
+EXAM = {"title": NASTY, "days": [{"name": "월" + NASTY, "periods": 2}], "exams": [{"id": NASTY}, {"id": "b"}], "students": [{"id": NASTY, "name": NASTY, "exams": [NASTY, "b"]}]}
 JSON_CASES = [
     ("proofkit", ["check", "url", "--json", "http://" + NASTY + "@x/"]),
     ("proofkit", ["check", "int", "--json", "010", NASTY]),
@@ -254,6 +255,12 @@ JSON_CASES = [
                                                          "students": [{"id": NASTY, "courses": [NASTY, "b"]}]}) + "}",
                    "{f:" + json.dumps({"sections": [{"course": NASTY, "block": "A" + NASTY, "students": [NASTY]}],
                                        "dropped": [{"student": NASTY, "course": "b"}]}) + "}"]),
+    ("blockplan", ["exam-draft", "--json", "--days", "2", "{f:" + json.dumps({"title": NASTY, "blocks": ["A", "B"], "courses": [NASTY, "b"],
+                                                                            "students": [{"id": NASTY, "name": NASTY, "courses": [NASTY, "b"]}]}) + "}"]),
+    ("blockplan", ["exam-bound", "--json", "{f:" + json.dumps(EXAM) + "}"]),
+    ("blockplan", ["exam-solve", "--json", "--polls", "200", "{f:" + json.dumps(EXAM) + "}"]),
+    ("blockplan", ["exam-check", "--json", "{f:" + json.dumps(EXAM) + "}",
+                   "{f:" + json.dumps({"exams": [{"exam": NASTY, "day": "월" + NASTY, "period": 1}, {"exam": "b", "day": "월" + NASTY, "period": 1}]}) + "}"]),
     ("blockmodel", ["bound", "--json", "{f:" + json.dumps({"blocks": ["A", "B"], "courses": [NASTY, "b", "c"],
                                                           "students": [{"id": NASTY, "courses": [NASTY, "b", "c"]}]}) + "}"]),
     ("blockmodel", ["check", "--json", "{f:" + json.dumps({"blocks": ["A" + NASTY], "courses": [NASTY, "b"],

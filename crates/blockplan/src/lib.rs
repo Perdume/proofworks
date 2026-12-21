@@ -16,10 +16,14 @@
 //!   talk with the student;
 //! - [`export`] writes the workbook (block table, rolls, timetables by student, choices to
 //!   talk over, counts, the checker's verdict);
+//! - [`exam`] is the exam timetable (고사 시간표) of the same students: the period of each
+//!   course's written exam, as weighted MaxSAT with its own checker and reasons, solved by
+//!   linear search, simulated annealing and core-guided search, and its workbook;
 //! - [`ops`] is the JSON interface the page and the CLI share, and [`wasm`] exports it to
 //!   the offline web page.
 #![deny(unsafe_code)]
 
+pub mod exam;
 pub mod explain;
 pub mod export;
 pub mod import;

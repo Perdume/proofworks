@@ -3,8 +3,9 @@
 // three shapes (the page's example school as CSV, the same students as a pasted range with
 // course names in the cells, and as a row per choice) read into the same projects; then for
 // the example school the same counts before solving, the same plan (deterministic poll
-// budget), the same check of it and byte-identical workbooks; WCNF, errors, and a 2 s time
-// limit that ends on time.
+// budget), the same check of it and byte-identical workbooks; the exam week of that plan
+// drafted, solved, checked and written the same; WCNF, errors, and a 2 s time limit that
+// ends on time.
 // usage: node node_wasm.mjs DIST_DIR CLI_BIN
 import fs from 'node:fs';
 import path from 'node:path';
@@ -130,6 +131,78 @@ else {
     if (fresh.error || fresh.started !== null) fail(`a start plan that does not fit should be dropped: ${fresh.error || fresh.started}`);
     console.log(`blockplan app: solving again from that plan (1000 polls): began at ${again.started}, ended at ${again.cost} = CLI --start; a plan that does not fit is dropped`);
   }
+
+  // the exam week of that plan, with two exams everyone sits and a course without one:
+  // draft, bound, solve, check, the workbook and solving again from a timetable = the CLI
+  const DAYS = ['7/6(화)', '7/7(수)', '7/8(목)', '7/9(금)', '7/12(월)'];
+  const ed = call('exam_draft', project, { plan, days: DAYS, common: ['문학', '영어Ⅰ'], skip: ['정보'] }).meta;
+  const edCli = JSON.parse(cli('exam-draft', pf, planFile, '--days', DAYS.join(','), '--common', '문학,영어Ⅰ', '--skip', '정보', '--json'));
+  if (ed.error) fail(`exam_draft: ${ed.error}`);
+  else {
+    if (!same(ed, strip(edCli))) fail('exam_draft differs from the CLI');
+    const ids = ed.exam.exams.map((e) => e.id);
+    if (ids.includes('정보') || !ids.includes('문학') || ed.exams.find((e) => e.id === '영어Ⅰ')?.takers !== 192) fail(`exam week: ${ids.join(', ')}`);
+    const exam = JSON.stringify(ed.exam);
+    const ef = path.join(tmp, 'exam.json');
+    fs.writeFileSync(ef, exam);
+    if (!same(call('exam_bound', exam).meta, strip(JSON.parse(cli('exam-bound', ef, '--json'))))) fail('exam_bound differs from the CLI');
+    const es = call('exam_solve', exam, { polls: POLLS }).meta;
+    const esCli = JSON.parse(cli('exam-solve', ef, '--polls', String(POLLS), '--json'));
+    if (es.error || !es.result) fail(`exam_solve: ${es.error || es.words}`);
+    else {
+      if (!same(strip(es), strip(esCli))) fail(`exam_solve differs from the CLI: wasm ${es.status}/${es.cost} native ${esCli.status}/${esCli.cost}`);
+      const tt = { exams: es.result.timetable };
+      const tf = path.join(tmp, 'tt.json');
+      fs.writeFileSync(tf, JSON.stringify(tt));
+      const ec = call('exam_check', exam, tt).meta;
+      if (!same(ec, strip(JSON.parse(cli('exam-check', ef, tf, '--json'))))) fail('exam_check differs from the CLI');
+      if (!same(ec, es.result)) fail('check of the timetable differs from the solve report');
+      if (!ec.report.feasible) fail(`the timetable breaks ${ec.report.hard} rules`);
+      const EXAM_TITLE = '2027학년도 1학기 기말고사';
+      const withNotes = { ...tt, title: EXAM_TITLE, notes: [es.words, '두 번째 줄'] };
+      const xx = call('exam_xlsx', exam, withNotes);
+      const nf2 = path.join(tmp, 'tt-notes.json');
+      fs.writeFileSync(nf2, JSON.stringify(withNotes));
+      const out2 = path.join(tmp, 'cli-exam.xlsx');
+      cli('exam-xlsx', ef, nf2, '-o', out2);
+      if (!Buffer.from(xx.data).equals(fs.readFileSync(out2))) fail('exam workbook bytes differ from the CLI');
+      if (xx.meta.filename !== `${EXAM_TITLE}.xlsx`) fail(`exam workbook named ${xx.meta.filename}`);
+      const again = call('exam_solve', exam, { polls: 500, start: tt.exams }).meta;
+      const againCli = JSON.parse(cli('exam-solve', ef, '--polls', '500', '--start', tf, '--json'));
+      if (!same(strip(again), strip(againCli))) fail('exam_solve from a timetable differs from the CLI');
+      if (again.started !== es.cost || !(again.cost <= es.cost)) fail(`exam_solve from a timetable began at ${again.started}, ended at ${again.cost}; the timetable costs ${es.cost}`);
+      console.log(`blockplan app: the exam week of that plan (${ids.length} exams, ${DAYS.length} days of 3 periods, 문학 and 영어Ⅰ for everyone, no exam for 정보): draft, bound, solve (${es.status}, ${es.cost} over two a day), check, .xlsx and solving again from the timetable = CLI`);
+    }
+  }
+}
+
+// a week the annealing phase works on (courses that run in two blocks: no timetable gives
+// everyone two exams a day), the same answer in WebAssembly as natively for a poll budget
+{
+  let seed = 7;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) >>> 0; return ((seed >>> 8) % n); };
+  const offer = Array.from({ length: 6 }, (_, b) => ['A', 'B', 'C', 'D'].map((c) => `과목${b}${c}`));
+  for (let b = 0; b < 3; b++) offer[b + 1].push(offer[b][0]);
+  const students = Array.from({ length: 300 }, (_, s) => {
+    const mine = [];
+    for (const list of offer) {
+      const open = list.filter((c) => !mine.includes(c));
+      const w = open.map((c) => (c.endsWith('A') ? 3 : 1));
+      let r = rnd(w.reduce((a, x) => a + x, 0)), k = 0;
+      while (r >= w[k]) r -= w[k++];
+      mine.push(open[k]);
+    }
+    return { id: `2${String(Math.floor(s / 30) + 1).padStart(2, '0')}${String((s % 30) + 1).padStart(2, '0')}`, exams: [...mine, '문학', '영어Ⅰ'] };
+  });
+  const exams = [...new Set(students.flatMap((x) => x.exams))].sort().map((id) => ({ id }));
+  const week = JSON.stringify({ title: '두 블록에 열린 과목', days: [1, 2, 3, 4].map((d) => ({ name: `${d}일차`, periods: 3 })), max_per_day: 3, easy_per_day: 2, exams, students });
+  const wf = path.join(tmp, 'spread.json');
+  fs.writeFileSync(wf, week);
+  const ws = call('exam_solve', week, { polls: 1500 }).meta;
+  const ns = JSON.parse(cli('exam-solve', wf, '--polls', '1500', '--json'));
+  if (ws.error || !ws.result) fail(`exam_solve on the spread week: ${ws.error || ws.words}`);
+  else if (!same(strip(ws), strip(ns))) fail(`exam_solve on the spread week differs from the CLI: wasm ${ws.status}/${ws.cost} native ${ns.status}/${ns.cost}`);
+  else console.log(`blockplan app: a week with courses in two blocks (300 students, 26 exams, 12 periods): annealing reaches ${ws.cost} over two a day (lower bound ${ws.lower_bound}) = CLI, the same timetable`);
 }
 
 // wcnf and errors
@@ -137,7 +210,9 @@ const wc = call('wcnf', project, {});
 const wtext = new TextDecoder().decode(wc.data);
 if (!wtext.startsWith('c ') || !wtext.includes(`${wc.meta.vars}`)) fail('wcnf header: ' + wtext.slice(0, 80));
 if (wtext.split('\n').filter((l) => /^(h|\d)/.test(l)).length !== wc.meta.hard + wc.meta.soft) fail('wcnf clause count');
-for (const [op, input, opts] of [['import', '', {}], ['import', 'PK\u0003\u0004broken', {}], ['bound', '{', {}], ['solve', '{"blocks": []}', {}], ['check', project, { sections: [{ course: '없는 과목', block: 'A' }] }], ['xlsx', 'null', {}]]) {
+const noDays = JSON.stringify({ days: [], exams: [], students: [] });
+for (const [op, input, opts] of [['import', '', {}], ['import', 'PK\u0003\u0004broken', {}], ['bound', '{', {}], ['solve', '{"blocks": []}', {}], ['check', project, { sections: [{ course: '없는 과목', block: 'A' }] }], ['xlsx', 'null', {}],
+  ['exam_draft', '{', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}]]) {
   const r = call(op, input, opts).meta;
   if (!r.error) fail(`${op} on bad input should answer {"error"}`);
   else if (!/[가-힣]/.test(r.error)) fail(`${op}: the error is not in Korean: ${r.error}`);

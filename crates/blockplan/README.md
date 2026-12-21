@@ -6,8 +6,10 @@ courses at once, sections stay within their sizes and rooms, and as few choices 
 are left out (선택 조정). blockplan reads the registration spreadsheet as schools keep it,
 solves the [`blockmodel`](../blockmodel) engine's weighted MaxSAT with [`satkit`](../satkit),
 improves the plan by re-solving parts of it, says why each left-out choice is left out and
-what could change, and writes the workbook to print. Names and choices never leave the
-computer. This crate is the engine of the offline page
+what could change, and writes the workbook to print. Then it makes the exam timetable
+(고사 시간표) of the same students: the period of each course's written exam, so that no
+student has two at once and as few as possible have a heavy day. Names and choices never
+leave the computer. This crate is the engine of the offline page
 [`apps/blockplan`](../../apps/blockplan) (one HTML file) and a CLI.
 
 ```sh
@@ -16,6 +18,9 @@ blockplan solve 2학년.json --seconds 60 -o 편성.json     # the plan, each le
 blockplan solve 2학년.json --start 편성.json -o 편성2.json # again from that plan (after fixing a course)
 blockplan xlsx 2학년.json 편성.json                      # 선택과목 블록 편성.xlsx
 blockplan check 2학년.json 손본편성.json                  # a plan edited by hand, checked again
+blockplan exam-draft 2학년.json 편성.json --days '7/6(화),7/7(수),7/8(목),7/9(금)' --common 문학,영어Ⅰ -o 고사.json
+blockplan exam-solve 고사.json --seconds 30 -o 시간표.json # the exam timetable
+blockplan exam-xlsx 고사.json 시간표.json --title '1학기 기말고사'
 ```
 
 ## Registration files it reads
@@ -118,9 +123,71 @@ with its size and teacher, to print), **반별 명단** (a row per student per s
 sections and their blocks), **점검** (how the search ended, the checker's verdict, the
 reasons found before solving). 학번 cells are text, so leading zeros stay.
 
+## Exam timetable (고사 시간표)
+
+Under 고교학점제 every student has their own courses, so before each exam week the school
+works out which exams may share a period (no student takes both) and how to spread each
+student's exams over the days; schools do this by hand or with a spreadsheet macro.
+[`exam`](src/exam.rs) does it for the students of a project:
+
+- `exam-draft` makes the exam week: an exam for each course someone takes (each student sits
+  the courses of the sections they are in, so left-out choices sit nothing; without a plan,
+  their choices), minus `--skip` (courses without a written exam), plus `--common` (exams
+  everyone sits, such as 공통과목, which a registration of electives does not list); `--days`
+  as a count or as names (the page names them from the first exam day, weekdays only),
+  `--periods` a day (3). An exam may be fixed to a day, a period or both.
+- Hard rules: each exam in one period it may use; no student with two exams in one period;
+  no student with more than `max_per_day` exams in a day (default: the periods). Soft: each
+  exam a student has in a day beyond `easy_per_day` (default 2) counts 1, and the solver
+  makes the count as small as it can.
+- Before solving, [`bound`](src/exam.rs) gives reasons a person can check: a student whose
+  exams the days cannot hold (`20101 학생: 시험이 5과목인데 하루 최대 2과목씩 2일이면 4과목까지라
+  시간표가 없어요`), exams that pairwise share students and outnumber the periods (`과목 5개(…)는
+  둘씩 모두 함께 보는 학생이 있어 서로 다른 시간이 5개 필요한데, 시험 시간은 4개뿐이에요`), two
+  fixed exams in one period with a student in both, and students whose exam count forces a
+  heavy day (a lower bound on the count).
+
+The encoding: one variable per exam and period it may use (exactly one each); a clause per
+pair of exams with a shared student and per period; per group of students with the same
+exams and per day, a sequential counter over "this exam is on this day" with the day's limit
+hard and each exam beyond the easy number soft, weighted by the group's size. The search:
+
+1. **Linear MaxSAT search** until it has a timetable and 20% of the time is gone (70% at
+   most). A school whose electives each sit in one block (선택군) ends here: its exams fall
+   into one period per block and the optimum is proven in milliseconds.
+2. **Simulated annealing** from the best timetable until 75% of the time. A move takes an
+   exam to another period it may use with its Kempe chain (the exams of the two periods
+   linked to it through shared students swap periods), so no student ever has two exams at
+   once; a move that puts too many exams in someone's day is undone; the count is kept
+   exactly per student and day. Its random numbers and its e^-x use plain arithmetic, so a
+   poll budget gives the same timetable natively and in WebAssembly.
+3. **Core-guided search (OLL)** from the best timetable for the rest: a lower bound, and the
+   optimum when it meets the best timetable.
+
+| exam week | result |
+|---|---|
+| the page's example school after its plan: 192 students, 16 exams, 4 days of 3 periods | 0 heavy days, proven in 20 ms |
+| 240 students, 5 electives in 6 선택군 blocks: 20 exams, 3 days of 3 | 0, proven in 31 ms |
+| 400 students, 6 blocks of 4 courses with 3 popular ones also in the next block, 2 exams for everyone, 4 days of 3 (5,000 polls, 3 s) | 126 exams over two a day; plain linear search with the same budget ends at 192 |
+| another such school, 30 s by the clock | 140 after 2 s; linear search alone reaches 254 in 30 s and no better from 140 in 120 s |
+| 600 random small weeks | the optimum every time, against every timetable there is |
+
+A course whose sections run in several blocks shares students with nearly every other exam,
+so it needs a period of its own; with as many such courses as there are spare periods, some
+heavy days cannot be avoided, and the lower bound the solver proves there is far below what
+it finds (11 to 19 against 140): more days, or fewer courses spread over blocks, is the remedy.
+
+The workbook (six sheets): **고사 시간표** (days by periods, each exam with its takers),
+**과목별** (each exam's day, period and takers by homeroom), **학생별** (each student's exam in
+every period and their busiest day), **고사실 명단** (per period, the students sitting an exam,
+by homeroom and 학번, for exams sat in the students' own rooms), **하루 많은 날** (each student
+day over the easy number, red over the limit), **점검** (the checker's verdict, the reasons,
+how the search ended).
+
 ## CLI
 
-`blockplan import | bound | solve | check | xlsx | wcnf` (`blockplan --help`). `--json`
+`blockplan import | bound | solve | check | xlsx | wcnf` and `blockplan exam-draft |
+exam-bound | exam-solve | exam-check | exam-xlsx` (`blockplan --help`). `--json`
 prints one JSON line per CLI.md (`input`, `ok`, `findings`: one `blockplan/left-out` per
 left-out choice with its reason and advice, one per broken rule), then the report the page
 uses. Exit status: 0 nothing left out and every rule kept, 1 choices left out or a rule broken
@@ -129,16 +196,22 @@ any MaxSAT solver. `solve --start PLAN.json` begins from a plan (a course fixed 
 a setting changed): its sections, blocks and left-out choices are pinned for a moment, and
 when they still fit the project the search goes on from there, so the answer leaves out no
 more choices than that plan (`started` in the JSON is its count). A plan that no longer fits
-is set aside, and the text output says so.
+is set aside, and the text output says so. `exam-solve --start TT.json` does the same for a
+timetable. The exam commands exit 1 when no timetable can exist (`exam-draft`, `exam-bound`,
+`exam-solve`) or a timetable breaks a hard rule (`exam-check`, one `blockplan/exam-rule`
+finding each), and `exam-solve` 3 when nothing was found in the time.
 
 ## WebAssembly
 
 `mem_alloc`, `mem_free` and `op_import`, `op_bound`, `op_solve`, `op_check`, `op_xlsx`,
-`op_wcnf` (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
+`op_wcnf`, `op_exam_draft`, `op_exam_bound`, `op_exam_solve`, `op_exam_check`, `op_exam_xlsx`
+(`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
 `[u32 LE JSON length][JSON][binary]`), the same protocol as the other bundles. `op_solve`
 imports `env.now_ms()` and `env.progress(ptr, len)` (`{"cost", "plan"}` of each better plan,
 at most every 250 ms); its options are `seconds`, `polls` and `start` (a plan, as `--start`;
-the page sends the plan on screen, so re-solving after fixing a course never ends worse). The JSON of each operation is in [`ops`](src/ops.rs). The project
+the page sends the plan on screen, so re-solving after fixing a course never ends worse).
+`op_exam_solve` reports `{"cost", "timetable"}` the same way and takes the same options
+with a timetable as `start`. The JSON of each operation is in [`ops`](src/ops.rs). The project
 JSON leaves out what the engine works out from the rest (a course's blocks when it may use
 all of its kind, its section count when it is what the takers need, `per_block` when it does
 not limit), so an edit of `max`, of the blocks or of the students is followed.
@@ -150,6 +223,11 @@ solving (every plan checked by the engine's checker; proven optimum with a spare
 tight case at most 12 left out with a fixed budget where plain linear search leaves 25; the
 same budget gives the same plan; the time limit; a start plan is the floor and keeps a fixed
 course; relaxed, no plan, nothing found), every
-reason, the workbook read back, the CLI. `make verify-full.blockplan` adds the comparison with
-plain linear search and the five-school table with a fixed budget. Both also check the page
+reason, the workbook read back, the CLI; for exams, 600 random weeks against every timetable
+there is (the encoding's cost is the checker's on each, the solver's answer is the optimum,
+the reasons never claim too much), the reasons word for word, a school after its block plan
+(common exams, a fixed exam, a start timetable as the floor), the spread-course school
+against plain linear search, the annealing's counts against the checker after every move,
+and the exam commands. `make verify-full.blockplan` adds the comparison with plain linear
+search and the five-school table with a fixed budget. Both also check the page
 (`apps/blockplan`): see its README.

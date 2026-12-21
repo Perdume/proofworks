@@ -3,8 +3,9 @@
 // edits to blocks and rules, a registration file and a pasted range read over it (settings
 // kept), stop a long search (best plan kept), solve, look a student up, fix a course to its
 // block and solve again around it, download the workbook and the project file and compare
-// them with the CLI, open the project file again. Zero network requests and zero console
-// errors throughout.
+// them with the CLI, open the project file again; then the exam timetable of that plan
+// (settings, a fixed exam, solving, a hand move onto a clash, the workbook = CLI, the
+// project file). Zero network requests and zero console errors throughout.
 // usage: node e2e.mjs DIST_DIR CLI_BIN
 import fs from 'node:fs';
 import path from 'node:path';
@@ -161,9 +162,76 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
   if (before !== again) fail(`${tag}: project file does not reopen to the same state`);
   if ((await page.locator('#dropped-t tbody tr').count()) !== left) fail(`${tag}: reopened plan lists another number to talk over`);
 
+  // the exam timetable of that plan: the first exam day, two exams everyone sits, a course
+  // without one, an exam fixed to a period; solved, solved again from the timetable on
+  // screen, an exam moved by hand onto a clash and solved away; the workbook and the check
+  // = the CLI; the project file keeps the exam settings and the timetable
+  const exSays = (re) => page.waitForFunction((src) => new RegExp(src).test(document.getElementById('ex-bound').textContent), re.source, { timeout: 20000 });
+  const exSolve = async (sel) => {
+    await page.evaluate(() => { document.getElementById('ex-tech').textContent = ''; });
+    await page.click(sel);
+    await page.waitForFunction(() => document.getElementById('ex-stop').hidden && !document.getElementById('ex-result').hidden && document.getElementById('ex-tech').textContent.includes('초 동안'), null, { timeout: 60000 });
+  };
+  const X = (f) => page.evaluate(f);
+  await page.waitForFunction(() => /블록 편성의 반 배정대로/.test(document.getElementById('ex-source').textContent), null, { timeout: 20000 });
+  await page.fill('#ex-start', '2027-07-06');
+  await page.dispatchEvent('#ex-start', 'change');
+  await page.fill('#ex-common', '문학, 영어Ⅰ');
+  await page.dispatchEvent('#ex-common', 'change');
+  await exSays(/시험 18과목/);
+  await page.uncheck('#ex-courses input[aria-label="정보 지필고사 있음"]');
+  await exSays(/시험 17과목/);
+  await page.selectOption('#ex-courses select[aria-label="문학 시험 날"]', '0');
+  await page.selectOption('#ex-courses select[aria-label="문학 시험 교시"]', '1');
+  await page.waitForFunction(() => { const e = window.__blockplan.X.model?.exams.find((x) => x.id === '문학'); return e && e.day === '7/6(화)' && e.period === 1; });
+  await page.selectOption('#ex-seconds', '5');
+  await exSolve('#ex-solve');
+  let exHead = await page.textContent('#ex-headline');
+  if (!/모든 학생이 하루 2과목 이하로/.test(exHead)) fail(`${tag}: exam headline "${exHead}"`);
+  const lit = await X(() => window.__blockplan.X.result.timetable.find((x) => x.exam === '문학'));
+  if (!(lit && lit.day === '7/6(화)' && lit.period === 1)) fail(`${tag}: 문학 not in 7/6(화) 1교시: ${JSON.stringify(lit)}`);
+  if (!(await page.locator('#ex-grid .sec.pinned', { hasText: '문학' }).count())) fail(`${tag}: 문학 not shown as fixed`);
+  if (await page.locator('#ex-grid .sec', { hasText: '정보' }).count()) fail(`${tag}: 정보 has an exam`);
+  const days = await page.locator('#ex-grid thead th').allTextContents();
+  if (!(days[1].startsWith('7/6(화)') && days.some((d) => d.startsWith('7/12(월)')))) fail(`${tag}: exam days ${days.join(' | ')}`);
+  await page.fill('#ex-find', '20305');
+  const mine = await X(() => window.__blockplan.X.model.students.find((x) => x.id === '20305').exams.length);
+  const exFound = await page.textContent('#ex-find-out');
+  if ((exFound.match(/교시/g) || []).length !== mine || (await page.locator('#ex-grid .sec.lit').count()) !== mine) fail(`${tag}: exam lookup shows "${exFound}" for ${mine} exams`);
+  await page.fill('#ex-find', '');
+  await exSolve('#ex-resolve');
+  if (!(await page.textContent('#ex-facts')).includes('앞의 시간표(넘겨 보는 시험 0개)에서 출발')) fail(`${tag}: the second exam search did not start from the timetable on screen`);
+  const other = page.locator('#ex-grid .sec:not(.pinned)').first();
+  const moved = await other.getAttribute('data-exam');
+  await other.click();
+  await page.selectOption('#menu select', '7/6(화)\u00001');
+  await page.locator('#menu button', { hasText: '옮기기' }).click();
+  await page.waitForFunction(() => /꼭 지킬 조건을/.test(document.getElementById('ex-headline').textContent));
+  if (!/같은 시간에 두 시험/.test(await page.textContent('#ex-problems')) || (await page.locator('#ex-grid .sec.bad').count()) < 2) fail(`${tag}: moving ${moved} onto 문학 shows no clash`);
+  await exSolve('#ex-resolve');
+  exHead = await page.textContent('#ex-headline');
+  if (/꼭 지킬/.test(exHead)) fail(`${tag}: solving again left "${exHead}"`);
+  const examFile = path.join(tmp, `${tag}-exam.json`), ttFile = path.join(tmp, `${tag}-tt.json`);
+  fs.writeFileSync(examFile, await X(() => JSON.stringify(window.__blockplan.X.model)));
+  fs.writeFileSync(ttFile, await X(() => { const B = window.__blockplan; return JSON.stringify({ exams: B.X.result.timetable, title: B.X.model.title, notes: B.examNotes() }); }));
+  const exX = await download(page, '#ex-xlsx', `${tag}-exam.xlsx`);
+  const cliExX = path.join(tmp, `${tag}-cli-exam.xlsx`);
+  cli('exam-xlsx', examFile, ttFile, '-o', cliExX);
+  if (!fs.readFileSync(exX.path).equals(fs.readFileSync(cliExX))) fail(`${tag}: exam workbook bytes differ from the CLI`);
+  const exCheck = JSON.parse(cli('exam-check', examFile, ttFile, '--json'));
+  const exHeavy = await X(() => window.__blockplan.X.result.check.report.heavy_days);
+  if (!exCheck.report.feasible || exCheck.report.heavy_days !== exHeavy) fail(`${tag}: the CLI check of the exam timetable: ${JSON.stringify(exCheck.report)}`);
+  const withExam = await X(() => window.__blockplan.projectText());
+  if (!JSON.parse(withExam).exam?.timetable?.length) fail(`${tag}: the project file has no exam timetable`);
+  const pr2 = await download(page, '#ex-project', `${tag}-with-exam.json`);
+  await page.setInputFiles('#open', pr2.path);
+  await page.waitForFunction(() => /with-exam\.json/.test(document.getElementById('file-status').textContent) && !document.getElementById('ex-result').hidden && /편성 파일에서 연 시간표/.test(document.getElementById('ex-words').textContent), null, { timeout: 20000 });
+  if ((await X(() => window.__blockplan.projectText())) !== withExam) fail(`${tag}: the project file does not reopen to the same exam settings and timetable`);
+  if (/꼭 지킬/.test(await page.textContent('#ex-headline'))) fail(`${tag}: the reopened exam timetable breaks a rule`);
+
   if (external.length) fail(`${tag}: network requests: ${external.join(', ')}`);
   if (errors.length) fail(`${tag}: console errors: ${errors.join(' | ')}`);
-  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; 0 network requests, 0 console errors`);
+  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx = CLI bytes, project file round trip); 0 network requests, 0 console errors`);
   await page.close();
 }
 await browser.close();

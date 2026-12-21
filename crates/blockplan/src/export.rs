@@ -274,3 +274,212 @@ fn zip(pkg: &ooxml::Package) -> Vec<u8> {
     }
     z.finish(b"")
 }
+
+/// Sheet names of the exam workbook, in order.
+pub const EXAM_SHEETS: [&str; 6] = ["고사 시간표", "과목별", "학생별", "고사실 명단", "하루 많은 날", "점검"];
+
+/// "2-3" for 학번 20305 (학년, 반 in two digits, 번호 in two), else empty.
+pub fn homeroom(id: &str) -> String {
+    let b = id.as_bytes();
+    if b.len() == 5 && b.iter().all(u8::is_ascii_digit) {
+        let class: u32 = id[1..3].parse().unwrap_or(0);
+        if class > 0 {
+            return format!("{}-{class}", &id[..1]);
+        }
+    }
+    String::new()
+}
+
+/// The exam timetable as a workbook: the timetable by day and period, each exam with its
+/// takers by homeroom, every student's timetable, the roll of each period by homeroom (for
+/// exams sat in the students' own rooms), the days heavier than wanted, the check. `notes`
+/// go on the last sheet.
+pub fn exam_xlsx(m: &crate::exam::ExamModel, t: &crate::exam::Timetable, notes: &[String]) -> Vec<u8> {
+    use crate::exam::{Slot, bound, check};
+    let slots = m.slots();
+    let takers = m.takers();
+    let at = |e: usize| t.at.get(e).copied().flatten();
+    let in_slot = |s: Slot| -> Vec<usize> { (0..m.exams.len()).filter(|&e| at(e) == Some(s)).collect() };
+    let most = m.days.iter().map(|d| d.periods).max().unwrap_or(1);
+    let mut w = WorkbookWriter::new();
+
+    // 1. The timetable.
+    w.start_sheet(EXAM_SHEETS[0], head(2, Vec::new(), false));
+    let title = if m.title.is_empty() { String::from("고사 시간표") } else { m.title.clone() };
+    row(&mut w, &[t_(&title)], bold());
+    let mut h = vec![t_("날짜")];
+    h.extend((1..=most).map(|p| t_(&format!("{p}교시"))));
+    row(&mut w, &h, bold());
+    for (d, day) in m.days.iter().enumerate() {
+        let mut cells = vec![t_(&day.name)];
+        for p in 1..=day.periods {
+            let list = in_slot(Slot { day: d, period: p });
+            cells.push(if list.is_empty() {
+                C::E
+            } else {
+                C::T(
+                    list.iter()
+                        .map(|&e| format!("{} {}명", m.exams[e].id, takers[e].len()))
+                        .collect::<Vec<_>>()
+                        .join(" / "),
+                )
+            });
+        }
+        row(&mut w, &cells, plain());
+    }
+
+    // 2. Each exam, its takers by homeroom.
+    w.start_sheet(EXAM_SHEETS[1], head(1, Vec::new(), true));
+    row(&mut w, &[t_("과목"), t_("날짜"), t_("교시"), t_("응시 인원"), t_("반별 인원")], bold());
+    let mut order: Vec<usize> = (0..m.exams.len()).collect();
+    order.sort_by_key(|&e| (at(e).map_or((usize::MAX, 0), |s| (s.day, s.period)), e));
+    for e in order {
+        let mut by: Vec<(String, usize)> = Vec::new();
+        for &s in &takers[e] {
+            let r = homeroom(&m.students[s].id);
+            if r.is_empty() {
+                continue;
+            }
+            match by.iter_mut().find(|(x, _)| *x == r) {
+                Some((_, k)) => *k += 1,
+                None => by.push((r, 1)),
+            }
+        }
+        by.sort_by_key(|a| natural(&a.0));
+        let rooms = by.iter().map(|(r, k)| format!("{r} {k}명")).collect::<Vec<_>>().join(", ");
+        let (day, period) = match at(e) {
+            Some(s) => (C::T(m.days[s.day].name.clone()), n(s.period)),
+            None => (t_("(시간 없음)"), C::E),
+        };
+        row(&mut w, &[C::T(m.exams[e].id.clone()), day, period, n(takers[e].len()), C::T(rooms)], plain());
+    }
+
+    // 3. Every student's timetable.
+    w.start_sheet(EXAM_SHEETS[2], head(1, vec![0], true));
+    let mut h = vec![t_("학번"), t_("이름")];
+    h.extend(slots.iter().map(|&s| C::T(m.slot_name(s))));
+    h.push(t_("하루 최다"));
+    row(&mut w, &h, bold());
+    let mut by_student: Vec<usize> = (0..m.students.len()).collect();
+    by_student.sort_by(|&a, &b| natural(&m.students[a].id).cmp(&natural(&m.students[b].id)));
+    for &s in &by_student {
+        let st = &m.students[s];
+        let mut cells = vec![C::T(st.id.clone()), C::T(st.name.clone())];
+        let mut per_day = vec![0usize; m.days.len()];
+        for &slot in &slots {
+            match st.exams.iter().find(|&&e| at(e) == Some(slot)) {
+                Some(&e) => {
+                    per_day[slot.day] += 1;
+                    cells.push(C::T(m.exams[e].id.clone()));
+                }
+                None => cells.push(C::E),
+            }
+        }
+        cells.push(n(per_day.iter().max().copied().unwrap_or(0)));
+        row(&mut w, &cells, plain());
+    }
+
+    // 4. The roll of each period by homeroom.
+    w.start_sheet(EXAM_SHEETS[3], head(1, vec![3], true));
+    row(&mut w, &[t_("날짜"), t_("교시"), t_("반"), t_("학번"), t_("이름"), t_("과목")], bold());
+    for &slot in &slots {
+        let mut sitting: Vec<(usize, usize)> = Vec::new();
+        for &e in &in_slot(slot) {
+            sitting.extend(takers[e].iter().map(|&s| (s, e)));
+        }
+        sitting.sort_by(|a, b| natural(&m.students[a.0].id).cmp(&natural(&m.students[b.0].id)));
+        for (s, e) in sitting {
+            let st = &m.students[s];
+            row(
+                &mut w,
+                &[
+                    C::T(m.days[slot.day].name.clone()),
+                    n(slot.period),
+                    C::T(homeroom(&st.id)),
+                    C::T(st.id.clone()),
+                    C::T(st.name.clone()),
+                    C::T(m.exams[e].id.clone()),
+                ],
+                plain(),
+            );
+        }
+    }
+
+    // 5. Days heavier than wanted.
+    let r = check(m, t);
+    w.start_sheet(EXAM_SHEETS[4], head(1, vec![0], true));
+    row(&mut w, &[t_("학번"), t_("이름"), t_("날짜"), t_("시험 수"), t_("과목")], bold());
+    for l in &r.heavy {
+        let st = &m.students[l.student];
+        let look = if l.exams.len() as u32 > m.max_per_day { red() } else { plain() };
+        row(
+            &mut w,
+            &[
+                C::T(st.id.clone()),
+                C::T(st.name.clone()),
+                C::T(m.days[l.day].name.clone()),
+                n(l.exams.len()),
+                C::T(crate::exam::names(m, &l.exams)),
+            ],
+            look,
+        );
+    }
+
+    // 6. The check.
+    w.start_sheet(EXAM_SHEETS[5], head(1, Vec::new(), false));
+    row(&mut w, &[t_("항목"), t_("내용")], bold());
+    row(&mut w, &[t_("제목"), C::T(title.clone())], plain());
+    row(&mut w, &[t_("시험 날"), C::T(format!("{}일, 시험 시간 {}개", m.days.len(), slots.len()))], plain());
+    row(&mut w, &[t_("학생"), n(m.students.len())], plain());
+    row(&mut w, &[t_("과목"), n(m.exams.len())], plain());
+    row(&mut w, &[t_("하루 최대"), C::T(format!("{}과목", m.max_per_day))], plain());
+    row(&mut w, &[t_("하루 편한 수"), C::T(format!("{}과목 (넘는 시험 하나에 1)", m.easy_per_day))], plain());
+    row(&mut w, &[t_("넘는 시험"), n(r.cost)], plain());
+    let verdict = if r.feasible() {
+        String::from("모든 조건을 지켰어요")
+    } else {
+        format!("지키지 못한 조건 {}개", r.hard())
+    };
+    row(&mut w, &[t_("점검"), C::T(verdict)], plain());
+    for msg in r.messages(m) {
+        row(&mut w, &[t_("지키지 못한 조건"), C::T(msg)], red());
+    }
+    for note in notes {
+        row(&mut w, &[t_("찾기"), C::T(note.clone())], plain());
+    }
+    for msg in bound(m).messages(m) {
+        row(&mut w, &[t_("미리 알 수 있는 것"), C::T(msg)], plain());
+    }
+    zip(&w.finish())
+}
+
+fn t_(s: &str) -> C {
+    t(s)
+}
+
+/// Sort key that puts "2-10" after "2-9" and 20110 after 20109.
+fn natural(s: &str) -> Vec<(u8, u64, String)> {
+    let mut out = Vec::new();
+    let mut num = String::new();
+    let mut txt = String::new();
+    for ch in s.chars() {
+        if ch.is_ascii_digit() {
+            if !txt.is_empty() {
+                out.push((1, 0, core::mem::take(&mut txt)));
+            }
+            num.push(ch);
+        } else {
+            if !num.is_empty() {
+                out.push((0, num.parse().unwrap_or(u64::MAX), core::mem::take(&mut num)));
+            }
+            txt.push(ch);
+        }
+    }
+    if !num.is_empty() {
+        out.push((0, num.parse().unwrap_or(u64::MAX), num));
+    }
+    if !txt.is_empty() {
+        out.push((1, 0, txt));
+    }
+    out
+}

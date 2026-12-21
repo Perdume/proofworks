@@ -5,7 +5,7 @@
 <!--CSP-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>선택과목 블록 편성</title>
-<meta name="claude:search" content="고교학점제 선택과목 블록 편성 도구. 수강신청 결과 엑셀(.xlsx, .xls, NEIS에서 받은 파일, 구글 설문 CSV)을 넣으면 과목마다 반을 몇 개 열지, 반을 어느 블록(같은 시간)에 둘지, 학생을 어느 반에 넣을지 정해, 한 학생의 과목이 같은 블록에 겹치지 않게 하고 반 인원(최소·최대), 블록마다 교실 수, 교사가 한 블록에 한 반만, 같은 블록에 두지 않을 과목을 지킨다. 다 넣을 수 없으면 조정할 선택이 가장 적은 편성을 찾고, 학생마다 왜 안 되는지와 어떻게 하면 되는지(다른 블록으로 옮기기, 대신 들을 수 있는 과목)를 알려 준다. 과목을 블록에 고정하고 다시 짤 수 있다. 블록 편성표, 반별 명단, 학생별 블록, 조정 필요 명단, 과목별 인원, 점검을 엑셀로 받는다. 학생 명단은 이 컴퓨터 밖으로 나가지 않는다.">
+<meta name="claude:search" content="고교학점제 선택과목 블록 편성 도구. 수강신청 결과 엑셀(.xlsx, .xls, NEIS에서 받은 파일, 구글 설문 CSV)을 넣으면 과목마다 반을 몇 개 열지, 반을 어느 블록(같은 시간)에 둘지, 학생을 어느 반에 넣을지 정해, 한 학생의 과목이 같은 블록에 겹치지 않게 하고 반 인원(최소·최대), 블록마다 교실 수, 교사가 한 블록에 한 반만, 같은 블록에 두지 않을 과목을 지킨다. 다 넣을 수 없으면 조정할 선택이 가장 적은 편성을 찾고, 학생마다 왜 안 되는지와 어떻게 하면 되는지(다른 블록으로 옮기기, 대신 들을 수 있는 과목)를 알려 준다. 과목을 블록에 고정하고 다시 짤 수 있다. 블록 편성표, 반별 명단, 학생별 블록, 조정 필요 명단, 과목별 인원, 점검을 엑셀로 받는다. 같은 학생들로 고사 시간표(지필고사 시간표)도 짠다: 한 학생이 한 시간에 두 시험을 보지 않고 하루 최대 과목 수를 넘지 않게 하면서 하루에 몰리는 시험을 가장 적게 하고, 공통과목처럼 모두 보는 시험을 더하고, 과목을 날·교시에 고정하거나 손으로 옮기면 다시 점검하며, 고사 시간표, 과목별 응시 인원, 학생별 시간표, 고사실 명단을 엑셀로 받는다. 학생 명단은 이 컴퓨터 밖으로 나가지 않는다.">
 <style>/*CSS*/</style>
 </head>
 <body>
@@ -99,7 +99,7 @@
     <div class="scroll"><table class="list-t" id="dropped-t"></table></div>
     <h3>학생 찾기</h3>
     <label class="find">학번이나 이름 <input type="text" id="find" autocomplete="off"></label>
-    <div id="find-out"></div>
+    <div id="find-out" class="stu-out"></div>
     <details class="tech">
       <summary>과목별 인원</summary>
       <div class="scroll"><table class="list-t" id="courses-out"></table></div>
@@ -121,6 +121,65 @@
     </details>
   </section>
 
+  <section class="card" id="exam-card" hidden>
+    <h2><span class="num">4</span>고사 시간표</h2>
+    <p class="hint-p" id="ex-source"></p>
+    <div class="set-grid">
+      <label>제목 <input type="text" id="ex-title" class="wide" placeholder="예: 2027학년도 1학기 기말고사"></label>
+    </div>
+    <div class="set-grid">
+      <label>첫 시험 날 <input type="date" id="ex-start"></label>
+      <label>시험 날 수 <input type="number" id="ex-days" min="1" max="31" placeholder="자동"></label>
+      <label>하루 교시 <input type="number" id="ex-periods" min="1" max="12"></label>
+      <label>하루 최대 <input type="number" id="ex-max" min="1" max="12" placeholder="교시 수"> 과목</label>
+      <label>되도록 하루 <input type="number" id="ex-easy" min="0" max="12"> 과목까지</label>
+    </div>
+    <p class="hint-p">한 학생이 한 시간에 두 시험을 보지 않고 하루 최대를 넘지 않게 하면서, 하루 "되도록" 수를 넘겨 보는 시험이 가장 적은 시간표를 찾아요. 첫 시험 날을 넣으면 주말을 빼고 "7/6(월)"처럼 날 이름을 붙여요.</p>
+    <label class="block-l">모두 보는 시험 (공통과목처럼 학생 모두가 보는 시험, 쉼표로)
+      <input type="text" id="ex-common" class="wide" placeholder="예: 문학, 영어Ⅰ, 수학Ⅰ"></label>
+    <h3>과목</h3>
+    <p class="hint-p">지필고사가 없는 과목은 끄세요. 날이나 교시를 고르면 그 시간에 고정해요(📌).</p>
+    <div class="scroll"><table class="form-t" id="ex-courses"></table></div>
+    <div id="ex-bound"></div>
+    <div class="solve-row">
+      <button type="button" class="primary" id="ex-solve">고사 시간표 짜기</button>
+      <label>찾는 시간 <select id="ex-seconds"><option value="5">5초</option><option value="15" selected>15초</option><option value="60">1분</option><option value="180">3분</option></select></label>
+      <button type="button" class="secondary" id="ex-stop" hidden>멈추고 지금까지 가장 좋은 것 쓰기</button>
+    </div>
+    <div class="progress" id="ex-progress" hidden><div class="bar"><span id="ex-bar"></span></div><p id="ex-progress-text" role="status"></p></div>
+    <p class="status" id="ex-status" role="status"></p>
+    <div id="ex-result" hidden>
+      <h3 id="ex-headline" class="headline"></h3>
+      <p class="hint-p" id="ex-words"></p>
+      <ul class="facts" id="ex-facts"></ul>
+      <div class="scroll"><table class="blocks exams" id="ex-grid"></table></div>
+      <div id="ex-unplaced"></div>
+      <p class="hint-p">시험을 누르면 응시 인원을 보고, 다른 시간으로 옮기거나 그 시간에 고정할 수 있어요. 옮기면 바로 다시 점검해요.</p>
+      <div class="row-btns">
+        <button type="button" class="primary small-p" id="ex-resolve">고정한 시험은 두고 다시 짜기</button>
+        <button type="button" class="secondary" id="ex-unpin">고정 모두 풀기</button>
+      </div>
+      <ul class="notes" id="ex-problems"></ul>
+      <h3 id="ex-heavy-title"></h3>
+      <div class="scroll"><table class="list-t" id="ex-heavy"></table></div>
+      <h3>학생 찾기</h3>
+      <label class="find">학번이나 이름 <input type="text" id="ex-find" autocomplete="off"></label>
+      <div id="ex-find-out" class="stu-out"></div>
+      <div class="get">
+        <div class="row-btns">
+          <button type="button" class="primary small-p" id="ex-xlsx">고사 시간표 엑셀로 받기 (6개 시트)</button>
+          <button type="button" class="secondary" id="ex-project">편성 파일 받기</button>
+        </div>
+        <p class="hint-p">엑셀: 고사 시간표, 과목별 응시 인원(반별), 학생별 시간표, 고사실 명단(시간마다 학번순), 하루 많은 날, 점검. 편성 파일에는 고사 설정과 시간표도 들어 있어요.</p>
+        <p class="status" id="ex-get-status" role="status"></p>
+      </div>
+      <details class="tech">
+        <summary>자세히 (풀이 정보)</summary>
+        <p id="ex-tech"></p>
+      </details>
+    </div>
+  </section>
+
   <div class="menu" id="menu" role="dialog" aria-label="반 명단" hidden></div>
 </main>
 
@@ -132,6 +191,10 @@
   <div>
     <h2>다 넣을 수 없으면</h2>
     <p>"해가 없음"으로 끝나지 않아요. 조정할 선택이 가장 적은 편성을 만들고, 학생마다 왜 넣지 못했는지(반이 다 참, 같은 블록에 다른 과목)와 어떻게 하면 되는지(과목을 다른 블록으로 옮기기, 대신 들을 수 있는 과목)를 알려 줘요. 어떻게 짜도 조정이 필요한 선택은 짜기 전에 이유와 함께 보여 줘요.</p>
+  </div>
+  <div>
+    <h2>고사 시간표도 짜요</h2>
+    <p>편성한 반 배정(편성 전이면 수강신청)대로 과목마다 시험 시간을 정해요. 한 학생이 한 시간에 두 시험을 보지 않게 하고, 하루에 몰리는 시험을 가장 적게 해요. 과목별 응시 인원, 학생별 시간표, 시간마다 고사실 명단을 엑셀로 받아요.</p>
   </div>
   <div>
     <h2>학생 명단은 어디로 가나요</h2>

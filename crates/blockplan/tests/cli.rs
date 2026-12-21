@@ -1,5 +1,5 @@
-//! The command line: import, bound, solve, check, xlsx and wcnf on a made-up school, with
-//! the exit codes CLI.md asks for.
+//! The command line: import, bound, solve, check, xlsx and wcnf on a made-up school, then
+//! the exam timetable commands on its plan, with the exit codes CLI.md asks for.
 
 mod common;
 
@@ -82,6 +82,80 @@ fn cli() {
     let o = run(&["wcnf", &p("p.json"), "-o", &p("p.wcnf")]);
     assert_eq!(o.status.code(), Some(0));
     assert!(std::fs::metadata(p("p.wcnf")).unwrap().len() > 1000);
+
+    // The exam week of that plan: drafted, solved, checked, written.
+    let o = run(&["exam-draft", &p("p.json"), &p("plan.json"), "--days", "7", "--periods", "3", "-o", &p("exam.json")]);
+    assert_eq!(o.status.code(), Some(0), "{}{}", out(&o), String::from_utf8_lossy(&o.stderr));
+    assert!(out(&o).contains("학생 240명"), "{}", out(&o));
+    let o = run(&["exam-bound", &p("exam.json"), "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", out(&o));
+    assert_eq!(line(&o).get("students"), Some(&Value::Int(240)));
+    let o = run(&["exam-solve", &p("exam.json"), "--polls", "20000", "-o", &p("tt.json"), "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", out(&o));
+    let j = line(&o);
+    assert_eq!(j.get("findings"), Some(&Value::Arr(vec![])));
+    let o = run(&["exam-check", &p("exam.json"), &p("tt.json")]);
+    assert_eq!(o.status.code(), Some(0), "{}", out(&o));
+    assert!(out(&o).contains("모든 조건을 지켰어요"), "{}", out(&o));
+    let o = run(&["exam-xlsx", &p("exam.json"), &p("tt.json"), "-o", &p("고사.xlsx"), "--title", "1학기 기말고사"]);
+    assert_eq!(o.status.code(), Some(0));
+    let sheets = blockplan::table::xlsx_sheets(&std::fs::read(p("고사.xlsx")).unwrap()).unwrap();
+    assert_eq!(sheets.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), blockplan::export::EXAM_SHEETS);
+    assert_eq!(sheets[0].1[0][0], "1학기 기말고사");
+    // Two exams moved into one period by hand: a clash (exit 1), one finding.
+    let tt = std::fs::read_to_string(p("tt.json")).unwrap();
+    let v = json::parse(&tt).unwrap();
+    let Some(Value::Arr(list)) = v.get("exams") else { panic!("{tt}") };
+    let first = (list[0].get("day").cloned().unwrap(), list[0].get("period").cloned().unwrap());
+    let moved: Vec<Value> = list
+        .iter()
+        .map(|x| {
+            let Value::Obj(f) = x else { panic!() };
+            let mut f = f.clone();
+            for (k, v) in f.iter_mut() {
+                if k == "day" {
+                    *v = first.0.clone();
+                }
+                if k == "period" {
+                    *v = first.1.clone();
+                }
+            }
+            Value::Obj(f)
+        })
+        .collect();
+    std::fs::write(p("one.json"), json::to_string(&json::obj([("exams", Value::Arr(moved))]))).unwrap();
+    let o = run(&["exam-check", &p("exam.json"), &p("one.json"), "--json"]);
+    assert_eq!(o.status.code(), Some(1));
+    let Some(Value::Arr(fs)) = line(&o).get("findings").cloned() else { panic!() };
+    assert!(!fs.is_empty() && fs.iter().all(|f| f.get("rule") == Some(&json::s("blockplan/exam-rule"))));
+    // Two days of one period for five exams each: no timetable, said before solving.
+    let o = run(&[
+        "exam-draft",
+        &p("p.json"),
+        &p("plan.json"),
+        "--days",
+        "월,화",
+        "--periods",
+        "1",
+        "-o",
+        &p("short.json"),
+    ]);
+    assert_eq!(o.status.code(), Some(1), "{}", out(&o));
+    assert!(out(&o).contains("시간표가 없어요"), "{}", out(&o));
+    let o = run(&["exam-solve", &p("short.json"), "--polls", "2000", "--json"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(line(&o).get("status"), Some(&json::s("noplan")));
+    // 공통과목 everyone sits, from the registration: their own exams, all 240 takers each.
+    let o = run(&["exam-draft", &p("p.json"), "--common", "문학, 영어Ⅰ", "--days", "8", "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", out(&o));
+    let Some(Value::Arr(exams)) = line(&o).get("exams").cloned() else { panic!("{}", out(&o)) };
+    for name in ["문학", "영어Ⅰ"] {
+        let x = exams.iter().find(|x| x.get("id") == Some(&json::s(name))).unwrap();
+        assert_eq!(x.get("takers"), Some(&Value::Int(240)));
+    }
+    assert_eq!(run(&["exam-draft", &p("p.json"), "--seconds", "3"]).status.code(), Some(2));
+    assert_eq!(run(&["exam-solve", &p("exam.json"), "--days", "3"]).status.code(), Some(2));
+    assert_eq!(run(&["exam-bound", &p("exam.json"), "--common", "문학"]).status.code(), Some(2));
 
     // Too few blocks: choices left out (exit 1), each a finding; no time at all: exit 3.
     let o = run(&["import", &p("신청.csv"), "--blocks", "4", "-o", &p("four.json")]);

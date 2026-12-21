@@ -51,6 +51,7 @@ textarea:focus{outline:3px solid var(--hot);outline-offset:2px}
 .files-row,.row-btns,.solve-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:8px}
 select,input[type=text],input[type=number]{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:5px 8px;min-height:36px}
 input[type=number]{width:4.6em}
+#ex-days{width:5.8em}
 input.wide{width:min(100%,440px)}
 select:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
 .file-btn{position:relative;display:inline-flex;align-items:center}
@@ -109,13 +110,23 @@ table.blocks{width:auto;min-width:100%;border-collapse:separate;border-spacing:0
 .list-t td:nth-child(-n+3){white-space:nowrap}
 .list-t td.n{text-align:right;font-variant-numeric:tabular-nums}
 .find{display:flex;align-items:center;gap:8px;font-weight:700}
-#find-out .stu{margin:8px 0;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
-#find-out .stu b{margin-right:8px}
-#find-out .stu span{display:inline-block;margin:2px 8px 2px 0;font-size:14.5px}
-#find-out .stu span.miss{color:var(--bad);font-weight:700}
+.stu-out .stu{margin:8px 0;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.stu-out .stu b{margin-right:8px}
+.stu-out .stu span{display:inline-block;margin:2px 8px 2px 0;font-size:14.5px}
+.stu-out .stu span.miss{color:var(--bad);font-weight:700}
 .menu{position:absolute;z-index:20;background:var(--card);border:1.5px solid var(--ink);border-radius:14px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.18);max-width:min(92vw,420px)}
 .menu h4{margin:0 0 4px;font-size:16px}
 .menu p{margin:2px 0 6px;font-size:14px;color:var(--soft)}
 .menu ol{margin:4px 0 8px;padding-left:1.6em;max-height:240px;overflow:auto;font-size:14px;columns:2 9em}
 .menu .row-btns{margin-top:4px}
 .get{margin-top:10px}
+/* exam timetable: the same chips, a row per period and a column per day */
+#ex-headline{font-size:clamp(20px,2.6vw,24px);margin-top:14px}
+.exams th[scope=row]{white-space:nowrap;text-align:center;vertical-align:middle}
+.exams td{min-width:140px}
+.exams td.off{background:var(--ice)}
+.exams td .sec+.sec{margin-top:4px}
+#ex-unplaced{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+#ex-unplaced .sec{width:auto}
+.menu label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14.5px;margin:4px 0}
+.menu select{max-width:100%}
