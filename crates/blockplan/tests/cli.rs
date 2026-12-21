@@ -98,6 +98,34 @@ fn cli() {
     let o = run(&["exam-check", &p("exam.json"), &p("tt.json")]);
     assert_eq!(o.status.code(), Some(0), "{}", out(&o));
     assert!(out(&o).contains("모든 조건을 지켰어요"), "{}", out(&o));
+    // Two grades as one week: the 2학년 week and a 3학년 one with the same courses and other
+    // students (학번 3xxxx): one paper per grade for each course, the week solves for both.
+    let exam2 = std::fs::read_to_string(p("exam.json")).unwrap();
+    std::fs::write(p("exam3.json"), exam2.replace("\"id\":\"2", "\"id\":\"3")).unwrap();
+    let o = run(&["exam-merge", &p("exam.json"), &p("exam3.json"), "--title", "전교 기말고사", "-o", &p("all.json")]);
+    assert_eq!(o.status.code(), Some(0), "{}{}", out(&o), String::from_utf8_lossy(&o.stderr));
+    assert!(out(&o).contains("학생 480명"), "{}", out(&o));
+    let one = json::parse(&exam2).unwrap();
+    let Some(Value::Arr(papers)) = one.get("exams") else { panic!("{exam2}") };
+    assert_eq!(out(&o).matches("(학년마다 따로 보는 시험)").count(), 2 * papers.len(), "{}", out(&o));
+    let all = json::parse(&std::fs::read_to_string(p("all.json")).unwrap()).unwrap();
+    assert_eq!(all.get("title"), Some(&Value::Str(String::from("전교 기말고사"))));
+    let o = run(&["exam-solve", &p("all.json"), "--polls", "20000", "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", out(&o));
+    let o = run(&["exam-merge", &p("exam.json"), &p("exam3.json"), "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", out(&o));
+    assert_eq!(line(&o).get("input").and_then(|x| if let Value::Arr(a) = x { Some(a.len()) } else { None }), Some(2));
+    // one file is no merge; a week of other days is refused in words
+    assert_eq!(run(&["exam-merge", &p("exam.json")]).status.code(), Some(2));
+    assert_eq!(run(&["exam-draft", &p("p.json"), "--shared", "문학"]).status.code(), Some(2));
+    std::fs::write(p("exam-other.json"), exam2.replace("\"name\":\"1일차\"", "\"name\":\"월요일\"")).unwrap();
+    let o = run(&["exam-merge", &p("exam.json"), &p("exam-other.json")]);
+    assert_eq!(o.status.code(), Some(1), "{}", out(&o));
+    assert!(
+        String::from_utf8_lossy(&o.stderr).contains("시험 날이 다른 주간과 달라요"),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     let o = run(&["exam-xlsx", &p("exam.json"), &p("tt.json"), "-o", &p("고사.xlsx"), "--title", "1학기 기말고사"]);
     assert_eq!(o.status.code(), Some(0));
     let sheets = blockplan::table::xlsx_sheets(&std::fs::read(p("고사.xlsx")).unwrap()).unwrap();

@@ -1565,6 +1565,218 @@ pub fn draft(p: &crate::project::Project, plan: Option<&blockmodel::Plan>, o: &E
     ExamModel::from_value(&em.to_value())
 }
 
+// ---- a school's grades as one exam week ----------------------------------------------------
+
+/// The grade of a week's students: the first digit of their five-digit 학번s (20305: 2),
+/// when they all share it.
+pub fn grade_of(m: &ExamModel) -> Option<u32> {
+    let mut g = None;
+    for st in &m.students {
+        let b = st.id.as_bytes();
+        if b.len() == 5 && b.iter().all(u8::is_ascii_digit) && b[0] != b'0' {
+            let x = u32::from(b[0] - b'0');
+            match g {
+                None => g = Some(x),
+                Some(y) if y != x => return None,
+                _ => {}
+            }
+        }
+    }
+    g
+}
+
+/// Several exam weeks as one ([`merge`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Merged {
+    /// The week of them all.
+    pub model: ExamModel,
+    /// Exams named after their grade: `(week, name there, name now)`.
+    pub renamed: Vec<(usize, String, String)>,
+    /// What else was decided, for people.
+    pub notes: Vec<String>,
+}
+
+/// Whose paper an exam is, when weeks are merged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Paper {
+    /// One for every week (`shared`).
+    Shared,
+    /// One for a grade.
+    Grade(u32),
+    /// One for a week whose grade is not known.
+    Week(usize),
+}
+
+/// One exam week of `weeks`, each a grade's (or any part of a school) drafted on its own:
+/// they sit their exams in the same days and periods and share the rooms and the proctors.
+/// Every student sits the exams they sit in any of the weeks (a 학번 in two weeks sits both
+/// lists; under two names it is refused). An exam is a paper: the exams of one name in two
+/// weeks are one exam when the weeks' students are of one grade (two files of a grade) or
+/// the name is in `shared` (a course taught to two grades together), else one for each
+/// grade, named after it, `확률과 통계(2학년)` (`(3번째)` for a week whose 학번s do not tell
+/// its grade). The days are the longest week's, the others' must begin them (the same
+/// names and periods, as weeks drafted with fewer days do); the title and the daily limits
+/// are the first week's. A fixed day or period stays, and one paper fixed in two weeks
+/// must agree.
+pub fn merge(weeks: &[ExamModel], shared: &[String]) -> Result<Merged, String> {
+    let Some(first) = weeks.first() else {
+        return Err(String::from("합칠 고사 주간이 없어요"));
+    };
+    let longest = (0..weeks.len()).max_by_key(|&k| (weeks[k].days.len(), core::cmp::Reverse(k))).unwrap_or(0);
+    let days = weeks[longest].days.clone();
+    for (k, w) in weeks.iter().enumerate() {
+        if let Some(d) = w.days.iter().zip(&days).position(|(a, b)| a != b) {
+            return Err(format!(
+                "{}번째 고사 주간의 시험 날이 다른 주간과 달라요: {}({}교시까지)와 {}({}교시까지). 같은 날과 교시로 다시 만들어 주세요",
+                k + 1,
+                w.days[d].name,
+                w.days[d].periods,
+                days[d].name,
+                days[d].periods
+            ));
+        }
+    }
+    let mut notes = Vec::new();
+    if let Some(k) = (1..weeks.len())
+        .find(|&k| (weeks[k].max_per_day, weeks[k].easy_per_day) != (first.max_per_day, first.easy_per_day))
+    {
+        notes.push(format!(
+            "하루 최대 {}과목, 편한 수 {}과목은 첫 고사 주간 것이에요({}번째 주간은 {}과목, {}과목이었어요)",
+            first.max_per_day,
+            first.easy_per_day,
+            k + 1,
+            weeks[k].max_per_day,
+            weeks[k].easy_per_day
+        ));
+    }
+    let grades: Vec<Option<u32>> = weeks.iter().map(grade_of).collect();
+    let shared: Vec<&str> = shared.iter().map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
+    // the papers, in the order the weeks list them
+    let mut papers: Vec<(String, Paper)> = Vec::new();
+    let mut paper_at: BTreeMap<(String, Paper), usize> = BTreeMap::new();
+    let mut index: Vec<Vec<usize>> = Vec::with_capacity(weeks.len());
+    for (k, w) in weeks.iter().enumerate() {
+        let mut map = Vec::with_capacity(w.exams.len());
+        for x in &w.exams {
+            let whose = if shared.contains(&x.id.as_str()) {
+                Paper::Shared
+            } else {
+                grades[k].map_or(Paper::Week(k), Paper::Grade)
+            };
+            let key = (x.id.clone(), whose);
+            let e = *paper_at.entry(key.clone()).or_insert_with(|| {
+                papers.push(key);
+                papers.len() - 1
+            });
+            map.push(e);
+        }
+        index.push(map);
+    }
+    // names: a name two papers share gets each one's grade
+    let mut count: BTreeMap<&str, usize> = BTreeMap::new();
+    for (name, _) in &papers {
+        *count.entry(name.as_str()).or_insert(0) += 1;
+    }
+    let names: Vec<String> = papers
+        .iter()
+        .map(|(name, whose)| match (count[name.as_str()] > 1, whose) {
+            (true, Paper::Grade(g)) => format!("{name}({g}학년)"),
+            (true, Paper::Week(k)) => format!("{name}({}번째)", k + 1),
+            _ => name.clone(),
+        })
+        .collect();
+    let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
+    for (e, n) in names.iter().enumerate() {
+        if let Some(&o) = seen.get(n.as_str()) {
+            return Err(format!(
+                "과목 '{}'와(과) '{}'을(를) 학년으로 나누니 이름 '{n}'이(가) 겹쳐요",
+                papers[o].0, papers[e].0
+            ));
+        }
+        seen.insert(n, e);
+    }
+    let mut renamed = Vec::new();
+    for (k, w) in weeks.iter().enumerate() {
+        for (i, x) in w.exams.iter().enumerate() {
+            let now = &names[index[k][i]];
+            if *now != x.id {
+                renamed.push((k, x.id.clone(), now.clone()));
+            }
+        }
+    }
+    // fixed days and periods
+    let mut exams: Vec<Exam> = names.iter().map(|n| Exam { id: n.clone(), day: None, period: None }).collect();
+    for (k, w) in weeks.iter().enumerate() {
+        for (i, x) in w.exams.iter().enumerate() {
+            let y = &mut exams[index[k][i]];
+            match (y.day, x.day) {
+                (Some(a), Some(b)) if a != b => {
+                    return Err(format!(
+                        "'{}'을(를) 두 고사 주간에서 다른 날({}, {})에 고정했어요",
+                        y.id, days[a].name, days[b].name
+                    ));
+                }
+                (None, Some(b)) => y.day = Some(b),
+                _ => {}
+            }
+            match (y.period, x.period) {
+                (Some(a), Some(b)) if a != b => {
+                    return Err(format!("'{}'을(를) 두 고사 주간에서 다른 교시({a}교시, {b}교시)에 고정했어요", y.id));
+                }
+                (None, Some(b)) => y.period = Some(b),
+                _ => {}
+            }
+        }
+    }
+    // students
+    let mut students: Vec<Taker> = Vec::new();
+    let mut student_at: BTreeMap<String, usize> = BTreeMap::new();
+    let mut twice = 0usize;
+    for (k, w) in weeks.iter().enumerate() {
+        for st in &w.students {
+            let mine: Vec<usize> = st.exams.iter().map(|&e| index[k][e]).collect();
+            match student_at.get(&st.id) {
+                Some(&s) => {
+                    let t = &mut students[s];
+                    if !st.name.is_empty() && !t.name.is_empty() && st.name != t.name {
+                        return Err(format!(
+                            "학번 {}이(가) '{}'와(과) '{}' 두 이름으로 나와요",
+                            st.id, t.name, st.name
+                        ));
+                    }
+                    if t.name.is_empty() {
+                        t.name = st.name.clone();
+                    }
+                    for e in mine {
+                        if !t.exams.contains(&e) {
+                            t.exams.push(e);
+                        }
+                    }
+                    twice += 1;
+                }
+                None => {
+                    student_at.insert(st.id.clone(), students.len());
+                    students.push(Taker { id: st.id.clone(), name: st.name.clone(), exams: mine });
+                }
+            }
+        }
+    }
+    if twice > 0 {
+        notes.push(format!("두 고사 주간에 모두 있는 학생 {twice}명은 두 주간의 시험을 모두 봐요"));
+    }
+    let em = ExamModel {
+        title: first.title.clone(),
+        days,
+        exams,
+        students,
+        max_per_day: first.max_per_day,
+        easy_per_day: first.easy_per_day,
+    };
+    // Through JSON once, so the week is exactly what the reader accepts (and its limits).
+    let model = ExamModel::from_value(&em.to_value())?;
+    Ok(Merged { model, renamed, notes })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

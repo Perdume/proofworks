@@ -25,6 +25,7 @@ blockplan xlsx 2학년.json 편성.json                      # 선택과목 블�
 blockplan check 2학년.json 손본편성.json                  # a plan edited by hand, checked again
 blockplan whatif 2학년.json 편성.json --seconds 60        # what one more section, seat or room would buy
 blockplan exam-draft 2학년.json 편성.json --days '7/6(화),7/7(수),7/8(목),7/9(금)' --common 문학,영어Ⅰ -o 고사.json
+blockplan exam-merge 1학년.json 고사.json 3학년.json -o 전교.json # the grades' weeks as one, to share rooms
 blockplan exam-solve 고사.json --seconds 30 -o 시간표.json # the exam timetable
 blockplan exam-xlsx 고사.json 시간표.json --title '1학기 기말고사'
 blockplan exam-proctor 고사.json 시간표.json --first-day 2027-07-06   # for the proctor app
@@ -230,6 +231,28 @@ hold several electives), **하루 많은 날** (each student
 day over the easy number, red over the limit), **점검** (the checker's verdict, the reasons,
 how the search ended).
 
+### The whole school in one week (전교 고사 시간표)
+
+A registration is one grade's, so `exam-draft` makes one grade's week; but the exam rooms
+and the proctors are the school's: with students out of their own classrooms (below) a room
+may hold 1학년 and 3학년 at once, and a teacher proctors for every grade. `exam-merge`
+([`merge`](src/exam.rs)) makes one week of the grades' weeks:
+
+- The days and periods must be the same, or a week may stop early (its days the first days
+  of the longest); otherwise it names the two that differ.
+- An exam in two grades' weeks is two papers (1학년 수학 is not 2학년 수학), so each is named
+  after its grade, `수학(1학년)` and `수학(2학년)`, the grade read from the week's 학번s (or
+  `수학(2번째)` after its week); an exam in `--shared` stays one paper, sat by both grades in
+  one period. Weeks of one grade share their papers. A day or period fixed in a week holds;
+  fixed differently in two, it says so.
+- Students are matched by 학번: one in two weeks sits the exams of both. The title (or
+  `--title`) and the day limits are the first week's, and it notes limits that differ.
+
+The merged week is solved, checked and written as any other. Grades without a student in
+common share periods freely, and every rule of a grade holds in the merged week, so a
+timetable of it is a timetable of each grade's week: `tests/exam.rs` merges 60 random sets
+of two to four weeks and checks each timetable found against each week's own rules.
+
 ### On to the proctoring rota (감독 배정)
 
 `exam-proctor` (the page's "감독 배정 양식 받기") writes the timetable as the template of the
@@ -322,7 +345,7 @@ workbook into the proctor page with a teacher list and assigns.
 ## CLI
 
 `blockplan import | bound | solve | check | whatif | xlsx | wcnf`, `blockplan exam-draft |
-exam-bound | exam-solve | exam-check | exam-xlsx | exam-proctor` and `blockplan exam-rooms |
+exam-merge | exam-bound | exam-solve | exam-check | exam-xlsx | exam-proctor` and `blockplan exam-rooms |
 exam-rooms-check` (`blockplan --help`). `--json`
 prints one JSON line per CLI.md (`input`, `ok`, `findings`: one `blockplan/left-out` per
 left-out choice with its reason and advice, one per broken rule; for `whatif` one
@@ -334,8 +357,8 @@ a setting changed): its sections, blocks and left-out choices are pinned for a m
 when they still fit the project the search goes on from there, so the answer leaves out no
 more choices than that plan (`started` in the JSON is its count). A plan that no longer fits
 is set aside, and the text output says so. `exam-solve --start TT.json` does the same for a
-timetable. The exam commands exit 1 when no timetable can exist (`exam-draft`, `exam-bound`,
-`exam-solve`) or a timetable breaks a hard rule (`exam-check`, one `blockplan/exam-rule`
+timetable. The exam commands exit 1 when no timetable can exist (`exam-draft`, `exam-merge`,
+`exam-bound`, `exam-solve`; `exam-merge` also when the weeks cannot be one) or a timetable breaks a hard rule (`exam-check`, one `blockplan/exam-rule`
 finding each), and `exam-solve` 3 when nothing was found in the time. `exam-proctor` exits 1
 when the students' 학번s name no homerooms or `--first-day` is no date. `exam-rooms` exits 1
 when no seating can exist (one `blockplan/seat-reason` finding per reason) or the timetable
@@ -347,7 +370,7 @@ that week and timetable.
 ## WebAssembly
 
 `mem_alloc`, `mem_free` and `op_import`, `op_bound`, `op_solve`, `op_check`, `op_whatif`,
-`op_xlsx`, `op_wcnf`, `op_exam_draft`, `op_exam_bound`, `op_exam_solve`, `op_exam_check`, `op_exam_xlsx` (with an optional `"seating"`),
+`op_xlsx`, `op_wcnf`, `op_exam_draft`, `op_exam_merge` (a list of weeks; `shared`, `title`), `op_exam_bound`, `op_exam_solve`, `op_exam_check`, `op_exam_xlsx` (with an optional `"seating"`),
 `op_exam_proctor` (with an optional `"seating"`), `op_exam_rooms`, `op_exam_rooms_check` (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
 `[u32 LE JSON length][JSON][binary]`), the same protocol as the other bundles. `op_solve`
 imports `env.now_ms()` and `env.progress(ptr, len)` (`{"cost", "plan"}` of each better plan,

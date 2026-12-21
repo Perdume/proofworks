@@ -10,7 +10,7 @@
 //! - [`xlsx_op`]: a project and a plan → the workbook.
 //! - [`wcnf_op`]: a project → the MaxSAT instance in DIMACS WCNF.
 //! - the exam timetable: [`exam_draft_op`], [`exam_bound_op`], [`exam_solve_op`],
-//!   [`exam_check_op`], [`exam_xlsx_op`], [`exam_proctor_op`]; and its rooms (고사실
+//!   [`exam_check_op`], [`exam_xlsx_op`], [`exam_proctor_op`], [`exam_merge_op`]; and its rooms (고사실
 //!   배정): [`exam_rooms_op`], [`exam_rooms_check_op`].
 
 use blockmodel::json::{self, Value};
@@ -545,6 +545,45 @@ pub fn exam_draft_op(project_src: &str, opts: &str) -> Result<String, String> {
     let m = crate::exam::draft(&p, plan.as_ref(), &exam_draft_options(&j))?;
     let Value::Obj(mut fields) = exam_overview(&m) else { unreachable!("an object") };
     fields.insert(0, (String::from("exam"), m.to_value()));
+    Ok(json::to_string(&Value::Obj(fields)))
+}
+
+/// `op_exam_merge`: exam weeks (input: a JSON list of them, as exam-draft writes each, or
+/// `{"weeks": [...]}`), options `{"shared": [names], "title"}` → the week of them all
+/// ([`crate::exam::merge`]: a school's grades in the same days and periods) as exam-draft
+/// gives a week (`exam` and its takers and reasons), with `renamed` (`{"week", "from",
+/// "to"}` for each exam named after its grade, weeks counted from 1) and `notes`.
+pub fn exam_merge_op(weeks_src: &str, opts: &str) -> Result<String, String> {
+    let v = json::parse(weeks_src)
+        .map_err(|e| format!("고사 주간 목록이 JSON이 아니에요 ({}번째 바이트: {})", e.pos, e.msg))?;
+    let list = match (&v, v.get("weeks")) {
+        (Value::Arr(a), _) | (Value::Obj(_), Some(Value::Arr(a))) => a,
+        _ => return Err(String::from("고사 주간 목록은 JSON 목록이어야 해요([주간, 주간, ...])")),
+    };
+    if list.is_empty() {
+        return Err(String::from("합칠 고사 주간이 없어요"));
+    }
+    let weeks = list
+        .iter()
+        .enumerate()
+        .map(|(k, w)| crate::exam::ExamModel::from_value(w).map_err(|e| format!("{}번째 고사 주간: {e}", k + 1)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let j = json::parse(opts).unwrap_or(Value::Null);
+    let mut mg = crate::exam::merge(&weeks, &strings(j.get("shared")))?;
+    if let Some(Value::Str(t)) = j.get("title") {
+        if !t.trim().is_empty() {
+            mg.model.title = t.trim().to_string();
+        }
+    }
+    let Value::Obj(mut fields) = exam_overview(&mg.model) else { unreachable!("an object") };
+    fields.insert(0, (String::from("exam"), mg.model.to_value()));
+    fields.push((
+        String::from("renamed"),
+        arr(&mg.renamed, |(k, from, to)| {
+            json::obj([("week", json::int(k + 1)), ("from", json::s(from)), ("to", json::s(to))])
+        }),
+    ));
+    fields.push((String::from("notes"), arr(&mg.notes, |x| json::s(x))));
     Ok(json::to_string(&Value::Obj(fields)))
 }
 

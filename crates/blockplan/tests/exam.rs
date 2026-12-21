@@ -2,7 +2,8 @@
 //! cost is the checker's on every timetable; the solver finds the optimum; the reasons never
 //! claim too much), the reasons word for word, a made-up school after its block plan, a
 //! start timetable as the floor, a school whose courses run in two blocks (the annealing
-//! phase against plain linear search), and JSON round trips.
+//! phase against plain linear search), JSON round trips, and a school's grades merged into
+//! one week.
 
 mod common;
 
@@ -10,7 +11,7 @@ use std::time::Instant;
 
 use blockplan::exam::{
     Day, Exam, ExamDraft, ExamModel, ExamOptions, ExamSolved, Slot, Taker, Timetable, bound, check, draft, encode,
-    solve,
+    grade_of, merge, solve,
 };
 use blockplan::solve::{SolveOptions, Status};
 use common::*;
@@ -429,4 +430,209 @@ fn too_few_periods_says_why() {
     let (s, _) = run(&m, &polls(2_000));
     assert_eq!(s.status, Status::NoPlan);
     assert!(s.bound.messages(&m).iter().any(|x| x.contains("시간표가 없어요") || x.contains("뿐이에요")));
+}
+
+/// A school's grades as one week: the exams of one name in two grades are two papers, named
+/// after the grade, unless shared; two files of one grade share their papers; a student in
+/// two weeks sits both lists; the days of a shorter week begin the longer's; fixed periods
+/// stay; and what cannot be merged is refused in words.
+#[test]
+fn grades_merge_into_one_week() {
+    let d3 = [("7/6(화)", 3), ("7/7(수)", 3), ("7/8(목)", 3)];
+    let d2 = [("7/6(화)", 3), ("7/7(수)", 3)];
+    let two = week(
+        &d2,
+        &["문학", "확률과 통계", "일본어Ⅰ", "물리학Ⅰ"],
+        &[("20101", &["문학", "확률과 통계", "일본어Ⅰ"]), ("20102", &["문학", "물리학Ⅰ"])],
+        3,
+        2,
+    );
+    let three = week(
+        &d3,
+        &["확률과 통계", "일본어Ⅰ", "화법과 작문"],
+        &[("30101", &["확률과 통계", "일본어Ⅰ"]), ("30102", &["화법과 작문", "확률과 통계"])],
+        3,
+        2,
+    );
+    assert_eq!((grade_of(&two), grade_of(&three)), (Some(2), Some(3)));
+    let mg = merge(&[two.clone(), three.clone()], &[String::from("일본어Ⅰ")]).unwrap();
+    let m = &mg.model;
+    let ids: Vec<&str> = m.exams.iter().map(|e| e.id.as_str()).collect();
+    assert_eq!(ids, ["문학", "확률과 통계(2학년)", "일본어Ⅰ", "물리학Ⅰ", "확률과 통계(3학년)", "화법과 작문"]);
+    assert_eq!(
+        mg.renamed,
+        [
+            (0, String::from("확률과 통계"), String::from("확률과 통계(2학년)")),
+            (1, String::from("확률과 통계"), String::from("확률과 통계(3학년)"))
+        ]
+    );
+    assert!(mg.notes.is_empty(), "{:?}", mg.notes);
+    assert_eq!(m.days.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["7/6(화)", "7/7(수)", "7/8(목)"]);
+    assert_eq!(m.students.len(), 4);
+    let sits = |id: &str| -> Vec<&str> {
+        let st = m.students.iter().find(|s| s.id == id).unwrap();
+        st.exams.iter().map(|&e| m.exams[e].id.as_str()).collect()
+    };
+    assert_eq!(sits("20101"), ["문학", "확률과 통계(2학년)", "일본어Ⅰ"]);
+    assert_eq!(sits("30102"), ["화법과 작문", "확률과 통계(3학년)"]);
+    // the shared paper puts a 2학년 and a 3학년 student in one exam: one period for both
+    let (s, _) = run(m, &polls(500));
+    let t = s.timetable.unwrap();
+    let jp = ids.iter().position(|x| *x == "일본어Ⅰ").unwrap();
+    assert_eq!(m.takers()[jp].len(), 2);
+    assert!(check(m, &t).feasible());
+
+    // without `shared`, 일본어Ⅰ is two papers too
+    let apart = merge(&[two.clone(), three.clone()], &[]).unwrap();
+    assert_eq!(apart.model.exams.len(), 7);
+    assert_eq!(apart.renamed.len(), 4);
+
+    // two files of one grade: their papers are one; a student in both sits both lists
+    let more_two = week(&d2, &["확률과 통계", "기하"], &[("20101", &["기하"]), ("20201", &["확률과 통계"])], 3, 2);
+    let same = merge(&[two.clone(), more_two.clone()], &[]).unwrap();
+    assert!(same.renamed.is_empty());
+    let sm = &same.model;
+    assert_eq!(
+        sm.exams.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+        ["문학", "확률과 통계", "일본어Ⅰ", "물리학Ⅰ", "기하"]
+    );
+    let st = sm.students.iter().find(|s| s.id == "20101").unwrap();
+    assert_eq!(
+        st.exams.iter().map(|&e| sm.exams[e].id.as_str()).collect::<Vec<_>>(),
+        ["문학", "확률과 통계", "일본어Ⅰ", "기하"]
+    );
+    assert_eq!(sm.students.len(), 3);
+    assert!(same.notes.iter().any(|n| n.contains("1명")), "{:?}", same.notes);
+
+    // a week whose 학번s do not tell its grade: named by its place
+    let named = week(&d2, &["확률과 통계"], &[("김하늘", &["확률과 통계"])], 3, 2);
+    assert_eq!(grade_of(&named), None);
+    let by_place = merge(&[two.clone(), named], &[]).unwrap();
+    assert!(by_place.model.exams.iter().any(|e| e.id == "확률과 통계(2번째)"), "{:?}", by_place.model.exams);
+
+    // fixed periods stay; one paper fixed twice must agree
+    let mut fixed_two = two.clone();
+    fixed_two.exams[0].day = Some(0);
+    fixed_two.exams[0].period = Some(1);
+    let f = merge(&[fixed_two.clone(), three.clone()], &[]).unwrap();
+    assert_eq!((f.model.exams[0].day, f.model.exams[0].period), (Some(0), Some(1)));
+    let mut other = more_two.clone();
+    other.exams.push(Exam { id: String::from("문학"), day: Some(1), period: None });
+    let e = merge(&[fixed_two, other], &[]).unwrap_err();
+    assert!(e.contains("문학") && e.contains("다른 날"), "{e}");
+
+    // refused: other days, one 학번 under two names, nothing to merge
+    let other_days = week(&[("7/7(수)", 3)], &["기하"], &[("20301", &["기하"])], 3, 2);
+    let e = merge(&[two.clone(), other_days], &[]).unwrap_err();
+    assert!(e.contains("2번째 고사 주간의 시험 날"), "{e}");
+    let mut renamed_student = more_two.clone();
+    renamed_student.students[0].name = String::from("다른 이름");
+    let e = merge(&[two.clone(), renamed_student], &[]).unwrap_err();
+    assert!(e.contains("20101") && e.contains("두 이름"), "{e}");
+    assert!(merge(&[], &[]).is_err());
+    // the limits are the first week's, and it says so when they differ
+    let mut loose = three.clone();
+    loose.max_per_day = 2;
+    let l = merge(&[two.clone(), loose], &[]).unwrap();
+    assert_eq!(l.model.max_per_day, 3);
+    assert!(l.notes.iter().any(|n| n.contains("하루 최대")), "{:?}", l.notes);
+    // one week merges to itself
+    let alone = merge(std::slice::from_ref(&three), &[]).unwrap();
+    assert_eq!(alone.model, three);
+    assert!(alone.renamed.is_empty());
+}
+
+/// Random grades merged: each week's students sit the same papers in the merged week (by
+/// the names it gives), one paper per name and grade unless shared, and a timetable of the
+/// merged week, read back for each week by those names, keeps every week's rules.
+#[test]
+fn random_grades_merged_keep_their_rules() {
+    let mut rng = Rng::new(0x003E_46E5);
+    let mut pick = |n: usize| rng.below(n as u64) as usize;
+    let mut solved = 0;
+    for round in 0..60 {
+        let k = 2 + pick(3);
+        let days: Vec<(String, u32)> = (0..3).map(|d| (format!("{}일", d + 1), 3)).collect();
+        let mut weeks = Vec::new();
+        for w in 0..k {
+            let grade = if round % 5 == 0 { 2 } else { 1 + w as u32 };
+            let n_days = 2 + pick(2);
+            let exams: Vec<String> = (0..4 + pick(3)).map(|e| format!("과목{}", pick(8) * 10 + e % 2)).collect();
+            let mut exams_unique: Vec<String> = Vec::new();
+            for e in exams {
+                if !exams_unique.contains(&e) {
+                    exams_unique.push(e);
+                }
+            }
+            let students: Vec<Taker> = (0..6 + pick(6))
+                .map(|s| {
+                    let mut mine: Vec<usize> = Vec::new();
+                    for e in 0..exams_unique.len() {
+                        if pick(3) == 0 && mine.len() < 3 {
+                            mine.push(e);
+                        }
+                    }
+                    Taker { id: format!("{grade}{:02}{:02}", w + 1, s + 1), name: String::new(), exams: mine }
+                })
+                .collect();
+            weeks.push(ExamModel {
+                title: format!("주간 {w}"),
+                days: days[..n_days].iter().map(|(n, p)| Day { name: n.clone(), periods: *p }).collect(),
+                exams: exams_unique.into_iter().map(|id| Exam { id, day: None, period: None }).collect(),
+                students,
+                max_per_day: 3,
+                easy_per_day: 2,
+            });
+        }
+        let shared: Vec<String> = if round % 3 == 0 { vec![String::from("과목10")] } else { Vec::new() };
+        let mg = merge(&weeks, &shared).unwrap();
+        let m = &mg.model;
+        let name_in = |w: usize, id: &str| -> String {
+            mg.renamed.iter().find(|r| r.0 == w && r.1 == id).map_or(id.to_string(), |r| r.2.clone())
+        };
+        for (w, wk) in weeks.iter().enumerate() {
+            for st in &wk.students {
+                let mine = m.students.iter().find(|x| x.id == st.id).unwrap();
+                for &e in &st.exams {
+                    let n = name_in(w, &wk.exams[e].id);
+                    assert!(mine.exams.iter().any(|&x| m.exams[x].id == n), "{} sits {n}", st.id);
+                }
+            }
+        }
+        // the papers: one per (name, grade) unless shared
+        let mut papers: Vec<(String, Option<u32>)> = Vec::new();
+        for wk in &weeks {
+            let g = grade_of(wk);
+            for x in &wk.exams {
+                let key = (x.id.clone(), if shared.contains(&x.id) { None } else { g });
+                if !papers.contains(&key) {
+                    papers.push(key);
+                }
+            }
+        }
+        assert_eq!(m.exams.len(), papers.len(), "round {round}");
+        let (s, _) = run(m, &polls(300));
+        let Some(t) = s.timetable else { continue };
+        solved += 1;
+        for (w, wk) in weeks.iter().enumerate() {
+            let back = Timetable {
+                at: wk
+                    .exams
+                    .iter()
+                    .map(|x| {
+                        let n = name_in(w, &x.id);
+                        t.at[m.exams.iter().position(|y| y.id == n).unwrap()]
+                    })
+                    .collect(),
+            };
+            // the week's own days may be fewer: its rules over the merged days
+            let own = ExamModel { days: m.days.clone(), ..wk.clone() };
+            let r = check(&own, &back);
+            assert!(r.feasible(), "round {round}, week {w}: {:?}", r.messages(&own));
+        }
+    }
+    assert!(solved >= 40, "only {solved} merged weeks solved");
+    println!(
+        "exam: 60 random merges of 2 to 4 grades, every student's papers by the merged names, {solved} solved and read back for each grade"
+    );
 }

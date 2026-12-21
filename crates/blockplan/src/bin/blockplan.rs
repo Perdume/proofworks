@@ -9,8 +9,8 @@ mod cli;
 
 use blockmodel::json::{self, Value};
 use blockplan::ops::{
-    bound_op, check_op, exam_bound_op, exam_check_op, exam_draft_op, exam_proctor_op, exam_rooms_check_op,
-    exam_rooms_op, exam_solve_op, exam_xlsx_op, import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
+    bound_op, check_op, exam_bound_op, exam_check_op, exam_draft_op, exam_merge_op, exam_proctor_op,
+    exam_rooms_check_op, exam_rooms_op, exam_solve_op, exam_xlsx_op, import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
 };
 
 const USAGE: &str = "\
@@ -58,6 +58,12 @@ exam timetable (고사 시간표):
       choices) and the --common exams (everyone's, such as 문학); --days  how
       many days or their names (default: enough for two exams a day each),
       --periods  exam periods a day (default 3).
+  blockplan exam-merge EXAM.json EXAM.json... [--shared NAMES] [--title TEXT]
+                       [-o EXAM.json] [--json]
+      One exam week of several (each grade's, drafted on its own), sat in the
+      same days and periods: every student with their exams. Exams of one name
+      in two grades are two, named after the grade (확률과 통계(2학년)), unless
+      --shared lists the name (one paper, for a course taught to both).
   blockplan exam-bound EXAM.json [--json]
       Exams with their takers, and the reasons before solving.
   blockplan exam-solve EXAM.json [--seconds S] [--polls N] [--start TT.json]
@@ -291,6 +297,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     let mut skip: Option<String> = None;
     let mut common: Option<String> = None;
     let mut first_day: Option<String> = None;
+    let mut shared: Option<String> = None;
     let (mut room_file, mut mode, mut seating_file) = (None::<String>, None::<String>, None::<String>);
     let (mut own_room, mut no_study) = (false, false);
     let mut it = args[1..].iter();
@@ -311,6 +318,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             "--skip" => skip = Some(val("--skip")?),
             "--common" => common = Some(val("--common")?),
             "--first-day" => first_day = Some(val("--first-day")?),
+            "--shared" => shared = Some(val("--shared")?),
             "--rooms" if cmd == "exam-rooms" => room_file = Some(val("--rooms")?),
             "--seating" => seating_file = Some(val("--seating")?),
             "--mode" => mode = Some(val("--mode")?),
@@ -349,6 +357,9 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     if (days.is_some() || skip.is_some() || common.is_some()) && cmd != "exam-draft" {
         return Err(Fail::Usage(format!("--days, --skip and --common are options of exam-draft, not of {cmd}")));
     }
+    if shared.is_some() && cmd != "exam-merge" {
+        return Err(Fail::Usage(format!("--shared is an option of exam-merge, not of {cmd}")));
+    }
     if first_day.is_some() && cmd != "exam-proctor" {
         return Err(Fail::Usage(format!("--first-day is an option of exam-proctor, not of {cmd}")));
     }
@@ -363,7 +374,8 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             return Err(Fail::Usage(format!("--mode is fixed or move, not {x}")));
         }
     }
-    if title.is_some() && !matches!(cmd, "import" | "xlsx" | "exam-draft" | "exam-xlsx" | "exam-proctor") {
+    if title.is_some() && !matches!(cmd, "import" | "xlsx" | "exam-draft" | "exam-merge" | "exam-xlsx" | "exam-proctor")
+    {
         return Err(Fail::Usage(format!("--title is not an option of {cmd}")));
     }
     if out.is_some()
@@ -374,6 +386,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 | "xlsx"
                 | "wcnf"
                 | "exam-draft"
+                | "exam-merge"
                 | "exam-solve"
                 | "exam-xlsx"
                 | "exam-proctor"
@@ -695,6 +708,56 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 return Ok(if none { ExitCode::from(1) } else { ExitCode::SUCCESS });
             }
             print_exam_overview(&j);
+            if out.is_none() {
+                println!("{exam}");
+            }
+            Ok(if none { ExitCode::from(1) } else { ExitCode::SUCCESS })
+        }
+        ("exam-merge", paths) if paths.len() >= 2 => {
+            let inputs: Vec<String> = paths.iter().map(|p| p.to_string()).collect();
+            let mut weeks = Vec::new();
+            for p in paths {
+                weeks.push(
+                    json::parse(&read(p)).map_err(|_| {
+                        Fail::Input(vec![p.to_string()], String::from("고사 주간 파일이 JSON이 아니에요"))
+                    })?,
+                );
+            }
+            let names = shared.as_ref().map(|x| {
+                let items: Vec<String> =
+                    x.split(',').map(str::trim).filter(|s| !s.is_empty()).map(cli::json_str).collect();
+                format!("[{}]", items.join(","))
+            });
+            let opts = opts_json(&[("shared", names), ("title", title.as_deref().map(cli::json_str))]);
+            let report = exam_merge_op(&json::to_string(&Value::Arr(weeks)), &opts)
+                .map_err(|e| Fail::Input(inputs.clone(), e))?;
+            let j = json::parse(&report).map_err(|_| "internal: report is not JSON")?;
+            let exam = get(&j, &["exam"]).map(json::to_string).unwrap_or_default();
+            if let Some(p) = &out {
+                write(p, exam.as_bytes());
+            }
+            let none = matches!(get(&j, &["bound", "none"]), Some(Value::Bool(true)));
+            if as_json {
+                let sev = if none { "medium" } else { "low" };
+                let fs: Vec<String> = strs(&j, &["bound", "messages"])
+                    .iter()
+                    .map(|m| cli::finding_json("blockplan/exam-reason", sev, m))
+                    .collect();
+                println!("{}", cli::json_line_all(&inputs, !none, &fs, &report));
+                return Ok(if none { ExitCode::from(1) } else { ExitCode::SUCCESS });
+            }
+            print_exam_overview(&j);
+            for r in list(&j, &["renamed"]) {
+                println!(
+                    "{}번째 주간의 {} → {} (학년마다 따로 보는 시험)",
+                    int_of(r, &["week"]),
+                    str_of(r, &["from"]),
+                    str_of(r, &["to"])
+                );
+            }
+            for note in strs(&j, &["notes"]) {
+                println!("참고: {note}");
+            }
             if out.is_none() {
                 println!("{exam}");
             }

@@ -4,8 +4,8 @@
 // course names in the cells, and as a row per choice) read into the same projects; then for
 // the example school the same counts before solving, the same plan (deterministic poll
 // budget), the same check of it and byte-identical workbooks; the exam week of that plan
-// drafted, solved, checked and written the same, its exam rooms seated, checked and written
-// the same; what one change would buy on a small
+// drafted, merged with another grade's week, solved, checked and written the same, its exam
+// rooms seated, checked and written the same; what one change would buy on a small
 // school the same; WCNF, errors, and a 2 s time limit that ends on time.
 // usage: node node_wasm.mjs DIST_DIR CLI_BIN
 import fs from 'node:fs';
@@ -148,6 +148,17 @@ else {
     const ef = path.join(tmp, 'exam.json');
     fs.writeFileSync(ef, exam);
     if (!same(call('exam_bound', exam).meta, strip(JSON.parse(cli('exam-bound', ef, '--json'))))) fail('exam_bound differs from the CLI');
+    // two grades as one week (this one and a 3학년 copy with 학번 3xxxx) = the CLI's merge
+    const third = exam.replace(/"id":"2/g, '"id":"3');
+    const f3 = path.join(tmp, 'exam3.json');
+    fs.writeFileSync(f3, third);
+    const mw = call('exam_merge', `[${exam},${third}]`, { shared: ['영어Ⅰ'], title: '전교' }).meta;
+    if (mw.error) fail(`exam_merge: ${mw.error}`);
+    else {
+      if (!same(mw, strip(JSON.parse(cli('exam-merge', ef, f3, '--shared', '영어Ⅰ', '--title', '전교', '--json'))))) fail('exam_merge differs from the CLI');
+      if (mw.students !== 384 || mw.exams.length !== 2 * ids.length - 1 || mw.renamed.length !== 2 * (ids.length - 1)) fail(`exam_merge: ${mw.students} students, ${mw.exams.length} exams, ${mw.renamed.length} renamed`);
+      if (mw.exams.find((e) => e.id === '영어Ⅰ')?.takers !== 384) fail('the shared exam is not one paper for both grades');
+    }
     const es = call('exam_solve', exam, { polls: POLLS }).meta;
     const esCli = JSON.parse(cli('exam-solve', ef, '--polls', String(POLLS), '--json'));
     if (es.error || !es.result) fail(`exam_solve: ${es.error || es.words}`);
@@ -225,7 +236,7 @@ else {
       const againCli = JSON.parse(cli('exam-solve', ef, '--polls', '500', '--start', tf, '--json'));
       if (!same(strip(again), strip(againCli))) fail('exam_solve from a timetable differs from the CLI');
       if (again.started !== es.cost || !(again.cost <= es.cost)) fail(`exam_solve from a timetable began at ${again.started}, ended at ${again.cost}; the timetable costs ${es.cost}`);
-      console.log(`blockplan app: the exam week of that plan (${ids.length} exams, ${DAYS.length} days of 3 periods, 문학 and 영어Ⅰ for everyone, no exam for 정보): draft, bound, solve (${es.status}, ${es.cost} over two a day), check, .xlsx, the proctoring workbook and solving again from the timetable = CLI`);
+      console.log(`blockplan app: the exam week of that plan (${ids.length} exams, ${DAYS.length} days of 3 periods, 문학 and 영어Ⅰ for everyone, no exam for 정보): draft, bound, merging it with a 3학년 copy, solve (${es.status}, ${es.cost} over two a day), check, .xlsx, the proctoring workbook and solving again from the timetable = CLI`);
     }
   }
 }
@@ -300,7 +311,7 @@ if (!wtext.startsWith('c ') || !wtext.includes(`${wc.meta.vars}`)) fail('wcnf he
 if (wtext.split('\n').filter((l) => /^(h|\d)/.test(l)).length !== wc.meta.hard + wc.meta.soft) fail('wcnf clause count');
 const noDays = JSON.stringify({ days: [], exams: [], students: [] });
 for (const [op, input, opts] of [['import', '', {}], ['import', 'PK\u0003\u0004broken', {}], ['bound', '{', {}], ['solve', '{"blocks": []}', {}], ['check', project, { sections: [{ course: '없는 과목', block: 'A' }] }], ['xlsx', 'null', {}],
-  ['exam_draft', '{', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}], ['exam_proctor', 'null', {}], ['exam_rooms', 'null', {}], ['exam_rooms_check', 'null', {}]]) {
+  ['exam_draft', '{', {}], ['exam_merge', '[]', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}], ['exam_proctor', 'null', {}], ['exam_rooms', 'null', {}], ['exam_rooms_check', 'null', {}]]) {
   const r = call(op, input, opts).meta;
   if (!r.error) fail(`${op} on bad input should answer {"error"}`);
   else if (!/[가-힣]/.test(r.error)) fail(`${op}: the error is not in Korean: ${r.error}`);

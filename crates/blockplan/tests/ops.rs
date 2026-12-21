@@ -5,7 +5,7 @@ mod common;
 
 use blockmodel::json::{self, Value};
 use blockplan::export::SHEETS;
-use blockplan::ops::{bound_op, check_op, import_op, solve_op, wcnf_op, xlsx_op};
+use blockplan::ops::{bound_op, check_op, exam_merge_op, import_op, solve_op, wcnf_op, xlsx_op};
 use blockplan::table;
 use common::*;
 
@@ -139,4 +139,40 @@ fn errors_are_plain_korean() {
     assert!(e.contains("객체"), "{e}");
     let e = import_op(b"PK\x03\x04", "{}").unwrap_err();
     assert!(e.contains("엑셀"), "{e}");
+}
+
+/// `op_exam_merge`: grades' weeks in, one week out with the renames counted from 1, as a
+/// list or under "weeks", a title of its own; refusals in words.
+#[test]
+fn exam_weeks_merge_through_json() {
+    let days = r#"[{"name":"1일","periods":2},{"name":"2일","periods":2}]"#;
+    let two = format!(
+        r#"{{"title":"2학년","days":{days},"exams":[{{"id":"문학"}},{{"id":"기하"}}],"students":[{{"id":"20101","exams":["문학","기하"]}}]}}"#
+    );
+    let three = format!(
+        r#"{{"title":"3학년","days":{days},"exams":[{{"id":"기하"}}],"students":[{{"id":"30101","name":"김","exams":["기하"]}}]}}"#
+    );
+    let j = parse(&exam_merge_op(&format!("[{two},{three}]"), "{}").unwrap());
+    assert_eq!(int(&j, &["students"]), 2);
+    assert_eq!(text(&j, &["exam", "title"]), "2학년");
+    let ids: Vec<&str> = arr(&j, &["exam", "exams"]).iter().map(|e| text(e, &["id"])).collect();
+    assert_eq!(ids, ["문학", "기하(2학년)", "기하(3학년)"]);
+    let renamed: Vec<(i64, &str, &str)> =
+        arr(&j, &["renamed"]).iter().map(|r| (int(r, &["week"]), text(r, &["from"]), text(r, &["to"]))).collect();
+    assert_eq!(renamed, [(1, "기하", "기하(2학년)"), (2, "기하", "기하(3학년)")]);
+    assert_eq!(arr(&j, &["exams"]).len(), 3, "the takers of each exam, as exam-draft gives them");
+    // under "weeks", shared, with a title
+    let j = parse(
+        &exam_merge_op(&format!(r#"{{"weeks":[{two},{three}]}}"#), r#"{"shared":["기하"],"title":"기말고사"}"#)
+            .unwrap(),
+    );
+    assert_eq!(arr(&j, &["exam", "exams"]).len(), 2);
+    assert_eq!(text(&j, &["exam", "title"]), "기말고사");
+    assert!(arr(&j, &["renamed"]).is_empty());
+    // refusals
+    assert!(exam_merge_op("{", "{}").unwrap_err().contains("JSON"));
+    assert!(exam_merge_op("[]", "{}").unwrap_err().contains("합칠 고사 주간이 없어요"));
+    assert!(exam_merge_op("3", "{}").unwrap_err().contains("목록"));
+    let e = exam_merge_op(&format!("[{two},{{}}]"), "{}").unwrap_err();
+    assert!(e.starts_with("2번째 고사 주간:"), "{e}");
 }
