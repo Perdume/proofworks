@@ -554,10 +554,15 @@ async function takeFiles(files) {
       const work = workOf(bytes);
       if (work) { await openWork(work, f.name); return; }
       const r = await call('read', bytes, {});
-      for (const k of Object.keys(got)) if (r.meta[k].length) got[k] = r.meta[k];
+      // files dropped together add up: a timetable and rooms for each grade, a teacher list
+      for (const k of Object.keys(got)) got[k].push(...r.meta[k]);
       for (const x of r.meta.found) found.push(`${x.sheet ? `'${x.sheet}'` : f.name}: ${kindWord(x.kind)} ${x.rows}줄`);
       warns.push(...r.meta.warnings);
     }
+    const once = (list, key) => { const seen = new Set(); return list.filter((x) => { const k = key(x); return !seen.has(k) && seen.add(k); }); };
+    got.exams = once(got.exams, (e) => [e.day, e.period, e.grade, e.subject].join('\u0001'));
+    got.rooms = once(got.rooms, (x) => x.name);
+    got.halls = once(got.halls, (x) => x.name);
     setData(got, `읽었어요 · ${found.join(' · ')}${warns.length ? ` · 참고: ${warns.slice(0, 3).join(' / ')}` : ''}`);
   } catch (e) {
     st.className = 'status err';

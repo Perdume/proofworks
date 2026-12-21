@@ -4,8 +4,9 @@
 // stay), download the Excel workbook, a teacher's calendar file and the work file and compare
 // the first two byte for byte with the CLI given the same problem and duties, open the work
 // file again, show the clash of the impossible school in words and apply a suggested fix,
-// paste a teacher list, paste a timetable whose cell lists two electives sat at once. Fails
-// on any network request, console error or page error.
+// paste a teacher list, paste a timetable whose cell lists two electives sat at once, drop
+// a timetable for each grade with rooms and teachers at once (they add up). Fails on any
+// network request, console error or page error.
 //
 //   node apps/proctor/tests/e2e.js [screenshot dir]
 'use strict';
@@ -201,6 +202,19 @@ const cli = (args) => { try { execFileSync(CLI, args, { stdio: 'pipe' }); return
     await page.waitForFunction(() => document.querySelector('#exam-table').textContent.includes('물리학Ⅰ, 화학Ⅰ'), null, { timeout: 60000 });
     must((await page.textContent('#sum-exams')).includes('시험 5개'), 'electives: ' + await page.textContent('#sum-exams'));
     must((await page.textContent('#exam-table')).includes('기술·가정'), 'a middle dot stays in the name');
+    steps++;
+
+    // 12. files dropped together add up: a timetable for each grade (as blockplan writes one
+    // per grade), the rooms twice, a teacher list
+    const put = (name, text) => { const f = path.join(tmp, edition + '.' + name); fs.writeFileSync(f, text); return f; };
+    const g1 = put('1학년.tsv', '날짜\t교시\t1학년\n2026-12-15\t1\t국어\n2026-12-15\t2\t수학\n');
+    const g2 = put('2학년.tsv', '날짜\t교시\t2학년\n2026-12-15\t1\t물리학Ⅰ, 화학Ⅰ\n2026-12-16\t1\t문학\n');
+    const rooms = put('고사실.tsv', '고사실\t학년\t정감독\t부감독\n1-1\t1\t1\t0\n2-1\t2\t1\t0\n');
+    const staff = put('교사.tsv', '이름\t과목\t담임\n가\t국어\t\n나\t수학\t\n다\t물리\t\n라\t영어\t\n마\t체육\t\n');
+    await page.setInputFiles('#in', [g1, g2, rooms, rooms, staff]);
+    await page.waitForFunction(() => /1학년, 2학년/.test(document.getElementById('sum-exams').textContent) && document.getElementById('sum-teachers').textContent.startsWith('5명'), null, { timeout: 60000 });
+    must((await page.textContent('#sum-exams')).includes('시험 5개'), 'two timetables add up: ' + await page.textContent('#sum-exams'));
+    await page.waitForFunction(() => /물리학Ⅰ, 화학Ⅰ/.test(document.getElementById('exam-table').textContent) && /수학/.test(document.getElementById('exam-table').textContent), null, { timeout: 60000 });
     steps++;
 
     must(requests.length === 0, `${edition}: network requests: ${requests.join(' ')}`);
