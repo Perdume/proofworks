@@ -179,10 +179,12 @@ so it needs a period of its own; with as many such courses as there are spare pe
 heavy days cannot be avoided, and the lower bound the solver proves there is far below what
 it finds (11 to 19 against 140): more days, or fewer courses spread over blocks, is the remedy.
 
-The workbook (six sheets): **고사 시간표** (days by periods, each exam with its takers),
+The workbook (seven sheets): **고사 시간표** (days by periods, each exam with its takers),
 **과목별** (each exam's day, period and takers by homeroom), **학생별** (each student's exam in
 every period and their busiest day), **고사실 명단** (per period, the students sitting an exam,
-by homeroom and 학번, for exams sat in the students' own rooms), **하루 많은 날** (each student
+by homeroom and 학번, for exams sat in the students' own rooms), **시험지 봉투** (an envelope for
+each exam and room with its count of papers, for packing the papers of a period whose rooms
+hold several electives), **하루 많은 날** (each student
 day over the easy number, red over the limit), **점검** (the checker's verdict, the reasons,
 how the search ended).
 

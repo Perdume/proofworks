@@ -276,7 +276,8 @@ fn zip(pkg: &ooxml::Package) -> Vec<u8> {
 }
 
 /// Sheet names of the exam workbook, in order.
-pub const EXAM_SHEETS: [&str; 6] = ["고사 시간표", "과목별", "학생별", "고사실 명단", "하루 많은 날", "점검"];
+pub const EXAM_SHEETS: [&str; 7] =
+    ["고사 시간표", "과목별", "학생별", "고사실 명단", "시험지 봉투", "하루 많은 날", "점검"];
 
 /// "2-3" for 학번 20305 (학년, 반 in two digits, 번호 in two), else empty.
 pub fn homeroom(id: &str) -> String {
@@ -292,8 +293,8 @@ pub fn homeroom(id: &str) -> String {
 
 /// The exam timetable as a workbook: the timetable by day and period, each exam with its
 /// takers by homeroom, every student's timetable, the roll of each period by homeroom (for
-/// exams sat in the students' own rooms), the days heavier than wanted, the check. `notes`
-/// go on the last sheet.
+/// exams sat in the students' own rooms), the envelopes of papers to pack (each exam's count
+/// for each room), the days heavier than wanted, the check. `notes` go on the last sheet.
 pub fn exam_xlsx(m: &crate::exam::ExamModel, t: &crate::exam::Timetable, notes: &[String]) -> Vec<u8> {
     use crate::exam::{Slot, bound, check};
     let slots = m.slots();
@@ -405,9 +406,41 @@ pub fn exam_xlsx(m: &crate::exam::ExamModel, t: &crate::exam::Timetable, notes: 
         }
     }
 
-    // 5. Days heavier than wanted.
+    // 5. The envelopes to pack: the papers of each exam for each room, the students sitting
+    // it in their homerooms.
+    w.start_sheet(EXAM_SHEETS[4], head(1, Vec::new(), true));
+    row(&mut w, &[t_("날짜"), t_("교시"), t_("과목"), t_("고사실"), t_("부수")], bold());
+    for &slot in &slots {
+        for e in in_slot(slot) {
+            let mut by: Vec<(String, usize)> = Vec::new();
+            for &s in &takers[e] {
+                let r = homeroom(&m.students[s].id);
+                let r = if r.is_empty() { String::from("(반 모름)") } else { r };
+                match by.iter_mut().find(|(x, _)| *x == r) {
+                    Some((_, k)) => *k += 1,
+                    None => by.push((r, 1)),
+                }
+            }
+            by.sort_by_key(|a| natural(&a.0));
+            for (room, k) in by {
+                row(
+                    &mut w,
+                    &[
+                        C::T(m.days[slot.day].name.clone()),
+                        n(slot.period),
+                        C::T(m.exams[e].id.clone()),
+                        C::T(room),
+                        n(k),
+                    ],
+                    plain(),
+                );
+            }
+        }
+    }
+
+    // 6. Days heavier than wanted.
     let r = check(m, t);
-    w.start_sheet(EXAM_SHEETS[4], head(1, vec![0], true));
+    w.start_sheet(EXAM_SHEETS[5], head(1, vec![0], true));
     row(&mut w, &[t_("학번"), t_("이름"), t_("날짜"), t_("시험 수"), t_("과목")], bold());
     for l in &r.heavy {
         let st = &m.students[l.student];
@@ -425,8 +458,8 @@ pub fn exam_xlsx(m: &crate::exam::ExamModel, t: &crate::exam::Timetable, notes: 
         );
     }
 
-    // 6. The check.
-    w.start_sheet(EXAM_SHEETS[5], head(1, Vec::new(), false));
+    // 7. The check.
+    w.start_sheet(EXAM_SHEETS[6], head(1, Vec::new(), false));
     row(&mut w, &[t_("항목"), t_("내용")], bold());
     row(&mut w, &[t_("제목"), C::T(title.clone())], plain());
     row(&mut w, &[t_("시험 날"), C::T(format!("{}일, 시험 시간 {}개", m.days.len(), slots.len()))], plain());

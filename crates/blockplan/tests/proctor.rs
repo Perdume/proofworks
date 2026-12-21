@@ -1,8 +1,9 @@
-//! From the exam timetable to the proctoring rota: the workbook `exam-proctor` writes is
-//! read by the proctor app's own reader (crates/proctor) as its timetable and rooms, a
-//! teacher list is added, and the proctor solver assigns every room of every exam period.
-//! Checked against blockplan's timetable, not proctor's reading of it: no teacher watches a
-//! room while an exam of their own subject is sat, electives sharing a period included.
+//! From the exam timetable to the exam rooms: the envelopes of papers for each room, and the
+//! proctoring rota. The workbook `exam-proctor` writes is read by the proctor app's own
+//! reader (crates/proctor) as its timetable and rooms, a teacher list is added, and the
+//! proctor solver assigns every room of every exam period. Checked against blockplan's
+//! timetable, not proctor's reading of it: no teacher watches a room while an exam of their
+//! own subject is sat, electives sharing a period included.
 
 mod common;
 
@@ -188,4 +189,32 @@ fn days_without_dates_and_ids_without_classes() {
     let b = proctor_xlsx(&some, &t, None).unwrap();
     assert_eq!(b.rooms.len(), 8);
     assert!(b.notes.iter().any(|n| n.contains("1명")), "{:?}", b.notes);
+}
+
+/// The 시험지 봉투 sheet: an envelope for each exam and room, holding a paper for each of
+/// the room's students sitting it then; together every taker's paper, once.
+#[test]
+fn envelopes_hold_every_paper() {
+    let (m, t) = school();
+    let bytes = blockplan::export::exam_xlsx(&m, &t, &[]);
+    let sheets = blockplan::table::xlsx_sheets(&bytes).unwrap();
+    let (name, rows) = &sheets[4];
+    assert_eq!(name, "시험지 봉투");
+    assert_eq!(rows[0], ["날짜", "교시", "과목", "고사실", "부수"]);
+    let takers = m.takers();
+    let mut seen = std::collections::BTreeSet::new();
+    for (e, exam) in m.exams.iter().enumerate() {
+        let s = t.at[e].unwrap();
+        let mine: Vec<&Vec<String>> = rows[1..].iter().filter(|r| r[2] == exam.id).collect();
+        let total: usize = mine.iter().map(|r| r[4].parse::<usize>().unwrap()).sum();
+        assert_eq!(total, takers[e].len(), "{}", exam.id);
+        for r in mine {
+            assert_eq!((r[0].as_str(), r[1].as_str()), (m.days[s.day].name.as_str(), s.period.to_string().as_str()));
+            let room = &r[3];
+            let here = takers[e].iter().filter(|&&x| blockplan::export::homeroom(&m.students[x].id) == *room).count();
+            assert_eq!(r[4], here.to_string(), "{} {room}", exam.id);
+            assert!(seen.insert((exam.id.clone(), room.clone())), "one envelope per exam and room");
+        }
+    }
+    println!("exam: {} envelopes for {} exams, every taker's paper once", rows.len() - 1, m.exams.len());
 }
