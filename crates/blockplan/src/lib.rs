@@ -24,7 +24,8 @@
 //!   linear search, simulated annealing and core-guided search, and its workbook;
 //! - [`seating`] is the room and seat of each student in each exam (고사실 배정), out of
 //!   their own classroom, one room for the week or a room for each period, with as few
-//!   proctors as the rooms allow, its checker, a bound and its reasons;
+//!   proctors as the rooms allow, its checker, a bound and its reasons, and [`seatmap`]
+//!   draws its seat charts (좌석 배치도) to print and post on each room's door;
 //! - [`ops`] is the JSON interface the page and the CLI share, and [`wasm`] exports it to
 //!   the offline web page.
 #![deny(unsafe_code)]
@@ -36,6 +37,7 @@ pub mod import;
 pub mod ops;
 pub mod project;
 pub mod seating;
+pub mod seatmap;
 pub mod solve;
 pub mod table;
 pub mod wasm;

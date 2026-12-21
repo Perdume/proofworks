@@ -252,7 +252,19 @@ else {
           const uses = sr.result.rooms.reduce((a, r) => a + r.uses.length, 0);
           if (sp.meta.filename !== `${EXAM_TITLE} 감독 배정 양식 (고사실 배정).xlsx` || sp.meta.sheets.join() !== '시험 시간표,교사 명단,고사실 사용,쓰는 법' || sp.meta.uses !== uses) fail(`proctoring workbook of the seating: ${sp.meta.filename}, ${sp.meta.sheets}, ${sp.meta.uses} room periods (the seating has ${uses})`);
         }
-        console.log(`blockplan app: exam rooms of that timetable, room by period in the 8 classrooms: ${sr.status}, ${sr.cost} proctors (bound ${sr.lower_bound}), check and the workbook by exam room = CLI`);
+        // its seat charts to print, a chart a room and period: the CLI's bytes
+        const sc = call('exam_seatmap', exam, { ...tt, title: EXAM_TITLE, columns: 5, seating: sr.result.seating });
+        const out6 = path.join(tmp, 'cli-seatmap.html');
+        cli('exam-seatmap', ef, tf, '--seating', sf, '--title', EXAM_TITLE, '--columns', '5', '-o', out6);
+        if (sc.meta.error) fail(`exam_seatmap: ${sc.meta.error}`);
+        else {
+          if (!Buffer.from(sc.data).equals(fs.readFileSync(out6))) fail('seat charts differ from the CLI');
+          const periods = sr.result.rooms.reduce((a, r) => a + r.uses.length, 0);
+          if (sc.meta.filename !== `${EXAM_TITLE} 좌석 배치도.html` || sc.meta.charts !== periods || sc.meta.mode !== 'move' || sc.meta.columns !== 5) fail(`seat charts: ${sc.meta.filename}, ${sc.meta.charts} charts (the seating has ${periods} room periods), ${sc.meta.mode}, ${sc.meta.columns} columns`);
+          const none = call('exam_seatmap', exam, { ...tt }).meta;
+          if (!none.error || !none.error.includes('고사실 배정')) fail(`seat charts without a seating: ${none.error}`);
+        }
+        console.log(`blockplan app: exam rooms of that timetable, room by period in the 8 classrooms: ${sr.status}, ${sr.cost} proctors (bound ${sr.lower_bound}), check, the workbook by exam room and the seat charts = CLI`);
       }
       const again = call('exam_solve', exam, { polls: 500, start: tt.exams }).meta;
       const againCli = JSON.parse(cli('exam-solve', ef, '--polls', '500', '--start', tf, '--json'));
@@ -333,7 +345,7 @@ if (!wtext.startsWith('c ') || !wtext.includes(`${wc.meta.vars}`)) fail('wcnf he
 if (wtext.split('\n').filter((l) => /^(h|\d)/.test(l)).length !== wc.meta.hard + wc.meta.soft) fail('wcnf clause count');
 const noDays = JSON.stringify({ days: [], exams: [], students: [] });
 for (const [op, input, opts] of [['import', '', {}], ['import', 'PK\u0003\u0004broken', {}], ['bound', '{', {}], ['solve', '{"blocks": []}', {}], ['check', project, { sections: [{ course: '없는 과목', block: 'A' }] }], ['xlsx', 'null', {}],
-  ['exam_draft', '{', {}], ['exam_draft', project, { grades: [{ common: ['국어'] }] }], ['exam_roster', 'a,b', {}], ['exam_merge', '[]', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}], ['exam_proctor', 'null', {}], ['exam_rooms', 'null', {}], ['exam_rooms_check', 'null', {}]]) {
+  ['exam_draft', '{', {}], ['exam_draft', project, { grades: [{ common: ['국어'] }] }], ['exam_roster', 'a,b', {}], ['exam_merge', '[]', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}], ['exam_proctor', 'null', {}], ['exam_rooms', 'null', {}], ['exam_rooms_check', 'null', {}], ['exam_seatmap', 'null', {}]]) {
   const r = call(op, input, opts).meta;
   if (!r.error) fail(`${op} on bad input should answer {"error"}`);
   else if (!/[가-힣]/.test(r.error)) fail(`${op}: the error is not in Korean: ${r.error}`);

@@ -288,6 +288,32 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
   if (!/감독 배정 양식 \(고사실 배정\)\.xlsx$/.test(spX.suggested)) fail(`${tag}: the proctoring workbook of the seating is named ${spX.suggested}`);
   if (!/교시마다 \d+번 쓰임/.test(await page.textContent('#sr-get-status'))) fail(`${tag}: no word on the rooms of the seating: ${await page.textContent('#sr-get-status')}`);
   if (!inflater) await proctorAssigns(spX.path, true);
+  // the seat charts to print, 5 columns of desks (which leaves the seating as it is) = the
+  // CLI's bytes from the seating file: a page a room and period, each printed on one page,
+  // seat 1 at the front of the first column and the seats down each column
+  await page.fill('#sr-columns', '5');
+  await page.dispatchEvent('#sr-columns', 'change');
+  if (await page.isDisabled('#sr-seatmap') || /다시 배정해 주세요/.test(await page.textContent('#sr-headline'))) fail(`${tag}: the columns of the seat charts marked the seating stale`);
+  const smH = await download(page, '#sr-seatmap', `${tag}-seatmap.html`);
+  const cliSm = path.join(tmp, `${tag}-cli-seatmap.html`);
+  cli('exam-seatmap', examFile, ttFile, '--seating', seatJ.path, '--columns', '5', '-o', cliSm);
+  if (!fs.readFileSync(smH.path).equals(fs.readFileSync(cliSm))) fail(`${tag}: the seat charts differ from the CLI`);
+  if (!/좌석 배치도\.html$/.test(smH.suggested)) fail(`${tag}: the seat charts are named ${smH.suggested}`);
+  const roomPeriods = seat.result.rooms.reduce((a, r) => a + r.uses.length, 0);
+  if (!(await page.textContent('#sr-get-status')).includes(`모두 ${roomPeriods}장`)) fail(`${tag}: the word on the seat charts: ${await page.textContent('#sr-get-status')} (${roomPeriods} room periods)`);
+  if (!inflater) {
+    const sp = await browser.newPage();
+    sp.on('request', (r) => { if (!/^(file|blob|data):/.test(r.url())) external.push(r.url()); });
+    await sp.goto('file://' + smH.path);
+    const charts = await sp.locator('section.page').count();
+    const firstRow = await sp.$$eval('section.page:first-of-type table.desks tr:first-child .no', (els) => els.map((e) => +e.textContent));
+    const rows = await sp.locator('section.page:first-of-type table.desks tr').count();
+    const pdf = await sp.pdf({ preferCSSPageSize: true });
+    const printed = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+    if (charts !== roomPeriods || printed !== charts) fail(`${tag}: the seat charts have ${charts} pages and print on ${printed} (${roomPeriods} room periods)`);
+    if (firstRow.length !== 5 || firstRow.some((n, c) => n !== c * rows + 1)) fail(`${tag}: the first row of desks reads ${firstRow} (${rows} rows)`);
+    await sp.close();
+  }
   await page.uncheck('#sr-study');
   await page.waitForFunction(() => /다시 배정해 주세요/.test(document.getElementById('sr-headline').textContent) && document.getElementById('sr-xlsx').disabled && document.getElementById('sr-proctor').disabled);
   await page.check('#sr-study');
@@ -297,7 +323,7 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
   if (!exCheck.report.feasible || exCheck.report.heavy_days !== exHeavy) fail(`${tag}: the CLI check of the exam timetable: ${JSON.stringify(exCheck.report)}`);
   const withExam = await X(() => window.__blockplan.projectText());
   if (!JSON.parse(withExam).exam?.timetable?.length) fail(`${tag}: the project file has no exam timetable`);
-  if (JSON.parse(withExam).exam?.seat?.mode !== 'move') fail(`${tag}: the project file has no seating settings`);
+  if (JSON.parse(withExam).exam?.seat?.mode !== 'move' || JSON.parse(withExam).exam.seat.columns !== 5) fail(`${tag}: the project file has no seating settings`);
   const pr2 = await download(page, '#ex-project', `${tag}-with-exam.json`);
   await page.setInputFiles('#open', pr2.path);
   await page.waitForFunction(() => /with-exam\.json/.test(document.getElementById('file-status').textContent) && !document.getElementById('ex-result').hidden && /편성 파일에서 연 시간표/.test(document.getElementById('ex-words').textContent), null, { timeout: 20000 });
@@ -431,7 +457,7 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
 
   if (external.length) fail(`${tag}: network requests: ${external.join(', ')}`);
   if (errors.length) fail(`${tag}: console errors: ${errors.join(' | ')}`);
-  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx and the proctoring workbook = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room and the proctoring workbook of the seating = CLI bytes${inflater ? '' : ', the latter assigned by the proctor page'}, stale on a changed setting)${schoolWords}; 0 network requests, 0 console errors`);
+  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx and the proctoring workbook = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room, the proctoring workbook of the seating and its ${roomPeriods} seat charts in 5 columns = CLI bytes${inflater ? '' : ', the proctoring workbook assigned by the proctor page, a printed page a chart'}, stale on a changed setting)${schoolWords}; 0 network requests, 0 console errors`);
   await page.close();
 }
 await browser.close();

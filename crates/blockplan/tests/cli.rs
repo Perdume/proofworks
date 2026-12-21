@@ -269,6 +269,39 @@ fn cli() {
     assert_eq!(sheets.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), blockplan::export::SEATED_PROCTOR_SHEETS);
     assert_eq!(sheets[2].1[0][..5], ["날짜", "교시", "고사실", "정감독", "부감독"]);
     assert!(sheets[2].1[1..].iter().all(|r| r[3] == "1"), "a 정감독 in every room in use");
+    // and the seat charts to print, a chart a room, as the op makes them
+    let o = run(&[
+        "exam-seatmap",
+        &p("exam.json"),
+        &p("tt.json"),
+        "--seating",
+        &p("seat.json"),
+        "--columns",
+        "5",
+        "--title",
+        "기말고사",
+        "-o",
+        &p("자리.html"),
+    ]);
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(0), "{err}");
+    assert!(err.contains("(고사실 8곳, 배치도 8장, 학생 240명, 5분단)"), "{err}");
+    let Ok(Value::Obj(mut f)) = json::parse(&std::fs::read_to_string(p("tt.json")).unwrap()) else { panic!() };
+    f.push((String::from("title"), json::s("기말고사")));
+    f.push((String::from("columns"), Value::Int(5)));
+    f.push((String::from("seating"), json::parse(&std::fs::read_to_string(p("seat.json")).unwrap()).unwrap()));
+    let exam = std::fs::read_to_string(p("exam.json")).unwrap();
+    let (meta, bytes) = blockplan::ops::exam_seatmap_op(&exam, &json::to_string(&Value::Obj(f))).unwrap();
+    assert_eq!(std::fs::read(p("자리.html")).unwrap(), bytes);
+    assert_eq!(json::parse(&meta).unwrap().get("filename"), Some(&json::s("기말고사 좌석 배치도.html")));
+    for args in [
+        &["exam-seatmap", &p("exam.json"), &p("tt.json")][..],
+        &["exam-seatmap", &p("exam.json"), &p("tt.json"), "--seating", &p("seat.json"), "--columns", "0"],
+        &["exam-seatmap", &p("exam.json"), &p("tt.json"), "--seating", &p("seat.json"), "--json"],
+        &["exam-check", &p("exam.json"), &p("tt.json"), "--columns", "6"],
+    ] {
+        assert_eq!(run(args).status.code(), Some(2), "{args:?}");
+    }
     std::fs::write(p("not.json"), "고사실").unwrap();
     let o = run(&["exam-xlsx", &p("exam.json"), &p("tt.json"), "--seating", &p("not.json")]);
     assert_eq!(o.status.code(), Some(1));

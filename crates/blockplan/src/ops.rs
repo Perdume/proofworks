@@ -12,7 +12,7 @@
 //! - the exam timetable: [`exam_draft_op`], [`exam_roster_op`], [`exam_merge_op`],
 //!   [`exam_bound_op`], [`exam_solve_op`], [`exam_check_op`], [`exam_xlsx_op`],
 //!   [`exam_proctor_op`]; and its rooms (고사실 배정): [`exam_rooms_op`],
-//!   [`exam_rooms_check_op`].
+//!   [`exam_rooms_check_op`], [`exam_seatmap_op`] (the seat charts to print).
 
 use blockmodel::json::{self, Value};
 use blockmodel::{Model, Plan, Report, check};
@@ -859,6 +859,50 @@ pub fn exam_xlsx_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>), S
         ("sheets", arr(sheets, |x| json::s(x))),
     ]);
     Ok((json::to_string(&meta), bytes))
+}
+
+/// `op_exam_seatmap`: an exam week (input) and a timetable (options, with `"seating"`, a
+/// seating as exam-rooms writes it, and optional `"title"` and `"columns"`, the columns of
+/// desks (분단) across a room, 1 to [`crate::seatmap::MAX_COLUMNS`], 6 when not given) →
+/// the seat charts (좌석 배치도) as one printable HTML page, named `<title> 좌석
+/// 배치도.html`, and `{"filename", "size", "charts", "rooms", "students", "columns",
+/// "mode", "problems"}`.
+pub fn exam_seatmap_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>), String> {
+    let mut m = read_exam(exam_src)?;
+    let t = crate::exam::Timetable::parse(&m, tt_src)?;
+    let j = json::parse(tt_src).unwrap_or(Value::Null);
+    if let Some(Value::Str(title)) = j.get("title") {
+        if !title.trim().is_empty() {
+            m.title = title.trim().to_string();
+        }
+    }
+    let columns = match j.get("columns") {
+        None | Some(Value::Null) => crate::seatmap::DEFAULT_COLUMNS,
+        v => match opt_u32(v) {
+            Some(c) if (1..=crate::seatmap::MAX_COLUMNS).contains(&c) => c,
+            _ => return Err(format!("분단 수(columns)는 1에서 {}까지의 수여야 해요", crate::seatmap::MAX_COLUMNS)),
+        },
+    };
+    let Some((sm, x)) = seating_in(&m, &t, &j)? else {
+        return Err(String::from("좌석 배치도에는 고사실 배정(seating)이 있어야 해요: 먼저 고사실을 배정하세요"));
+    };
+    let map = crate::seatmap::seatmap_html(&m, &sm, &x, columns, &m.title);
+    let filename = if m.title.is_empty() {
+        String::from("좌석 배치도.html")
+    } else {
+        file_name(&format!("{} 좌석 배치도", m.title), "html")
+    };
+    let meta = json::obj([
+        ("filename", json::s(&filename)),
+        ("size", json::int(map.html.len())),
+        ("charts", json::int(map.charts)),
+        ("rooms", json::int(map.rooms)),
+        ("students", json::int(map.students)),
+        ("columns", json::int(columns)),
+        ("mode", json::s(sm.setup.rules.mode.code())),
+        ("problems", arr(&map.problems, |x| json::s(x))),
+    ]);
+    Ok((json::to_string(&meta), map.html.into_bytes()))
 }
 
 /// The seating in options (`"seating"`, as exam-rooms writes it), for timetable `t`.

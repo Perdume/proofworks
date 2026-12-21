@@ -242,7 +242,11 @@
           <button type="button" class="secondary" id="sr-proctor">감독 배정 양식 받기 (이 고사실대로)</button>
           <button type="button" class="secondary" id="sr-json">고사실 배정 파일 받기</button>
         </div>
-        <p class="hint-p">엑셀: 고사 시간표, 과목별(반별·고사실별 인원), 학생별 고사실과 좌석, 고사실 명단(교시마다 고사실·좌석순, 자습 포함), 시험지 봉투(과목·고사실마다 부수), 고사실 사용(교시마다 시험·자습 인원과 감독 수), 하루 많은 날, 점검. 감독 배정 양식은 '시험 감독 배정' 화면(proctor.html)이 읽는 엑셀이에요. 반별 고사실 대신 이 배정의 고사실을 교시마다 감독 수·과목·시험 보는 반과 함께 넣어, 담임 선생님은 자기 반 학생이 시험 보는 고사실을 피해요. 고사실 배정 파일은 손으로 고친 뒤 명령줄(blockplan exam-rooms-check)로 다시 점검할 수 있는 JSON이에요.</p>
+        <div class="row-btns">
+          <button type="button" class="secondary" id="sr-seatmap">좌석 배치도 받기 (인쇄용)</button>
+          <label>분단 <input type="number" id="sr-columns" min="1" max="12"> 개</label>
+        </div>
+        <p class="hint-p">엑셀: 고사 시간표, 과목별(반별·고사실별 인원), 학생별 고사실과 좌석, 고사실 명단(교시마다 고사실·좌석순, 자습 포함), 시험지 봉투(과목·고사실마다 부수), 고사실 사용(교시마다 시험·자습 인원과 감독 수), 하루 많은 날, 점검. 감독 배정 양식은 '시험 감독 배정' 화면(proctor.html)이 읽는 엑셀이에요. 반별 고사실 대신 이 배정의 고사실을 교시마다 감독 수·과목·시험 보는 반과 함께 넣어, 담임 선생님은 자기 반 학생이 시험 보는 고사실을 피해요. 고사실 배정 파일은 손으로 고친 뒤 명령줄(blockplan exam-rooms-check)로 다시 점검할 수 있는 JSON이에요. 좌석 배치도는 고사실 문에 붙이는 인쇄용 쪽(HTML)이에요: 받은 파일을 브라우저로 열어 인쇄하면 A4 가로로 한 장에 하나씩 나와요. 교탁이 위쪽이고 자리 번호는 1분단 맨 앞에서 뒤로 가다가 다음 분단으로 이어지며, 자리마다 학번과 이름이 있어요. 고사실을 고정하면 고사실마다 한 장(교시마다 보는 시험과 그 자리 번호 표가 함께), 교시마다 옮기면 교시·고사실마다 한 장이에요.</p>
         <p class="status" id="sr-get-status" role="status"></p>
       </div>
     </div>

@@ -34,6 +34,7 @@ blockplan exam-rooms 고사.json 시간표.json --mode move -o 고사실.json  #
 blockplan exam-rooms-check 고사.json 시간표.json 손본고사실.json       # a seating edited by hand
 blockplan exam-xlsx 고사.json 시간표.json --seating 고사실.json        # rolls and envelopes by exam room
 blockplan exam-proctor 고사.json 시간표.json --seating 고사실.json --first-day 2027-07-06  # proctors by exam room
+blockplan exam-seatmap 고사.json 시간표.json --seating 고사실.json --columns 6  # seat charts to print (좌석 배치도)
 ```
 
 ## Registration files it reads
@@ -355,11 +356,26 @@ blockplan's own seating that no homeroom teacher watches a room where their clas
 exam and no teacher a room where their own exam is sat; the page's e2e drops the downloaded
 workbook into the proctor page with a teacher list and assigns.
 
+`exam-seatmap --seating SEATING.json` ([`seatmap`](src/seatmap.rs), the "좌석 배치도 받기
+(인쇄용)" button) writes the seat charts to post on each room's door as one HTML page, plain
+HTML and CSS with no script, A4 landscape, a printed page a chart: the room, who is in it and
+its proctors, then its desks seen from the back with the front (교탁) at the top, seat 1 at
+the front of the first column and the seats down each column (분단, `--columns`, default 6)
+and on to the next, each desk with its 학번 and name. One room for the week gives a chart a
+room with its periods beside the desks (the exams sat in each, with their seat numbers when
+there is more than one, so each desk gets the right paper, and the proctors), or on a page of
+their own when they do not fit; a room for each period gives a chart a room and period, in
+period order, a desk showing its exam when the room holds more than one. A room with more
+seats than ten rows takes more pages. `tests/seating.rs` reads the charts back: every student
+at their seat once (once a period), the seats down each column, names escaped, a 200-seat hall
+on two pages; the made-up school of 576 students prints on 26 pages (24 rooms) one way and 272
+the other, a chart a page.
+
 ## CLI
 
 `blockplan import | bound | solve | check | whatif | xlsx | wcnf`, `blockplan exam-draft |
 exam-roster | exam-merge | exam-bound | exam-solve | exam-check | exam-xlsx | exam-proctor` and `blockplan exam-rooms |
-exam-rooms-check` (`blockplan --help`). `--json`
+exam-rooms-check | exam-seatmap` (`blockplan --help`). `--json`
 prints one JSON line per CLI.md (`input`, `ok`, `findings`: one `blockplan/left-out` per
 left-out choice with its reason and advice, one per broken rule; for `whatif` one
 `blockplan/what-if` per change that helps, low), then the report the page uses (for `whatif`
@@ -378,15 +394,16 @@ when the students' 학번s name no homerooms or `--first-day` is no date. `exam-
 when no seating can exist (one `blockplan/seat-reason` finding per reason) or the timetable
 has a student sit two exams at once, and 3 when nothing was found in the time;
 `exam-rooms-check` exits 1 with one `blockplan/seat-rule` finding per broken rule, and
-`exam-xlsx --seating` and `exam-proctor --seating` when the seating is not JSON or not one of
-that week and timetable.
+`exam-xlsx --seating`, `exam-proctor --seating` and `exam-seatmap` when the seating is not JSON
+or not one of that week and timetable (`exam-seatmap` exits 2 without `--seating` or with
+`--columns` outside 1 to 12).
 
 ## WebAssembly
 
 `mem_alloc`, `mem_free` and `op_import`, `op_bound`, `op_solve`, `op_check`, `op_whatif`,
 `op_xlsx`, `op_wcnf`, `op_exam_draft` (with `grades` and `shared`, the whole school), `op_exam_roster` (file
 bytes; `common`, `days`, `periods`), `op_exam_merge` (a list of weeks; `shared`, `title`), `op_exam_bound`, `op_exam_solve`, `op_exam_check`, `op_exam_xlsx` (with an optional `"seating"`),
-`op_exam_proctor` (with an optional `"seating"`), `op_exam_rooms`, `op_exam_rooms_check` (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
+`op_exam_proctor` (with an optional `"seating"`), `op_exam_rooms`, `op_exam_rooms_check`, `op_exam_seatmap` (`"seating"`, `"columns"`; the HTML page) (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
 `[u32 LE JSON length][JSON][binary]`), the same protocol as the other bundles. `op_solve`
 imports `env.now_ms()` and `env.progress(ptr, len)` (`{"cost", "plan"}` of each better plan,
 at most every 250 ms); its options are `seconds`, `polls` and `start` (a plan, as `--start`;

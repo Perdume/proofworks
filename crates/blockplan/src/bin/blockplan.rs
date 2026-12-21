@@ -10,8 +10,8 @@ mod cli;
 use blockmodel::json::{self, Value};
 use blockplan::ops::{
     bound_op, check_op, exam_bound_op, exam_check_op, exam_draft_op, exam_merge_op, exam_proctor_op,
-    exam_rooms_check_op, exam_rooms_op, exam_roster_op, exam_solve_op, exam_xlsx_op, import_op, solve_op, wcnf_op,
-    whatif_op, xlsx_op,
+    exam_rooms_check_op, exam_rooms_op, exam_roster_op, exam_seatmap_op, exam_solve_op, exam_xlsx_op, import_op,
+    solve_op, wcnf_op, whatif_op, xlsx_op,
 };
 
 const USAGE: &str = "\
@@ -109,6 +109,14 @@ exam rooms (고사실 배정):
       (default: as many as its class); --seconds  time limit (default 10).
   blockplan exam-rooms-check EXAM.json TT.json SEATING.json [--json]
       Check a seating (for example one edited by hand).
+  blockplan exam-seatmap EXAM.json TT.json --seating SEATING.json
+                         [--columns N] [-o OUT.html] [--title TEXT]
+      Write the seat charts (좌석 배치도) of a seating as one HTML page to print,
+      A4 landscape, a page a chart: each room's desks seen from the back, the
+      front (교탁) at the top, seat 1 at the front of the first of --columns
+      columns (분단, default 6, at most 12), with 학번 and name. One room for the
+      week: a chart a room, with the exams of each period and their seats. A
+      room for each period: a chart a room and period, in period order.
 
 PROJECT.json is a blockmodel model (crates/blockmodel/README.md) with an optional
 \"title\" and student \"name\" fields, as import writes it and the web page saves it;
@@ -294,6 +302,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
         "--seats",
         "--exam-staff",
         "--study-staff",
+        "--columns",
     ]
     .iter()
     .map(|k| (*k, None))
@@ -353,6 +362,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
         "solve" | "exam-solve" | "whatif" => &["--seconds", "--polls"],
         "exam-draft" | "exam-roster" => &["--periods"],
         "exam-rooms" => &["--seconds", "--polls", "--seats", "--exam-staff", "--study-staff"],
+        "exam-seatmap" => &["--columns"],
         _ => &[],
     };
     if let Some((k, _)) = num.iter().find(|(k, v)| v.is_some() && !allowed.contains(k)) {
@@ -378,8 +388,18 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     if first_day.is_some() && cmd != "exam-proctor" {
         return Err(Fail::Usage(format!("--first-day is an option of exam-proctor, not of {cmd}")));
     }
-    if seating_file.is_some() && !matches!(cmd, "exam-xlsx" | "exam-proctor") {
-        return Err(Fail::Usage(format!("--seating is an option of exam-xlsx and exam-proctor, not of {cmd}")));
+    if seating_file.is_some() && !matches!(cmd, "exam-xlsx" | "exam-proctor" | "exam-seatmap") {
+        return Err(Fail::Usage(format!(
+            "--seating is an option of exam-xlsx, exam-proctor and exam-seatmap, not of {cmd}"
+        )));
+    }
+    if cmd == "exam-seatmap" && seating_file.is_none() {
+        return Err(Fail::Usage(String::from("exam-seatmap needs --seating: a seating from exam-rooms")));
+    }
+    if let Some(c) = n("--columns") {
+        if !c.parse::<u32>().is_ok_and(|c| (1..=blockplan::seatmap::MAX_COLUMNS).contains(&c)) {
+            return Err(Fail::Usage(format!("--columns is 1 to {}", blockplan::seatmap::MAX_COLUMNS)));
+        }
     }
     if (mode.is_some() || own_room || no_study) && cmd != "exam-rooms" {
         return Err(Fail::Usage(format!("--mode, --own-room and --no-study are options of exam-rooms, not of {cmd}")));
@@ -392,7 +412,14 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     if title.is_some()
         && !matches!(
             cmd,
-            "import" | "xlsx" | "exam-draft" | "exam-roster" | "exam-merge" | "exam-xlsx" | "exam-proctor"
+            "import"
+                | "xlsx"
+                | "exam-draft"
+                | "exam-roster"
+                | "exam-merge"
+                | "exam-xlsx"
+                | "exam-proctor"
+                | "exam-seatmap"
         )
     {
         return Err(Fail::Usage(format!("--title is not an option of {cmd}")));
@@ -411,11 +438,12 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 | "exam-xlsx"
                 | "exam-proctor"
                 | "exam-rooms"
+                | "exam-seatmap"
         )
     {
         return Err(Fail::Usage(format!("-o is not an option of {cmd}")));
     }
-    if as_json && matches!(cmd, "xlsx" | "wcnf" | "exam-xlsx" | "exam-proctor") {
+    if as_json && matches!(cmd, "xlsx" | "wcnf" | "exam-xlsx" | "exam-proctor" | "exam-seatmap") {
         return Err(Fail::Usage(format!("--json is not an option of {cmd}")));
     }
     match (cmd, pos.as_slice()) {
@@ -969,6 +997,30 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             );
             for note in strs(&j, &["notes"]) {
                 eprintln!("참고: {note}");
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        ("exam-seatmap", [exam_path, tt_path]) => {
+            let es = read(exam_path);
+            let mut ts = with_fields(read(tt_path), &[("title", &title), ("columns", &n("--columns"))]);
+            if let Some(p) = &seating_file {
+                ts = with_seating(ts, p)?;
+            }
+            let (meta, bytes) = exam_seatmap_op(&es, &ts)
+                .map_err(|e| Fail::Input(vec![exam_path.to_string(), tt_path.to_string()], e))?;
+            let j = json::parse(&meta).map_err(|_| "internal: meta is not JSON")?;
+            let path = out.unwrap_or_else(|| str_of(&j, &["filename"]).to_string());
+            write(&path, &bytes);
+            eprintln!(
+                "{path}: {} bytes (고사실 {}곳, 배치도 {}장, 학생 {}명, {}분단)",
+                bytes.len(),
+                int_of(&j, &["rooms"]),
+                int_of(&j, &["charts"]),
+                int_of(&j, &["students"]),
+                int_of(&j, &["columns"])
+            );
+            for p in strs(&j, &["problems"]) {
+                eprintln!("[지키지 못한 조건] {p}");
             }
             Ok(ExitCode::SUCCESS)
         }

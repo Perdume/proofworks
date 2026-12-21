@@ -1491,13 +1491,14 @@ const readTimetable = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x.e
 // worker, as the timetable; stopping ends it without a seating). The settings go in the
 // project file with the exam's; a seating belongs to the week, timetable and settings it was
 // made for and is stale once any changes.
-const SEAT_SET = () => ({ mode: 'fixed', own_room: false, study: true, exam_staff: 2, study_staff: 1, rooms: '' });
+const SEAT_SET = () => ({ mode: 'fixed', own_room: false, study: true, exam_staff: 2, study_staff: 1, rooms: '', columns: 6 });
 const Y = {
   set: SEAT_SET(),
   result: null, // { meta: op_exam_rooms, key: seatKey() when it was made }
 };
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const seatKey = () => (X.model && X.result ? JSON.stringify([X.model, X.result.timetable, Y.set]) : '');
+// the seating's inputs (the columns of the seat charts are only how they are drawn)
+const seatKey = () => (X.model && X.result ? JSON.stringify([X.model, X.result.timetable, { ...Y.set, columns: undefined }]) : '');
 const seatStale = () => !!Y.result && Y.result.key !== seatKey();
 const seatTouched = () => JSON.stringify(Y.set) !== JSON.stringify(SEAT_SET());
 function seatOpts(extra) {
@@ -1524,6 +1525,7 @@ function readSeatSet(v) { // the seating settings of a project file, each field 
   return {
     mode: v.mode === 'move' ? 'move' : 'fixed', own_room: flag(v.own_room, d.own_room), study: flag(v.study, d.study),
     exam_staff: int(v.exam_staff, d.exam_staff), study_staff: int(v.study_staff, d.study_staff), rooms: typeof v.rooms === 'string' ? v.rooms : '',
+    columns: Number.isInteger(v.columns) && v.columns >= 1 && v.columns <= 12 ? v.columns : d.columns,
   };
 }
 
@@ -1538,6 +1540,7 @@ function renderSeat() {
   $('sr-study').checked = s.study;
   $('sr-own').checked = s.own_room;
   setVal('sr-rooms', s.rooms);
+  setVal('sr-columns', s.columns);
   const rooms = classrooms();
   $('sr-rooms').placeholder = rooms.length ? rooms.slice(0, 5).join('\n') + (rooms.length > 5 ? `\n… (반 교실 ${rooms.length}곳)` : '') : '예: 2-1 30\n시청각실 60';
   const hard = R.check.report.hard;
@@ -1581,7 +1584,7 @@ function renderSeatResult() {
   $('sr-rooms-t').replaceChildren(
     el('thead', {}, el('tr', {}, ...['고사실', '좌석', '앉는 학생 (한 주)', '감독'].map((h, i) => el('th', { class: i ? 'n' : '', text: h })))),
     el('tbody', {}, ...res.rooms.map((r) => tr([[r.name], [fmt(r.seats), 'n'], [fmt(r.students), 'n'], [fmt(r.staff), 'n']]))));
-  $('sr-xlsx').disabled = stale; $('sr-json').disabled = stale; $('sr-proctor').disabled = stale;
+  $('sr-xlsx').disabled = stale; $('sr-json').disabled = stale; $('sr-proctor').disabled = stale; $('sr-seatmap').disabled = stale;
 }
 
 let srWorker = null, srBest = null, srTick = null;
@@ -1650,6 +1653,19 @@ async function getSeatXlsx() {
     if (r.meta.error) throw new Error(r.meta.error);
     await save(r.meta.filename, r.data, XLSX);
     gs.textContent = `${r.meta.filename}${josa(r.meta.filename, '을', '를')} 받았어요.`; gs.className = 'status';
+  } catch (e) { gs.textContent = String(e.message || e); gs.className = 'status err'; }
+}
+async function getSeatMap() { // the seat charts to print and post on each room's door
+  const gs = $('sr-get-status');
+  try {
+    if (seatStale()) throw new Error('설정이나 고사 시간표가 바뀌었어요. 고사실을 다시 배정한 뒤 받아 주세요.');
+    const opts = { exams: X.result.timetable, title: X.model.title, columns: Y.set.columns, seating: Y.result.meta.result.seating };
+    const r = await call('exam_seatmap', JSON.stringify(X.model), opts);
+    if (r.meta.error) throw new Error(r.meta.error);
+    await save(r.meta.filename, r.data, 'text/html');
+    const what = r.meta.mode === 'move' ? `교시·고사실마다 한 장, 모두 ${fmt(r.meta.charts)}장` : `고사실 ${fmt(r.meta.rooms)}곳에 한 장씩`;
+    gs.textContent = `${r.meta.filename}${josa(r.meta.filename, '을', '를')} 받았어요(${what}). 브라우저로 열어 인쇄하면 A4 가로로 나와요.`;
+    gs.className = 'status';
   } catch (e) { gs.textContent = String(e.message || e); gs.className = 'status err'; }
 }
 async function getSeatJson() {
@@ -1807,6 +1823,13 @@ $('sr-stop').addEventListener('click', seatStop);
 $('sr-xlsx').addEventListener('click', getSeatXlsx);
 $('sr-proctor').addEventListener('click', () => getProctorXlsx(true));
 $('sr-json').addEventListener('click', getSeatJson);
+$('sr-seatmap').addEventListener('click', getSeatMap);
+$('sr-columns').addEventListener('change', (e) => {
+  const n = Math.round(+e.target.value);
+  Y.set.columns = e.target.value === '' || !Number.isFinite(n) ? 6 : Math.max(1, Math.min(12, n));
+  e.target.value = Y.set.columns;
+  renderSeat();
+});
 renderAll();
 window.__blockplan = { S, X, Y, projectText, xlsxPlan, exampleCsv, refresh, examDraft, examNotes, whatIf: () => W };
 }

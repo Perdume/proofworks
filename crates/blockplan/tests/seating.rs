@@ -864,3 +864,203 @@ fn workbook_by_exam_room() {
         assert_eq!(blockplan::ops::exam_xlsx_op(&exam, &opts).unwrap_err(), want);
     }
 }
+
+/// A page of a seat chart document: its title and when, its desks (seat, 학번, name, what
+/// is sat) and empty seats, the seats of its first row of desks, and the rows of its list
+/// of periods.
+struct ChartPage {
+    title: String,
+    when: String,
+    desks: Vec<(u32, String, String, Option<String>)>,
+    empty: Vec<u32>,
+    first_row: Vec<u32>,
+    rows: usize,
+    list: usize,
+}
+
+fn between<'a>(s: &'a str, a: &str, b: &str) -> Option<&'a str> {
+    let i = s.find(a)? + a.len();
+    let j = s[i..].find(b)? + i;
+    Some(&s[i..j])
+}
+
+fn unescape(s: &str) -> String {
+    s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+}
+
+fn chart_pages(html: &str) -> Vec<ChartPage> {
+    let seat_of = |td: &str| between(td, "<span class=\"no\">", "</span>").map(|n| n.parse::<u32>().unwrap());
+    html.split("<section class=\"page\">")
+        .skip(1)
+        .map(|sec| {
+            let h1 = between(sec, "<h1>", "</h1>").unwrap();
+            let (title, when) = match h1.split_once("<small>") {
+                Some((t, w)) => (unescape(t), unescape(w.trim_end_matches("</small>"))),
+                None => (unescape(h1), String::new()),
+            };
+            let table = between(sec, "<table class=\"desks", "</table>").unwrap_or("");
+            let (mut desks, mut empty) = (Vec::new(), Vec::new());
+            for td in table.split("<td").skip(1) {
+                let Some(seat) = seat_of(td) else { continue };
+                if td.starts_with(" class=\"empty\"") {
+                    empty.push(seat);
+                    continue;
+                }
+                // a student without a name shows their 학번 in its place
+                let nm = unescape(between(td, "<span class=\"nm\">", "</span>").unwrap());
+                let id = between(td, "<span class=\"id\">", "</span>").map_or(nm.clone(), unescape);
+                let ex = between(td, "<span class=\"ex\">", "</span>").map(unescape);
+                desks.push((seat, id, nm, ex));
+            }
+            let first_row = between(table, "<tr>", "</tr>")
+                .map_or(Vec::new(), |row| row.split("<td").skip(1).filter_map(seat_of).collect());
+            let rows = table.matches("<tr>").count();
+            let list = between(sec, "<table class=\"uses\">", "</table>").map_or(0, |t| t.matches("<tr>").count() - 1);
+            ChartPage { title, when, desks, empty, first_row, rows, list }
+        })
+        .collect()
+}
+
+/// The seat charts (좌석 배치도): every student at their seat once (once a period, room by
+/// period), on the chart of their room, with what they sit where the room holds more than
+/// one thing; the seats down each column from the front; each room's list of periods; names
+/// escaped; a big room over two pages; and through the op.
+#[test]
+fn seat_charts() {
+    use blockplan::seatmap::{MAX_ROWS, seatmap_html};
+    let (mut m, t) = school(3, 12, 5);
+    m.students[0].name = String::from("<b>\"김&이'</b>");
+    let title = "2027 1학기 <기말고사>";
+    let student = |id: &str| m.students.iter().position(|st| st.id == id).unwrap();
+    for mode in [Mode::Fixed, Mode::Move] {
+        let mut rooms = classrooms(&m, Some(14));
+        rooms.push(Room { name: String::from("시청각실"), seats: 40 });
+        let setup = Setup { rooms, rules: Rules { mode, ..Rules::default() } };
+        let sm = SeatModel::new(&m, &t, &setup);
+        let s = run(&m, &sm, &polls(300));
+        let (x, r) = (s.seating.as_ref().unwrap(), s.report.as_ref().unwrap());
+        let room_of = |title: &str| setup.rooms.iter().position(|q| format!("{} 고사실", q.name) == title).unwrap();
+        for columns in [4, 6] {
+            let map = seatmap_html(&m, &sm, x, columns, title);
+            assert!(map.problems.is_empty(), "{:?}", map.problems);
+            assert!(map.html.contains("<title>2027 1학기 &lt;기말고사&gt; 좌석 배치도</title>"));
+            assert!(map.html.contains("&lt;b&gt;&quot;김&amp;이&#39;&lt;/b&gt;") && !map.html.contains("<b>"));
+            assert!(!map.html.contains("<script"));
+            let pages = chart_pages(&map.html);
+            let charts: Vec<&ChartPage> = pages.iter().filter(|p| p.rows > 0).collect();
+            assert_eq!(charts.len(), map.charts, "{mode:?} {columns}");
+            let used = r.uses.iter().filter(|u| !u.is_empty()).count();
+            assert_eq!(map.rooms, used);
+            assert_eq!(map.students, x.place.iter().filter(|p| !p.is_empty()).count());
+            for p in &charts {
+                // down each column from the front, then the next column
+                let cols = p.first_row.len() as u32;
+                assert!(cols <= columns && p.rows as u32 <= MAX_ROWS);
+                let rows = p.rows as u32;
+                assert_eq!(p.first_row, (0..cols).map(|c| c * rows + 1).collect::<Vec<_>>(), "{}", p.title);
+                let k = room_of(&p.title);
+                let last = p.desks.iter().map(|d| d.0).max().unwrap();
+                assert_eq!(p.desks.len() + p.empty.len(), setup.rooms[k].seats.max(last) as usize, "{}", p.title);
+            }
+            let mut seen = BTreeSet::new();
+            if mode == Mode::Fixed {
+                assert_eq!(map.charts, used);
+                for p in &charts {
+                    let k = room_of(&p.title);
+                    assert_eq!(p.when, "");
+                    for (seat, id, nm, ex) in &p.desks {
+                        let st = student(id);
+                        let name = if m.students[st].name.is_empty() { id } else { &m.students[st].name };
+                        assert_eq!((x.place[st][0], nm, ex), ((k, *seat), name, &None));
+                        assert!(seen.insert((0, st)), "{id} twice");
+                    }
+                }
+                assert_eq!(seen.len(), map.students);
+                // each room's periods, beside its desks or on a page of their own
+                for (k, room) in setup.rooms.iter().enumerate() {
+                    let list: usize =
+                        pages.iter().filter(|p| p.title == format!("{} 고사실", room.name)).map(|p| p.list).sum();
+                    assert_eq!(list, r.uses[k].len(), "{}", room.name);
+                }
+            } else {
+                assert_eq!(map.charts, r.uses.iter().map(Vec::len).sum::<usize>());
+                let slot_name = |i: usize| format!("{} {}교시", m.days[sm.slots[i].day].name, sm.slots[i].period);
+                let mut order = Vec::new();
+                for p in &charts {
+                    let (k, i) = (room_of(&p.title), (0..sm.slots.len()).find(|&i| slot_name(i) == p.when).unwrap());
+                    order.push((i, k));
+                    let u = r.uses[k].iter().find(|u| u.slot == i).unwrap();
+                    let many = u.exams.len() + usize::from(u.study > 0) > 1;
+                    assert_eq!(p.desks.len(), u.exams.iter().map(|e| e.1).sum::<usize>() + u.study);
+                    for (seat, id, _, ex) in &p.desks {
+                        let st = student(id);
+                        assert_eq!(x.at(&sm, st, i), Some((k, *seat)));
+                        let what = sm.exam_at(st, i).map_or("자습", |e| m.exams[e].id.as_str());
+                        assert_eq!(ex.as_deref(), many.then_some(what), "{id} {}", p.when);
+                        assert!(seen.insert((i, st)));
+                    }
+                }
+                assert!(order.windows(2).all(|w| w[0] < w[1]), "period order, then room order");
+                assert_eq!(seen.len(), sm.present.iter().map(Vec::len).sum::<usize>());
+            }
+        }
+        // The op, as the page calls it, gives the same page.
+        let exam = json::to_string(&m.to_value());
+        let mut tt = match json::obj([("exams", t.to_value(&m))]) {
+            Value::Obj(f) => f,
+            _ => unreachable!(),
+        };
+        tt.push((String::from("seating"), x.to_value(&m, &sm)));
+        tt.push((String::from("title"), json::s(title)));
+        tt.push((String::from("columns"), json::s("4")));
+        let (meta, bytes) = blockplan::ops::exam_seatmap_op(&exam, &json::to_string(&Value::Obj(tt.clone()))).unwrap();
+        let map = seatmap_html(&m, &sm, x, 4, title);
+        assert_eq!(bytes, map.html.as_bytes());
+        let meta = json::parse(&meta).unwrap();
+        for (k, v) in [
+            ("filename", json::s("2027 1학기 _기말고사_ 좌석 배치도.html")),
+            ("size", Value::Int(bytes.len() as i64)),
+            ("charts", Value::Int(map.charts as i64)),
+            ("rooms", Value::Int(map.rooms as i64)),
+            ("students", Value::Int(map.students as i64)),
+            ("columns", Value::Int(4)),
+            ("mode", json::s(mode.code())),
+            ("problems", Value::Arr(Vec::new())),
+        ] {
+            assert_eq!(meta.get(k), Some(&v), "{k}");
+        }
+        // Refusals word for word.
+        let without = |key: &str, add: Option<(&str, Value)>| {
+            let mut f: Vec<(String, Value)> = tt.iter().filter(|f| f.0 != key).cloned().collect();
+            f.extend(add.map(|(k, v)| (k.to_string(), v)));
+            blockplan::ops::exam_seatmap_op(&exam, &json::to_string(&Value::Obj(f))).unwrap_err()
+        };
+        assert_eq!(
+            without("seating", None),
+            "좌석 배치도에는 고사실 배정(seating)이 있어야 해요: 먼저 고사실을 배정하세요"
+        );
+        for c in [Value::Int(0), Value::Int(13), json::s("여섯")] {
+            assert_eq!(without("columns", Some(("columns", c))), "분단 수(columns)는 1에서 12까지의 수여야 해요");
+        }
+    }
+    // A hall of 200 seats for the whole school: past the last seat used, and over two pages.
+    let setup = Setup { rooms: rooms(&[("강당", 200)]), rules: Rules::default() };
+    let sm = SeatModel::new(&m, &t, &setup);
+    let s = run(&m, &sm, &polls(50));
+    let x = s.seating.as_ref().unwrap();
+    let map = seatmap_html(&m, &sm, x, 6, "");
+    let pages = chart_pages(&map.html);
+    let charts: Vec<&ChartPage> = pages.iter().filter(|p| p.rows > 0).collect();
+    let n = m.students.len() as u32;
+    assert_eq!(charts.iter().map(|p| p.title.as_str()).collect::<Vec<_>>(), ["강당 고사실 (1/2)", "강당 고사실 (2/2)"]);
+    let seats: Vec<Vec<u32>> =
+        charts.iter().map(|p| p.desks.iter().map(|d| d.0).chain(p.empty.iter().copied()).collect()).collect();
+    assert_eq!(seats[0].iter().copied().collect::<BTreeSet<_>>(), (1..=60).collect());
+    assert_eq!(seats[1].iter().copied().collect::<BTreeSet<_>>(), (61..=n).collect());
+    assert_eq!((charts[0].rows, charts[1].rows), (10, 10));
+    assert!(map.html.contains("<title>좌석 배치도</title>") && !map.html.contains("class=\"top\""));
+    println!(
+        "seating: seat charts of a school of 3 grades x 3 classes x 12, both ways, {} students in a hall on 2 pages",
+        n
+    );
+}
