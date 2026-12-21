@@ -218,6 +218,35 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
   const cliExX = path.join(tmp, `${tag}-cli-exam.xlsx`);
   cli('exam-xlsx', examFile, ttFile, '-o', cliExX);
   if (!fs.readFileSync(exX.path).equals(fs.readFileSync(cliExX))) fail(`${tag}: exam workbook bytes differ from the CLI`);
+  // the workbook for the proctor app: the dates of the school days from the first exam day
+  const prX = await download(page, '#ex-proctor', `${tag}-proctor.xlsx`);
+  const cliPrX = path.join(tmp, `${tag}-cli-proctor.xlsx`);
+  cli('exam-proctor', examFile, ttFile, '--first-day', '2027-07-06', '-o', cliPrX);
+  if (!fs.readFileSync(prX.path).equals(fs.readFileSync(cliPrX))) fail(`${tag}: proctoring workbook bytes differ from the CLI`);
+  if (!/감독 배정 양식\.xlsx$/.test(prX.suggested)) fail(`${tag}: proctoring workbook named ${prX.suggested}`);
+  if (!/'시험 감독 배정' 화면에 놓고/.test(await page.textContent('#ex-get-status'))) fail(`${tag}: no word on where the proctoring workbook goes`);
+  if (!inflater) {
+    // ... and where it goes: the proctor page reads it with a teacher list and assigns
+    const proctorPage = path.resolve(dist, '..', '..', 'proctor', 'dist', 'proctor.html');
+    const ids = await X(() => window.__blockplan.X.model.exams.map((e) => e.id));
+    const rows = ['이름\t과목\t담임'];
+    for (let i = 0; i < 36; i++) rows.push(`교사${i + 1}\t${i < ids.length ? ids[i] : ['수학', '체육', '음악', '미술'][i % 4]}\t${i >= 28 ? `2-${i - 27}` : ''}`);
+    const staff = path.join(tmp, `${tag}-교사.tsv`);
+    fs.writeFileSync(staff, rows.join('\n') + '\n');
+    const pp = await browser.newPage({ acceptDownloads: true, viewport: { width: 1300, height: 900 } });
+    pp.on('request', (r) => { if (!/^(file|blob|data):/.test(r.url())) external.push(r.url()); });
+    pp.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    pp.on('pageerror', (e) => errors.push(String(e)));
+    await pp.goto('file://' + proctorPage);
+    await pp.setInputFiles('#in', [prX.path, staff]);
+    await pp.waitForFunction(() => /36명/.test(document.getElementById('sum-teachers').textContent) && /, /.test(document.getElementById('exam-table').textContent), null, { timeout: 30000 });
+    const sumExams = await pp.textContent('#sum-exams');
+    if (!sumExams.includes(`시험 ${ids.length}개`) || !sumExams.includes('2학년')) fail(`${tag}: the proctor page read ${sumExams}`);
+    await pp.click('#go');
+    await pp.waitForFunction(() => !document.querySelector('#out').hidden && /규칙을 모두 지키고/.test(document.getElementById('headline').textContent), null, { timeout: 60000 })
+      .catch(async () => fail(`${tag}: the proctor page did not assign: ${await pp.textContent('#headline')}`));
+    await pp.close();
+  }
   const exCheck = JSON.parse(cli('exam-check', examFile, ttFile, '--json'));
   const exHeavy = await X(() => window.__blockplan.X.result.check.report.heavy_days);
   if (!exCheck.report.feasible || exCheck.report.heavy_days !== exHeavy) fail(`${tag}: the CLI check of the exam timetable: ${JSON.stringify(exCheck.report)}`);
@@ -231,7 +260,7 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
 
   if (external.length) fail(`${tag}: network requests: ${external.join(', ')}`);
   if (errors.length) fail(`${tag}: console errors: ${errors.join(' | ')}`);
-  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx = CLI bytes, project file round trip); 0 network requests, 0 console errors`);
+  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx and the proctoring workbook = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page'}, project file round trip); 0 network requests, 0 console errors`);
   await page.close();
 }
 await browser.close();

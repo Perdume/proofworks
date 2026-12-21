@@ -1373,6 +1373,62 @@ pub fn solve(
     out
 }
 
+// ---- dates ------------------------------------------------------------------------------
+
+/// Days since 1970-01-01 of a Gregorian date.
+fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (i64::from(m) + 9) % 12; // March is 0
+    let doy = (153 * mp + 2) / 5 + i64::from(d) - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// The Gregorian date of a day count since 1970-01-01.
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
+}
+
+/// `n` school days (Monday to Friday) from `first` (`2027-07-06`) as `YYYY-MM-DD`: the
+/// dates of the exam days, by the rule the web page names the days by (a first day on a
+/// weekend starts on the Monday).
+pub fn weekdays_from(first: &str, n: usize) -> Result<Vec<String>, String> {
+    let first = first.trim();
+    let bad = || format!("첫 시험 날 '{first}'을(를) 읽지 못했어요: 2027-07-06처럼 적어 주세요");
+    let p: Vec<&str> = first.split('-').collect();
+    if p.len() != 3 || p[0].len() != 4 || p[1].len() != 2 || p[2].len() != 2 {
+        return Err(bad());
+    }
+    let num = |s: &str| if s.bytes().all(|b| b.is_ascii_digit()) { s.parse::<u32>().ok() } else { None };
+    let (Some(y), Some(m), Some(d)) = (num(p[0]), num(p[1]), num(p[2])) else { return Err(bad()) };
+    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    let month = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if !(1900..=2200).contains(&y) || !(1..=12).contains(&m) || d == 0 || d > month[m as usize - 1] {
+        return Err(bad());
+    }
+    let mut z = days_from_civil(i64::from(y), m, d);
+    let mut out = Vec::with_capacity(n);
+    while out.len() < n {
+        let weekday = (z + 4).rem_euclid(7); // 0 Sunday: 1970-01-01 was a Thursday
+        if weekday != 0 && weekday != 6 {
+            let (y, m, d) = civil_from_days(z);
+            out.push(format!("{y:04}-{m:02}-{d:02}"));
+        }
+        z += 1;
+    }
+    Ok(out)
+}
+
 // ---- a first exam week from a project -------------------------------------------------
 
 /// Settings for [`draft`].
@@ -1512,6 +1568,26 @@ pub fn draft(p: &crate::project::Project, plan: Option<&blockmodel::Plan>, o: &E
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn school_days_from_a_date() {
+        assert_eq!(weekdays_from("2027-07-06", 4).unwrap(), ["2027-07-06", "2027-07-07", "2027-07-08", "2027-07-09"]);
+        // over a weekend, a month and a year
+        assert_eq!(weekdays_from("2027-12-30", 3).unwrap(), ["2027-12-30", "2027-12-31", "2028-01-03"]);
+        // a Saturday starts on the Monday; 2028 is a leap year
+        assert_eq!(weekdays_from("2028-02-26", 3).unwrap(), ["2028-02-28", "2028-02-29", "2028-03-01"]);
+        for bad in ["2027-02-29", "2027-13-01", "2027-7-6", "7/6", "", "2027-07-0x", "2027-07-06-1"] {
+            assert!(weekdays_from(bad, 2).is_err(), "{bad}");
+        }
+        // every day of four centuries comes back from its count
+        let mut z = days_from_civil(1900, 1, 1);
+        assert_eq!((z + 4).rem_euclid(7), 1, "1900-01-01 was a Monday");
+        while z <= days_from_civil(2300, 12, 31) {
+            let (y, m, d) = civil_from_days(z);
+            assert_eq!(days_from_civil(y, m, d), z);
+            z += 1;
+        }
+    }
 
     #[test]
     fn exp_neg_is_exp() {

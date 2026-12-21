@@ -35,7 +35,12 @@
 #              two blocks (the annealing phase at least a quarter better than plain linear
 #              search with the same budget, the same budget the same timetable), too few
 #              periods said before solving; in the library, e^-x against exp and the
-#              annealing's counts against the checker after every move
+#              annealing's counts against the checker after every move, school days from a
+#              first day
+#            - proctor: the proctoring workbook read by the proctor app's own reader, a
+#              teacher list added, the rota assigned by its solver and checked; against
+#              blockplan's timetable no teacher on duty while their own exam (electives side
+#              by side included) is sat
 #            - cli: import, bound, solve, check, xlsx, wcnf and the exam commands with
 #              CLI.md's exit codes
 #   app      apps/blockplan/dist is fresh (rebuilt from src/ around its compressed WASM) and
@@ -43,8 +48,9 @@
 #            dist/blockplan.html, run in Node, reads the example school in three shapes as the
 #            CLI does and gives the CLI's counts, plan (deterministic poll budget), check and
 #            .xlsx bytes; solving again from that plan = CLI --start, never worse; the exam
-#            week of that plan drafted, bounded, solved, checked and written as the CLI does,
-#            and a week the annealing works on with the CLI's timetable; bad input answers
+#            week of that plan drafted, bounded, solved, checked and written (both workbooks)
+#            as the CLI does, and a week the annealing works on with the CLI's timetable; bad
+#            input answers
 #            {"error"} in Korean; a 2 s time limit ends on time
 #
 # verify-full: verify, then the slow tests (BLOCKPLAN_FULL=1): the tight school against plain
@@ -55,8 +61,10 @@
 #            (settings kept), stop a long search, solve, look a student up, fix a course and
 #            solve around it, .xlsx = CLI bytes, project file round trip; then the exam
 #            timetable of that plan (named days, common exams, a course without one, a fixed
-#            exam, solved again from it, a hand move onto a clash and solved away, .xlsx = CLI
-#            bytes, project file round trip); 0 network requests, 0 console errors
+#            exam, solved again from it, a hand move onto a clash and solved away, .xlsx and
+#            the proctoring workbook = CLI bytes, that workbook dropped into the proctor page
+#            with a teacher list and assigned, project file round trip); 0 network requests,
+#            0 console errors
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -84,7 +92,7 @@ test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p blockplan -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -E '^test result' $(LOG) | awk '{p+=$$4; f+=$$6} END {print "blockplan: " p " tests passed, " f " failed"}'
-	@grep -oE '(school|tight|small) [0-9]+x.*|plain linear search, .*|\| (school|[0-9]+ students).*' $(LOG) | sed 's/^/blockplan: /' || true
+	@grep -oE '(school|tight|small) [0-9]+x.*|plain linear search, .*|\| (school|[0-9]+ students).*|[0-9]+ exams in [0-9]+ periods .*' $(LOG) | sed 's/^/blockplan: /' || true
 
 app:
 	$(CARGO) build -q --release -p blockplan

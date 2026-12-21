@@ -1192,6 +1192,18 @@ async function getExamXlsx() {
     gs.textContent = `${r.meta.filename}${josa(r.meta.filename, '을', '를')} 받았어요.`; gs.className = 'status';
   } catch (e) { gs.textContent = String(e.message || e); gs.className = 'status err'; }
 }
+async function getProctorXlsx() { // the workbook the proctor app reads
+  const gs = $('ex-get-status');
+  try {
+    const r = await call('exam_proctor', JSON.stringify(X.model), { exams: X.result.timetable, title: X.model.title, first_day: X.set.start || '' });
+    if (r.meta.error) throw new Error(r.meta.error);
+    await save(r.meta.filename, r.data, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    const more = r.meta.dates ? '' : ' 첫 시험 날을 정하면 날짜도 들어가요.';
+    const notes = r.meta.notes.length ? ` 참고: ${r.meta.notes.join(' / ')}` : '';
+    gs.textContent = `${r.meta.filename}${josa(r.meta.filename, '을', '를')} 받았어요. '시험 감독 배정' 화면에 놓고 교사 명단만 더하면 시험 ${r.meta.periods}교시, 고사실 ${r.meta.rooms.length}곳의 감독을 배정해요.${more}${notes}`;
+    gs.className = 'status';
+  } catch (e) { gs.textContent = String(e.message || e); gs.className = 'status err'; }
+}
 const examTouched = () => !!X.result || JSON.stringify(X.set) !== JSON.stringify(EXAM_SET());
 function readExamSet(e) { // the exam settings of a project file, each field checked
   const d = EXAM_SET();
@@ -1338,6 +1350,7 @@ $('ex-find').addEventListener('input', () => {
   for (const b of document.querySelectorAll('#ex-grid .sec')) b.classList.toggle('lit', lit.has(b.dataset.exam));
 });
 $('ex-xlsx').addEventListener('click', getExamXlsx);
+$('ex-proctor').addEventListener('click', getProctorXlsx);
 $('ex-project').addEventListener('click', () => getProject('ex-get-status'));
 renderAll();
 window.__blockplan = { S, X, projectText, xlsxPlan, exampleCsv, refresh, examDraft, examNotes };

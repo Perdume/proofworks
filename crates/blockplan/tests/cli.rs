@@ -102,6 +102,39 @@ fn cli() {
     let sheets = blockplan::table::xlsx_sheets(&std::fs::read(p("고사.xlsx")).unwrap()).unwrap();
     assert_eq!(sheets.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), blockplan::export::EXAM_SHEETS);
     assert_eq!(sheets[0].1[0][0], "1학기 기말고사");
+    // The workbook for the proctor app: the dates of the school days from the first.
+    let o = run(&[
+        "exam-proctor",
+        &p("exam.json"),
+        &p("tt.json"),
+        "--first-day",
+        "2027-07-06",
+        "--title",
+        "1학기 기말고사",
+        "-o",
+        &p("감독.xlsx"),
+    ]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("고사실 8곳"), "{}", String::from_utf8_lossy(&o.stderr));
+    let sheets = blockplan::table::xlsx_sheets(&std::fs::read(p("감독.xlsx")).unwrap()).unwrap();
+    assert_eq!(sheets.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), blockplan::export::PROCTOR_SHEETS);
+    assert_eq!(sheets[0].1[0][..5], ["날짜", "교시", "시작", "끝", "2학년"]);
+    let dates = blockplan::exam::weekdays_from("2027-07-06", 7).unwrap();
+    assert!(sheets[0].1[1..].iter().all(|r| dates.contains(&r[0])), "{:?}", sheets[0].1);
+    assert_eq!(sheets[2].1.len(), 1 + 8, "a room for each of the 8 classes");
+    assert!(sheets[3].1[0][0].contains("1학기 기말고사"));
+    // without a file name: the exam week's title's
+    let exam = json::parse(&std::fs::read_to_string(p("exam.json")).unwrap()).unwrap();
+    let Some(Value::Str(title)) = exam.get("title") else { panic!("the exam week has a title") };
+    let o = bin().current_dir(&d).args(["exam-proctor", "exam.json", "tt.json"]).output().unwrap();
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(d.join(format!("{title} 감독 배정 양식.xlsx")).exists(), "{}", String::from_utf8_lossy(&o.stderr));
+    // a date that is not one: bad input (1); the option elsewhere, or --json: usage (2)
+    let o = run(&["exam-proctor", &p("exam.json"), &p("tt.json"), "--first-day", "2027-02-30", "-o", &p("x.xlsx")]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("2027-02-30"), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(run(&["exam-xlsx", &p("exam.json"), &p("tt.json"), "--first-day", "2027-07-06"]).status.code(), Some(2));
+    assert_eq!(run(&["exam-proctor", &p("exam.json"), &p("tt.json"), "--json"]).status.code(), Some(2));
     // Two exams moved into one period by hand: a clash (exit 1), one finding.
     let tt = std::fs::read_to_string(p("tt.json")).unwrap();
     let v = json::parse(&tt).unwrap();

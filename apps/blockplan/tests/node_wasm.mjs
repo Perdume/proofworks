@@ -167,11 +167,30 @@ else {
       cli('exam-xlsx', ef, nf2, '-o', out2);
       if (!Buffer.from(xx.data).equals(fs.readFileSync(out2))) fail('exam workbook bytes differ from the CLI');
       if (xx.meta.filename !== `${EXAM_TITLE}.xlsx`) fail(`exam workbook named ${xx.meta.filename}`);
+      // the workbook for the proctor app, with the dates of the school days from 7/6
+      const withDay = { ...tt, title: EXAM_TITLE, first_day: '2027-07-06' };
+      const px = call('exam_proctor', exam, withDay);
+      const pf3 = path.join(tmp, 'tt-day.json');
+      fs.writeFileSync(pf3, JSON.stringify(tt));
+      const out3 = path.join(tmp, 'cli-proctor.xlsx');
+      cli('exam-proctor', ef, pf3, '--first-day', '2027-07-06', '--title', EXAM_TITLE, '-o', out3);
+      if (px.meta.error) fail(`exam_proctor: ${px.meta.error}`);
+      else {
+        if (!Buffer.from(px.data).equals(fs.readFileSync(out3))) fail('proctoring workbook bytes differ from the CLI');
+        if (px.meta.filename !== `${EXAM_TITLE} 감독 배정 양식.xlsx`) fail(`proctoring workbook named ${px.meta.filename}`);
+        if (px.meta.dates.join(',') !== '2027-07-06,2027-07-07,2027-07-08,2027-07-09,2027-07-12') fail(`dates ${px.meta.dates}`);
+        if (px.meta.rooms.length !== 8 || px.meta.grades.join() !== '2') fail(`rooms ${px.meta.rooms} grades ${px.meta.grades}`);
+        // the days the page names from the same first day are those dates
+        const named = px.meta.dates.map((d) => { const [y, m, dd] = d.split('-').map(Number); return `${m}/${dd}(${'일월화수목금토'[new Date(y, m - 1, dd).getDay()]})`; });
+        if (named.join() !== DAYS.join()) fail(`dates ${named} are not the days ${DAYS}`);
+      }
+      const bad = call('exam_proctor', exam, { ...tt, first_day: '2027-02-30' }).meta;
+      if (!bad.error || !bad.error.includes('2027-02-30')) fail(`a first day that is no date: ${bad.error}`);
       const again = call('exam_solve', exam, { polls: 500, start: tt.exams }).meta;
       const againCli = JSON.parse(cli('exam-solve', ef, '--polls', '500', '--start', tf, '--json'));
       if (!same(strip(again), strip(againCli))) fail('exam_solve from a timetable differs from the CLI');
       if (again.started !== es.cost || !(again.cost <= es.cost)) fail(`exam_solve from a timetable began at ${again.started}, ended at ${again.cost}; the timetable costs ${es.cost}`);
-      console.log(`blockplan app: the exam week of that plan (${ids.length} exams, ${DAYS.length} days of 3 periods, 문학 and 영어Ⅰ for everyone, no exam for 정보): draft, bound, solve (${es.status}, ${es.cost} over two a day), check, .xlsx and solving again from the timetable = CLI`);
+      console.log(`blockplan app: the exam week of that plan (${ids.length} exams, ${DAYS.length} days of 3 periods, 문학 and 영어Ⅰ for everyone, no exam for 정보): draft, bound, solve (${es.status}, ${es.cost} over two a day), check, .xlsx, the proctoring workbook and solving again from the timetable = CLI`);
     }
   }
 }
@@ -212,7 +231,7 @@ if (!wtext.startsWith('c ') || !wtext.includes(`${wc.meta.vars}`)) fail('wcnf he
 if (wtext.split('\n').filter((l) => /^(h|\d)/.test(l)).length !== wc.meta.hard + wc.meta.soft) fail('wcnf clause count');
 const noDays = JSON.stringify({ days: [], exams: [], students: [] });
 for (const [op, input, opts] of [['import', '', {}], ['import', 'PK\u0003\u0004broken', {}], ['bound', '{', {}], ['solve', '{"blocks": []}', {}], ['check', project, { sections: [{ course: '없는 과목', block: 'A' }] }], ['xlsx', 'null', {}],
-  ['exam_draft', '{', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}]]) {
+  ['exam_draft', '{', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}], ['exam_proctor', 'null', {}]]) {
   const r = call(op, input, opts).meta;
   if (!r.error) fail(`${op} on bad input should answer {"error"}`);
   else if (!/[가-힣]/.test(r.error)) fail(`${op}: the error is not in Korean: ${r.error}`);

@@ -34,3 +34,5 @@ path = "src/bin/blockplan.rs"
 
 [dev-dependencies]
 cfbkit = { version = "=0.1.0", path = "../cfbkit", default-features = false }
+# tests/proctor.rs: the proctoring workbook read and solved by the proctor app's own code
+proctor = { path = "../proctor" }

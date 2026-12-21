@@ -457,6 +457,171 @@ fn t_(s: &str) -> C {
     t(s)
 }
 
+/// Sheet names of the proctoring workbook, in order: those of the template of the proctor
+/// app (apps/proctor, 시험 감독 배정), which finds each sheet by its headings.
+pub const PROCTOR_SHEETS: [&str; 4] = ["시험 시간표", "교사 명단", "고사실", "쓰는 법"];
+
+/// The proctoring workbook and what is in it, for the words around it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProctorBook {
+    /// The .xlsx.
+    pub bytes: Vec<u8>,
+    /// Grades with a column on the timetable.
+    pub grades: Vec<u32>,
+    /// Exam rooms (the students' homerooms).
+    pub rooms: Vec<String>,
+    /// Rows of the timetable (periods with an exam).
+    pub periods: usize,
+    /// What was left out and why.
+    pub notes: Vec<String>,
+}
+
+/// Grade and class of a five-digit 학번 (20305: 2학년 3반).
+fn grade_class(id: &str) -> Option<(u32, u32)> {
+    let h = homeroom(id);
+    let (g, c) = h.split_once('-')?;
+    Some((g.parse().ok()?, c.parse().ok()?))
+}
+
+/// The exam timetable as the workbook the proctor app reads (its template's sheets):
+/// `시험 시간표` (날짜, 교시, 시작, 끝 and a column per grade with the exams sat then; the
+/// electives of one period share a cell, `물리학Ⅰ, 화학Ⅰ`), `교사 명단` (the headings, for
+/// the school to fill), `고사실` (every homeroom with one 정감독: the exams are sat in the
+/// students' own rooms, so a grade's rooms are watched whenever any of it sits an exam) and
+/// `쓰는 법`. Grade and homeroom come from five-digit 학번s. `dates` (one per day,
+/// `2027-07-06`) fill the date column, else the days' names do.
+pub fn proctor_xlsx(
+    m: &crate::exam::ExamModel,
+    t: &crate::exam::Timetable,
+    dates: Option<&[String]>,
+) -> Result<ProctorBook, String> {
+    let takers = m.takers();
+    let gc: Vec<Option<(u32, u32)>> = m.students.iter().map(|s| grade_class(&s.id)).collect();
+    if gc.iter().all(Option::is_none) {
+        return Err("학번에서 학년과 반을 알 수 없어요(20305처럼 학년 1자리, 반 2자리, 번호 2자리). \
+                    감독 배정 양식은 반을 고사실로 쓰니 이런 학번이 있어야 해요"
+            .into());
+    }
+    if let Some(d) = dates {
+        if d.len() != m.days.len() {
+            return Err(format!("날짜가 {}개인데 시험 날은 {}일이에요", d.len(), m.days.len()));
+        }
+    }
+    let mut notes = Vec::new();
+    let unknown = gc.iter().filter(|x| x.is_none()).count();
+    if unknown > 0 {
+        notes.push(format!("학번에서 반을 알 수 없는 학생 {unknown}명은 고사실에 넣지 못했어요"));
+    }
+    let mut grades: Vec<u32> = gc.iter().flatten().map(|x| x.0).collect();
+    grades.sort_unstable();
+    grades.dedup();
+    let mut rooms: Vec<(u32, u32)> = gc.iter().flatten().copied().collect();
+    rooms.sort_unstable();
+    rooms.dedup();
+    // the grades sitting each exam
+    let exam_grades: Vec<Vec<u32>> = takers
+        .iter()
+        .map(|ts| {
+            let mut g: Vec<u32> = ts.iter().filter_map(|&s| gc[s].map(|x| x.0)).collect();
+            g.sort_unstable();
+            g.dedup();
+            g
+        })
+        .collect();
+    let no_grade: Vec<&str> = (0..m.exams.len())
+        .filter(|&e| exam_grades[e].is_empty() && !takers[e].is_empty())
+        .map(|e| m.exams[e].id.as_str())
+        .collect();
+    if !no_grade.is_empty() {
+        notes.push(format!("학년을 알 수 없는 학생만 보는 시험은 빠졌어요: {}", no_grade.join(", ")));
+    }
+    let unplaced: Vec<&str> = (0..m.exams.len())
+        .filter(|&e| t.at.get(e).copied().flatten().is_none())
+        .map(|e| m.exams[e].id.as_str())
+        .collect();
+    if !unplaced.is_empty() {
+        notes.push(format!("시간이 정해지지 않은 시험은 빠졌어요: {}", unplaced.join(", ")));
+    }
+
+    let mut w = WorkbookWriter::new();
+    let head_look = Look { fill: Fill::Changed, bold: true, text: true };
+    let hdr = |w: &mut WorkbookWriter, cells: &[String]| {
+        w.push_row_styled(&cells.iter().map(|c| (Value::Text(c), head_look)).collect::<Vec<_>>());
+    };
+    // 1. The timetable, one row per period with an exam.
+    let width = 4 + grades.len();
+    w.start_sheet(PROCTOR_SHEETS[0], head(1, (0..width).collect(), false));
+    let mut h: Vec<String> = ["날짜", "교시", "시작", "끝"].iter().map(|x| x.to_string()).collect();
+    h.extend(grades.iter().map(|g| format!("{g}학년")));
+    hdr(&mut w, &h);
+    let mut periods = 0;
+    for slot in m.slots() {
+        let cells: Vec<String> = grades
+            .iter()
+            .map(|g| {
+                (0..m.exams.len())
+                    .filter(|&e| t.at.get(e).copied().flatten() == Some(slot) && exam_grades[e].contains(g))
+                    .map(|e| m.exams[e].id.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            })
+            .collect();
+        if cells.iter().all(String::is_empty) {
+            continue;
+        }
+        periods += 1;
+        let day = dates.map_or(m.days[slot.day].name.clone(), |d| d[slot.day].clone());
+        let mut r = vec![C::T(day), C::T(slot.period.to_string()), C::E, C::E];
+        r.extend(cells.into_iter().map(|c| if c.is_empty() { C::E } else { C::T(c) }));
+        row(&mut w, &r, plain());
+    }
+    // 2. The teacher list, to fill.
+    w.start_sheet(PROCTOR_SHEETS[1], head(1, (0..6).collect(), false));
+    hdr(&mut w, &["이름", "과목", "담임", "감면(%)", "제외", "비고"].map(String::from));
+    // 3. The rooms: every homeroom, one 정감독.
+    w.start_sheet(PROCTOR_SHEETS[2], head(1, vec![0], false));
+    hdr(&mut w, &["고사실", "학년", "정감독", "부감독"].map(String::from));
+    let names: Vec<String> = rooms.iter().map(|(g, c)| format!("{g}-{c}")).collect();
+    for ((g, _), name) in rooms.iter().zip(&names) {
+        row(&mut w, &[C::T(name.clone()), n(g), n(1), n(0)], plain());
+    }
+    // 4. How to use it.
+    w.start_sheet(PROCTOR_SHEETS[3], SheetOptions::default());
+    let title = if m.title.is_empty() {
+        String::from("감독 배정 양식")
+    } else {
+        format!("{} 감독 배정 양식", m.title)
+    };
+    let mut help = vec![
+        title,
+        String::new(),
+        String::from(
+            "이 파일을 '시험 감독 배정' 화면(proctor.html)에 놓으면 시험 시간표와 고사실을 한꺼번에 읽어요. 파일은 컴퓨터 밖으로 나가지 않아요.",
+        ),
+        String::from(
+            "1. '교사 명단'에 선생님을 적어 주세요(이름, 과목, 담임 반, 감면 %, 빠지는 날). 쓰던 명단 파일이 있으면 이 파일과 함께 화면에 놓아도 돼요.",
+        ),
+        String::from(
+            "2. '시험 시간표'는 고사 시간표에서 옮겼어요. 한 칸에 과목이 여럿이면(예: 물리학Ⅰ, 화학Ⅰ) 그 교시에 함께 보는 선택과목이에요. 그 과목 선생님은 모두 그 시간 감독에서 빠져요.",
+        ),
+        String::from("   시작·끝 시간을 적으면 교사별 일정 파일(.ics)에 들어가요. 비워 두면 화면의 기본 시간을 써요."),
+        String::from(
+            "3. '고사실'은 학생들의 반이에요. 시험이 있는 교시에는 그 학년 모든 반에 감독을 둬요(그 시간 시험이 없는 학생은 자기 반에서 자습해요).",
+        ),
+        String::from(
+            "   정감독·부감독 수를 고치거나, 이름에 '복도'가 들어간 줄을 더해 복도 감독을 둘 수 있어요(학년 칸: 맡는 학년, 정감독 칸: 인원).",
+        ),
+    ];
+    if dates.is_none() {
+        help.push(String::from("4. 날짜 칸에는 고사 시간표의 날 이름이 들어 있어요. 실제 날짜(예: 2027-07-06)로 고치면 빠지는 날과 일정 파일이 날짜에 맞춰져요."));
+    }
+    help.extend(notes.iter().map(|x| format!("참고: {x}")));
+    for x in &help {
+        row(&mut w, &[C::T(x.clone())], plain());
+    }
+    Ok(ProctorBook { bytes: zip(&w.finish()), grades, rooms: names, periods, notes })
+}
+
 /// Sort key that puts "2-10" after "2-9" and 20110 after 20109.
 fn natural(s: &str) -> Vec<(u8, u64, String)> {
     let mut out = Vec::new();

@@ -17,12 +17,13 @@
 //!   `op_exam_bound(exam week)`, `op_exam_solve(exam week, {"seconds", "polls", "start"})`
 //!   (the same imports, `{"cost", "timetable"}` of each better timetable),
 //!   `op_exam_check(exam week, timetable)`, `op_exam_xlsx(exam week, timetable)` (binary:
-//!   the workbook).
+//!   the workbook), `op_exam_proctor(exam week, timetable with "first_day")` (binary: the
+//!   workbook for the proctor app).
 #![allow(unsafe_code)]
 
 use crate::ops::{
-    bound_op, check_op, error_json, exam_bound_op, exam_check_op, exam_draft_op, exam_solve_op, exam_xlsx_op,
-    import_op, solve_op, wcnf_op, xlsx_op,
+    bound_op, check_op, error_json, exam_bound_op, exam_check_op, exam_draft_op, exam_proctor_op, exam_solve_op,
+    exam_xlsx_op, import_op, solve_op, wcnf_op, xlsx_op,
 };
 
 #[cfg(target_arch = "wasm32")]
@@ -197,4 +198,10 @@ pub extern "C" fn op_exam_check(ip: *const u8, il: usize, op: *const u8, ol: usi
 #[unsafe(no_mangle)]
 pub extern "C" fn op_exam_xlsx(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
     answer_bytes(exam_xlsx_op(text(ip, il), text(op, ol)))
+}
+
+/// The proctoring workbook (options: the timetable with `"title"` and `"first_day"`).
+#[unsafe(no_mangle)]
+pub extern "C" fn op_exam_proctor(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
+    answer_bytes(exam_proctor_op(text(ip, il), text(op, ol)))
 }

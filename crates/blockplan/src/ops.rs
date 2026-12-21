@@ -579,6 +579,44 @@ pub fn exam_solve_op(
     Ok(json::to_string(&Value::Obj(fields)))
 }
 
+/// `op_exam_proctor`: an exam week (input) and a timetable (options, with optional
+/// `"title"` and `"first_day"`, the date of the first exam day as `2027-07-06`) → the
+/// workbook the proctor app reads (시험 시간표 with the dates of the school days from
+/// `first_day`, else the days' names; 교사 명단 to fill; 고사실 from the homerooms).
+pub fn exam_proctor_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>), String> {
+    let mut m = read_exam(exam_src)?;
+    let t = crate::exam::Timetable::parse(&m, tt_src)?;
+    let j = json::parse(tt_src).unwrap_or(Value::Null);
+    if let Some(Value::Str(title)) = j.get("title") {
+        if !title.trim().is_empty() {
+            m.title = title.trim().to_string();
+        }
+    }
+    let dates = match j.get("first_day") {
+        Some(Value::Str(d)) if !d.trim().is_empty() => Some(crate::exam::weekdays_from(d, m.days.len())?),
+        None | Some(Value::Null) | Some(Value::Str(_)) => None,
+        Some(x) => return Err(format!("first_day는 2027-07-06 같은 날짜여야 하는데 {}이에요", x.type_name())),
+    };
+    let b = crate::export::proctor_xlsx(&m, &t, dates.as_deref())?;
+    let title = if m.title.is_empty() {
+        String::from("감독 배정 양식")
+    } else {
+        format!("{} 감독 배정 양식", m.title)
+    };
+    let filename = file_name(&title, "xlsx");
+    let strs = |v: &[String]| Value::Arr(v.iter().map(|x| json::s(x)).collect());
+    let meta = json::obj([
+        ("filename", json::s(&filename)),
+        ("size", json::int(b.bytes.len())),
+        ("grades", Value::Arr(b.grades.iter().map(|&g| json::int(g)).collect())),
+        ("rooms", strs(&b.rooms)),
+        ("periods", json::int(b.periods)),
+        ("dates", dates.as_deref().map_or(Value::Null, strs)),
+        ("notes", strs(&b.notes)),
+    ]);
+    Ok((json::to_string(&meta), b.bytes))
+}
+
 /// `op_exam_xlsx`: an exam week (input) and a timetable (options, with optional `"title"`
 /// and `"notes"`) → the workbook.
 pub fn exam_xlsx_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>), String> {

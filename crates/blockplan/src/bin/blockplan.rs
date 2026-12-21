@@ -9,8 +9,8 @@ mod cli;
 
 use blockmodel::json::{self, Value};
 use blockplan::ops::{
-    bound_op, check_op, exam_bound_op, exam_check_op, exam_draft_op, exam_solve_op, exam_xlsx_op, import_op, solve_op,
-    wcnf_op, xlsx_op,
+    bound_op, check_op, exam_bound_op, exam_check_op, exam_draft_op, exam_proctor_op, exam_solve_op, exam_xlsx_op,
+    import_op, solve_op, wcnf_op, xlsx_op,
 };
 
 const USAGE: &str = "\
@@ -62,6 +62,12 @@ exam timetable (고사 시간표):
   blockplan exam-xlsx EXAM.json TT.json [-o OUT.xlsx] [--title TEXT]
       Write the workbook: the timetable, each exam's takers by homeroom, every
       student's timetable, the roll of each period, heavy days, the check.
+  blockplan exam-proctor EXAM.json TT.json [-o OUT.xlsx] [--title TEXT]
+                         [--first-day YYYY-MM-DD]
+      Write the workbook the proctor app (시험 감독 배정) reads: the timetable by
+      grade (the electives of one period in one cell), the homerooms as exam
+      rooms, a teacher list to fill. --first-day  the date of the first exam day:
+      the school days from it fill the date column (else the days' names do).
 
 PROJECT.json is a blockmodel model (crates/blockmodel/README.md) with an optional
 \"title\" and student \"name\" fields, as import writes it and the web page saves it;
@@ -245,6 +251,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     let mut days: Option<String> = None;
     let mut skip: Option<String> = None;
     let mut common: Option<String> = None;
+    let mut first_day: Option<String> = None;
     let mut it = args[1..].iter();
     let mut rest = false;
     while let Some(a) = it.next() {
@@ -262,6 +269,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             "--days" => days = Some(val("--days")?),
             "--skip" => skip = Some(val("--skip")?),
             "--common" => common = Some(val("--common")?),
+            "--first-day" => first_day = Some(val("--first-day")?),
             k if num.iter().any(|(n, _)| *n == k) => {
                 let v = val(k)?;
                 let ok =
@@ -294,14 +302,21 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     if (days.is_some() || skip.is_some() || common.is_some()) && cmd != "exam-draft" {
         return Err(Fail::Usage(format!("--days, --skip and --common are options of exam-draft, not of {cmd}")));
     }
-    if title.is_some() && !matches!(cmd, "import" | "xlsx" | "exam-draft" | "exam-xlsx") {
+    if first_day.is_some() && cmd != "exam-proctor" {
+        return Err(Fail::Usage(format!("--first-day is an option of exam-proctor, not of {cmd}")));
+    }
+    if title.is_some() && !matches!(cmd, "import" | "xlsx" | "exam-draft" | "exam-xlsx" | "exam-proctor") {
         return Err(Fail::Usage(format!("--title is not an option of {cmd}")));
     }
-    if out.is_some() && !matches!(cmd, "import" | "solve" | "xlsx" | "wcnf" | "exam-draft" | "exam-solve" | "exam-xlsx")
+    if out.is_some()
+        && !matches!(
+            cmd,
+            "import" | "solve" | "xlsx" | "wcnf" | "exam-draft" | "exam-solve" | "exam-xlsx" | "exam-proctor"
+        )
     {
         return Err(Fail::Usage(format!("-o is not an option of {cmd}")));
     }
-    if as_json && matches!(cmd, "xlsx" | "wcnf" | "exam-xlsx") {
+    if as_json && matches!(cmd, "xlsx" | "wcnf" | "exam-xlsx" | "exam-proctor") {
         return Err(Fail::Usage(format!("--json is not an option of {cmd}")));
     }
     match (cmd, pos.as_slice()) {
@@ -641,14 +656,8 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             Ok(if ok { ExitCode::SUCCESS } else { ExitCode::from(1) })
         }
         ("exam-xlsx", [exam_path, tt_path]) => {
-            let (es, mut ts) = (read(exam_path), read(tt_path));
-            if let Some(t) = &title {
-                if let Ok(Value::Obj(mut f)) = json::parse(&ts) {
-                    f.retain(|(k, _)| k != "title");
-                    f.push((String::from("title"), json::s(t)));
-                    ts = json::to_string(&Value::Obj(f));
-                }
-            }
+            let es = read(exam_path);
+            let ts = with_fields(read(tt_path), &[("title", &title)]);
             let (meta, bytes) =
                 exam_xlsx_op(&es, &ts).map_err(|e| Fail::Input(vec![exam_path.to_string(), tt_path.to_string()], e))?;
             let j = json::parse(&meta).map_err(|_| "internal: meta is not JSON")?;
@@ -657,8 +666,42 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             eprintln!("{path}: {} bytes", bytes.len());
             Ok(ExitCode::SUCCESS)
         }
+        ("exam-proctor", [exam_path, tt_path]) => {
+            let es = read(exam_path);
+            let ts = with_fields(read(tt_path), &[("title", &title), ("first_day", &first_day)]);
+            let (meta, bytes) = exam_proctor_op(&es, &ts)
+                .map_err(|e| Fail::Input(vec![exam_path.to_string(), tt_path.to_string()], e))?;
+            let j = json::parse(&meta).map_err(|_| "internal: meta is not JSON")?;
+            let path = out.unwrap_or_else(|| str_of(&j, &["filename"]).to_string());
+            write(&path, &bytes);
+            eprintln!(
+                "{path}: {} bytes (시험 {}교시, 고사실 {}곳)",
+                bytes.len(),
+                int_of(&j, &["periods"]),
+                list(&j, &["rooms"]).len()
+            );
+            for note in strs(&j, &["notes"]) {
+                eprintln!("참고: {note}");
+            }
+            Ok(ExitCode::SUCCESS)
+        }
         _ => Err(Fail::Usage(format!("unknown command or wrong number of files: {cmd}"))),
     }
+}
+
+/// `text` (a JSON object) with the given fields set, when they are given and it parses.
+fn with_fields(text: String, fields: &[(&str, &Option<String>)]) -> String {
+    if fields.iter().all(|(_, v)| v.is_none()) {
+        return text;
+    }
+    let Ok(Value::Obj(mut f)) = json::parse(&text) else { return text };
+    for (k, v) in fields {
+        if let Some(v) = v {
+            f.retain(|(x, _)| x != k);
+            f.push((k.to_string(), json::s(v)));
+        }
+    }
+    json::to_string(&Value::Obj(f))
 }
 
 fn strs<'a>(v: &'a Value, path: &[&str]) -> Vec<&'a str> {
