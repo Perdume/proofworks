@@ -733,6 +733,34 @@ fn any_tool_call_is_answered_within_its_schema() {
         }
     }
 
+    // quote_shell_words gives the line of `sh quote` and split_shell_words the
+    // words of `sh split`: a quoted line splits back into its words, and a
+    // line that does not split is refused with the reason.
+    let mut rng = Rng(0x5E11_5A1D_0F0A_57ED);
+    let letters: Vec<char> = "ab =-~#$`'\"\\;|&<>()*?[]{}!%^\n\t\u{e9}\u{202e}\u{1b}".chars().collect();
+    let word = |rng: &mut Rng| -> String { (0..rng.below(6)).map(|_| letters[rng.below(letters.len())]).collect() };
+    let listed = |structured: &json::Json| -> Option<Vec<String>> { json::get(structured, "words").and_then(json::as_array).map(|items| items.iter().filter_map(json::as_str).map(str::to_string).collect()) };
+    for _ in 0..3000 {
+        let words: Vec<String> = (0..1 + rng.below(4)).map(|_| word(&mut rng)).collect();
+        let (summary, structured, is_error) = tool_call(&mut server, "quote_shell_words", json::obj(vec![("words", json::arr(words.iter().map(|word| json::s(word.as_str())).collect()))]));
+        let line = json::get(&structured, "line").and_then(json::as_str).unwrap_or_default().to_string();
+        assert!(!is_error && printable(&summary) && line == proofkit::shell::join(&words), "{words:?}: {summary:?}");
+        let (summary, structured, is_error) = tool_call(&mut server, "split_shell_words", json::obj(vec![("line", json::s(line.as_str()))]));
+        assert!(!is_error && printable(&summary) && listed(&structured).as_ref() == Some(&words), "{line:?}: {summary:?}");
+        // The same characters as a line of their own.
+        let line = words.concat();
+        let (summary, structured, is_error) = tool_call(&mut server, "split_shell_words", json::obj(vec![("line", json::s(line.as_str()))]));
+        assert!(printable(&summary), "{line:?}: {summary:?}");
+        match proofkit::shell::split(&line) {
+            Ok(split) => assert!(!is_error && listed(&structured) == Some(split), "{line:?}: {summary}"),
+            Err(reason) => {
+                assert!(is_error && summary == format!("The line does not split into words: {reason}."), "{line:?}: {summary}");
+                refused += 1;
+            }
+        }
+        calls += 3;
+    }
+
     // explain_rule knows every rule that can be reported, and says so when it does not know one.
     let rules = scan::all_rules();
     for rule in &rules {
@@ -765,7 +793,7 @@ fn any_tool_call_is_answered_within_its_schema() {
         json::arr(vec![json::s("csv/*"), json::s("x/y")]),
         json::obj(vec![("a", json::n(1))]),
     ];
-    let keys = ["kind", "value", "content", "show_values", "paths", "only", "exclude", "disable", "notes", "limit", "form", "text", "rule", "mode", "mask_invalid", "extra"];
+    let keys = ["kind", "value", "content", "show_values", "paths", "only", "exclude", "disable", "notes", "limit", "form", "text", "rule", "mode", "mask_invalid", "words", "line", "extra"];
     for round in 0..8400 {
         let tool = proofkit::mcp::OWN_TOOLS[round % proofkit::mcp::OWN_TOOLS.len()];
         let arguments: Vec<(&str, json::Json)> = (0..rng.below(4)).map(|_| (keys[rng.below(keys.len())], pieces[rng.below(pieces.len())].clone())).collect();
