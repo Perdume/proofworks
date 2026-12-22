@@ -72,6 +72,8 @@ CLI (`std` feature):
 $ jsonguard parse  '{"n": 1e999}'     # OK: valid JSON (RFC 8259)
 $ jsonguard detect '{"n": 1e999}'
 HAZARD	Overflow                      # exit 1
+$ jsonguard detect '{"n": 1}'
+ok: no hazard found (bytes that are not UTF-8 and data after the value are not compared)
 ```
 
 ## Nesting
@@ -141,9 +143,9 @@ as Python decodes them, lone surrogates kept: `Utf16OrUtf32` is such a
 document whose text Python reads, an integer of more than 4,300 digits and
 nesting deeper than `NESTING_ALL_READ` being what it refuses besides what is
 not JSON. The hazards of that text are not reported, as no other reader reads
-it. The other columns are not modelled yet: `tests/bytes.rs` lists the
-recorded documents the readers part on that the detector does not flag
-(GAPS.md G29).
+it. The other columns are not modelled yet, and `jsonguard detect` says so when
+it finds nothing: `tests/bytes.rs` lists the recorded documents the readers part
+on that the detector does not flag (GAPS.md G29).
 
 ## Guarantees (`make verify`)
 

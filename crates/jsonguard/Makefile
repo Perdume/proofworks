@@ -33,6 +33,7 @@
 #               tests/data/bytes-record.tsv): a document is flagged exactly
 #               when they part on it, but for those tests/bytes.rs still lists
 #               as not flagged yet (GAPS.md G29)
+#             - command: `jsonguard detect` names what it did not compare
 #
 # verify-full also runs oracle-drift (scripts/oracle-drift.sh jsonguard): the pinned
 # oracle re-derives the committed corpus in a scratch directory and any byte

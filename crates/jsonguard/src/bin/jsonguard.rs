@@ -22,7 +22,9 @@ usage:
 Without VALUE, the document is read from all of standard input.
 Put '--' before a VALUE that starts with '--'.
 parse reads any depth (RFC 8259 sets no limit); detect says when a document
-nests deeper than Go, Python and Node all read.
+nests deeper than Go, Python and Node all read. Two things that readers part
+on are not compared by detect: bytes in a string that are not UTF-8, and data
+after the value.
 
 options:
   --json         print one JSON object: {\"input\", \"ok\", \"error\", \"pos\" when rejected}
@@ -108,7 +110,7 @@ pub fn main() {
                 .collect();
             println!("{{\"input\":{input},\"ok\":{},\"findings\":[{}]}}", hz.is_empty(), f.join(","));
         } else if hz.is_empty() {
-            println!("ok: no cross-parser divergence (Go/Python/Node agree)");
+            println!("ok: no hazard found (bytes that are not UTF-8 and data after the value are not compared)");
         } else {
             for h in &hz {
                 println!("HAZARD\t{h:?}");
