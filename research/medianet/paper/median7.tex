@@ -385,12 +385,12 @@ Everything is in \path{research/medianet} of the repository. \path{exact/prove_l
 and \path{exact/cube_prove.py} rebuild the certificates (kissat~4.0.4, CaDiCaL~3.1.0,
 \texttt{drat-trim} and \texttt{lrat-check} at a fixed commit); \path{exact/check_certs.py}
 regenerates every formula the certificates name from the encoder, compares the hashes and fails if
-a step, a cube or a cover that a bound needs has no refutation (the
-$2{,}767$ formulas of the $18$-gate record for $\MAJ_7$, including the $110$ that timed out, take
-about $25$\,s); \path{exact/LEMMAS.md} states the lemmas of
-Section~\ref{sec:lemmas} as the encoder uses them. The circuits are in \path{exact/circuits} and
-\path{crates/medianet/kernels}, and \texttt{medianet verify} checks them on all $0$-$1$ inputs.
-The Lean library builds with \texttt{make lean}.
+a step, a cube or a cover that a bound needs has no refutation, or if a size for fewer variables
+that a formula counts on has no certificate (the $2{,}767$ formulas of the $18$-gate record for
+$\MAJ_7$, including the $110$ that timed out, take about $25$\,s); \path{exact/LEMMAS.md} states
+the lemmas of Section~\ref{sec:lemmas} as the encoder uses them. The circuits are in
+\path{exact/circuits} and \path{crates/medianet/kernels}, and \texttt{medianet verify} checks them
+on all $0$-$1$ inputs. The Lean library builds with \texttt{make lean}.
 
 \section{Open questions}
 

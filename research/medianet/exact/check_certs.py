@@ -7,11 +7,14 @@ cube-and-conquer record) and compares its sha256 with the recorded one, so a rec
 pass if it was made by the encoder as committed. It must also hold every refutation its claim
 needs: each h < G of a chain (a step done by cubes names its cube record), and of a cube record
 the cover of the top cubes and each cube, refuted itself or split into sub-cubes that are all
-refuted and have their own cover. With --solve T it also re-solves, with a fresh
-DRAT proof checked by drat-trim, every step whose recorded solve time is at most T seconds, and
-with --cubes N it re-solves N random cubes (recorded time <= T) of each cube record.
+refuted and have their own cover. The sizes for fewer inputs that an encoding counts on
+(--restrict TABLE) must be proved by other records of the manifest, or be the n - 1 of
+LEMMAS.md L3. With --solve T it also re-solves, with a fresh DRAT proof checked by drat-trim,
+every step whose recorded solve time is at most T seconds, and with --cubes N it re-solves N
+random cubes (recorded time <= T) of each cube record.
 
-A full run starts with --self-check: copies of committed records with a row missing must fail.
+A full run starts with --self-check: copies of committed records with a row missing, and a table
+with a size that nothing proves, must fail.
 
 usage: check_certs.py [--solve T] [--cubes N] [--only NAME ...] | --self-check
 """
@@ -198,12 +201,32 @@ def check_circuits(log):
     return best
 
 
+def unproved_sizes(opts, manifest):
+    """The lines "s(k,n) >= size" of the --restrict table that no record of the manifest proves for THR_k^n
+    or its dual (LEMMAS.md L2). The encoder uses them for fewer inputs than its own, so this is no circle."""
+    proved = {}
+    for kind, n, g, k, o in manifest.values():
+        if kind != "cubes" and {x for x in o if x.startswith("--")} <= {"--restrict", "--rdepth", "--structural"}:
+            k = k or (n + 1) // 2
+            for j in (k, n + 1 - k):
+                proved[n, j] = max(g, proved.get((n, j), 0))
+    table = opt_val(opts, "--restrict")
+    sizes = maj_cnf.thr_size_table(os.path.join(CERTS, table)) if table else {}
+    return [f"s({k},{n}) >= {size}" for (n, k), size in sizes.items()
+            if size > (n - 1 if k in (1, n) else proved.get((n, k), 0))]
+
+
 def check_record(name, manifest, a, log, certs=CERTS):
     kind, n, g, k, opts = manifest[name]
     path = os.path.join(certs, name)
     if kind == "cubes":
-        return check_cubes(path, n, g, k, opts, a, log)
-    return check_chain(path, n, g, k, opts, manifest, a, log)
+        bad, proves = check_cubes(path, n, g, k, opts, a, log)
+    else:
+        bad, proves = check_chain(path, n, g, k, opts, manifest, a, log)
+    guesses = unproved_sizes(opts, manifest)
+    if guesses:
+        log(f"  {opt_val(opts, '--restrict')}: no record proves {', '.join(guesses)}")
+    return bad + len(guesses), proves
 
 
 # Rows whose absence leaves a claim unproved: a cube, the cover of the top cubes, a split cube, one
@@ -219,7 +242,8 @@ HOLES = [("THR3_6_g13_r1s_d3.cert", ["cube  c17  ", "cover  top  "]),
 
 
 def self_check(manifest, log):
-    """Copies of the committed records with these rows missing must fail; returns how many do not."""
+    """Copies of the committed records with these rows missing must fail, and so must a table with a
+    size that nothing proves; returns how many do not."""
     accepted = 0
     quick = argparse.Namespace(solve=None, cubes=0)
     for name, rows in HOLES:
@@ -236,7 +260,15 @@ def self_check(manifest, log):
         what = f"self-check: {name} without {' and '.join(' '.join(r.split()[:2]) for r in rows)}"
         log(f"{what}: {'refused, ' + msgs[-1].strip() if bad else 'ACCEPTED, though it proves nothing'}")
         accepted += not bad
-    return accepted
+    with tempfile.TemporaryDirectory() as d:
+        table = os.path.join(d, "table.txt")
+        text = open(os.path.join(CERTS, "table7_s15.txt")).read()
+        assert "\n6 3 15\n" in text
+        open(table, "w").write(text.replace("\n6 3 15\n", "\n6 3 16\n"))
+        guesses = unproved_sizes(["--restrict", table], manifest)
+    log("self-check: table7_s15.txt with 16 for s(3,6): "
+        + (f"refused, no record proves {', '.join(guesses)}" if guesses else "ACCEPTED, though nothing proves it"))
+    return accepted + (not guesses)
 
 
 def main():
