@@ -88,7 +88,10 @@ pub struct NewEvent {
     /// An RRULE value (`FREQ=WEEKLY;COUNT=10`), checked before writing.
     pub rrule: Option<String>,
     pub url: Option<String>,
-    /// `None`: [`stable_uid`] of the event.
+    /// `None`: [`stable_uid`] of the calendar's name, the span, the title and
+    /// its ordinal among identical ones. A changed date or title then makes
+    /// another event for the app that imports it; a UID given here keeps it
+    /// the same one.
     pub uid: Option<String>,
 }
 
@@ -111,7 +114,9 @@ impl NewEvent {
 /// A calendar to write.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewCalendar {
-    /// `X-WR-CALNAME`: the calendar's name in Google and Apple calendars.
+    /// `X-WR-CALNAME`: the calendar's name in Google and Apple calendars. It
+    /// is part of the UIDs icskit makes, so that events of the same day and
+    /// title in two calendars stay two events: give each calendar its own.
     pub name: Option<String>,
     pub clock: Clock,
     /// `DTSTAMP` of every event: when the file was made, in UTC
@@ -155,8 +160,9 @@ fn fnv(seed: u64, parts: &[&str]) -> u64 {
 }
 
 /// A UID made from `parts` (RFC 9562 version 8 UUID form, FNV-1a): the same
-/// parts always give the same UID, so importing a corrected file again
-/// updates its events instead of adding copies.
+/// parts always give the same UID, so a file written again does not add its
+/// events a second time. An importing app keeps one event per UID: the parts
+/// must tell apart all the events that may meet in one phone.
 ///
 /// ```
 /// let a = icskit::stable_uid(&["20260302", "개학식", "0"]);
@@ -275,7 +281,7 @@ fn event_lines(cal: &NewCalendar, ev: &NewEvent, stamp: &str, seen: &mut Vec<(St
                     0
                 }
             };
-            stable_uid(&[&span_key(&ev.span), &ev.summary, &n.to_string()])
+            stable_uid(&[cal.name.as_deref().unwrap_or(""), &span_key(&ev.span), &ev.summary, &n.to_string()])
         }
     };
     l.push(String::from("BEGIN:VEVENT"));

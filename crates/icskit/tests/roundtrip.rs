@@ -94,6 +94,29 @@ fn uids_do_not_move_when_other_events_are_added() {
 }
 
 #[test]
+fn two_calendars_do_not_share_uids() {
+    let d = |m, d| Date::new(2026, m, d).unwrap();
+    let uid = |name: Option<&str>, ev: &NewEvent| -> String {
+        let mut cal = NewCalendar::new(Clock::seoul(), (d(1, 1), Time::new(0, 0, 0).unwrap()));
+        cal.name = name.map(String::from);
+        cal.events.push(ev.clone());
+        icskit::read(icskit::write(&cal).unwrap().as_bytes()).events().next().unwrap().uid.clone().unwrap()
+    };
+    let name = Some("가람초 학사일정");
+    let ev = NewEvent::new(Span::Days { first: d(3, 2), last: d(3, 2) }, "입학식");
+    let ours = uid(name, &ev);
+    assert_eq!(ours, uid(name, &ev));
+    assert_ne!(ours, uid(Some("한빛중 학사일정"), &ev), "the same day and title in another school's calendar");
+    assert_ne!(ours, uid(None, &ev));
+    // Importing a corrected table again: a new place or memo keeps the UID,
+    // a new date or title makes another event.
+    let moved = NewEvent { location: "강당".into(), description: "10시까지".into(), alarms: vec![10], ..ev.clone() };
+    assert_eq!(ours, uid(name, &moved));
+    assert_ne!(ours, uid(name, &NewEvent { span: Span::Days { first: d(3, 3), last: d(3, 3) }, ..ev.clone() }));
+    assert_ne!(ours, uid(name, &NewEvent { summary: "입학식(변경)".into(), ..ev.clone() }));
+}
+
+#[test]
 fn write_refuses_what_cannot_be_written() {
     let d = |m, d| Date::new(2026, m, d).unwrap();
     let t = |h| Time::new(h, 0, 0).unwrap();

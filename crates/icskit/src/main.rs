@@ -33,7 +33,9 @@ make    writes an .ics from a tab-separated table (FILE, or standard input
         named on standard error. A start like 2026-03-02 is an all-day
         event whose end is the last day included (empty: one day);
         2026-03-02 15:00 is a timed event whose end is a time (16:00) or a
-        date and time (empty: no length). --tz is the zone of the times:
+        date and time (empty: no length). --name is the calendar's name; it
+        keeps events of the same day and title in two calendars apart, so
+        give each calendar its own. --tz is the zone of the times:
         Asia/Seoul (default), another fixed zone such as Asia/Tokyo, utc, or
         floating. --stamp is the DTSTAMP of every event (default: now).
         --alarm adds an alarm MINUTES before each event.

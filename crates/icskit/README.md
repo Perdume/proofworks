@@ -59,11 +59,16 @@ for f in &report.findings {
   wants (the day after) and `TRANSP:TRANSPARENT` (not busy). Timed events
   (`Span::Timed { start, end }`) are `TRANSP:OPAQUE`; without `end` an event
   is a point in time.
-* **UIDs.** Without a given `uid`, `stable_uid` of the span, the title and
-  its ordinal among identical ones (FNV-1a in the form of an RFC 9562
-  version 8 UUID): the same table gives the same UIDs, so importing a
-  corrected file again updates the events instead of adding copies, and
-  adding an event does not change the others' UIDs.
+* **UIDs.** Without a given `uid`, `stable_uid` of the calendar's name, the
+  span, the title and its ordinal among identical ones (FNV-1a in the form of
+  an RFC 9562 version 8 UUID). The same table under the same name gives the
+  same UIDs, so an app that goes by them does not add the events a second
+  time, and a corrected place, memo or alarm reaches the event that is
+  already there. A corrected date or title gives a new UID: the event comes in
+  as another one and the old one stays until someone deletes it (give `uid` to
+  keep it the same). Adding an event does not change the others' UIDs. Give
+  each calendar its own name: the same day and title in two calendars without
+  one, or with the same one, is one UID, and one of the two events is lost.
 * **Alarms.** `alarms: Vec<u32>` minutes before the start, one
   `VALARM` (`ACTION:DISPLAY`) each: `-PT10M`, `-P1D`, `-P2DT1H30M`, `PT0S`.
   An all-day event starts at 00:00, so 540 is 15:00 the day before.
@@ -168,7 +173,8 @@ error; two columns for the start or the end (`시작일` and `시작시간`) are
 error, as an event would lose its time. `2026-03-02` is an all-day event
 whose end is the last day included (empty: one day), `2026-03-02 15:00` a
 timed event whose end is a time or a date and time. A date has a four-digit
-year; one that cannot be read is an error that names its row. `--tz` is
+year; one that cannot be read is an error that names its row. `--name` is the
+calendar's name (and part of the events' UIDs, see above); `--tz` is
 `Asia/Seoul` (default), another fixed zone, `utc` or `floating`; `--stamp`
 fixes `DTSTAMP` (default: now); `--alarm` adds an alarm that many minutes
 before each event.
@@ -197,7 +203,8 @@ hygiene (no_std, forbid(unsafe_code)), no_std and wasm32 builds, and
 * roundtrip: 3,000 random calendars (Hangul, NFD jamo, emoji, every escape,
   line breaks in text, Seoul/UTC/floating clocks, all-day spans, alarms,
   RRULEs) read back exactly with no finding; the same input gives the same
-  bytes; UIDs stay when events are added; bad events are refused;
+  bytes; UIDs stay when events are added and differ between calendars; bad
+  events are refused;
 * fixtures: synthetic Google, Apple, Outlook and school-site exports and 8
   broken files give exactly the reviewed findings in
   `tests/data/*/*.expected` (every check shown by some file);
