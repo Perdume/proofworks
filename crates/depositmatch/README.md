@@ -62,9 +62,11 @@ built from the same Rust code. No dependency outside this workspace:
   (`3만원`, `30,000 30,000`) or date cannot be read. A deposit taken back (`입금취소`, one below
   zero, a withdrawal that says 입금취소 or 환불) puts the last deposit before it with the same
   name and amount in doubt, and the words 취소, 환불, 착오 in a deposit's own text do the same:
-  확인 필요, with nobody suggested. Withdrawals are counted; totals, a balance carried over and
-  rows without money are skipped and counted. A row that says the same as an earlier one, down to
-  the time and the balance after it (two downloads that overlap), counts once and is listed.
+  확인 필요, with nobody suggested. Withdrawals are counted; totals (`합계`, `일계` in a row with
+  no sender, time of day or direction: `계` in a memo may be a savings club), a balance carried
+  over and rows without money are skipped and counted. A row that says the same as an earlier
+  one, down to the time and the balance after it (two downloads that overlap), counts once and is
+  listed.
 - **The roster** (`table::roster`): name (`이름`, `성명`, `회원명`, `학생명`, `원생`, `주문자`,
   `고객명`, `참가자`, `거래처명`, `상호` …), depositor names (any number of columns: `입금자명`,
   `보호자`, `학부모`, `예금주`, `별칭`, `통장표시` …; a cell may hold several split by

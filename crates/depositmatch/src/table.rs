@@ -964,11 +964,16 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
             None if day.is_none() && !has_digit(written) => Move::Nothing,
             None => Move::Unread(format!("입금액('{written}')을 읽지 못했어요")),
         };
-        // totals, by a word for it or by the sum alone, and what the last month left
+        // totals, by a word for it in a row with no sender, no time of day and no direction (계 may be
+        // a memo), or by the sum alone, and what the last month left
         let sums = ["합계", "총계", "총액", "총금액", "총입금", "총출금", "총거래", "이월"];
-        let says_sum = |x: &Cell| sums.iter().any(|w| squash(&x.text).contains(w));
+        let undated = day.is_none();
+        let says_sum = |x: &Cell| total_word(&x.text) || undated && sums.iter().any(|w| squash(&x.text).contains(w));
+        let nobody = |c: &usize| row.get(*c).is_none_or(|x| blank(x) || says_sum(x));
+        let moved = day.as_ref().is_some_and(|d| way.is_some() || d.contains(' '));
         let sum_alone = || sum(r, paid) == Some(in_total) && row.iter().all(|x| blank(x) || amount(x).is_some());
-        if row.iter().any(|x| total_word(&x.text)) || day.is_none() && (row.iter().any(says_sum) || sum_alone()) {
+        if !moved && row.iter().any(says_sum) && who_cands.iter().chain(&cols.who).all(nobody) || undated && sum_alone()
+        {
             did = Move::Nothing;
         }
         if day.is_none() {
