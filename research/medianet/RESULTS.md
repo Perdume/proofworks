@@ -384,8 +384,9 @@ restriction lemma of 3.1 on `THR4_7.cert`, MAJ_7 >= 19; it was 20 with `MAJ7_lb1
   (satisfiable: Dobbelaere's network) was not found in 10 minutes, so it was not run on MAJ_9.
 * **Programs that start by sorting disjoint groups.** Sort the 9 inputs in groups (sizes
   lambda) with optimal sorting networks (2 x CE ops: 2, 6, 10, 18, 24 for sizes 2..6; for sizes
-  <= 4 no min/max program sorts with fewer, `SORT3_lb6.cert` and
-  `research/minmax-sort/certs/SORT4_lb10.cert`), then compute the median from the sorted values
+  <= 5 no min/max program sorts with fewer, `SORT3_lb6.cert`,
+  `research/minmax-sort/certs/SORT4_lb10.cert` and, for 5, the search of OP-14,
+  `research/minmax-sort/README.md`), then compute the median from the sorted values
   only. The rest is a selection problem on sorted
   columns, `maj_cnf.py --heights lambda`, and a 29-op median9 of this shape needs a rest of at
   most 29 - prefix ops. Refuting every h up to that (`prove_lower_bound.sh` with
@@ -406,7 +407,8 @@ restriction lemma of 3.1 on `THR4_7.cert`, MAJ_7 >= 19; it was 20 with `MAJ7_lb1
   | 2,2,2,2,1 (Dobbelaere's first layer) | 8 | ? (needs >= 22) | kissat found neither 22 (satisfiable: the network's own rest) nor 21 in 42 min each |
 
   So no median9 program of these shapes has fewer than 30 ops (groups of 5 and 6 sorted by networks;
-  a free-fan-out sort5 below 18 ops, OP-14, would weaken those rows by the difference). The
+  for 5 that is optimal, M(5) = 18 (OP-14); a free-fan-out sort6 below 24 ops would weaken the
+  rows with a group of 6 by the difference). The
   records are in `exact/certs/MANIFEST.txt`, re-checked by `make verify-full`. The finer shapes,
   where a 29-op program is most plausible, are where SAT stops: rest budgets of 11 (4,3,2) and
   21 (2,2,2,2,1) gates on 9 inputs.
