@@ -214,6 +214,16 @@ fn same(g: &[i64; 7], t: &[i128; 7]) -> bool {
     g.iter().zip(t.iter()).all(|(a, b)| *a as i128 == *b)
 }
 
+/// SHA-256 of the pinned Go excerpts and of the constants read out of them, which the
+/// certificate names (`research/fastdate/gotime/upstream/SHA256SUMS`). They are written
+/// out because the files are outside the crate: a package built from its own tarball
+/// (`make publish-check`) does not have them. The test below hashes the files again.
+const UPSTREAM: [(&str, &str); 3] = [
+    ("go1.24.7", "5df1052213f969bc3b01d786925eee8ceacec786b3758fb35d47aabeae8a3eb5"),
+    ("go1.27.5", "010533df3a6e70f50eb1868f8fac2c641832f0f17c0a38bcaf812ee885482923"),
+    ("constants", "a6d1ebaf23cff8bd098d1f0d72729e820f38735ca6fbf5c907b165fde3d1a314"),
+];
+
 /// Derives every certificate field for the constants `c`. `quick` stops at the
 /// first mismatch (for the mutation test).
 pub fn derive(c: &GoConsts, cal: &Calendar, quick: bool) -> Derivation {
@@ -224,14 +234,8 @@ pub fn derive(c: &GoConsts, cal: &Calendar, quick: bool) -> Derivation {
 
     out.put("format", "fastdate-gotime-1");
     out.put("go_releases", "go1.24.0 ..= go1.27.5 (date arithmetic unchanged; excerpts of go1.24.7 and go1.27.5 pinned)");
-    for (name, bytes) in [
-        ("go1.24.7", &include_bytes!("../../../research/fastdate/gotime/upstream/go1.24.7/excerpt.go")[..]),
-        ("go1.27.5", &include_bytes!("../../../research/fastdate/gotime/upstream/go1.27.5/excerpt.go")[..]),
-        ("constants", &include_bytes!("../../../research/fastdate/gotime/upstream/constants.txt")[..]),
-    ] {
-        let mut h = Sha256::new();
-        h.update(bytes);
-        out.put(&format!("sha256_{name}"), hexd(h));
+    for (name, sha256) in UPSTREAM {
+        out.put(&format!("sha256_{name}"), sha256);
     }
     for (k, v) in [
         ("absolute_years", c.absolute_years as i128),
@@ -617,4 +621,24 @@ pub fn exhaustive(cal: &Calendar, lo: u64, hi: u64, threads: usize) -> (u64, u64
         hs.into_iter().map(|h| h.join().expect("thread")).collect()
     });
     results.into_iter().fold((0, 0), |acc, r| (acc.0 + r.0, acc.1 + r.1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upstream_hashes_are_those_of_the_files() {
+        let files: [(&str, &[u8]); 3] = [
+            ("go1.24.7", include_bytes!("../../../research/fastdate/gotime/upstream/go1.24.7/excerpt.go")),
+            ("go1.27.5", include_bytes!("../../../research/fastdate/gotime/upstream/go1.27.5/excerpt.go")),
+            ("constants", include_bytes!("../../../research/fastdate/gotime/upstream/constants.txt")),
+        ];
+        let hashed = files.map(|(name, bytes)| {
+            let mut h = Sha256::new();
+            h.update(bytes);
+            (name, hexd(h))
+        });
+        assert_eq!(UPSTREAM.map(|(name, sha256)| (name, String::from(sha256))), hashed);
+    }
 }
