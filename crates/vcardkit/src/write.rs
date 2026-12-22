@@ -9,7 +9,7 @@ use crate::line::fold;
 use crate::name::split_korean_name;
 use crate::phone::{Phone, PhoneStyle, parse_phone};
 use crate::qp::qp_line;
-use crate::read::email_ok;
+use crate::read::{bare_email, email_ok};
 use crate::text::{escape_list_item, escape_text};
 
 /// The vCard version to write.
@@ -353,7 +353,7 @@ fn checked(c: &NewContact) -> Result<Checked, Vec<String>> {
             continue;
         }
         match email_ok(&e) {
-            Ok(()) => emails.push(e),
+            Ok(()) => emails.push(bare_email(&e).to_string()),
             Err(why) => errs.push(format!("이메일 주소가 아니에요(값: {e}): {why}")),
         }
     }

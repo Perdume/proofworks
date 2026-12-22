@@ -856,18 +856,23 @@ fn card(line: u32, props: Vec<Prop>, cx: &mut Ctx) -> Contact {
     c
 }
 
+/// `v` without spaces around it and `mailto:`.
+pub(crate) fn bare_email(v: &str) -> &str {
+    let v = v.trim();
+    if v.len() >= 7 && v.as_bytes()[..7].eq_ignore_ascii_case(b"mailto:") { &v[7..] } else { v }
+}
+
 /// `Err` says in Korean why `v` is not an email address.
 pub(crate) fn email_ok(v: &str) -> Result<(), &'static str> {
-    let v = v.trim();
-    let v = if v.len() >= 7 && v.as_bytes()[..7].eq_ignore_ascii_case(b"mailto:") { &v[7..] } else { v };
+    let v = bare_email(v);
     if v.is_empty() {
         return Err("비어 있어요");
     }
     if v.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err("빈칸이 있어요");
     }
-    if v.contains([',', ';', '<', '>', '"', '\\']) {
-        return Err("주소에 쓸 수 없는 글자(, ; < > \" \\)가 있어요");
+    if v.contains([',', ';', ':', '<', '>', '"', '\\', '(', ')', '[', ']']) {
+        return Err("주소에 쓸 수 없는 글자(, ; : < > \" \\ 또는 괄호)가 있어요");
     }
     let Some((local, domain)) = v.rsplit_once('@') else { return Err("'@'가 없어요") };
     if local.is_empty() || local.contains('@') {

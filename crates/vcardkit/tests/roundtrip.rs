@@ -284,11 +284,29 @@ fn every_version_has_its_own_shape() {
         assert!(r.findings.is_empty());
         assert_eq!(r.contacts[0].tels[2].value, "02-987-6543,12");
     }
-    // A backslash is no part of an address, and `\n` in one would read back as
-    // a line break.
-    c.emails = vec![String::from("corp\\new@example.com")];
-    assert_eq!(
-        vcardkit::problems(&c),
-        ["이메일 주소가 아니에요(값: corp\\new@example.com): 주소에 쓸 수 없는 글자(, ; < > \" \\)가 있어요"]
-    );
+}
+
+#[test]
+fn an_address_is_written_as_people_mail_to_it() {
+    let written = |address: &str| {
+        let mut cards = NewCards::new(Version::V30);
+        let mut c = NewContact::new("홍길동");
+        c.emails.push(String::from(address));
+        cards.contacts.push(c);
+        vcardkit::write(&cards).map(|vcf| vcardkit::read(vcf.as_bytes()).contacts[0].emails[0].value.clone())
+    };
+    for (typed, want) in [
+        ("gildong.hong+note@mail.example.co.kr", "gildong.hong+note@mail.example.co.kr"),
+        ("홍길동@회사.한국", "홍길동@회사.한국"),
+        ("mailto:gildong@example.com", "gildong@example.com"),
+    ] {
+        assert_eq!(written(typed).as_deref(), Ok(want));
+    }
+    // No part of an address: `\n` in one would read back as a line break, and
+    // nobody could mail to the last two.
+    for typed in ["corp\\new@example.com", "gildong@example.com(회사)", "E-mail:gildong@example.com"] {
+        let why = "주소에 쓸 수 없는 글자(, ; : < > \" \\ 또는 괄호)가 있어요";
+        let errs = written(typed).unwrap_err();
+        assert_eq!(errs[0].message, format!("이메일 주소가 아니에요(값: {typed}): {why}"));
+    }
 }
