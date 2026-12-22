@@ -16,7 +16,7 @@ import csv, glob, json, os, shutil, subprocess, sys, tempfile
 d = sys.argv[1]
 rep = json.load(open(os.path.join(d, 'report.json'), encoding='utf-8'))
 learned = [l.rstrip('\n').split('\t') for l in open(os.path.join(d, 'learned.txt'), encoding='utf-8') if l.strip()]
-STATUS = {'paid': '냄', 'short': '덜 냄', 'over': '더 냄', 'unpaid': '안 냄'}
+STATUS = {'paid': '냄', 'short': '덜 냄', 'over': '더 냄', 'unpaid': '안 냄', 'unknown': '모름'}
 VERDICT = {'sure': '확실', 'check': '확인 필요', 'none': '모르는 입금', 'skip': '관계없음'}
 fails, readers = [], []
 

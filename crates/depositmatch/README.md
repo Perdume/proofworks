@@ -14,8 +14,9 @@ built from the same Rust code. No dependency outside this workspace:
 인터넷뱅킹에서 받은 **거래내역** 파일(.xls, .xlsx, .csv 무엇이든)을 1번 칸에, 누가 얼마를
 내야 하는지 적힌 **명단**을 2번 칸에 놓으세요. 명단은 엑셀이나 CSV 파일이어도 되고, 엑셀에서
 복사해 붙여 넣거나 이름만 한 줄에 하나씩 적어도 됩니다(그때는 "모두가 낼 돈"을 적어 주세요).
-위쪽의 제목 줄, 아래쪽의 합계 줄은 알아서 건너뛰고, 날짜·입금액·보낸 사람·메모 열을 열
-이름으로 찾습니다. 못 찾으면 첫 줄들을 보여 주고 머리글 줄과 열을 고르게 합니다.
+낼 돈은 숫자로 적어 주세요. `3만원`이나 `면제`처럼 숫자가 아닌 칸은 짐작하지 않고 누구 것인지
+알려 줍니다. 위쪽의 제목 줄, 아래쪽의 합계 줄은 알아서 건너뛰고, 날짜·입금액·보낸 사람·메모 열을
+열 이름으로 찾습니다. 못 찾으면 첫 줄들을 보여 주고 머리글 줄과 열을 고르게 합니다.
 
 결과는 세 가지로 나뉩니다. **확실**: 입금자명이 이름이나 명단의 입금자명(보호자 이름 등)과
 같거나, 이름 옆에 `회비`, `맘`, `3월`처럼 흔한 말만 붙어 있고 금액이 맞을 때만입니다.
@@ -48,9 +49,14 @@ built from the same Rust code. No dependency outside this workspace:
   `고객명`, `참가자`, `거래처명`, `상호` …), depositor names (any number of columns: `입금자명`,
   `보호자`, `학부모`, `예금주`, `별칭`, `통장표시` …; a cell may hold several split by `, / · ; |`),
   the due (`금액`, `회비`, `수강료`, `교육비`, `원비`, `참가비`, `결제금액`, `납부액`, `청구액` …),
-  and every other column as extra values (`반`). Without a header the first name-like column is
-  the name and the first numeric one the due; `--amount` gives the due of everyone without one.
-  Rows named 합계/총계/소계/계 are skipped; the same name twice is reported.
+  and every other column as extra values (`반`). The header row is the row in the first 20 with
+  the most kinds of these headings: a title above it (`3월 회원 명단`) holds a name word too, and
+  a person may be called 박상호. The due is the heading that stands over amounts (`회비`, not
+  `회비납부여부`), else another one that ends in 비, 료, 금, 액, 세 … if only one does. Without a
+  header the name is the first column of names that differ, the due the first one of amounts from
+  100원 up. `--amount` gives the due of everyone whose amount cell is empty; one that holds no
+  amount (`3만원`, `면제`, `-`) is not guessed: it is listed with its person, and their deposits
+  are 확인 필요. Rows named 합계/총계/소계/계 are skipped; the same name twice is reported.
 - **Matching** (`matching::run`), on names normalized (NFC, full-width folded, lower case,
   only Hangul syllables, letters, digits and CJK kept):
   - *strong evidence*, in the who text and then the memo: equal to a name or depositor name;
@@ -73,8 +79,9 @@ built from the same Rust code. No dependency outside this workspace:
   sure pairs (so the order of the statement never matters); pass 2 looks for candidates against
   what pass 1 left owed. A split gives each person with a due `min(due, left)` in roster order,
   the rest to the last; people without a due share equally.
-- **Per person**: paid, status (냄, 덜 냄, 더 냄, 안 냄), the deposits it came from, the 확인
-  필요 deposits that name them, a note (`2번에 나눠 냈어요`, `60,000원 더 냈어요`).
+- **Per person**: paid, status (냄, 덜 냄, 더 냄, 안 냄; 모름 for someone who paid but whose due
+  cannot be read), the deposits it came from, the 확인 필요 deposits that name them, a note
+  (`2번에 나눠 냈어요`, `60,000원 더 냈어요`).
 - **Learned depositor names**: a decision whose who text did not name the chosen person
   plainly teaches that text (`하은맘`, `윤지후`), except bank labels (`현금입금`, `ATM`, `이자`)
   and glue-only texts. The roster copy (`--roster-out`) puts them in its `입금자명` column (or
@@ -93,14 +100,15 @@ depositmatch --inspect [--json] <거래내역> [<명단>]   the header rows and 
   --roster-out 명단.xlsx          the roster with the learned depositor names
   --json                          one line: input, ok, findings, then the page's whole result
 
-exit status: 0 everybody paid exactly and nothing waits for a choice, 1 findings or a file
-that cannot be read, 2 usage error or missing file
+exit status: 0 everybody paid exactly, every due was read and nothing waits for a choice,
+1 findings or a file that cannot be read, 2 usage error or missing file
 ```
 
 An unreadable file (empty, encrypted, not a table, no deposit column) exits 1 with the error in
 the `--json` line, as [CLI.md](../../CLI.md) says for a rejected input; the design draft had 2
-there. Findings: `depositmatch/unpaid`, `short`, `over`, `check` (medium) and `unknown` (low,
-does not make `ok` false).
+there. Findings: `depositmatch/due` (a due that is no amount), `unpaid`, `short`, `over`, `check`
+(medium), and `unknown` and `no-dues` (the roster has no dues; both low, they do not make `ok`
+false).
 
 ```console
 $ depositmatch --decide 13=11,14=12 -o 결과.xlsx --roster-out 명단2.xlsx 거래내역.xls 명단.xlsx

@@ -69,25 +69,29 @@ pub enum Status {
     Over,
     /// 안 냄.
     Unpaid,
+    /// 모름: paid something, but the roster's due cannot be read.
+    Unknown,
 }
 
 impl Status {
-    /// `paid`, `short`, `over`, `unpaid`.
+    /// `paid`, `short`, `over`, `unpaid`, `unknown`.
     pub fn id(self) -> &'static str {
         match self {
             Status::Paid => "paid",
             Status::Short => "short",
             Status::Over => "over",
             Status::Unpaid => "unpaid",
+            Status::Unknown => "unknown",
         }
     }
-    /// 냄, 덜 냄, 더 냄, 안 냄.
+    /// 냄, 덜 냄, 더 냄, 안 냄, 모름.
     pub fn ko(self) -> &'static str {
         match self {
             Status::Paid => "냄",
             Status::Short => "덜 냄",
             Status::Over => "더 냄",
             Status::Unpaid => "안 냄",
+            Status::Unknown => "모름",
         }
     }
 }
@@ -120,6 +124,8 @@ pub struct Summary {
     pub over: usize,
     /// 안 냄.
     pub unpaid: usize,
+    /// 모름.
+    pub unknown: usize,
     /// Deposits.
     pub deposits: usize,
     /// 확실.
@@ -459,8 +465,16 @@ fn hit_reason(h: &Hit, people: &[Person]) -> String {
     }
 }
 
-fn amount_reason(amount: i64, due: Option<i64>) -> (bool, String) {
-    match due {
+/// Why nothing can be said about what a person owes, when the roster's amount cell is no amount.
+fn unread_due(p: &Person) -> Option<String> {
+    p.due_text.as_ref().map(|t| format!("명단의 낼 돈('{t}')을 읽지 못했어요"))
+}
+
+fn amount_reason(amount: i64, person: &Person) -> (bool, String) {
+    if let Some(why) = unread_due(person) {
+        return (false, why);
+    }
+    match person.due {
         None => (true, String::from("명단에 낼 돈이 없어 금액은 따지지 않았어요")),
         Some(d) if amount == d => (true, format!("낼 돈({})과 같아요", won(d))),
         Some(d) if amount < d => (true, format!("낼 돈({})보다 {} 적어요", won(d), won(d - amount))),
@@ -681,7 +695,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
         }
         if named.len() == 1 {
             let p = named[0];
-            let (ok, r) = amount_reason(d.amount, people[p].due);
+            let (ok, r) = amount_reason(d.amount, &people[p]);
             let mut why = why_of(&named);
             why.push(r);
             if ok {
@@ -857,6 +871,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
             Some(0) if r.paid == 0 => Status::Paid,
             Some(d) if r.paid > d => Status::Over,
             Some(_) if r.paid > 0 => Status::Short,
+            None if r.paid > 0 && people[p].due_text.is_some() => Status::Unknown,
             None if r.paid > 0 => Status::Paid,
             _ => Status::Unpaid,
         };
@@ -872,6 +887,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
             }
             s.due_total += d;
         }
+        note.extend(unread_due(&people[p]));
         if !r.pending.is_empty() {
             note.push(format!("확인할 입금 {}건", r.pending.len()));
         }
@@ -882,6 +898,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
             Status::Short => s.short += 1,
             Status::Over => s.over += 1,
             Status::Unpaid => s.unpaid += 1,
+            Status::Unknown => s.unknown += 1,
         }
     }
     for o in &outcomes {
@@ -963,9 +980,9 @@ mod tests {
         assert_eq!(name_tag("김민수(3반)").as_deref(), Some("3반"));
         assert_eq!(name_tag("김민수"), None);
         let people = vec![
-            Person { row: 2, name: "가".into(), aliases: vec![], extra: vec![], due: Some(30000) },
-            Person { row: 3, name: "나".into(), aliases: vec![], extra: vec![], due: Some(20000) },
-            Person { row: 4, name: "다".into(), aliases: vec![], extra: vec![], due: None },
+            Person { row: 2, name: "가".into(), aliases: vec![], extra: vec![], due: Some(30000), due_text: None },
+            Person { row: 3, name: "나".into(), aliases: vec![], extra: vec![], due: Some(20000), due_text: None },
+            Person { row: 4, name: "다".into(), aliases: vec![], extra: vec![], due: None, due_text: None },
         ];
         assert_eq!(split(60000, &[0, 1], &people), vec![(0, 30000), (1, 30000)]);
         assert_eq!(split(40000, &[0, 1], &people), vec![(0, 30000), (1, 10000)]);

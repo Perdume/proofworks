@@ -93,6 +93,16 @@ pub fn roster(r: &Roster) -> Json {
         ("people", n(r.people.len())),
         ("amount", r.amount.map_or(Json::Null, money)),
         (
+            "unread",
+            Json::Arr(
+                r.people
+                    .iter()
+                    .filter_map(|p| p.due_text.as_ref().map(|t| (p, t)))
+                    .map(|(p, t)| json::obj(vec![("row", n(p.row)), ("name", json::s(&p.name)), ("due", json::s(t))]))
+                    .collect(),
+            ),
+        ),
+        (
             "duplicates",
             Json::Arr(
                 r.duplicates
@@ -139,6 +149,7 @@ pub fn matched(run: &Run) -> Json {
         ("short", n(s.short)),
         ("over", n(s.over)),
         ("unpaid", n(s.unpaid)),
+        ("unknown", n(s.unknown)),
         ("deposits", n(s.deposits)),
         ("sure", n(s.sure)),
         ("check", n(s.check)),
@@ -215,13 +226,28 @@ pub fn matched(run: &Run) -> Json {
     ])
 }
 
-/// Findings for the command line: who did not pay, paid too little or too much, deposits to
-/// check and deposits nobody on the roster made. `(rule, severity, message)`.
+/// Findings for the command line: dues that cannot be read, who did not pay, paid too little or
+/// too much, deposits to check and deposits nobody on the roster made. `(rule, severity,
+/// message)`.
 pub fn findings(run: &Run) -> Vec<(&'static str, &'static str, String)> {
     let st = &run.statement;
     let people = &run.roster.people;
     let m = &run.matched;
     let mut out = Vec::new();
+    for p in people {
+        if let Some(t) = &p.due_text {
+            let what = "숫자로 적어 주세요(낼 돈이 없으면 0)";
+            out.push((
+                "depositmatch/due",
+                "medium",
+                format!("명단 {}행 {}: 낼 돈('{t}')을 읽지 못했어요. {what}", p.row, p.name),
+            ));
+        }
+    }
+    if people.iter().all(|p| p.due.is_none() && p.due_text.is_none()) {
+        let how = "모두가 낼 돈은 --amount로 정할 수 있어요";
+        out.push(("depositmatch/no-dues", "low", format!("명단에 낼 돈이 없어 냈는지만 봤어요. {how}")));
+    }
     for (p, r) in people.iter().zip(&m.people) {
         let due = p.due.map(crate::norm::won).unwrap_or_else(|| String::from("모름"));
         match r.status {
@@ -238,7 +264,7 @@ pub fn findings(run: &Run) -> Vec<(&'static str, &'static str, String)> {
                 "medium",
                 format!("{}행 {}: 더 냄 ({} / {due})", p.row, p.name, crate::norm::won(r.paid)),
             )),
-            Status::Paid => {}
+            Status::Paid | Status::Unknown => {}
         }
     }
     for (d, o) in st.deposits.iter().zip(&m.outcomes) {
@@ -281,7 +307,7 @@ fn fill(s: Status) -> ooxml::Fill {
     match s {
         Status::Paid => ooxml::Fill::Added,
         Status::Unpaid => ooxml::Fill::Removed,
-        Status::Short | Status::Over => ooxml::Fill::Changed,
+        Status::Short | Status::Over | Status::Unknown => ooxml::Fill::Changed,
     }
 }
 
@@ -304,6 +330,7 @@ pub fn xlsx(run: &Run) -> Result<Vec<u8>, Error> {
         ("덜 냄", num(s.short as i64), true),
         ("더 냄", num(s.over as i64), true),
         ("안 냄", num(s.unpaid as i64), true),
+        ("모름(낼 돈을 읽지 못함)", num(s.unknown as i64), true),
         ("입금 건수", num(s.deposits as i64), true),
         ("확실", num(s.sure as i64), true),
         ("확인 필요", num(s.check as i64), true),
@@ -313,6 +340,9 @@ pub fn xlsx(run: &Run) -> Result<Vec<u8>, Error> {
         ("명단 사람이 낸 돈 합계", num(s.paid_total), true),
         ("입금 합계", num(s.in_total), true),
     ];
+    if s.unknown == 0 {
+        lines.retain(|l| !l.0.starts_with("모름"));
+    }
     if let Some((a, b)) = &st.period {
         lines.push(("거래 기간", format!("{a} ~ {b}"), false));
     }

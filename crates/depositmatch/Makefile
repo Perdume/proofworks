@@ -10,7 +10,8 @@
 #            statement files (.xlsx, BIFF8 .xls, HTML .xls in euc-kr, Excel 2003 XML,
 #            CP949 CSV, signed-amount CSV, UTF-16 TSV) x three rosters gives the
 #            expected verdicts and statuses (written from the truth, not from the
-#            files); decisions, learned depositor names and the next month; options;
+#            files); small months of a few lines, one for each way to put money under
+#            the wrong name; decisions, learned depositor names and the next month; options;
 #            errors; 150 random rosters with 0 wrong 확실 and order independence;
 #            8,000 mutated files without a panic; the CLI; 20,000 deposits timed
 #   readers  the result workbook and the roster copy read back by openpyxl (when
@@ -55,7 +56,7 @@ wasm:
 test:
 	@rm -rf $(T) && mkdir -p $(T)
 	$(CARGO) test -q --release -p depositmatch -- --nocapture > $(T)/test.log 2>&1 || { tail -60 $(T)/test.log; exit 1; }
-	@grep -oE '(designed month|decisions|options|errors|randomized|depositmatch robustness|command line|depositmatch timing): .*' $(T)/test.log
+	@grep -oE '(designed month|small months, [^:]*|decisions|options|errors|randomized|depositmatch robustness|command line|depositmatch timing): .*' $(T)/test.log
 
 # the CLI's workbooks and report for the readers (exit 1 = findings, expected here)
 outputs:

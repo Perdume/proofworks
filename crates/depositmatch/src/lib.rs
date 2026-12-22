@@ -143,10 +143,14 @@ pub struct Run {
 }
 
 impl Run {
-    /// Whether everybody paid exactly and no deposit waits for a choice.
+    /// Whether everybody paid exactly, no deposit waits for a choice and every due was read.
     pub fn all_clear(&self) -> bool {
         let s = &self.matched.summary;
-        s.short == 0 && s.over == 0 && s.unpaid == 0 && s.check == 0
+        s.short == 0
+            && s.over == 0
+            && s.unpaid == 0
+            && s.check == 0
+            && self.roster.people.iter().all(|p| p.due_text.is_none())
     }
 }
 

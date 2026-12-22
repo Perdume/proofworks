@@ -143,6 +143,8 @@ pub struct Person {
     pub extra: Vec<String>,
     /// Amount due, if known.
     pub due: Option<i64>,
+    /// What the amount cell says when it is no amount (`3만원`, `면제`): `due` is unknown then.
+    pub due_text: Option<String>,
 }
 
 /// A roster read from a file.
@@ -158,6 +160,8 @@ pub struct Roster {
     pub sheet: usize,
     /// Header row, 0-based, if any.
     pub header: Option<usize>,
+    /// First row that can hold a person, 0-based: below the header, or below the titles.
+    pub first: usize,
     /// Column names: the header row's texts, or column letters.
     pub names: Vec<String>,
     /// Column roles.
@@ -438,26 +442,30 @@ fn s_role(h: &str) -> Option<(SRole, usize)> {
 
 const ALIAS_WORDS: [&str; 10] =
     ["입금자", "입금인", "보호자", "학부모", "부모", "예금주", "보내는분", "별칭", "통장표시", "통장이름"];
-const NAME_WORDS: [&str; 17] = [
-    "이름",
-    "성명",
-    "회원명",
-    "학생명",
+const NAME_WORDS: [&str; 11] =
+    ["이름", "성함", "회원명", "학생명", "고객명", "거래처명", "업체명", "회사명", "아동명", "원아명", "선수명"];
+/// Name headings that people's names hold too (박상호, 성명희): only as a word of their own.
+const NAME_WORDS_ALONE: [&str; 2] = ["성명", "상호"];
+/// Headings of names that stand in other cells as well (`구분` = 원생): only as a word of their
+/// own, over a column of different values.
+const WEAK_NAME_WORDS: [&str; 15] = [
     "원생",
     "주문자",
-    "고객명",
     "구매자",
     "참가자",
-    "성함",
-    "거래처명",
-    "업체명",
-    "상호",
-    "회사명",
-    "아동명",
-    "원아명",
-    "선수명",
+    "신청자",
+    "학생",
+    "회원",
+    "선수",
+    "닉네임",
+    "팀명",
+    "거래처",
+    "업체",
+    "호수",
+    "동호수",
+    "세대",
 ];
-const AMOUNT_WORDS: [&str; 17] = [
+const AMOUNT_WORDS: [&str; 27] = [
     "금액",
     "회비",
     "수강료",
@@ -475,30 +483,93 @@ const AMOUNT_WORDS: [&str; 17] = [
     "총액",
     "합계",
     "등록비",
+    "관리비",
+    "레슨비",
+    "수업료",
+    "이용료",
+    "사용료",
+    "임대료",
+    "월세",
+    "납부금",
+    "납입금",
+    "분담금",
+];
+
+/// Endings of other headings of dues (`관리비`, `이용료`, `월세`, `3월분`), taken only over amounts.
+const DUE_ENDINGS: [&str; 12] = ["비", "료", "금", "액", "돈", "세", "대", "값", "가격", "단가", "월", "분"];
+/// What a sheet is called (`회원 명단`, `회비 납부 현황`, `이름순`), not a column.
+const TITLE_WORDS: [&str; 8] = ["명단", "명부", "목록", "현황", "출석부", "이름순", "성명순", "가나다순"];
+/// Columns about a person or a due that hold neither: `보호자 연락처`, `회원 구분`, `회비납부여부`.
+const OTHER_WORDS: [&str; 17] = [
+    "관계",
+    "연락",
+    "전화",
+    "번호",
+    "휴대",
+    "핸드폰",
+    "주소",
+    "메일",
+    "생년",
+    "생일",
+    "계좌",
+    "은행",
+    "여부",
+    "상태",
+    "확인",
+    "구분",
+    "등급",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RRole {
     Name,
+    WeakName,
     Alias,
     Amount,
+    /// An amount word somewhere in the heading (`회비 납부`, `회비 면제`).
+    WeakAmount,
 }
 
-fn r_role(h: &str) -> Option<RRole> {
-    let h = squash(h);
-    if h.is_empty() || h.chars().count() > 16 {
+/// Whether a heading holds `w` as a word of its own: `상호`, `거래처 상호`, `상호(법인명)`, `성 명`,
+/// `학생성명`, `주문자명`, but not `박상호`, `김 상호`, `성명희` or `구매자ID`.
+fn own_word(h: &str, w: &str) -> bool {
+    let mut words: Vec<&str> = h.split(|c: char| !c.is_alphanumeric()).filter(|x| !x.is_empty()).collect();
+    let spaced = squash(h);
+    if words.iter().all(|x| x.chars().count() == 1) {
+        words = vec![&spaced];
+    }
+    words.iter().enumerate().any(|(i, x)| {
+        x.match_indices(w).any(|(at, _)| {
+            let before = if at > 0 { &x[..at] } else { i.checked_sub(1).map_or("", |i| words[i]) };
+            let surname = before.chars().count() == 1 || norm::DOUBLE_SURNAMES.contains(&before);
+            !surname && ["", "명", "이름", "성명"].contains(&&x[at + w.len()..])
+        })
+    })
+}
+
+fn r_role(heading: &str) -> Option<RRole> {
+    let h = squash(heading);
+    let has = |words: &[&str]| words.iter().any(|w| h.contains(w));
+    if h.is_empty() || h.chars().count() > 16 || has(&OTHER_WORDS) {
         return None;
     }
-    if ALIAS_WORDS.iter().any(|w| h.contains(w)) {
-        return Some(RRole::Alias);
-    }
-    if NAME_WORDS.iter().any(|w| h.contains(w)) {
-        return Some(RRole::Name);
-    }
-    if AMOUNT_WORDS.iter().any(|w| h.contains(w)) {
+    // at the end (`학부모회비`, `3월 회비`) or before a unit or a month (`회비(원)`, `회비 3월`)
+    let due = |w: &&str| h.match_indices(*w).any(|(i, _)| !h[i + w.len()..].starts_with(norm::is_syllable));
+    if AMOUNT_WORDS.iter().any(due) {
         return Some(RRole::Amount);
     }
-    None
+    if has(&ALIAS_WORDS) {
+        return Some(RRole::Alias);
+    }
+    if !has(&TITLE_WORDS) {
+        if has(&NAME_WORDS) || NAME_WORDS_ALONE.iter().any(|w| own_word(heading, w)) {
+            return Some(RRole::Name);
+        }
+        if WEAK_NAME_WORDS.iter().any(|w| own_word(heading, w)) {
+            return Some(RRole::WeakName);
+        }
+    }
+    has(&AMOUNT_WORDS).then_some(RRole::WeakAmount)
 }
 
 fn texts(row: &[Cell]) -> Vec<String> {
@@ -730,8 +801,88 @@ fn name_like(s: &str) -> bool {
     (1..=20).contains(&len) && !n.chars().all(|c| c.is_ascii_digit()) && amount_text(s).is_none()
 }
 
+/// An amount someone may owe: not a running number, a telephone number or a year of birth.
+fn due_like(c: &Cell) -> bool {
+    let owed = |a| (100..=100_000_000).contains(&a) && (a == 2000 || !(1900..=2100).contains(&a));
+    !c.text.starts_with('0') && amount(c).is_some_and(owed)
+}
+
+/// The first 60 values of a column from a row on.
+fn values(rows: &[Vec<Cell>], from: usize, c: usize) -> Vec<&Cell> {
+    rows.iter().skip(from).filter_map(|r| r.get(c)).filter(|x| !x.text.is_empty()).take(60).collect()
+}
+
+/// Whether at least `tenths` in ten of the values pass.
+fn share(v: &[&Cell], tenths: usize, f: impl Fn(&Cell) -> bool) -> bool {
+    !v.is_empty() && v.iter().filter(|x| f(x)).count() * 10 >= v.len() * tenths
+}
+
+fn names_below(rows: &[Vec<Cell>], from: usize, c: usize) -> bool {
+    share(&values(rows, from, c), 8, |x| name_like(&x.text))
+}
+
+/// Whether a column's values tell the rows apart, as names do and classes (`3반`) do not.
+fn told_apart(rows: &[Vec<Cell>], from: usize, c: usize) -> bool {
+    let v = values(rows, from, c);
+    let mut texts: Vec<&str> = v.iter().map(|x| x.text.as_str()).collect();
+    texts.sort_unstable();
+    texts.dedup();
+    texts.len() * 10 >= v.len() * 8
+}
+
+/// The header row among the first 20: the one with the most kinds of headings (name, depositor
+/// name, due), for `회원 명단` and `담당자 이름 | 홍길동` above it hold a name word too. A due
+/// heading counts over numbers only; a row with an amount in it is a person's.
 fn roster_header(rows: &[Vec<Cell>]) -> Option<usize> {
-    rows.iter().take(20).position(|r| r.iter().any(|c| r_role(&c.text) == Some(RRole::Name)))
+    let mut best: Option<(usize, (usize, bool))> = None;
+    for (i, r) in rows.iter().take(20).enumerate() {
+        if r.iter().any(due_like) {
+            continue;
+        }
+        // 원생 under someone's name is a value: names stand below a heading, in the first such
+        // column or telling the rows apart
+        let first = (0..r.len()).find(|&c| names_below(rows, i + 1, c));
+        let heads = |c: usize| {
+            names_below(rows, i + 1, c)
+                && (first == Some(c) || told_apart(rows, i + 1, c))
+                && !values(rows, i + 1, c).iter().any(|y| y.text == r[c].text)
+        };
+        let (mut name, mut plain, mut alias, mut due) = (false, false, false, false);
+        for (c, x) in r.iter().enumerate() {
+            match r_role(&x.text) {
+                Some(RRole::Name) => (name, plain) = (true, true),
+                Some(RRole::WeakName) => name |= heads(c),
+                Some(RRole::Alias) => (alias, name) = (true, name || heads(c)),
+                Some(RRole::Amount) => {
+                    let digits = |y: &Cell| y.text.contains(|c: char| c.is_ascii_digit());
+                    let above = rows[..i].iter().any(|r| r.get(c).is_some_and(due_like));
+                    due |= !above && share(&values(rows, i + 1, c), 5, digits);
+                }
+                _ => {}
+            }
+        }
+        let score = (usize::from(name) + usize::from(alias) + usize::from(due), plain);
+        if (name || due) && best.is_none_or(|(_, b)| score > b) {
+            best = Some((i, score));
+        }
+    }
+    best.map(|(i, _)| i)
+}
+
+/// Rows above a list without a header that hold only its title: `회원 명단`, `3월 회비`.
+fn titles(rows: &[Vec<Cell>]) -> usize {
+    let title = |s: &str| {
+        let after_digit = |w: &str| s.match_indices(w).any(|(i, _)| s[..i].ends_with(|c: char| c.is_ascii_digit()));
+        TITLE_WORDS.iter().any(|w| squash(s).contains(w))
+            || AMOUNT_WORDS.iter().any(|w| own_word(s, w))
+            || after_digit("년")
+            || after_digit("월")
+    };
+    let alone = |r: &Vec<Cell>| {
+        let mut cells = r.iter().filter(|c| !c.text.is_empty());
+        cells.next().is_none_or(|c| title(&c.text)) && cells.next().is_none()
+    };
+    rows.iter().take_while(|r| alone(r)).count()
 }
 
 /// Split a cell of depositor names: `,` `/` `·` `;` `|` or line breaks.
@@ -754,7 +905,7 @@ pub fn roster(book: &Book, o: &RosterOpts, amount_opt: Option<i64>) -> Result<Ro
         Some(_) => return Err(no_columns(book, sheet, "고른 머리글 줄이 명단에 없어요.")),
         None => found,
     };
-    let first = header.map_or(0, |h| h + 1);
+    let first = header.map_or_else(|| titles(rows), |h| h + 1);
     let data: Vec<usize> = (first..rows.len()).filter(|&r| !empty_row(&rows[r])).collect();
     let mut names: Vec<String> = match header {
         Some(h) => texts(&rows[h]),
@@ -766,28 +917,38 @@ pub fn roster(book: &Book, o: &RosterOpts, amount_opt: Option<i64>) -> Result<Ro
             *n = format!("{}열", ooxml::col_name(c));
         }
     }
-    let mut cols = RosterCols::default();
-    if let Some(h) = header {
-        for (c, cl) in rows[h].iter().enumerate() {
-            match r_role(&cl.text) {
-                Some(RRole::Name) if cols.name.is_none() => cols.name = Some(c),
-                Some(RRole::Alias) => cols.alias.push(c),
-                Some(RRole::Amount) if cols.amount.is_none() => cols.amount = Some(c),
-                _ => {}
-            }
-        }
-    }
-    let sample: Vec<usize> = data.iter().copied().take(60).collect();
-    let share = |c: usize, f: &dyn Fn(&Cell) -> bool| {
-        let vals: Vec<&Cell> = sample.iter().filter_map(|&r| rows[r].get(c)).filter(|x| !x.text.is_empty()).collect();
-        !vals.is_empty() && vals.iter().filter(|x| f(x)).count() * 10 >= vals.len() * 8
+    let head: Vec<&str> = header.map_or_else(Vec::new, |h| rows[h].iter().map(|c| c.text.as_str()).collect());
+    let roles: Vec<Option<RRole>> = head.iter().map(|h| r_role(h)).collect();
+    let of = |r: RRole| (0..roles.len()).filter(|&c| roles[c] == Some(r)).collect::<Vec<usize>>();
+    let most = |c: usize, tenths: usize, f: &dyn Fn(&Cell) -> bool| share(&values(rows, first, c), tenths, f);
+    let mut cols = RosterCols { alias: of(RRole::Alias), ..RosterCols::default() };
+    let rest: Vec<usize> = (0..width).filter(|c| !cols.alias.contains(c)).collect();
+    // `반 | 학생 | 회비`: the names are where the values differ from row to row
+    let names_in = |v: &[usize]| {
+        let names: Vec<usize> = v.iter().copied().filter(|&c| names_below(rows, first, c)).collect();
+        names.iter().copied().find(|&c| told_apart(rows, first, c)).or(names.first().copied())
     };
-    if cols.name.is_none() {
-        cols.name = (0..width).find(|&c| !cols.alias.contains(&c) && share(c, &|x| name_like(&x.text)));
-    }
-    if cols.amount.is_none() && header.is_none() {
-        cols.amount = (0..width).find(|&c| Some(c) != cols.name && share(c, &|x| amount(x).is_some_and(|a| a > 0)));
-    }
+    let plain = of(RRole::Name);
+    cols.name = names_in(&plain)
+        .or(plain.first().copied())
+        .or_else(|| names_in(&of(RRole::WeakName)))
+        .or_else(|| names_in(&rest))
+        .or_else(|| names_in(&cols.alias));
+    cols.alias.retain(|&c| Some(c) != cols.name);
+    // `회비납부여부 | 회비`: the dues are where the amounts are, and with none anywhere, where
+    // the first plain heading says
+    let due = of(RRole::Amount);
+    let amounts = due.iter().copied().chain(of(RRole::WeakAmount)).find(|&c| most(c, 8, &|x| amount(x).is_some()));
+    let other = || {
+        let ends = |c: usize| head.get(c).is_some_and(|h| DUE_ENDINGS.iter().any(|w| squash(h).ends_with(w)));
+        let v: Vec<usize> = rest.iter().copied().filter(|&c| Some(c) != cols.name && most(c, 5, &due_like)).collect();
+        match header {
+            None => v.first().copied(),
+            // one such heading only: `1월 | 2월 | 3월` does not say which is owed
+            Some(_) => v.iter().copied().find(|&c| ends(c)).filter(|_| v.iter().filter(|&&c| ends(c)).count() == 1),
+        }
+    };
+    cols.amount = amounts.or(due.first().copied()).or_else(other);
     cols.name = opt_col(o.name, cols.name, width);
     cols.amount = opt_col(o.amount, cols.amount, width);
     if let Some(a) = &o.alias {
@@ -811,18 +972,25 @@ pub fn roster(book: &Book, o: &RosterOpts, amount_opt: Option<i64>) -> Result<Ro
         if key.is_empty() || ["합계", "총계", "소계", "계", "합", "total", "sum"].contains(&key.as_str()) {
             continue;
         }
+        // the header row again, as on every printed page
+        if head.get(name_col).is_some_and(|h| *h == name) {
+            continue;
+        }
         let aliases = cols.alias.iter().filter_map(|&c| rows[r].get(c)).flat_map(|c| split_aliases(&c.text)).collect();
         let extra = cols.extra.iter().map(|&c| rows[r].get(c).map(|x| x.text.clone()).unwrap_or_default()).collect();
-        let due = match cols.amount.and_then(|c| rows[r].get(c)).filter(|c| !c.text.is_empty()) {
-            Some(c) => amount(c).filter(|a| *a >= 0),
+        let (due, due_text) = match cols.amount.and_then(|c| rows[r].get(c)).filter(|c| !c.text.is_empty()) {
+            Some(c) => match amount(c).filter(|a| *a >= 0) {
+                Some(a) => (Some(a), None),
+                None => (None, Some(c.text.clone())),
+            },
             None => {
                 if amount_opt.is_some() {
                     used_amount = true;
                 }
-                amount_opt
+                (amount_opt, None)
             }
         };
-        people.push(Person { row: r + 1, name, aliases, extra, due });
+        people.push(Person { row: r + 1, name, aliases, extra, due, due_text });
     }
     if people.is_empty() {
         return Err(Error::new("no_rows", "명단에 사람이 없어요.").with_sheet(
@@ -853,6 +1021,7 @@ pub fn roster(book: &Book, o: &RosterOpts, amount_opt: Option<i64>) -> Result<Ro
         sheets: book.sheets.iter().map(|s| s.name.clone()).collect(),
         sheet,
         header,
+        first,
         names,
         cols,
         rows: data.len(),
