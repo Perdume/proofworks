@@ -36,6 +36,7 @@ mod chars;
 mod check;
 mod context;
 mod csv;
+mod fold;
 mod mask;
 mod name;
 mod scan;

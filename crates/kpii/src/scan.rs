@@ -3,8 +3,8 @@
 use alloc::vec::Vec;
 
 use crate::chars::*;
-use crate::check::{bizno_ok, card_iin_ok, ean13_ok, luhn_ok, rrn_check_ok, valid_date};
-use crate::context::{self, Ctx};
+use crate::check::{bizno_ok, card_iin_ok, company_ok, ean13_ok, luhn_ok, rrn_check_ok, valid_date};
+use crate::context::{self, Ctx, Owner};
 use crate::{Confidence, Finding, Kind, Options, Reason};
 
 pub(crate) struct Scanner<'a> {
@@ -35,6 +35,21 @@ impl<'a> Scanner<'a> {
 
 /// Scan `text[lo..hi]`; context words are looked for inside that range and in `hint`.
 pub(crate) fn scan_region(text: &str, lo: usize, hi: usize, hint: &str, opts: &Options) -> Vec<Finding> {
+    let Some(f) = crate::fold::fold(&text[lo..hi]) else { return scan_ascii(text, lo, hi, hint, opts) };
+    let b = &text.as_bytes()[lo..hi];
+    let mut out = scan_ascii(&f.text, 0, f.text.len(), hint, opts);
+    for x in &mut out {
+        let (start, end) = f.span(b, x.start, x.end);
+        if x.detail > 0 {
+            x.detail = f.span(b, x.start, x.start + x.detail).1 - start;
+        }
+        (x.start, x.end) = (lo + start, lo + end);
+    }
+    out
+}
+
+/// [`scan_region`] of a text whose numbers are written in ASCII.
+fn scan_ascii(text: &str, lo: usize, hi: usize, hint: &str, opts: &Options) -> Vec<Finding> {
     let b = text.as_bytes();
     let mut s = Scanner { b, lo, hi, hint: hint.as_bytes(), opts, out: Vec::new() };
     let mut i = lo;
@@ -169,7 +184,7 @@ fn numeric(s: &mut Scanner, i: usize) {
     if s.on(Kind::Phone) {
         excel_phone(s, i);
     }
-    if s.on(Kind::Rrn) {
+    if s.on(Kind::Rrn) || s.on(Kind::Frn) {
         excel_rrn(s, i);
     }
 }
@@ -180,31 +195,68 @@ fn rrn(s: &mut Scanner, i: usize) {
     let (b, hi) = (s.b, s.hi);
     let e1 = digit_run(b, hi, i);
     let (end, sep) = match e1 - i {
-        13 => (e1, false),
+        13 => (float_end(b, hi, e1), Gap::None),
         6 => {
-            let l = sep_len(b, hi, e1, DASH | SPACE);
-            if l == 0 {
-                return;
-            }
+            let (sep, l) = gap(b, hi, e1);
             let e2 = digit_run(b, hi, e1 + l);
-            if e2 - (e1 + l) != 7 {
+            if matches!(sep, Gap::None | Gap::Dot) || e2 - (e1 + l) != 7 {
                 return;
             }
-            (e2, true)
+            (Some(e2), sep)
         }
+        1 => match boxes(b, s.lo, hi, i) {
+            Some((e, sep)) => (Some(e), sep),
+            None => return,
+        },
         _ => return,
     };
-    if !right_ok(b, hi, end) {
-        return;
-    }
+    let Some(end) = end.filter(|&e| sep == Gap::None || right_ok(b, hi, e)) else { return };
     let mut d = [0u8; 13];
     digits_of(b, i, end, &mut d);
     rrn_digits(s, i, end, &d, sep, false);
 }
 
-/// Judge 13 digits as a registration number. `header` is set for a table cell
-/// under a 주민번호 column whose leading zero was lost.
-fn rrn_digits(s: &mut Scanner, i: usize, end: usize, d: &[u8; 13], sep: bool, excel: bool) {
+/// The right edge of a run of digits that may have been stored as a float (`9001011234568.0`).
+fn float_end(b: &[u8], hi: usize, e: usize) -> Option<usize> {
+    let zero = e + 2 <= hi && &b[e..e + 2] == b".0" && !is_digit(b, hi, e + 2) && right_ok(b, hi, e + 2);
+    (zero || right_ok(b, hi, e)).then_some(e)
+}
+
+/// Thirteen digits set apart one by one, as in the boxes of a form: their end and what
+/// stands after the sixth. `None` for a part of a longer row.
+fn boxes(b: &[u8], lo: usize, hi: usize, i: usize) -> Option<(usize, Gap)> {
+    let single = |p: usize| is_digit(b, hi, p) && !is_digit(b, hi, p + 1) && (p == lo || !b[p - 1].is_ascii_digit());
+    let mut p = i;
+    while p > lo && b[p - 1] == b' ' && i - p < 4 {
+        p -= 1;
+    }
+    if p < i && p > lo && single(p - 1) {
+        return None;
+    }
+    let mut sep = Gap::Wide;
+    p = i;
+    for k in 1..=13 {
+        let (g, l) = gap(b, hi, p + 1);
+        let spaces = g != Gap::None && l <= 3 && b[p + 1..p + 1 + l].iter().all(|&c| c == b' ');
+        if k == 13 {
+            return (!(spaces && single(p + 1 + l))).then_some((p + 1, sep));
+        }
+        if k == 6 && matches!(g, Gap::Dash | Gap::SpacedDash) {
+            sep = g;
+        } else if !spaces {
+            return None;
+        }
+        p += 1 + l;
+        if !single(p) {
+            return None;
+        }
+    }
+    None
+}
+
+/// Judge 13 digits as a registration number. `excel` is set for a table cell
+/// under a 주민번호 column whose leading zeros were lost.
+fn rrn_digits(s: &mut Scanner, i: usize, end: usize, d: &[u8; 13], sep: Gap, excel: bool) {
     let yy = d[0] as u32 * 10 + d[1] as u32;
     let mm = d[2] as u32 * 10 + d[3] as u32;
     let dd = d[4] as u32 * 10 + d[5] as u32;
@@ -216,7 +268,8 @@ fn rrn_digits(s: &mut Scanner, i: usize, end: usize, d: &[u8; 13], sep: bool, ex
         _ => return,
     };
     let year = century + yy;
-    if !valid_date(year, mm, dd) || year > s.opts.latest_birth_year as u32 {
+    // the numbers began in 1968: nobody born before 1860 has one
+    if !valid_date(year, mm, dd) || year < 1860 || year > s.opts.latest_birth_year as u32 {
         return;
     }
     let foreign = (5..=8).contains(&g);
@@ -225,28 +278,42 @@ fn rrn_digits(s: &mut Scanner, i: usize, end: usize, d: &[u8; 13], sep: bool, ex
         return;
     }
     let ok = rrn_check_ok(d, foreign);
-    let ctx = s.ctx(i, if foreign { context::FRN } else { context::RRN });
-    if ctx == Ctx::Neg && !excel {
-        return;
-    }
-    let pos = ctx == Ctx::Pos;
     // 1800s births only with a valid check digit (they predate the reform anyway).
     if century == 1800 && !ok {
-        return;
-    }
-    // Korean product barcodes (EAN-13, prefix 880) read as 1988 birth dates.
-    if !sep && !pos && d[0] == 8 && d[1] == 8 && d[2] == 0 && ean13_ok(d) {
         return;
     }
     // Numbers issued since 2020-10 have random last six digits, so a check
     // digit that happens to match proves nothing for those birth dates.
     let post_reform = year > 2020 || (year == 2020 && mm >= 10);
     let evidence = ok && !post_reform;
+    let dash = matches!(sep, Gap::Dash | Gap::SpacedDash);
+    let (mut ctx, owner) = context::registration(s.b, s.lo, i, s.hint, foreign);
+    // 법인등록번호 has the same shape. Its own check digit tells it apart where the label does
+    // not; under its label only a number that fails that one and passes ours is a person's.
+    let company = company_ok(d);
+    match owner {
+        Owner::Company if !evidence || company => return,
+        Owner::Company => ctx = Ctx::Neg,
+        Owner::Unknown if company && !ok && !post_reform => return,
+        _ if ctx == Ctx::Neg && !excel && !(dash && evidence) => return,
+        _ => {}
+    }
+    let pos = ctx == Ctx::Pos;
+    if sep == Gap::Wide && !pos {
+        return;
+    }
+    // Korean product barcodes (EAN-13, prefix 880) read as 1988 birth dates.
+    if sep == Gap::None && !pos && d[0] == 8 && d[1] == 8 && d[2] == 0 && ean13_ok(d) {
+        return;
+    }
     let (conf, reason) = if excel {
         (if evidence { Confidence::High } else { Confidence::Medium }, Reason::ExcelZero)
     } else if pos {
         (Confidence::High, if ok { Reason::RrnChecksum } else { Reason::RrnNoChecksum })
-    } else if sep {
+    } else if ctx == Ctx::Neg {
+        // the check digit against another word (`고객번호 900101-1234568`)
+        (Confidence::Medium, Reason::RrnChecksum)
+    } else if sep != Gap::None {
         // 900101-1234567: the separator says "registration number"
         (if evidence { Confidence::High } else { Confidence::Medium }, if ok { Reason::RrnChecksum } else { Reason::RrnNoChecksum })
     } else if evidence && century != 1800 {
@@ -259,22 +326,24 @@ fn rrn_digits(s: &mut Scanner, i: usize, end: usize, d: &[u8; 13], sep: bool, ex
     s.push(i, end, kind, conf, reason, 0);
 }
 
-/// A 12-digit cell under a 주민번호 header: the spreadsheet stored it as a
-/// number and dropped the leading 0 of a 2000s birth date.
+/// A cell under a 주민번호 header that the spreadsheet stored as a number, without the
+/// leading zeros of a birth date in 2000-2009: 12 digits, for 2000 itself 11 or 10.
 fn excel_rrn(s: &mut Scanner, i: usize) {
     if s.hint.is_empty() || i != s.lo {
         return;
     }
     let e = digit_run(s.b, s.hi, i);
-    if e - i != 12 || e != s.hi {
-        return;
-    }
-    if s.ctx(i, context::RRN) != Ctx::Pos {
+    let n = e - i;
+    if !(10..=12).contains(&n) || !(e == s.hi || &s.b[e..s.hi] == b".0") {
         return;
     }
     let mut d = [0u8; 13];
-    digits_of(s.b, i, e, &mut d[1..]);
-    rrn_digits(s, i, e, &d, false, true);
+    digits_of(s.b, i, e, &mut d[13 - n..]);
+    let (ctx, owner) = context::registration(s.b, s.lo, i, s.hint, false);
+    // the shorter ones look like phone and business numbers: the header must say whose it is
+    if ctx == Ctx::Pos && (n == 12 || (owner == Owner::Person && matches!(d[6], 3 | 4 | 7 | 8))) {
+        rrn_digits(s, i, e, &d, Gap::None, true);
+    }
 }
 
 // ---------------------------------------------------------------- 전화번호
@@ -321,8 +390,8 @@ fn parse_phone(b: &[u8], hi: usize, j: usize, implicit_zero: bool, paren: bool) 
         if rest == 7 || rest == 8 {
             (rest - 4, run_end)
         } else if rest == 3 || rest == 4 {
-            let l = sep_len(b, hi, run_end, DASH | SPACE | DOT);
-            if l == 0 {
+            let (g, l) = gap(b, hi, run_end);
+            if matches!(g, Gap::None | Gap::Wide) {
                 return None;
             }
             let e = digit_run(b, hi, run_end + l);
@@ -336,12 +405,11 @@ fn parse_phone(b: &[u8], hi: usize, j: usize, implicit_zero: bool, paren: bool) 
         }
     } else {
         // separator after the area code
-        let mut l = sep_len(b, hi, area_end, DASH | SPACE | DOT);
-        if paren && l == 0 && at(area_end) == b')' {
-            l = 1 + (at(area_end + 1) == b' ') as usize;
+        let (g, mut l) = gap(b, hi, area_end);
+        if paren && at(area_end) == b')' {
+            l = 1 + gap(b, hi, area_end + 1).1;
             used_paren = true;
-        }
-        if l == 0 {
+        } else if matches!(g, Gap::None | Gap::Wide) {
             return None;
         }
         seps = true;
@@ -349,8 +417,8 @@ fn parse_phone(b: &[u8], hi: usize, j: usize, implicit_zero: bool, paren: bool) 
         let me = digit_run(b, hi, ms);
         let ml = me - ms;
         if ml == 3 || ml == 4 {
-            let l2 = sep_len(b, hi, me, DASH | SPACE | DOT);
-            if l2 == 0 {
+            let (g, l2) = gap(b, hi, me);
+            if matches!(g, Gap::None | Gap::Wide) {
                 return None;
             }
             let e = digit_run(b, hi, me + l2);
@@ -410,10 +478,15 @@ fn intl_phone(s: &mut Scanner, i: usize) {
         return;
     }
     let mut p = i + 3;
-    p += sep_len(b, hi, p, DASH | SPACE | DOT);
+    if p + 4 <= hi && matches!(b[p], b'-' | b' ' | b'.') && &b[p + 1..p + 4] == b"(0)" {
+        p += 1;
+    }
     if p + 3 <= hi && &b[p..p + 3] == b"(0)" {
         p += 3;
-        p += sep_len(b, hi, p, DASH | SPACE | DOT);
+    }
+    match gap(b, hi, p) {
+        (Gap::Wide, _) => return,
+        (_, l) => p += l,
     }
     let zero = p < hi && b[p] == b'0';
     if let Some(m) = parse_phone(b, hi, p, !zero, false) {
@@ -448,25 +521,24 @@ fn excel_phone(s: &mut Scanner, i: usize) {
 
 // ---------------------------------------------------------------- 카드번호
 
-/// Digit groups separated by one uniform separator (`-` or space, or none).
-fn groups(b: &[u8], hi: usize, i: usize, seps: &[u8], out: &mut [(usize, usize)]) -> usize {
+const DASHES: &[Gap] = &[Gap::Dash, Gap::SpacedDash];
+const DASHES_OR_SPACE: &[Gap] = &[Gap::Dash, Gap::SpacedDash, Gap::Space];
+
+/// Digit groups separated by one uniform separator of `seps`, or none.
+fn groups(b: &[u8], hi: usize, i: usize, seps: &[Gap], out: &mut [(usize, usize)]) -> usize {
     let mut n = 0;
     let mut p = i;
-    let mut sep: Option<u8> = None;
+    let mut sep = Gap::None;
     loop {
         let e = digit_run(b, hi, p);
         out[n] = (p, e);
         n += 1;
-        if n == out.len() || e + 1 >= hi {
+        let (g, l) = gap(b, hi, e);
+        if n == out.len() || !seps.contains(&g) || (n > 1 && g != sep) {
             break;
         }
-        let c = b[e];
-        if seps.contains(&c) && sep.is_none_or(|x| x == c) && b[e + 1].is_ascii_digit() {
-            sep = Some(c);
-            p = e + 1;
-        } else {
-            break;
-        }
+        sep = g;
+        p = e + l;
     }
     n
 }
@@ -474,7 +546,7 @@ fn groups(b: &[u8], hi: usize, i: usize, seps: &[u8], out: &mut [(usize, usize)]
 fn card(s: &mut Scanner, i: usize) {
     let (b, hi) = (s.b, s.hi);
     let mut g = [(0, 0); 5];
-    let n = groups(b, hi, i, b"- ", &mut g);
+    let n = groups(b, hi, i, DASHES_OR_SPACE, &mut g);
     let mut lens = [0usize; 5];
     for k in 0..n {
         lens[k] = g[k].1 - g[k].0;
@@ -530,7 +602,7 @@ const BANK_LAYOUTS: &[&[usize]] = &[
 fn account(s: &mut Scanner, i: usize) {
     let (b, hi) = (s.b, s.hi);
     let mut g = [(0, 0); 5];
-    let n = groups(b, hi, i, b"-", &mut g);
+    let n = groups(b, hi, i, DASHES, &mut g);
     let end = g[n - 1].1;
     if !right_ok(b, hi, end) {
         return;
@@ -576,7 +648,7 @@ fn account(s: &mut Scanner, i: usize) {
 fn bizno(s: &mut Scanner, i: usize) {
     let (b, hi) = (s.b, s.hi);
     let mut g = [(0, 0); 3];
-    let n = groups(b, hi, i, b"-", &mut g);
+    let n = groups(b, hi, i, DASHES, &mut g);
     let mut la = [0usize; 3];
     for k in 0..n {
         la[k] = g[k].1 - g[k].0;
@@ -625,7 +697,7 @@ fn region_before(b: &[u8], lo: usize, i: usize) -> Option<usize> {
 fn license(s: &mut Scanner, i: usize) {
     let (b, hi) = (s.b, s.hi);
     let mut g = [(0, 0); 4];
-    let n = groups(b, hi, i, b"- ", &mut g);
+    let n = groups(b, hi, i, DASHES_OR_SPACE, &mut g);
     let mut lens = [0usize; 4];
     for k in 0..n {
         lens[k] = g[k].1 - g[k].0;

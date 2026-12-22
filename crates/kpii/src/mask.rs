@@ -218,13 +218,22 @@ pub fn mask_one(kind: Kind, value: &str, detail: usize, style: Style) -> String 
     }
 }
 
-/// Replace the ASCII digits whose index (among digits) satisfies `hide`.
+/// The value of an ASCII or a full-width digit.
+fn digit(c: char) -> Option<u8> {
+    match c {
+        '0'..='9' => Some(c as u8 - b'0'),
+        '０'..='９' => Some((c as u32 - '０' as u32) as u8),
+        _ => None,
+    }
+}
+
+/// Replace the digits whose index (among digits) satisfies `hide`.
 fn hide_digits(v: &str, hide: impl Fn(usize, usize) -> bool) -> String {
-    let n = v.bytes().filter(u8::is_ascii_digit).count();
+    let n = v.chars().filter_map(digit).count();
     let mut k = 0;
     v.chars()
         .map(|c| {
-            if c.is_ascii_digit() {
+            if digit(c).is_some() {
                 let h = hide(k, n);
                 k += 1;
                 if h { '*' } else { c }
@@ -236,7 +245,7 @@ fn hide_digits(v: &str, hide: impl Fn(usize, usize) -> bool) -> String {
 }
 
 fn digits(v: &str) -> Vec<u8> {
-    v.bytes().filter(u8::is_ascii_digit).map(|c| c - b'0').collect()
+    v.chars().filter_map(digit).collect()
 }
 
 /// The 국번 (middle part) of a phone number, as digit indices.

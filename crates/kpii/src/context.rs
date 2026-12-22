@@ -21,7 +21,7 @@ pub(crate) const NEG: &[&str] = &[
 ];
 
 pub(crate) const RRN: &[&str] = &["주민", "등록번호", "생년월일", "rrn", "jumin"];
-pub(crate) const FRN: &[&str] = &["외국인", "등록번호", "체류"];
+pub(crate) const FRN: &[&str] = &["외국인", "주민", "등록번호", "체류", "rrn", "jumin"];
 pub(crate) const PHONE: &[&str] = &[
     "전화", "연락처", "연락", "휴대", "핸드폰", "폰", "tel", "phone", "mobile", "hp", "팩스", "fax", "문자", "카톡",
 ];
@@ -154,19 +154,92 @@ fn filter_of(pos: &[&str]) -> &'static Filter {
 
 const ALL_F: Filter = Filter([u64::MAX; 64]);
 
-/// The context of a candidate starting at `start`: the nearest context word in
-/// the `WINDOW` bytes before it on the same line (positive words `pos`, or
-/// the shared negative words), else the `hint` (a table header).
-pub(crate) fn context(b: &[u8], lo: usize, start: usize, hint: &[u8], pos: &[&str]) -> Ctx {
+/// The `WINDOW` bytes before `start` on the same line.
+fn window(b: &[u8], lo: usize, start: usize) -> &[u8] {
     let mut s = ceil_boundary(b, start.saturating_sub(WINDOW).max(lo));
     if let Some(nl) = b[s..start].iter().rposition(|&c| c == b'\n') {
         s += nl + 1;
     }
+    &b[s..start]
+}
+
+/// The context of a candidate starting at `start`: the nearest context word in
+/// the [`window`] before it (positive words `pos`, or the shared negative
+/// words), else the `hint` (a table header).
+pub(crate) fn context(b: &[u8], lo: usize, start: usize, hint: &[u8], pos: &[&str]) -> Ctx {
     let pf = filter_of(pos);
-    match nearest(&b[s..start], pos, pf) {
+    match nearest(window(b, lo, start), pos, pf) {
         Ctx::None if !hint.is_empty() => nearest(hint, pos, pf),
         c => c,
     }
+}
+
+/// Whose registration number a label names. 주민등록번호 and 법인등록번호 have the same shape.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Owner {
+    Person,
+    Company,
+    /// No such label, a bare 등록번호, or one for both (`주민(법인)등록번호`).
+    Unknown,
+}
+
+/// What a label ending in 번호 is made of besides the words that say whose it is.
+const LABEL_PARTS: &[&str] = &["번호", "등록", "등기", "사업자", " ", "(", ")", "/", "·", ","];
+
+/// The label that ends with the last 번호 of `t`: its owner and its start and end.
+fn last_label(t: &[u8]) -> Option<(Owner, usize, usize)> {
+    let end = t.windows(6).rposition(|w| w == "번호".as_bytes())? + 6;
+    let (mut s, mut person, mut company) = (end, false, false);
+    loop {
+        let has = |w: &&str| t[..s].ends_with(w.as_bytes());
+        if let Some(w) = ["주민", "외국인"].iter().find(|w| has(w)) {
+            person = true;
+            s -= w.len();
+        } else if has(&"법인") {
+            company = true;
+            s -= 6;
+        } else if let Some(w) = LABEL_PARTS.iter().find(|w| has(w)) {
+            s -= w.len();
+        } else {
+            break;
+        }
+    }
+    let owner = match (person, company) {
+        (true, false) => Owner::Person,
+        (false, true) => Owner::Company,
+        _ => Owner::Unknown,
+    };
+    Some((owner, s, end))
+}
+
+/// [`context`] of a resident (`foreign`: a foreigner's) number, and whose number the label
+/// before it or the header says it is.
+pub(crate) fn registration(b: &[u8], lo: usize, start: usize, hint: &[u8], foreign: bool) -> (Ctx, Owner) {
+    let win = window(b, lo, start);
+    // a label belongs to the first number after it
+    let near = last_label(win).filter(|l| win[l.2..].iter().filter(|c| c.is_ascii_digit()).count() < 6);
+    // a header names all that its column holds (`주민번호/학번`)
+    let mut header = Owner::Unknown;
+    let mut t = hint;
+    while let Some((o, s, _)) = last_label(t) {
+        header = match (header, o) {
+            (Owner::Unknown, o) | (o, Owner::Unknown) => o,
+            (a, b) if a == b => a,
+            _ => {
+                header = Owner::Unknown;
+                break;
+            }
+        };
+        t = &t[..s];
+    }
+    let (pos, pf) = if foreign { (FRN, &FRN_F) } else { (RRN, &RRN_F) };
+    let ctx = match nearest(win, pos, pf) {
+        Ctx::None if header == Owner::Person => Ctx::Pos,
+        Ctx::None => nearest(hint, pos, pf),
+        c => c,
+    };
+    let owner = near.map_or(Owner::Unknown, |l| l.0);
+    (ctx, if owner == Owner::Unknown { header } else { owner })
 }
 
 /// Does one of `words` appear within `len` bytes after `end` on the same line?

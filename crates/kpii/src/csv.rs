@@ -24,7 +24,9 @@ pub fn header_kind(h: &str) -> Option<Kind> {
     if has(&["외국인등록", "외국인번호"]) {
         return Some(Kind::Frn);
     }
-    if has(&["주민번호", "주민등록", "주민no", "rrn"]) {
+    // `주민(외국인)등록번호`, `주민/사업자번호`
+    let shared = || t.contains("번호") && t.split("주민").skip(1).any(|r| !r.starts_with(char::is_alphanumeric));
+    if has(&["주민번호", "주민등록", "주민no", "rrn"]) || shared() {
         return Some(Kind::Rrn);
     }
     if has(&["이메일", "메일", "email"]) {
@@ -73,22 +75,19 @@ pub fn header_kind(h: &str) -> Option<Kind> {
     None
 }
 
-fn trim(b: &[u8], mut s: usize, mut e: usize) -> (usize, usize) {
-    while s < e && (b[s] == b' ' || b[s] == b'\t') {
-        s += 1;
-    }
-    while e > s && (b[e - 1] == b' ' || b[e - 1] == b'\t' || b[e - 1] == b'\r') {
-        e -= 1;
-    }
-    (s, e)
+/// The range without the white space (a no-break space too) and byte order mark around it.
+fn trim(text: &str, s: usize, e: usize) -> (usize, usize) {
+    let blank = |c: char| c.is_whitespace() || c == '\u{feff}';
+    let t = text[s..e].trim_start_matches(blank);
+    let s = e - t.len();
+    (s, s + t.trim_end_matches(blank).len())
 }
 
 const EMPTY: &[&str] = &["-", "없음", "미상", "해당없음", "n/a", "na", "null", "none", "x", "."];
 
 /// Scan the cell `text[lo..hi]` of a column whose header is `header`.
 pub(crate) fn cell_region(text: &str, lo: usize, hi: usize, header: &str, opts: &Options, out: &mut Vec<Finding>) {
-    let b = text.as_bytes();
-    let (lo, hi) = trim(b, lo, hi);
+    let (lo, hi) = trim(text, lo, hi);
     if lo >= hi {
         return;
     }
@@ -168,7 +167,8 @@ fn delimiter(b: &[u8]) -> u8 {
     [b',', b'\t', b';'][m]
 }
 
-/// Split a CSV/TSV text into cells (RFC 4180 quoting).
+/// Split a CSV/TSV text into cells (RFC 4180 quoting). A cell whose quotes do not enclose
+/// all of it (`"홍길동" 과장`, a quote that is never closed) is taken as it stands.
 pub fn cells(text: &str) -> (u8, Vec<CsvCell>) {
     let b = text.as_bytes();
     let d = delimiter(b);
@@ -179,7 +179,14 @@ pub fn cells(text: &str) -> (u8, Vec<CsvCell>) {
         return (d, v);
     }
     loop {
-        let (s, e);
+        let end = |mut j: usize| {
+            while j < b.len() && b[j] != d && b[j] != b'\n' {
+                j += 1;
+            }
+            j
+        };
+        let mut from = i;
+        let mut quoted = None;
         if i < b.len() && b[i] == b'"' {
             let mut j = i + 1;
             while j < b.len() {
@@ -192,21 +199,18 @@ pub fn cells(text: &str) -> (u8, Vec<CsvCell>) {
                 }
                 j += 1;
             }
-            s = i + 1;
-            e = j.min(b.len());
-            i = (j + 1).min(b.len());
-            while i < b.len() && b[i] != d && b[i] != b'\n' {
-                i += 1;
+            if j < b.len() {
+                from = j + 1;
+                quoted = Some((i + 1, j));
             }
-        } else {
-            let mut j = i;
-            while j < b.len() && b[j] != d && b[j] != b'\n' {
-                j += 1;
-            }
-            s = i;
-            e = if j > i && b[j - 1] == b'\r' { j - 1 } else { j };
-            i = j;
         }
+        let j = end(from);
+        let (s, e) = match quoted.filter(|_| b[from..j].iter().all(|c| matches!(c, b' ' | b'\t' | b'\r'))) {
+            Some(q) => q,
+            None if j > i && b[j - 1] == b'\r' => (i, j - 1),
+            None => (i, j),
+        };
+        i = j;
         v.push(CsvCell { row, col, start: s, end: e });
         if i >= b.len() {
             break;
