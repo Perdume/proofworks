@@ -1,0 +1,40 @@
+[package]
+name = "copycheck"
+version = "0.1.0"
+description = "Find the passages students copied from one another: assignments as HWP, HWPX, DOCX, ODT, PDF or text (or a ZIP of them), compared offline with winnowing fingerprints, the assignment handout left out; CLI, Excel list and an offline single-file web app"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/copycheck"
+publish = false
+keywords = ["plagiarism", "korean", "hwp", "winnowing", "teacher"]
+categories = ["command-line-utilities", "text-processing"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: some of these names are also on crates.io (GAPS.md G4)
+simdoc = { version = "=0.1.0", path = "../simdoc", default-features = false }
+doctext = { version = "=0.1.0", path = "../doctext", default-features = false }
+hwp5read = { version = "=0.1.0", path = "../hwp5read", default-features = false }
+pdfpages = { version = "=0.1.0", path = "../pdfpages", default-features = false }
+pdftext = { version = "=0.1.0", path = "../pdftext", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit" }
+hanenc = { version = "=0.1.0", path = "../hanenc" }
+ooxml = { version = "=0.1.0", path = "../ooxml" }
+
+[dev-dependencies]
+# Test only: the same class written as Word and Hangul files by the workspace's own writers,
+# and the Excel list read back with an independent reader.
+docxwrite = { version = "=0.1.0", path = "../docxwrite", default-features = false }
+hwpxwrite = { version = "=0.1.0", path = "../hwpxwrite", default-features = false }
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }
+
+[[bin]]
+name = "copycheck"
+path = "src/main.rs"

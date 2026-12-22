@@ -1,0 +1,11 @@
+# The pairs of the test class with the assignment sheet left out (k = 12, w = 8, min_shared 2):
+# student, student, shared characters, passages, shared fingerprints, copied through
+# s01→s03: two sentences as they are; s02→s05: a sentence with its spaces taken out and a comma
+# and an exclamation mark added; s04→s07: a paragraph; s04→s06 and s04→s08: two overlapping
+# pieces of one paragraph, so s06–s08 share only what both took from s04 (copied through s04).
+s04	s07	65	1	13	-
+s04	s06	63	1	10	-
+s01	s03	59	1	13	-
+s04	s08	58	1	9	-
+s06	s08	31	1	3	s04
+s02	s05	29	1	4	-

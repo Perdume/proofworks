@@ -1,0 +1,427 @@
+//! Reading one assignment file into the text that is compared: what kind of file it is (by its
+//! bytes, not its name), unpacking the package with zipkit, text files through hanenc, the body
+//! through doctext, Hangul's binary format through hwp5read and PDF through pdfpages + pdftext.
+//!
+//! Adapted from doccompare's `input.rs` (this bundle cannot depend on doccompare: both export
+//! the same WASM symbols). The differences: tracked changes are always accepted (the text as
+//! submitted), page headers and footers are left out (they are a page's margin, not the
+//! student's writing), and footnotes and endnotes come after the body.
+
+use doctext::{Block, Doc, NoteKind, Para, Table};
+use zipkit::read::Archive;
+
+/// What was read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
+    Docx,
+    Hwpx,
+    /// Hangul's binary format (HWP 5.0), read by hwp5read.
+    Hwp,
+    Odt,
+    Txt,
+    /// A PDF file, read by pdftext (paragraphs rebuilt from its lines).
+    Pdf,
+}
+
+impl Format {
+    pub fn id(self) -> &'static str {
+        match self {
+            Format::Docx => "docx",
+            Format::Hwpx => "hwpx",
+            Format::Hwp => "hwp",
+            Format::Odt => "odt",
+            Format::Txt => "txt",
+            Format::Pdf => "pdf",
+        }
+    }
+
+    pub fn label_ko(self) -> &'static str {
+        match self {
+            Format::Docx => "워드 문서",
+            Format::Hwpx => "한글 문서(HWPX)",
+            Format::Hwp => "한글 문서(HWP)",
+            Format::Odt => "ODT 문서",
+            Format::Txt => "텍스트 파일",
+            Format::Pdf => "PDF",
+        }
+    }
+}
+
+/// Why a file is not compared, in words for the teacher who dropped it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LoadError {
+    /// Hangul 97 and older (HWP 3.0).
+    Hwp3,
+    /// A Hangul document locked by its author (password, distribution, DRM): hwp5read's
+    /// sentence.
+    Locked(String),
+    /// Old binary Word file (.doc).
+    Doc,
+    /// A PDF whose pages are pictures only (a scan): no text to compare.
+    PdfScanned,
+    /// A PDF with no text and no pictures.
+    PdfEmpty,
+    /// A PDF protected with a password.
+    PdfLocked,
+    /// A PDF that pdfpages cannot read (its reason).
+    PdfBroken(String),
+    /// An Office file protected with a password.
+    Encrypted,
+    Spreadsheet,
+    Presentation,
+    Rtf,
+    Image,
+    /// A ZIP archive inside a ZIP archive (only one level is unpacked).
+    NestedZip,
+    /// A file in a ZIP archive that has a password.
+    ZipEncrypted,
+    /// The package or its XML is damaged.
+    Broken(String),
+    /// Bytes that are not text.
+    Binary,
+    /// A document with no letters or digits in it.
+    Empty,
+    /// Over the size limit.
+    TooBig,
+}
+
+impl LoadError {
+    pub fn id(&self) -> &'static str {
+        match self {
+            LoadError::Hwp3 => "hwp3",
+            LoadError::Locked(_) => "locked",
+            LoadError::Doc => "doc",
+            LoadError::PdfScanned => "pdf-scanned",
+            LoadError::PdfEmpty => "pdf-empty",
+            LoadError::PdfLocked => "pdf-locked",
+            LoadError::PdfBroken(_) => "pdf-broken",
+            LoadError::Encrypted => "encrypted",
+            LoadError::Spreadsheet => "spreadsheet",
+            LoadError::Presentation => "presentation",
+            LoadError::Rtf => "rtf",
+            LoadError::Image => "image",
+            LoadError::NestedZip => "nested-zip",
+            LoadError::ZipEncrypted => "zip-encrypted",
+            LoadError::Broken(_) => "broken",
+            LoadError::Binary => "binary",
+            LoadError::Empty => "empty",
+            LoadError::TooBig => "too-big",
+        }
+    }
+
+    /// One or two sentences: what the file is and what to do.
+    pub fn message_ko(&self) -> String {
+        if let LoadError::Locked(m) = self {
+            return m.clone();
+        }
+        String::from(match self {
+            LoadError::Hwp3 => {
+                "한글 97 이전에 만든 아주 옛 한글 파일이에요. 한글에서 [파일 → 다른 이름으로 저장하기]로 'HWPX 문서'나 '한글 문서(.hwp)'로 다시 저장하면 비교할 수 있어요."
+            }
+            LoadError::Locked(_) => unreachable!(),
+            LoadError::Doc => {
+                "옛 워드 파일(.doc)은 아직 읽지 못해요. 워드에서 'Word 문서(.docx)'로 다시 저장하면 비교할 수 있어요."
+            }
+            LoadError::PdfScanned => {
+                "글자가 없는 PDF예요(종이를 스캔한 그림). 비교할 글자가 없어서 뺐어요. 원본 파일(한글·워드)을 받아 주세요."
+            }
+            LoadError::PdfEmpty => "글자가 하나도 없는 PDF예요.",
+            LoadError::PdfLocked => "암호가 걸린 PDF예요. 암호를 넣어 연 뒤 암호 없이 다시 저장하면 비교할 수 있어요.",
+            LoadError::PdfBroken(_) => "PDF를 읽지 못했어요. 파일이 손상됐을 수 있어요.",
+            LoadError::Encrypted => "암호가 걸린 문서예요. 암호를 풀고 다시 저장하면 비교할 수 있어요.",
+            LoadError::Spreadsheet => "엑셀 같은 표 계산 파일이에요. 과제 문서(한글·워드·PDF·텍스트)만 비교해요.",
+            LoadError::Presentation => "발표 자료 파일이에요. 과제 문서(한글·워드·PDF·텍스트)만 비교해요.",
+            LoadError::Rtf => "RTF 문서예요. 워드에서 'Word 문서(.docx)'로 저장하면 비교할 수 있어요.",
+            LoadError::Image => "사진이나 그림 파일이에요. 글자가 담긴 과제 문서만 비교해요.",
+            LoadError::NestedZip => "압축파일 안의 압축파일이에요. 풀어서 따로 놓아 주세요.",
+            LoadError::ZipEncrypted => "암호가 걸린 압축파일 속 파일이에요. 압축을 풀어 따로 놓아 주세요.",
+            LoadError::Broken(_) => "파일이 손상되어 읽을 수 없어요. 문서를 만든 프로그램에서 다시 저장해 보세요.",
+            LoadError::Binary => {
+                "글자를 읽을 수 없는 파일이에요. 한글(.hwp, .hwpx), 워드(.docx), ODT, PDF, 텍스트(.txt) 파일을 놓아 주세요."
+            }
+            LoadError::Empty => "글자가 없는 문서예요(빈 문서이거나 그림만 있음).",
+            LoadError::TooBig => "파일이 너무 커요(풀면 256MB 넘음).",
+        })
+    }
+}
+
+/// A document ready to compare.
+#[derive(Clone, Debug)]
+pub struct Loaded {
+    pub format: Format,
+    /// The text compared: paragraphs one per line, table rows as tab-separated cells,
+    /// footnotes and endnotes after the body; page headers and footers left out.
+    pub text: String,
+    /// Text encoding of a text file (`utf-8`, `cp949`, ...).
+    pub encoding: Option<&'static str>,
+    /// What the reader left out or changed, in Korean.
+    pub warnings: Vec<String>,
+}
+
+/// Largest part unpacked from one package.
+pub const MAX_PART: usize = 256 << 20;
+
+fn contains(hay: &[u8], needle: &[u8]) -> bool {
+    !needle.is_empty() && hay.windows(needle.len()).any(|w| w == needle)
+}
+
+fn utf16le(s: &str) -> Vec<u8> {
+    s.encode_utf16().flat_map(|u| u.to_le_bytes()).collect()
+}
+
+/// Whether `bytes` is a ZIP archive (a document package or an archive of files).
+pub fn is_zip(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"PK\x05\x06")
+}
+
+/// The kind of document a ZIP package holds, if it is one (Word, Hangul, ODT; Excel and
+/// PowerPoint are refused as such), or `None` for an archive of files.
+pub fn package_kind(names: &[String], mimetype: &str) -> Option<Result<doctext::Kind, LoadError>> {
+    let has = |n: &str| names.iter().any(|x| x.eq_ignore_ascii_case(n));
+    let docx = has("word/document.xml") || (has("_rels/.rels") && names.iter().any(|n| n.starts_with("word/")));
+    Some(if docx {
+        Ok(doctext::Kind::Docx)
+    } else if mimetype == "application/hwp+zip" || has("Contents/content.hpf") || has("Contents/section0.xml") {
+        Ok(doctext::Kind::Hwpx)
+    } else if mimetype.starts_with("application/vnd.oasis.opendocument.text") {
+        Ok(doctext::Kind::Odt)
+    } else if has("xl/workbook.xml") || mimetype.contains("spreadsheet") {
+        Err(LoadError::Spreadsheet)
+    } else if has("ppt/presentation.xml") || mimetype.contains("presentation") {
+        Err(LoadError::Presentation)
+    } else if has("content.xml") && has("META-INF/manifest.xml") {
+        Ok(doctext::Kind::Odt)
+    } else {
+        return None;
+    })
+}
+
+/// The text of a document: see [`Loaded::text`].
+pub fn text_of(doc: &Doc) -> String {
+    let mut body: Vec<String> = Vec::new();
+    let mut notes: Vec<String> = Vec::new();
+    blocks_text(&doc.blocks, &mut body, &mut notes);
+    if !notes.is_empty() {
+        body.push(String::new());
+        body.extend(notes);
+    }
+    body.join("\n")
+}
+
+fn blocks_text(blocks: &[Block], out: &mut Vec<String>, notes: &mut Vec<String>) {
+    for b in blocks {
+        match b {
+            Block::Para(p) => out.push(para_text(p)),
+            Block::Table(t) => out.extend(table_lines(t)),
+            Block::Note(n) => match n.kind {
+                NoteKind::Header | NoteKind::Footer => {}
+                NoteKind::Footnote | NoteKind::Endnote => {
+                    let mut inner = Vec::new();
+                    let mut nested = Vec::new();
+                    blocks_text(&n.blocks, &mut inner, &mut nested);
+                    inner.extend(nested);
+                    let text = inner.join("\n");
+                    if !text.trim().is_empty() {
+                        notes.push(if n.label.is_empty() { text } else { format!("{} {}", n.label, text) });
+                    }
+                }
+            },
+        }
+    }
+}
+
+fn para_text(p: &Para) -> String {
+    if p.list_label.is_empty() { p.text.clone() } else { format!("{} {}", p.list_label, p.text.trim_start()) }
+}
+
+fn table_lines(t: &Table) -> Vec<String> {
+    t.rows.iter().map(|r| r.iter().map(|c| c.replace(['\n', '\t'], " ")).collect::<Vec<_>>().join("\t")).collect()
+}
+
+/// Reads one file.
+pub fn load(bytes: &[u8]) -> Result<Loaded, LoadError> {
+    let head = &bytes[..bytes.len().min(16)];
+    if is_zip(head) {
+        return load_package(bytes);
+    }
+    if head.starts_with(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1") {
+        // Compound file: Hangul (HWP 5.0), old Word, or an encrypted OOXML package.
+        match hwp5read::open_bytes(bytes) {
+            Ok(d) => return Ok(from_hwp(d)),
+            Err(e @ (hwp5read::Error::Encrypted | hwp5read::Error::Distribution | hwp5read::Error::Drm)) => {
+                return Err(LoadError::Locked(e.message()));
+            }
+            Err(hwp5read::Error::NotHwp | hwp5read::Error::Cfb(_)) => {}
+            Err(e) => return Err(LoadError::Broken(e.message())),
+        }
+        let scan = &bytes[..bytes.len().min(64 << 20)];
+        return Err(if contains(scan, &utf16le("EncryptedPackage")) {
+            LoadError::Encrypted
+        } else if contains(scan, &utf16le("WordDocument")) {
+            LoadError::Doc
+        } else if contains(scan, &utf16le("Workbook")) || contains(scan, &utf16le("Book")) {
+            LoadError::Spreadsheet
+        } else if contains(scan, &utf16le("PowerPoint Document")) {
+            LoadError::Presentation
+        } else if contains(scan, &utf16le("HwpSummaryInformation")) || contains(scan, &utf16le("FileHeader")) {
+            LoadError::Broken(String::from("한글 문서의 구조를 읽을 수 없어요"))
+        } else {
+            LoadError::Binary
+        });
+    }
+    if bytes.starts_with(b"HWP Document File") {
+        return Err(LoadError::Hwp3);
+    }
+    if contains(&bytes[..bytes.len().min(1024)], b"%PDF-") {
+        let r = crate::pdf::read(bytes)?;
+        let mut warnings = Vec::new();
+        if r.scanned > 0 {
+            warnings
+                .push(format!("{}쪽 가운데 {}쪽은 글자가 없는 그림(스캔)이라 비교에서 뺐어요.", r.pages, r.scanned));
+        }
+        if r.running > 0 {
+            warnings.push(format!("쪽마다 되풀이되는 머리말·꼬리말·쪽 번호 {}줄은 빼고 읽었어요.", r.running));
+        }
+        if r.unmapped > 0 {
+            warnings.push(format!(
+                "PDF에 글자로 바꿀 수 없는 글자 {}개가 있어 빼고 비교했어요(글꼴에 글자 정보가 없음).",
+                r.unmapped
+            ));
+        }
+        return Ok(Loaded { format: Format::Pdf, text: text_of(&r.doc), encoding: None, warnings });
+    }
+    if bytes.starts_with(b"{\\rtf") {
+        return Err(LoadError::Rtf);
+    }
+    if head.starts_with(b"\x89PNG")
+        || head.starts_with(b"\xFF\xD8\xFF")
+        || head.starts_with(b"GIF8")
+        || head.starts_with(b"BM")
+        || (head.starts_with(b"RIFF") && head.get(8..12) == Some(b"WEBP"))
+        || head.get(4..12).is_some_and(|h| h.starts_with(b"ftyp"))
+    {
+        return Err(LoadError::Image);
+    }
+    let (det, dec) = hanenc::detect::decode_auto(bytes);
+    let utf16 = matches!(det.encoding, hanenc::Encoding::Utf16Le | hanenc::Encoding::Utf16Be);
+    if !utf16 && bytes.contains(&0) {
+        return Err(LoadError::Binary);
+    }
+    let chars = dec.text.chars().count().max(1);
+    let controls = dec.text.chars().filter(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t' | '\u{c}')).count();
+    // A few stray control characters in a short note are still text; a file of them is not.
+    if dec.errors * 20 > chars || (controls >= 16 && controls * 20 > chars) {
+        return Err(LoadError::Binary);
+    }
+    let text = dec.text.trim_start_matches('\u{feff}').replace("\r\n", "\n").replace('\r', "\n");
+    Ok(Loaded { format: Format::Txt, text, encoding: Some(det.encoding.name()), warnings: Vec::new() })
+}
+
+/// The entry names of an archive, as text: UTF-8 when the archive says so or the bytes are
+/// UTF-8 (macOS writes UTF-8 without saying so), else CP949 (Windows' Korean archives);
+/// composed to NFC (macOS writes Hangul names decomposed).
+pub fn entry_names(archive: &Archive) -> Vec<String> {
+    archive
+        .entries
+        .iter()
+        .map(|e| {
+            let raw = e.unicode_path().unwrap_or(&e.name);
+            let s = match std::str::from_utf8(raw) {
+                Ok(s) => s.to_string(),
+                Err(_) if e.utf8_flag() || e.unicode_path().is_some() => String::from_utf8_lossy(raw).into_owned(),
+                Err(_) => hanenc::cp949::decode(raw).text,
+            };
+            simdoc::nfc(&s.replace('\\', "/")).trim_start_matches('/').to_string()
+        })
+        .collect()
+}
+
+fn load_package(bytes: &[u8]) -> Result<Loaded, LoadError> {
+    let broken = |e: &dyn std::fmt::Display| LoadError::Broken(e.to_string());
+    let archive = Archive::open(bytes).map_err(|e| broken(&e))?;
+    let names = entry_names(&archive);
+    let read = |n: &str| -> Option<Vec<u8>> {
+        let i = names.iter().position(|x| x.eq_ignore_ascii_case(n))?;
+        archive.extract(bytes, &archive.entries[i], MAX_PART).ok()
+    };
+    let mimetype = read("mimetype").map(|m| String::from_utf8_lossy(&m).trim().to_string()).unwrap_or_default();
+    let kind = match package_kind(&names, &mimetype) {
+        Some(k) => k?,
+        // an archive of files inside an archive (batch::expand unpacks the outer one)
+        None => return Err(LoadError::NestedZip),
+    };
+    // the XML parts (body, styles, numbering, notes, headers, relationships), not the pictures
+    let wanted = |n: &str| {
+        let l = n.to_ascii_lowercase();
+        l.ends_with(".xml") || l.ends_with(".rels") || l.ends_with(".hpf") || l == "mimetype"
+    };
+    let mut unpacked = Vec::new();
+    let mut total = 0usize;
+    for (i, e) in archive.entries.iter().enumerate() {
+        if e.is_dir() || !wanted(&names[i]) {
+            continue;
+        }
+        if e.is_encrypted() {
+            return Err(LoadError::Encrypted);
+        }
+        let data = archive.extract(bytes, e, MAX_PART).map_err(|e| match e {
+            zipkit::Error::Limit(_) => LoadError::TooBig,
+            e => broken(&e),
+        })?;
+        total += data.len();
+        if total > MAX_PART {
+            return Err(LoadError::TooBig);
+        }
+        unpacked.push((names[i].clone(), data));
+    }
+    let parts: doctext::Parts = unpacked.iter().map(|(n, d)| (n.as_str(), d.as_slice())).collect();
+    let opts = doctext::Options { revisions: doctext::Revisions::Accept, ..doctext::Options::default() };
+    let doc = doctext::extract_with(&parts, kind, &opts).map_err(|e| broken(&e))?;
+    let mut warnings = Vec::new();
+    if doc.has_revisions {
+        warnings.push(String::from("변경 추적 내용이 남아 있어, 받아들인 뒤의 글로 비교했어요."));
+    }
+    let format = match kind {
+        doctext::Kind::Docx => Format::Docx,
+        doctext::Kind::Hwpx => Format::Hwpx,
+        _ => Format::Odt,
+    };
+    Ok(Loaded { format, text: text_of(&doc), encoding: None, warnings })
+}
+
+fn hwp_blocks(blocks: &[hwp5read::Block], out: &mut Vec<Block>) {
+    for b in blocks {
+        match b {
+            hwp5read::Block::Para(p) => out.push(Block::Para(Para {
+                style_level: p.style_level,
+                list_label: p.list_label.clone(),
+                text: p.text.clone(),
+                ..Para::default()
+            })),
+            hwp5read::Block::Table(t) => {
+                // the caption is a paragraph of its own, before the table
+                hwp_blocks(&t.caption, out);
+                out.push(Block::Table(Table { rows: t.rows.clone() }));
+            }
+            hwp5read::Block::Note(n) => {
+                let mut blocks = Vec::new();
+                hwp_blocks(&n.blocks, &mut blocks);
+                let kind = match n.kind {
+                    hwp5read::NoteKind::Footnote => NoteKind::Footnote,
+                    hwp5read::NoteKind::Endnote => NoteKind::Endnote,
+                };
+                out.push(Block::Note(doctext::Note { kind, label: n.label.clone(), blocks }));
+            }
+            // a page's margin, not the student's writing
+            hwp5read::Block::HeaderFooter(_) => {}
+            hwp5read::Block::Image(_) => {}
+        }
+    }
+}
+
+fn from_hwp(d: hwp5read::Document) -> Loaded {
+    let mut blocks = Vec::new();
+    hwp_blocks(&d.blocks, &mut blocks);
+    let warnings = d.warnings.iter().map(|w| w.message.clone()).collect();
+    Loaded { format: Format::Hwp, text: text_of(&Doc { blocks, ..Doc::default() }), encoding: None, warnings }
+}

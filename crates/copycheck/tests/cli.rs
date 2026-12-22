@@ -1,0 +1,159 @@
+//! The command line: help, exit codes, folders, standard input, --json, --xlsx and --text.
+mod common;
+
+use common::*;
+use copycheck::{Input, Options, check, input, xlsx};
+use std::io::Write;
+use std::process::{Command, Output, Stdio};
+
+fn run(args: &[&str], stdin: Option<&[u8]>) -> Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_copycheck"));
+    cmd.args(args).stdout(Stdio::piped()).stderr(Stdio::piped());
+    cmd.stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() });
+    let mut child = cmd.spawn().unwrap();
+    if let Some(b) = stdin {
+        child.stdin.take().unwrap().write_all(b).unwrap();
+    }
+    child.wait_with_output().unwrap()
+}
+
+fn code(o: &Output) -> i32 {
+    o.status.code().unwrap()
+}
+
+fn out(o: &Output) -> String {
+    String::from_utf8(o.stdout.clone()).unwrap()
+}
+
+fn path(name: &str) -> String {
+    data(name).to_str().unwrap().to_string()
+}
+
+fn field<'a>(line: &'a str, key: &str) -> &'a str {
+    let at = line.find(&format!("\"{key}\":")).unwrap_or_else(|| panic!("{key} missing in {line}"));
+    &line[at + key.len() + 3..]
+}
+
+#[test]
+fn help_and_usage_errors() {
+    let h = run(&["--help"], None);
+    assert_eq!(code(&h), 0);
+    let text = out(&h);
+    assert!(text.contains("사용법:") && text.contains("종료 코드:") && text.contains("--json"), "{text}");
+    let v = run(&["-V"], None);
+    assert_eq!(code(&v), 0);
+    assert!(out(&v).starts_with("copycheck "));
+    let one = path("class/s01.txt");
+    for args in [
+        vec![],
+        vec![one.as_str()],
+        vec!["--bogus", one.as_str(), one.as_str()],
+        vec!["--min-shared", "0", one.as_str(), one.as_str()],
+        vec!["-k", "x", one.as_str(), one.as_str()],
+        vec!["--exclude"],
+        vec!["--text"],
+        vec!["/nonexistent/copycheck/a.txt", one.as_str()],
+        vec!["-", "-"],
+    ] {
+        let o = run(&args, Some(b""));
+        assert_eq!(code(&o), 2, "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        assert!(!o.stderr.is_empty());
+    }
+    println!("cli: --help (사용법, 종료 코드), -V, 9 usage and I/O errors exit 2");
+}
+
+#[test]
+fn exit_codes_and_the_report() {
+    let (s01, s05, s03) = (path("class/s01.txt"), path("class/s05.txt"), path("class/s03.hwp"));
+    let h = path("class/handout.docx");
+    // s01 copied two sentences into s03
+    let o = run(&["--exclude", &h, &s01, &s03], None);
+    assert_eq!(code(&o), 1);
+    assert!(out(&o).contains("같은 구간이 있는 짝 1쌍"), "{}", out(&o));
+    // s01 and s05 share only the assignment sheet
+    let o = run(&["--exclude", &h, &s01, &s05], None);
+    assert_eq!(code(&o), 0, "{}", out(&o));
+    assert!(out(&o).contains("같은 구간이 있는 짝은 없어요"));
+    let o = run(&[&s01, &s05], None);
+    assert_eq!(code(&o), 1, "without the sheet the prompt matches");
+    // a file that cannot be read: exit 1, said
+    let scan = path("class/scan.pdf");
+    let o = run(&["--exclude", &h, &s01, &s05, &scan], None);
+    assert_eq!(code(&o), 1);
+    assert!(out(&o).contains("읽지 못한 파일 1개"), "{}", out(&o));
+    // the paths on standard input, one per line; and a file on standard input
+    let lines = format!("{s01}\n{s03}\n");
+    let o = run(&["--exclude", &h], Some(lines.as_bytes()));
+    assert_eq!(code(&o), 1);
+    let o = run(&["--exclude", &h, "-", &s03], Some(&read("class/s01.txt")));
+    assert_eq!(code(&o), 1);
+    assert!(out(&o).contains("같은 구간이 있는 짝 1쌍"));
+    println!("cli: exit 1 for a shared passage or an unreadable file, 0 for none; paths and a file on standard input");
+}
+
+#[test]
+fn a_folder_of_the_class() {
+    let dir = std::env::temp_dir().join(format!("copycheck-cli-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let formats = ["hwp", "hwpx", "docx", "pdf", "odt", "txt", "hwp", "docx"];
+    for (i, s) in STUDENTS.iter().enumerate() {
+        let sub = dir.join(format!("{:02}번 {s}", i + 1));
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(sub.join(format!("과제 {s}.{}", formats[i])), class_file(s, formats[i])).unwrap();
+    }
+    std::fs::write(dir.join(".DS_Store"), b"\0\0\0\x01Bud1").unwrap();
+    let h = path("class/handout.hwpx");
+    let d = dir.to_str().unwrap();
+    let o = run(&["--json", "--exclude", &h, d], None);
+    assert_eq!(code(&o), 1);
+    let line = out(&o);
+    assert!(json_ok(line.trim_end()), "{line}");
+    assert!(field(&line, "input").starts_with(&format!("[\"{}\"]", d.replace('\\', "\\\\"))));
+    assert!(field(&line, "ok").starts_with("false"));
+    assert_eq!(line.matches("\"rule\":\"copycheck/shared-passage\"").count(), 5);
+    assert_eq!(line.matches("\"rule\":\"copycheck/shared-via-other\"").count(), 1);
+    assert!(field(&line, "ignored").starts_with('1'), "the .DS_Store");
+    // the workbook the CLI writes is the library's
+    let x = dir.join("결과.xlsx");
+    let o = run(&["--exclude", &h, "--xlsx", x.to_str().unwrap(), d], None);
+    assert_eq!(code(&o), 1);
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    for (i, s) in STUDENTS.iter().enumerate() {
+        let p = dir.join(format!("{:02}번 {s}", i + 1)).join(format!("과제 {s}.{}", formats[i]));
+        files.push((p.to_str().unwrap().to_string(), std::fs::read(&p).unwrap()));
+    }
+    files.push((dir.join(".DS_Store").to_str().unwrap().to_string(), b"\0\0\0\x01Bud1".to_vec()));
+    let inputs: Vec<Input> = files.iter().map(|(n, b)| Input::new(n, b)).collect();
+    let hb = read("class/handout.hwpx");
+    let c = check(&inputs, &[Input::new(&h, &hb)], &Options::default());
+    assert_eq!(canon(&c), expected());
+    assert_eq!(std::fs::read(&x).unwrap(), xlsx::workbook(&c));
+    std::fs::remove_dir_all(&dir).unwrap();
+    println!(
+        "cli: a folder per student in 6 formats: the 6 pairs in --json (5 shared-passage, 1 shared-via-other), --xlsx = the library's workbook"
+    );
+}
+
+#[test]
+fn text_and_options() {
+    for f in ["class/s04.hwp", "class/s04.pdf", "class/s04.cp949.txt", "class/s04.odt"] {
+        let o = run(&["--text", &path(f)], None);
+        assert_eq!(code(&o), 0);
+        assert_eq!(out(&o), input::load(&read(f)).unwrap().text + "\n", "{f}");
+    }
+    let o = run(&["--text", &path("class/scan.pdf")], None);
+    assert_eq!(code(&o), 1);
+    assert!(String::from_utf8_lossy(&o.stderr).contains("PDF"));
+    // options reach the comparison
+    let (a, b) = (path("class/s04.txt"), path("class/s08.txt"));
+    let h = path("class/handout.txt");
+    let base = out(&run(&["--json", "--exclude", &h, &a, &b], None));
+    let k = out(&run(&["--json", "--exclude", &h, "-k", "20", "-w", "4", &a, &b], None));
+    assert!(field(&base, "options").starts_with("{\"k\":12,\"w\":8"), "{base}");
+    assert!(field(&k, "options").starts_with("{\"k\":20,\"w\":4"), "{k}");
+    let all = out(&run(&["--json", "--min-shared", "1", &a, &b], None));
+    assert!(field(&all, "options").contains("\"min_shared\":1"));
+    println!(
+        "cli: --text = the library's text for .hwp, PDF, CP949 and ODT, a scanned PDF refused; -k, -w, --min-shared reach the options"
+    );
+}
