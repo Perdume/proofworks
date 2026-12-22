@@ -917,6 +917,7 @@ fn csv_rule(code: &str) -> String {
         "P01" => "papaparse-other-delimiter",
         "P02" => "papaparse-no-delimiter",
         "S01" => "huge-field",
+        "S02" => "pandas-chunk-boundary",
         "Z01" => "empty-unquoted-field",
         "T01" => "final-line-break",
         other => return format!("csv/{}", other.to_ascii_lowercase()),
@@ -1737,6 +1738,8 @@ mod tests {
         assert!(found[0].message.contains("an error after 2 rows") && found[0].message.contains(" for go"), "{}", found[0].message);
         assert!(scan("csv", b"id,name\r\n1,a\r\n2,b\r\n", false).unwrap().is_empty());
         assert!(scan("csv", b"id,name\n1,a\n2,\n", false).unwrap().is_empty());
+        // pandas loses a blank of the row that its next 256 KiB start in.
+        assert_eq!(rules_of("csv", &"   a,b\n".repeat(40_000)), [("csv/pandas-chunk-boundary".to_string(), Some(37_450), Severity::High)]);
         // Bytes that are not UTF-8: the readers split by construction.
         assert_eq!(rules_of("csv", "a,b\n")[..], []);
         assert_eq!(rules_of_bytes("csv", b"a,\xff\n\0\n"), [("csv/not-utf8".to_string(), Some(1), Severity::Medium)]);
@@ -1858,6 +1861,8 @@ mod tests {
             assert!(!text.is_empty() && rule_text(id).as_deref() == Some(text.as_str()), "{id}");
             assert!(explain(id).is_some_and(|e| e.severity.is_none() && e.detail.contains("proofkit scan")), "{id}");
         }
+        // Each CSV rule has a name here, not the engine's code.
+        assert_eq!(csvguard::Rule::ALL.iter().map(|rule| csv_rule(rule.code())).find(|id| id.len() == "csv/s01".len()), None);
         assert!(rule_text("dockerfile/heredoc-phantom-instruction").unwrap().contains("heredoc"));
         assert!(rule_text("csv/bare-carriage-return").unwrap().contains("CR"));
         assert!(rule_text("gitconfig/plaintext-password").unwrap().contains("password"));
