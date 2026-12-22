@@ -33,6 +33,9 @@ mod read;
 pub mod wasm;
 pub mod xlsx;
 
+use std::cell::Cell;
+use std::collections::BTreeMap;
+
 pub use kpii::Kind;
 use kpii::{Confidence, Finding, KindSet, Reason};
 
@@ -341,7 +344,8 @@ pub fn scan_file(name: &str, bytes: &[u8], settings: &Settings) -> FileReport {
 pub(crate) struct Collector {
     opts: kpii::Options,
     pub(crate) hits: Vec<Hit>,
-    keys: Vec<(Kind, String)>,
+    /// Where in `hits` each value is.
+    known: BTreeMap<(Kind, String), usize>,
     pub(crate) chars: usize,
 }
 
@@ -360,7 +364,7 @@ fn key(kind: Kind, value: &str) -> String {
 impl Collector {
     pub(crate) fn new(s: &Settings) -> Collector {
         let opts = kpii::Options { kinds: s.kinds, min_confidence: Confidence::Medium, latest_birth_year: s.year };
-        Collector { opts, hits: Vec::new(), keys: Vec::new(), chars: 0 }
+        Collector { opts, hits: Vec::new(), known: BTreeMap::new(), chars: 0 }
     }
 
     fn add(&mut self, f: &Finding, value: &str, header: Option<Kind>, place: &dyn Fn() -> String) {
@@ -383,7 +387,7 @@ impl Collector {
             }
         };
         let k = (f.kind, key(f.kind, value));
-        if let Some(i) = self.keys.iter().position(|x| *x == k) {
+        if let Some(&i) = self.known.get(&k) {
             let h = &mut self.hits[i];
             h.count += 1;
             if tier > h.tier {
@@ -393,7 +397,7 @@ impl Collector {
         }
         let detail = f.detail.min(value.len());
         let detail = if value.is_char_boundary(detail) { detail } else { 0 };
-        self.keys.push(k);
+        self.known.insert(k, self.hits.len());
         self.hits.push(Hit {
             kind: f.kind,
             tier,
@@ -466,7 +470,24 @@ pub fn cell_name(row: usize, col: usize) -> String {
     format!("{}{}", ooxml::col_name(col), row + 1)
 }
 
-/// The 1-based line of byte offset `at` in `text`.
-pub(crate) fn line_of(text: &str, at: usize) -> usize {
-    text.as_bytes()[..at.min(text.len())].iter().filter(|&&b| b == b'\n').count() + 1
+/// Numbers the lines of a text for offsets that grow, reading each stretch once.
+pub(crate) struct Lines<'a> {
+    text: &'a [u8],
+    /// The offset asked for last, and its line.
+    last: Cell<(usize, usize)>,
+}
+
+impl<'a> Lines<'a> {
+    pub(crate) fn new(text: &'a str) -> Lines<'a> {
+        Lines { text: text.as_bytes(), last: Cell::new((0, 1)) }
+    }
+
+    /// The line (from 1) of the byte offset `at`.
+    pub(crate) fn of(&self, at: usize) -> usize {
+        let at = at.min(self.text.len());
+        let (from, line) = if self.last.get().0 <= at { self.last.get() } else { (0, 1) };
+        let line = line + self.text[from..at].iter().filter(|&&b| b == b'\n').count();
+        self.last.set((at, line));
+        line
+    }
 }

@@ -68,24 +68,29 @@ pub fn safe_name(name: &str) -> String {
     if parts.is_empty() { String::from("파일") } else { parts.join("/") }
 }
 
-fn unique(names: &mut Vec<String>, n: String) -> String {
-    if !names.contains(&n) {
-        names.push(n.clone());
+/// The names used so far, each with the number its next namesake tries first.
+type Names = std::collections::BTreeMap<String, usize>;
+
+fn unique(names: &mut Names, n: String) -> String {
+    let Some(&first) = names.get(&n) else {
+        names.insert(n.clone(), 2);
         return n;
-    }
+    };
     let (stem, ext) = match n.rfind('.') {
         Some(i) if i > n.rfind('/').map_or(0, |j| j + 1) => (&n[..i], &n[i..]),
         _ => (n.as_str(), ""),
     };
-    let mut k = 2;
-    loop {
+    let mut k = first;
+    let c = loop {
         let c = format!("{stem} ({k}){ext}");
-        if !names.contains(&c) {
-            names.push(c.clone());
-            return c;
-        }
         k += 1;
-    }
+        if !names.contains_key(&c) {
+            break c;
+        }
+    };
+    names.insert(c.clone(), 2);
+    names.insert(n, k);
+    c
 }
 
 fn p16(v: &mut Vec<u8>, x: u16) {
@@ -107,7 +112,7 @@ pub fn lock(files: &[Member], password: &str, seed: &[u8]) -> Result<Vec<u8>, Lo
     let mut rng = Rng::new(seed).ok_or(LockError::BadSeed)?;
     let mut out = Vec::new();
     let mut central = Vec::new();
-    let mut names = Vec::new();
+    let mut names = Names::new();
     for m in files {
         let name = unique(&mut names, safe_name(m.name));
         let z = zipkit::deflate::deflate(m.data, 6);
@@ -197,11 +202,25 @@ mod tests {
         assert_eq!(safe_name("../../etc/passwd"), "etc/passwd");
         assert_eq!(safe_name("C:\\자료\\명단.xlsx"), "C:/자료/명단.xlsx");
         assert_eq!(safe_name("/"), "파일");
-        let mut n = Vec::new();
+        let mut n = Names::new();
         assert_eq!(unique(&mut n, "a/b.txt".into()), "a/b.txt");
         assert_eq!(unique(&mut n, "a/b.txt".into()), "a/b (2).txt");
         assert_eq!(unique(&mut n, "a.d/b".into()), "a.d/b");
         assert_eq!(unique(&mut n, "a.d/b".into()), "a.d/b (2)");
+        // a name that a namesake was given already
+        assert_eq!(unique(&mut n, "a/b (2).txt".into()), "a/b (2) (2).txt");
+        assert_eq!(unique(&mut n, "a/b (4).txt".into()), "a/b (4).txt");
+        assert_eq!(unique(&mut n, "a/b.txt".into()), "a/b (3).txt");
+        assert_eq!(unique(&mut n, "a/b.txt".into()), "a/b (5).txt");
+    }
+
+    #[test]
+    fn many_files_of_one_name() {
+        let mut n = Names::new();
+        let start = std::time::Instant::now();
+        let last = (0..30_000).map(|_| unique(&mut n, "스캔.pdf".into())).last();
+        assert_eq!(last.as_deref(), Some("스캔 (30000).pdf"));
+        assert!(start.elapsed().as_secs_f64() < 5.0, "{:?}", start.elapsed());
     }
 
     #[test]

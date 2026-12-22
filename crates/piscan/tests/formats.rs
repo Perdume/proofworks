@@ -1,82 +1,12 @@
-//! Files built here part by part, for what other programs write and the cases folder does
-//! not hold: how a number is stored, where its column is named, what a file holds beside
-//! its text. The numbers are made up (the check digit is computed).
+//! Numbers as programs store them and as people type them, and the tables they stand in:
+//! how the cell is written, where its column is named, which cells hold a part of it.
 
-use piscan::{FileReport, Kind, Settings, Status, scan_file};
+#[allow(dead_code)]
+mod common;
+use std::time::Instant;
 
-/// The registration number that starts with these 12 digits, `900101-1234568`.
-fn rrn(d12: &str) -> String {
-    let d: Vec<u8> = d12.bytes().map(|c| c - b'0').collect();
-    for c in 0..10 {
-        let mut x = [c; 13];
-        x[..12].copy_from_slice(&d);
-        if kpii::rrn_check_ok(&x, false) {
-            return format!("{}-{}{c}", &d12[..6], &d12[6..]);
-        }
-    }
-    unreachable!()
-}
-
-/// The same number without the hyphen.
-fn bare(d12: &str) -> String {
-    rrn(d12).replace('-', "")
-}
-
-fn scan(name: &str, bytes: &[u8]) -> FileReport {
-    scan_file(name, bytes, &Settings { year: 2026, ..Settings::default() })
-}
-
-/// Distinct resident registration numbers: sure, to check.
-fn rrns(r: &FileReport) -> (usize, usize) {
-    r.kind_counts(Kind::Rrn)
-}
-
-fn zip(parts: &[(&str, &[u8])]) -> Vec<u8> {
-    let mut z = zipkit::write::Writer::new();
-    for (name, data) in parts {
-        z.add_file(name.as_bytes(), data, &zipkit::write::FileOptions::default()).unwrap();
-    }
-    z.finish(b"")
-}
-
-const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-const PKG: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
-
-/// A workbook of one sheet, `명단`. `rows` hold `<c>` elements; `s="1"` is the first of `formats`.
-/// `more` are further parts of the package.
-fn xlsx(formats: &[&str], rows: &[&str], more: &[(&str, &[u8])]) -> Vec<u8> {
-    let fmts: String = formats
-        .iter()
-        .enumerate()
-        .map(|(i, f)| format!(r#"<numFmt numFmtId="{}" formatCode="{f}"/>"#, 200 + i))
-        .collect();
-    let xfs: String = (0..formats.len()).map(|i| format!(r#"<xf numFmtId="{}"/>"#, 200 + i)).collect();
-    let styles = format!(
-        r#"<styleSheet xmlns="{MAIN}"><numFmts>{fmts}</numFmts><cellXfs><xf numFmtId="0"/>{xfs}</cellXfs></styleSheet>"#
-    );
-    let body: String = rows.iter().map(|r| format!("<row>{r}</row>")).collect();
-    let sheet = format!(r#"<worksheet xmlns="{MAIN}"><sheetData>{body}</sheetData></worksheet>"#);
-    let book = format!(
-        r#"<workbook xmlns="{MAIN}" xmlns:r="{REL}"><sheets><sheet name="명단" sheetId="1" r:id="r1"/></sheets></workbook>"#
-    );
-    let rels = format!(
-        r#"<Relationships xmlns="{PKG}"><Relationship Id="r1" Type="{REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="r2" Type="{REL}/styles" Target="styles.xml"/></Relationships>"#
-    );
-    let mut parts: Vec<(&str, &[u8])> = vec![
-        ("xl/workbook.xml", book.as_bytes()),
-        ("xl/_rels/workbook.xml.rels", rels.as_bytes()),
-        ("xl/styles.xml", styles.as_bytes()),
-        ("xl/worksheets/sheet1.xml", sheet.as_bytes()),
-    ];
-    parts.extend_from_slice(more);
-    zip(&parts)
-}
-
-/// Text cells.
-fn text(cells: &[&str]) -> String {
-    cells.iter().map(|c| format!(r#"<c t="inlineStr"><is><t xml:space="preserve">{c}</t></is></c>"#)).collect()
-}
+use common::*;
+use piscan::Status;
 
 /// `9001011234568` as `9.001011234568E12`, the way Java programs and Google Sheets store it.
 fn e_notation(digits: &str) -> String {
@@ -125,5 +55,24 @@ fn numbers_stored_as_floats() {
         let row = format!("<c><v>{v}</v></c>");
         let r = scan("표.xlsx", &xlsx(&[], &[&text(&["주민등록번호"]), &row], &[]));
         assert_eq!((r.status, r.counts()), (Status::Read, (0, 0)), "{v}: {r:?}");
+    }
+}
+
+#[test]
+fn time_grows_with_the_size() {
+    let numbers = |n: usize| (0..n).map(|k| rrn(&format!("9001011{k:05}")) + "\n").collect::<String>();
+    let (small, big) = (numbers(10_000), numbers(40_000));
+    // the fastest of three runs: other programs share the machine
+    let secs = |name: &str, t: &str, n: usize| {
+        let run = |_| {
+            let start = Instant::now();
+            assert_eq!(rrns(&scan(name, t.as_bytes())), (n, 0));
+            start.elapsed().as_secs_f64()
+        };
+        (0..3).map(run).fold(f64::INFINITY, f64::min)
+    };
+    for name in ["명단.txt", "명단.csv"] {
+        let (a, b) = (secs(name, &small, 10_000), secs(name, &big, 40_000));
+        assert!(b < 9.0 * a, "{name}: 4 times the numbers took {:.1} times as long ({b:.2} s)", b / a);
     }
 }

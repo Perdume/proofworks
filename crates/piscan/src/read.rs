@@ -1,7 +1,9 @@
 //! Format detection and the readers: every format becomes text and tables for
 //! the [`Collector`](crate::Collector).
 
-use crate::{Collector, FileReport, Settings, Why, cell_name, line_of};
+use std::collections::BTreeMap;
+
+use crate::{Collector, FileReport, Lines, Settings, Why, cell_name};
 use zipkit::read::{Archive, Entry};
 
 /// Larger files are not read.
@@ -152,7 +154,8 @@ fn text(name: &str, bytes: &[u8], s: &Settings) -> FileReport {
         let rows = csv_rows(t);
         c.table(&rows, &|row, col| cell_name(row, col));
     } else {
-        c.text(t, &|at| format!("{}번째 줄", line_of(t, at)));
+        let lines = Lines::new(t);
+        c.text(t, &|at| format!("{}번째 줄", lines.of(at)));
     }
     r.hits = c.hits;
     r.chars = c.chars;
@@ -217,7 +220,8 @@ fn sheets_to_report(format: &'static str, sheets: Vec<Sheet>, errors: usize, s: 
 }
 
 fn xlsx(parts: &[(String, Vec<u8>)], s: &Settings) -> FileReport {
-    let get = |n: &str| parts.iter().find(|(k, _)| k == n).map(|(_, v)| v.as_slice());
+    let by_part: BTreeMap<&str, &[u8]> = parts.iter().rev().map(|(k, v)| (k.as_str(), v.as_slice())).collect();
+    let get = |n: &str| by_part.get(n).copied();
     let wb = match xlsxread::Workbook::open(&get) {
         Ok(w) => w,
         Err(e) => return FileReport::unread("xlsx", Why::Damaged, &e.to_string()),
