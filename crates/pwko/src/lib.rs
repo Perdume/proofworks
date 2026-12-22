@@ -30,9 +30,12 @@
 //!
 //! No list of leaked passwords is used: only patterns, zxcvbn's own count of
 //! English Wikipedia words and its US census name lists (rebuilt with
-//! zxcvbn's rules, without its password list), and Korean lists written for
-//! pwko (README.md says where each comes from). Only the first [`LIMIT`]
-//! characters are scored; characters after them do not change the score.
+//! zxcvbn's rules, without its password list), and lists written for pwko:
+//! Korean words and names, and 50 words people pick as a password
+//! (`password`, `iloveyou`). README.md says where each comes from. A common
+//! password that none of these explains is not recognised and can score 3.
+//! Only the first [`LIMIT`] characters are scored; characters after them do
+//! not change the score.
 //!
 //! ```
 //! let pw = pwko::Pwko::new();
@@ -74,10 +77,11 @@ pub const LIMIT: usize = 100;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Profile {
     /// zxcvbn 4.5.0's matchers and scoring, nothing else, with pwko's English
-    /// word and name lists. Kept for the comparison with zxcvbn.
+    /// word and name lists. zxcvbn's own password list is not among them, so a
+    /// score can be higher than zxcvbn's. Kept for the comparison with zxcvbn.
     Zxcvbn,
-    /// zxcvbn plus the Korean patterns, Korean word and name lists, and keys
-    /// counted for unmatched Hangul.
+    /// zxcvbn plus the Korean patterns, Korean word and name lists, words
+    /// people pick as a password, and keys counted for unmatched Hangul.
     Korean,
 }
 

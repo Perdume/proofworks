@@ -32,7 +32,7 @@
         <option value="0">0점</option><option value="1">1점</option><option value="2">2점</option>
         <option value="3" selected>3점 (권장)</option><option value="4">4점</option>
       </select></label>
-      <label class="check"><input type="checkbox" id="zx"> 한국 패턴 끄기 (zxcvbn과 같게)</label>
+      <label class="check"><input type="checkbox" id="zx"> 한국 패턴 끄기 (zxcvbn 방식만 쓰기)</label>
     </div>
     <p class="examples">예시:
       <button type="button" class="link ex">dkssud1234</button>
@@ -92,7 +92,8 @@
       <li>한글 차례와 되풀이: 가나다라, ㄱㄴㄷㄹ, 일이삼사, ㅋㅋㅋ, 하하하.</li>
       <li>한글 비밀번호: 한글 한 글자를 치는 글쇠 수만큼 어렵게 봐요.</li>
     </ul>
-    <p>쓰는 자료: zxcvbn이 영어 위키백과에서 센 낱말 빈도(3만 개)와 미국 인구조사 이름 목록, 이 도구를 위해 손으로 쓴 한국어 낱말·성·이름 목록. <b>유출된 비밀번호 목록은 쓰지 않아요</b>(zxcvbn의 passwords 목록도 빼요). 그래서 <code>iloveyou</code>처럼 비밀번호로만 흔한 문구는 조각으로만 찾아 2점까지 나올 수 있어요. 통과 기준 3점이면 여전히 미달이에요.</p>
+    <p>쓰는 자료: zxcvbn이 영어 위키백과에서 센 낱말 빈도(3만 개)와 미국 인구조사 이름 목록, 이 도구를 위해 손으로 쓴 한국어 낱말·성·이름 목록과 비밀번호로 흔히 쓰는 영어 낱말·문구 50개(<code>password</code>, <code>admin</code>, <code>iloveyou</code> 등). <b>유출된 비밀번호 목록은 쓰지 않아요</b>(zxcvbn의 passwords 목록도 빼요). 그래서 이 자료에 없는 흔한 비밀번호는 알아보지 못하고 높은 점수를 줄 수 있어요. 예를 들어 <code>Dragon123!</code>는 여기서 3점으로 통과하지만, 원래 zxcvbn은 1점을 줘요. 점수가 높게 나와도 남들이 많이 쓸 만한 비밀번호는 피하세요.</p>
+    <p>‘한국 패턴 끄기’를 고르면 zxcvbn의 방식과 영어 목록만 써요. zxcvbn의 passwords 목록도, 위의 50개도 쓰지 않으니 원래 zxcvbn보다 점수가 높게 나올 수 있어요.</p>
     <p>점수는 어림값이에요. 사이트가 비밀번호를 어떻게 저장하는지, 다른 곳에 같은 비밀번호를 쓰는지에 따라 실제 위험은 달라요. 가장 좋은 방법은 사이트마다 다른, 길고 흔하지 않은 문장을 쓰고 비밀번호 관리자를 쓰는 거예요.</p>
     <h3>찾는 항목</h3>
     <table class="rules"><thead><tr><th>코드</th><th>심각도</th><th>뜻</th></tr></thead><tbody id="rules"></tbody></table>

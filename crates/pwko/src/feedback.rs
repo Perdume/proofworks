@@ -53,7 +53,11 @@ pub struct Finding {
 /// Every rule pwko reports: (rule, severity, meaning). `pwko rules` prints it.
 pub const RULES: [(&str, &str, &str); 14] = [
     ("pwko/weak", "high|medium", "the score is below the minimum asked for (--min-score, default 3)"),
-    ("pwko/word", "by score", "a common English word (English Wikipedia list)"),
+    (
+        "pwko/word",
+        "by score",
+        "a common English word (English Wikipedia list) or a word people pick as a password (password, admin, iloveyou)",
+    ),
     (
         "pwko/name",
         "by score",
@@ -154,6 +158,9 @@ fn describe(m: &Match) -> (&'static str, String) {
                     ("pwko/korean-word", format!("한국어 낱말 {}{} 로마자로 쓴 것이에요{extra}", quoted(h), eul(h)))
                 }
                 Some(d) if d.is_names() => ("pwko/name", format!("흔한 영어 이름 {}예요{extra}", quoted(w))),
+                Some(Dict::PasswordWords) => {
+                    ("pwko/word", format!("비밀번호로 흔히 쓰는 말이에요: {}{extra}", quoted(w)))
+                }
                 _ => ("pwko/word", format!("흔한 영어 단어 {}예요{extra}", quoted(w))),
             }
         }
@@ -341,6 +348,8 @@ fn dictionary_feedback(m: &Match, sole: bool) -> (String, Vec<String>) {
             format!("한글 {}{} 영문 자판으로 친 것이에요. 한/영 전환만으로는 어려워지지 않아요.", quoted(w), eul(w))
         }
         (Typed::QwertyInHangul, _) => "영문 단어를 한글 자판으로 쳐도 어려워지지 않아요.".into(),
+        (_, Some(Dict::PasswordWords)) if sole && m.l33t.is_empty() && !m.reversed => "아주 흔한 비밀번호예요.".into(),
+        (_, Some(Dict::PasswordWords)) if m.guesses_log10 <= 4.0 => "흔히 쓰는 비밀번호와 비슷해요.".into(),
         (_, Some(Dict::EnglishWikipedia)) if sole => "단어 하나만으로는 금방 맞혀요.".into(),
         (_, Some(d)) if d.is_names() => if sole {
             "이름이나 성만으로는 금방 맞혀요."

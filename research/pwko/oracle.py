@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""zxcvbn 4.5.0 (pinned in requirements.txt) with exactly pwko's word lists.
+"""zxcvbn 4.5.0 (pinned in requirements.txt) with exactly the lists of pwko's zxcvbn profile.
 
     oracle.py score FILE          one line per password in FILE (hex UTF-8 per line)
     oracle.py gen N SEED          N password-like strings, hex, one per line

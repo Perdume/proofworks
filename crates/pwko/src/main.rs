@@ -17,16 +17,19 @@ check   scores each PASSWORD from 0 to 4 the way zxcvbn does, with the
         patterns Korean passwords are made of: Hangul typed in English mode
         (dkssud = 안녕), Korean words and names in Hangul or romanized,
         birthdays (950315), phone and resident numbers, keyboard walks
-        (1q2w3e4r, qwer1234). Without PASSWORD it reads one password per line
-        of standard input (blank lines skipped, CR before LF dropped). A
-        password on the command line stays in the shell history: prefer
-        standard input (pwko check < list.txt). It prints the score, the
-        guesses an attacker needs and each pattern found, in Korean; --json
-        writes one JSON line per password (input, ok, findings, then score,
-        guesses_log10, guesses, crack_times, warning, suggestions, sequence,
-        chars, analyzed). --min-score N (0 to 4, default 3) is the score a
-        password needs to pass. --zxcvbn searches zxcvbn's patterns only.
-        Only the first 100 characters are scored.
+        (1q2w3e4r, qwer1234). No list of leaked passwords is used: a common
+        password can pass unless these patterns or one of 50 words people pick
+        (password, admin, iloveyou) explain it. Without PASSWORD it reads one
+        password per line of standard input (blank lines skipped, CR before LF
+        dropped). A password on the command line stays in the shell history:
+        prefer standard input (pwko check < list.txt). It prints the score,
+        the guesses an attacker needs and each pattern found, in Korean;
+        --json writes one JSON line per password (input, ok, findings, then
+        score, guesses_log10, guesses, crack_times, warning, suggestions,
+        sequence, chars, analyzed). --min-score N (0 to 4, default 3) is the
+        score a password needs to pass. --zxcvbn searches zxcvbn's patterns
+        only, with pwko's English lists (no password list, so a score can be
+        higher than zxcvbn's). Only the first 100 characters are scored.
 decode  prints what TEXT shows when typed with the keyboard in Hangul mode
         (2-beolsik, KS X 5002): dkssud -> 안녕. Without TEXT, each line of
         standard input.

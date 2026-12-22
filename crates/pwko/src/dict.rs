@@ -19,6 +19,8 @@ pub enum Dict {
     Surnames,
     /// US given names, male (1990 census, via zxcvbn).
     MaleNames,
+    /// Words people pick as a password, `password`, `iloveyou` (written for pwko).
+    PasswordWords,
     /// Korean words in Hangul (written for pwko).
     KoreanWords,
     /// The same words romanized (Revised Romanization, 4 letters or more).
@@ -33,6 +35,7 @@ impl Dict {
             Dict::FemaleNames => "female_names",
             Dict::Surnames => "surnames",
             Dict::MaleNames => "male_names",
+            Dict::PasswordWords => "password_words",
             Dict::KoreanWords => "korean_words",
             Dict::KoreanRomanized => "korean_romanized",
         }
@@ -53,6 +56,7 @@ const ENGLISH: &str = include_str!("../data/english_wikipedia.txt");
 const FEMALE: &str = include_str!("../data/female_names.txt");
 const SURNAMES: &str = include_str!("../data/surnames.txt");
 const MALE: &str = include_str!("../data/male_names.txt");
+const PASSWORD_WORDS: &str = include_str!("../data/password_words.txt");
 pub(crate) const KOREAN_WORDS: &str = include_str!("../data/korean_words.txt");
 
 /// The Korean word at `rank` (1-based) of korean_words.txt: what a
@@ -115,6 +119,7 @@ impl Dicts {
         add_static(MALE, Dict::MaleNames, &mut entries);
         let mut typed = Vec::new();
         if korean {
+            add_static(PASSWORD_WORDS, Dict::PasswordWords, &mut entries);
             add_static(KOREAN_WORDS, Dict::KoreanWords, &mut entries);
             let before = entries.len();
             for (r, w) in lines(KOREAN_WORDS).enumerate() {

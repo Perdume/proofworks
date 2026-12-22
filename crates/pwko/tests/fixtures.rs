@@ -1,7 +1,7 @@
 //! Reviewed expectations for the passwords Korean users make: each case
 //! gives the score range and the findings (rule, span, words in the message)
 //! that must be there. The spans count characters, end exclusive.
-use pwko::{Match, Pwko, Severity, Typed, beolsik};
+use pwko::{Dict, Match, Pwko, Severity, Typed, beolsik};
 
 struct Case {
     password: &'static str,
@@ -102,6 +102,14 @@ const CASES: &[Case] = &[
     Case { password: "가나다라마바사", scores: (0, 0), findings: &[("pwko/sequence", 0, 7, "")] },
     Case { password: "ㅋㅋㅋㅋ", scores: (0, 0), findings: &[("pwko/repeat", 0, 4, "")] },
     Case { password: "gkgkgk", scores: (0, 0), findings: &[("pwko/repeat", 0, 6, "'gk'를 3번")] },
+    // Words people pick as a password, with the usual endings
+    Case { password: "iloveyou1", scores: (0, 1), findings: &[("pwko/word", 0, 8, "'iloveyou'")] },
+    Case { password: "letmein1", scores: (0, 1), findings: &[("pwko/word", 0, 7, "'letmein'")] },
+    Case { password: "Password123!", scores: (0, 2), findings: &[("pwko/word", 0, 8, "'password'")] },
+    Case { password: "admin123!", scores: (0, 2), findings: &[("pwko/word", 0, 5, "'admin'")] },
+    Case { password: "비번1234!", scores: (0, 2), findings: &[("pwko/korean-word", 0, 2, "'비번'")] },
+    Case { password: "qlqjs1234!", scores: (0, 2), findings: &[("pwko/korean-keyboard", 0, 5, "'비번'")] },
+    Case { password: "dkagh1234!", scores: (0, 2), findings: &[("pwko/korean-keyboard", 0, 5, "'암호'")] },
     // zxcvbn's own patterns
     Case { password: "P@ssw0rd", scores: (0, 1), findings: &[("pwko/word", 0, 8, "'password'")] },
     Case {
@@ -246,6 +254,35 @@ fn letters_after_it_do_not_hide_hangul_typed_in_english_mode() {
     println!("fixtures: a letter after them hides none of the {}", all.len());
 }
 
+/// The words people pick as a password, English and Korean, also typed in the
+/// other mode: score 0 alone, below the default bar with the usual endings.
+#[test]
+fn words_for_a_password_do_not_pass() {
+    let pw = Pwko::new();
+    let mut all = words("password_words.txt");
+    for w in ["비밀번호", "비번", "암호", "패스워드", "로그인", "관리자", "테스트", "임시"] {
+        all.extend([w.to_string(), beolsik::encode(w)]);
+    }
+    for w in &all {
+        let mut first = w.clone();
+        if w.is_ascii() {
+            first[..1].make_ascii_uppercase();
+        }
+        for p in [w.clone(), first, w.to_ascii_uppercase()] {
+            assert_eq!(pw.check(&p).score, 0, "{p}");
+            for end in ["1", "!", "1!", "123", "123!", "1234", "1234!", "2024", "2024!", "@123"] {
+                let r = pw.check(&format!("{p}{end}"));
+                assert!(r.score <= 2, "{p}{end}: {}", r.json());
+            }
+        }
+    }
+    // The list is pwko's own: the zxcvbn profile does without it.
+    let zx = Pwko::zxcvbn();
+    assert!(zx.lists().iter().all(|(d, _)| *d != Dict::PasswordWords && !d.is_korean()));
+    assert!(zx.matches("iloveyou1").iter().all(|m| m.dict != Some(Dict::PasswordWords)));
+    println!("fixtures: {} words for a password stay below 3 with the usual endings", all.len());
+}
+
 #[test]
 fn feedback_is_korean_and_points_at_the_pattern() {
     let pw = Pwko::new();
@@ -256,6 +293,11 @@ fn feedback_is_korean_and_points_at_the_pattern() {
     let tip = "첫 글자만 대문자로 써도 별로 어려워지지 않아요.";
     assert!(pw.check("Tkfkdgo").suggestions.iter().any(|s| s == tip));
     assert!(!pw.check("Ekfrl").suggestions.iter().any(|s| s == tip), "딸기 is typed with Shift");
+    // a word people pick as a password, alone and changed a little
+    assert_eq!(pw.check("iloveyou").warning, "아주 흔한 비밀번호예요.");
+    for p in ["iloveyou1", "P@ssw0rd", "drowssap", "Password123!"] {
+        assert_eq!(pw.check(p).warning, "흔히 쓰는 비밀번호와 비슷해요.", "{p}");
+    }
     let r = pw.check("검은 고양이가 2시에 우산을 샀다");
     assert!(r.warning.is_empty() && r.suggestions.is_empty());
     assert_eq!(pwko::crack_time_text(0.5), "1초 미만");
@@ -270,7 +312,7 @@ fn word_lists_are_clean() {
     let words = |f: &str| -> Vec<String> {
         read(f).lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect()
     };
-    for f in ["english_wikipedia.txt", "female_names.txt", "male_names.txt", "surnames.txt"] {
+    for f in ["english_wikipedia.txt", "female_names.txt", "male_names.txt", "surnames.txt", "password_words.txt"] {
         let w = words(f);
         assert!(w.iter().all(|x| !x.is_empty() && x.chars().all(|c| !c.is_whitespace() && !c.is_uppercase())), "{f}");
         let mut u = w.clone();
@@ -300,5 +342,5 @@ fn word_lists_are_clean() {
     }
     let lists = Pwko::new().lists();
     let shown: Vec<String> = lists.iter().map(|(d, n)| format!("{} {n}", d.name())).collect();
-    println!("fixtures: word lists {}; no password list", shown.join(", "));
+    println!("fixtures: word lists {}; no leaked-password list", shown.join(", "));
 }

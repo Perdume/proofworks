@@ -1,13 +1,16 @@
 # Korean words for pwko, written by hand for this crate (MIT OR Apache-2.0).
 # One word per line; the line order is the rank (a rough judgement of how
-# often the word is used, not a count). No password list was used.
+# likely the word is in a password, not a count). No password list was used.
 사랑
 사랑해
 안녕
 사랑해요
 안녕하세요
 비밀번호
+비번
 비밀
+암호
+패스워드
 행복
 하늘
 우리
@@ -35,6 +38,10 @@
 야구
 게임
 컴퓨터
+로그인
+관리자
+테스트
+임시
 학교
 회사
 최고
@@ -411,10 +418,7 @@
 인터넷
 이메일
 아이디
-암호
 계정
-관리자
-로그인
 접속
 보안
 열쇠

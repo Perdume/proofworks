@@ -27,6 +27,7 @@
     female_names: '영어 이름',
     male_names: '영어 이름',
     surnames: '영어 성',
+    password_words: '비밀번호로 흔한 말',
     korean_words: '한국어 낱말',
     korean_romanized: '로마자 한국어',
   };

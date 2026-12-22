@@ -1,7 +1,7 @@
 //! pwko against its oracles, from committed recordings (research/pwko/compare.sh
 //! makes them again and checks fresh ones):
 //!
-//! - zxcvbn 4.5.0 (Python) with pwko's word lists scored the passwords in
+//! - zxcvbn 4.5.0 (Python) with pwko's English lists scored the passwords in
 //!   tests/data/oracle/zxcvbn.tsv; pwko's zxcvbn profile must give the same
 //!   score and guesses (|Δ log10| < 1e-9) and the same cheapest sequence
 //!   (pattern, span, list, rank, reversal, l33t, keyboard, turns, shifts).

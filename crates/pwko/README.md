@@ -8,8 +8,11 @@ zxcvbn's patterns it finds what Korean passwords are made of: Hangul typed
 with the keyboard in English mode (`dkssud` = 안녕), Korean names and words in
 Hangul or romanized, Korean-order birthdays, phone and resident registration
 numbers, and the keyboard walks Korean users favour. **No leaked-password
-list is used.** `#![no_std]` (needs only `alloc`), `#![forbid(unsafe_code)]`,
-builds for `wasm32-unknown-unknown`, **zero external dependencies**.
+list is used**: a common password is recognised by these patterns or as one of
+50 hand-picked words (`password`, `admin`, `iloveyou`), and
+[others can pass](#word-lists-and-where-they-come-from). `#![no_std]` (needs
+only `alloc`), `#![forbid(unsafe_code)]`, builds for `wasm32-unknown-unknown`,
+**zero external dependencies**.
 
 ```rust
 let pw = pwko::Pwko::new();
@@ -45,16 +48,18 @@ second (a stolen database with a slow hash) and 10¹⁰ a second (a fast hash),
 written in Korean (`3시간`, `100년 이상`).
 
 `Pwko::zxcvbn()` runs exactly that (`--zxcvbn` on the command line), with
-pwko's word lists. It cannot see Korean patterns: zxcvbn itself scores
-`dkssud950315` (안녕 typed in English mode and a birthday) 4 out of 4, at
-10^10.2 guesses. `Pwko::new()` (the Korean profile, the default) scores it 1
-and adds:
+pwko's four English lists; zxcvbn's own password list is not among them, so a
+score can be higher than zxcvbn's. It cannot see Korean patterns: zxcvbn
+itself scores `dkssud950315` (안녕 typed in English mode and a birthday) 4 out
+of 4, at 10^10.2 guesses. `Pwko::new()` (the Korean profile, the default)
+scores it 1 and adds:
 
 | Pattern | Examples | Guesses |
 |---|---|---|
 | Hangul typed in English mode | `dkssud` 안녕, `tkfkdgo` 사랑해, `qlalfqjsgh` 비밀번호, `rlaalstn` 김민수 | the Korean word or name the keys spell, ×2 (trying the other mode), × the capitals that are not Shift jamo |
 | English typed in Hangul mode | `ㅂㅈㄷㄱ1234` qwer1234, `ㅁㄴㅇㄹ` asdf, `ㅔㅁㄴㄴ잭ㅇ` password | the pattern or word the keys make, ×2 |
-| Korean words | `사랑해`, `대한민국`, `saranghae`, `gomawo` | rank in a hand-written list of 485 words (romanized: Revised Romanization, 4 letters or more) |
+| Korean words | `사랑해`, `대한민국`, `saranghae`, `gomawo` | rank in a hand-written list of 489 words (romanized: Revised Romanization, 4 letters or more) |
+| Words people pick as a password | `password`, `admin`, `iloveyou`, `letmein` | rank in a hand-written list of 50 words, with zxcvbn's counts for capitals, l33t and reversed spellings |
 | Korean names | `김민수`, `kimminsu`, `minsukim`, `leejihoon`, `parkjisung` | surname rank × the ranks of the two given-name syllables, each weighted by how usual its spelling is; ×2 for the given name first; a given name alone needs 4 Latin letters or 2 syllables |
 | Birthdays and dates | `950315`, `19950315`, `1995.03.15`, `0315`, `95년3월15일`, `3월15일` | zxcvbn's date count: years from 2017 (at least 20) × 365, ×4 with separators; 366 for month and day alone |
 | Phone numbers | `01012345678`, `010-1234-5678`, `02-123-4567` | 10⁴: known to everyone around you |
@@ -82,7 +87,7 @@ always high. `pwko rules` prints this table:
 | Rule | Severity | Meaning |
 |---|---|---|
 | `pwko/weak` | high (score ≤ 1) or medium | the score is below the minimum asked for (`--min-score`, default 3) |
-| `pwko/word` | by score | a common English word (English Wikipedia list) |
+| `pwko/word` | by score | a common English word (English Wikipedia list) or a word people pick as a password (password, admin, iloveyou) |
 | `pwko/name` | by score | a person's name: Korean in Hangul, romanized or typed in English mode, or a US census name |
 | `pwko/korean-word` | by score | a common Korean word, in Hangul or romanized |
 | `pwko/korean-keyboard` | by score | Hangul typed in English mode (dkssud = 안녕) or English typed in Hangul mode |
@@ -132,7 +137,8 @@ passwords is used, directly or to rank anything.
 | `data/female_names.txt`, `data/male_names.txt` | 3,803, 1,010 | US Census 1990 name files as zxcvbn counted them (same commit), same rules | US government work (public domain), via zxcvbn (MIT) |
 | `data/surnames.txt` | 10,000 | US Census 1990 surnames, same commit and rules | same |
 | `src/graphs.rs` | 4 keyboards | zxcvbn 4.5.0's `adjacency_graphs.py` (QWERTY, Dvorak, keypad, Mac keypad) | MIT |
-| `data/korean_words.txt` | 485 | written by hand for pwko: everyday words, greetings, family, school, food, places, numbers read as Hangul; the order is a judgement of how common each is | MIT OR Apache-2.0 |
+| `data/password_words.txt` | 50 | written by hand for pwko, chosen for what the words mean: the word *password* itself, signing in, the accounts systems come with, a greeting, *I love you*; no password list was consulted for the words or their order | MIT OR Apache-2.0 |
+| `data/korean_words.txt` | 489 | written by hand for pwko: everyday words, greetings, words for a password and for signing in, family, school, food, places, numbers read as Hangul; the order is a judgement of how likely each is in a password | MIT OR Apache-2.0 |
 | `data/korean_surnames.txt` | 91 | written by hand: surnames in the order Statistics Korea's census tables give (김 이 박 최 정 ...), with the usual Latin spellings (`kim gim`, `lee yi rhee ri`, `park bak pak`) | MIT OR Apache-2.0 |
 | `data/korean_given.txt` | 100 | written by hand: syllables of given names, with their Latin spellings | MIT OR Apache-2.0 |
 
@@ -143,25 +149,28 @@ they give. Left out on purpose:
 - zxcvbn's `passwords` list (30,000 passwords from leaked and collected
   password corpora): pwko uses no leaked-password list. Because zxcvbn keeps
   a word only in the list where it ranks best, its shipped English list lacks
-  everyday words such as *love*, *hello*, *master*, *dragon*, *welcome* (the
+  everyday words such as *hello*, *master*, *dragon*, *welcome* (the
   passwords list took them). pwko rebuilds the lists without it, so they keep
-  their Wikipedia rank (`P@ssw0rd` is found as *password*, rank 12,873).
+  their Wikipedia rank (*dragon* is word 3,079).
 - zxcvbn's `us_tv_and_film` list (Wiktionary frequency lists, CC BY-SA),
   whose share-alike license would carry over to the data.
 - NIKL's word frequency survey (국립국어원 현대 국어 사용 빈도 조사, 2002 and
   2005): it states no license that allows redistribution in an MIT/Apache
   crate, so the Korean lists are written by hand instead.
 
-The cost: passwords that are frequent only *as passwords* are found as their
-parts. `iloveyou` is *i* + *love* + *you* in zxcvbn's terms here and scores 2
-(below the default bar of 3, so `check` still fails it), where zxcvbn with its
-password list scores it 0.
+The cost: a password that is common only *as a password* is recognised only by
+the 50 words of `data/password_words.txt` and the Korean lists (`iloveyou1`
+scores 1, `Password123!` and `비번1234!` 2, below the default bar of 3). Any other
+is counted by its parts and can pass: `Dragon123!` scores 3 here, where zxcvbn
+with its password list gives it 1. The zxcvbn profile does without the 50 words
+too, and scores `iloveyou1` and `Password123!` 3. Where that matters, also check
+passwords against a list of leaked ones.
 
 ## How it is checked
 
 `make verify` (in this directory, or `make verify.pwko` at the root):
 
-- **oracle**: zxcvbn 4.5.0 in Python, given pwko's word lists, scored 2,062
+- **oracle**: zxcvbn 4.5.0 in Python, given pwko's English lists, scored 2,062
   passwords (zxcvbn's demo examples and 2,000 generated ones with words, l33t,
   capitals, reversals, keyboard pieces, sequences, dates, repeats and random
   characters; `tests/data/oracle/zxcvbn.tsv`). pwko's zxcvbn profile gives

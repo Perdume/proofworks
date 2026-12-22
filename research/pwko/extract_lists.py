@@ -30,12 +30,12 @@ first in ORDER.
 The one difference from zxcvbn: its `passwords` list (from a corpus of leaked
 and collected passwords) and `us_tv_and_film` list (Wiktionary, CC BY-SA) are
 not used, so they do not take words away from the four lists. zxcvbn's shipped
-english_wikipedia lacks "love", "hello", "master" and other everyday words
+english_wikipedia lacks "hello", "master", "dragon" and other everyday words
 because the passwords list ranked them first; pwko's list keeps them at their
 Wikipedia rank.
 
-The Korean lists (korean_words, korean_surnames, korean_given) are written by
-hand for pwko and are not touched here.
+The Korean lists (korean_words, korean_surnames, korean_given) and
+password_words are written by hand for pwko and are not touched here.
 """
 import hashlib
 import pathlib

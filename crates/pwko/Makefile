@@ -7,7 +7,7 @@
 #   nostd     the library builds without std
 #   wasm      the library builds for wasm32-unknown-unknown without std
 #   test      cargo test --release:
-#             - oracle: zxcvbn 4.5.0 (Python, given pwko's word lists) scored
+#             - oracle: zxcvbn 4.5.0 (Python, given pwko's English lists) scored
 #               2,062 passwords (its demo examples and generated ones, in
 #               tests/data/oracle/zxcvbn.tsv); pwko's zxcvbn profile gives the
 #               same score, guesses and cheapest sequence (an equal-cost
