@@ -187,6 +187,9 @@ impl Field {
             Field::Memo => "메모",
         }
     }
+    fn cut(self, text: &str, name: &str) -> String {
+        format!("{} 잘린 것 같아요: {text} → {name}", self.subject())
+    }
     fn subject(self) -> &'static str {
         match self {
             Field::Who => "입금자명이",
@@ -220,6 +223,23 @@ impl Text<'_> {
         !before && !after
     }
 
+    /// Whether the bank may have cut its end off.
+    fn may_be_cut(&self) -> bool {
+        self.raw.chars().count() >= CUT
+    }
+
+    /// Whether a word ends before `i`.
+    fn ends(&self, i: usize) -> bool {
+        self.gaps[i] || self.t.get(i).is_none_or(|c| !is_syllable(*c))
+    }
+
+    /// The number of one or two digits at `i` and where it ends.
+    fn number(&self, i: usize) -> (Option<u32>, usize) {
+        let d = (i..self.t.len()).take_while(|&k| self.t[k].is_ascii_digit() && (k == i || !self.gaps[k])).count();
+        let v = self.t[i..i + d].iter().collect::<String>();
+        (v.parse().ok().filter(|_| d <= 2), i + d)
+    }
+
     /// Whether a roster's value stands in it: `2반`, but not in `12반`; `2026`, but not in `2026년`.
     fn holds(&self, value: &str) -> bool {
         let v: Vec<char> = value.chars().collect();
@@ -244,8 +264,6 @@ struct Hit {
     stem: bool,
     key: String,
     exact: bool,
-    /// `외N`: Some(N) (0 when no number follows).
-    oe: Option<u32>,
     field: Field,
 }
 
@@ -255,7 +273,31 @@ struct Weak {
     why: String,
 }
 
+/// What one text says.
+#[derive(Default)]
+struct Seen {
+    /// Names that stand clearly in it.
+    hits: Vec<Hit>,
+    /// Names glued to unknown syllables, or perhaps cut short.
+    weak: Vec<Weak>,
+    /// What it says of others it is also for.
+    others: Option<Others>,
+}
+
+/// `외1`, `외`, or `3명` with the one named.
+struct Others {
+    /// How many (0: it does not say).
+    n: u32,
+    /// Whether that counts the people named.
+    all: bool,
+    said: String,
+}
+
 const MASK: u32 = u32::MAX;
+/// One-letter glue words that also end given names: 이건모, 박정의, 김아랑.
+const NAME_ENDS: [char; 4] = ['모', '부', '의', '랑'];
+/// The shortest text whose end a bank may have cut off.
+const CUT: usize = 7;
 
 struct Index {
     keys: HashMap<Vec<char>, Vec<Whose>>,
@@ -301,17 +343,17 @@ impl Index {
         let mut stems: HashMap<Vec<char>, Vec<usize>> = HashMap::new();
         for (p, person) in people.iter().enumerate() {
             let nk = norm(&name_key(&person.name));
-            let mut own: Vec<(String, bool)> = Vec::new();
+            let mut own: Vec<(String, bool, &str)> = Vec::new();
             if !nk.is_empty() {
-                own.push((nk.clone(), false));
+                own.push((nk.clone(), false, &person.name));
             }
             for a in &person.aliases {
                 let ak = norm(a);
-                if !ak.is_empty() && !norm::says_nothing(a) && !own.iter().any(|(k, _)| *k == ak) {
-                    own.push((ak, true));
+                if !ak.is_empty() && !norm::says_nothing(a) && !own.iter().any(|x| x.0 == ak) {
+                    own.push((ak, true, a));
                 }
             }
-            for (k, alias) in own {
+            for (k, alias, shown) in own {
                 let cs: Vec<char> = k.chars().collect();
                 if cs.len() >= 2 {
                     ix.words.insert(cs.clone());
@@ -321,7 +363,7 @@ impl Index {
                         }
                         let e = ix.prefixes.entry(cs[..l].to_vec()).or_default();
                         if e.last().is_none_or(|(q, _)| *q != p) {
-                            e.push((p, k.clone()));
+                            e.push((p, String::from(shown)));
                         }
                     }
                 }
@@ -372,10 +414,6 @@ impl Index {
     fn cuts(&self, x: &Text) -> Cuts {
         let (t, n) = (&x.t[..], x.t.len());
         let mut c = Cuts { before: vec![false; n + 1], after: vec![false; n + 1], unit: vec![false; n + 1] };
-        let words = |i: usize| {
-            let run = t[i..].iter().take(12).take_while(|c| is_syllable(**c)).count();
-            (1..=run).filter(move |l| self.words.contains(&t[i..i + l])).map(move |l| i + l)
-        };
         for i in 0..=n {
             if i == 0 || !is_syllable(t[i - 1]) {
                 c.before[i] = true;
@@ -385,26 +423,86 @@ impl Index {
                 }
             }
             if c.before[i] {
-                words(i).for_each(|j| c.before[j] = true);
+                self.words_at(t, i).for_each(|j| c.before[j] = true);
             }
         }
         for i in (0..=n).rev() {
-            c.after[i] = i == n || !is_syllable(t[i]) || words(i).any(|j| c.after[j]);
+            c.after[i] = i == n || !is_syllable(t[i]) || self.words_at(t, i).any(|j| c.after[j]);
         }
         c
     }
 
-    /// Strong hits in a text, and names glued to unknown syllables (weak).
-    fn strong(&self, x: &Text, field: Field) -> (Vec<Hit>, Vec<Weak>) {
+    /// Where the glue words and names that begin at `i` end.
+    fn words_at<'a>(&'a self, t: &'a [char], i: usize) -> impl Iterator<Item = usize> + 'a {
+        let run = t[i..].iter().take(12).take_while(|c| is_syllable(**c)).count();
+        (i + 1..=i + run).filter(move |&j| self.words.contains(&t[i..j]))
+    }
+
+    /// People whose names go on after `t[i..]`, where the bank may have cut the text.
+    fn longer(&self, x: &Text, i: usize) -> &[(usize, String)] {
+        self.prefixes.get(&x.t[i..]).filter(|_| x.may_be_cut()).map_or(&[], Vec::as_slice)
+    }
+
+    /// What a text says of others it is also for; `name` is where the first name in it ends.
+    fn others(&self, x: &Text, name: usize, cuts: &Cuts) -> Option<Others> {
         let (t, n) = (&x.t[..], x.t.len());
-        let mut hits: Vec<Hit> = Vec::new();
-        let mut weak: Vec<Weak> = Vec::new();
+        let person = |j: usize| j < n && !x.gaps[j] && matches!(t[j], '명' | '인');
+        let some = |n: u32, all: bool, w: &[char]| Some(Others { n, all, said: w.iter().collect() });
+        for i in 0..n {
+            if t[i] == '외' && i >= name {
+                let e = if t.get(i + 1) == Some(&'에') && !x.gaps[i + 1] { i + 2 } else { i + 1 };
+                let lesson = i > 0 && t[i - 1] == '과' && !x.gaps[i];
+                let named = || self.lens.iter().any(|l| e + l <= n && self.keys.contains_key(&t[e..e + l]));
+                if !x.ends(e) || lesson || named() {
+                    continue;
+                }
+                match x.number(e) {
+                    // not `외 3월`
+                    (Some(v), j) if v > 0 && (person(j) || x.gaps[j] || norm::unit(&t[j..]) == 0) => {
+                        return some(v, false, &t[i..j]);
+                    }
+                    _ if cuts.before[i] || x.gaps[i] => return some(0, false, &t[i..e]),
+                    _ => {}
+                }
+            } else if t[i].is_ascii_digit() && (i == 0 || x.gaps[i] || !t[i - 1].is_ascii_digit()) {
+                // not `2인실`
+                let (v, j) = x.number(i);
+                if let Some(v @ 2..=20) = v.filter(|_| person(j)) {
+                    let e = if t.get(j + 1) == Some(&'분') && !x.gaps[j + 1] { j + 2 } else { j + 1 };
+                    if x.ends(e) || cuts.after[e] {
+                        return some(v, true, &t[i..e]);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// The people a text names.
+    fn strong(&self, x: &Text, field: Field) -> Seen {
+        let (t, n) = (&x.t[..], x.t.len());
+        let mut seen = Seen::default();
+        // 김민 at a cut end may be 김민수
+        let cut = |weak: &mut Vec<Weak>, whose: &[Whose], i: usize| {
+            let key: String = t[i..].iter().collect();
+            let more = self.longer(x, i).iter().filter(|(p, _)| !whose.iter().any(|w| w.p == *p));
+            let more: Vec<Weak> = more.map(|(p, name)| Weak { p: *p, why: field.cut(&key, name) }).collect();
+            if !more.is_empty() {
+                let why = format!("{}에 이름({key})이 있지만 잘린 이름일 수 있어요", field.label());
+                weak.extend(whose.iter().map(|w| Weak { p: w.p, why: why.clone() }));
+                weak.extend(more);
+                return true;
+            }
+            false
+        };
         if let Some(ps) = self.keys.get(t) {
             let key: String = t.iter().collect();
-            for &Whose { p, alias, stem } in ps {
-                hits.push(Hit { p, alias, stem, key: key.clone(), exact: true, oe: None, field });
+            if !cut(&mut seen.weak, ps, 0) {
+                let hit =
+                    |&Whose { p, alias, stem }: &Whose| Hit { p, alias, stem, key: key.clone(), exact: true, field };
+                seen.hits = ps.iter().map(hit).collect();
             }
-            return (hits, weak);
+            return seen;
         }
         // the longer of overlapping names wins
         let ends = |i: usize| self.lens.iter().map(move |l| i + l).take_while(move |&j| j <= n);
@@ -417,41 +515,40 @@ impl Index {
             }
         }
         occ.retain(|&(i, j)| longest[i..j].iter().all(|&l| l == j - i));
-        if occ.is_empty() {
-            return (hits, weak);
+        if occ.is_empty() && !t.iter().any(|c| matches!(c, '외' | '명' | '인')) {
+            return seen;
         }
         let cuts = self.cuts(x);
+        let mut first = None;
         for (i, j) in occ {
             let whose = &self.keys[&t[i..j]];
-            let (ok, oe) = if is_syllable(t[i]) {
-                let mut oe = None;
-                if t.get(j) == Some(&'외') && t.get(j + 1).is_none_or(|c| !is_syllable(*c)) {
-                    let digits: String = t[j + 1..].iter().take_while(|c| c.is_ascii_digit()).take(9).collect();
-                    oe = Some(digits.parse::<u32>().unwrap_or(0).min(99));
-                }
-                // 1조이수 is not 이수 for sure
-                let first_group = cuts.unit[i] && j - i == 2 && !x.gaps[i];
-                let ok = cuts.before[i] && !first_group && cuts.after[j];
-                (ok || whose.iter().any(|w| self.own(t, i, j, w.p)), oe)
+            let ok = if is_syllable(t[i]) {
+                // 1조이수 is not 이수 for sure, nor is 이건모 이건
+                let short = j - i == 2;
+                let first_group = short && cuts.unit[i] && !x.gaps[i];
+                let longer_name = short && !x.gaps[j] && t.get(j).is_some_and(|c| NAME_ENDS.contains(c));
+                let after = || self.words_at(t, j).any(|k| k > j + 1 && cuts.after[k]);
+                let ok = cuts.before[i] && !first_group && if longer_name { after() } else { cuts.after[j] };
+                ok || whose.iter().any(|w| self.own(t, i, j, w.p))
             } else {
-                let glued = (i > 0 && t[i - 1].is_ascii_alphabetic()) || (j < n && t[j].is_ascii_alphabetic());
-                (!glued, None)
+                !((i > 0 && t[i - 1].is_ascii_alphabetic()) || (j < n && t[j].is_ascii_alphabetic()))
             };
+            if ok && j == n && cut(&mut seen.weak, whose, i) {
+                continue;
+            }
             let key: String = t[i..j].iter().collect();
             for &Whose { p, alias, stem } in whose {
-                if !ok {
-                    if !weak.iter().any(|w| w.p == p) {
-                        let why = format!("이름 앞뒤에 다른 글자가 붙어 있어요: {} / {key}", x.raw);
-                        weak.push(Weak { p, why });
-                    }
-                } else if let Some(h) = hits.iter_mut().find(|h| h.p == p && h.key == key) {
-                    h.oe = h.oe.or(oe);
-                } else {
-                    hits.push(Hit { p, alias, stem, key: key.clone(), exact: false, oe, field });
+                if !ok && !seen.weak.iter().any(|w| w.p == p) {
+                    let why = format!("이름 앞뒤에 다른 글자가 붙어 있어요: {} / {key}", x.raw);
+                    seen.weak.push(Weak { p, why });
+                } else if ok && !seen.hits.iter().any(|h| h.p == p && h.key == key) {
+                    seen.hits.push(Hit { p, alias, stem, key: key.clone(), exact: false, field });
                 }
             }
+            first = first.or(ok.then_some(j));
         }
-        (hits, weak)
+        seen.others = self.others(x, first.unwrap_or(0), &cuts);
+        seen
     }
 
     /// Whether a name stands among glue words and this person's own values: `김민수준회원`.
@@ -469,9 +566,8 @@ impl Index {
             && (norm::made_of(&t[b..i], word) || norm::made_of(&t[b + u..i], word))
     }
 
-    fn fuzzy(&self, t: &[char], people: &[Person], out: &mut Vec<Weak>) {
-        let n = t.len();
-        let text: String = t.iter().collect();
+    fn fuzzy(&self, x: &Text, field: Field, people: &[Person], out: &mut Vec<Weak>) {
+        let (t, n) = (&x.t[..], x.t.len());
         // given name only, with no syllable right before it
         for i in 0..n {
             if i > 0 && is_syllable(t[i - 1]) {
@@ -486,15 +582,18 @@ impl Index {
                 }
             }
         }
-        // a name the bank cut short
-        if n >= 2
-            && let Some(ps) = self.prefixes.get(t)
-        {
-            for (p, _) in ps {
-                out.push(Weak {
-                    p: *p, why: format!("입금자명이 잘린 것 같아요: {text} → {}", people[*p].name)
-                });
-            }
+        // a name the bank cut short: the whole text, or the end of a long one
+        let cut = |i: usize, ps: &[(usize, String)]| -> Vec<Weak> {
+            let key: String = t[i..].iter().collect();
+            ps.iter().map(|(p, name)| Weak { p: *p, why: field.cut(&key, name) }).collect()
+        };
+        if let Some(ps) = self.prefixes.get(t) {
+            out.extend(cut(0, ps));
+        } else if x.may_be_cut() {
+            let cuts = self.cuts(x);
+            let from = n.saturating_sub(self.lens.last().copied().unwrap_or(0));
+            let ends = (from..n).find(|&i| (cuts.before[i] || x.gaps[i]) && !self.longer(x, i).is_empty());
+            out.extend(ends.map(|i| cut(i, self.longer(x, i))).into_iter().flatten());
         }
         // one jamo away
         for &len in self.lens.iter().filter(|&&l| (3..=n.min(8)).contains(&l)) {
@@ -628,7 +727,8 @@ enum Pending {
 enum CheckKind {
     /// People one text names, and whether it is one person's name and the others' depositor name.
     SameName(Vec<usize>, bool),
-    Oe(u32),
+    /// So many more people, not named (0: unknown).
+    Others(u32),
     Over(usize),
     Sum,
     /// The deposit itself is in doubt.
@@ -667,10 +767,9 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
     // ---- pass 1
     for (k, d) in st.deposits.iter().enumerate() {
         let (tw, tm) = (Text::new(&d.who), Text::new(&d.memo));
-        let (mut hits, mut weak) = ix.strong(&tw, Field::Who);
-        let (in_memo, weak_in_memo) = ix.strong(&tm, Field::Memo);
-        hits.extend(in_memo);
-        weak.extend(weak_in_memo);
+        let (who, memo) = (ix.strong(&tw, Field::Who), ix.strong(&tm, Field::Memo));
+        let hits: Vec<Hit> = who.hits.into_iter().chain(memo.hits).collect();
+        let mut weak: Vec<Weak> = who.weak.into_iter().chain(memo.weak).collect();
         if let Some(to) = decisions.get(&d.row) {
             if to.is_empty() {
                 outcomes[k] = Some(Outcome {
@@ -689,7 +788,8 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                 // them the whole deposit next month. The roster cell holds several names, so what
                 // splits them there is left out.
                 let text = split_aliases(&d.who).join(" ");
-                let named = |p: &usize| hits.iter().any(|h| h.p == *p && h.field == Field::Who && h.oe.is_none());
+                let plain = who.others.is_none();
+                let named = |p: &usize| plain && hits.iter().any(|h| h.p == *p && h.field == Field::Who);
                 if !norm::generic(&text) && !to.iter().all(named) {
                     let key = norm(&text);
                     let has = |p: usize| {
@@ -716,9 +816,9 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
         }
         if hits.is_empty() {
             if fuzzy {
-                ix.fuzzy(&tw.t, people, &mut weak);
+                ix.fuzzy(&tw, Field::Who, people, &mut weak);
                 if !tm.t.is_empty() {
-                    ix.fuzzy(&tm.t, people, &mut weak);
+                    ix.fuzzy(&tm, Field::Memo, people, &mut weak);
                 }
             }
             pending[k] = Some(Pending::Weak(dedupe_weak(weak)));
@@ -789,11 +889,16 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
             v
         };
         // 강도윤외1 with 강서아 in the memo: the other one is named
-        let oe = hits.iter().filter(|h| !drop.contains(&h.p)).find_map(|h| h.oe.map(|m| (m, h.field)));
-        let oe = oe.and_then(|(m, f)| {
-            let here = |p: &usize| hits.iter().any(|h| h.p == *p && h.field == f);
-            let told = named.iter().filter(|p| !here(p)).count() as u32;
-            if told == 0 { Some(m) } else { m.checked_sub(told).filter(|m| *m > 0) }
+        let others = who.others.map(|o| (o, Field::Who)).or(memo.others.map(|o| (o, Field::Memo)));
+        let others = others.and_then(|(o, f)| {
+            let here = |p: &&usize| hits.iter().any(|h| h.p == **p && h.field == f);
+            let told = match named.iter().filter(here).count() {
+                _ if o.all => named.len(),
+                0 => 0,
+                n => named.len() - n,
+            };
+            let more = o.n.saturating_sub(told as u32);
+            (more > 0 || o.n == 0 && told == 0).then_some((more, o.said))
         });
         let why_of = |ps: &[usize]| -> Vec<String> {
             let mut w = Vec::new();
@@ -825,15 +930,12 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
             });
             continue;
         }
-        if let Some(m) = oe {
+        if let Some((more, said)) = others {
             let mut why = why_of(&named);
-            why.push(if m > 0 {
-                format!("입금자명 끝의 외{m}: 다른 사람 몫도 함께 낸 것 같아요")
-            } else {
-                String::from("입금자명 끝의 외: 다른 사람 몫도 함께 낸 것 같아요")
-            });
-            pending[k] =
-                Some(Pending::Strong { named: named.clone(), reasons: cand_reasons, why, kind: CheckKind::Oe(m) });
+            let whom = if more > 0 { format!("{more}명") } else { String::from("사람") };
+            why.push(format!("'{said}': 다른 {whom} 몫도 함께 낸 것 같아요"));
+            let kind = CheckKind::Others(more);
+            pending[k] = Some(Pending::Strong { named: named.clone(), reasons: cand_reasons, why, kind });
             continue;
         }
         if named.len() == 1 {
@@ -928,7 +1030,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                     CheckKind::Over(p) => vec![p],
                     CheckKind::Doubt => Vec::new(),
                     CheckKind::Sum => subset_fit(&named, d.amount, &owed),
-                    CheckKind::Oe(m) => {
+                    CheckKind::Others(more) => {
                         let surnames: HashSet<String> =
                             named.iter().filter_map(|&p| norm::surname(&norm(&name_key(&people[p].name)))).collect();
                         let others: Vec<usize> = (0..people.len())
@@ -942,8 +1044,8 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                         }
                         let base: Option<i64> = named.iter().map(|&p| owed(p)).sum();
                         match base {
-                            Some(b) if m > 0 && (m as usize) <= others.len() => {
-                                let fits = combos(&others, m as usize, d.amount - b, &owed);
+                            Some(b) if more > 0 && (more as usize) <= others.len() => {
+                                let fits = combos(&others, more as usize, d.amount - b, &owed);
                                 if fits.len() == 1 {
                                     let mut s = named.clone();
                                     s.extend(&fits[0]);

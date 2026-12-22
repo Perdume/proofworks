@@ -510,6 +510,63 @@ fn a_shared_deposit_is_split_by_what_each_owes() {
     seen.push((format!("{s}{ro}notes"), notes.join("|"), "|".into()));
     all_as_said("a shared deposit", seen);
 }
+
+#[test]
+fn names_cut_by_the_bank_and_others_paid_for() {
+    let mut cases: Vec<(String, &str, String)> = Vec::new();
+    // 외1, wherever it stands after the name
+    let kang = "이름,회비\n강도윤,30000\n강서아,30000\n";
+    let nobody = "강도윤 0/30000 안 냄, 강서아 0/30000 안 냄";
+    for who in [
+        "강도윤외1",
+        "강도윤회비외1",
+        "강도윤님외1명",
+        "강도윤엄마외1",
+        "강도윤 외 1명",
+        "강도윤 3월외1",
+        "강도윤외1명회비",
+        "강도윤 2명",
+        "강도윤 2인분",
+    ] {
+        cases.push((st(&[(who, "", "60000")]), kang, format!("{nobody} | {who}?강도윤+강서아>강도윤+강서아")));
+    }
+    for who in ["강도윤외", "강도윤 외 3월", "강도윤회비외"] {
+        cases.push((st(&[(who, "", "60000")]), kang, format!("{nobody} | {who}?강도윤+강서아")));
+    }
+    // 외 and the other's name: both are named
+    let both = "강도윤 30000/30000 냄, 강서아 30000/30000 냄";
+    cases.push((st(&[("강도윤외강서아", "", "60000")]), kang, format!("{both} | 강도윤외강서아=강도윤+강서아")));
+    // the text ends where the bank's column ended, and a longer name begins the same way
+    let kim = "이름,회비\n김민,30000\n김민수,30000\n";
+    let none = "김민 0/30000 안 냄, 김민수 0/30000 안 냄";
+    for who in ["3월회비 김민", "2026회비김민"] {
+        cases.push((st(&[(who, "", "30000")]), kim, format!("{none} | {who}?김민+김민수")));
+    }
+    for who in ["김민", "회비김민", "김민 3월회비"] {
+        cases.push((st(&[(who, "", "30000")]), kim, format!("김민 30000/30000 냄, 김민수 0/30000 안 냄 | {who}=김민")));
+    }
+    let firms = "거래처명,금액\n주식회사 한빛,30000\n주식회사 한빛전자,30000\n";
+    let want =
+        "주식회사 한빛 0/30000 안 냄, 주식회사 한빛전자 0/30000 안 냄 | 주식회사 한빛?주식회사 한빛+주식회사 한빛전자";
+    cases.push((st(&[("주식회사 한빛", "", "30000")]), firms, want.into()));
+    // only the longer name is on the roster
+    let long = "이름,회비\n김민수,30000\n이영희,30000\n";
+    let want = "김민수 0/30000 안 냄, 이영희 0/30000 안 냄 | 3월회비 김민?김민수>김민수";
+    cases.push((st(&[("3월회비 김민", "", "30000")]), long, want.into()));
+    // 이건모 is someone else than 이건; 모임비 and 부의금 are not part of a name
+    let geon = "이름,회비\n이건,30000\n박준,30000\n";
+    for who in ["이건모", "이건모 회비", "이건의", "이건부"] {
+        let want = format!("이건 0/30000 안 냄, 박준 0/30000 안 냄 | {who}?이건>이건");
+        cases.push((st(&[(who, "", "30000")]), geon, want));
+    }
+    for who in ["이건 모임비", "이건부의금", "이건 회비", "이건맘"] {
+        cases.push((st(&[(who, "", "30000")]), geon, format!("이건 30000/30000 냄, 박준 0/30000 안 냄 | {who}=이건")));
+    }
+    let want = "김민수 30000/30000 냄, 이영희 0/30000 안 냄 | 김민수모=김민수";
+    cases.push((st(&[("김민수모", "", "30000")]), long, want.into()));
+    let cases: Vec<(String, &str, &str)> = cases.iter().map(|(s, r, w)| (s.clone(), *r, w.as_str())).collect();
+    months("cut names and others paid for", &cases);
+}
 /// A name written thousands of times into one memo, or a page of text pasted there.
 #[test]
 fn a_long_memo_takes_no_longer_than_its_length() {

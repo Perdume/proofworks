@@ -82,8 +82,10 @@ built from the same Rust code. No dependency outside this workspace:
     month (`어머니`, `회비`, `3월`) names nobody.
   - *weak evidence* (on unless `--no-fuzzy`, and only when nobody has strong evidence): the
     given name alone (`하은맘` → 이하은, with no letter right before it; two-letter surnames
-    남궁, 황보, 제갈, 선우 …), a cut name (`남궁민` → 남궁민서), a name one jamo away (3+ letters,
-    `윤지후` → 윤지호); a name with unknown letters glued to it is a weak candidate too.
+    남궁, 황보, 제갈, 선우 …), a cut name (`남궁민` → 남궁민서; a text
+    of 7 letters or more may have been cut anywhere, so `3월회비 김민` → 김민수, and 김민 too if
+    there is one), a name one jamo away (3+ letters, `윤지후` → 윤지호); a name with unknown letters glued to it
+    is a weak candidate too, as 이건 is in `이건모`.
   - *amount only*: no name at all, and exactly one person still owes exactly this amount.
 - **Verdicts.** 확실 when one person has strong evidence and the amount is up to the due, the
   due, or 2–12 times it; or several people do (two names, a depositor name two siblings share)
@@ -93,7 +95,8 @@ built from the same Rust code. No dependency outside this workspace:
   candidates, and a suggestion when exactly one choice fits: one weak candidate; the one
   same-name person whose due equals the amount; everyone, when one person's name is the others'
   depositor name and their dues add up; the one subset of the named people whose dues add up;
-  `외N` (the named person plus N unpaid people with the same surname). Pass 1 makes the sure
+  `외N`, `N명` or `N인분` beside a name (the named person plus the unpaid people with the same
+  surname whose dues make up the rest). Pass 1 makes the sure
   pairs (so the order of the statement never matters); pass 2 looks for candidates against what
   pass 1 left owed. A deposit decided to be several people's gives each their due when it is all
   the dues together, or 2–12 times that; any other amount fills what each still owes, in roster
