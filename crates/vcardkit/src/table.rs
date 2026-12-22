@@ -102,6 +102,34 @@ const EXACT: &[(&str, Column)] = &[
     ("uid", Column::Uid),
 ];
 
+/// A heading without spaces, `_` and case.
+fn squeeze(heading: &str) -> String {
+    let h: String =
+        heading.trim_start_matches('\u{feff}').chars().filter(|c| !c.is_whitespace() && *c != '_').collect();
+    h.to_lowercase()
+}
+
+/// Whether a birthday heading or cell says 음력 (`음력 생일`, `생일(음)`,
+/// `1990-05-15 (음)`), and not just a word with 음 in it (`모르겠음`).
+fn says_lunar(s: &str) -> bool {
+    squeeze(s).contains("음력") || s.split(|c| !('\u{ac00}'..='\u{d7a3}').contains(&c)).any(|w| w == "음")
+}
+
+/// Whether a heading names a lunar birthday (`음력 생일`, `생일(음)`):
+/// [`column_of`] gives `None` for it, because BDAY is a solar date and a lunar
+/// one would show on the wrong day.
+///
+/// ```
+/// use vcardkit::{Column, column_of, is_lunar_birthday};
+/// assert!(is_lunar_birthday("음력 생일") && column_of("음력 생일").is_none());
+/// assert!(!is_lunar_birthday("생일(양력)"));
+/// assert_eq!(column_of("생일(양력)"), Some(Column::Birthday));
+/// ```
+pub fn is_lunar_birthday(heading: &str) -> bool {
+    let h = squeeze(heading);
+    (h.contains("생일") || h.contains("생년")) && says_lunar(heading)
+}
+
 /// The column a heading names, in Korean or English: 이름·성명, 성,
 /// 휴대폰·전화·연락처, 집전화, 직장전화, 팩스, 이메일, 회사·소속·학교, 부서,
 /// 직책·직위, 주소, 메모·비고, 생일·생년월일, 그룹·분류, 홈페이지 (and
@@ -109,7 +137,8 @@ const EXACT: &[(&str, Column)] = &[
 /// that only contains one of the Korean words (`보호자 휴대폰 번호`) counts,
 /// and a number or an address is a workplace's when the heading names one
 /// (회사, 사무실, 학교, 기관, ...). 번호 alone usually numbers the rows, and
-/// 회사 우편번호 or 회사 내선번호 is no number to dial: `None`.
+/// 회사 우편번호 or 회사 내선번호 is no number to dial: `None`, as for a lunar
+/// birthday ([`is_lunar_birthday`]).
 ///
 /// ```
 /// use vcardkit::{Column, PhoneKind, column_of};
@@ -121,9 +150,7 @@ const EXACT: &[(&str, Column)] = &[
 /// assert_eq!(column_of("좋아하는 음식"), None);
 /// ```
 pub fn column_of(heading: &str) -> Option<Column> {
-    let h: String =
-        heading.trim_start_matches('\u{feff}').chars().filter(|c| !c.is_whitespace() && *c != '_').collect();
-    let h = h.to_lowercase();
+    let h = squeeze(heading);
     if let Some((_, c)) = EXACT.iter().find(|(k, _)| *k == h) {
         return Some(*c);
     }
@@ -150,7 +177,7 @@ pub fn column_of(heading: &str) -> Option<Column> {
             return Some(Column::Phone(PhoneKind::Cell));
         }
     }
-    if h.ends_with("번호") {
+    if h.ends_with("번호") || is_lunar_birthday(heading) {
         return None;
     }
     let table: &[(&[&str], Column)] = &[
@@ -321,6 +348,9 @@ pub fn contact_from_row(cols: &[Option<Column>], cells: &[&str]) -> Result<NewCo
             Column::Url => c.urls.push(v.to_string()),
             Column::Uid => c.uid = Some(v.to_string()),
             Column::Note => notes.push(v.replace("\\n", "\n")),
+            Column::Birthday if says_lunar(v) => errs.push(format!(
+                "음력 생일은 연락처 파일에 넣을 수 없어요(값: {v}). 양력 날짜로 바꾸거나 메모에 적어 주세요"
+            )),
             Column::Birthday => match parse_birthday(v).or_else(|| excel_serial(v)) {
                 Some(b) => c.birthday = Some(b),
                 None => errs.push(format!("생일을 읽을 수 없어요(값: {v}). 1990-05-15처럼 적어 주세요")),

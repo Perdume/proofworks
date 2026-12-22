@@ -189,6 +189,19 @@ vcardkit: -: column '집 우편번호' is not used\n"
 }
 
 #[test]
+fn make_does_not_write_lunar_birthdays_as_solar() {
+    let table = "이름\t음력 생일\t생일\n홍길동\t1990-05-15\t1990-06-07\n이영희\t5월 15일\t\n";
+    let (code, vcf, err) = run(&["make"], Some(table.as_bytes()));
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(vcf.matches("BDAY").count(), 1, "{vcf}");
+    assert!(vcf.contains("BDAY:1990-06-07\r\n"), "{vcf}");
+    assert_eq!(
+        err,
+        "vcardkit: -: column '음력 생일' is not used (BDAY is a solar date; a lunar one would show on the wrong day)\n"
+    );
+}
+
+#[test]
 fn make_tells_what_it_leaves_out() {
     let table = "이름\t보호자 이름\t직책\t직급\t생일\t생년월일\t집 주소\t회사 주소\t\t휴대폰\n\
 홍길동\t홍판서\t교사\t1급\t1990-05-15\t1990-06-15\t가람시 나래로 1\t다솜시 마루로 2\t3반\t010-1234-5678\n\

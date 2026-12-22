@@ -79,6 +79,9 @@ contact, and `vcardkit make` does both for a whole table.
   where 직책 is empty. `left_out` gives the cells a contact does not hold, and
   `make` lists them by column (`column 4 '직급' is not used where column 3
   '직책' is filled in (2 rows)`, `column 9 has no heading and is not used`).
+* Birthdays are solar, as BDAY is. A 음력 생일 or 생일(음) column is left out
+  and `make` says why; a cell such as `1990-05-15(음)` is refused. Written as
+  BDAY, a lunar date would show on the wrong day.
 * 회사 주소, 학교 전화 and 사무실 번호 are written as `WORK`, 집 주소 and
   addresses with no place in the heading as `HOME`.
 * 성 and 이름 in two columns: 이름 is the given name (유 and 유진 are 유유진).

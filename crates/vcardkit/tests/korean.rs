@@ -143,6 +143,12 @@ fn spreadsheet_headings_name_their_columns() {
         ("비고", Some(Note)),
         ("생일", Some(Birthday)),
         ("생년월일", Some(Birthday)),
+        ("생일(양력)", Some(Birthday)),
+        // BDAY is a solar date.
+        ("음력 생일", None),
+        ("생일(음)", None),
+        ("생년월일 (음/양)", None),
+        ("생 일\n(음 력)", None),
         ("그룹", Some(Groups)),
         ("구분", Some(Groups)),
         ("Mobile Phone", Some(Phone(PhoneKind::Cell))),
@@ -201,5 +207,16 @@ fn birthdays_as_people_write_them() {
         assert_eq!(c.birthday.unwrap().extended(), want, "{cell}");
     }
     assert!(vcardkit::contact_from_row(&cols, &["홍길동", "123456"]).is_err());
+    // A lunar date is refused as one: written as BDAY it would show on the
+    // wrong day.
+    for cell in ["1990-05-15(음)", "음력 5월 15일", "음 5.15", "1990.5.15 (음력)"] {
+        let errs = vcardkit::contact_from_row(&cols, &["홍길동", cell]).unwrap_err();
+        assert_eq!(
+            errs,
+            [format!("음력 생일은 연락처 파일에 넣을 수 없어요(값: {cell}). 양력 날짜로 바꾸거나 메모에 적어 주세요")]
+        );
+    }
+    let errs = vcardkit::contact_from_row(&cols, &["홍길동", "모르겠음"]).unwrap_err();
+    assert!(errs[0].starts_with("생일을 읽을 수 없어요(값: 모르겠음)"), "{errs:?}");
     println!("korean: {} birthdays as people write them, 8 refused; Excel date serials in tables", ok.len());
 }

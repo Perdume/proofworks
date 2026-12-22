@@ -34,19 +34,20 @@ make    writes a .vcf from a table (TABLE, or standard input when TABLE is
         (Excel's CSV UTF-8). The first row names the columns, in Korean
         or English: 이름 (name), 성 (family name), 휴대폰 or 전화 (mobile),
         집전화, 직장전화, 팩스, 이메일 (email), 회사 or 소속 (org), 부서, 직책
-        (title), 주소 or 회사 주소 (address), 메모 (note), 생일 (birthday),
-        그룹 (groups), 홈페이지 (url); a cell may hold several numbers or
-        groups separated by commas. Of two columns for a name, 회사, 부서,
-        직책 or birthday the first filled one counts; other kinds are all
-        kept. Columns and cells that are not used are listed on standard
-        error. A Korean name is split into family and given names (남궁민수:
-        남궁 + 민수); next to a 성 column, 이름 is the given name, or the
-        whole name when it has three syllables or more and starts with 성 (김
-        and 김민수). Numbers are written 010-1234-5678 (--intl:
-        +82-10-1234-5678). --vcard is the vCard version: 3.0 (the default,
-        which every phone reads), 2.1 (old phones and Outlook; Korean as
-        quoted-printable) or 4.0. Each contact gets a UID made from its name
-        and first number, the same every time (--no-uid: none).
+        (title), 주소 or 회사 주소 (address), 메모 (note), 생일 (birthday;
+        solar, so a 음력 생일 column is not used), 그룹 (groups), 홈페이지
+        (url); a cell may hold several numbers or groups separated by commas.
+        Of two columns for a name, 회사, 부서, 직책 or birthday the first
+        filled one counts; other kinds are all kept. Columns and cells that
+        are not used are listed on standard error. A Korean name is split
+        into family and given names (남궁민수: 남궁 + 민수); next to a 성
+        column, 이름 is the given name, or the whole name when it has three
+        syllables or more and starts with 성 (김 and 김민수). Numbers are
+        written 010-1234-5678 (--intl: +82-10-1234-5678). --vcard is the
+        vCard version: 3.0 (the default, which every phone reads), 2.1 (old
+        phones and Outlook; Korean as quoted-printable) or 4.0. Each contact
+        gets a UID made from its name and first number, the same every time
+        (--no-uid: none).
 checks  lists every check: severity, rule and what it means.
 
 Exit status: 0 nothing at the --fail-on level (check), read (show), written
@@ -366,6 +367,7 @@ fn make(args: Vec<String>) -> ExitCode {
         if c.is_none() && !h.is_empty() {
             let why = match h.as_str() {
                 "번호" => " (row numbers? name it 전화번호 if it holds phone numbers)",
+                _ if vcardkit::is_lunar_birthday(&h) => " (BDAY is a solar date; a lunar one would show on the wrong day)",
                 _ => "",
             };
             eprintln!("vcardkit: {path}: column '{h}' is not used{why}");
