@@ -33,4 +33,5 @@ locarr-arrays:
 
 verify: deps sortnet-networks medianet-sync floatproof-sync locarr-arrays
 	@command -v $(LAKE) >/dev/null || { echo 'lean: lake not found (install elan: https://github.com/leanprover/elan; the toolchain comes from lean/lean-toolchain)'; exit 1; }
+	@python3 -I Checkdigit/gen_table.py --check
 	$(LAKE) build --wfail
