@@ -93,6 +93,7 @@ for (const dir of dirs) {
   }
   const locked = call("lock", Buffer.concat(parts), `password=parity-pass&seed=${seed}`);
   if (!locked.meta.ok || !Buffer.from(locked.data).equals(readFileSync(zip))) failures.push(`${dir}: locked copy differs`);
+  for (const made of [xlsx, zip]) rmSync(made); // the command line writes new files only
 }
 rmSync(tmp, { recursive: true, force: true });
 const secs = ((performance.now() - t0) / 1000).toFixed(1);

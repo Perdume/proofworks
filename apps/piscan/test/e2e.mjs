@@ -83,6 +83,7 @@ for (const name of ["piscan.html", "piscan.artifact.html"]) {
   const got = join(tmp, "got.xlsx");
   const fname = await download(page, "#save", got);
   const ref = join(tmp, "ref.xlsx");
+  rmSync(ref, { force: true });
   cli(["report", "--fail-on", "never", "--year", year, "-o", ref, basename(cases)]);
   expect(readFileSync(got).equals(readFileSync(ref)), `${name}: downloaded workbook differs from the command line's`);
   expect(/^개인정보-점검결과-\d{8}\.xlsx$/.test(fname), `${name}: workbook name ${fname}`);
@@ -95,6 +96,7 @@ for (const name of ["piscan.html", "piscan.artifact.html"]) {
   expect(c.join() === [opened.found, opened.unread, opened.skipped].join(), `${name}: after the password, cards ${c}, want ${opened.found},${opened.unread},${opened.skipped}`);
   const got2 = join(tmp, "got2.xlsx");
   await download(page, "#save", got2);
+  rmSync(ref);
   cli(["report", "--fail-on", "never", "--year", year, "--password-file", pw, "-o", ref, basename(cases)]);
   expect(readFileSync(got2).equals(readFileSync(ref)), `${name}: workbook after the password differs from the command line's`);
 

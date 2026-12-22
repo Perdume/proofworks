@@ -39,6 +39,7 @@ PDF, CSV·TXT(UTF-8, CP949, UTF-16), 그리고 ZIP 안의 이 문서들. 사진�
 report       결과를 엑셀 파일로 써요(값은 가려요). 종료 코드는 scan과 같아요.
 lock         고른 파일을 AES-256 암호 ZIP 사본으로 묶어요(원본은 그대로예요).
              7-Zip·반디집·알집으로 열어요. --seed는 시험용 고정 난수(16진수).
+-o           새 파일이어야 해요: 이미 있는 파일은 덮어쓰지 않아요.
 지우는 기능은 없어요: 찾은 파일은 직접 지우거나 암호를 거세요.
 
 options:
@@ -46,7 +47,7 @@ options:
   -V, --version  버전
 
 종료 코드: 0 찾은 것이 없고 모든 문서를 읽음, 1 개인정보를 찾았거나 읽지 못한
-문서가 있음(lock은 쓰지 못함), 2 사용 오류나 입출력 오류";
+문서가 있음(lock은 쓰지 못함), 2 사용 오류나 입출력 오류(-o 파일이 이미 있을 때도)";
 
 fn this_year() -> u16 {
     let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
@@ -226,6 +227,34 @@ fn read_input(input: &Input) -> Result<(String, Vec<u8>), (String, String)> {
     }
 }
 
+/// The file to write (`-o`), which must not be there yet: `-o *.xlsx` names one of the
+/// documents, and the result of last month is no less wanted.
+fn output(a: &Args) -> &str {
+    let out = a.out.as_deref().unwrap_or_default();
+    if std::fs::symlink_metadata(out).is_ok() {
+        taken(out);
+    }
+    out
+}
+
+fn taken(out: &str) -> ! {
+    cli::fatal(format_args!("{out}: 이미 있어요. 덮어쓰지 않으니 다른 이름을 적어 주세요"))
+}
+
+/// Writes a file that was not there before.
+fn write_new(out: &str, data: &[u8]) {
+    let mut f = match std::fs::OpenOptions::new().write(true).create_new(true).open(out) {
+        Ok(f) => f,
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => taken(out),
+        Err(e) => cli::fatal(format_args!("{out}: {e}")),
+    };
+    if let Err(e) = f.write_all(data) {
+        drop(f);
+        let _ = std::fs::remove_file(out); // a part of a file is no result
+        cli::fatal(format_args!("{out}: {e}"));
+    }
+}
+
 /// Reads one input: skipped by its name and size, or read and scanned.
 fn scan_one(input: &Input, s: &Settings) -> Result<(String, FileReport), (String, String)> {
     if let Input::File(p, name) = input {
@@ -315,6 +344,7 @@ fn show(w: &mut impl Write, path: &str, r: &FileReport) -> std::io::Result<()> {
 
 fn scan(a: &Args) {
     let s = settings(a);
+    let out = output(a);
     let list = inputs(&a.paths);
     let stdout = std::io::stdout();
     let mut w = std::io::BufWriter::new(stdout.lock());
@@ -354,9 +384,8 @@ fn scan(a: &Args) {
         }
     }
     if a.cmd == "report" {
-        let out = a.out.as_deref().unwrap_or_default();
         let book = piscan::xlsx::workbook(&records).unwrap_or_else(|e| cli::fatal(e));
-        std::fs::write(out, book).unwrap_or_else(|e| cli::fatal(format_args!("{out}: {e}")));
+        write_new(out, &book);
         let _ = writeln!(w, "{}", t.summary());
         let _ = writeln!(w, "결과를 {out}에 썼어요(개인정보 값은 가렸어요).");
     } else if !a.json {
@@ -407,8 +436,7 @@ fn lock(a: &Args) {
     if a.paths.is_empty() {
         cli::usage_error("lock needs PATH");
     }
-    let out = a.out.clone().unwrap_or_default();
-    let out_abs = std::fs::canonicalize(&out).ok();
+    let out = output(a);
     let mut names: Vec<(String, PathBuf)> = Vec::new();
     for p in &a.paths {
         let op = PathBuf::from(p);
@@ -420,12 +448,7 @@ fn lock(a: &Args) {
         }
         for i in list {
             match i {
-                Input::File(f, _) => {
-                    if out_abs.is_some() && std::fs::canonicalize(&f).ok() == out_abs {
-                        continue; // never put the output into itself
-                    }
-                    names.push((member_name(&op, &f), f));
-                }
+                Input::File(f, _) => names.push((member_name(&op, &f), f)),
                 Input::Error(s, e) => cli::fatal(format_args!("{s}: {e}")),
                 Input::Stdin => {}
             }
@@ -439,7 +462,7 @@ fn lock(a: &Args) {
         names.iter().zip(&data).map(|((n, f), d)| piscan::lock::Member { name: n, data: d, mtime: mtime(f) }).collect();
     match piscan::lock::lock(&members, &pw, &seed) {
         Ok(z) => {
-            std::fs::write(&out, &z).unwrap_or_else(|e| cli::fatal(format_args!("{out}: {e}")));
+            write_new(out, &z);
             println!(
                 "파일 {}개를 암호 ZIP {out}로 묶었어요({} 바이트). 원본은 그대로 있어요: 확인한 뒤 직접 지우세요.",
                 members.len(),

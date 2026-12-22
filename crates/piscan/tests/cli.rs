@@ -155,3 +155,50 @@ fn lock_writes_the_libraries_copy() {
     assert_eq!(o.status.code(), Some(1));
     assert!(!out2.exists());
 }
+
+#[test]
+fn outputs_never_replace_a_file() {
+    let dir = tmp("원본");
+    std::fs::create_dir_all(dir.join("폴더")).unwrap();
+    let (a, b) = (dir.join("1.txt"), dir.join("2.txt"));
+    std::fs::write(&a, "김민준 900101-1234568\n").unwrap();
+    std::fs::write(&b, "회의\n").unwrap();
+    let pw = tmp("pw-원본.txt");
+    std::fs::write(&pw, "pa55word\n").unwrap();
+    let folder = dir.join("폴더");
+    let [a, b, pw, folder] = [&a, &b, &pw, &folder].map(|p| p.to_str().unwrap());
+    // `-o *.txt`: the shell puts the first of the inputs after -o
+    let runs: [&[&str]; 5] = [
+        &["report", "-o", a, b],
+        &["report", "-o", a, a],
+        &["report", "-o", folder, b],
+        &["lock", "--password-file", pw, "-o", a, b],
+        &["lock", "--password-file", pw, "-o", a, a, b],
+    ];
+    for args in runs {
+        let o = run(args);
+        assert_eq!(o.status.code(), Some(2), "{args:?}: {}{}", text(&o.stdout), text(&o.stderr));
+        assert!(text(&o.stderr).contains("이미 있어요"), "{args:?}: {}", text(&o.stderr));
+        assert_eq!(std::fs::read_to_string(a).unwrap(), "김민준 900101-1234568\n", "{args:?}");
+    }
+    // a result is not replaced by the next one either, a folder that is not there is no output
+    for (args, name) in [(&["report"][..], "결과.xlsx"), (&["lock", "--password-file", pw][..], "사본.zip")] {
+        let out = dir.join(name);
+        let o = out.to_str().unwrap();
+        let first = run(&[args, &["-o", o, a]].concat());
+        assert!(matches!(first.status.code(), Some(0 | 1)), "{}", text(&first.stderr));
+        let before = std::fs::read(&out).unwrap();
+        assert_eq!(run(&[args, &["-o", o, b]].concat()).status.code(), Some(2));
+        assert_eq!(std::fs::read(&out).unwrap(), before, "{name}");
+        let nowhere = dir.join("없는 폴더").join(name);
+        assert_eq!(run(&[args, &["-o", nowhere.to_str().unwrap(), b]].concat()).status.code(), Some(2));
+    }
+    #[cfg(unix)]
+    {
+        // a link to a file that is not there would be written through
+        let link = dir.join("링크.xlsx");
+        std::os::unix::fs::symlink(dir.join("다른 곳.xlsx"), &link).unwrap();
+        assert_eq!(run(&["report", "-o", link.to_str().unwrap(), b]).status.code(), Some(2));
+        assert!(!dir.join("다른 곳.xlsx").exists());
+    }
+}
