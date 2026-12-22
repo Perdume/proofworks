@@ -58,6 +58,68 @@ fn numbers_stored_as_floats() {
     }
 }
 
+/// The rows as a workbook and as CSV.
+fn both(rows: &[Vec<&str>]) -> [(&'static str, piscan::FileReport); 2] {
+    [("xlsx", scan("명단.xlsx", &sheet(rows))), ("csv", scan("명단.csv", &csv(rows)))]
+}
+
+#[test]
+fn titles_above_the_header() {
+    // twelve digits (the sheet dropped the zero): only the column's name says what they are
+    let young = bare("050101301234");
+    let short = young.trim_start_matches('0');
+    let second = bare("060202401234");
+    let second = second.trim_start_matches('0');
+    let notes: Vec<String> = (1..=14).map(|k| format!("{k}. 작성 요령을 읽고 빈칸 없이 적어 주세요")).collect();
+    let titles = [
+        vec![],
+        vec![vec!["직원 명단"]],
+        vec![vec!["2024학년도 학생 명단"]],
+        vec![vec!["고객 명단", "", "2024. 3. 2."]],
+        vec![vec!["주소록"], vec![""]],
+        vec![vec!["작성자: 홍길동"]],
+        vec![vec!["담당자", "홍길동", "연락처", "02-123-4567"]],
+        vec![vec!["인적 사항", "", "연락처"]],
+        vec![vec!["학생 명단", "", "작성일", "2024-03-02"], vec!["", "", "", ""]],
+        notes.iter().map(|s| vec![s.as_str()]).collect(),
+    ];
+    for title in &titles {
+        let mut rows = title.clone();
+        rows.push(vec!["성명", "주민등록번호", "신청 방법"]);
+        rows.push(vec!["김민준", short, "방문"]);
+        // a row without a number: its words are no new header
+        rows.push(vec!["이서연", "미제출", "전화"]);
+        rows.push(vec!["박도윤", second, "전화"]);
+        for (kind, r) in both(&rows) {
+            assert_eq!(rrns(&r), (2, 0), "{title:?} in {kind}: {r:?}");
+        }
+    }
+    // tables under one another: each column goes by the name nearest above it
+    let order = bare("900101123456");
+    let rows = [
+        vec!["품목", "주문번호"],
+        vec!["연필", &order],
+        vec!["", ""],
+        vec!["성명", "주민등록번호"],
+        vec!["김민준", short],
+        vec!["", ""],
+        vec!["품목", "주문번호"],
+        vec!["공책", &order],
+    ];
+    for (kind, r) in both(&rows) {
+        assert_eq!(r.counts(), (1, 0), "{kind}: {r:?}");
+    }
+    // a form: the label stands to the left (issued after 2020-10: no check digit to go by)
+    for rows in [
+        vec![vec!["성명", "김민준", "주민등록번호", "2011053123456"]],
+        vec![vec!["신청서"], vec!["성명", "김민준", "연락처", ""], vec!["주민등록번호", "", "2011053123456"]],
+    ] {
+        for (kind, r) in both(&rows) {
+            assert_eq!(rrns(&r), (1, 0), "{rows:?} in {kind}: {r:?}");
+        }
+    }
+}
+
 #[test]
 fn time_grows_with_the_size() {
     let numbers = |n: usize| (0..n).map(|k| rrn(&format!("9001011{k:05}")) + "\n").collect::<String>();

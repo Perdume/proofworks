@@ -417,35 +417,125 @@ impl Collector {
         }
     }
 
-    /// A table, first row (or the first row with a personal-data header) as
-    /// the header; every cell below is read with its column's header as context.
-    /// `place(row, col)` names a cell.
+    /// A table: every cell is read with what its column is called ([`Heads`]), or the label to
+    /// its left, as context. `place(row, col)` names a cell.
     pub(crate) fn table(&mut self, rows: &[Vec<String>], place: &dyn Fn(usize, usize) -> String) {
-        let filled = |r: &Vec<String>| r.iter().any(|c| !c.trim().is_empty());
-        let head = rows
-            .iter()
-            .take(10)
-            .position(|r| r.iter().any(|c| kpii::header_kind(c.trim()).is_some()))
-            .or_else(|| rows.iter().position(filled));
+        let mut heads = Heads::new(rows);
+        let none = Label::default();
         for (ri, row) in rows.iter().enumerate() {
+            let named = heads.read(row);
+            let mut left = "";
             for (ci, cell) in row.iter().enumerate() {
                 if cell.trim().is_empty() {
                     continue;
                 }
                 self.chars += cell.chars().count();
-                let header = match head {
-                    Some(h) if ri > h => rows[h].get(ci).map_or("", |s| s.trim()),
-                    _ => "",
+                let beside = Label::beside(cell, left);
+                left = cell;
+                let column = if named { &none } else { heads.names.get(ci).unwrap_or(&none) };
+                let head = match &beside {
+                    Some(l) if matches!(l.kind, Some(Kind::Rrn | Kind::Frn)) || !column.names => l,
+                    _ => column,
                 };
-                let hk = kpii::header_kind(header);
                 let digits = float_cell(cell);
                 let cell = digits.as_deref().unwrap_or(cell);
-                for f in kpii::scan_cell(cell, header, &self.opts) {
+                for f in kpii::scan_cell(cell, &head.text, &self.opts) {
                     let v = &cell[f.start..f.end];
-                    self.add(&f, v, hk, &|| place(ri, ci));
+                    self.add(&f, v, head.kind, &|| place(ri, ci));
                 }
             }
         }
+    }
+}
+
+/// What a column, or the cell to its right, is called.
+#[derive(Clone, Default)]
+struct Label {
+    text: String,
+    kind: Option<Kind>,
+    /// It says what is written there (`주민등록번호`, `주문번호`), unlike any other word.
+    names: bool,
+}
+
+impl Label {
+    fn new(cell: &str) -> Label {
+        let text = cell.trim();
+        // longer texts mention such words, they are no names
+        if text.chars().nth(100).is_some() {
+            return Label { text: text.chars().take(100).collect(), ..Label::default() };
+        }
+        let kind = kpii::header_kind(text);
+        let plain: String = text.to_lowercase().split_whitespace().collect();
+        let names = kind.is_some()
+            || ["번호", "코드"].iter().any(|w| plain.contains(w))
+            || ["번", "no", "no.", "id"].iter().any(|w| plain.ends_with(w));
+        Label { text: text.to_string(), kind, names }
+    }
+
+    /// The label to the left of a number, when the cell there is one.
+    fn beside(cell: &str, left: &str) -> Option<Label> {
+        let number = cell.chars().filter(|c| c.is_numeric()).count() >= 7;
+        if !number || !left.contains(char::is_alphabetic) {
+            return None;
+        }
+        Some(Label::new(left)).filter(|l| l.names)
+    }
+}
+
+/// A number of seven digits or more by itself, or an e-mail address: a value and no name.
+/// A date is none, as titles have one.
+fn is_value(cell: &str) -> bool {
+    if cell.contains('@') {
+        return true;
+    }
+    if cell.contains(char::is_alphabetic) {
+        return false;
+    }
+    let digits: String = cell.chars().filter(char::is_ascii_digit).collect();
+    digits.len() >= 7 && !(digits.len() == 8 && (digits.starts_with("19") || digits.starts_with("20")))
+}
+
+/// What the columns are called at the row being read. Above the row that names them a sheet
+/// has titles and notes, and further tables may stand below the first.
+struct Heads {
+    names: Vec<Label>,
+    /// The table is a list: a single cell in every row.
+    list: bool,
+    /// The row before was empty or a title, so that a table may begin here.
+    open: bool,
+}
+
+impl Heads {
+    fn new(rows: &[Vec<String>]) -> Heads {
+        let list = rows.iter().all(|r| r.iter().filter(|c| !c.trim().is_empty()).count() < 2);
+        Heads { names: Vec::new(), list, open: true }
+    }
+
+    /// Takes the names in `row`, if it has any and no value stands beside them.
+    fn read(&mut self, row: &[String]) -> bool {
+        let filled = row.iter().filter(|c| !c.trim().is_empty()).count();
+        let values = row.iter().any(|c| is_value(c));
+        let begins = std::mem::replace(&mut self.open, filled < 2 && !values);
+        if filled == 0 || values {
+            return false;
+        }
+        let labels: Vec<Label> = row.iter().map(|c| Label::new(c)).collect();
+        let named = labels.iter().filter(|l| l.names).count();
+        // the first row of several words is the header when no word is known
+        if named == 0 && !(self.names.is_empty() && (filled > 1 || self.list)) {
+            return false;
+        }
+        // one such word in the middle of a table is a value (`전화` under `신청 방법`)
+        let anew = named > 1 || begins || self.list;
+        if self.names.len() < labels.len() {
+            self.names.resize(labels.len(), Label::default());
+        }
+        for (old, new) in self.names.iter_mut().zip(labels) {
+            if !new.text.is_empty() && (!old.names || (new.names && anew)) {
+                *old = new;
+            }
+        }
+        true
     }
 }
 
