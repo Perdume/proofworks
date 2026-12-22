@@ -118,15 +118,31 @@ records; anything else is one record.
 4. **odcloud**: the root's `data` is an array and the root has `totalCount`,
    `currentCount`, `matchCount` or `perPage`: `data`.
 5. The root is an array: the records.
-6. **The best array** among those reachable from the root through object
-   keys only (not inside another array), non-empty: first those whose
-   elements are at least half objects, then the longest, then the
+6. **A list**: the arrays reachable from the root through object keys only
+   (not inside another array), non-empty, whose elements are at least half
+   objects, or at least half objects and arrays. An array of plain values is
+   not a list of records here. First those with a record path, then those
+   whose elements are at least half objects, then the longest, then the
    shallowest, then the first in document order.
-7. **No array**: one record. If the root is an object with one key whose
-   value is an object (every XML document), look inside that value: its
-   first key (in document order) among `item items row rows record records
-   list data result results entry entries` whose value is an object is the
-   record; else the whole document is the record.
+
+   A *record name* is one of `item items row rows record records list data
+   result results entry entries`, or ends with `list` (`dataList`). A
+   *record path* ends with a record name, and every key before it is a record
+   name or one of `response body msgbody content contents payload output`; the
+   root's only key may have any name. Names are compared as in §5.5. So
+   `records` wins over a longer `fields`, and `meta.data` does not win over
+   `stores`.
+
+   An empty array with a record path is an answer without results: when no
+   array found by this rule has a record path, and no value beside the empty
+   one (in the same object) is data (§5.5), there are no records.
+7. **One record**: start at the root, or inside its only key when that value
+   is an object (every XML document). Go into the first key with a record
+   name whose value is an object that holds data (§5.5), if there is one.
+   From there, as long as exactly one key holds data, go into its value; an
+   array reached this way is the list of records (plain values: a row each).
+   The object where this ends is the record. A document that holds no data is
+   the record itself, or no records when it has an array.
 
 A record that is not an object (`["a", "b"]`) gives one cell, named by the
 list's last key, else `value`.
@@ -158,6 +174,34 @@ the code or message counts too), then Seoul's (`INFO-100`, `INFO-300`,
 No records and no error: `no-data` (low). Some records, but fewer than
 `totalCount` (digits only, white space around allowed): `partial-page`
 (medium) with pageNo and numOfRows.
+
+### 5.5 Data, and what an answer says about itself
+
+A value is a scalar that is not null and not only white space. Names are
+compared without a namespace prefix, `@` and `_`, ASCII letters in lower case
+(`list_total_count` is `listtotalcount`). A value is about the answer when
+
+* its name is a count, a page or a stamp of the answer: `totalcount
+  listtotalcount totcount totalcnt totcnt total count currentcount matchcount
+  itemcount pageablecount page pageno pagenum pageindex currentpage pagecount
+  totalpage totalpages startpage perpage pagesize numofrows countperpage
+  display start isend datatype apiversion querytime lastbuilddate`;
+* its name is a result's: `resultcode resultmsg resultmessage headercd
+  headermsg errorcode errormessage errmsg`;
+* it is a `code` or `status` with a `message` or `msg` value beside it (in
+  the same object), or that `message` or `msg`;
+* it is a `code`, `status` or `success` that says all is well: all zeros,
+  `INFO-000`, `200`, or `ok`, `success`, `true` in any case.
+
+Every other value is **data**. An object holds data when a value in it, at
+any depth, is data; an array when any value in it is not empty (a value inside
+an object in it: when it is data).
+
+Data that §5.3 leaves outside the records is `outside-list` (medium): the
+paths of the values, and an array that holds data once, with its length. There
+a `code` or `status` with a message is data after all, with its message,
+unless it says all is well. Nothing is reported when the document holds no
+data, when the caller gave the path, or when the answer is an API error.
 
 ## 6. Records to rows
 
@@ -235,7 +279,8 @@ list when their records are at the same path and they give the same
   more than once, or more records than `totalCount`, is `repeated-page`: rows
   may be there twice.
 
-Record lists found at different paths are reported (`different-paths`, low).
+Record lists found at different paths are reported (`different-paths`, low),
+and the same values left out of several answers once (`outside-list`).
 
 ## 9. The dump (`oracle.py dump`, `tests/common/mod.rs`)
 
@@ -243,8 +288,9 @@ For each file: `=== NAME`, then `!error` when the file is not read into a
 tree (not UTF-8, not JSON or XML, a syntax error, too deep, an HTML page);
 otherwise `format`, `path` (`-` for none; `$` for the root), `records`,
 `header` (five fields, `~` for absent), `error` (the API error code or `-`),
-`rules` (the sorted subset of `api-error duplicate-key no-data partial-page
-same-column single-record-object` found, `same-column` in index mode), then
+`rules` (the sorted subset of `api-error duplicate-key no-data outside-list
+partial-page same-column single-record-object` found, `same-column` in index
+mode), then
 for each mode `index`, `join` with `;`, `explode`: `mode`, `columns`, `kinds`
 (`number`, `text` or `text:WHY`) and one `row` line per row with each cell
 `~` (missing) or `s:` / `n:` / `b:` / `z:` (string, number, boolean, null)
@@ -273,3 +319,6 @@ as sets; it cannot tell a missing key from `null`, so both count as missing.
   two prefixes gives two names.
 * Arrays inside arrays (`pages[0].items`) are not candidates for the record
   list; name them with `--path`.
+* The names of §5.3 and §5.5 are guesses about answers nobody described: a
+  list that is not the one wanted is chosen when its name or length says so.
+  What it leaves out is reported, and `--path $` keeps the whole document.

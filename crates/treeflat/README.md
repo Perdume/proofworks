@@ -45,8 +45,13 @@ the first rule that applies:
 | Seoul `{ServiceName: {list_total_count, RESULT, row: [...]}}` | `ServiceName.row` |
 | odcloud `{currentCount, data: [...], totalCount, ...}` | `data` |
 | a top-level array | the array |
-| anything else | the longest array of mostly objects (then the shallowest), else one record |
+| lists of objects | one where records are kept (`records`, `data.list`, `dataList`) before any other, then the longest, then the shallowest; an empty one (`"records": []`) beside other lists: none |
+| no list of objects | one record: a `result` or `data` object, else the innermost object that holds everything (`dbs.db`); a list of plain values (`tags`) only when there is nothing else |
 | `--path P` / `Options::path` | the list at `P` (`data[0].list`, `a\.b` for a key with a dot, `$` for the whole document) |
+
+Values outside the records are not in the table. The ones that are not about
+the answer itself (counts, page numbers, result codes) are named
+(`outside-list`, medium); `--path $` makes one row of the whole document.
 
 Header fields (`resultCode`, `resultMsg`, `totalCount`, `pageNo`,
 `numOfRows`, and their Seoul and odcloud names) are read from outside the
@@ -167,7 +172,7 @@ null). `inspect --json` writes one line per file with the fields of
 `Report::to_json()`: `format`, `encoding`, `declared_encoding`,
 `record_path`, `records`, `rows`, `columns` (`name`, `kind`, `why`),
 `header`, `api_error` (`code`, `message`, `explain`), `candidates` (other
-lists with their lengths), `namespaces`. `treeflat checks` lists the 27
+lists with their lengths), `namespaces`. `treeflat checks` lists the 28
 checks with their severity and meaning.
 
 Exit status (CLI.md): 0 read (no high finding); 1 a file is empty, broken,
@@ -180,14 +185,15 @@ data, or `--path` finds nothing; 2 usage or I/O error.
 hygiene (no_std, forbid(unsafe_code)), no_std and wasm32 builds, and
 `cargo test --release`:
 
-* fixtures: 53 synthetic answers (data.go.kr weather, air quality, bus and
+* fixtures: 58 synthetic answers (data.go.kr weather, air quality, bus and
   apartment-trade shapes in JSON and XML, one result as an object, no result
   as `""`, gateway, plain-text and quota errors, Seoul and odcloud shapes,
-  EUC-KR, BOM and UTF-16 files, an HTML page, broken and too deep files,
-  dotted keys, namespaces) give exactly the reviewed reports in
+  values beside the list, EUC-KR, BOM and UTF-16 files, an HTML page, broken
+  and too deep files, dotted keys, namespaces) give exactly the reviewed
+  reports in
   `tests/data/*/*.expected` (every check about one answer shown by some
   file); pages merge, and pages missing or given twice are reported;
-* oracle: the committed corpus (the answers and 120 random ones) gives the
+* oracle: the committed corpus (the answers and 200 random ones) gives the
   same tables, in all three array modes, as an independent Python reader on
   `json` + `xml.etree` (`tests/data/oracle/python.txt`); every number and
   string of about 1,600 JSON documents is the one `jsonguard` (this
@@ -204,6 +210,7 @@ hygiene (no_std, forbid(unsafe_code)), no_std and wasm32 builds, and
 
 `make verify-full` adds `research/treeflat/compare.sh`: the Python reader
 re-reads the committed corpus byte for byte, both readers agree on 300 fresh
-answers from each one's generator, and `pandas.json_normalize` (pinned in
-`research/treeflat/requirements.txt`) flattens the same cells; plus a million
-fuzz inputs and 30,000 round-trip answers.
+answers from each one's generator and 300 in no known shape, and
+`pandas.json_normalize` (pinned in `research/treeflat/requirements.txt`)
+flattens the same cells; plus a million fuzz inputs and 30,000 round-trip
+answers.

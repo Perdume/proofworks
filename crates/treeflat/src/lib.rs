@@ -49,6 +49,7 @@ extern crate alloc;
 #[cfg(feature = "std")]
 extern crate std;
 
+mod data;
 mod decode;
 mod findings;
 mod flat;
@@ -411,7 +412,8 @@ pub struct Merged {
     pub records: usize,
     /// Each page's findings, with the page's index. When there is more
     /// than one page, [`Merged::finish`] judges [`Check::PartialPage`] for
-    /// the pages of each list together instead.
+    /// the pages of each list together instead, and says the same
+    /// [`Check::OutsideList`] of several pages once.
     pub findings: Vec<(usize, Finding)>,
     pages: Vec<Added>,
     paths: Vec<String>,
@@ -469,6 +471,7 @@ impl Merged {
         let mut sink = Sink::default();
         if self.pages.len() > 1 {
             self.judge(&mut sink);
+            self.outside_once(&mut sink);
         }
         if self.paths.len() > 1 {
             sink.add(Check::DifferentPaths, 0, format!("파일마다 목록 위치가 달라요: {}", self.paths.join(", ")));
@@ -527,6 +530,19 @@ impl Merged {
         self.findings.retain(|(i, f)| f.check != Check::PartialPage || alone.contains(i));
         self.findings.extend(twice);
         self.findings.sort_by(|(i, a), (j, b)| i.cmp(j).then_with(|| a.order(b)));
+    }
+
+    /// Pages of one request leave out the same values: that is said once.
+    fn outside_once(&mut self, sink: &mut Sink) {
+        let mut pages: BTreeMap<String, u32> = BTreeMap::new();
+        for (_, f) in self.findings.iter().filter(|(_, f)| f.check == Check::OutsideList) {
+            *pages.entry(f.message.clone()).or_default() += 1;
+        }
+        pages.retain(|_, n| *n > 1);
+        self.findings.retain(|(_, f)| f.check != Check::OutsideList || !pages.contains_key(&f.message));
+        for (message, n) in pages {
+            sink.add(Check::OutsideList, 0, format!("파일 {n}개에서 {message}"));
+        }
     }
 
     /// For each page whose cells are all those of an earlier page (the same

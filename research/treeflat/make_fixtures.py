@@ -9,8 +9,9 @@ answers/  both treeflat and the Python oracle read these the same way
 edge/     treeflat reads these differently from Python on purpose (it keeps
           what Python's json/expat refuse, or stops at its depth limit)
 pages/    pages of one request, merged into one table
-oracle/   random answers from oracle.py gen (seed 20261211), and python.txt:
-          the oracle's reading of answers/ and oracle/
+oracle/   random answers from oracle.py gen (seed 20261211) and, in no known
+          shape, gen_free (seed 20261222), and python.txt: the oracle's
+          reading of answers/ and oracle/
 A file NAME.opts next to a fixture holds options: path=P, arrays=explode,
 arrays=join:SEP.
 """
@@ -184,6 +185,19 @@ def main(out):
     write(a, "stores-join.json", j(stores), "arrays=join:;")
     write(a, "stores-path.json", j(stores), "path=stores[0].menus")
     write(a, "path-missing.json", j(stores), "path=response.body.items.item")
+    # Values beside the list: one library with its hours; the field names of data.go.kr's standard
+    # data files, with and without records.
+    write(a, "library-hours.json", j({"id": "0001", "name": "가 도서관", "tel": "02-0000-0000", "hours": [
+        {"day": "월", "open": "0900"}, {"day": "화", "open": "0900"}]}))
+    fields = [{"id": "도서관명"}, {"id": "시도명"}, {"id": "휴관일"}]
+    write(a, "fields-records.json", j({"fields": fields, "records": [
+        {"도서관명": "가 도서관", "시도명": "서울특별시", "휴관일": "월"}, {"도서관명": "나 도서관", "시도명": "부산광역시", "휴관일": "화"}]}))
+    write(a, "fields-only.json", j({"fields": fields, "records": []}))
+    # One record and no list of records: a list of plain values, and KOPIS's one performance.
+    write(a, "one-record-tags.json", j({"id": "00123", "name": "가 공원", "tags": ["산책", "분수"]}))
+    write(a, "one-performance.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<dbs>\n    <db>\n        <mt20id>PF000001</mt20id>\n'
+          "        <prfnm>가나 이야기</prfnm>\n        <styurls>\n            <styurl>http://example.go.kr/1.jpg</styurl>\n"
+          "            <styurl>http://example.go.kr/2.jpg</styurl>\n        </styurls>\n    </db>\n</dbs>\n")
     write(a, "root-array.json", j([{"시도명": "서울특별시", "인구": 9386034}, {"시도명": "부산광역시", "인구": 3293362, "비고": "광역시"}]))
     write(a, "numbers.json", '{"items":[{"big":12345678901234567890,"huge":1e999,"tenths":0.1000,"negzero":-0,'
           '"code":"00123","small":-3.5E-7,"int":42,"flag":true,"none":null,"amount":"1,234,567","pct":"12%"},'
@@ -227,6 +241,7 @@ def main(out):
 
     # The oracle's committed random corpus.
     oracle.gen(os.path.join(out, "oracle"), 120, 20261211)
+    oracle.gen_free(os.path.join(out, "oracle"), 80, 20261222)
 
     # How the oracle reads answers/ then oracle/ (files in name order, as
     # tests/oracle.rs reads them): the quick gate compares treeflat with this.

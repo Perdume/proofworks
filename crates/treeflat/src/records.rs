@@ -4,7 +4,9 @@
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
+use core::cmp::Reverse;
 
+use crate::data::{Outside, around_records, data_values, one_record, record_name};
 use crate::findings::{Check, Sink};
 use crate::node::{Node, Path, Seg};
 use crate::xml::is_ws;
@@ -221,13 +223,9 @@ pub(crate) struct Located<'a> {
     pub api_error: Option<ApiError>,
 }
 
-/// Keys that hold records in answers this reader does not know by shape.
-const RECORDISH: &[&str] =
-    &["item", "items", "row", "rows", "record", "records", "list", "data", "result", "results", "entry", "entries"];
-
 pub(crate) fn locate<'a>(root: &'a Node, want: Option<&Path>, sink: &mut Sink) -> Located<'a> {
-    let (mut candidates, mut objects) = (Vec::new(), Vec::new());
-    arrays(root, &mut Path::root(), &mut candidates, &mut objects);
+    let lists = Lists::of(root);
+    let candidates: Vec<(Path, usize)> = lists.all.iter().map(|l| (l.path.clone(), l.len)).collect();
     let mut found =
         Located { path: None, records: Vec::new(), candidates: Vec::new(), header: Header::default(), api_error: None };
 
@@ -265,7 +263,7 @@ pub(crate) fn locate<'a>(root: &'a Node, want: Option<&Path>, sink: &mut Sink) -
                 (None, Shape::Empty)
             }
         },
-        None => auto(root, &candidates, &objects),
+        None => auto(root, &lists),
     };
     if let Some(p) = &path {
         if let Some(n) = p.find(root) {
@@ -309,6 +307,12 @@ pub(crate) fn locate<'a>(root: &'a Node, want: Option<&Path>, sink: &mut Sink) -
         };
         sink.add(Check::NoData, 0, format!("결과가 0건이에요{why}"));
     }
+    if want.is_none() && found.api_error.is_none() {
+        let left = Outside::of(root, path.as_ref());
+        if left.count > 0 {
+            sink.add(Check::OutsideList, 0, outside_message(path.as_ref(), &left));
+        }
+    }
     found.path = path;
     found.candidates = candidates;
     found
@@ -318,6 +322,16 @@ impl Node {
     fn is_obj(&self) -> bool {
         matches!(self, Node::Obj(_))
     }
+}
+
+fn outside_message(path: Option<&Path>, left: &Outside) -> String {
+    let place = match path {
+        Some(p) => format!("목록({p}) 밖의 값은 표에 없어요"),
+        None => String::from("목록이 비어 있고, 그 밖의 값은 표에 없어요"),
+    };
+    let more = left.count - left.names.len();
+    let more = if more > 0 { format!(" 외 {more}개") } else { String::new() };
+    format!("{place}: {}{more}. 함께 담으려면 목록 위치를 문서 전체($)로 바꿔 주세요", left.names.join(", "))
 }
 
 /// Was this list found by its known place (`items.item`, Seoul `row`)?
@@ -334,8 +348,9 @@ fn shape_of(n: &Node) -> Shape {
     }
 }
 
-/// The record list of an answer of a known shape, else the largest array.
-fn auto(root: &Node, candidates: &[(Path, usize)], objects: &[usize]) -> (Option<Path>, Shape) {
+/// The record list of an answer of a known shape, else the list most likely
+/// to be the records, else one record.
+fn auto(root: &Node, lists: &Lists) -> (Option<Path>, Shape) {
     // data.go.kr: {response: {header, body: {items: {item: [...]}, totalCount, ...}}}
     let (base, bp) = match root.get("response") {
         Some(r @ Node::Obj(_)) => (r, Path::root().key("response")),
@@ -359,7 +374,7 @@ fn auto(root: &Node, candidates: &[(Path, usize)], objects: &[usize]) -> (Option
     }
     if base.get("header").is_some() && !matches!(base, Node::Arr(_)) && base.entries().len() <= 2 {
         // A header and nothing else: an error or an empty answer.
-        if candidates.is_empty() {
+        if lists.all.is_empty() {
             return (None, Shape::Empty);
         }
     }
@@ -375,7 +390,7 @@ fn auto(root: &Node, candidates: &[(Path, usize)], objects: &[usize]) -> (Option
                 };
             }
         }
-        if root.get("RESULT").is_some() && e.len() <= 2 && candidates.is_empty() {
+        if root.get("RESULT").is_some() && e.len() <= 2 && lists.all.is_empty() {
             return (None, Shape::Empty);
         }
         // odcloud: {currentCount, data: [...], matchCount, page, perPage, totalCount}
@@ -388,26 +403,24 @@ fn auto(root: &Node, candidates: &[(Path, usize)], objects: &[usize]) -> (Option
     if let Node::Arr(_) = root {
         return (Some(Path::root()), Shape::List);
     }
-    // The largest array, preferring arrays of objects, then the shallowest.
-    if let Some((p, _)) = best_array(candidates, objects) {
-        return (Some(p), Shape::List);
+    // Reversed, because the last of equals wins.
+    let best = lists.all.iter().rev().filter(|l| l.len > 0 && (l.objects + l.arrays) * 2 >= l.len);
+    let best = best.max_by_key(|l| (l.likely, l.objects * 2 >= l.len, l.len, Reverse(l.path.0.len())));
+    // `"records": []` beside a list of something else: an answer without results.
+    if lists.empty && !best.is_some_and(|l| l.likely) {
+        return (None, Shape::Empty);
     }
-    // No array: one object under a record-like key, else the whole document.
-    let mut at = root;
-    let mut path = Path::root();
-    // An XML document is {root element: ...}: look inside the root element.
-    if let Node::Obj(pairs) = root {
-        if pairs.len() == 1 && matches!(pairs[0].1, Node::Obj(_)) {
-            at = &pairs[0].1;
-            path = path.key(&pairs[0].0);
+    if let Some(l) = best {
+        return (Some(l.path.clone()), Shape::List);
+    }
+    match one_record(root) {
+        Some(p) => {
+            let shape = p.find(root).map_or(Shape::Empty, shape_of);
+            (Some(p), shape)
         }
+        None if lists.all.is_empty() => (Some(Path::root()), Shape::Single),
+        None => (None, Shape::Empty),
     }
-    for (k, v) in at.entries() {
-        if RECORDISH.contains(&k) && matches!(v, Node::Obj(_)) {
-            return (Some(path.key(k)), Shape::Single);
-        }
-    }
-    (Some(Path::root()), Shape::Single)
 }
 
 fn items_rule(items: &Node, p: Path) -> (Option<Path>, Shape) {
@@ -439,41 +452,69 @@ fn item_rule(item: &Node, p: Path) -> (Option<Path>, Shape) {
     }
 }
 
-/// Every array reached through object keys only (not inside another
-/// array), with its length, in document order; and how many of its
-/// elements are objects.
-fn arrays(n: &Node, at: &mut Path, out: &mut Vec<(Path, usize)>, objects: &mut Vec<usize>) {
-    match n {
-        Node::Arr(items) => {
-            out.push((at.clone(), items.len()));
-            objects.push(items.iter().filter(|i| matches!(i, Node::Obj(_))).count());
-        }
-        Node::Obj(_) => {
-            for (k, v) in n.entries() {
-                at.0.push(Seg::Key(k.to_string()));
-                arrays(v, at, out, objects);
-                at.0.pop();
-            }
-        }
-        _ => {}
-    }
+/// An array reached through object keys only (not inside another array).
+struct List {
+    path: Path,
+    len: usize,
+    /// How many of its elements are objects, and how many are arrays.
+    objects: usize,
+    arrays: usize,
+    /// Its path is one records are likely to have: a record name at the
+    /// end, names found around records on the way.
+    likely: bool,
 }
 
-/// Mostly objects first, then the longest, then the shallowest.
-type Rank = (bool, usize, core::cmp::Reverse<usize>);
+/// The arrays of a document, in document order.
+#[derive(Default)]
+struct Lists {
+    all: Vec<List>,
+    /// One of them is empty, likely to be the records, and has no data
+    /// beside it: an answer without results.
+    empty: bool,
+}
 
-fn best_array(candidates: &[(Path, usize)], objects: &[usize]) -> Option<(Path, usize)> {
-    let mut best: Option<(Rank, &(Path, usize))> = None;
-    for (c, &objects) in candidates.iter().zip(objects) {
-        if c.1 == 0 {
-            continue;
+impl Lists {
+    fn of(root: &Node) -> Lists {
+        let mut l = Lists::default();
+        match root {
+            Node::Arr(items) => l.add(items, &Path::root(), true),
+            _ => l.walk(root, &mut Path::root(), true),
         }
-        let key = (objects * 2 >= c.1, c.1, core::cmp::Reverse(c.0.0.len()));
-        if best.as_ref().is_none_or(|(k, _)| key > *k) {
-            best = Some((key, c));
-        }
+        l
     }
-    best.map(|(_, c)| c.clone())
+
+    fn add(&mut self, items: &[Node], at: &Path, likely: bool) {
+        self.all.push(List {
+            path: at.clone(),
+            len: items.len(),
+            objects: items.iter().filter(|i| matches!(i, Node::Obj(_))).count(),
+            arrays: items.iter().filter(|i| matches!(i, Node::Arr(_))).count(),
+            likely,
+        });
+    }
+
+    /// The arrays in the object `n`; `around`: every key on the way to it
+    /// is a name found around records.
+    fn walk(&mut self, n: &Node, at: &mut Path, around: bool) {
+        let e = n.entries();
+        // The root's only key may have any name.
+        let only = at.is_root() && e.len() == 1;
+        let mut empty = false;
+        for (k, v) in e {
+            at.0.push(Seg::Key(k.to_string()));
+            match v {
+                Node::Arr(items) => {
+                    let likely = only || (around && record_name(k));
+                    empty |= likely && items.is_empty();
+                    self.add(items, at, likely);
+                }
+                Node::Obj(_) => self.walk(v, at, only || (around && around_records(k))),
+                _ => {}
+            }
+            at.0.pop();
+        }
+        self.empty |= empty && !data_values(n);
+    }
 }
 
 /// Header fields, breadth first over objects outside `skip` (the records)

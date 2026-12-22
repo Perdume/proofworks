@@ -1,8 +1,8 @@
 // End-to-end in Chromium (Playwright): open each edition of dist/ from file://, drop three
 // pages of one request and download both kinds of file, leave a column out and keep one as
-// text, lay out arrays inside a record (joined, exploded), pick another record list, paste an
-// answer, read an EUC-KR answer and an API error; every download is compared with the CLI
-// byte for byte. Fails on any network request, console error or page error.
+// text, lay out arrays inside a record (joined, exploded), pick another record list or the
+// whole document, paste an answer, read an EUC-KR answer and an API error; every download is
+// compared with the CLI byte for byte. Fails on any network request, console error or page error.
 // usage: node e2e.mjs <dist dir> <apidata binary> <fixtures dir> [screenshot dir]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,6 +33,12 @@ fs.writeFileSync(path.join(twoLists, '두목록.json'), JSON.stringify({
   data: [{ 시설명: '가 도서관', 좌석: 120 }, { 시설명: '나 도서관', 좌석: 80 }, { 시설명: '다 도서관', 좌석: 45 }],
   codes: [{ code: '01', name: '공공' }, { code: '02', name: '작은' }],
   page: 1, perPage: 10, totalCount: 3,
+}));
+// one library and its opening hours: a list, and values beside it
+const library = path.join(tmp, 'library');
+fs.mkdirSync(library);
+fs.writeFileSync(path.join(library, '도서관.json'), JSON.stringify({
+  id: '0001', name: '가 도서관', hours: [{ day: '월', open: '0900' }, { day: '화', open: '1000' }], tel: '02-0000-0000',
 }));
 const pasteText = fs.readFileSync(path.join(folder('weather'), names(folder('weather'))[0]), 'utf8').replace(/\r\n?/g, '\n');
 const pasted = path.join(tmp, 'pasted');
@@ -115,6 +121,15 @@ for (const edition of ['apidata.html', 'apidata.artifact.html']) {
   await page.selectOption('#path', 'codes');
   await settle('#result-line', '2줄 × 2열');
   await download(twoLists, { path: 'codes' }, '두목록.xlsx');
+  // what the list leaves out is named, and the whole document holds it
+  await drop(library);
+  await page.waitForSelector('#path-step:not([hidden])', { timeout: 5000 });
+  await settle('#facts', 'id, name, tel');
+  await page.selectOption('#path', '$');
+  await page.check('input[name=arrays][value=explode]');
+  await settle('#result-line', '2줄 × 5열');
+  if ((await page.textContent('#facts')).includes('목록(')) throw new Error('nothing is left out of the whole document');
+  await download(library, { path: '$', arrays: 'explode' }, '도서관.xlsx');
 
   // 4. an API error next to a good page: explained, and the good page still converts
   const err = folder('page-error');
@@ -148,4 +163,4 @@ for (const edition of ['apidata.html', 'apidata.artifact.html']) {
 }
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log(`apidata e2e: both editions from file://, ${downloads} downloads = CLI bytes (pages, both targets, drop and text, joined and exploded arrays, another list, an API error, EUC-KR, a paste), 0 network requests, 0 console errors`);
+console.log(`apidata e2e: both editions from file://, ${downloads} downloads = CLI bytes (pages, both targets, drop and text, joined and exploded arrays, another list, the whole document, an API error, EUC-KR, a paste), 0 network requests, 0 console errors`);

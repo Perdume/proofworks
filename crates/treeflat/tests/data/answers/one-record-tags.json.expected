@@ -1,0 +1,16 @@
+findings:
+format: json
+encoding: utf-8
+declared: -
+record path: $
+records: 1
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: tags (2)
+columns:
+  id	text (leading-zero)
+  name	text
+  tags[0]	text
+  tags[1]	text
+rows: 1
+| id	name	tags[0]	tags[1]
+| 00123	가 공원	산책	분수

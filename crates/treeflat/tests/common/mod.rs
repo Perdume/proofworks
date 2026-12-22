@@ -74,7 +74,7 @@ pub fn esc(s: &str) -> String {
 
 /// Findings the oracle also works out.
 const RULES: &[&str] =
-    &["api-error", "duplicate-key", "no-data", "partial-page", "same-column", "single-record-object"];
+    &["api-error", "duplicate-key", "no-data", "outside-list", "partial-page", "same-column", "single-record-object"];
 
 /// What research/treeflat/oracle.py `dump` prints for one file.
 pub fn dump(name: &str, b: &[u8]) -> Vec<String> {

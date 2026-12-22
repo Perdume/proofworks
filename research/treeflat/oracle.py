@@ -8,7 +8,8 @@ the three array modes and works out the column kinds, and prints the same
 compared line for line.
 
     oracle.py dump FILE...           the dump of each file (name = last path part)
-    oracle.py gen DIR N SEED         N random answers (JSON and XML) into DIR
+    oracle.py gen DIR N SEED         N random answers (JSON and XML) into DIR, and
+                                     N more (JSON) in no known shape
     oracle.py pandas FILE...         pandas.json_normalize against this flattener
                                      on the JSON files where its rules are the same
 """
@@ -203,12 +204,89 @@ def is_arr(v):
 
 # ---------------------------------------------------------------- records
 
-RECORDISH = ["item", "items", "row", "rows", "record", "records", "list", "data", "result", "results", "entry", "entries"]
+RECORD_NAMES = set("item items row rows record records list data result results entry entries".split())
+WRAPPERS = set("response body msgbody content contents payload output".split())
+COUNTS = set("""totalcount listtotalcount totcount totalcnt totcnt total count currentcount matchcount itemcount
+    pageablecount page pageno pagenum pageindex currentpage pagecount totalpage totalpages startpage perpage pagesize
+    numofrows countperpage display start isend datatype apiversion querytime lastbuilddate""".split())
+RESULTS = set("resultcode resultmsg resultmessage headercd headermsg errorcode errormessage errmsg".split())
+
+
+def bare_name(k):
+    return "".join(c.lower() if c.isascii() else c for c in k.split(":")[-1] if c not in "@_")
+
+
+def record_name(k):
+    return bare_name(k) in RECORD_NAMES or bare_name(k).endswith("list")
+
+
+def record_path(root, p):
+    if len(entries(root)) == 1:
+        p = p[1:]
+    return not p or (record_name(p[-1]) and all(record_name(k) or bare_name(k) in WRAPPERS for k in p[:-1]))
+
+
+def is_value(v):
+    t = scalar_text(v)
+    return t is not None and t.strip(WS) != ""
+
+
+def well(v):
+    t = scalar_text(v).strip(WS)
+    return set(t) == {"0"} or t in ("INFO-000", "200") or t.lower() in ("ok", "success", "true")
+
+
+def about_answer(pairs, k, v, strict=False):
+    """Is the value `v` of `k`, one of an object's `pairs`, about the answer?"""
+    k = bare_name(k)
+    if k in COUNTS or k in RESULTS:
+        return True
+    codes = [x for y, x in pairs if bare_name(y) in ("code", "status") and is_value(x)]
+    if k in ("message", "msg"):
+        return bool(codes) and (not strict or all(well(x) for x in codes))
+    if k in ("code", "status"):
+        said = any(bare_name(y) in ("message", "msg") and is_value(x) for y, x in pairs)
+        return well(v) or (said and not strict)
+    return k == "success" and well(v)
+
+
+def holds_data(n):
+    if isinstance(n, Obj):
+        e = entries(n)
+        return any(holds_data(v) if isinstance(v, list) else is_value(v) and not about_answer(e, k, v) for k, v in e)
+    if is_arr(n):
+        return any(holds_data(v) if isinstance(v, list) else is_value(v) for v in n)
+    return False
+
+
+def data_values(n):
+    """The keys of an object whose values (not objects or arrays) are data."""
+    e = entries(n)
+    return [k for k, v in e if is_value(v) and not about_answer(e, k, v)]
+
+
+def outside(n, at, records, out):
+    """What is data in `n` and not in the records, as paths."""
+    if at == records:
+        return
+    if isinstance(n, Obj):
+        e = entries(n)
+        for k, v in e:
+            if isinstance(v, list) or (is_value(v) and not about_answer(e, k, v, True)):
+                outside(v, at + [k], records, out)
+    elif is_arr(n):
+        if records is not None and records[:len(at)] == at:
+            for i, v in enumerate(n):
+                outside(v, at + [i], records, out)
+        elif holds_data(n):
+            out.append("%s(%d)" % (show_path(at), len(n)))
+    elif is_value(n):
+        out.append(show_path(at))
 
 
 def arrays(n, at, out):
     if is_arr(n):
-        out.append((list(at), len(n)))
+        out.append((list(at), n))
     elif isinstance(n, Obj):
         for k, v in entries(n):
             arrays(v, at + [k], out)
@@ -265,25 +343,39 @@ def auto(root, cands):
             return ["data"], "list"
     if is_arr(root):
         return [], "list"
-    best = None
-    for p, n in cands:
-        if n == 0:
-            continue
-        a = find(root, p)
-        objs = sum(1 for x in a if isinstance(x, Obj))
-        key = (objs * 2 >= len(a), len(a), -len(p))
-        if best is None or key > best[0]:
-            best = (key, p)
+    lists = []
+    for p, a in cands:
+        objs = sum(isinstance(x, Obj) for x in a)
+        if a and 2 * sum(isinstance(x, list) for x in a) >= len(a):
+            lists.append((record_path(root, p), objs * 2 >= len(a), len(a), -len(p), p))
+    best = max(lists, key=lambda x: x[:4]) if lists else None  # max keeps the first of equals
+    if not (best and best[0]):
+        for p, a in cands:
+            if not a and record_path(root, p) and not data_values(find(root, p[:-1])):
+                return None, "empty"
     if best:
-        return best[1], "list"
+        return best[4], "list"
+    return one_record(root, cands)
+
+
+def one_record(root, cands):
+    if not holds_data(root):
+        return (None, "empty") if cands else ([], "single")
     at, path = root, []
-    if isinstance(root, Obj) and len(root) == 1 and isinstance(root[0][1], Obj):
-        at, path = root[0][1], [root[0][0]]
-    if isinstance(at, Obj):
-        for k, v in entries(at):
-            if k in RECORDISH and isinstance(v, Obj):
-                return path + [k], "single"
-    return [], "single"
+    e = entries(root)
+    if len(e) == 1 and isinstance(e[0][1], Obj):
+        path, at = [e[0][0]], e[0][1]
+    for k, v in entries(at):
+        if record_name(k) and isinstance(v, Obj) and holds_data(v):
+            path, at = path + [k], v
+            break
+    while isinstance(at, Obj):
+        e = entries(at)
+        full = [(k, v) for k, v in e if (holds_data(v) if isinstance(v, list) else is_value(v) and not about_answer(e, k, v))]
+        if len(full) != 1 or not isinstance(full[0][1], list):
+            break
+        path, at = path + [full[0][0]], full[0][1]
+    return path, "list" if is_arr(at) else "single"
 
 
 def header(root, skip):
@@ -373,6 +465,11 @@ def locate(root, want):
         t = hd["totalCount"].strip(WS)
         if t.isascii() and t.isdigit() and len(records) < int(t):
             rules.add("partial-page")
+    if want is None and err is None and holds_data(root):
+        out = []
+        outside(root, [], path, out)
+        if out:
+            rules.add("outside-list")
     return path, records, hd, err, rules
 
 
@@ -764,6 +861,34 @@ def gen_xml(rng, i):
     return doc
 
 
+# Names §5.3 and §5.5 of the spec know, and names they do not.
+FREE_KEYS = ["response", "body", "content", "result", "data", "list", "dataList", "items", "item", "rows", "ns2:row", "fields",
+             "meta", "hours", "tags", "name", "baseDate", "code", "status", "message", "msg", "success", "total_count", "page",
+             "@page_no", "resultMsg"]
+FREE_VALUES = ["", " ", "가", "00123", "0", "00", "200", "5", "OK", "INFO-000", None, True, False, Num("0"), Num("200"), Num("7")]
+
+
+def free_value(rng, depth):
+    r = rng.random()
+    if depth and (depth > 4 or r < 0.5):
+        return rng.choice(FREE_VALUES)
+    if not depth or r < 0.75:
+        keys = [rng.choice(FREE_KEYS) for _ in range(rng.choice([0, 1, 1, 2, 3, 4]) if depth else rng.randint(1, 4))]
+        return Obj((k, free_value(rng, depth + 1)) for k in keys)
+    if rng.random() < 0.3:
+        return [rng.choice(FREE_VALUES) for _ in range(rng.randint(0, 3))]
+    return [free_value(rng, depth + 1) for _ in range(rng.randint(0, 3))]
+
+
+def gen_free(d, n, seed):
+    """Answers in no known shape: records, or one record, among values about the answer."""
+    rng = random.Random(seed)
+    os.makedirs(d, exist_ok=True)
+    for i in range(n):
+        with open(os.path.join(d, "free-%04d.json" % i), "wb") as f:
+            f.write(to_json(free_value(rng, 0), rng).encode("utf-8"))
+
+
 def gen(d, n, seed):
     rng = random.Random(seed)
     os.makedirs(d, exist_ok=True)
@@ -858,6 +983,7 @@ def main():
         sys.stdout.buffer.write(out.getvalue().encode("utf-8"))
     elif cmd == "gen":
         gen(args[0], int(args[1]), int(args[2]))
+        gen_free(args[0], int(args[1]), int(args[2]))
     elif cmd == "pandas":
         compare_pandas(args)
     else:

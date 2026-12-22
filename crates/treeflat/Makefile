@@ -7,16 +7,17 @@
 #   nostd     the library builds without std
 #   wasm      the library builds for wasm32-unknown-unknown without std
 #   test      cargo test --release:
-#             - fixtures: 53 answers in the shapes public data APIs send
+#             - fixtures: 58 answers in the shapes public data APIs send
 #               (data.go.kr JSON and XML, one result as an object, no result
 #               as "", gateway and plain-text errors, Seoul and odcloud
-#               shapes, EUC-KR, BOM and UTF-16 files, HTML pages, broken and
-#               too deep files) give exactly the reviewed reports in
+#               shapes, values beside the list, EUC-KR, BOM and UTF-16
+#               files, HTML pages, broken and too deep files) give exactly the
+#               reviewed reports in
 #               tests/data/*/*.expected (every check about one answer shown by
 #               some file); pages of one request merge into one table, and
 #               pages missing or given twice are reported list by list
 #             - oracle: treeflat reads the committed corpus (the answers and
-#               120 random ones) exactly as Python's json + ElementTree read
+#               200 random ones) exactly as Python's json + ElementTree read
 #               it (tests/data/oracle/python.txt), in three array modes; every
 #               number and string of 1,500+ JSON documents is the one
 #               jsonguard (another reader in this workspace) sees
@@ -33,7 +34,8 @@
 # verify-full (needs python3 with venv and pip; network on the first run):
 #   oracle    research/treeflat/compare.sh: the Python oracle re-reads the
 #             committed corpus byte for byte, both readers agree on 300 fresh
-#             answers from each writer, and pandas.json_normalize (pinned in
+#             answers from each writer and 300 in no known shape, and
+#             pandas.json_normalize (pinned in
 #             research/treeflat/requirements.txt) flattens the same cells
 #   deep      a million fuzz inputs and 30,000 round-trip answers
 

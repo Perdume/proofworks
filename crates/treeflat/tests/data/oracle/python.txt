@@ -384,6 +384,44 @@ row	n:1	n:116	n:0	n:1	n:2	n:3	n:4	n:5	n:6	n:7	n:8	n:9	n:10	n:11	n:12	n:13	n:14	n
 row	n:1	n:117	n:0	n:1	n:2	n:3	n:4	n:5	n:6	n:7	n:8	n:9	n:10	n:11	n:12	n:13	n:14	n:15	n:16	n:17	n:18	n:19	n:20	n:21	n:22	n:23	n:24	n:25	n:26	n:27	n:28	n:29	n:30	n:31	n:32	n:33	n:34	n:35	n:36	n:37	n:38	n:39	n:40	n:41	n:42	n:43	n:44	n:45	n:46	n:47	n:48	n:49	n:50	n:51	n:52	n:53	n:54	n:55	n:56	n:57	n:58	n:59	n:60	n:61	n:62	n:63	n:64	n:65	n:66	n:67	n:68	n:69	n:70	n:71	n:72	n:73	n:74	n:75	n:76	n:77	n:78	n:79	n:80	n:81	n:82	n:83	n:84	n:85	n:86	n:87	n:88	n:89	n:90	n:91	n:92	n:93	n:94	n:95	n:96	n:97	n:98	n:99
 row	n:1	n:118	n:0	n:1	n:2	n:3	n:4	n:5	n:6	n:7	n:8	n:9	n:10	n:11	n:12	n:13	n:14	n:15	n:16	n:17	n:18	n:19	n:20	n:21	n:22	n:23	n:24	n:25	n:26	n:27	n:28	n:29	n:30	n:31	n:32	n:33	n:34	n:35	n:36	n:37	n:38	n:39	n:40	n:41	n:42	n:43	n:44	n:45	n:46	n:47	n:48	n:49	n:50	n:51	n:52	n:53	n:54	n:55	n:56	n:57	n:58	n:59	n:60	n:61	n:62	n:63	n:64	n:65	n:66	n:67	n:68	n:69	n:70	n:71	n:72	n:73	n:74	n:75	n:76	n:77	n:78	n:79	n:80	n:81	n:82	n:83	n:84	n:85	n:86	n:87	n:88	n:89	n:90	n:91	n:92	n:93	n:94	n:95	n:96	n:97	n:98	n:99
 row	n:1	n:119	n:0	n:1	n:2	n:3	n:4	n:5	n:6	n:7	n:8	n:9	n:10	n:11	n:12	n:13	n:14	n:15	n:16	n:17	n:18	n:19	n:20	n:21	n:22	n:23	n:24	n:25	n:26	n:27	n:28	n:29	n:30	n:31	n:32	n:33	n:34	n:35	n:36	n:37	n:38	n:39	n:40	n:41	n:42	n:43	n:44	n:45	n:46	n:47	n:48	n:49	n:50	n:51	n:52	n:53	n:54	n:55	n:56	n:57	n:58	n:59	n:60	n:61	n:62	n:63	n:64	n:65	n:66	n:67	n:68	n:69	n:70	n:71	n:72	n:73	n:74	n:75	n:76	n:77	n:78	n:79	n:80	n:81	n:82	n:83	n:84	n:85	n:86	n:87	n:88	n:89	n:90	n:91	n:92	n:93	n:94	n:95	n:96	n:97	n:98	n:99
+=== fields-only.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== fields-records.json
+format	json
+path	records
+records	2
+header	~	~	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	도서관명	시도명	휴관일
+kinds	text	text	text
+row	s:가 도서관	s:서울특별시	s:월
+row	s:나 도서관	s:부산광역시	s:화
+mode	join
+columns	도서관명	시도명	휴관일
+kinds	text	text	text
+row	s:가 도서관	s:서울특별시	s:월
+row	s:나 도서관	s:부산광역시	s:화
+mode	explode
+columns	도서관명	시도명	휴관일
+kinds	text	text	text
+row	s:가 도서관	s:서울특별시	s:월
+row	s:나 도서관	s:부산광역시	s:화
 === html-page.html
 !error
 === join-capped.json
@@ -644,6 +682,28 @@ row	n:1	~	n:1	n:2	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	
 row	n:1	~	n:3	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	n:118	~
 row	n:1	~	n:1	n:2	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	n:119
 row	n:1	~	n:3	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	~	n:119
+=== library-hours.json
+format	json
+path	hours
+records	2
+header	~	~	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	day	open
+kinds	text	text:leading-zero
+row	s:월	s:0900
+row	s:화	s:0900
+mode	join
+columns	day	open
+kinds	text	text:leading-zero
+row	s:월	s:0900
+row	s:화	s:0900
+mode	explode
+columns	day	open
+kinds	text	text:leading-zero
+row	s:월	s:0900
+row	s:화	s:0900
 === limit-exceeded.json
 format	json
 path	-
@@ -801,13 +861,53 @@ mode	explode
 columns	stationName	pm10Value	dataTime
 kinds	text	number	text
 row	s:종로구	s:45	s:2025-01-15 14:00
+=== one-performance.xml
+format	xml
+path	dbs.db
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	mt20id	prfnm	styurls.styurl[0]	styurls.styurl[1]
+kinds	text	text	text	text
+row	s:PF000001	s:가나 이야기	s:http://example.go.kr/1.jpg	s:http://example.go.kr/2.jpg
+mode	join
+columns	mt20id	prfnm	styurls.styurl
+kinds	text	text	text
+row	s:PF000001	s:가나 이야기	s:http://example.go.kr/1.jpg;http://example.go.kr/2.jpg
+mode	explode
+columns	mt20id	prfnm	styurls.styurl
+kinds	text	text	text
+row	s:PF000001	s:가나 이야기	s:http://example.go.kr/1.jpg
+row	s:PF000001	s:가나 이야기	s:http://example.go.kr/2.jpg
+=== one-record-tags.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	id	name	tags[0]	tags[1]
+kinds	text:leading-zero	text	text	text
+row	s:00123	s:가 공원	s:산책	s:분수
+mode	join
+columns	id	name	tags
+kinds	text:leading-zero	text	text
+row	s:00123	s:가 공원	s:산책;분수
+mode	explode
+columns	id	name	tags
+kinds	text:leading-zero	text	text
+row	s:00123	s:가 공원	s:산책
+row	s:00123	s:가 공원	s:분수
 === path-missing.json
 format	json
 path	stores
 records	2
 header	~	~	~	~	~
 error	-
-rules	-
+rules	outside-list
 mode	index
 columns	id	name	addr.road	addr.zip	tags[0]	tags[1]	menus[0].name	menus[0].price	menus[1].name	menus[1].price	open	rating	menus[0].hot
 kinds	text:code-like	text	text	text:leading-zero	text	text	text	number	text	number	text	number	text
@@ -926,7 +1026,7 @@ path	stores
 records	2
 header	~	~	~	~	~
 error	-
-rules	-
+rules	outside-list
 mode	index
 columns	id	name	addr.road	addr.zip	tags[0]	tags[1]	menus[0].name	menus[0].price	menus[1].name	menus[1].price	open	rating	menus[0].hot
 kinds	text:code-like	text	text	text:leading-zero	text	text	text	number	text	number	text	number	text
@@ -951,7 +1051,7 @@ path	stores
 records	2
 header	~	~	~	~	~
 error	-
-rules	-
+rules	outside-list
 mode	index
 columns	id	name	addr.road	addr.zip	tags[0]	tags[1]	menus[0].name	menus[0].price	menus[1].name	menus[1].price	open	rating	menus[0].hot
 kinds	text:code-like	text	text	text:leading-zero	text	text	text	number	text	number	text	number	text
@@ -976,7 +1076,7 @@ path	stores
 records	2
 header	~	~	~	~	~
 error	-
-rules	-
+rules	outside-list
 mode	index
 columns	id	name	addr.road	addr.zip	tags[0]	tags[1]	menus[0].name	menus[0].price	menus[1].name	menus[1].price	open	rating	menus[0].hot
 kinds	text:code-like	text	text	text:leading-zero	text	text	text	number	text	number	text	number	text
@@ -1001,7 +1101,7 @@ path	stores
 records	2
 header	~	~	~	~	~
 error	-
-rules	-
+rules	outside-list
 mode	index
 columns	id	name	addr.road	addr.zip	tags[0]	tags[1]	menus[0].name	menus[0].price	menus[1].name	menus[1].price	open	rating	menus[0].hot
 kinds	text:code-like	text	text	text:leading-zero	text	text	text	number	text	number	text	number	text
@@ -1181,6 +1281,1598 @@ row	s:20250115	s:0500	s:WAV	s:20250115	s:0600	s:0	s:60	s:127
 row	s:20250115	s:0500	s:PCP	s:20250115	s:0600	s:강수없음	s:60	s:127
 row	s:20250115	s:0500	s:REH	s:20250115	s:0600	s:85	s:60	s:127
 row	s:20250115	s:0500	s:SNO	s:20250115	s:0600	s:적설없음	s:60	s:127
+=== free-0000.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	content
+kinds	number
+row	s:0
+mode	join
+columns	content
+kinds	number
+row	s:0
+mode	explode
+columns	content
+kinds	number
+row	s:0
+=== free-0001.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0002.json
+format	json
+path	response
+records	2
+header	~	OK	~	~	~
+error	-
+rules	-
+mode	index
+columns	list	resultMsg[0]	resultMsg[1]	data[0]	data[1].total_count	data[2]	response
+kinds	text	text	number	text	text	text	number
+row	b:false	s:OK	n:7	s:OK	s:가	z:	~
+row	~	~	~	~	~	~	s:5
+mode	join
+columns	list	resultMsg	data	data.total_count	response
+kinds	text	text	text	text	number
+row	b:false	s:OK;7	s:OK;;	s:;가;	~
+row	~	~	~	~	s:5
+mode	explode
+columns	list	resultMsg	data	data.total_count	response
+kinds	text	text:mixed	text	text	number
+row	b:false	s:OK	s:OK	~	~
+row	b:false	s:OK	~	s:가	~
+row	b:false	s:OK	z:	~	~
+row	b:false	n:7	s:OK	~	~
+row	b:false	n:7	~	s:가	~
+row	b:false	n:7	z:	~	~
+row	~	~	~	~	s:5
+=== free-0003.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	total_count	resultMsg	status
+kinds	number	text	number
+row	s:0	s:OK	n:0
+mode	join
+columns	total_count	resultMsg	status
+kinds	number	text	number
+row	s:0	s:OK	n:0
+mode	explode
+columns	total_count	resultMsg	status
+kinds	number	text	number
+row	s:0	s:OK	n:0
+=== free-0004.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0005.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	status	rows
+kinds	number	text
+row	n:0	b:false
+mode	join
+columns	status	rows
+kinds	number	text
+row	n:0	b:false
+mode	explode
+columns	status	rows
+kinds	number	text
+row	n:0	b:false
+=== free-0006.json
+format	json
+path	page
+records	3
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	page
+kinds	text:mixed
+row	b:false
+row	n:200
+row	n:7
+mode	join
+columns	page
+kinds	text:mixed
+row	b:false
+row	n:200
+row	n:7
+mode	explode
+columns	page
+kinds	text:mixed
+row	b:false
+row	n:200
+row	n:7
+=== free-0007.json
+format	json
+path	hours
+records	3
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	hours	page[0].rows	page[1]	items	code
+kinds	text	number	text	text	text:code-like
+row	b:false	~	~	~	~
+row	s:OK	~	~	~	~
+row	~	n:0	z:	s:	n:0
+mode	join
+columns	hours	page.rows	page	items	code
+kinds	text	text	text	text	text:code-like
+row	b:false	~	~	~	~
+row	s:OK	~	~	~	~
+row	~	s:0;	s:;	s:	n:0
+mode	explode
+columns	hours	page.rows	items	code	page
+kinds	text	number	text	text:code-like	text
+row	b:false	~	~	~	~
+row	s:OK	~	~	~	~
+row	~	n:0	s:	n:0	~
+row	~	~	s:	n:0	z:
+=== free-0008.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	message
+kinds	text:leading-zero
+row	s:00
+mode	join
+columns	message
+kinds	text:leading-zero
+row	s:00
+mode	explode
+columns	message
+kinds	text:leading-zero
+row	s:00
+=== free-0009.json
+format	json
+path	resultMsg.@page_no.ns2:row
+records	1
+header	~	5	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	[0]	[1]	[2]
+kinds	text:leading-zero	text:leading-zero	text
+row	s:00123	s:00123	s:가
+mode	join
+columns	ns2:row
+kinds	text
+row	s:00123;00123;가
+mode	explode
+columns	ns2:row
+kinds	text:mixed
+row	s:00123
+row	s:00123
+row	s:가
+=== free-0010.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	message	items[0]	items[1]	items[2]
+kinds	text	text	number	text
+row	s:OK	z:	s:200	s:INFO-000
+mode	join
+columns	message	items
+kinds	text	text
+row	s:OK	s:;200;INFO-000
+mode	explode
+columns	message	items
+kinds	text	text:mixed
+row	s:OK	z:
+row	s:OK	s:200
+row	s:OK	s:INFO-000
+=== free-0011.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0012.json
+format	json
+path	status
+records	2
+header	~	~	~	~	~
+error	-
+rules	duplicate-key
+mode	index
+columns	status
+kinds	number
+row	~
+row	s:0
+mode	join
+columns	status
+kinds	number
+row	~
+row	s:0
+mode	explode
+columns	status
+kinds	number
+row	~
+row	s:0
+=== free-0013.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	content	total_count
+kinds	text	number
+row	s:INFO-000	n:0
+mode	join
+columns	content	total_count
+kinds	text	number
+row	s:INFO-000	n:0
+mode	explode
+columns	content	total_count
+kinds	text	number
+row	s:INFO-000	n:0
+=== free-0014.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	tags	name	rows
+kinds	text:leading-zero	number	number
+row	s:00123	n:7	s:0
+mode	join
+columns	tags	name	rows
+kinds	text:leading-zero	number	number
+row	s:00123	n:7	s:0
+mode	explode
+columns	tags	name	rows
+kinds	text:leading-zero	number	number
+row	s:00123	n:7	s:0
+=== free-0015.json
+format	json
+path	list.content.name
+records	1
+header	~	~	~	~	~
+error	-
+rules	duplicate-key
+mode	index
+columns	response
+kinds	number
+row	s:0
+mode	join
+columns	response
+kinds	number
+row	s:0
+mode	explode
+columns	response
+kinds	number
+row	s:0
+=== free-0016.json
+format	json
+path	msg
+records	1
+header	~	true	~	~	~
+error	-
+rules	duplicate-key
+mode	index
+columns	[0][0].fields	[0][1].rows	[0][1].code	[0][1].item
+kinds	text	text:leading-zero	text	text
+row	s:	s:00123	s:가	s: 
+mode	join
+columns	fields	rows	code	item
+kinds	text	text	text	text
+row	s:;	s:;00123	s:;가	s:; 
+mode	explode
+columns	fields	rows	code	item
+kinds	text	text:leading-zero	text	text
+row	s:	~	~	~
+row	~	s:00123	s:가	s: 
+=== free-0017.json
+format	json
+path	rows
+records	3
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	rows
+kinds	text:mixed
+row	s:0
+row	s:가
+row	z:
+mode	join
+columns	rows
+kinds	text:mixed
+row	s:0
+row	s:가
+row	z:
+mode	explode
+columns	rows
+kinds	text:mixed
+row	s:0
+row	s:가
+row	z:
+=== free-0018.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	rows
+kinds	text
+row	s:INFO-000
+mode	join
+columns	rows
+kinds	text
+row	s:INFO-000
+mode	explode
+columns	rows
+kinds	text
+row	s:INFO-000
+=== free-0019.json
+format	json
+path	item.hours
+records	2
+header	~	~	~	가	~
+error	-
+rules	outside-list
+mode	index
+columns	hours
+kinds	number
+row	n:7
+row	~
+mode	join
+columns	hours
+kinds	number
+row	n:7
+row	~
+mode	explode
+columns	hours
+kinds	number
+row	n:7
+row	~
+=== free-0020.json
+format	json
+path	response
+records	1
+header	~	~	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	data
+kinds	text
+row	b:true
+mode	join
+columns	data
+kinds	text
+row	b:true
+mode	explode
+columns	data
+kinds	text
+row	b:true
+=== free-0021.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	tags[0]	tags[1].name	tags[1].content	tags[1].result	tags[2]	name	msg
+kinds	number	text	text	text:leading-zero	text:leading-zero	text	text
+row	n:0	b:false	s:INFO-000	s:00123	s:00123	s: 	s:OK
+mode	join
+columns	tags	tags.name	tags.content	tags.result	name	msg
+kinds	text	text	text	text	text	text
+row	s:0;;00123	s:;false;	s:;INFO-000;	s:;00123;	s: 	s:OK
+mode	explode
+columns	tags	name	msg	tags.name	tags.content	tags.result
+kinds	text:leading-zero	text	text	text	text	text:leading-zero
+row	n:0	s: 	s:OK	~	~	~
+row	~	s: 	s:OK	b:false	s:INFO-000	s:00123
+row	s:00123	s: 	s:OK	~	~	~
+=== free-0022.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0023.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	rows	page.items	page.content	list
+kinds	text	text	text	number
+row	b:true	s:OK	b:false	n:0
+mode	join
+columns	rows	page.items	page.content	list
+kinds	text	text	text	number
+row	b:true	s:OK	b:false	n:0
+mode	explode
+columns	rows	page.items	page.content	list
+kinds	text	text	text	number
+row	b:true	s:OK	b:false	n:0
+=== free-0024.json
+format	json
+path	rows
+records	1
+header	~	~	~	~	~
+error	-
+rules	duplicate-key,outside-list
+mode	index
+columns	baseDate	response	rows[0]	rows[1][0][0]	rows[1][0][1]	rows[1][0][2]	rows[2]	content
+kinds	text:leading-zero	number	text	number	text	text	number	text:leading-zero
+row	s:00123	s:0	s:OK	n:200	z:	b:true	s:5	s:00123
+mode	join
+columns	baseDate	response	rows	content
+kinds	text:leading-zero	number	text	text:leading-zero
+row	s:00123	s:0	s:OK;200;;true;5	s:00123
+mode	explode
+columns	baseDate	response	rows	content
+kinds	text:leading-zero	number	text:mixed	text:leading-zero
+row	s:00123	s:0	s:OK	s:00123
+row	s:00123	s:0	n:200	s:00123
+row	s:00123	s:0	z:	s:00123
+row	s:00123	s:0	b:true	s:00123
+row	s:00123	s:0	s:5	s:00123
+=== free-0025.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	msg	@page_no.@page_no.dataList	items
+kinds	number	text	text
+row	s:200	b:false	s: 
+mode	join
+columns	msg	@page_no.@page_no.dataList	items
+kinds	number	text	text
+row	s:200	b:false	s: 
+mode	explode
+columns	msg	@page_no.@page_no.dataList	items
+kinds	number	text	text
+row	s:200	b:false	s: 
+=== free-0026.json
+format	json
+path	name
+records	2
+header	~	~	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	@page_no	content.ns2:row[0]	content.ns2:row[1]	content.code.item	content.@page_no	name
+kinds	text	text	number	text	text	text
+row	b:false	s:INFO-000	s:200	s: 	s:OK	~
+row	~	~	~	~	~	b:true
+mode	join
+columns	@page_no	content.ns2:row	content.code.item	content.@page_no	name
+kinds	text	text	text	text	text
+row	b:false	s:INFO-000;200	s: 	s:OK	~
+row	~	~	~	~	b:true
+mode	explode
+columns	@page_no	content.ns2:row	content.code.item	content.@page_no	name
+kinds	text	text:mixed	text	text	text
+row	b:false	s:INFO-000	s: 	s:OK	~
+row	b:false	s:200	s: 	s:OK	~
+row	~	~	~	~	b:true
+=== free-0027.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	status
+kinds	number
+row	s:5
+mode	join
+columns	status
+kinds	number
+row	s:5
+mode	explode
+columns	status
+kinds	number
+row	s:5
+=== free-0028.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0029.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	item	success
+kinds	text	text
+row	s: 	s:가
+mode	join
+columns	item	success
+kinds	text	text
+row	s: 	s:가
+mode	explode
+columns	item	success
+kinds	text	text
+row	s: 	s:가
+=== free-0030.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	status
+kinds	text
+row	b:true
+mode	join
+columns	status
+kinds	text
+row	b:true
+mode	explode
+columns	status
+kinds	text
+row	b:true
+=== free-0031.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	rows
+kinds	number
+row	n:7
+mode	join
+columns	rows
+kinds	number
+row	n:7
+mode	explode
+columns	rows
+kinds	number
+row	n:7
+=== free-0032.json
+format	json
+path	items
+records	3
+header	~	~	~	~	~
+error	-
+rules	duplicate-key
+mode	index
+columns	[0]	[1][0]	[1][1]	[2][0]	[2][1]	items	[1]	[2]
+kinds	text:leading-zero	text	text	number	text:leading-zero	text	text:leading-zero	text
+row	z:	b:false	s: 	s:200	s:00	~	~	~
+row	~	~	~	~	~	b:false	~	~
+row	s:00	~	~	~	~	~	s:00123	b:false
+mode	join
+columns	items
+kinds	text
+row	s:;false; ;200;00
+row	b:false
+row	s:00;00123;false
+mode	explode
+columns	items
+kinds	text:mixed
+row	z:
+row	b:false
+row	s: 
+row	s:200
+row	s:00
+row	b:false
+row	s:00
+row	s:00123
+row	b:false
+=== free-0033.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	dataList	hours.msg	hours.hours	hours.name	tags
+kinds	number	text:leading-zero	number	number	number
+row	n:0	s:00123	n:7	s:200	s:200
+mode	join
+columns	dataList	hours.msg	hours.hours	hours.name	tags
+kinds	number	text:leading-zero	number	number	number
+row	n:0	s:00123	n:7	s:200	s:200
+mode	explode
+columns	dataList	hours.msg	hours.hours	hours.name	tags
+kinds	number	text:leading-zero	number	number	number
+row	n:0	s:00123	n:7	s:200	s:200
+=== free-0034.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	message
+kinds	text
+row	s:가
+mode	join
+columns	message
+kinds	text
+row	s:가
+mode	explode
+columns	message
+kinds	text
+row	s:가
+=== free-0035.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	meta
+kinds	text:leading-zero
+row	s:00123
+mode	join
+columns	meta
+kinds	text:leading-zero
+row	s:00123
+mode	explode
+columns	meta
+kinds	text:leading-zero
+row	s:00123
+=== free-0036.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	baseDate	dataList
+kinds	text:code-like	number
+row	n:200	s:200
+mode	join
+columns	baseDate	dataList
+kinds	text:code-like	number
+row	n:200	s:200
+mode	explode
+columns	baseDate	dataList
+kinds	text:code-like	number
+row	n:200	s:200
+=== free-0037.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	item	rows	content
+kinds	number	number	text
+row	s:200	n:0	s: 
+mode	join
+columns	item	rows	content
+kinds	number	number	text
+row	s:200	n:0	s: 
+mode	explode
+columns	item	rows	content
+kinds	number	number	text
+row	s:200	n:0	s: 
+=== free-0038.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	total_count
+kinds	number
+row	s:0
+mode	join
+columns	total_count
+kinds	number
+row	s:0
+mode	explode
+columns	total_count
+kinds	number
+row	s:0
+=== free-0039.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	message	result	items
+kinds	text	text	text:leading-zero
+row	s:가	b:false	s:00123
+mode	join
+columns	message	result	items
+kinds	text	text	text:leading-zero
+row	s:가	b:false	s:00123
+mode	explode
+columns	message	result	items
+kinds	text	text	text:leading-zero
+row	s:가	b:false	s:00123
+=== free-0040.json
+format	json
+path	code
+records	3
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	code
+kinds	text:mixed
+row	s:가
+row	n:0
+row	n:0
+mode	join
+columns	code
+kinds	text:mixed
+row	s:가
+row	n:0
+row	n:0
+mode	explode
+columns	code
+kinds	text:mixed
+row	s:가
+row	n:0
+row	n:0
+=== free-0041.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	hours	baseDate	code
+kinds	number	text:code-like	text
+row	n:0	n:200	b:true
+mode	join
+columns	hours	baseDate	code
+kinds	number	text:code-like	text
+row	n:0	n:200	b:true
+mode	explode
+columns	hours	baseDate	code
+kinds	number	text:code-like	text
+row	n:0	n:200	b:true
+=== free-0042.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	code
+kinds	text
+row	s:
+mode	join
+columns	code
+kinds	text
+row	s:
+mode	explode
+columns	code
+kinds	text
+row	s:
+=== free-0043.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	duplicate-key
+mode	index
+columns	@page_no[0]	hours	content.tags
+kinds	text:code-like	text	text
+row	n:0	s:INFO-000	s:INFO-000
+mode	join
+columns	@page_no	hours	content.tags
+kinds	text:code-like	text	text
+row	n:0	s:INFO-000	s:INFO-000
+mode	explode
+columns	@page_no	hours	content.tags
+kinds	text:code-like	text	text
+row	n:0	s:INFO-000	s:INFO-000
+=== free-0044.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	data	@page_no	ns2:row[0]
+kinds	text	text	number
+row	s:INFO-000	b:true	s:5
+mode	join
+columns	data	@page_no	ns2:row
+kinds	text	text	number
+row	s:INFO-000	b:true	s:5
+mode	explode
+columns	data	@page_no	ns2:row
+kinds	text	text	number
+row	s:INFO-000	b:true	s:5
+=== free-0045.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	response
+kinds	text
+row	s:
+mode	join
+columns	response
+kinds	text
+row	s:
+mode	explode
+columns	response
+kinds	text
+row	s:
+=== free-0046.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	duplicate-key
+mode	index
+columns	name.page	code
+kinds	text	text
+row	b:true	b:false
+mode	join
+columns	name.page	code
+kinds	text	text
+row	b:true	b:false
+mode	explode
+columns	name.page	code
+kinds	text	text
+row	b:true	b:false
+=== free-0047.json
+format	json
+path	response
+records	2
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	response
+kinds	text:mixed
+row	b:false
+row	n:7
+mode	join
+columns	response
+kinds	text:mixed
+row	b:false
+row	n:7
+mode	explode
+columns	response
+kinds	text:mixed
+row	b:false
+row	n:7
+=== free-0048.json
+format	json
+path	result
+records	2
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	result
+kinds	number
+row	s:0
+row	n:7
+mode	join
+columns	result
+kinds	number
+row	s:0
+row	n:7
+mode	explode
+columns	result
+kinds	number
+row	s:0
+row	n:7
+=== free-0049.json
+format	json
+path	data
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	name
+kinds	text
+row	s:가
+mode	join
+columns	name
+kinds	text
+row	s:가
+mode	explode
+columns	name
+kinds	text
+row	s:가
+=== free-0050.json
+format	json
+path	fields
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	fields
+kinds	text:leading-zero
+row	s:00123
+mode	join
+columns	fields
+kinds	text:leading-zero
+row	s:00123
+mode	explode
+columns	fields
+kinds	text:leading-zero
+row	s:00123
+=== free-0051.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	list	success[0]	success[1]	success[2]
+kinds	text	number	text	number
+row	s:OK	n:0	s:OK	s:5
+mode	join
+columns	list	success
+kinds	text	text
+row	s:OK	s:0;OK;5
+mode	explode
+columns	list	success
+kinds	text	text:mixed
+row	s:OK	n:0
+row	s:OK	s:OK
+row	s:OK	s:5
+=== free-0052.json
+format	json
+path	items.total_count
+records	1
+header	~	~	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	fields
+kinds	text:leading-zero
+row	s:00
+mode	join
+columns	fields
+kinds	text:leading-zero
+row	s:00
+mode	explode
+columns	fields
+kinds	text:leading-zero
+row	s:00
+=== free-0053.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	meta
+kinds	text
+row	s:가
+mode	join
+columns	meta
+kinds	text
+row	s:가
+mode	explode
+columns	meta
+kinds	text
+row	s:가
+=== free-0054.json
+format	json
+path	meta.msg.items
+records	2
+header	~	~	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	[0]	resultMsg	code	result
+kinds	text:leading-zero	text	text	number
+row	s:00	~	~	~
+row	~	b:true	s:가	n:0
+mode	join
+columns	items	resultMsg	code	result
+kinds	text:leading-zero	text	text	number
+row	s:00	~	~	~
+row	~	b:true	s:가	n:0
+mode	explode
+columns	items	resultMsg	code	result
+kinds	text:leading-zero	text	text	number
+row	s:00	~	~	~
+row	~	b:true	s:가	n:0
+=== free-0055.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	ns2:row
+kinds	text
+row	z:
+mode	join
+columns	ns2:row
+kinds	text
+row	z:
+mode	explode
+columns	ns2:row
+kinds	text
+row	z:
+=== free-0056.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	name	ns2:row	@page_no
+kinds	text	text	text:code-like
+row	z:	s:가	s:0
+mode	join
+columns	name	ns2:row	@page_no
+kinds	text	text	text:code-like
+row	z:	s:가	s:0
+mode	explode
+columns	name	ns2:row	@page_no
+kinds	text	text	text:code-like
+row	z:	s:가	s:0
+=== free-0057.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	duplicate-key
+mode	index
+columns	message.response	@page_no.page.total_count	@page_no.page.content.result.list	@page_no.page.content.result.response	@page_no.page.content.result.@page_no	@page_no.page.content.result.baseDate	@page_no.page.content.message	@page_no.page.rows.tags	@page_no.page.list	@page_no.content	@page_no.tags.hours	total_count	fields.page
+kinds	number	number	text	text	text	text:leading-zero	number	text	text	text:leading-zero	text	text	text
+row	s:200	n:200	b:true	b:false	z:	s:00123	n:0	z:	z:	s:00123	s:	s:INFO-000	s:
+mode	join
+columns	message.response	@page_no.page.total_count	@page_no.page.content.result.list	@page_no.page.content.result.response	@page_no.page.content.result.@page_no	@page_no.page.content.result.baseDate	@page_no.page.content.message	@page_no.page.rows.tags	@page_no.page.list	@page_no.content	@page_no.tags.hours	total_count	fields.page
+kinds	number	number	text	text	text	text:leading-zero	number	text	text	text:leading-zero	text	text	text
+row	s:200	n:200	b:true	b:false	z:	s:00123	n:0	z:	z:	s:00123	s:	s:INFO-000	s:
+mode	explode
+columns	message.response	@page_no.page.total_count	@page_no.page.content.result.list	@page_no.page.content.result.response	@page_no.page.content.result.@page_no	@page_no.page.content.result.baseDate	@page_no.page.content.message	@page_no.page.rows.tags	@page_no.page.list	@page_no.content	@page_no.tags.hours	total_count	fields.page
+kinds	number	number	text	text	text	text:leading-zero	number	text	text	text:leading-zero	text	text	text
+row	s:200	n:200	b:true	b:false	z:	s:00123	n:0	z:	z:	s:00123	s:	s:INFO-000	s:
+=== free-0058.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	duplicate-key
+mode	index
+columns	list
+kinds	text:leading-zero
+row	s:00123
+mode	join
+columns	list
+kinds	text:leading-zero
+row	s:00123
+mode	explode
+columns	list
+kinds	text:leading-zero
+row	s:00123
+=== free-0059.json
+format	json
+path	name
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	name
+kinds	text
+row	s:INFO-000
+mode	join
+columns	name
+kinds	text
+row	s:INFO-000
+mode	explode
+columns	name
+kinds	text
+row	s:INFO-000
+=== free-0060.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	hours
+kinds	text
+row	s:OK
+mode	join
+columns	hours
+kinds	text
+row	s:OK
+mode	explode
+columns	hours
+kinds	text
+row	s:OK
+=== free-0061.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0062.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0063.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0064.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	duplicate-key
+mode	index
+columns	tags
+kinds	text
+row	s:OK
+mode	join
+columns	tags
+kinds	text
+row	s:OK
+mode	explode
+columns	tags
+kinds	text
+row	s:OK
+=== free-0065.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0066.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	hours
+kinds	text
+row	s: 
+mode	join
+columns	hours
+kinds	text
+row	s: 
+mode	explode
+columns	hours
+kinds	text
+row	s: 
+=== free-0067.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	code	page
+kinds	text:code-like	text
+row	s:0	s:가
+mode	join
+columns	code	page
+kinds	text:code-like	text
+row	s:0	s:가
+mode	explode
+columns	code	page
+kinds	text:code-like	text
+row	s:0	s:가
+=== free-0068.json
+format	json
+path	code
+records	2
+header	~	~	~	 	~
+error	-
+rules	outside-list
+mode	index
+columns	rows	data	code
+kinds	text:leading-zero	text:leading-zero	text
+row	s:00	s:00	~
+row	~	~	b:true
+mode	join
+columns	rows	data	code
+kinds	text:leading-zero	text:leading-zero	text
+row	s:00	s:00	~
+row	~	~	b:true
+mode	explode
+columns	rows	data	code
+kinds	text:leading-zero	text:leading-zero	text
+row	s:00	s:00	~
+row	~	~	b:true
+=== free-0069.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	duplicate-key,no-data
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0070.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	meta.data.tags.resultMsg
+kinds	number
+row	s:5
+mode	join
+columns	meta.data.tags.resultMsg
+kinds	number
+row	s:5
+mode	explode
+columns	meta.data.tags.resultMsg
+kinds	number
+row	s:5
+=== free-0071.json
+format	json
+path	hours
+records	3
+header	~	~	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	hours	[0]
+kinds	number	number
+row	~	~
+row	s:0	~
+row	~	s:5
+mode	join
+columns	hours
+kinds	number
+row	~
+row	s:0
+row	s:5
+mode	explode
+columns	hours
+kinds	number
+row	~
+row	s:0
+row	s:5
+=== free-0072.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	@page_no	result.meta
+kinds	text:code-like	text
+row	n:7	s: 
+mode	join
+columns	@page_no	result.meta
+kinds	text:code-like	text
+row	n:7	s: 
+mode	explode
+columns	@page_no	result.meta
+kinds	text:code-like	text
+row	n:7	s: 
+=== free-0073.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	content	ns2:row	name
+kinds	number	text	text
+row	n:7	z:	s: 
+mode	join
+columns	content	ns2:row	name
+kinds	number	text	text
+row	n:7	z:	s: 
+mode	explode
+columns	content	ns2:row	name
+kinds	number	text	text
+row	n:7	z:	s: 
+=== free-0074.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	message.status	meta
+kinds	number	text
+row	s:0	s:가
+mode	join
+columns	message.status	meta
+kinds	number	text
+row	s:0	s:가
+mode	explode
+columns	message.status	meta
+kinds	number	text
+row	s:0	s:가
+=== free-0075.json
+format	json
+path	message
+records	3
+header	~	~	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	[1]	[2].resultMsg[0]	[2].resultMsg[1]	[2].resultMsg[2]	[2].total_count	[0]
+kinds	number	text	text	text	text	number
+row	n:7	s: 	s:INFO-000	z:	z:	~
+row	~	~	~	~	~	~
+row	~	~	~	~	~	n:0
+mode	join
+columns	message	resultMsg	total_count
+kinds	text:mixed	text	text
+row	s:;7;	s:;; ;INFO-000;	s:;;
+row	~	~	~
+row	n:0	~	~
+mode	explode
+columns	message	resultMsg	total_count
+kinds	number	text	text
+row	~	~	~
+row	n:7	~	~
+row	~	s: 	z:
+row	~	s:INFO-000	z:
+row	~	z:	z:
+row	~	~	~
+row	n:0	~	~
+=== free-0076.json
+format	json
+path	list
+records	3
+header	~	가	~	~	~
+error	-
+rules	duplicate-key,outside-list
+mode	index
+columns	body.ns2:row[0]	success	list
+kinds	text	text	number
+row	s:OK	s:가	~
+row	~	~	~
+row	~	~	n:0
+mode	join
+columns	body.ns2:row	success	list
+kinds	text	text	number
+row	s:OK	s:가	~
+row	~	~	~
+row	~	~	n:0
+mode	explode
+columns	body.ns2:row	success	list
+kinds	text	text	number
+row	s:OK	s:가	~
+row	~	~	~
+row	~	~	n:0
+=== free-0077.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	list	baseDate.dataList	baseDate.rows[0]
+kinds	number	text	text
+row	s:200	s: 	s: 
+mode	join
+columns	list	baseDate.dataList	baseDate.rows
+kinds	number	text	text
+row	s:200	s: 	s: 
+mode	explode
+columns	list	baseDate.dataList	baseDate.rows
+kinds	number	text	text
+row	s:200	s: 	s: 
+=== free-0078.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	@page_no	content
+kinds	text	text
+row	s:INFO-000	s:
+mode	join
+columns	@page_no	content
+kinds	text	text
+row	s:INFO-000	s:
+mode	explode
+columns	@page_no	content
+kinds	text	text
+row	s:INFO-000	s:
+=== free-0079.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	content.meta	@page_no.body	@page_no.item[0]	@page_no.name	meta	message
+kinds	number	number	number	number	number	number
+row	n:0	s:5	n:7	s:5	s:5	s:200
+mode	join
+columns	content.meta	@page_no.body	@page_no.item	@page_no.name	meta	message
+kinds	number	number	number	number	number	number
+row	n:0	s:5	n:7	s:5	s:5	s:200
+mode	explode
+columns	content.meta	@page_no.body	@page_no.item	@page_no.name	meta	message
+kinds	number	number	number	number	number	number
+row	n:0	s:5	n:7	s:5	s:5	s:200
 === py-0000.json
 format	json
 path	response.body.items
@@ -2360,7 +4052,7 @@ path	list
 records	3
 header	~	~	~	~	~
 error	-
-rules	duplicate-key
+rules	duplicate-key,outside-list
 mode	index
 columns	list.tags[0]	list.tags[1]	list.list	data.법정동코드	data.nodeid[0]	data.nodeid[1]	data.nodeid[2]	data.row	nodeid.a.b	nodeid.addr.x.val	nodeid.addr.dealAmount	nodeid.법정동코드	floor	val	x	data	법정동코드.dealAmount	법정동코드.addr	법정동코드.val
 kinds	text	text	text:long-number	text:code-like	text:code-like	text	text:code-like	text	text	number	text	text	text	text	text	number	text	number	text
@@ -2522,7 +4214,7 @@ path	list
 records	1
 header	~	~	~	~	~
 error	-
-rules	-
+rules	outside-list
 mode	index
 columns	row	floor
 kinds	number	text
@@ -3093,7 +4785,7 @@ path	list
 records	5
 header	~	~	~	~	~
 error	-
-rules	duplicate-key
+rules	duplicate-key,outside-list
 mode	index
 columns	list	dealAmount	code	addr.row	addr.code.tags.법정동코드	addr.code.floor.법정동코드	addr.code.pm10Value	addr.floor	addr.nodeid	item	이름	dealAmount.x	code.baseDate	code.list.법정동코드	code.list.row	code.nodeid	code.fcstValue.tags	code.fcstValue.val	val	tags.list.baseDate.법정동코드	tags.이름.floor	tags.이름.dealAmount.이름	tags.이름.dealAmount.sggCd	tags.이름.nodeid.data	tags.이름.nodeid.row	tags.이름.nodeid.addr	tags.이름.nodeid.a.b	tags.이름.이름	tags.fcstValue.item.a.b	tags.val.row.row	tags.val.row.code	tags.val.row.val	tags.val.tags.x	tags.val.addr	이름.nodeid.sggCd.nodeid	이름.nodeid.sggCd.이름	이름.nodeid.sggCd.dealAmount	pm10Value	이름.sggCd.addr	이름.val.name	이름.val.code	이름.val.row.법정동코드	이름.val.row.row	이름.val.item.sggCd	이름.val.item.tags	이름.val.item.fcstValue	floor.floor	floor.a.b.code	data.tags	data.addr	data.dealAmount	pm10Value.code	pm10Value.floor
 kinds	number	text	text	text	text	text	number	number	text:code-like	text:leading-zero	number	text	text:code-like	text:code-like	number	text	text	text:leading-zero	text	text:code-like	text	text	text	text	number	text:leading-zero	number	number	text	text	text:leading-zero	text	text	text	text:leading-zero	text	text	text	number	text	text:code-like	text:long-number	text	text:code-like	text:long-number	text	text:long-number	text	text	number	text	text:leading-zero	text
@@ -4395,7 +6087,7 @@ path	list
 records	1
 header	~	~	~	~	~
 error	-
-rules	-
+rules	outside-list
 mode	index
 columns	sggCd	name.list	name.x.name	name.x.val.row	name.x.val.baseDate	name.x.a.b	name.x.item	addr	dealAmount
 kinds	text	text	text	text	text	text	number	text	number

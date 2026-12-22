@@ -254,12 +254,12 @@ function renderPages(r) {
 function renderPath(r) {
   const found = r.files.map((f) => f.record_path).find(Boolean);
   const sel = $('path');
-  const list = [...candidates.entries()];
-  $('path-step').hidden = !(list.length > 1 || path);
+  const outside = r.findings.some((f) => f.rule === 'apidata/outside-list');
+  $('path-step').hidden = !(candidates.size > 1 || path || outside);
   const opt = (v, t) => `<option value="${esc(v)}"${v === path ? ' selected' : ''}>${esc(t)}</option>`;
   sel.innerHTML = opt('', path ? '자동으로 찾기' : `자동: ${found || '찾지 못함'}`)
-    + list.map(([p, n]) => opt(p, `${p} (${num(n)}건)`)).join('')
-    + (path && !candidates.has(path) ? opt(path, path) : '');
+    + [...candidates].map(([p, n]) => opt(p, `${p} (${num(n)}건)`)).join('')
+    + (candidates.has('$') ? '' : opt('$', '문서 전체 (파일마다 한 줄)'));
 }
 
 function renderColumns(r) {

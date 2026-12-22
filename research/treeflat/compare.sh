@@ -4,8 +4,9 @@
 # requirements.txt):
 #   1. the oracle re-reads the committed corpus and must print exactly
 #      crates/treeflat/tests/data/oracle/python.txt (the quick gate's oracle);
-#   2. the oracle and treeflat each write N fresh random answers (new seed),
-#      and both must read all 2N files the same way, in three array modes;
+#   2. the oracle and treeflat each write N fresh random answers (new seed)
+#      and the oracle N more in no known shape, and both must read all 3N
+#      files the same way, in three array modes;
 #   3. pandas.json_normalize must give the same columns and cells as the
 #      oracle on every JSON answer whose records it flattens by the same
 #      rules (objects without arrays).
@@ -54,7 +55,7 @@ if ! cmp -s "$T/py-fresh.txt" "$T/rs-fresh.txt"; then
   diff "$T/py-fresh.txt" "$T/rs-fresh.txt" | head -20
   echo "treeflat: treeflat and the oracle read fresh answers differently (seed $SEED)"; exit 1
 fi
-echo "treeflat: $((2 * N)) fresh answers (seed $SEED, $N from each generator) read identically: $(grep -c '^row' "$T/rs-fresh.txt") rows in three array modes"
+echo "treeflat: $((3 * N)) fresh answers (seed $SEED, $N from each generator, $N in no known shape) read identically: $(grep -c '^row' "$T/rs-fresh.txt") rows in three array modes"
 
 # 3. pandas.json_normalize where its rules are the same.
 "$PY" -I "$R/oracle.py" pandas "$DATA"/answers/*.json "$DATA"/oracle/*.json "$T"/fresh/*.json | sed 's/^/treeflat: /'

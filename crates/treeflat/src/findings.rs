@@ -10,8 +10,8 @@ use core::cmp::Ordering;
 pub enum Severity {
     /// Worth knowing; the table is complete and correct.
     Low,
-    /// The cells are correct but the table is not the whole list once: rows
-    /// are missing or there twice, or a limit was reached.
+    /// The cells are correct but the table is not the whole answer once:
+    /// values or rows are missing or there twice, or a limit was reached.
     Medium,
     /// No table: the file could not be read, or the API answered with an
     /// error instead of data.
@@ -72,6 +72,7 @@ checks! {
     PathNotFound "path-not-found" High,
     PartialPage "partial-page" Medium,
     RepeatedPage "repeated-page" Medium,
+    OutsideList "outside-list" Medium,
     ExplodeCapped "explode-capped" Medium,
     JoinCapped "join-capped" Medium,
     BadUtf16 "bad-utf16" Medium,
@@ -105,6 +106,7 @@ impl Check {
             Check::PathNotFound => "지정한 경로(--path)가 문서에 없음",
             Check::PartialPage => "전체 건수(totalCount)보다 적게 받음: 다른 페이지가 더 있음",
             Check::RepeatedPage => "여러 파일에 같은 페이지가 두 번 있거나 전체 건수(totalCount)보다 많이 모임: 행이 겹쳤을 수 있음",
+            Check::OutsideList => "찾은 목록 밖에 있는 값이 표에 없음: 목록 위치(--path)를 $로 하면 문서 전체를 담음",
             Check::ExplodeCapped => "배열 펼치기(--explode)로 행이 너무 많아져 일부는 펼치지 않음",
             Check::JoinCapped => "배열 합치기(--join)로 빈 자리가 너무 많아져 일부는 번호를 붙인 열로 둠",
             Check::BadUtf16 => "깨진 UTF-16: 일부 글자를 �로 바꿈",

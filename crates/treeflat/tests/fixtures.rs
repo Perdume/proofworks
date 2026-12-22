@@ -226,6 +226,73 @@ fn pages_are_judged_list_by_list() {
     }
 }
 
+/// Path, column names, and the message about values left out of the table.
+fn found(doc: &str) -> (Option<String>, Vec<String>, Option<String>) {
+    let r = treeflat::read(doc.as_bytes(), &Options::default());
+    let outside = r.findings.iter().find(|f| f.check.id() == "outside-list").map(|f| f.message.clone());
+    (r.record_path.clone(), r.table.columns.iter().map(|c| c.name.clone()).collect(), outside)
+}
+
+#[test]
+fn no_value_is_left_out_unsaid() {
+    // One library with its opening hours: the hours are a list, not the whole answer.
+    let (path, _, outside) = found(
+        r#"{"id":"0001","name":"가 도서관","hours":[{"day":"월","open":"0900"},{"day":"화","open":"0900"}],"tel":"02-0000-0000"}"#,
+    );
+    assert_eq!(path.as_deref(), Some("hours"));
+    let outside = outside.expect("id, name and tel are not in the table");
+    assert!(outside.contains("id, name, tel") && outside.contains('$'), "{outside}");
+
+    // Plain values are not records: one row holds them all.
+    let (path, columns, outside) = found(r#"{"id":"00123","name":"서울","tags":["a","b"]}"#);
+    assert_eq!((path.as_deref(), outside), (Some("$"), None));
+    assert_eq!(columns, ["id", "name", "tags[0]", "tags[1]"]);
+    // Unless there is nothing else.
+    let (path, columns, outside) = found(r#"{"totalCount":2,"names":["a","b"]}"#);
+    assert_eq!((path.as_deref(), columns, outside), (Some("names"), vec!["names".to_string()], None));
+
+    // data.go.kr's standard data files: the records, not the longer list of field names.
+    let fields = r#""fields":[{"id":"도서관명"},{"id":"시도명"},{"id":"휴관일"}]"#;
+    let (path, columns, outside) =
+        found(&format!(r#"{{{fields},"records":[{{"도서관명":"가 도서관","시도명":"서울","휴관일":"월"}}]}}"#));
+    assert_eq!(path.as_deref(), Some("records"));
+    assert_eq!(columns, ["도서관명", "시도명", "휴관일"]);
+    assert!(outside.unwrap().contains("fields(3개)"));
+    // No records: not the field names either.
+    let (path, columns, outside) = found(&format!(r#"{{{fields},"records":[]}}"#));
+    assert_eq!((path, columns), (None, vec![]));
+    assert!(outside.unwrap().contains("fields(3개)"));
+    // A record-like name deep in something else does not win over the records.
+    let (path, _, _) = found(r#"{"meta":{"data":[{"v":1}]},"stores":[{"a":1},{"a":2}]}"#);
+    assert_eq!(path.as_deref(), Some("stores"));
+
+    // What an answer says about itself is no loss; its base date is.
+    let page = r#"{"page":1,"perPage":10,"totalCount":1,"currentCount":1,"status":"OK","data":[{"n":1}]"#;
+    assert_eq!(found(&format!("{page}}}")).2, None);
+    let page = format!(r#"{page},"baseDate":"20240101"}}"#);
+    assert!(found(&page).2.unwrap().contains("baseDate"));
+    // Several pages say it once.
+    let mut m = Merged::new();
+    for n in ["1", "2", "3"] {
+        m.add(treeflat::read(page.replace(r#""n":1"#, &format!(r#""n":{n}"#)).as_bytes(), &Options::default()));
+    }
+    let (_, per_page, run) = m.finish();
+    let run: Vec<&str> = run.iter().map(|f| f.message.as_str()).collect();
+    assert!(per_page.is_empty(), "{per_page:?}");
+    assert!(run.len() == 1 && run[0].starts_with("파일 3개에서 목록(data) 밖의 값은 표에 없어요: baseDate."), "{run:?}");
+}
+
+#[test]
+fn one_record_is_found_where_a_list_would_be() {
+    // KOPIS sends <dbs><db>...</db></dbs>: one performance with two pictures, or two performances.
+    let one = "<dbs><db><mt20id>PF1</mt20id><prfnm>가</prfnm><styurls><styurl>1.jpg</styurl><styurl>2.jpg</styurl></styurls></db></dbs>";
+    let (path, columns, outside) = found(one);
+    assert_eq!((path.as_deref(), outside), (Some("dbs.db"), None));
+    assert_eq!(columns, ["mt20id", "prfnm", "styurls.styurl[0]", "styurls.styurl[1]"]);
+    let two = "<dbs><db><mt20id>PF1</mt20id><prfnm>가</prfnm></db><db><mt20id>PF2</mt20id><prfnm>나</prfnm></db></dbs>";
+    assert_eq!(found(two).0.as_deref(), Some("dbs.db"));
+}
+
 #[test]
 fn explain_covers_the_gateway_codes() {
     // data.go.kr's gateway table (selectErrCodePopupView.do, 2026-12-18): 23 and 29, and the

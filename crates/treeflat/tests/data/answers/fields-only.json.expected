@@ -1,0 +1,13 @@
+findings:
+  medium outside-list line 0 x1: 목록이 비어 있고, 그 밖의 값은 표에 없어요: fields(3개). 함께 담으려면 목록 위치를 문서 전체($)로 바꿔 주세요
+  low no-data line 0 x1: 결과가 0건이에요
+format: json
+encoding: utf-8
+declared: -
+record path: -
+records: 0
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: fields (3), records (0)
+columns:
+rows: 0
+| 
