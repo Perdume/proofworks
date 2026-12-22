@@ -132,7 +132,7 @@ reported. Components nest at most 16 deep (deeper ones are read at the
 | `icskit/bom` | low | 파일 맨 앞의 BOM |
 | `icskit/bare-lf` | low | 줄바꿈이 CRLF가 아님 |
 | `icskit/long-line` | low | 75바이트가 넘는 줄(접지 않음) |
-| `icskit/missing-dtstamp` | low | DTSTAMP 없거나 틀림: 규격상 필수 |
+| `icskit/missing-dtstamp` | low | DTSTAMP 없거나 틀림: 규격상 필수 (UTC 시각이 아닌 것 포함) |
 | `icskit/floating-time` | low | 시간대 없는 시각: 휴대폰의 현재 시간대로 읽음 |
 | `icskit/unescaped-text` | low | 글에 \ 없이 쓴 쉼표·세미콜론 |
 | `icskit/bad-escape` | low | 규격에 없는 \ 이스케이프 |

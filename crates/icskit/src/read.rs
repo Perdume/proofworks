@@ -349,7 +349,7 @@ impl State {
             format!("UID가 없는 일정이 {n}개예요. 같은 파일을 다시 가져오면 일정이 두 번 생겨요")
         });
         s.count(Check::MissingDtstamp, self.missing_dtstamp, |n| {
-            format!("DTSTAMP가 없거나 틀린 일정이 {n}개예요. 규격상 꼭 있어야 해요")
+            format!("DTSTAMP가 없거나 틀린 일정이 {n}개예요. 규격상 20260301T000000Z 같은 UTC 시각이 꼭 있어야 해요")
         });
         s.count(Check::FloatingTime, self.floating, |n| {
             format!(
@@ -494,6 +494,12 @@ fn zone_check(id: &str, line: u32, tz: &BTreeSet<&str>, s: &mut Sink, st: &mut S
             ),
         );
     }
+}
+
+/// Whether the value of `p` is a time in UTC, as DTSTAMP and a TRIGGER that
+/// is not a duration must be (RFC 5545 §3.8.7.2, §3.8.6.3).
+fn is_utc(p: &Prop) -> bool {
+    parse_when(&p.value, p.param("VALUE"), p.param("TZID")).is_ok_and(|w| w.zone == Zone::Utc)
 }
 
 fn label(ev: &Event) -> String {
@@ -656,7 +662,7 @@ fn event(c: &Component, tz: &BTreeSet<&str>, s: &mut Sink, st: &mut State) -> Ev
     match c.prop("DTSTAMP") {
         None => st.missing_dtstamp.add(c.line),
         Some(p) => {
-            if parse_when(&p.value, None, None).map_or(true, |w| w.is_date()) {
+            if !is_utc(p) {
                 st.missing_dtstamp.add(p.line);
             }
         }
@@ -668,12 +674,20 @@ fn event(c: &Component, tz: &BTreeSet<&str>, s: &mut Sink, st: &mut State) -> Ev
         let trigger = a.prop("TRIGGER");
         if let Some(p) = trigger {
             let ok = if p.param("VALUE").is_some_and(|v| v.eq_ignore_ascii_case("DATE-TIME")) {
-                parse_when(&p.value, None, None).is_ok_and(|w| !w.is_date())
+                is_utc(p)
             } else {
                 parse_duration(&p.value).is_ok()
             };
             if !ok {
-                s.push(Check::BadValue, p.line, 1, format!("알림 TRIGGER 값 '{}'을(를) 읽을 수 없어요", p.value));
+                s.push(
+                    Check::BadValue,
+                    p.line,
+                    1,
+                    format!(
+                        "알림 TRIGGER 값 '{}'이(가) 틀렸어요. -PT10M 같은 기간이나 VALUE=DATE-TIME을 붙인 UTC 시각이어야 해요",
+                        p.value
+                    ),
+                );
             }
         }
         ev.alarms.push(Alarm {

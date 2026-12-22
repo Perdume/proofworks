@@ -49,3 +49,26 @@ fn a_tzid_needs_a_time_on_that_clock() {
     }
     println!("checks: values and lines against RFC 5545 are reported on their line, their like are not");
 }
+
+#[test]
+fn dtstamp_and_an_absolute_trigger_are_in_utc() {
+    // RFC 5545 §3.8.7.2 and §3.8.6.3.
+    let stamp = |line: &str| {
+        let ics = format!(
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\nBEGIN:VEVENT\r\nUID:1\r\n{line}\r\nDTSTART;VALUE=DATE:20260309\r\nSUMMARY:가\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        );
+        lines(&icskit::read(ics.as_bytes()), Check::MissingDtstamp)
+    };
+    assert_eq!(stamp("DTSTAMP:20260201T000000Z"), []);
+    for bad in ["DTSTAMP:20260201T090000", "DTSTAMP;TZID=Asia/Seoul:20260201T090000", "DTSTAMP:20260201", "DTSTAMP:now"] {
+        assert_eq!(stamp(bad), [6], "{bad}");
+    }
+    let trigger = |value: &str| {
+        let r = event(&format!(
+            "DTSTART;VALUE=DATE:20260309\nSUMMARY:가\nBEGIN:VALARM\nACTION:DISPLAY\nDESCRIPTION:가\nTRIGGER;VALUE=DATE-TIME:{value}\nEND:VALARM"
+        ));
+        lines(&r, Check::BadValue)
+    };
+    assert_eq!(trigger("20260308T060000Z"), []);
+    assert_eq!(trigger("20260308T150000"), [12]);
+}
