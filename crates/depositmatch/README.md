@@ -16,7 +16,9 @@ built from the same Rust code. No dependency outside this workspace:
 복사해 붙여 넣거나 이름만 한 줄에 하나씩 적어도 됩니다(그때는 "모두가 낼 돈"을 적어 주세요).
 낼 돈은 숫자로 적어 주세요. `3만원`이나 `면제`처럼 숫자가 아닌 칸은 짐작하지 않고 누구 것인지
 알려 줍니다. 위쪽의 제목 줄, 아래쪽의 합계 줄은 알아서 건너뛰고, 날짜·입금액·보낸 사람·메모 열을
-열 이름으로 찾습니다. 못 찾으면 첫 줄들을 보여 주고 머리글 줄과 열을 고르게 합니다.
+열 이름으로 찾습니다. 못 찾으면 첫 줄들을 보여 주고 머리글 줄과 열을 고르게 합니다. 나간 돈은 세지
+않고, 금액이나 날짜를 읽지 못한 입금은 몇 행인지 알려 줍니다. 은행이 되돌린 입금(`입금취소`)과
+`환불`이라고 적힌 입금은 확인 필요로 둡니다.
 
 결과는 세 가지로 나뉩니다. **확실**: 입금자명이 이름이나 명단의 입금자명(보호자 이름 등)과
 같거나, 이름 옆에 `회비`, `맘`, `3월`처럼 흔한 말만 붙어 있고 금액이 맞을 때만입니다.
@@ -36,15 +38,26 @@ built from the same Rust code. No dependency outside this workspace:
   become `YYYY-MM-DD HH:MM:SS`; cells merged down rows are filled. An encrypted file is refused
   with a pointer to the 파일 암호 열기 tool.
 - **The statement** (`table::statement`): the header row is the row in the first 40 with a date
-  word and a deposit or amount word and the most distinct roles. Roles by header words (spaces
-  removed, substring): date (`거래일시`, `거래일자`, `일자`, `날짜` …), time (`거래시간`, `시각`),
-  deposit (`입금`, `입금액`, `맡기신금액`, `받은금액`; not `입금자`), withdrawal (`출금`,
-  `찾으신금액`, `지급`), signed amount (`거래금액`, `금액`), kind (`구분`, `입출금구분`), who (in
-  this order: `보낸분`, `받는분`, `의뢰인`, `수취인`, `입금자`, `입금인`, `상대방`, `예금주`, `거래처`,
-  `기재내용`, `내용`, `거래내용`, `거래기록사항`, `표시내용`, `적요`; a column with few distinct
-  values loses to one with many), memo (`메모`, `송금메모`, `비고`), balance. A deposit is a row
-  with a date and a deposit > 0 (or a positive amount, or kind `입금`). Withdrawals are counted;
-  rows without a date (합계) are skipped and counted.
+  word and a deposit or amount word and the most distinct roles; where `거래금액` stands over
+  `출금 | 입금`, the lower row's words count. Roles by header words (spaces and punctuation
+  removed, substring): date (`거래일시`, `거래일자`, `일자`, `날짜`, `입금일` …), time (`거래시간`,
+  `시각`), deposit (`입금`, `입금액`, `맡기신금액`, `받은금액`; not `입금자`), withdrawal (`출금`,
+  `찾으신금액`, `지급`), signed amount (`거래금액`, `입출금액`, `금액`), kind (`구분`, `입출금`,
+  `거래유형`), who (in this order: `보낸분`, `받는분`, `의뢰인`, `수취인`, `입금자`, `입금인`,
+  `입금처`, `상대방`, `예금주`, `거래처`, `기재내용`, `내용`, `거래내용`, `거래기록사항`,
+  `표시내용`, `적요`; a column with few distinct values loses to one with many), memo (`메모`,
+  `송금메모`, `비고`), balance. A bank, an account or a number (`입금은행`, `보낸분계좌번호`) has no
+  role, nor has money that is left or did not move (`거래후금액`, `수수료금액`, `출금가능액`). Of
+  several headings for one role, the one over dates or amounts is taken.
+- **What a row did.** A deposit is a row with a date and a deposit above zero. In a file with one
+  amount column the kind says which way the money went (입금, 받음, `+`; 출금, 보냄, 결제, `-`), in
+  whatever column such words stand; else the sign does. Where neither tells, as for `이체` among
+  `입금` and `출금`, the row is not counted but listed, and so is one whose amount (`3만원`,
+  `30,000 30,000`) or date cannot be read. A deposit taken back (`입금취소`, one below zero, a
+  withdrawal that says 입금취소 or 환불) puts the last deposit before it with the same name and
+  amount in doubt, and the words 취소, 환불, 착오 in a deposit's own text do the same: 확인 필요,
+  with nobody suggested. Withdrawals are counted; totals, a balance carried over and rows without
+  money are skipped and counted.
 - **The roster** (`table::roster`): name (`이름`, `성명`, `회원명`, `학생명`, `원생`, `주문자`,
   `고객명`, `참가자`, `거래처명`, `상호` …), depositor names (any number of columns: `입금자명`,
   `보호자`, `학부모`, `예금주`, `별칭`, `통장표시` …; a cell may hold several split by `, / · ; |`),
@@ -104,15 +117,15 @@ depositmatch --inspect [--json] <거래내역> [<명단>]   the header rows and 
   --roster-out 명단.xlsx          the roster with the learned depositor names
   --json                          one line: input, ok, findings, then the page's whole result
 
-exit status: 0 everybody paid exactly, every due was read and nothing waits for a choice,
-1 findings or a file that cannot be read, 2 usage error or missing file
+exit status: 0 everybody paid exactly, every deposit and due was read and nothing waits for a
+choice, 1 findings or a file that cannot be read, 2 usage error or missing file
 ```
 
 An unreadable file (empty, encrypted, not a table, no deposit column) exits 1 with the error in
 the `--json` line, as [CLI.md](../../CLI.md) says for a rejected input; the design draft had 2
-there. Findings: `depositmatch/due` (a due that is no amount), `unpaid`, `short`, `over`, `check`
-(medium), and `unknown` and `no-dues` (the roster has no dues; both low, they do not make `ok`
-false).
+there. Findings: `depositmatch/unread` (a row of the statement whose money is not counted), `due`
+(a due that is no amount), `unpaid`, `short`, `over`, `check` (medium), and `unknown` and
+`no-dues` (the roster has no dues; both low, they do not make `ok` false).
 
 ```console
 $ depositmatch --decide 13=11,14=12 -o 결과.xlsx --roster-out 명단2.xlsx 거래내역.xls 명단.xlsx

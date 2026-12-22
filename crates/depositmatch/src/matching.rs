@@ -501,6 +501,8 @@ enum CheckKind {
     Oe(u32),
     Over(usize),
     Sum,
+    /// The deposit itself is in doubt.
+    Doubt,
 }
 
 fn rows_text(rows: &[usize]) -> String {
@@ -683,6 +685,11 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
         };
         let cand_reasons: Vec<(usize, Vec<String>)> =
             named.iter().map(|&p| (p, reasons.get(&p).cloned().unwrap_or_default())).collect();
+        if d.doubt.is_some() {
+            let why = why_of(&named);
+            pending[k] = Some(Pending::Strong { named, reasons: cand_reasons, why, kind: CheckKind::Doubt });
+            continue;
+        }
         if !ambiguous.is_empty() {
             let mut why = why_of(&named);
             let rows: Vec<usize> = ambiguous.iter().map(|&p| people[p].row).collect();
@@ -766,7 +773,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
     for k in 0..n {
         let Some(pd) = pending[k].take() else { continue };
         let d = &st.deposits[k];
-        let o = match pd {
+        let mut o = match pd {
             Pending::Strong { named, reasons, why, kind } => {
                 let mut candidates = reasons;
                 let suggest = match kind {
@@ -789,6 +796,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                         }
                     }
                     CheckKind::Over(p) => vec![p],
+                    CheckKind::Doubt => Vec::new(),
                     CheckKind::Sum => subset_fit(&named, d.amount, &owed),
                     CheckKind::Oe(m) => {
                         let surnames: HashSet<String> =
@@ -835,7 +843,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                 } else {
                     let fits: Vec<usize> =
                         (0..people.len()).filter(|&p| owed(p).is_some_and(|o| o > 0 && o == d.amount)).collect();
-                    if fits.len() == 1 {
+                    if fits.len() == 1 && d.doubt.is_none() {
                         let why = vec![format!(
                             "이름은 없지만 남은 돈({})이 입금액과 같은 사람이 한 명뿐이에요",
                             won(d.amount)
@@ -859,6 +867,10 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                 }
             }
         };
+        if let Some(doubt) = &d.doubt {
+            o.why.push(doubt.clone());
+            o.suggest.clear();
+        }
         outcomes[k] = Some(o);
     }
     let outcomes: Vec<Outcome> = outcomes.into_iter().map(|o| o.expect("every deposit judged")).collect();

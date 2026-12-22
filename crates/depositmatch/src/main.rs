@@ -27,8 +27,8 @@ const USAGE: &str = "depositmatch: 통장 입금 내역을 명단과 맞춰 봐�
   --roster-out 명단.xlsx  직접 정한 입금의 입금자명을 기억한 명단
   --json                  JSON 한 줄: input, ok, findings, 그 뒤에 웹 화면과 같은 결과 전부
 
-종료 코드: 0 모두 냈고 확인할 입금이 없음, 1 안 냄·덜 냄·더 냄·확인 필요·읽지 못한 낼 돈이 있거나 파일을 읽을 수 없음,
-2 사용 오류(모르는 선택, 인자 수)·파일 없음";
+종료 코드: 0 모두 냈고 확인할 입금이 없음, 1 안 냄·덜 냄·더 냄·확인 필요나 읽지 못한 입금·낼 돈이 있거나
+파일을 읽을 수 없음, 2 사용 오류(모르는 선택, 인자 수)·파일 없음";
 
 struct Fail(u8, String);
 
@@ -175,8 +175,12 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
             "명단 {}명: 냄 {}, 덜 냄 {}, 더 냄 {}, 안 냄 {}{unknown}",
             s.people, s.paid, s.short, s.over, s.unpaid
         );
+        let unread = match run.statement.unread.len() {
+            0 => String::new(),
+            n => format!("; 읽지 못한 줄 {n}"),
+        };
         println!(
-            "입금 {}건: 확실 {}, 확인 필요 {}, 모르는 입금 {}, 관계없음 {}",
+            "입금 {}건: 확실 {}, 확인 필요 {}, 모르는 입금 {}, 관계없음 {}{unread}",
             s.deposits, s.sure, s.check, s.none, s.skip
         );
         for (_, _, m) in &findings {

@@ -82,6 +82,23 @@ pub struct Deposit {
     pub memo: String,
     /// Amount in won.
     pub amount: i64,
+    /// Why it may not be someone paying, for a person to look at: taken back later in the
+    /// statement, or its text speaks of 취소 or 환불.
+    pub doubt: Option<String>,
+}
+
+/// A row with money that is in no count: what stands there cannot be read as a deposit or as
+/// anything else.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unread {
+    /// Statement row, 1-based as Excel shows it.
+    pub row: usize,
+    /// Who sent it, as written.
+    pub who: String,
+    /// The amount, as written.
+    pub money: String,
+    /// What could not be read.
+    pub why: String,
 }
 
 /// A statement read from a file.
@@ -97,7 +114,7 @@ pub struct Statement {
     pub sheet: usize,
     /// Header row, 0-based.
     pub header: usize,
-    /// The header row's texts.
+    /// The header row's texts (from the row below it, where headings stand in two rows).
     pub names: Vec<String>,
     /// Column roles.
     pub cols: StatementCols,
@@ -109,8 +126,10 @@ pub struct Statement {
     pub deposits: Vec<Deposit>,
     /// Withdrawal rows counted.
     pub withdrawals: usize,
-    /// Rows below the header that are neither (totals, blanks, rows without a date).
+    /// Rows below the header without money of their own (totals, a balance carried over).
     pub skipped: usize,
+    /// Rows whose money is not counted, for a person to look at.
+    pub unread: Vec<Unread>,
     /// First and last date of the rows with a date.
     pub period: Option<(String, String)>,
     /// Sum of the deposits.
@@ -203,9 +222,15 @@ pub fn amount(cell: &Cell) -> Option<i64> {
     amount_text(&cell.text)
 }
 
-/// [`amount`] of a text.
+/// [`amount`] of a text. `30,000 30,000` is two amounts and `30.000` may be 30,000: neither is
+/// read.
 pub fn amount_text(s: &str) -> Option<i64> {
-    let t: String = fold_digits(s)
+    let folded = fold_digits(s).replace('원', "원 ");
+    let numbers: Vec<&str> = folded.split_whitespace().filter(|x| has_digit(x)).collect();
+    if numbers.windows(2).any(|w| !w[0].ends_with(',') && !w[1].starts_with(',')) {
+        return None;
+    }
+    let t: String = folded
         .chars()
         .filter(|c| !c.is_whitespace() && !matches!(c, ',' | '원' | '₩' | '￦' | '\\' | '＼' | '"' | '\''))
         .collect();
@@ -224,7 +249,9 @@ pub fn amount_text(s: &str) -> Option<i64> {
     if t.is_empty() || t.len() > 18 || !t.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
         return None;
     }
-    if t.bytes().filter(|&b| b == b'.').count() > 1 || t.starts_with('.') || t.ends_with('.') {
+    if let Some((won, part)) = t.split_once('.')
+        && (won.is_empty() || part.is_empty() || part.contains('.') || part.len() == 3)
+    {
         return None;
     }
     let v: f64 = t.parse().ok()?;
@@ -381,13 +408,14 @@ enum SRole {
     Balance,
 }
 
-const WHO_WORDS: [&str; 15] = [
+const WHO_WORDS: [&str; 16] = [
     "보낸분",
     "받는분",
     "의뢰인",
     "수취인",
     "입금자",
     "입금인",
+    "입금처",
     "상대방",
     "예금주",
     "거래처",
@@ -398,28 +426,49 @@ const WHO_WORDS: [&str; 15] = [
     "표시내용",
     "적요",
 ];
+/// Ends of headings that are no money, name or date, whatever they say before it: `입금은행`,
+/// `보낸분계좌번호`, `거래일련번호`, `취급지점`.
+const OTHER_ENDINGS: [&str; 8] = ["은행", "계좌", "번호", "지점", "거래점", "취급점", "기관", "코드"];
+/// Money that is left, and money that did not move: `거래후금액`, `수수료금액`, `출금가능액`.
+const LEFT_WORDS: [&str; 5] = ["잔액", "잔고", "후금액", "현재금액", "누적"];
+const UNMOVED_WORDS: [&str; 4] = ["수수료", "예정", "가능", "한도"];
+const DATE_WORDS: [&str; 11] =
+    ["거래일시", "거래일자", "거래일", "거래날짜", "일시", "일자", "날짜", "입금일", "송금일", "이체일", "처리일"];
+const TEXT_WORDS: [&str; 4] = ["내용", "적요", "기재", "표시"];
 
 fn squash(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
-fn s_role(h: &str) -> Option<(SRole, usize)> {
-    let h = squash(h);
+/// A heading for both ways (`입출금`, `출금/입금`): the amount, or which way it went.
+fn both_ways(h: &str) -> bool {
+    h.contains("입출") || h.contains("출입금") || (h.contains("입금") && h.contains("출금"))
+}
+
+fn s_role(heading: &str) -> Option<(SRole, usize)> {
+    let h = norm(heading);
     if h.is_empty() || h.chars().count() > 16 {
         return None;
     }
     let has = |w: &str| h.contains(w);
-    if has("입금자") || has("입금인") || has("입금처") {
-        return Some((SRole::Who, if has("입금자") { 4 } else { 5 }));
+    let any = |words: &[&str]| words.iter().any(|w| h.contains(w));
+    if OTHER_ENDINGS.iter().any(|w| h.strip_suffix('명').unwrap_or(&h).ends_with(w)) {
+        return None;
     }
-    if has("잔액") || has("잔고") {
+    let who = || WHO_WORDS.iter().position(|w| has(w)).map(|i| (SRole::Who, i));
+    if has("입금자") || has("입금인") || has("입금처") {
+        return who();
+    }
+    if any(&LEFT_WORDS) {
         return Some((SRole::Balance, 0));
+    }
+    if any(&UNMOVED_WORDS) {
+        return None;
     }
     if has("구분") {
         return Some((SRole::Kind, 0));
     }
-    if ["거래일시", "거래일자", "거래일", "거래날짜", "일시", "일자", "날짜"].iter().any(|w| has(w))
-    {
+    if any(&DATE_WORDS) {
         return Some((SRole::Date, 0));
     }
     if ["거래시간", "시간", "시각"].iter().any(|w| has(w)) {
@@ -428,16 +477,61 @@ fn s_role(h: &str) -> Option<(SRole, usize)> {
     if has("메모") || has("비고") {
         return Some((SRole::Memo, usize::from(!has("메모"))));
     }
-    if has("입금") || has("맡기신") || has("받은금액") {
+    if any(&TEXT_WORDS) {
+        return who().or(Some((SRole::Who, WHO_WORDS.len())));
+    }
+    if both_ways(&h) {
+        return Some((if has("액") { SRole::Amount } else { SRole::Kind }, 0));
+    }
+    if has("유형") || has("종류") {
+        return Some((SRole::Kind, 1));
+    }
+    if has("입금") || has("맡기신") || has("받은금액") || has("받으신금액") {
         return Some((SRole::In, 0));
     }
-    if has("출금") || has("찾으신") || has("지급") || has("보낸금액") {
+    if has("출금") || has("찾으신") || has("지급") || has("보낸금액") || has("보내신금액") || has("인출")
+    {
         return Some((SRole::Out, 0));
     }
     if has("금액") {
         return Some((SRole::Amount, usize::from(!has("거래금액"))));
     }
-    WHO_WORDS.iter().position(|w| has(w)).map(|i| (SRole::Who, i))
+    who()
+}
+
+/// What a column is by its heading, and for `입출금` by what stands below.
+fn s_col(rows: &[Vec<Cell>], from: usize, c: usize, heading: &str) -> Option<(SRole, usize)> {
+    match s_role(heading) {
+        Some((SRole::Kind, n)) if both_ways(&norm(heading)) && holds_money(rows, from, c) => Some((SRole::Amount, n)),
+        x => x,
+    }
+}
+
+/// Whether a column holds amounts (`-` and blanks aside).
+fn holds_money(rows: &[Vec<Cell>], from: usize, c: usize) -> bool {
+    let v: Vec<&Cell> = values(rows, from, c).into_iter().filter(|x| !blank(x)).collect();
+    share(&v, 5, |x| amount(x).is_some())
+}
+
+/// Nothing, or a stroke that stands for nothing.
+fn blank(c: &Cell) -> bool {
+    norm(&c.text).is_empty()
+}
+
+/// Which way a kind says the money went: in (`true`: 입금, 받음, 이자) or out (출금, 보냄, 결제).
+fn direction(kind: &str) -> Option<bool> {
+    let k = squash(kind);
+    let any = |words: &[&str]| words.iter().any(|w| k.contains(w));
+    if any(&["입금", "받음", "받은", "받기", "수입", "예입", "캐시백"]) || k == "입" || k == "+" {
+        return Some(true);
+    }
+    if any(&["출금", "지급", "보냄", "보낸", "보내기", "송금", "인출", "결제", "지출", "납부", "대출이자"])
+        || k == "출"
+        || k == "-"
+    {
+        return Some(false);
+    }
+    k.contains("이자").then_some(true)
 }
 
 const ALIAS_WORDS: [&str; 10] =
@@ -629,7 +723,8 @@ fn no_columns(book: &Book, sheet: usize, message: &str) -> Error {
 fn statement_header(rows: &[Vec<Cell>]) -> Option<usize> {
     let mut best: Option<(usize, usize)> = None;
     for (i, r) in rows.iter().take(HEADER_LOOK).enumerate() {
-        let roles: Vec<SRole> = r.iter().filter_map(|c| s_role(&c.text).map(|x| x.0)).collect();
+        let role = |(c, x): (usize, &Cell)| s_col(rows, i + 1, c, &x.text).map(|x| x.0);
+        let roles: Vec<SRole> = r.iter().enumerate().filter_map(role).collect();
         let has = |x: SRole| roles.contains(&x);
         if !has(SRole::Date) || !(has(SRole::In) || has(SRole::Amount)) {
             continue;
@@ -642,6 +737,76 @@ fn statement_header(rows: &[Vec<Cell>]) -> Option<usize> {
         }
     }
     best.map(|(i, _)| i)
+}
+
+/// The headings of a statement and the first row below them. Where 거래금액 stands over 출금 and
+/// 입금, the words of the lower row count.
+fn headings(rows: &[Vec<Cell>], header: usize) -> (Vec<String>, usize) {
+    let mut names = texts(&rows[header]);
+    let below = rows.get(header + 1).map_or(&[][..], Vec::as_slice);
+    let way = |x: &Cell| matches!(s_role(&x.text), Some((SRole::In | SRole::Out, _)));
+    if !below.iter().any(way) || below.iter().any(|x| has_digit(&x.text)) {
+        return (names, header + 1);
+    }
+    names.resize(names.len().max(below.len()), String::new());
+    for (name, x) in names.iter_mut().zip(below).filter(|(_, x)| !x.text.is_empty()) {
+        name.clone_from(&x.text);
+    }
+    (names, header + 2)
+}
+
+fn has_digit(s: &str) -> bool {
+    s.contains(|c: char| c.is_numeric())
+}
+
+const TOTAL_WORDS: [&str; 14] = [
+    "합계",
+    "총계",
+    "총합계",
+    "소계",
+    "누계",
+    "일계",
+    "월계",
+    "계",
+    "합",
+    "총",
+    "total",
+    "sum",
+    "subtotal",
+    "grandtotal",
+];
+
+/// Whether a text is what a total row says: `합계`, `소 계`, `총 3건`, `Total (2)`.
+fn total_word(s: &str) -> bool {
+    let t: String = norm(s).chars().filter(|c| !c.is_ascii_digit()).collect();
+    TOTAL_WORDS.contains(&t.strip_suffix(['건', '명', '원']).unwrap_or(&t))
+}
+
+/// Which way each row's kind says the money went. A lone `-` says so only beside a `+`.
+fn directions(rows: &[Vec<Cell>], data: &[usize], c: Option<usize>) -> Vec<Option<bool>> {
+    let kinds = || data.iter().map(|&r| cell(rows, r, c).map_or_else(String::new, |x| squash(&x.text)));
+    let signs = kinds().any(|k| k == "+");
+    kinds().map(|k| direction(&k).filter(|_| signs || k != "-")).collect()
+}
+
+/// What one row of a statement did.
+enum Move {
+    In(i64),
+    Out(i64),
+    /// A deposit taken back (`입금취소`, or one below zero).
+    Back(i64),
+    Unread(String),
+    Nothing,
+}
+
+/// The name in a row that takes a deposit back: `입금취소 김민수`, `환불김민수`.
+fn taken_from(text: &str) -> String {
+    let mut t = String::from(text);
+    for w in norm::UNDONE.iter().chain(&["입금", "출금", "송금", "이체"]) {
+        t = t.replace(w, " ");
+    }
+    let name = |x: &&str| !norm::undone(x) && !norm::generic(x);
+    t.split(|c: char| !c.is_alphanumeric()).filter(name).map(norm).collect()
 }
 
 /// Read a statement.
@@ -663,29 +828,37 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
         },
     };
     let width = rows.iter().map(Vec::len).max().unwrap_or(0);
-    let head = &rows[header];
-    let mut best: [Option<(usize, usize)>; 9] = [None; 9];
-    let mut who_cands: Vec<(usize, usize)> = Vec::new();
-    for (c, cl) in head.iter().enumerate() {
-        if let Some((role, pri)) = s_role(&cl.text) {
-            if role == SRole::Who {
-                who_cands.push((pri, c));
-            }
-            let slot = &mut best[role as usize];
-            if slot.is_none_or(|(p, _)| pri < p) {
-                *slot = Some((pri, c));
-            }
+    let (names, first) = headings(rows, header);
+    let data: Vec<usize> = (first..rows.len()).filter(|&r| !empty_row(&rows[r])).collect();
+    let mut roles: Vec<(usize, usize, SRole)> = Vec::new();
+    for (c, h) in names.iter().enumerate() {
+        if let Some((role, pri)) = s_col(rows, first, c, h) {
+            roles.push((pri, c, role));
         }
     }
-    let f = |r: SRole| best[r as usize].map(|x| x.1);
+    roles.sort_by_key(|&(pri, c, _)| (pri, c));
+    let of = |r: SRole| -> Vec<usize> { roles.iter().filter(|x| x.2 == r).map(|x| x.1).collect() };
+    let f = |r: SRole| of(r).first().copied();
+    // of several headings for one thing, the one over dates or money
+    let dated = |&c: &usize| share(&values(rows, first, c), 5, |x| date(x).is_some());
+    let money = |r: SRole| of(r).into_iter().find(|&c| holds_money(rows, first, c));
+    let date_col = of(SRole::Date).into_iter().find(dated).or(f(SRole::Date));
+    let amount_col = money(SRole::Amount);
+    let in_col = money(SRole::In).or_else(|| f(SRole::In).filter(|_| amount_col.is_none()));
+    // the kind is where the direction stands, whatever its heading
+    let tells = |c: usize| directions(rows, &data, Some(c)).iter().flatten().count();
+    let ways = ["입금", "출금", "입", "출", "받음", "보냄", "지급", "수입", "지출"];
+    let only_ways = |&c: &usize| share(&values(rows, first, c), 8, |x| ways.contains(&squash(&x.text).as_str()));
+    let kind_col = of(SRole::Kind).into_iter().rev().filter(|&c| tells(c) > 0).max_by_key(|&c| tells(c));
+    let kind_col = kind_col.or_else(|| (0..width).find(only_ways)).or(f(SRole::Kind));
     let mut cols = StatementCols {
-        date: opt_col(o.cols[0], f(SRole::Date), width),
+        date: opt_col(o.cols[0], date_col, width),
         time: opt_col(o.cols[1], f(SRole::Time), width),
-        inc: opt_col(o.cols[2], f(SRole::In), width),
-        out: opt_col(o.cols[3], f(SRole::Out), width),
-        amount: opt_col(o.cols[4], f(SRole::Amount), width),
-        kind: opt_col(o.cols[5], f(SRole::Kind), width),
-        who: None,
+        inc: opt_col(o.cols[2], in_col, width),
+        out: opt_col(o.cols[3], money(SRole::Out).or(f(SRole::Out)), width),
+        amount: opt_col(o.cols[4], amount_col.or(f(SRole::Amount)), width),
+        kind: opt_col(o.cols[5], kind_col, width),
+        who: opt_col(o.cols[6], None, width),
         memo: opt_col(o.cols[7], f(SRole::Memo), width),
     };
     if cols.inc.is_some() && o.cols[4] == ColOpt::Auto {
@@ -694,86 +867,145 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
     if cols.date.is_none() || (cols.inc.is_none() && cols.amount.is_none()) {
         return Err(no_columns(book, sheet, "거래내역에서 날짜·입금액 열을 찾지 못했어요. 열을 직접 골라 주세요."));
     }
+    let who_cands: Vec<usize> = of(SRole::Who).into_iter().filter(|&c| Some(c) != cols.kind).collect();
     // rows
-    let mut deposits = Vec::new();
-    let (mut withdrawals, mut skipped, mut in_total, mut nonempty) = (0, 0, 0i64, 0);
+    let at = |r: usize, c: Option<usize>| cell(rows, r, c).map(|x| x.text.as_str()).unwrap_or_default();
+    let sum = |r: usize, c: Option<usize>| cell(rows, r, c).filter(|x| !blank(x)).map_or(Some(0), amount);
+    let paid = cols.inc.or(cols.amount);
+    let went = directions(rows, &data, cols.kind);
+    let kinds = || data.iter().copied().zip(went.iter().copied());
+    let told = kinds().any(|(r, way)| way.is_some() && cell(rows, r, cols.date).and_then(date).is_some());
+    let signed = kinds().any(|(r, way)| way != Some(true) && sum(r, cols.amount).is_some_and(|a| a < 0));
+    // the cells that may speak of 취소 or 환불
+    let mut said: Vec<usize> = cols.kind.into_iter().chain(cols.who).chain(cols.memo).collect();
+    said.extend(&who_cands);
+    let undone = |r: usize| said.iter().map(|&c| at(r, Some(c))).find(|t| norm::undone(t));
+    let mut deposits: Vec<Deposit> = Vec::new();
+    let mut unread: Vec<(usize, String)> = Vec::new();
+    let mut backs: Vec<(usize, String, i64, bool)> = Vec::new();
+    let (mut withdrawals, mut skipped, mut in_total) = (0, 0, 0i64);
     let mut period: Option<(String, String)> = None;
-    let mut dep_rows: Vec<usize> = Vec::new();
-    for (r, row) in rows.iter().enumerate().skip(header + 1) {
-        if empty_row(row) {
-            continue;
-        }
-        nonempty += 1;
-        let Some(mut d) = cell(rows, r, cols.date).and_then(date) else {
-            skipped += 1;
-            continue;
-        };
-        if !d.contains(' ')
+    for (r, way) in kinds() {
+        let row = &rows[r];
+        let mut day = cell(rows, r, cols.date).and_then(date);
+        if let Some(d) = &mut day
+            && !d.contains(' ')
             && let Some(t) = cell(rows, r, cols.time).and_then(time_cell)
         {
-            d = format!("{d} {t}");
+            *d = format!("{d} {t}");
         }
-        let money = |c: Option<usize>| cell(rows, r, c).and_then(amount).unwrap_or(0);
-        let (dep, wd) = if cols.inc.is_some() {
-            let (i, w) = (money(cols.inc), money(cols.out));
-            if i > 0 { (Some(i), false) } else { (None, w != 0) }
-        } else {
-            let a = money(cols.amount);
-            let k = cell(rows, r, cols.kind).map(|c| squash(&c.text)).unwrap_or_default();
-            if k.contains("입금") && a != 0 {
-                (Some(a.abs()), false)
-            } else if k.contains("출금") || k.contains("지급") {
-                (None, a != 0)
-            } else if a > 0 {
-                (Some(a), false)
-            } else {
-                (None, a < 0)
-            }
+        let (kind, written) = (at(r, cols.kind), at(r, paid));
+        let out = if cols.inc.is_some() { sum(r, cols.out).unwrap_or(0) } else { 0 };
+        // a column of deposits is the direction itself
+        let comes = if cols.inc.is_some() { Some(true) } else { way };
+        let mut did = match sum(r, paid) {
+            Some(0) if out != 0 => Move::Out(out.abs()),
+            Some(0) => Move::Nothing,
+            Some(a) if norm::undone(kind) && way != Some(false) => Move::Back(a.abs()),
+            Some(a) if comes == Some(true) && a < 0 => Move::Back(-a),
+            Some(a) if comes == Some(false) || a < 0 => Move::Out(a.abs()),
+            Some(a) if comes.is_some() || signed || !told => Move::In(a),
+            Some(_) => Move::Unread(format!("들어온 돈인지 나간 돈인지 알 수 없어요('{kind}')")),
+            None if out != 0 && !has_digit(written) => Move::Out(out.abs()),
+            None if day.is_none() && !has_digit(written) => Move::Nothing,
+            None => Move::Unread(format!("입금액('{written}')을 읽지 못했어요")),
         };
-        let day = String::from(&d[..10]);
-        match dep {
-            Some(a) => {
+        // totals, by a word for it or by the sum alone, and what the last month left
+        let sums = ["합계", "총계", "총액", "총금액", "총입금", "총출금", "총거래", "이월"];
+        let says_sum = |x: &Cell| sums.iter().any(|w| squash(&x.text).contains(w));
+        let sum_alone = || sum(r, paid) == Some(in_total) && row.iter().all(|x| blank(x) || amount(x).is_some());
+        if row.iter().any(|x| total_word(&x.text)) || day.is_none() && (row.iter().any(says_sum) || sum_alone()) {
+            did = Move::Nothing;
+        }
+        if day.is_none() {
+            did = match (did, at(r, cols.date)) {
+                (Move::Out(_) | Move::Nothing, _) => Move::Nothing,
+                (Move::Unread(why), _) => Move::Unread(why),
+                (_, "") => Move::Unread(String::from("날짜가 없어요")),
+                (_, t) => Move::Unread(format!("날짜('{t}')를 읽지 못했어요")),
+            };
+        }
+        let day = day.unwrap_or_default();
+        match did {
+            Move::In(a) => {
                 in_total += a;
-                dep_rows.push(r);
-                deposits.push(Deposit { row: r + 1, date: d, who: String::new(), memo: String::new(), amount: a });
+                let (who, memo) = (String::new(), String::from(at(r, cols.memo)));
+                deposits.push(Deposit { row: r + 1, date: day.clone(), who, memo, amount: a, doubt: None });
             }
-            None if wd => withdrawals += 1,
-            None => {
+            Move::Out(a) => {
+                withdrawals += 1;
+                if undone(r).is_some_and(|t| direction(t) != Some(false)) {
+                    backs.push((r, day.clone(), a, false));
+                }
+            }
+            Move::Back(a) => backs.push((r, day.clone(), a, true)),
+            Move::Unread(why) => unread.push((r, why)),
+            Move::Nothing => {
                 skipped += 1;
                 continue;
             }
         }
-        period = Some(match period {
-            None => (day.clone(), day),
-            Some((a, b)) => (a.min(day.clone()), b.max(day)),
-        });
+        if let Some(day) = day.get(..10).map(String::from) {
+            period = Some(match period {
+                None => (day.clone(), day),
+                Some((a, b)) => (a.min(day.clone()), b.max(day)),
+            });
+        }
     }
     // the depositor column: by header priority, but a column of few distinct values among
     // the deposits (적요 = 타행이체/인터넷) loses to one of many
-    cols.who = match o.cols[6] {
-        ColOpt::Auto => {
-            who_cands.sort();
-            let distinct = |c: usize| {
-                let mut v: Vec<&str> =
-                    dep_rows.iter().filter_map(|&r| cell(rows, r, Some(c))).map(|x| x.text.as_str()).collect();
-                v.sort_unstable();
-                v.dedup();
-                v.len()
-            };
-            let few = (deposits.len() / 5).max(3);
-            who_cands
-                .iter()
-                .find(|&&(_, c)| distinct(c) > few)
-                .or(who_cands.first())
-                .map(|&(_, c)| c)
-                .filter(|&c| Some(c) != cols.memo)
-        }
-        other => opt_col(other, None, width),
-    };
-    for (d, &r) in deposits.iter_mut().zip(&dep_rows) {
-        d.who = cell(rows, r, cols.who).map(|c| c.text.clone()).unwrap_or_default();
-        d.memo = cell(rows, r, cols.memo).map(|c| c.text.clone()).unwrap_or_default();
+    if o.cols[6] == ColOpt::Auto {
+        let distinct = |c: usize| {
+            let mut v: Vec<&str> = deposits.iter().map(|d| at(d.row - 1, Some(c))).collect();
+            v.sort_unstable();
+            v.dedup();
+            v.len()
+        };
+        let few = (deposits.len() / 5).max(3);
+        let many = who_cands.iter().copied().find(|&c| distinct(c) > few);
+        cols.who = many.or(who_cands.first().copied()).filter(|&c| Some(c) != cols.memo);
     }
+    for d in &mut deposits {
+        d.who = String::from(at(d.row - 1, cols.who));
+        if undone(d.row - 1).is_some() {
+            d.doubt = Some(String::from("취소나 환불 같은 말이 있어 낸 돈인지 확인이 필요해요"));
+        }
+    }
+    // a deposit taken back: the last one before it with the same amount and name
+    let newest_first = deposits.first().zip(deposits.last()).is_some_and(|(a, b)| a.date > b.date);
+    let when = |date: &str, row: usize| (String::from(date), if newest_first { usize::MAX - row } else { row });
+    for (r, day, a, surely) in backs {
+        let texts: Vec<&str> = said.iter().filter(|&&c| Some(c) != cols.kind).map(|&c| at(r, Some(c))).collect();
+        let (name, word) = (taken_from(&texts.join(" ")), undone(r));
+        let nameless = name.is_empty() && (surely || word.and_then(direction) == Some(true));
+        let same = |d: &Deposit| {
+            let of = taken_from(&d.who);
+            !of.is_empty() && !name.is_empty() && (of.contains(&name) || name.contains(&of))
+        };
+        let mut fits: Vec<&mut Deposit> = deposits
+            .iter_mut()
+            .filter(|d| d.amount == a && d.doubt.is_none() && when(&d.date, d.row) < when(&day, r + 1))
+            .filter(|d| nameless || same(d))
+            .collect();
+        if nameless && fits.len() > 1 {
+            fits.clear();
+        }
+        match fits.into_iter().max_by_key(|d| when(&d.date, d.row)) {
+            Some(d) => {
+                let what = word.map_or_else(|| norm::won(-a), String::from);
+                d.doubt = Some(format!("{}행에서 되돌린 입금이에요({what})", r + 1));
+                withdrawals += usize::from(surely);
+            }
+            None if surely => unread.push((r, String::from("되돌린 입금인데 어느 입금인지 찾지 못했어요"))),
+            None => {}
+        }
+    }
+    unread.sort();
+    let unread = unread.into_iter().map(|(r, why)| {
+        let (who, money) = (String::from(at(r, cols.who)), String::from(at(r, paid)));
+        Unread { row: r + 1, who, money, why }
+    });
+    let unread = unread.collect();
     let preview = rows.iter().skip(header + 1).filter(|r| !empty_row(r)).take(PREVIEW_ROWS).map(|r| texts(r)).collect();
     Ok(Statement {
         kind: book.kind,
@@ -781,13 +1013,14 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
         sheets: book.sheets.iter().map(|s| s.name.clone()).collect(),
         sheet,
         header,
-        names: texts(head),
+        names,
         cols,
-        rows: nonempty,
+        rows: data.len(),
         preview,
         deposits,
         withdrawals,
         skipped,
+        unread,
         period,
         in_total,
     })

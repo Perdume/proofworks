@@ -185,7 +185,7 @@ fn dues_that_cannot_be_read() {
     let ten = st(&[("김철수", "", "10")]);
     let mut seen = Vec::new();
     // not a number: nothing is 확실, and every such person is named, whether they paid or not
-    for due in ["3만원", "30000(할인)", "-30000", "면제", "-"] {
+    for due in ["3만원", "30000(할인)", "-30000", "면제", "-", "30.000", "10,000원 20,000원"] {
         for amount in [None, Some(30_000)] {
             let ro = format!("이름\t회비\n김철수\t{due}\n이영희\t{due}\n박민준\t30,000원\n");
             let run = go(&ten, ro.as_bytes(), &Options { amount, ..Options::default() });
@@ -286,4 +286,160 @@ fn one_deposit_for_several_people_is_the_same_next_month() {
     let want = "윤지호 30000/30000 냄, 이하은 0/30000 안 냄, 김민수 0/30000 안 냄 | 윤지호 어머니 3월회비=윤지호";
     seen.push(("보호자: 어머니".into(), told(&run), want.into()));
     all_as_said("learned names", seen);
+}
+/// `(statement, roster, what must be told)`.
+fn months(what: &str, cases: &[(String, &str, &str)]) {
+    let seen = cases.iter().map(|(s, r, want)| {
+        let got = match depositmatch::run(s.as_bytes(), r.as_bytes(), &Options::default()) {
+            Ok(run) => told(&run),
+            Err(e) => format!("{}: {}", e.code, e.message),
+        };
+        (format!("{s}{r}"), got, String::from(*want))
+    });
+    all_as_said(what, seen.collect());
+}
+
+/// A statement with one amount column and a column that says which way the money went.
+fn one_way(heading: &str, rows: &[(&str, &str, &str)]) -> String {
+    let mut s = format!("거래일시,{heading},거래금액,내용\n");
+    for (i, (kind, amount, who)) in rows.iter().enumerate() {
+        s += &format!("2026-03-{:02} 10:00:00,{kind},{amount},{who}\n", i + 2);
+    }
+    s
+}
+
+#[test]
+fn money_out_and_cancelled_deposits() {
+    let two = "이름,회비\n이영희,30000\n김민수,30000\n";
+    let one = "이름,회비\n김민수,30000\n";
+    let mut cases: Vec<(String, &str, &str)> = Vec::new();
+    // which way the money went, under every heading and in every word banks use
+    let in_only = "이영희 0/30000 안 냄, 김민수 30000/30000 냄 | 김민수=김민수";
+    for h in
+        ["구분", "입출금", "입/출금", "입출금여부", "입출금구분", "입금/출금", "입출", "거래유형", "거래종류", "유형"]
+    {
+        cases.push((one_way(h, &[("출금", "30000", "이영희"), ("입금", "30000", "김민수")]), two, in_only));
+    }
+    for (o, i) in [
+        ("보냄", "받음"),
+        ("출", "입"),
+        ("송금", "입금"),
+        ("인출", "입금"),
+        ("결제", "입금"),
+        ("지급", "입금"),
+        ("출금이체", "타행입금"),
+        ("체크카드결제", "이자입금"),
+        ("-", "+"),
+    ] {
+        cases.push((one_way("구분", &[(o, "30000", "이영희"), (i, "30000", "김민수")]), two, in_only));
+    }
+    // 거래금액 written once over 출금 and 입금
+    for (a, b, row) in [("출금", "입금", "30000,0"), ("입금", "출금", "0,30000")] {
+        let (o, i) = (row, row.split(',').rev().collect::<Vec<_>>().join(","));
+        let s = format!(
+            "거래일시,거래금액,,잔액,내용\n,{a},{b},,\n2026-03-02,{o},70000,이영희\n2026-03-03,{i},100000,김민수\n"
+        );
+        cases.push((s, two, in_only));
+    }
+    // channels alone say nothing about the direction, so the sign does, as before
+    let s = one_way("거래구분", &[("타행이체", "30000", "이영희"), ("폰뱅킹", "-30000", "김민수")]);
+    cases.push((s, two, "이영희 30000/30000 냄, 김민수 0/30000 안 냄 | 이영희=이영희"));
+    // a deposit the bank took back is nobody's money until someone has looked
+    let back = "김민수 0/30000 안 냄 | 김민수?김민수";
+    cases.push((one_way("구분", &[("입금", "30000", "김민수"), ("입금취소", "-30000", "김민수")]), one, back));
+    cases.push((one_way("구분", &[("입금", "30000", "김민수"), ("입금취소", "30000", "김민수")]), one, back));
+    cases.push((one_way("구분", &[("입금", "30000", "김민수"), ("입금", "-30000", "김민수")]), one, back));
+    cases.push((one_way("구분", &[("입금", "30000", "김민수"), ("출금", "30000", "입금취소 김민수")]), one, back));
+    cases.push((st(&[("김민수", "", "30000"), ("김민수", "", "-30,000")]), one, back));
+    cases.push((st(&[("김민수", "", "30000"), ("김민수", "입금취소", "-30,000")]), one, back));
+    cases.push((
+        one_way("구분", &[("입금", "30000", "김민수"), ("입금취소", "-30000", "김민수"), ("입금", "30000", "김민수")]),
+        one,
+        "김민수 30000/30000 냄 | 김민수?김민수, 김민수=김민수",
+    ));
+    // money that came back is not someone paying
+    cases.push((st(&[("김민수 환불", "", "30000")]), one, "김민수 0/30000 안 냄 | 김민수 환불?김민수"));
+    cases.push((st(&[("환불김민수", "", "30000")]), one, "김민수 0/30000 안 냄 | 환불김민수?김민수"));
+    cases.push((st(&[("김민수", "환불", "30000")]), one, back));
+    cases.push((st(&[("김민수 3월 취소", "", "30000")]), one, "김민수 0/30000 안 냄 | 김민수 3월 취소?김민수"));
+    // 정정민 and 반송희 are people
+    let s = st(&[("정정민", "", "30000"), ("반송희 회비", "", "30000")]);
+    let names = "정정민 30000/30000 냄, 반송희 30000/30000 냄 | 정정민=정정민, 반송희 회비=반송희";
+    cases.push((s, "이름,회비\n정정민,30000\n반송희,30000\n", names));
+    // columns that are no money: the bank, the account, the balance
+    for (h, cell) in
+        [("입금은행", "국민"), ("입금계좌번호", "110123456789"), ("입금후잔액", "130000"), ("거래후금액", "130000")]
+    {
+        let s = format!("거래일시,{h},입금액,출금액,보낸분\n2026-03-02,{cell},30000,0,김민수\n");
+        cases.push((s, one, "김민수 30000/30000 냄 | 김민수=김민수"));
+    }
+    months("money out and cancelled deposits", &cases);
+}
+
+/// `입금 N, 출금 N, 건너뜀 N`, the rows whose money was not counted, and whether all is clear.
+fn counted(run: &Run) -> String {
+    let j = report::statement(&run.statement);
+    let num = |k: &str| j.get(k).and_then(Json::as_i64).unwrap_or(-1);
+    let unread: Vec<String> = j
+        .get("unread")
+        .and_then(Json::as_arr)
+        .unwrap_or_default()
+        .iter()
+        .map(|u| format!("{}행", u.get("row").and_then(Json::as_i64).unwrap_or(-1)))
+        .collect();
+    let told = report::findings(run).iter().filter(|f| f.0 == "depositmatch/unread" && f.1 == "medium").count();
+    assert_eq!(told, unread.len(), "one finding for each row");
+    let ok = if run.all_clear() { "모두 냄" } else { "볼 것 있음" };
+    let (d, w, s) = (num("deposits"), num("withdrawals"), num("skipped"));
+    format!("입금 {d}, 출금 {w}, 건너뜀 {s}, 못 읽음 [{}], {ok}", unread.join(" "))
+}
+
+#[test]
+fn deposits_that_cannot_be_read_are_listed() {
+    let ro = "이름,회비\n김민수,30000\n";
+    let paid = ("김민수", "", "30000");
+    let mut seen = Vec::new();
+    let mut is = |s: String, want: &str| {
+        let got = match depositmatch::run(s.as_bytes(), ro.as_bytes(), &Options::default()) {
+            Ok(run) => counted(&run),
+            Err(e) => format!("{}: {}", e.code, e.message),
+        };
+        seen.push((s, got, want.into()));
+    };
+    // an amount that is no number, with its date
+    for amount in ["3만원", "30,000(취소)", "확인중", "30,000 30,000", "30,000원30,000원", "30.000"] {
+        is(st(&[paid, ("이영희", "", amount)]), "입금 1, 출금 0, 건너뜀 0, 못 읽음 [3행], 볼 것 있음");
+    }
+    for amount in ["30,000 원", "₩ 30,000", "30, 000", "30000.00", "+30,000"] {
+        is(st(&[("김민수", "", amount)]), "입금 1, 출금 0, 건너뜀 0, 못 읽음 [], 모두 냄");
+    }
+    for amount in ["", "-", "0"] {
+        is(st(&[paid, ("이영희", "", amount)]), "입금 1, 출금 0, 건너뜀 1, 못 읽음 [], 모두 냄");
+    }
+    // an amount whose date is missing or cannot be read
+    let first = st(&[paid]);
+    for date in ["", "3월 5일", "어제"] {
+        is(format!("{first}{date},이영희,,20000,\n"), "입금 1, 출금 0, 건너뜀 0, 못 읽음 [3행], 볼 것 있음");
+    }
+    // totals are no deposits, with a word for it or without
+    for total in [
+        ",합계,,30000,",
+        "합 계,,,30000,",
+        "총 1건,,,30000,",
+        ",,,30000,",
+        "이월잔액,,,500000,",
+        "조회기간 합계금액,,,30000,",
+    ] {
+        is(format!("{first}{total}\n"), "입금 1, 출금 0, 건너뜀 1, 못 읽음 [], 모두 냄");
+    }
+    // a kind that does not say which way, among rows that do
+    let s = one_way("구분", &[("입금", "30000", "김민수"), ("출금", "5000", "가게"), ("이체", "30000", "이영희")]);
+    is(s, "입금 1, 출금 1, 건너뜀 0, 못 읽음 [4행], 볼 것 있음");
+    // a cancelled deposit that is not in the file
+    let s = one_way("구분", &[("입금", "30000", "김민수"), ("입금취소", "-20000", "이영희")]);
+    is(s, "입금 1, 출금 0, 건너뜀 0, 못 읽음 [3행], 볼 것 있음");
+    // nothing readable at all
+    let s = st(&[("김민수", "", "3만원")]);
+    is(s, "no_rows: 거래내역의 입금 1줄에서 금액이나 날짜를 읽지 못했어요(2행). 입금액 열과 날짜 열을 확인해 주세요.");
+    all_as_said("deposits that cannot be read", seen);
 }

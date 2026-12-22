@@ -64,6 +64,22 @@ pub fn statement(s: &Statement) -> Json {
         ("deposits", n(s.deposits.len())),
         ("withdrawals", n(s.withdrawals)),
         ("skipped", n(s.skipped)),
+        (
+            "unread",
+            Json::Arr(
+                s.unread
+                    .iter()
+                    .map(|u| {
+                        json::obj(vec![
+                            ("row", n(u.row)),
+                            ("who", json::s(&u.who)),
+                            ("amount", json::s(&u.money)),
+                            ("why", json::s(&u.why)),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
         ("period", s.period.as_ref().map_or(Json::Null, |(a, b)| json::strs(&[a, b]))),
         ("in_total", money(s.in_total)),
     ])
@@ -226,14 +242,19 @@ pub fn matched(run: &Run) -> Json {
     ])
 }
 
-/// Findings for the command line: dues that cannot be read, who did not pay, paid too little or
-/// too much, deposits to check and deposits nobody on the roster made. `(rule, severity,
-/// message)`.
+/// Findings for the command line: deposits and dues that cannot be read, who did not pay, paid
+/// too little or too much, deposits to check and deposits nobody on the roster made. `(rule,
+/// severity, message)`.
 pub fn findings(run: &Run) -> Vec<(&'static str, &'static str, String)> {
     let st = &run.statement;
     let people = &run.roster.people;
     let m = &run.matched;
     let mut out = Vec::new();
+    for u in &st.unread {
+        let what: Vec<&str> = [&*u.who, &*u.money].into_iter().filter(|x| !x.is_empty()).collect();
+        let what = what.join(" ");
+        out.push(("depositmatch/unread", "medium", format!("거래내역 {}행 {what}: {}. 세지 않았어요", u.row, u.why)));
+    }
     for p in people {
         if let Some(t) = &p.due_text {
             let what = "숫자로 적어 주세요(낼 돈이 없으면 0)";
@@ -345,6 +366,10 @@ pub fn xlsx(run: &Run) -> Result<Vec<u8>, Error> {
     }
     if let Some((a, b)) = &st.period {
         lines.push(("거래 기간", format!("{a} ~ {b}"), false));
+    }
+    if !st.unread.is_empty() {
+        let rows: Vec<String> = st.unread.iter().map(|u| u.row.to_string()).collect();
+        lines.push(("읽지 못한 거래 행", rows.join(", "), false));
     }
     for (k, v, is_num) in &lines {
         w.push_row(&[Value::Text(k), if *is_num { Value::Number(v) } else { Value::Text(v) }]);

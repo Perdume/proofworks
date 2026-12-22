@@ -125,7 +125,17 @@ pub fn run(statement_bytes: &[u8], roster_bytes: &[u8], o: &Options) -> Result<R
     let st = statement(statement_bytes, o)?;
     let ro = roster(roster_bytes, o)?;
     if st.deposits.is_empty() {
-        return Err(Error::new("no_rows", "거래내역에 입금이 없어요. 입금액 열을 확인해 주세요."));
+        let mut msg = String::from("거래내역에 입금이 없어요. 입금액 열을 확인해 주세요.");
+        if !st.unread.is_empty() {
+            let rows: Vec<String> = st.unread.iter().take(5).map(|u| format!("{}행", u.row)).collect();
+            let more = if st.unread.len() > 5 { " 들" } else { "" };
+            msg = format!(
+                "거래내역의 입금 {}줄에서 금액이나 날짜를 읽지 못했어요({}{more}). 입금액 열과 날짜 열을 확인해 주세요.",
+                st.unread.len(),
+                rows.join(", ")
+            );
+        }
+        return Err(Error::new("no_rows", &msg));
     }
     let m = matching::run(&st, &ro, &o.decide, o.fuzzy)?;
     Ok(Run { statement: st, roster: ro, matched: m })
@@ -143,13 +153,15 @@ pub struct Run {
 }
 
 impl Run {
-    /// Whether everybody paid exactly, no deposit waits for a choice and every due was read.
+    /// Whether everybody paid exactly, no deposit waits for a choice, and every deposit and
+    /// every due was read.
     pub fn all_clear(&self) -> bool {
         let s = &self.matched.summary;
         s.short == 0
             && s.over == 0
             && s.unpaid == 0
             && s.check == 0
+            && self.statement.unread.is_empty()
             && self.roster.people.iter().all(|p| p.due_text.is_none())
     }
 }
