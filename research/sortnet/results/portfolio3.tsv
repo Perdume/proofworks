@@ -1,4 +1,4 @@
-# 3rd round (2026-12-11, RESULTS.md 9): 20 jobs x 4 h = 80 CPU hours, run as one queue in this order on one 4-vCPU container:
+# 3rd round (2026-12-11, RESULTS.md 9; stopped at 07:58 UTC, no job finished): 20 jobs x 4 h = 80 CPU hours, one queue in this order on one 4-vCPU container:
 #   awk -F"\t" '!/^#/' research/sortnet/results/portfolio3.tsv | cut -f1-5 > /tmp/all.tsv && python3 research/sortnet/batch.py /tmp/all.tsv --jobs 4 --log runs3.jsonl
 # Column 6 is a group label only. S1-S3 = portfolio.tsv seeds 1-3. X = same pair prefixes, but the first SAT layer may only cross the two nested parts (--first-nowithin, RESULTS.md 8.10).
 # P = more seeds and the default CaDiCaL setting on the n=32 pair instance (a n=32 network also gives n=29..31 by dropping channels).
