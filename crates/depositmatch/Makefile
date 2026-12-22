@@ -26,7 +26,8 @@
 #   e2e      both editions in Chromium from file://: drop a bank .xls and a roster,
 #            pick the suggested person for every 확인 필요 deposit, download both
 #            workbooks = CLI bytes; paste a roster; the example; what could not be read
-#            is named; 0 network requests, 0 console errors
+#            is named; a 확실 deposit changed = CLI bytes; 0 network requests, 0 console
+#            errors
 
 SHELL := /bin/bash
 CARGO ?= cargo

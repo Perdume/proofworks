@@ -8,7 +8,9 @@
 //   5. reload, the example: 13 people, 6 확인 필요;
 //   6. reload, a statement with an amount and a roster with a due that are no numbers, and a
 //      row there twice: the cards name them, the person is 모름 once the deposit is taken;
-//   7. reload, 모두가 낼 돈 as `3만원` is refused, as `50,000원` it is 50,000;
+//   7. open a 확실 deposit with 바꾸기 and leave it, then give it to somebody else, and a
+//      모르는 입금 too: both downloads = CLI;
+//   8. reload, 모두가 낼 돈 as `3만원` is refused, as `50,000원` it is 50,000;
 //   0 network requests, 0 console errors, 0 page errors.
 // usage: node e2e.mjs <dist dir> <depositmatch binary> <fixtures dir> [screenshot dir]
 import fs from 'node:fs';
@@ -22,9 +24,9 @@ const { chromium } = require('playwright');
 const [dist, cli, fixtures, shots] = process.argv.slice(2);
 const F = (p) => path.join(fixtures, p);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'depositmatch-e2e-'));
-const cliFiles = (st, decide, tag) => {
+const cliFiles = (st, decide, tag, ro = F('roster.xlsx')) => {
   const o1 = path.join(tmp, `${tag}-out.xlsx`), o2 = path.join(tmp, `${tag}-roster.xlsx`);
-  const r = spawnSync(cli, ['--decide', decide, '-o', o1, '--roster-out', o2, st, F('roster.xlsx')], { encoding: 'utf8' });
+  const r = spawnSync(cli, ['--decide', decide, '-o', o1, '--roster-out', o2, st, ro], { encoding: 'utf8' });
   if (r.status !== 0 && r.status !== 1) throw new Error('CLI: ' + r.stderr);
   return [fs.readFileSync(o1), fs.readFileSync(o2)];
 };
@@ -140,7 +142,32 @@ for (const edition of ['depositmatch.html', 'depositmatch.artifact.html']) {
   await page.selectOption('#p-filter', 'unknown');
   if (JSON.stringify(await named()) !== '["이영희 모름"]') throw new Error(`${edition}: 모름: ${JSON.stringify(await named())}`);
 
-  // 7. 모두가 낼 돈 is a number or nothing
+  // 7. any deposit can be changed: a 확실 one and one nobody on the roster made
+  const open = async (row) => {
+    await page.click(`#deposits [data-open="${row}"]`);
+    const seen = await page.$eval(`.chk[data-row="${row}"]`, (e) => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && e.contains(document.activeElement); });
+    if (!seen) throw new Error(`${edition}: the card of ${row} is not in view`);
+  };
+  await open(2);
+  await says('.chk[data-row="2"]', '김철수(2행)');
+  await says('#n-check', '0건');
+  await page.click('.chk[data-row="2"] [data-close]');
+  if (await page.$('.chk')) throw new Error(`${edition}: the card stays`);
+  await totals('확실 2');
+  await open(2);
+  if (shots && edition === 'depositmatch.html') await page.screenshot({ path: path.join(shots, 'change.png'), fullPage: true });
+  await page.selectOption('.chk[data-row="2"] select[data-other]', '5');
+  await totals('안 냄 2');
+  await open(6);
+  await page.selectOption('.chk[data-row="6"] select[data-other]', '4');
+  await totals('모르는 입금 0');
+  await page.selectOption('#p-filter', 'unpaid');
+  if (JSON.stringify(await named()) !== '["김철수 안 냄"]') throw new Error(`${edition}: 안 냄: ${JSON.stringify(await named())}`);
+  const [want6, want7] = cliFiles(ST6, '3=3,2=5,6=4', 'c', RO6);
+  if (Buffer.compare((await download('#get', 'out3.xlsx')).bytes, want6) !== 0) throw new Error(`${edition}: result workbook after a change differs`);
+  if (Buffer.compare((await download('#get-roster', 'roster3.xlsx')).bytes, want7) !== 0) throw new Error(`${edition}: roster copy after a change differs`);
+
+  // 8. 모두가 낼 돈 is a number or nothing
   await page.reload();
   await page.setInputFiles('#in-st', F('statement.xlsx'));
   await page.setInputFiles('#in-ro', F('roster-names.txt'));
@@ -157,7 +184,7 @@ for (const edition of ['depositmatch.html', 'depositmatch.artifact.html']) {
 
   if (requests.length) throw new Error(`${edition}: network requests: ${requests.join(' ')}`);
   if (errors.length) throw new Error(`${edition}: console errors: ${errors.join(' | ')}`);
-  results.push(`${edition}: bank .xls + roster, 8 choices made = CLI (both files, bytes), undo + hand pick = CLI, pasted roster + CP949 CSV, example, unread rows and dues named`);
+  results.push(`${edition}: bank .xls + roster, 8 choices made = CLI (both files, bytes), undo + hand pick = CLI, pasted roster + CP949 CSV, example, unread rows and dues named, changed 확실 = CLI`);
   await ctx.close();
 }
 await browser.close();

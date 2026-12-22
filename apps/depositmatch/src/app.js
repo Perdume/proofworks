@@ -98,6 +98,13 @@ const state = {
   opts: { statement: {}, roster: {}, decide: [], fuzzy: true },
   result: null,
 };
+// rows of deposits that have a card although nothing about them is doubtful (바꾸기)
+const opened = new Set();
+// choices are about the rows of one file as it was read
+function forget() {
+  state.opts.decide = [];
+  opened.clear();
+}
 const won = (n) => (n == null ? '' : Number(n).toLocaleString('ko-KR') + '원');
 const STATUS = { paid: '냄', short: '덜 냄', over: '더 냄', unpaid: '안 냄', unknown: '모름' };
 const VERDICT = { sure: '확실', check: '확인 필요', none: '모르는 입금', skip: '관계없음' };
@@ -114,7 +121,7 @@ function status(msg, err) {
 async function setStatement(name, bytes) {
   state.st = bytes; state.stName = name;
   state.opts.statement = {};
-  state.opts.decide = [];
+  forget();
   $('drop-st').classList.add('done');
   $('st-hint').textContent = name;
   await refresh();
@@ -122,7 +129,7 @@ async function setStatement(name, bytes) {
 async function setRoster(name, bytes) {
   state.ro = bytes; state.roName = name;
   state.opts.roster = {};
-  state.opts.decide = [];
+  forget();
   $('drop-ro').classList.add('done');
   $('ro-hint').textContent = name;
   await refresh();
@@ -256,7 +263,7 @@ document.addEventListener('change', (e) => {
     document.querySelectorAll('[data-ro-alias]').forEach((x) => { if (x.checked) cols.alias.push(+x.dataset.roAlias); });
     o.roster = { ...o.roster, columns: cols };
   } else return;
-  o.decide = [];
+  forget();
   refresh();
 });
 
@@ -275,8 +282,8 @@ function renderResult(m) {
     <div class="tot"><span class="k">입금 ${s.deposits}건</span><span class="v">
       <b class="v-sure">확실 ${s.sure}</b><b class="v-check">확인 필요 ${s.check}</b><b class="v-none">모르는 입금 ${s.none}</b>${s.skip ? `<b class="v-skip">관계없음 ${s.skip}</b>` : ''}${m.statement.unread.length ? `<b class="v-none">읽지 못한 줄 ${m.statement.unread.length}</b>` : ''}</span></div>
     <div class="tot"><span class="k">돈</span><span class="v">받을 돈 ${won(s.due_total)} · 명단에서 받은 돈 ${won(s.paid_total)} · 입금 합계 ${won(s.in_total)}</span></div>`;
-  const checks = m.deposits.filter((d) => d.verdict === 'check');
-  $('n-check').textContent = `${checks.length}건`;
+  const checks = m.deposits.filter((d) => d.verdict === 'check' || opened.has(d.row));
+  $('n-check').textContent = `${s.check}건`;
   $('checks').innerHTML = checks.length ? checks.map(checkCard).join('') : '<p class="done-line">확인할 입금이 없어요.</p>';
   const byRow = new Map(m.deposits.map((d) => [d.row, d]));
   $('decided-box').hidden = !state.opts.decide.length;
@@ -289,6 +296,9 @@ function renderResult(m) {
   renderPeople();
   renderDeposits();
 }
+function whose(d) {
+  return d.to.map((t) => personName(t.row) + (d.to.length > 1 ? ' ' + won(t.amount) : '')).join(', ');
+}
 function checkCard(d) {
   const sug = d.suggest.length ? `<button type="button" class="primary sm" data-pick="${d.row}" data-to="${d.suggest.join('+')}">추천: ${esc(d.suggest.map(personName).join(' + '))}</button>` : '';
   const others = d.candidates.filter((c) => !(d.suggest.length === 1 && c.row === d.suggest[0]))
@@ -296,20 +306,32 @@ function checkCard(d) {
   const all = [...state.people.values()].map((p) => `<option value="${p.row}">${esc(p.name)} (${p.row}행${p.extra.filter(Boolean).length ? ', ' + esc(p.extra.filter(Boolean).join(', ')) : ''})</option>`).join('');
   return `<article class="chk" data-row="${d.row}">
     <p class="dep"><span class="rn">${d.row}행</span> <span class="date">${esc(d.date)}</span> <b class="who">${esc(d.who || '(이름 없음)')}</b>${d.memo ? ` <span class="memo">${esc(d.memo)}</span>` : ''} <b class="amt">${won(d.amount)}</b></p>
+    ${opened.has(d.row) ? `<p class="now">지금: <b>${esc(whose(d) || VERDICT[d.verdict])}</b></p>` : ''}
     <ul class="why">${d.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
     <div class="cands">${sug}${others}
       <select data-other="${d.row}" aria-label="다른 사람 고르기"><option value="">다른 사람…</option>${all}</select>
-      <button type="button" class="link" data-pick="${d.row}" data-to="">관계없음</button></div>
+      <button type="button" class="link" data-pick="${d.row}" data-to="">관계없음</button>${opened.has(d.row) ? `<button type="button" class="link" data-close="${d.row}">그대로 두기</button>` : ''}</div>
   </article>`;
 }
 function decide(row, to) {
   const o = state.opts;
+  opened.delete(row);
   o.decide = o.decide.filter((x) => x.row !== row).concat([{ row, to }]);
   refresh();
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-pick]');
   if (b) { decide(+b.dataset.pick, b.dataset.to ? b.dataset.to.split('+').map(Number) : []); return; }
+  const c = e.target.closest('[data-open], [data-close]');
+  if (c) {
+    const row = +(c.dataset.open || c.dataset.close);
+    if (c.dataset.open) opened.add(row); else opened.delete(row);
+    renderResult(state.result);
+    const card = document.querySelector(`.chk[data-row="${row}"]`);
+    card?.scrollIntoView({ block: 'center' });
+    (card ? card.querySelector('select') : document.querySelector(`[data-open="${row}"]`))?.focus({ preventScroll: !!card });
+    return;
+  }
   const u = e.target.closest('[data-undo]');
   if (u) { state.opts.decide = state.opts.decide.filter((x) => x.row !== +u.dataset.undo); refresh(); }
 });
@@ -334,8 +356,8 @@ function renderDeposits() {
   const f = $('d-filter').value;
   const rows = m.deposits.filter((d) => !f || d.verdict === f).map((d) => `<tr>
     <td class="rn">${d.row}</td><td>${d.date.split(' ').map((x) => `<span class="nw">${esc(x)}</span>`).join(' ')}</td><td>${esc(d.who)}</td><td>${esc(d.memo)}</td><td class="money">${won(d.amount)}</td>
-    <td><span class="badge v-${d.verdict}">${VERDICT[d.verdict]}</span></td>
-    <td>${esc(d.to.map((t) => personName(t.row) + (d.to.length > 1 ? ' ' + won(t.amount) : '')).join(', '))}</td>
+    <td><span class="badge v-${d.verdict}">${VERDICT[d.verdict]}</span>${d.verdict === 'check' || opened.has(d.row) ? '' : ` <button type="button" class="link small" data-open="${d.row}">바꾸기</button>`}</td>
+    <td>${esc(whose(d))}</td>
     <td class="small">${esc(d.why.join(' / '))}</td></tr>`);
   $('deposits').tBodies[0].innerHTML = rows.join('') || '<tr><td colspan="8" class="soft">없어요</td></tr>';
 }
@@ -426,6 +448,7 @@ $('example').addEventListener('click', async () => {
   state.st = new TextEncoder().encode(EX_ST); state.stName = '예시 거래내역.csv';
   state.ro = new TextEncoder().encode(EX_RO); state.roName = '예시 명단.txt';
   state.opts = { statement: {}, roster: {}, decide: [], fuzzy: $('fuzzy').checked };
+  opened.clear();
   $('amount').value = '';
   $('drop-st').classList.add('done'); $('st-hint').textContent = state.stName;
   $('drop-ro').classList.add('done'); $('ro-hint').textContent = state.roName;
