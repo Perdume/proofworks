@@ -5,7 +5,8 @@ mod common;
 use common::*;
 use pdftext::cmap::{CMap, Chars};
 use pdftext::{
-    FormInput, Mode, Options, PageInput, Resources, dump, lex::Lexer, lines, page, plain, tables,
+    FormInput, Mode, Options, PageInput, Resources, columns, dump, lex::Lexer, lines, page, plain,
+    tables,
 };
 
 struct Rng(u64);
@@ -117,9 +118,8 @@ fn exercise(p: &PageInput) {
     };
     let t = page(p, &o);
     let _ = plain(std::slice::from_ref(&t));
-    let _ = lines(&t);
     for m in [Mode::Auto, Mode::Lattice, Mode::Stream] {
-        let _ = tables(&t, m);
+        let _ = columns(&t, lines(&t), &tables(&t, m));
     }
 }
 

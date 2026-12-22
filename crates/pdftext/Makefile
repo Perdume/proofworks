@@ -14,6 +14,8 @@
 #               merged headers as spans, two tables on one page kept apart
 #             - overprint: 11 copies of a heading -> 1; 333 dot-leader dots all kept
 #             - unmapped codes counted (never made up), scans flagged, /Rotate read
+#             - columns: 144 pages of 2 to 4 columns read a column at a time; tables
+#               without rulings, tabbed lists and list numbers stay in rows
 #             - speed: page() >= 1 M glyphs/s
 #             - paint: the log judged with maskcheck's rules gives P33's verdict on all
 #               15 trap and clean fixtures; turning it on changes nothing else
@@ -66,7 +68,7 @@ wasm:
 test:
 	@rm -rf $(T) && mkdir -p $(T)
 	$(CARGO) test -q --release -p pdftext -- --nocapture --test-threads 4 > $(T)/test.log 2>&1 || { tail -60 $(T)/test.log; exit 1; }
-	@sed -nE 's/^\.*((truth|pdftotext|tables|overprint|unmapped|scanned|rotated|speed|paint|robust|cli): .*)/\1/p' $(T)/test.log
+	@sed -nE 's/^\.*((truth|pdftotext|tables|overprint|unmapped|scanned|rotated|columns|speed|paint|robust|cli): .*)/\1/p' $(T)/test.log
 
 oracle:
 	@if ! $(PY) -c 'import unicodedata' 2>/dev/null; then echo 'pdftext: python3 not found: oracle scripts skipped'; exit 0; fi; \

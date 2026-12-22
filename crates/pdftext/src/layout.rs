@@ -28,7 +28,7 @@ fn frame(x: f64, y: f64, dir: u16) -> (f64, f64) {
 
 /// Turns page space into display space for a page turned `rot` degrees
 /// clockwise; returns the point and the direction as shown.
-fn display(x: f64, y: f64, dir: u16, rot: i32) -> (f64, f64, u16) {
+pub(crate) fn display(x: f64, y: f64, dir: u16, rot: i32) -> (f64, f64, u16) {
     match rot {
         90 => (y, -x, (dir + 270) % 360),
         180 => (-x, -y, (dir + 180) % 360),
@@ -47,20 +47,27 @@ fn dir_rank(d: u16) -> u8 {
     }
 }
 
-struct Row {
-    dir: u16,
-    v: f64,
+/// Where a glyph stands on the page turned `rot`: its direction as shown, and
+/// (u, v) along and across it.
+pub(crate) fn place(t: &PageText, i: u32, rot: i32) -> (u16, f64, f64) {
+    let g = &t.glyphs[i as usize];
+    let (x, y, d) = display(g.x as f64, g.y as f64, g.dir, rot);
+    let (u, v) = frame(x, y, d);
+    (d, u, v)
+}
+
+pub(crate) struct Row {
+    pub(crate) dir: u16,
+    pub(crate) v: f64,
     /// (u, v, glyph index)
-    g: Vec<(f64, f64, u32)>,
+    pub(crate) g: Vec<(f64, f64, u32)>,
 }
 
 /// Groups glyph indices into rows (P26 `lines`).
-fn rows(t: &PageText, idx: impl Iterator<Item = u32>, rot: i32) -> Vec<Row> {
+pub(crate) fn rows(t: &PageText, idx: impl Iterator<Item = u32>, rot: i32) -> Vec<Row> {
     let mut items: Vec<(u8, u16, i64, f64, f64, u32)> = idx
         .map(|i| {
-            let g = &t.glyphs[i as usize];
-            let (x, y, d) = display(g.x as f64, g.y as f64, g.dir, rot);
-            let (u, v) = frame(x, y, d);
+            let (d, u, v) = place(t, i, rot);
             (dir_rank(d), d, -tenths(v), u, v, i)
         })
         .collect();
@@ -150,56 +157,57 @@ pub(crate) fn dedupe(t: &mut PageText) {
 /// then upward, downward and upside-down text (as the page is shown, after
 /// `/Rotate`).
 pub fn lines(t: &PageText) -> Vec<Line> {
-    let rs = rows(t, 0..t.glyphs.len() as u32, t.rotate);
-    let mut out = Vec::with_capacity(rs.len());
-    for r in rs {
-        let mut s = String::new();
-        let mut chars = Vec::with_capacity(r.g.len());
-        let mut end: Option<f64> = None;
-        let mut size = 0f32;
-        let mut bb: Option<[f64; 4]> = None;
-        for &(u, _, i) in &r.g {
-            let g = &t.glyphs[i as usize];
-            let gs = g.size as f64;
-            if let Some(e) = end {
-                if u - e > gs * 0.2 && !s.ends_with(' ') && g.ch != ' ' {
-                    s.push(' ');
-                    chars.push(u32::MAX);
-                }
-            }
-            s.push(g.ch);
-            chars.push(i);
-            end = Some(u + g.adv as f64);
-            size = size.max(g.size);
-            // glyph box in page space
-            let (d0, d1) = dvec(g.dir);
-            let (n0, n1) = (-d1, d0);
-            let (x, y, a) = (g.x as f64, g.y as f64, g.adv as f64);
-            for (p, q) in [(0.0, -0.2), (a, -0.2), (0.0, 0.8), (a, 0.8)] {
-                let px = x + d0 * p + n0 * q * gs;
-                let py = y + d1 * p + n1 * q * gs;
-                bb = Some(match bb {
-                    None => [px, py, px, py],
-                    Some(o) => [o[0].min(px), o[1].min(py), o[2].max(px), o[3].max(py)],
-                });
+    let all = 0..t.glyphs.len() as u32;
+    rows(t, all, t.rotate).iter().map(|r| line(t, r)).collect()
+}
+
+/// The line of text a row of glyphs is.
+pub(crate) fn line(t: &PageText, r: &Row) -> Line {
+    let mut s = String::new();
+    let mut chars = Vec::with_capacity(r.g.len());
+    let mut end: Option<f64> = None;
+    let mut size = 0f32;
+    let mut bb: Option<[f64; 4]> = None;
+    for &(u, _, i) in &r.g {
+        let g = &t.glyphs[i as usize];
+        let gs = g.size as f64;
+        if let Some(e) = end {
+            if u - e > gs * 0.2 && !s.ends_with(' ') && g.ch != ' ' {
+                s.push(' ');
+                chars.push(u32::MAX);
             }
         }
-        let b = bb.unwrap_or([0.0; 4]);
-        let pdir = t.glyphs[r.g[0].2 as usize].dir;
-        out.push(Line {
-            text: s,
-            dir: pdir,
-            bbox: BBox {
-                x0: b[0] as f32,
-                y0: b[1] as f32,
-                x1: b[2] as f32,
-                y1: b[3] as f32,
-            },
-            size,
-            chars,
-        });
+        s.push(g.ch);
+        chars.push(i);
+        end = Some(u + g.adv as f64);
+        size = size.max(g.size);
+        // glyph box in page space
+        let (d0, d1) = dvec(g.dir);
+        let (n0, n1) = (-d1, d0);
+        let (x, y, a) = (g.x as f64, g.y as f64, g.adv as f64);
+        for (p, q) in [(0.0, -0.2), (a, -0.2), (0.0, 0.8), (a, 0.8)] {
+            let px = x + d0 * p + n0 * q * gs;
+            let py = y + d1 * p + n1 * q * gs;
+            bb = Some(match bb {
+                None => [px, py, px, py],
+                Some(o) => [o[0].min(px), o[1].min(py), o[2].max(px), o[3].max(py)],
+            });
+        }
     }
-    out
+    let b = bb.unwrap_or([0.0; 4]);
+    let pdir = t.glyphs[r.g[0].2 as usize].dir;
+    Line {
+        text: s,
+        dir: pdir,
+        bbox: BBox {
+            x0: b[0] as f32,
+            y0: b[1] as f32,
+            x1: b[2] as f32,
+            y1: b[3] as f32,
+        },
+        size,
+        chars,
+    }
 }
 
 /// Plain text of pages: each line, then a newline; each page ends with a
