@@ -1,0 +1,45 @@
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;;;;
+FN:–(
+ORG:–(
+TEL;TYPE=WORK:010-9876-5432
+TEL:010-1641-2444
+TEL;TYPE=WORK,FAX:031-987-6543
+EMAIL;TYPE=INTERNET:u60.0@example.com
+EMAIL;TYPE=INTERNET:u60.1@example.com
+BDAY:1944-01-03
+UID:37e95325-4ae5-84d5-95c5-d9d0cd02ed1a
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;;;;
+FN:~ 한 \;
+ORG:~ 한 \;;(
+EMAIL;TYPE=INTERNET:a.b+61x0@mail.example.co.kr
+NOTE:\,학부모=::한😀–Z\\\\한–é0aé·뷁1학년 2반
+ 가람초등학교–\\\;~ZZ\;=🎄~0é가–😀0|😀한~–1학년 2반
+ \;\n \n·(=학부모한:👨‍👩‍👧\n글\na\na학부모Z=학부모
+ 한\,|· |한한"=\n (:Z\n\\\\한0한"0글\\글학부모글
+ 🎄·é=é~👨‍👩‍👧똠\\|"(é=)\,=
+BDAY:1994-02-26
+CATEGORIES:😀:글
+UID:e66f8902-fb56-8add-9380-added625e17e
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;Smith민수;;;
+FN:Smith민수
+ORG:;🎄é
+TEL;TYPE=WORK,FAX:010-3623-1971
+TEL;TYPE=HOME:031-987-6543
+EMAIL;TYPE=INTERNET:u62.0@example.com
+EMAIL;TYPE=INTERNET:u62.1@example.com
+BDAY:--06-24
+CATEGORIES:·a,:한
+URL:https://example.com/경로/62?q=1,2&x=a;b
+UID:b9049e13-c95d-8db5-b127-5ea56803b9e0
+END:VCARD

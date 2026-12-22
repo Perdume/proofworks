@@ -1,0 +1,35 @@
+BEGIN:VCARD
+VERSION:3.0
+UID:py-10@example.com
+ADR;TYPE=HOME:;;é;);\\|;13425;대한민국
+FN:선우지우
+N:선우;지우;;;
+ORG:)🎄한가";학부모
+TEL;TYPE=HOME:010-1234-5678
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-11@example.com
+EMAIL;TYPE=INTERNET:u11.0@example.com
+EMAIL;TYPE=INTERNET:u11.1@example.com
+FN:박예린
+N:박;예린;;;
+item1.TEL:031)987-6543
+TEL;TYPE=CELL:010-1234-5678
+TEL;TYPE=HOME:010-1234-567
+TITLE:😀뷁
+item1.X-ABLABEL:1학년 2반:한👨‍👩‍👧
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-12@example.com
+ADR;TYPE=HOME:;;é한·🎄;글가\;;가학부모\,;72674;대한민
+ 국
+CATEGORIES:👨‍👩‍👧é,한–,|
+EMAIL;TYPE=INTERNET:u12.0@example.com
+EMAIL;TYPE=INTERNET:u12.1@example.com
+FN:👨‍👩‍👧\\\\뷁)뷁똠"😀"\\\,
+N:이;길동;;;
+ORG:aa👨‍👩‍👧·;·🎄
+TITLE:가람초등학교글1학년 2반 )
+END:VCARD

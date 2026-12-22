@@ -1,0 +1,47 @@
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;";;;
+FN:"
+ORG:\;\\"\;\,·
+TITLE:가람초등학교
+TEL;TYPE=HOME:010-0139-2349
+TEL:02-1234-5678
+TEL;TYPE=WORK,FAX:010-9787-2105
+EMAIL;TYPE=INTERNET:a.b+0x0@mail.example.co.kr
+ADR;TYPE=HOME:;;a👨‍👩‍👧– \\:é학부모😀글=가"|a:;;;;
+BDAY:1943-04-20
+UID:c01462e8-e88b-8f57-89ce-0c35a76af7cc
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;;;;
+FN:|똠 똠|
+ORG:|똠 똠|
+EMAIL;TYPE=INTERNET:홍길동1.0@회사.한국
+NOTE:"\n 한가람초등학교|·0a\\·\\뷁가람초등학교\n0~
+ 🎄1학년 2반|글😀=뷁 1학년 2반👨‍👩‍👧Z가람초등
+ 학교한=~똠"뷁가éZ)~글|:한)Z1학년 2반한🎄👨‍
+ 👩‍👧0:1학년 2반글1학년 2반)글\,똠한가람초등학
+ 교글학부모\n한0–(–)🎄–(\n\;뷁한(글\;\;가람초등학교
+ 🎄\;\;글학부모🎄😀\\·(뷁–)😀👨‍👩‍👧a\n ·\nᄒ
+ ᅡᆫ똠–   =~가(Z~한(="뷁가
+URL:https://example.com/경로/1?q=1,2&x=a;b
+UID:vk-1\;((|
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:황보;민수;;;
+FN:황보민수
+ORG:;한
+TEL;TYPE=WORK:010-1418-8728
+TEL:010-5587-9737
+EMAIL;TYPE=INTERNET:홍길동2.0@회사.한국
+EMAIL;TYPE=INTERNET:홍길동2.1@회사.한국
+ADR;TYPE=HOME:;;😀;;;;
+CATEGORIES:뷁a가람초등학교뷁
+URL:https://example.com/경로/2?q=1,2&x=a;b
+UID:1e03e22b-cc70-8a53-948c-e8af014a4ec6
+END:VCARD

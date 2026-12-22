@@ -1,0 +1,49 @@
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;:"1학년 2반–\;한1학년 2반1학년 2반)0;;;
+FN::"1학년 2반–\;한1학년 2반1학년 2반)0
+ORG:한01학년 2반(👨‍👩‍👧·똠
+TEL;TYPE=WORK,FAX:119
+TEL;TYPE=CELL:064-123-4567
+TEL;TYPE=WORK:0505-123-4567
+ADR;TYPE=HOME:;;한🎄가:==학부모Z–Z\;\\똠 뷁👨‍👩‍👧0=
+ 똠;;;;
+NOTE:=:한a:한글\n😀🎄)\n가람초등학교(👨‍👩
+ ‍👧가\n·\\한:\,뷁–👨‍👩‍👧–0"가~한"한한|
+ 👨‍👩‍👧\\\\é가(\,😀\,글–:é똠😀\,=👨‍👩‍👧|
+ (😀\né똠한~·똠😀👨‍👩‍👧––한aa가·\n=\n가|
+ =:🎄👨‍👩‍👧\n)한😀가람초등학교|–aé·똠é
+ 😀글)=|😀
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;;;;
+FN:😀"학부모가람초등학교학부모\\뷁=
+ORG:😀"학부모가람초등학교학부모\\뷁=
+TEL;TYPE=WORK:010-4444-5555
+EMAIL;TYPE=INTERNET:u31.0@example.com
+EMAIL;TYPE=INTERNET:홍길동31.1@회사.한국
+ADR;TYPE=HOME:;;1학년 2반학부모글·한";;;;
+NOTE:1학년 2반–a한가~똠a\,é가|Z똠한1학년 2반"\,é0 글
+ 한\,학부모😀|\n=~:"\,(글글뷁é=👨‍👩‍👧(한\n:
+ 😀가람초등학교가똠\,글·뷁(· \n:=가:é😀🎄0) 👨‍👩
+ ‍👧🎄"\,학부모 1학년 2반\n)👨‍👩‍👧\;:)\;~·a··
+ 🎄
+CATEGORIES:👨‍👩‍👧é\\,가Z1학년 2반:,🎄
+URL:https://example.com/경로/31?q=1,2&x=a;b
+UID:vk-31\;|
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:글;\\;;;
+FN:👨‍👩‍👧👨‍👩‍👧똠👨‍👩‍👧😀
+ORG:글
+TITLE:\,뷁똠  똠(
+TEL:010-5387-0907
+EMAIL;TYPE=INTERNET:u32.0@example.com
+BDAY:1996-06-19
+CATEGORIES:👨‍👩‍👧
+END:VCARD

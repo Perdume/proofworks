@@ -1,0 +1,47 @@
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N::;|👨‍👩‍👧a;;;
+FN:0가람초등학교) Z
+TITLE:~
+TEL;TYPE=HOME:031-987-6543
+TEL;TYPE=CELL:010-4444-5555
+TEL:064-123-4567
+EMAIL;TYPE=INTERNET:홍길동170.0@회사.한국
+ADR;TYPE=HOME:;;가람초등학교:👨‍👩‍👧글가😀가가)~:|\;
+ 가람초등학교Z–\n=\;;;;;
+BDAY:1990-08-22
+UID:74dd0f23-a243-886d-b913-13852ab658b6
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;;;;
+FN:가한–é\\1학년 2반학부모
+ORG:가한–é\\1학년 2반학부모;🎄1학년 2반:~a
+TEL;TYPE=CELL:010-6838-6293
+TEL:010-7931-7225
+TEL:02-123-4567,12
+EMAIL;TYPE=INTERNET:u171.0@example.com
+EMAIL;TYPE=INTERNET:u171.1@example.com
+NOTE:0|👨‍👩‍👧 👨‍👩‍👧1학년 2반)한a\n학부모\n
+ 글0뷁한"👨‍👩‍👧1학년 2반(가람초등학교\né글
+ 글é한뷁뷁0 1학년 2반🎄"학부모"\;Z한🎄똠똠가람초등학
+ 교a 글\n😀가람초등학교가람초등학교·학부모·1학년 2
+ 반학부모1학년 2반é👨‍👩‍👧:|학부모)1학년 2반a~é|
+CATEGORIES:한한가),뷁"
+URL:https://example.com/경로/171?q=1,2&x=a;b
+UID:24d487b9-471c-82bd-8b47-86cb6feaacb6
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:\;";\,\\;;;
+FN:\,\\ \;"
+ORG:é·a(\;;한학부모"
+TITLE:가람초등학교
+TEL;TYPE=WORK:010-4152-9485
+EMAIL;TYPE=INTERNET:a.b+172x0@mail.example.co.kr
+ADR;TYPE=HOME:;;Z똠🎄\\–🎄 é=\n글=🎄Z0\n0=👨‍👩‍👧;;;;
+UID:a22fac7d-e111-81d7-b63e-1f36340e9ed8
+END:VCARD

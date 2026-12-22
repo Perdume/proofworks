@@ -1,0 +1,35 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:김민지
+N:김;민지;;;
+EMAIL;TYPE=INTERNET;TYPE=HOME:minji.kim@example.com
+TEL;TYPE=CELL:010-3456-7890
+item1.TEL:031-123-4567
+item1.X-ABLabel:학원
+ADR;TYPE=HOME:;;판교역로 235 에이치스퀘어 N동 8층;성남시 분
+ 당구;경기도;13494;대한민국
+ORG:나래중학교
+TITLE:2학년 3반 담임
+BDAY:1985-11-03
+NOTE:방과후 수업 담당. 연락은 오후 4시 이후에. 수요일은
+  회의가 있어서 통화가 어려워요.
+CATEGORIES:myContacts,학교
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:이서준
+N:이;서준;;;
+TEL;TYPE=CELL:010-4567-8901
+item1.EMAIL;TYPE=INTERNET:seojun.lee@example.org
+item1.X-ABLabel:회사
+CATEGORIES:myContacts,starred
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:John Smith
+N:Smith;John;;;
+TEL;TYPE=CELL:+1 202-555-0123
+EMAIL;TYPE=INTERNET;TYPE=WORK:john.smith@example.com
+ORG:Example Corp.
+CATEGORIES:myContacts
+END:VCARD

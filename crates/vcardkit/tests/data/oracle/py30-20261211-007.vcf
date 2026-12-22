@@ -1,0 +1,25 @@
+BEGIN:VCARD
+VERSION:3.0
+UID:py-70@example.com
+CATEGORIES:가람초등학교:,:é\;,\,
+FN:김지우
+N:김;지우;;;
+NOTE:뷁🎄"0Z 똠1학년 2반👨‍👩‍👧한é~😀가람초
+ 등학교학부모🎄Z\\
+ORG:🎄|한\\–가람초등학교;글~똠
+TEL:+82 10-2222-3333
+TEL;TYPE=WORK:01098765432
+URL:https://example.com/70?q=342
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-71@example.com
+BDAY:2009-08-20
+EMAIL;TYPE=INTERNET:u71.0@example.com
+FN:최서연
+N:최;서연;;;
+NOTE:학부모00 똠0 1학년 2반
+item1.TEL;TYPE=WORK:+82 10-2222-3333
+URL:https://example.com/71?q=450
+item1.X-ABLABEL:"가람초등학교
+END:VCARD

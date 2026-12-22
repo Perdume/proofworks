@@ -1,0 +1,47 @@
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:a  학부모;=;;;
+FN:0  ~
+ORG:·|  똠가|👨‍👩‍👧
+TEL;TYPE=CELL:010-0310-8180
+ADR;TYPE=HOME:;;é똠;;;;
+NOTE:👨‍👩‍👧=😀·–0aZ한똠éé\nZ\\한·=글)학부
+ 모😀👨‍👩‍👧한\n(🎄)
+CATEGORIES:한é
+UID:vk-150\;글
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;뷁–가람초등학교"Z한·;;;
+FN:뷁–가람초등학교"Z한·
+ORG:aZ\,1학년 2반 Z
+EMAIL;TYPE=INTERNET:u151.0@example.com
+EMAIL;TYPE=INTERNET:홍길동151.1@회사.한국
+NOTE:🎄글🎄가람초등학교0"\n|한한 ·\n학부모\,1학년 
+ 2반가\;|=똠~한0🎄)
+UID:b23f9f0a-6fb7-883d-a40b-cddaaaba3fb8
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;;;;
+FN:학부모
+ORG:학부모
+TITLE:\;a😀한 가
+TEL;TYPE=CELL:010-7331-9760
+URL:https://example.com/경로/152?q=1,2&x=a;b
+UID:5a759682-336e-898d-8369-ef55deaed8f2
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:1학년 2반똠한;:–;;;
+FN:1학년 2반똠한:–
+ORG:\,학부모학부모🎄학부모;Z
+TITLE:0😀글"😀)
+TEL;TYPE=CELL:031-987-6543
+BDAY:1989-09-05
+UID:c7b6e401-1dd7-8956-be87-9e00d64bc84d
+END:VCARD
