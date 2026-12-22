@@ -1,4 +1,4 @@
-//! papaparse 5.5 `Papa.parse(text)` with no configuration: `CsvToJson` strips a leading
+//! papaparse 5.7 `Papa.parse(text)` with no configuration: `CsvToJson` strips a leading
 //! BOM, `ParserHandle.parse` guesses the line ending (`guessLineEndings`) and the delimiter
 //! (`guessDelimiter`, among `,` tab `|` `;` RS US, on a 10-row preview), and `Parser.parse`
 //! reads with them. Every function below is a transcription of the one with the same name;
@@ -284,7 +284,13 @@ fn guess_delimiter(input: &str, newline: &str) -> Option<&'static str> {
         if !preview.data.is_empty() {
             avg /= preview.data.len() as f64;
         }
-        if best_delta.is_none_or(|b| delta <= b) && max_field_count.is_none_or(|m| avg > m) && avg > 1.99 {
+        // Since 5.5.5 the lowest delta wins and the average field count only breaks ties
+        // (up to 5.5.4 a delimiter also had to raise the average to win).
+        let better = match (best_delta, max_field_count) {
+            (Some(b), Some(m)) => delta < b || (delta == b && avg > m),
+            _ => true,
+        };
+        if avg > 1.99 && better {
             best_delta = Some(delta);
             best = Some(delim);
             max_field_count = Some(avg);

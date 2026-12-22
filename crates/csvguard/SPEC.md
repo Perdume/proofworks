@@ -66,7 +66,7 @@ splits on commas anyway). For a document that passes the strict profile there ar
 exceptions: every reader returns exactly the table, as strings, and no error.
 
 The rules are a sufficient condition, and close to a necessary one. Each rule's examples
-break only that rule and are misread by exactly the readers the rule names. Of the 18,073
+break only that rule and are misread by exactly the readers the rule names. Of the 18,064
 documents of up to 5 characters over `a , " LF CR space \ ; NUL` that break exactly one
 rule, every one is misread by some reader except 868 that break only C01 (such as `a\r`,
 a file ending in a lone CR) and 9 that break only X01 (such as `"\\"`).
@@ -83,9 +83,9 @@ a file ending in a lone CR) and 9 that break only X01 (such as `"\\"`).
    `a , " LF CR space TAB \ ; NUL é U+FEFF` (3,257,437 documents) and every corpus document
    that passes either profile is read as its table by all eight models
    (`tests/portable.rs`). `make verify-full` goes to 7 characters: 39,089,245 documents,
-   1,914,846 of them portable, all read alike.
+   1,913,988 of them portable, all read alike.
 3. **Check on the real readers.** `make verify-full` runs the real readers on all
-   portable documents of step 2 (230,591 default, 54,096 strict) and 15,000 outputs of
+   portable documents of step 2 (230,567 default, 54,096 strict) and 15,000 outputs of
    `csvguard fmt`, and on each rule's examples: 0 disagreements, and each rule's examples
    are misread by exactly the readers it names.
 
