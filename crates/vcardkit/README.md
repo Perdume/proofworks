@@ -49,12 +49,13 @@ two contacts share name, first number and first email.
   not `sure`; four are 황보 + 민수. FN always keeps the whole name.
 * Numbers: `parse_phone` reads `01012345678`, `010.1234.5678`,
   `+82 10-1234-5678`, `+82 (0)10 …`, `0082-…`, `02)123-4567`, full-width
-  digits, `tel:`, extensions (`내선 12`, `ext. 12`) and writes one form:
+  digits, `tel:`, extensions (`내선 12`, `ext. 12`, `;ext=12`), special
+  numbers with an area code (`02-120`, `+82 2 1330`) and writes one form:
   `010-1234-5678`, `02-123-4567`, `031-1234-5678`, `0505-123-4567`,
   `1588-1234`, `+12025550123` (`PhoneStyle::International`:
   `+82-10-1234-5678`). A value that is not a number is refused with the
   reason (`010 휴대폰 번호는 11자리여야 해요`, `지역번호(02, 031 등)가 없어요`,
-  `없는 지역번호예요`, ...).
+  `없는 지역번호예요`, `맨 앞의 0이 빠졌어요`, ...).
 * Text: every TEXT escape (`\\ \, \; \n`; 2.1 escapes only `\\` and `\;`),
   control characters dropped, CRLF line ends, the same input gives the same
   bytes. In 2.1 a line after a soft line break starts with `=XX`: a note that
@@ -80,6 +81,9 @@ contact, and `vcardkit make` does both for a whole table.
   where 직책 is empty. `left_out` gives the cells a contact does not hold, and
   `make` lists them by column (`column 4 '직급' is not used where column 3
   '직책' is filled in (2 rows)`, `column 9 has no heading and is not used`).
+* What a spreadsheet makes of a cell is read back: `1012345678`, a mobile
+  number that lost its 0, is 010-1234-5678, and `33008`, a date shown as a
+  number, is 1990-05-15. Other numbers without their 0 are refused.
 * Birthdays are solar, as BDAY is. A 음력 생일 or 생일(음) column is left out
   and `make` says why; a cell such as `1990-05-15(음)` is refused. Written as
   BDAY, a lunar date would show on the wrong day.

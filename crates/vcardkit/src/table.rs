@@ -5,6 +5,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use crate::date::{Birthday, parse_birthday};
+use crate::phone::{PhoneClass, parse_phone};
 use crate::write::{AddressKind, NewContact, PhoneKind};
 
 /// What one column of a contact table holds.
@@ -233,6 +234,16 @@ fn excel_serial(v: &str) -> Option<Birthday> {
     Birthday::new(Some(u16::try_from(y).ok()?), u8::try_from(m).ok()?, u8::try_from(d).ok()?)
 }
 
+/// `p` with the 0 a spreadsheet drops from a mobile number typed into a number
+/// cell: `1012345678` can only be 010-1234-5678.
+fn restore_zero(p: String) -> String {
+    if !p.starts_with('1') || !(9..=10).contains(&p.len()) || !p.bytes().all(|b| b.is_ascii_digit()) {
+        return p;
+    }
+    let full = format!("0{p}");
+    if parse_phone(&full).is_ok_and(|n| n.class == PhoneClass::Mobile) { full } else { p }
+}
+
 /// The given name in `name`, the 이름 cell of a row whose 성 cell is `family`,
 /// when `name` is a whole name: it sets the family name apart (`김 진`,
 /// `John Smith`), or starts with it and has `least` syllables or more
@@ -288,8 +299,9 @@ pub fn left_out(cols: &[Option<Column>], cells: &[&str]) -> Vec<(usize, Option<u
 /// One table row into a contact: `cols[i]` says what `cells[i]` holds
 /// (from [`column_of`]); [`left_out`] tells what the contact does not hold. A
 /// cell may hold several numbers, email addresses or groups separated by `,`
-/// `/` `;` or a line break; `\n` written out in a note is a line break; a
-/// birthday may also be an Excel date serial (`33008` is 1990-05-15). `Err`
+/// `/` `;` or a line break; `\n` written out in a note is a line break. What a
+/// spreadsheet makes of a mobile number or a birthday is read back:
+/// `1012345678` is 010-1234-5678, `33008` (a date serial) 1990-05-15. `Err`
 /// lists every problem of the row, in Korean: a birthday that cannot be read
 /// and what [`crate::problems`] finds (no name, a number or an email address
 /// that is not one), so a row that gives `Ok` is one [`crate::write`] writes.
@@ -333,7 +345,7 @@ pub fn contact_from_row(cols: &[Option<Column>], cells: &[&str]) -> Result<NewCo
             Column::Given => c.given = Some(v.to_string()),
             Column::Phone(kind) => {
                 for p in pieces(&drop_notes(v)) {
-                    c.phones.push((*kind, p));
+                    c.phones.push((*kind, restore_zero(p)));
                 }
             }
             Column::Email => {

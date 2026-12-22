@@ -129,3 +129,21 @@ fn several_columns_of_one_kind() {
     assert_eq!((c.bday.as_deref(), c.uid.as_deref()), (Some("1990-05-15"), Some("hong-1")));
     println!("table: 2 columns each of numbers, addresses, links, notes, groups kept; the first of names, birthdays, ...");
 }
+
+#[test]
+fn a_mobile_number_gets_back_its_zero() {
+    // 01012345678 typed into a spreadsheet is the number 1012345678.
+    let head = ["이름", "휴대폰"];
+    for (cell, want) in [
+        ("1012345678", "010-1234-5678"),
+        ("111234567", "011-123-4567"),
+        ("1012345678 / 1022223333", "010-1234-5678 010-2222-3333"),
+    ] {
+        let c = read_back(row(&head, &["홍길동", cell]).unwrap());
+        let tels: Vec<&str> = c.tels.iter().map(|t| t.value.as_str()).collect();
+        assert_eq!(tels.join(" "), want, "{cell}");
+    }
+    // 212345678 may be 02-1234-5678, and 15881234 is a number of its own.
+    assert!(row(&head, &["홍길동", "212345678"]).unwrap_err()[0].contains("맨 앞의 0이 빠졌어요"));
+    assert_eq!(read_back(row(&head, &["홍길동", "15881234"]).unwrap()).tels[0].value, "1588-1234");
+}

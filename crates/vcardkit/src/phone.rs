@@ -137,7 +137,8 @@ fn digit(c: char) -> Option<char> {
 /// Reads a phone number as people write it in Korea. Separators (spaces,
 /// hyphens, dots, brackets, full-width digits and hyphens) are dropped, `+82`
 /// or `0082` (and `+82 (0)10`) become the domestic `010`, and an extension
-/// after `,` `;` `p` `w` `x` `#`, `ext` or `내선` is kept. `Err` says in
+/// after `,` `;` `p` `w` `x` `#`, `ext` or `내선` (`;ext=12` in a `tel:` link)
+/// is kept. Special numbers may have an area code (`02-120`). `Err` says in
 /// Korean why the value is not a number a phone can call.
 ///
 /// ```
@@ -183,7 +184,7 @@ pub fn parse_phone(s: &str) -> Result<Phone, &'static str> {
         } else if c == '내' && !main.is_empty() && it.peek() == Some(&'선') {
             it.next();
             in_ext = true;
-        } else if c == '번' && in_ext {
+        } else if (c == '번' || matches!(c, '=' | ':') && ext.is_empty()) && in_ext {
         } else {
             return Err("숫자가 아닌 글자가 있어요");
         }
@@ -225,6 +226,10 @@ pub fn parse_phone(s: &str) -> Result<Phone, &'static str> {
             return mk(class, d);
         }
     }
+    // Eight digits may also lack an area code.
+    if main.len() > 8 && domestic(&format!("0{main}")).is_ok() {
+        return Err("맨 앞의 0이 빠졌어요(엑셀은 숫자 칸의 앞 0을 지워요)");
+    }
     if main.starts_with('1') {
         return match main.len() {
             8 if matches!(&main[..2], "15" | "16" | "18") => mk(PhoneClass::Service, main),
@@ -239,12 +244,18 @@ pub fn parse_phone(s: &str) -> Result<Phone, &'static str> {
     Err("자리 수가 맞지 않아요")
 }
 
+/// Whether `d` is what follows an area code in 02-120 (Seoul's call centre) or
+/// 031-1330 (tourist information): 1XX or 13XX.
+fn special(d: &str) -> bool {
+    d.len() == 3 && d.starts_with('1') || d.len() == 4 && d.starts_with("13")
+}
+
 /// A domestic number (starting with 0) checked against its prefix.
 fn domestic(d: &str) -> Result<(PhoneClass, String), &'static str> {
     let n = d.len();
     let b = d.as_bytes();
-    let class = if d.starts_with("02") {
-        if !(9..=10).contains(&n) {
+    let class = if let Some(rest) = d.strip_prefix("02") {
+        if !(9..=10).contains(&n) && !special(rest) {
             return Err("02 번호는 9~10자리여야 해요");
         }
         PhoneClass::Seoul
@@ -266,7 +277,7 @@ fn domestic(d: &str) -> Result<(PhoneClass, String), &'static str> {
             }
             "031" | "032" | "033" | "041" | "042" | "043" | "044" | "051" | "052" | "053" | "054" | "055" | "061"
             | "062" | "063" | "064" => {
-                if !(10..=11).contains(&n) {
+                if !(10..=11).contains(&n) && !special(&d[3..]) {
                     return Err("지역번호가 있는 번호는 10~11자리여야 해요");
                 }
                 PhoneClass::Area
