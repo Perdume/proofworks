@@ -180,6 +180,12 @@ person can check by hand:
   in all; the sections given up are the ones that leave out the fewest students, the part-filled
   section of a course before its full ones, so no plan does better. A block's rooms also cap the
   sections each course can have there, which tightens the seat count above);
+- `물리학, 화학은 블록 A에만 둘 수 있는데 교실이 모두 1개라 반은 1개까지예요. 신청 인원대로
+  열려면 반이 2개 필요해요. 반 1개를 줄이면 가장 적게 빠지는 경우에도 1명이 빠져요 (물리학 반
+  1→0개 1명)` (the same for the courses kept to some blocks, as a school that runs its 선택군 as
+  blocks keeps them: those blocks' rooms over the courses kept within them. Sets of blocks that
+  share no block hold different courses, so their losses add up; a kind counts whichever says
+  more, its blocks in all or such sets);
 - `과목 3개(물리학, 화학, 경제)는 반이 하나씩인데 둘씩 모두 함께 고른 학생이 있어 서로 다른 블록이
   3개 필요하지만, 쓸 수 있는 블록은 2개(A, B)뿐 (함께 고른 학생: 물리학·화학=1, 물리학·경제=3,
   화학·경제=2)` (single-section courses pairwise chosen together; looked for only when the
@@ -189,7 +195,8 @@ person can check by hand:
 closed courses: the students' matching shortfalls, and the open courses' seat shortfalls plus
 the students the rooms leave out (or 1 for a clique). It never exceeds the true minimum (the
 random gate compares it with brute force on 2,000 models, and it is exact on 669 of the 748
-that must leave choices out, 635 before the rooms reason); it is often lower. With
+that must leave choices out, 635 before the rooms reason; on 600 small 선택군 schools, the
+kept-blocks rooms reason speaks in 244 and is exact in 241); it is often lower. With
 `"allow_drop": false` a positive bound means there is no plan, and the messages say why.
 
 ## Command line

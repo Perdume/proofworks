@@ -11,6 +11,10 @@
 //!
 //! Medium models (3-6 blocks, 4-10 courses, 8-40 students): whatever plan the solver
 //! returns within its time limit passes the checker at the solver's cost.
+//!
+//! 선택군 blocks: small models whose courses are kept to sets of blocks that share none,
+//! every block with few rooms: [`bound`] never exceeds the optimum, and its rooms reason
+//! for the courses kept to some blocks shows up and is often exact.
 
 mod common;
 
@@ -142,4 +146,69 @@ fn medium_models_solver_plan_is_checked() {
         "random medium: {} models, {optimum} solved to optimum, {feasible} best found in time, {none} without a plan",
         cases(60)
     );
+}
+
+/// A small school with its blocks split into 선택군 (sets sharing no block), every block
+/// with one or two rooms, each course kept to one set (or, now and then, free).
+fn kept_model(rng: &mut Rng) -> Model {
+    let nb = rng.range(3, 4) as usize;
+    let sets: Vec<Vec<usize>> = if nb == 3 { vec![vec![0], vec![1, 2]] } else { vec![vec![0], vec![1], vec![2, 3]] };
+    let name = |b: usize| format!("{}", (b'A' + b as u8) as char);
+    let blocks: Vec<String> =
+        (0..nb).map(|b| format!(r#"{{"id": "{}", "rooms": {}}}"#, name(b), rng.range(1, 2))).collect();
+    let nc = rng.range(3, 5) as usize;
+    let courses: Vec<String> = (0..nc)
+        .map(|c| {
+            let keep = if rng.chance(1, 6) {
+                String::new()
+            } else {
+                let set = &sets[rng.below(sets.len() as u64) as usize];
+                format!(
+                    r#", "blocks": [{}]"#,
+                    set.iter().map(|&b| format!(r#""{}""#, name(b))).collect::<Vec<_>>().join(", ")
+                )
+            };
+            format!(r#"{{"id": "과목{c}", "max": {}{keep}}}"#, rng.range(1, 3))
+        })
+        .collect();
+    let ns = rng.range(3, 6) as usize;
+    let students: Vec<String> = (0..ns)
+        .map(|s| {
+            let k = rng.range(1, 2) as usize;
+            let picks = rng.subset(nc, k);
+            let list: Vec<String> = picks.iter().map(|c| format!(r#""과목{c}""#)).collect();
+            format!(r#"{{"id": "{s}", "courses": [{}]}}"#, list.join(", "))
+        })
+        .collect();
+    let text = format!(
+        r#"{{"blocks": [{}], "courses": [{}], "students": [{}]}}"#,
+        blocks.join(", "),
+        courses.join(", "),
+        students.join(", ")
+    );
+    Model::from_json(&text).unwrap()
+}
+
+#[test]
+fn kept_blocks_rooms_against_brute_force() {
+    let (mut fired, mut exact, mut dropping) = (0, 0, 0);
+    for i in 0..cases(600) {
+        let mut rng = Rng::new(91_000_000 + i);
+        let m = kept_model(&mut rng);
+        let ctx = || format!("case {i}: {}", m.to_json());
+        let opt = brute(&m).unwrap_or_else(|| panic!("drops are allowed, so there is a plan: {}", ctx()));
+        let b = bound(&m).unwrap();
+        assert!(b.drops <= opt, "bound {} > optimum {opt}, {}", b.drops, ctx());
+        dropping += u64::from(opt > 0);
+        let kept = b.reasons.iter().any(|r| matches!(r, blockmodel::Reason::Rooms { kept, .. } if !kept.is_empty()));
+        if kept {
+            fired += 1;
+            exact += u64::from(b.drops == opt);
+        }
+    }
+    println!(
+        "선택군 blocks vs brute force: {} models, {dropping} must leave choices out, the kept-blocks rooms reason in {fired} (exact in {exact})",
+        cases(600)
+    );
+    assert!(fired > 30 && exact * 2 > fired, "{fired} {exact}");
 }

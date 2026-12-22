@@ -9,7 +9,10 @@
 //! - Rooms: when every block of a kind has a room count, the sections of that kind's
 //!   courses cannot outnumber the rooms in all. If seating the takers needs more sections,
 //!   the sections whose loss leaves out the fewest students still leave some out. These
-//!   add to the course sum (they are students the course reasons count as seated).
+//!   add to the course sum (they are students the course reasons count as seated). The
+//!   same holds for the courses kept to some blocks (a 선택군's blocks) and those blocks'
+//!   rooms; such sets of blocks that share no block add up, and count when they say more
+//!   than the kind's blocks in all.
 //! - Single-section courses that are pairwise chosen together (a witness student for every
 //!   pair) and outnumber the blocks they can use: some choice must give, or the plan has
 //!   no answer when choices may not be left out. Looked for only when the others find
@@ -24,7 +27,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::json::{self, Value};
-use crate::model::{Model, ModelError};
+use crate::model::{Model, ModelError, josa};
 
 /// One reason, with what a person needs to check it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,7 +43,9 @@ pub enum Reason {
     /// `blocks` (one kind) have `rooms` rooms in all, but seating the takers of their
     /// courses needs `need` sections. `cuts` are the sections given up with the fewest
     /// students left out: (course, sections before, sections after, students left out).
-    Rooms { blocks: Vec<usize>, rooms: u64, need: u64, cuts: Vec<(usize, u64, u64, u64)> },
+    /// `kept`: when `blocks` are some of their kind's, the courses that may go only into
+    /// them (the ones counted); empty when they are all the kind's blocks.
+    Rooms { blocks: Vec<usize>, rooms: u64, need: u64, cuts: Vec<(usize, u64, u64, u64)>, kept: Vec<usize> },
 }
 
 /// The bound and its reasons.
@@ -99,7 +104,7 @@ impl Bound {
                         m.block_names(blocks)
                     )
                 }
-                Reason::Rooms { blocks, rooms, need, cuts } => {
+                Reason::Rooms { blocks, rooms, need, cuts, kept } => {
                     let lost: u64 = cuts.iter().map(|x| x.3).sum();
                     let mut w = String::new();
                     for (i, &(c, from, to, n)) in cuts.iter().enumerate() {
@@ -108,11 +113,22 @@ impl Bound {
                         }
                         w.push_str(&format!("{} 반 {from}→{to}개 {n}명", m.courses[c].id));
                     }
-                    format!(
-                        "블록 {}의 교실이 모두 {rooms}개라 반은 {rooms}개까지인데, 신청 인원대로 열려면 반이 {need}개 필요해요. 반 {}개를 줄이면 가장 적게 빠지는 경우에도 {lost}명이 빠져요 ({w})",
-                        m.block_names(blocks),
+                    let cut = format!(
+                        "신청 인원대로 열려면 반이 {need}개 필요해요. 반 {}개를 줄이면 가장 적게 빠지는 경우에도 {lost}명이 빠져요 ({w})",
                         need - rooms
-                    )
+                    );
+                    match kept.last() {
+                        None => format!(
+                            "블록 {}의 교실이 모두 {rooms}개라 반은 {rooms}개까지인데, {cut}",
+                            m.block_names(blocks)
+                        ),
+                        Some(&last) => format!(
+                            "{}{} 블록 {}에만 둘 수 있는데 교실이 모두 {rooms}개라 반은 {rooms}개까지예요. {cut}",
+                            m.course_names(kept),
+                            josa(&m.courses[last].id, "은", "는"),
+                            m.block_names(blocks)
+                        ),
+                    }
                 }
             })
             .collect()
@@ -243,6 +259,9 @@ pub fn bound(m: &Model) -> Result<Bound, ModelError> {
 /// while they outnumber the rooms the section whose loss leaves out the fewest students
 /// goes. A course's losses only grow as it gives up more (the part-filled section first,
 /// then full ones), so taking the smallest loss each time is the least possible in all.
+/// The same for each set of blocks some course is kept to, over the courses kept within
+/// it: sets that share no block hold different courses, so their losses add up; the kind
+/// counts whichever says more, its blocks in all or such sets.
 fn rooms(m: &Model, chosen: &[u32], closed: &[bool], usable: &[u64]) -> (u64, Vec<Reason>) {
     let mut kinds: Vec<&str> = m.blocks.iter().map(|b| b.kind.as_str()).collect();
     kinds.sort_unstable();
@@ -255,16 +274,17 @@ fn rooms(m: &Model, chosen: &[u32], closed: &[bool], usable: &[u64]) -> (u64, Ve
             None => 0,
         }
     };
-    let (mut lost, mut reasons) = (0u64, Vec::new());
-    for kind in kinds {
-        let blocks: Vec<usize> = (0..m.blocks.len()).filter(|&b| m.blocks[b].kind == kind).collect();
-        let Some(rooms) = blocks.iter().map(|&b| m.blocks[b].rooms.map(u64::from)).sum::<Option<u64>>() else {
-            continue;
-        };
+    // The students the courses kept within `set` (blocks of one kind; every course of the
+    // kind when `all`) must leave out for its rooms, and why; none when they fit, when a
+    // block of the set has no room count, or when even their fewest sections do not fit
+    // (there is no plan at all: the solver says so).
+    let cut = |set: &[usize], all: bool| -> Option<(u64, Reason)> {
+        let rooms = set.iter().map(|&b| m.blocks[b].rooms.map(u64::from)).sum::<Option<u64>>()?;
+        let kind = &m.blocks[*set.first()?].kind;
         // (course, sections now, fewest sections)
         let mut at: Vec<(usize, u64, u64)> = Vec::new();
         for (c, course) in m.courses.iter().enumerate() {
-            if course.kind != kind {
+            if course.kind != *kind || !course.blocks.iter().all(|b| set.contains(b)) {
                 continue;
             }
             let n = chosen[c] as u64;
@@ -283,7 +303,7 @@ fn rooms(m: &Model, chosen: &[u32], closed: &[bool], usable: &[u64]) -> (u64, Ve
         let need: u64 = at.iter().map(|x| x.1).sum();
         let least: u64 = at.iter().map(|x| x.2).sum();
         if need <= rooms || least > rooms {
-            continue; // it fits, or there is no plan at all (the solver says so)
+            return None;
         }
         let start: Vec<u64> = at.iter().map(|x| x.1).collect();
         let mut here = 0u64;
@@ -301,15 +321,55 @@ fn rooms(m: &Model, chosen: &[u32], closed: &[bool], usable: &[u64]) -> (u64, Ve
             at[i].1 -= 1;
             here += loss;
         }
-        if here > 0 {
-            let cuts = at
-                .iter()
-                .zip(&start)
-                .filter(|(x, s)| x.1 < **s)
-                .map(|(&(c, k, _), &s)| (c, s, k, seated(c, s) - seated(c, k)))
-                .collect();
-            lost += here;
-            reasons.push(Reason::Rooms { blocks, rooms, need, cuts });
+        if here == 0 {
+            return None;
+        }
+        let cuts = at
+            .iter()
+            .zip(&start)
+            .filter(|(x, s)| x.1 < **s)
+            .map(|(&(c, k, _), &s)| (c, s, k, seated(c, s) - seated(c, k)))
+            .collect();
+        let kept = if all { Vec::new() } else { at.iter().map(|x| x.0).filter(|&c| chosen[c] > 0).collect() };
+        Some((here, Reason::Rooms { blocks: set.to_vec(), rooms, need, cuts, kept }))
+    };
+    let (mut lost, mut reasons) = (0u64, Vec::new());
+    for kind in kinds {
+        let blocks: Vec<usize> = (0..m.blocks.len()).filter(|&b| m.blocks[b].kind == kind).collect();
+        let whole = cut(&blocks, true);
+        // the sets of blocks courses are kept to, and the most that ones sharing no block say
+        let mut sets: Vec<&[usize]> = Vec::new();
+        for course in m.courses.iter().filter(|c| c.kind == kind && c.blocks.len() < blocks.len()) {
+            if !sets.contains(&course.blocks.as_slice()) {
+                sets.push(&course.blocks);
+            }
+        }
+        let mut parts: Vec<(u64, Option<Reason>, &[usize])> =
+            sets.into_iter().filter_map(|set| cut(set, false).map(|(l, r)| (l, Some(r), set))).collect();
+        let (mut sum, mut picked, mut used) = (0u64, Vec::new(), vec![false; m.blocks.len()]);
+        loop {
+            let mut best: Option<usize> = None;
+            for (i, p) in parts.iter().enumerate() {
+                if p.1.is_some() && !p.2.iter().any(|&b| used[b]) && best.is_none_or(|j| p.0 > parts[j].0) {
+                    best = Some(i);
+                }
+            }
+            let Some(i) = best else { break };
+            for &b in parts[i].2 {
+                used[b] = true;
+            }
+            sum += parts[i].0;
+            picked.extend(parts[i].1.take());
+        }
+        match whole {
+            Some((l, r)) if l >= sum => {
+                lost += l;
+                reasons.push(r);
+            }
+            _ => {
+                lost += sum;
+                reasons.extend(picked);
+            }
         }
     }
     (lost, reasons)

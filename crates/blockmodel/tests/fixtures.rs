@@ -269,6 +269,24 @@ fn bound_reasons() {
         ["블록 A, B의 교실이 모두 2개라 반은 2개까지인데, 신청 인원대로 열려면 반이 4개 필요해요. \
              반 2개를 줄이면 가장 적게 빠지는 경우에도 2명이 빠져요 (물리학 반 2→1개 1명, 화학 반 1→0개 1명)"]
     );
+    // Courses kept to some blocks (a 선택군's) share those blocks' rooms: two courses kept
+    // to A, one room there, though the three blocks have a room for each course.
+    let m = Model::from_json(
+        r#"{"blocks": [{"id": "A", "rooms": 1}, {"id": "B", "rooms": 1}, {"id": "C", "rooms": 1}],
+            "courses": [{"id": "물리학", "blocks": ["A"]}, {"id": "화학", "blocks": ["A"]}, "경제"],
+            "students": [{"id": "1", "courses": ["물리학"]}, {"id": "2", "courses": ["화학"]},
+                         {"id": "3", "courses": ["경제"]}]}"#,
+    )
+    .unwrap();
+    let b = bound(&m).unwrap();
+    assert_eq!(b.drops, 1);
+    assert_eq!(
+        b.messages(&m),
+        ["물리학, 화학은 블록 A에만 둘 수 있는데 교실이 모두 1개라 반은 1개까지예요. \
+             신청 인원대로 열려면 반이 2개 필요해요. 반 1개를 줄이면 가장 적게 빠지는 경우에도 1명이 빠져요 (물리학 반 1→0개 1명)"]
+    );
+    let (w, _) = encode(&m).unwrap();
+    assert_eq!(solve(&w, &[], None).cost, Some(1));
     // Rooms also cap a single course: one room in its only block.
     let m = Model::from_json(
         r#"{"blocks": [{"id": "A", "rooms": 1}, "B"], "courses": [{"id": "물리학", "max": 2, "blocks": ["A"]}],
