@@ -434,6 +434,8 @@ impl Collector {
                     _ => "",
                 };
                 let hk = kpii::header_kind(header);
+                let digits = float_cell(cell);
+                let cell = digits.as_deref().unwrap_or(cell);
                 for f in kpii::scan_cell(cell, header, &self.opts) {
                     let v = &cell[f.start..f.end];
                     self.add(&f, v, hk, &|| place(ri, ci));
@@ -441,6 +443,22 @@ impl Collector {
             }
         }
     }
+}
+
+/// The digits of a whole number, however a program wrote it down. `None` for a number with
+/// a fraction, and past 2^53, where a float no longer holds every digit.
+pub(crate) fn whole(v: f64) -> Option<String> {
+    (v.fract() == 0.0 && v.abs() <= 9_007_199_254_740_992.0).then(|| format!("{v:.0}"))
+}
+
+/// The digits of a cell whose text is a whole number written as a float: a program that
+/// read `9001011234567` as a number writes `9001011234567.0` or `9.001011234567E12`.
+fn float_cell(cell: &str) -> Option<String> {
+    let t = cell.trim();
+    if !t.starts_with(|c: char| c.is_ascii_digit()) || !t.contains(['.', 'E', 'e']) {
+        return None;
+    }
+    t.parse().ok().and_then(whole)
 }
 
 /// `A1`-style name of a cell (row and column from 0).

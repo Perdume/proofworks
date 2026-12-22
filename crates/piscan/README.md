@@ -14,7 +14,9 @@ nothing else.
 - [kpii](../kpii) finds the values; table cells are read with their column
   header as context.
 - [xlsxread](../xlsxread) and [xlslegacy](../xlslegacy) read workbooks (`.xlsx`,
-  `.xls` BIFF, Excel 2003 XML, HTML saved as `.xls`), hidden sheets included.
+  `.xls` BIFF, Excel 2003 XML, HTML saved as `.xls`), hidden sheets included. A
+  whole number is read by its digits, however it is stored (`9.001011234568E12`)
+  or shown (`9,001,011,234,568`).
 - [doctext](../doctext) reads `.docx`, `.hwpx` and `.odt` (tracked deletions
   included, they are still in the file); [hwp5read](../hwp5read) reads `.hwp`;
   [pdfpages](../pdfpages) and [pdftext](../pdftext) read PDF text, lines and

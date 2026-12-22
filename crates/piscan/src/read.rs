@@ -178,15 +178,15 @@ pub(crate) fn csv_rows(text: &str) -> Vec<Vec<String>> {
 
 // ---- spreadsheets
 
-/// The text a cell holds for finding: what Excel shows, unless that lost
-/// digits (a 13-digit number shows as `9.00101E+12`): then the stored digits.
-fn sheet_cell(display: &str, raw_number: Option<&str>) -> String {
-    match raw_number {
-        Some(raw) => {
-            let d = |s: &str| s.chars().filter(char::is_ascii_digit).collect::<String>();
-            if !display.contains(['E', 'e']) && d(display) == d(raw) { display.to_string() } else { raw.to_string() }
-        }
-        None => display.to_string(),
+/// The text a number cell holds for finding: what Excel shows when that is the number's own
+/// digits (`010203-4123453` through the format `000000-0000000`), else its digits, as the
+/// display may have lost some (`9.00101E+12`) or have commas between them.
+fn sheet_cell(display: &str, v: f64, raw: &str) -> String {
+    let shown: String = display.chars().filter(char::is_ascii_digit).collect();
+    match crate::whole(v) {
+        Some(n) if shown.trim_start_matches('0') != n || display.contains(',') => n,
+        None if shown != raw.chars().filter(char::is_ascii_digit).collect::<String>() => raw.to_string(),
+        _ => display.to_string(),
     }
 }
 
@@ -233,7 +233,7 @@ fn xlsx(parts: &[(String, Vec<u8>)], s: &Settings) -> FileReport {
                     .map(|row| {
                         row.iter()
                             .map(|c| match &c.value {
-                                xlsxread::Value::Num(_, raw) => sheet_cell(&c.display, Some(raw)),
+                                xlsxread::Value::Num(v, raw) => sheet_cell(&c.display, *v, raw),
                                 xlsxread::Value::Str(t) => t.clone(),
                                 _ => c.display.clone(),
                             })
@@ -274,7 +274,7 @@ fn xls(bytes: &[u8], s: &Settings) -> FileReport {
                     .map(|row| {
                         row.iter()
                             .map(|c| match &c.value {
-                                xlslegacy::Value::Num(_, raw) => sheet_cell(&c.display, Some(raw)),
+                                xlslegacy::Value::Num(v, raw) => sheet_cell(&c.display, *v, raw),
                                 xlslegacy::Value::Str(t) => t.clone(),
                                 _ => c.display.clone(),
                             })
