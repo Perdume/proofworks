@@ -35,6 +35,10 @@ func kind(err error) string {
 		return "invalid_host_character"
 	case m == "missing ']' in host":
 		return "missing_bracket"
+	case strings.HasPrefix(m, "invalid host: ParseAddr("):
+		return "invalid_host"
+	case m == "invalid IP-literal":
+		return "invalid_ip_literal"
 	case strings.HasPrefix(m, "invalid port"):
 		return "invalid_port"
 	case m == "net/url: invalid userinfo":

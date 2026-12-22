@@ -55,7 +55,7 @@ fn python_urljoin_matches_cpython() {
 
 #[test]
 fn go_resolve_reference_matches_go() {
-    check("go ResolveReference vs go1.24", go_reading, |c| &c.3);
+    check("go ResolveReference vs go1.24.13", go_reading, |c| &c.3);
 }
 
 /// The strict RFC 3986 algorithm and Go agree wherever Go's decoding and

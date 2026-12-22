@@ -24,7 +24,7 @@
 //!   `String`, which decodes and re-encodes the path and rejects bad escapes.
 //!
 //! Both are byte-exact against the real interpreters on a recorded corpus of
-//! 10,421 pairs (`tests/join.rs`) and on fresh random pairs (`make live`).
+//! 10,480 pairs (`tests/join.rs`) and on fresh random pairs (`make live`).
 //!
 //! The crate is `#![no_std]` (only `alloc` is required), forbids
 //! non-memory-safe code, and has zero external dependencies.

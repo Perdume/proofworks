@@ -1,5 +1,5 @@
 //! Go 1.24 `net/url`: `url.Parse(base)`, `url.Parse(ref)`,
-//! `base.ResolveReference(ref).String()` (`src/net/url/url.go` of go1.24.7),
+//! `base.ResolveReference(ref).String()` (`src/net/url/url.go` of go1.24.13),
 //! the way Go HTTP clients follow a redirect and Go programs resolve links.
 //!
 //! `ResolveReference` is RFC 3986 §5.2 on the *escaped* path, but around it
@@ -8,9 +8,15 @@
 //! the scheme is lower-cased, an empty reference keeps the base's fragment,
 //! a scheme followed by a rootless path (`mailto:x`) is an opaque URL, and
 //! `Parse` rejects control characters, a bad `%` escape, a colon in the first
-//! segment of a relative path, an invalid host character or port, and
-//! userinfo outside its character set. [`resolve_reference`] reproduces all of
-//! it on bytes, as Go strings are bytes.
+//! segment of a relative path, an invalid host character or port, brackets
+//! around anything but an IPv6 address, and userinfo outside its character
+//! set. [`resolve_reference`] reproduces all of it on bytes, as Go strings are
+//! bytes.
+//!
+//! The bracket check came with a patch release: go1.24.7 still read
+//! `//[v1.x]/` and `//[1.2.3.4]/` as hosts. From then on the 1.24 line also
+//! drops what stands before the bracket (`http://a[::1]/` has the host
+//! `[::1]`), which newer Go lines refuse.
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -31,6 +37,11 @@ pub enum GoErrorKind {
     InvalidHostChar,
     /// `missing ']' in host`
     MissingBracket,
+    /// `invalid host: ParseAddr("..."): ...` (brackets around something that
+    /// is no IP address, an IPvFuture such as `[v1.x]` included).
+    InvalidHost,
+    /// `invalid IP-literal` (an IPv4 address in brackets).
+    InvalidIpLiteral,
     /// `invalid port ":.." after host`
     InvalidPort,
     /// `net/url: invalid userinfo`
@@ -47,6 +58,8 @@ impl GoErrorKind {
             GoErrorKind::Escape => "invalid_escape",
             GoErrorKind::InvalidHostChar => "invalid_host_character",
             GoErrorKind::MissingBracket => "missing_bracket",
+            GoErrorKind::InvalidHost => "invalid_host",
+            GoErrorKind::InvalidIpLiteral => "invalid_ip_literal",
             GoErrorKind::InvalidPort => "invalid_port",
             GoErrorKind::InvalidUserinfo => "invalid_userinfo",
         }
@@ -61,6 +74,8 @@ impl GoErrorKind {
             GoErrorKind::Escape => "invalid URL escape",
             GoErrorKind::InvalidHostChar => "invalid character in host name",
             GoErrorKind::MissingBracket => "missing ']' in host",
+            GoErrorKind::InvalidHost => "invalid host: the brackets do not hold an IPv6 address",
+            GoErrorKind::InvalidIpLiteral => "invalid IP-literal",
             GoErrorKind::InvalidPort => "invalid port after host",
             GoErrorKind::InvalidUserinfo => "net/url: invalid userinfo",
         }
@@ -305,21 +320,110 @@ fn valid_userinfo(s: &[u8]) -> bool {
     })
 }
 
+/// `parseIPv4Fields` of `net/netip`: four decimal numbers up to 255 with a dot
+/// between them and no leading zero.
+fn is_ipv4(s: &[u8]) -> bool {
+    let mut fields = 0;
+    s.split(|&c| c == b'.').all(|field| {
+        fields += 1;
+        let value = field.iter().fold(0u32, |v, c| v.saturating_mul(10).saturating_add(u32::from(c.wrapping_sub(b'0'))));
+        !field.is_empty() && field.iter().all(u8::is_ascii_digit) && (field.len() == 1 || field[0] != b'0') && value <= 255
+    }) && fields == 4
+}
+
+/// `parseIPv6` of `net/netip`: eight groups of up to four hex digits, one run
+/// of zero groups written `::`, the last two groups as an IPv4 address if so
+/// written, and a zone after `%`.
+fn is_ipv6(s: &[u8]) -> bool {
+    let mut s = match find(s, b'%') {
+        Some(i) if i + 1 == s.len() => return false,
+        Some(i) => &s[..i],
+        None => s,
+    };
+    let mut groups = 0;
+    let mut ellipsis = false;
+    if let Some(rest) = s.strip_prefix(b"::") {
+        ellipsis = true;
+        s = rest;
+        if s.is_empty() {
+            return true;
+        }
+    }
+    while groups < 8 {
+        let digits = s.iter().take_while(|c| c.is_ascii_hexdigit()).count();
+        if digits == 0 || digits > 4 {
+            return false;
+        }
+        if s.get(digits) == Some(&b'.') {
+            if (!ellipsis && groups != 6) || groups > 6 || !is_ipv4(s) {
+                return false;
+            }
+            groups += 2;
+            s = &[];
+            break;
+        }
+        groups += 1;
+        s = &s[digits..];
+        if s.is_empty() {
+            break;
+        }
+        if s[0] != b':' || s.len() == 1 {
+            return false;
+        }
+        s = &s[1..];
+        if s[0] == b':' {
+            if ellipsis {
+                return false;
+            }
+            ellipsis = true;
+            s = &s[1..];
+            if s.is_empty() {
+                break;
+            }
+        }
+    }
+    // `::` stands for at least one group.
+    s.is_empty() && ellipsis == (groups < 8)
+}
+
+/// What `netip.ParseAddr` makes of the text between the brackets, and what
+/// `parseHost` makes of that.
+fn check_bracketed(name: &[u8]) -> Result<(), GoErrorKind> {
+    match name.iter().find(|c| matches!(c, b'.' | b':' | b'%')) {
+        Some(b'.') if is_ipv4(name) => Err(GoErrorKind::InvalidIpLiteral),
+        Some(b':') if is_ipv6(name) => Ok(()),
+        _ => Err(GoErrorKind::InvalidHost),
+    }
+}
+
 fn parse_host(host: &[u8]) -> Result<Vec<u8>, GoErrorKind> {
-    if host.first() == Some(&b'[') {
-        let Some(i) = rfind(host, b']') else {
+    if let Some(open) = rfind(host, b'[') {
+        let Some(close) = rfind(host, b']') else {
             return Err(GoErrorKind::MissingBracket);
         };
-        if !valid_optional_port(&host[i + 1..]) {
+        // A `[` after the last `]` is caught here too: it is no port.
+        let port = &host[close + 1..];
+        if !valid_optional_port(port) {
             return Err(GoErrorKind::InvalidPort);
         }
-        if let Some(zone) = find_sub(&host[..i], b"%25") {
-            let mut out = unescape(&host[..zone], Mode::Host)?;
-            out.extend(unescape(&host[zone..i], Mode::Zone)?);
-            out.extend(unescape(&host[i..], Mode::Host)?);
-            return Ok(out);
-        }
-    } else if let Some(i) = rfind(host, b':') {
+        let name = &host[open + 1..close];
+        let name = match find_sub(name, b"%25") {
+            Some(zone) => {
+                let mut out = unescape(&name[..zone], Mode::Host)?;
+                out.extend(unescape(&name[zone..], Mode::Zone)?);
+                out
+            }
+            None => unescape(name, Mode::Host)?,
+        };
+        check_bracketed(&name)?;
+        // host[..open] is dropped, as in Go.
+        let mut out = alloc::vec![b'['];
+        out.extend(name);
+        out.push(b']');
+        out.extend_from_slice(port);
+        return Ok(out);
+    }
+    if let Some(i) = rfind(host, b':') {
         if !valid_optional_port(&host[i..]) {
             return Err(GoErrorKind::InvalidPort);
         }

@@ -1,6 +1,6 @@
 //! url_resolve:
 //! - oracle: every pair of uriref's join corpus (research/uriref/join: real
-//!   CPython 3.13 urljoin and go1.24.7 ResolveReference answers) goes through
+//!   CPython 3.13 urljoin and go1.24.13 ResolveReference answers) goes through
 //!   the tool, grouped by base as a client would send it; the python and go
 //!   answers must be the recorded ones, the whatwg and rfc3986 answers those
 //!   of urlguard and uriref::resolve, and every result must match the schema.
@@ -85,7 +85,7 @@ fn recorded_joins_through_the_tool() {
         i = j;
     }
     println!(
-        "oracle: url_resolve: {checked} recorded pairs in {calls} calls, python answers = CPython 3.13 urljoin and go answers = go1.24.7 ResolveReference on every pair, {disagree} with readers that disagree"
+        "oracle: url_resolve: {checked} recorded pairs in {calls} calls, python answers = CPython 3.13 urljoin and go answers = go1.24.13 ResolveReference on every pair, {disagree} with readers that disagree"
     );
 }
 
