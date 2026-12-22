@@ -82,8 +82,23 @@ THR_1을, AND 하나로 THR_5를 만들 수 있는 것이 있다"와 같다. 특
 4단계가 이를 확인한다). 접두는 로그에 그 접두의 완료 줄이 있을 때만 반박으로 세고, 접두 하나짜리 작업은 여기에 종료 코드
 20("해 없음")과 `NONE <= 17` 줄까지 있어야 한다. 1스레드 탐색은 결정적이다: 같은 접두를 다른 머신에서 다시 돌리면 노드 수와
 통계 줄이 로그와 같다(`rerun_prefixes.py`, 예: 접두 179). 따라서 M(5) >= 18이고, CE 9개 네트워크가 있으므로 M(5) = 18이다.
-이 하한은 탐색 프로그램과 METHOD.md 규칙의 정확성에 기댄다(하한 17과 달리 DRAT 경로는 아직 없다). {2,3,4}의 15개 회로는
+이 하한은 탐색 프로그램과 METHOD.md 규칙의 정확성에 기댄다. 탐색과 코드를 공유하지 않는 두 번째 증명은 바로 아래 LRAT 분할이다. {2,3,4}의 15개 회로는
 100분(2스레드) 탐색에서 나오지 않았다(`logs/m5_234_N15_timeout.log`).
+
+**M(5) >= 18의 두 번째 증명: LRAT 분할** (`prove_sort5_split.sh`, `certs/SORT5_split.cert`, `check_split.py`).
+탐색기와 코드를 공유하지 않는다. 위 "17이 되는 조건"을 SAT 하나로 옮겼다(`split_cnf.py 5 15`): `sort_cnf.py`의 {2,3,4}
+15개 인스턴스(대칭 깨기, 입력을 2개까지 고정한 제한 개수 세기, 인증된 표 줄만)에 "신호 두 개 이하의 OR가 THR_1"과
+"신호 두 개 이하의 AND가 THR_5"를 더했다(변수 54,928, 절 187,676). 15개짜리 {2,3,4} 회로는 최적이므로
+(M_5({2,3,4}) >= 15, `SORT5_lb17.cert`) `sort_cnf.py`의 규칙이 그런 회로 하나를 남기고, 두 조건은 입력 치환과 게이트
+순서에 불변이며 쌍대화는 둘을 맞바꾼다. 따라서 이 CNF가 UNSAT이면 M(5) >= 18이다. `split_selftest.sh`: n = 3, 4에서
+M(n) - 3개는 UNSAT, M(n) - 2개는 SAT이고 해를 풀면 맞는 회로다(n = 5, 16개도 SAT: kissat 약 2분, `SPLIT_SLOW=1 SOLVER=kissat`).
+
+둘째·셋째 게이트의 피연산자와 종류로 나눈 잎 399개(`split_cubes.py`)를 CaDiCaL 3.1.0이 모두 반박했고, LRAT 증명마다
+lrat-check가 VERIFIED를 냈다. 어려운 잎의 증명은 파이프로 쓰는 동안 검사해 디스크에 두지 않았다(`run_cubes_stream.sh`,
+파일로 쓴 실행과 같은 해시). 257개는 각 1초 안, 나머지 142개는 개당 중앙값 1,727초, 최대 14,830초이고 풀이 합계는
+101 CPU시간(검사는 풀이와 동시에), LRAT 증명은 합계 829 GB다. 잎 399개의 부정을 기저 CNF에 더한 덮개 식도
+반박·검사했다(잎이 모든 경우를 덮음). `check_split.py`가 표·기저 CNF·잎을 다시 만들어 기록의 식 해시를 모두 맞추고,
+`--solve M`이면 덮개와 빠른 잎 M개를 다시 풀어 검사한다.
 
 DRAT 두 번째 경로(`prove_table.sh`, 탐색기와 코드 공유 없음): 각 항목의 h = 값-1 ... |J| 인스턴스("정확히 h개
 연산이 J를 계산", 표의 더 작은 항목을 기수 제약으로 넣음)를 kissat로 반박하고 drat-trim으로 검사했다. m <= 4 표
@@ -117,4 +132,6 @@ python3 rerun_prefixes.py ./msearch3 logs/sort5_N17_2026-12-18.log 179   # 로�
 python3 check_circuit.py 5 all circuits/n5_1,2,3,4,5_g18.txt
 ../prove_table.sh TABLE.txt /tmp/drat 5             # 표의 DRAT (certs/TABLE.cert, n = 5 큰 항목은 시간 제한)
 ../prove_sort5_lb17.sh /tmp/lb17                     # M(5) >= 17 DRAT 사슬 (certs/SORT5_lb17.cert, 약 1.5시간)
+python3 ../check_split.py ../certs/SORT5_split.cert --solve 3   # M(5) >= 18 두 번째 증명: 식 해시 대조, 덮개와 잎 3개 재검사
+../prove_sort5_split.sh /tmp/split 4                 # 두 번째 증명 전체 재현(풀이만 약 100 CPU시간)
 ```

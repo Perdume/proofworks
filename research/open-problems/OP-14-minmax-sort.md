@@ -35,4 +35,4 @@ M(n) < 2 x (최적 CE 수)인 n이 있으면 SIMD 소형 정렬 커널이 짧아
 ## 4. 완료 기준
 
 - M(5) 확정(또는 시도한 큐브·시간·남은 인스턴스 목록) + README 표 갱신. 중단 규칙: 8시간.
-- 2026-12-18: M(5) = 18 확정(함수 수준 탐색, `research/minmax-sort/README.md`). 남은 것은 DRAT 같은 두 번째 증명, sort6 이상, 부분 문제.
+- 2026-12-18: M(5) = 18 확정(함수 수준 탐색, `research/minmax-sort/README.md`). 탐색과 코드를 공유하지 않는 두 번째 증명(SAT 인코딩을 큐브 399개로 나눠 모두 LRAT 검사, `research/minmax-sort/certs/SORT5_split.cert`)도 끝났다. 남은 것은 sort6 이상과 부분 문제(M_5({2,3,4})가 15인지 16인지).
