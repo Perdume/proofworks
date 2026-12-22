@@ -3,7 +3,7 @@
 
 use std::io::{self, BufRead, Write};
 
-use crate::json::{self, arr, b, n, obj, s, strs, Json};
+use crate::json::{self, arr, b, n, obj, s, strs, Json, ParseError};
 use crate::{Run, Server, Tool, ToolResult, SUPPORTED_PROTOCOL_VERSIONS};
 
 /// Protocol revisions, oldest first (so `>=` reads "has the feature").
@@ -198,10 +198,16 @@ impl Server {
         if text.bytes().all(|c| matches!(c, b' ' | b'\t' | b'\r' | b'\n')) {
             return None;
         }
-        let reply = match json::parse(text) {
+        // A value that no `Json` holds does not keep the rest of the line from
+        // being read: the sender waits for an answer with the id of its request.
+        let (parsed, refusal) = match json::parse(text) {
+            Err(e @ (ParseError::LoneSurrogate | ParseError::NotADouble)) => (json::parse_with_stand_ins(text), Some(e.to_string())),
+            parsed => (parsed, None),
+        };
+        let reply = match parsed {
             Err(e) => Some(error_response(None, (PARSE_ERROR, format!("Parse error: {e}"), None))),
-            Ok(Json::Array(batch)) => self.batch(batch),
-            Ok(message) => self.message(message),
+            Ok(Json::Array(batch)) => self.batch(batch, refusal.as_deref()),
+            Ok(message) => self.message(message, refusal.as_deref()),
         };
         reply.map(|r| json::to_string(&r))
     }
@@ -250,11 +256,11 @@ impl Server {
     }
 
     /// A JSON-RPC batch (2025-03-26 allowed them; accepted for any client).
-    fn batch(&mut self, messages: Vec<Json>) -> Option<Json> {
+    fn batch(&mut self, messages: Vec<Json>, refusal: Option<&str>) -> Option<Json> {
         if messages.is_empty() {
             return Some(invalid_request(None, "empty batch"));
         }
-        let replies: Vec<Json> = messages.into_iter().filter_map(|m| self.message(m)).collect();
+        let replies: Vec<Json> = messages.into_iter().filter_map(|m| self.message(m, refusal)).collect();
         if replies.is_empty() {
             None
         } else {
@@ -262,9 +268,22 @@ impl Server {
         }
     }
 
-    fn message(&mut self, message: Json) -> Option<Json> {
+    /// `refusal` is why the line was read with stand-ins: a request in it is
+    /// answered with that error and not carried out.
+    fn message(&mut self, message: Json, refusal: Option<&str>) -> Option<Json> {
         if !matches!(message, Json::Object(_)) {
             return Some(invalid_request(None, "a message must be a JSON object"));
+        }
+        if let Some(why) = refusal {
+            // Something may stand in for the id itself, which is then lost.
+            let lost = match json::get(&message, "id") {
+                Some(Json::Null) => true,
+                Some(Json::String(id)) => id.contains('\u{fffd}'),
+                _ => false,
+            };
+            if lost {
+                return Some(invalid_request(None, why));
+            }
         }
         let id = match json::get(&message, "id") {
             None => None,
@@ -285,6 +304,9 @@ impl Server {
         // progress and anything unknown. Requests run to completion one at a
         // time, so a cancellation always arrives too late to matter.
         let id = id?;
+        if let Some(why) = refusal {
+            return Some(invalid_request(Some(id), why));
+        }
         let empty = Json::Object(Vec::new());
         let params = match json::get(&message, "params") {
             None | Some(Json::Null) => &empty,
