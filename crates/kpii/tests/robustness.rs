@@ -56,16 +56,21 @@ fn linear_time() {
         "1-", "1 ", "12.", "@", "a@", "a.", "님", "가 1 ", "로 1, ", "010-", "[이름_", "：", "::", "1:", "0-1-", "성명: ", "－", "1－", "1\u{200b}",
         "\u{a0}", "1 - ", "1\n", "１", "900101 ", "900101-\n", "\u{a0}－", "\"", "번호 900101-1234568 ",
     ];
+    // the best of three runs: other programs may be at work beside this one
+    let time = |t: &str| {
+        let run = |_| {
+            let t0 = Instant::now();
+            let _ = scan(t, &o);
+            t0.elapsed().as_secs_f64()
+        };
+        (0..3).map(run).fold(f64::INFINITY, f64::min)
+    };
     let mut worst = 0f64;
     for p in pats {
         let small = p.repeat(200_000 / p.len());
         let big = p.repeat(800_000 / p.len());
-        let t0 = Instant::now();
-        let _ = scan(&small, &o);
-        let a = t0.elapsed().as_secs_f64();
-        let t1 = Instant::now();
+        let (a, b) = (time(&small), time(&big));
         let f = scan(&big, &o);
-        let b = t1.elapsed().as_secs_f64();
         let m = mask(&big, &f, Style::Token);
         let _ = restore(&m.text, &m.table);
         let mbs = big.len() as f64 / 1e6 / b;
