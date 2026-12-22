@@ -35,6 +35,7 @@ What is already known, so that nothing below is claimed twice:
 median of 7. The 18-gate case was split into 2,657 sub-problems (2,546 cubes and 111 cover
 CNFs), each refuted with a checked proof; 14.7 CPU-hours on 4 cores (section 2.3).
 Whether 19 operations suffice is open; the best known program has 20.
+Write-up with the proofs of the encoder's lemmas: `paper/median7.tex` (`paper/README.md`).
 
 **MAJ_7 >= 18 (2026-12-09, OP-01).** No min/max program with 17 or fewer operations returns the
 median of 7 (first step, `MAJ7_lb17.cert`, used s(3,6) >= 14; the second uses s(3,6) = 15). The plain encoding did not get there: kissat ran "exactly 17/18/19 gates" for
