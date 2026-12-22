@@ -170,7 +170,12 @@ need_php() {
 need_dotnet() {
   command -v dotnet >/dev/null || unverified "dotnet not found (pinned .NET SDK $ORACLE_DOTNET)"
   local v
-  v="$(dotnet --version 2>/dev/null)"
+  # dotnet takes the newest SDK installed unless a global.json above the working
+  # directory asks for a line.
+  if [ -n "$(dotnet --list-sdks | grep "^$ORACLE_DOTNET\.")" ]; then
+    printf '{"sdk":{"version":"%s.100","rollForward":"latestFeature"}}\n' "$ORACLE_DOTNET" >"$TMP/global.json"
+  fi
+  v="$(cd "$TMP" && dotnet --version 2>/dev/null)"
   pin_check dotnet "$v" "$ORACLE_DOTNET"
   ORACLES+=(".NET SDK $v")
 }
