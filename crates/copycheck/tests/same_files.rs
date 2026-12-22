@@ -7,8 +7,10 @@ use common::*;
 use copycheck::{Check, Input, Options, check, json, xlsx};
 use std::collections::BTreeSet;
 
-const REPORT: &str = "나는 이 책을 읽고 주인공이 끝까지 친구를 믿은 까닭을 오래 생각했다. 거짓말을 한 친구를 다시 믿는 일은 어렵다.";
-const OTHER: &str = "도서관에서 고른 소설은 바닷가 마을 이야기였다. 등대를 지키는 할머니의 말투가 우리 할머니와 닮아서 좋았다.";
+const REPORT: &str =
+    "나는 이 책을 읽고 주인공이 끝까지 친구를 믿은 까닭을 오래 생각했다. 거짓말을 한 친구를 다시 믿는 일은 어렵다.";
+const OTHER: &str =
+    "도서관에서 고른 소설은 바닷가 마을 이야기였다. 등대를 지키는 할머니의 말투가 우리 할머니와 닮아서 좋았다.";
 
 fn names(c: &Check) -> Vec<&str> {
     c.docs.iter().map(|d| d.name.as_str()).collect()
@@ -23,7 +25,10 @@ fn the_same_file_in_two_students_archives() {
     let inputs =
         [Input::new("20101 김하나.zip", &a), Input::new("20102 이두리.zip", &b), Input::new("20103 박세찬.zip", &c3)];
     let c = check(&inputs, &[], &Options::default());
-    assert_eq!(names(&c), ["20101 김하나.zip/독후감.txt", "20102 이두리.zip/독후감.txt", "20103 박세찬.zip/독후감.txt"]);
+    assert_eq!(
+        names(&c),
+        ["20101 김하나.zip/독후감.txt", "20102 이두리.zip/독후감.txt", "20103 박세찬.zip/독후감.txt"]
+    );
     assert_eq!(c.pairs.len(), 1);
     assert!((c.pairs[0].a, c.pairs[0].b) == (0, 2) && c.identical(&c.pairs[0]) && c.same_file(&c.pairs[0]));
     assert_eq!(c.same_files, [["20101 김하나.zip/독후감.txt", "20103 박세찬.zip/독후감.txt"]]);
@@ -82,7 +87,8 @@ fn files_with_nothing_to_compare() {
     assert!(c.pairs.is_empty());
     let mut got = c.same_files.clone();
     got.sort();
-    let want: [&[&str]; 3] = [&["김하나.jpg", "이두리.jpg"], &["김하나.pdf", "박세찬.pdf", "이두리.pdf"], &["김하나.txt", "이두리.txt"]];
+    let want: [&[&str]; 3] =
+        [&["김하나.jpg", "이두리.jpg"], &["김하나.pdf", "박세찬.pdf", "이두리.pdf"], &["김하나.txt", "이두리.txt"]];
     assert_eq!(got, want);
     let line = json::line(&c, &[], false);
     assert!(json_ok(&line));

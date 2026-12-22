@@ -4,7 +4,7 @@
 //!
 //! Adapted from doccompare's `input.rs` (this bundle cannot depend on doccompare: both export
 //! the same WASM symbols). The differences: tracked changes are always accepted (the text as
-//! submitted), page headers and footers are left out (they are a page's margin, not the
+//! submitted), page headers and footers are kept apart (they are a page's margin, not the
 //! student's writing), and footnotes and endnotes come after the body.
 
 use doctext::{Block, Doc, NoteKind, Para, Table};
@@ -153,6 +153,10 @@ pub struct Loaded {
     /// The text compared: paragraphs one per line, table rows as tab-separated cells,
     /// footnotes and endnotes after the body; page headers and footers left out.
     pub text: String,
+    /// The page headers left out of `text`, each once (in a PDF, the lines found running).
+    pub headers: Vec<String>,
+    /// The page footers left out of `text`, each once.
+    pub footers: Vec<String>,
     /// Text encoding of a text file (`utf-8`, `cp949`, ...).
     pub encoding: Option<&'static str>,
     /// What the reader left out or changed, in Korean.
@@ -215,6 +219,24 @@ pub fn text_of(doc: &Doc) -> String {
         body.extend(notes);
     }
     body.join("\n")
+}
+
+/// The texts of the page headers or footers in a document, each once.
+fn margins(blocks: &[Block], kind: NoteKind) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for b in blocks {
+        let Block::Note(n) = b else { continue };
+        let inner = match n.kind == kind {
+            true => vec![text_of(&Doc { blocks: n.blocks.clone(), ..Doc::default() })],
+            false => margins(&n.blocks, kind),
+        };
+        for t in inner {
+            if !out.contains(&t) {
+                out.push(t);
+            }
+        }
+    }
+    out
 }
 
 fn blocks_text(blocks: &[Block], out: &mut Vec<String>, notes: &mut Vec<String>) {
@@ -327,6 +349,8 @@ fn read(bytes: &[u8]) -> Result<Loaded, LoadError> {
         return Ok(Loaded {
             format: Format::Pdf,
             text: text_of(&r.doc),
+            headers: r.headers,
+            footers: r.footers,
             encoding: None,
             warnings,
             unread,
@@ -360,6 +384,8 @@ fn read(bytes: &[u8]) -> Result<Loaded, LoadError> {
     Ok(Loaded {
         format: Format::Txt,
         text,
+        headers: Vec::new(),
+        footers: Vec::new(),
         encoding: Some(det.encoding.name()),
         warnings: Vec::new(),
         unread: None,
@@ -447,7 +473,16 @@ fn load_package(bytes: &[u8]) -> Result<Loaded, LoadError> {
         _ => Format::Odt,
     };
     let pictures = names.iter().filter(|n| is_picture(n)).count();
-    Ok(Loaded { format, text: text_of(&doc), encoding: None, warnings, unread: None, pictures })
+    Ok(Loaded {
+        format,
+        text: text_of(&doc),
+        headers: margins(&doc.blocks, NoteKind::Header),
+        footers: margins(&doc.blocks, NoteKind::Footer),
+        encoding: None,
+        warnings,
+        unread: None,
+        pictures,
+    })
 }
 
 fn hwp_blocks(blocks: &[hwp5read::Block], out: &mut Vec<Block>) {
@@ -473,8 +508,15 @@ fn hwp_blocks(blocks: &[hwp5read::Block], out: &mut Vec<Block>) {
                 };
                 out.push(Block::Note(doctext::Note { kind, label: n.label.clone(), blocks }));
             }
-            // a page's margin, not the student's writing
-            hwp5read::Block::HeaderFooter(_) => {}
+            hwp5read::Block::HeaderFooter(h) => {
+                let mut blocks = Vec::new();
+                hwp_blocks(&h.blocks, &mut blocks);
+                let kind = match h.kind {
+                    hwp5read::MarginKind::Header => NoteKind::Header,
+                    hwp5read::MarginKind::Footer => NoteKind::Footer,
+                };
+                out.push(Block::Note(doctext::Note { kind, label: String::new(), blocks }));
+            }
             hwp5read::Block::Image(_) => {}
         }
     }
@@ -486,6 +528,8 @@ fn from_hwp(d: hwp5read::Document) -> Loaded {
     let warnings = d.warnings.iter().map(|w| w.message.clone()).collect();
     Loaded {
         format: Format::Hwp,
+        headers: margins(&blocks, NoteKind::Header),
+        footers: margins(&blocks, NoteKind::Footer),
         text: text_of(&Doc { blocks, ..Doc::default() }),
         encoding: None,
         warnings,

@@ -43,7 +43,8 @@ pub fn pdf_sized(w: f64, h: f64, pages: &[String]) -> Vec<u8> {
     objs.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
     objs.push(format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), pages.len()).into_bytes());
     objs.push(
-        b"<< /Type /Font /Subtype /Type0 /BaseFont /Batang /Encoding /UniKS-UCS2-H /DescendantFonts [4 0 R] >>".to_vec(),
+        b"<< /Type /Font /Subtype /Type0 /BaseFont /Batang /Encoding /UniKS-UCS2-H /DescendantFonts [4 0 R] >>"
+            .to_vec(),
     );
     objs.push(
         b"<< /Type /Font /Subtype /CIDFontType0 /BaseFont /Batang /DW 1000 /W [1 95 500] /CIDSystemInfo << /Registry (Adobe) /Ordering (Korea1) /Supplement 1 >> >>"

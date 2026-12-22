@@ -51,7 +51,11 @@ pub fn workbook(c: &Check) -> Vec<u8> {
         let note = if c.same_file(p) {
             String::from("파일이 통째로 똑같음")
         } else if c.identical(p) {
-            String::from(if c.whole(p) { "글 전체가 같음" } else { "읽은 글자는 모두 같음(그림은 비교하지 않음)" })
+            String::from(if c.whole(p) {
+                "글 전체가 같음"
+            } else {
+                "읽은 글자는 모두 같음(그림은 비교하지 않음)"
+            })
         } else if let Some(v) = p.via {
             format!("다른 글({})을 거친 베끼기일 수 있음", name(v))
         } else {

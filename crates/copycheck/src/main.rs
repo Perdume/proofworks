@@ -150,7 +150,11 @@ fn text_report(c: &Check, out: &mut dyn Write) -> std::io::Result<()> {
     if c.docs.len() < 2 {
         writeln!(out, "읽은 과제가 {}개뿐이라 비교하지 못했어요.", c.docs.len())?;
     } else if c.pairs.is_empty() {
-        let none = if c.ok() { "같은 구간이 있는 짝은 없어요" } else { "읽은 글에는 같은 구간이 있는 짝이 없어요" };
+        let none = if c.ok() {
+            "같은 구간이 있는 짝은 없어요"
+        } else {
+            "읽은 글에는 같은 구간이 있는 짝이 없어요"
+        };
         writeln!(out, "과제 {}개를 비교했어요{excluded}. {none}.", c.docs.len())?;
     } else {
         writeln!(out, "과제 {}개를 비교했어요{excluded}. 같은 구간이 있는 짝 {}쌍:", c.docs.len(), c.pairs.len())?;

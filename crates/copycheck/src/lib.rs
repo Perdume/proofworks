@@ -105,7 +105,7 @@ pub struct Skipped {
 pub struct Handout {
     pub name: String,
     pub format: Format,
-    /// Its normalized characters.
+    /// Its normalized characters, page headers and footers included.
     pub chars: usize,
     /// What of the file could not be read and so was not left out ([`Loaded::unread`]).
     pub unread: Option<String>,
@@ -241,6 +241,19 @@ fn same_files(files: &[Unpacked]) -> Vec<Vec<String>> {
     out
 }
 
+/// The texts left out with an excluded file: its text, and its page headers and footers with
+/// the letters of the text next to them. In a one-page PDF of a form they are lines like any
+/// other, above and below its text.
+fn left_out(l: &Loaded, o: &simdoc::Options) -> Vec<String> {
+    let body: Vec<char> = simdoc::normalize(&l.text, o).0.chars().collect();
+    let first: String = body.iter().take(o.k).collect();
+    let last: String = body[body.len().saturating_sub(o.k)..].iter().collect();
+    let mut out = vec![l.text.clone()];
+    out.extend(l.headers.iter().map(|h| format!("{h}\n{first}")));
+    out.extend(l.footers.iter().map(|f| format!("{last}\n{f}")));
+    out
+}
+
 /// Reads every file and compares every assignment with every other.
 ///
 /// `inputs` are the assignments (files or ZIP archives of them); `handouts` the texts everyone
@@ -258,17 +271,15 @@ pub fn check(inputs: &[Input], handouts: &[Input], opts: &Options) -> Check {
         handouts_skipped: Vec::new(),
         ignored: 0,
     };
-    let letters = |l: &Loaded| simdoc::normalize(&l.text, &opts.compare).0.chars().count();
-    let read = |data: Result<Cow<[u8]>, LoadError>| {
-        let l = input::load(&data?)?;
-        if letters(&l) == 0 { Err(LoadError::Empty) } else { Ok(l) }
-    };
+    let letters = |s: &String| simdoc::normalize(s, &opts.compare).0.chars().count();
+    let read = |data: Result<Cow<[u8]>, LoadError>| input::load(&data?);
     let mut budget = MAX_UNPACKED;
     for Unpacked { name, data } in files(handouts, &mut budget, &mut c.ignored) {
-        match read(data) {
-            Ok(l) => {
-                c.corpus.exclude(&l.text);
-                c.handouts.push(Handout { name, format: l.format, chars: letters(&l), unread: l.unread });
+        match read(data).map(|l| (l.headers.iter().chain(&l.footers).chain([&l.text]).map(letters).sum(), l)) {
+            Ok((0, _)) => c.handouts_skipped.push(Skipped { name, error: LoadError::Empty }),
+            Ok((chars, l)) => {
+                left_out(&l, &opts.compare).iter().for_each(|t| c.corpus.exclude(t));
+                c.handouts.push(Handout { name, format: l.format, chars, unread: l.unread });
             }
             Err(error) => c.handouts_skipped.push(Skipped { name, error }),
         }
@@ -279,6 +290,7 @@ pub fn check(inputs: &[Input], handouts: &[Input], opts: &Options) -> Check {
         c.same_files.iter().enumerate().flat_map(|(i, g)| g.iter().map(move |n| (n.clone(), i))).collect();
     for Unpacked { name, data } in given {
         match read(data) {
+            Ok(l) if letters(&l.text) == 0 => c.skipped.push(Skipped { name, error: LoadError::Empty }),
             Ok(l) => {
                 c.corpus.add(&name, &l.text);
                 c.docs.push(Doc {

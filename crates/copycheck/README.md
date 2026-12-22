@@ -70,7 +70,8 @@ Each text is normalized by simdoc (NFC, letters and digits only, case and width 
 k-grams of 12 characters, and winnowed with a window of 8: two texts that share 19 normalized
 characters or more in a row share a fingerprint. The texts of the excluded files go in first and
 every one of their k-grams is removed from every essay (P25: removing only their fingerprints
-leaked 20+ false pairs out of 40 essays). A pair is shown when it shares 2 fingerprints or more,
+leaked 20+ false pairs out of 40 essays), their page headers and footers too: a one-page PDF of a
+form does not say which of its lines are the margin. A pair is shown when it shares 2 fingerprints or more,
 or a passage of 19 characters or more (`--min-shared`); its passages are the maximal shared runs,
 mapped back to the original text (bytes, UTF-16 for the page, lines). A pair whose shared text is
 all also in a third essay that shares more with each of them is marked as going through it.

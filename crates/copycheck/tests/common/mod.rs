@@ -149,16 +149,30 @@ pub fn zip(entries: &[(String, Vec<u8>)], utf8: bool) -> Vec<u8> {
     z.finish(b"")
 }
 
-/// A document package (a ZIP archive) with one more entry.
-pub fn with_entry(package: &[u8], name: &str, data: &[u8]) -> Vec<u8> {
+/// The entries of a document package (a ZIP archive).
+pub fn entries(package: &[u8]) -> Vec<(String, Vec<u8>)> {
     let a = zipkit::read::Archive::open(package).unwrap();
-    let mut entries: Vec<(String, Vec<u8>)> = a
-        .entries
+    a.entries
         .iter()
         .map(|e| (String::from_utf8(e.name.clone()).unwrap(), a.extract(package, e, 1 << 24).unwrap()))
-        .collect();
-    entries.push((name.to_string(), data.to_vec()));
-    zip(&entries, true)
+        .collect()
+}
+
+/// A document package with one more entry.
+pub fn with_entry(package: &[u8], name: &str, data: &[u8]) -> Vec<u8> {
+    let mut all = entries(package);
+    all.push((name.to_string(), data.to_vec()));
+    zip(&all, true)
+}
+
+/// A document package with the first `from` in the part `name` replaced by `to`.
+pub fn with_edit(package: &[u8], name: &str, from: &str, to: &str) -> Vec<u8> {
+    let mut all = entries(package);
+    let part = &mut all.iter_mut().find(|(n, _)| n == name).unwrap_or_else(|| panic!("no {name}")).1;
+    let s = String::from_utf8(std::mem::take(part)).unwrap();
+    assert!(s.contains(from), "{from} not in {name}");
+    *part = s.replacen(from, to, 1).into_bytes();
+    zip(&all, true)
 }
 
 /// The class file `name.ext`: committed fixtures, the .hwp from the writer.

@@ -19,6 +19,8 @@
 #              read in part, in every format
 #            - same files: one file from two students (two archives, two folders, two scans) is
 #              kept, named apart and said
+#            - handout: a form's page header and footer (docx, hwpx, odt, hwp, PDF) are left out
+#              of one-page PDFs of it
 #            - properties: simdoc's P25 corpus in random formats and archives = simdoc on the
 #              raw texts, passage for passage; 60 random classes give exactly their planted
 #              copies (as written, spaces removed, other punctuation), whatever the order

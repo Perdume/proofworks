@@ -13,6 +13,7 @@ use crate::input::LoadError;
 use doctext::{Block, Doc, Para, Table};
 use pdfpages::{Dict, Obj};
 use pdftext::{BBox, Encoding, FontInput, FontKind, FormInput, GState, ImageInput, PageInput, Resources, WItem};
+use std::collections::BTreeSet;
 
 /// Deepest form XObject nesting copied into a page (pdftext follows 8).
 const DEPTH: usize = 8;
@@ -28,6 +29,9 @@ pub struct Read {
     pub unmapped: u64,
     /// Running header, footer and page number lines left out.
     pub running: usize,
+    /// The running header lines left out, each once, and the running footer lines.
+    pub headers: Vec<String>,
+    pub footers: Vec<String>,
 }
 
 /// Reads the text of a PDF file.
@@ -79,9 +83,9 @@ pub fn read(bytes: &[u8]) -> Result<Read, LoadError> {
         return Err(if scanned.is_empty() { LoadError::PdfEmpty } else { LoadError::PdfScanned });
     }
     let pictures = pages.iter().filter(|p| !p.lines.is_empty() && p.cover >= 0.05).count();
-    let running = drop_running_lines(&mut pages);
+    let (running, headers, footers) = drop_running_lines(&mut pages);
     let blocks = paragraphs(&pages, breaks_inside_words(&pdf));
-    Ok(Read { doc: Doc { blocks, ..Doc::default() }, pages: n, scanned, pictures, unmapped, running })
+    Ok(Read { doc: Doc { blocks, ..Doc::default() }, pages: n, scanned, pictures, unmapped, running, headers, footers })
 }
 
 // ---- pdfpages objects -> pdftext's page input
@@ -296,8 +300,9 @@ fn picture_pages(pages: &[PageLines]) -> Vec<usize> {
 
 /// Running headers and footers: the first and last lines of a page that are page numbers
 /// (`3`, `- 3 -`, `3 / 12`, `3쪽`), or that recur, digits aside, at the top or the bottom of
-/// at least half of the pages (and two).
-fn drop_running_lines(pages: &mut [PageLines]) -> usize {
+/// at least half of the pages (and two). They are dropped; how many there were, and the texts
+/// of the headers and of the footers.
+fn drop_running_lines(pages: &mut [PageLines]) -> (usize, Vec<String>, Vec<String>) {
     let shape = |s: &str| -> String {
         let t: String =
             s.chars().filter(|c| !c.is_whitespace()).map(|c| if c.is_ascii_digit() { '#' } else { c }).collect();
@@ -338,12 +343,14 @@ fn drop_running_lines(pages: &mut [PageLines]) -> usize {
         total >= 2 && counts.iter().any(|(t, s, n)| *t == top && s == k && *n >= 2 && *n * 2 >= total)
     };
     let mut dropped = 0;
+    let (mut headers, mut footers) = (BTreeSet::new(), BTreeSet::new());
     for p in pages.iter_mut() {
         let mut drop = Vec::new();
         for top in [true, false] {
             if let Some(i) = edge(p, top) {
                 let t = &p.lines[i].text;
                 if page_number(t) || many(top, &shape(t)) {
+                    if top { &mut headers } else { &mut footers }.insert(t.clone());
                     drop.push(i);
                 }
             }
@@ -354,7 +361,7 @@ fn drop_running_lines(pages: &mut [PageLines]) -> usize {
             p.lines.remove(i);
         }
     }
-    dropped
+    (dropped, headers.into_iter().collect(), footers.into_iter().collect())
 }
 
 fn inside(b: &BBox, t: &BBox) -> bool {

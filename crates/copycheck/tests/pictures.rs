@@ -13,11 +13,7 @@ use common::*;
 use copycheck::{Check, Input, LoadError, Options, check, input, json};
 
 fn two(a: &[u8], b: &[u8], ext: &str) -> Check {
-    check(
-        &[Input::new(&format!("가.{ext}"), a), Input::new(&format!("나.{ext}"), b)],
-        &[],
-        &Options::default(),
-    )
+    check(&[Input::new(&format!("가.{ext}"), a), Input::new(&format!("나.{ext}"), b)], &[], &Options::default())
 }
 
 /// A picture over the whole page.
