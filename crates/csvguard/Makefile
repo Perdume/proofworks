@@ -7,14 +7,15 @@
 #   wasm         the library builds for wasm32-unknown-unknown without std
 #   test         cargo test --release:
 #                - corpus: the eight reader models reproduce the recorded behaviour of
-#                  the real readers on 320,064 generated documents (digest per 1,024)
+#                  the real readers on 320,066 generated documents (digest per 1,024)
 #                - verbatim: every input of up to 8 bytes over a , " CR LF 0xFF parses
 #                  and prints back to itself; written tables read back exactly
 #                - rfc4180: the clear cases of RFC 4180 section 2
 #                - portable: every document of up to 6 characters over 12 symbols, and
 #                  every corpus document, that passes check() is read as its RFC 4180
-#                  table by all eight models (default and strict profiles); each rule's
-#                  examples are misread by exactly the readers the rule names
+#                  table by all eight models (default and strict profiles); so are 128
+#                  random tables with blanks and U+FEFF where a pandas chunk starts; each
+#                  rule's examples are misread by exactly the readers the rule names
 #                - format: random tables formatted, read back by all eight models,
 #                  canonical; refusals are justified
 #                - conformance: the models return what the real readers returned on
@@ -29,14 +30,15 @@
 # verify-full (needs go, node v22 + npm, python 3.13 + pip, ruby, php, cargo, and network
 # for the first oracle build, which installs the pinned pandas):
 #   oracles      build the pinned real readers (research/csvguard/oracles)
-#   record       re-run the eight real readers on the 320,064 corpus documents and
+#   record       re-run the eight real readers on the 320,066 corpus documents and
 #                require the digests in tests/data/oracle-record.tsv (oracle drift)
 #   conformance  the real readers still return what conformance/cases.jsonl records
 #   portable     the real readers (not the models) read every portable document of up
-#                to 6 characters over 12 symbols and 15,000 formatter outputs as their
-#                RFC 4180 tables (default and strict profiles), and misread each rule's
-#                examples exactly as the rule says
-#   deep         the exhaustive tests one symbol deeper (7 characters, 9 bytes)
+#                to 6 characters over 12 symbols, 15,000 formatter outputs and 64 tables
+#                with a pandas chunk boundary as their RFC 4180 tables (default and strict
+#                profiles), and misread each rule's examples exactly as the rule says
+#   deep         the exhaustive tests one symbol deeper (7 characters, 9 bytes), and 2,048
+#                tables with a pandas chunk boundary
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -60,7 +62,7 @@ wasm:
 	@echo 'csvguard: wasm32-unknown-unknown no_std build ok'
 
 LOG := $(ROOT)/target/csvguard-test.log
-SUMMARY := (oracle record|verbatim|writer|rfc4180|exhaustive|oracle corpus|rules|field limit|format|conformance|robustness|linear time|lint summary|memory)
+SUMMARY := (oracle record|verbatim|writer|rfc4180|exhaustive|oracle corpus|chunk boundaries|rules|field limit|format|conformance|robustness|linear time|lint summary|memory)
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p csvguard -- --nocapture --test-threads 4 > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }

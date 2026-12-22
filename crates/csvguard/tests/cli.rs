@@ -75,7 +75,7 @@ fn read_prints_json_lines() {
 fn explain_and_readers() {
     let (code, out, _) = run(&["explain"], b"");
     assert_eq!(code, 0);
-    assert_eq!(out.lines().count(), 18);
+    assert_eq!(out.lines().count(), 19);
     let (code, out, _) = run(&["explain", "x01"], b"");
     assert_eq!(code, 0);
     assert!(out.starts_with("X01 backslash before a quote inside a quoted field\n"));

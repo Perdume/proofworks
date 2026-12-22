@@ -57,7 +57,7 @@ def main():
             for o in run.ORACLES:
                 why = differs(o, res[o][k], it["table"], it["brk"], strict)
                 if why:
-                    bad.append(f"{it['set']} {it['doc']!r} ({'strict' if strict else 'default'}): {o} {why}")
+                    bad.append(f"{it['set']} {it['doc'][:300]!r} ({'strict' if strict else 'default'}): {o} {why[:300]}")
     for (s, p), n in sorted(checked.items()):
         print(f"{s:10} {p:7} {n:7} portable documents x 8 real readers")
     for rule, (named, seen) in sorted(rules.items()):

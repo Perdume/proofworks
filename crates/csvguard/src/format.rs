@@ -9,7 +9,7 @@
 //! The output is canonical: formatting the table that [`crate::parse`] reads from it gives
 //! the same bytes again.
 
-use crate::portable::{FIELD_LIMIT, Profile, Rule, Violation, check};
+use crate::portable::{FIELD_LIMIT, Profile, Rule, Violation, check, chunk_at_bom, chunk_in_blanks};
 use crate::writer::{needs_quotes, write_field};
 use alloc::vec::Vec;
 use core::fmt;
@@ -137,8 +137,9 @@ where
         if found.is_empty() {
             return Ok(out);
         }
-        // Only papaparse's delimiter guess can be helped by quoting more.
-        if found.iter().any(|v| v.rule != Rule::P01) {
+        // Quoting more helps against papaparse's delimiter guess, and moves the text after it
+        // away from where a data chunk of pandas starts.
+        if found.iter().any(|v| !matches!(v.rule, Rule::P01 | Rule::S02)) {
             return Err(FormatError::Violations(found));
         }
         last = found;
@@ -166,6 +167,11 @@ fn must_quote(v: &[u8], row: usize, field: usize, width: usize, opts: FormatOpti
         || (row == 0 && field == 0 && v.starts_with("\u{feff}".as_bytes()))
 }
 
+/// pandas would lose blanks or a U+FEFF of the value, written unquoted at byte `at`.
+fn cut_by_pandas(v: &[u8], row: usize, field: usize, at: usize) -> bool {
+    (field == 0 && chunk_in_blanks(v, at).is_some()) || (row == 0 && chunk_at_bom(v, at).is_some())
+}
+
 /// Quoting the value does not hand PHP's backslash escape a quote.
 fn can_quote(v: &[u8]) -> bool {
     !v.ends_with(b"\\") && !v.windows(2).any(|w| w == b"\\\"")
@@ -182,11 +188,12 @@ fn write<F: AsRef<[u8]>>(table: &[Vec<F>], width: usize, opts: FormatOptions, qu
             let v = row.get(j).map_or(empty, |v| v.as_ref());
             let quote = must_quote(v, i, j, width, opts)
                 || (can_quote(v)
-                    && match quoting {
-                        Quoting::Minimal => false,
-                        Quoting::Delimiters => v.iter().any(|b| b"\t|;\x1e\x1f".contains(b)),
-                        Quoting::All => true,
-                    });
+                    && (cut_by_pandas(v, i, j, out.len())
+                        || match quoting {
+                            Quoting::Minimal => false,
+                            Quoting::Delimiters => v.iter().any(|b| b"\t|;\x1e\x1f".contains(b)),
+                            Quoting::All => true,
+                        }));
             write_field(&mut out, v, quote);
         }
         if !(opts.strict && i + 1 == table.len()) {

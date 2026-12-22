@@ -33,6 +33,7 @@ the next, with no error on either side.
 | 15 | Ruby | `"a,,c\n"` | the empty field is `nil` | `""` |
 | 16 | five readers | `"\ufeffid,name\n1,x\n"` | Python, Go, csv-parse, Ruby and PHP keep the BOM: the first header is `\ufeffid`, so a lookup of `id` fails | pandas, Rust csv, papaparse drop it |
 | 17 | csv-parse | `"\"a\"\0b,c\n"` | text after a closing quote is accepted when it starts with NUL (`"a"xb` is an error) | |
+| 18 | pandas | `"   a,b\n" * 40000` | row 37,450 loses a blank: `"  a"`. The blank is the last byte of a 262,144-byte chunk, and to read a line that starts with blanks pandas goes back no further than the start of the next chunk | `"   a"` |
 
 ## The same file, many readings
 
@@ -58,20 +59,21 @@ the next, with no error on either side.
 
 ## What a portable CSV file must avoid
 
-`csvguard check` turns the findings into 18 rules (`csvguard explain` lists them with the
+`csvguard check` turns the findings into 19 rules (`csvguard explain` lists them with the
 readers each one trips). A file that passes is read as its RFC 4180 table by all eight
 readers. This was checked on the models for every document of up to 6 characters over
 `a , " LF CR space TAB \ ; NUL é U+FEFF` (3,257,437 documents, 460,557 of them portable) and
-on the 320,064 corpus documents, and on the **real readers** for all 460,557 portable short
-documents and 15,000 formatter outputs: 0 disagreements. Each rule's examples are misread by
-exactly the readers the rule names, on the real readers too.
+on the 320,066 corpus documents and 128 random tables with a chunk boundary of pandas, and
+on the **real readers** for all 460,557 portable short documents, 15,000 formatter outputs
+and 64 such tables: 0 disagreements. Each rule's examples are misread by exactly the readers
+the rule names, on the real readers too.
 
 ## Numbers
 
-* 8 reader models, each reproducing its real reader on 320,064 generated documents (rows,
+* 8 reader models, each reproducing its real reader on 320,066 generated documents (rows,
   fields, nulls and error kinds; 64-bit digest per 1,024 documents).
 * The models include pandas' tokenizer down to its data chunks of 262,144 bytes
-  (finding 5 comes from them), papaparse's line-ending and delimiter guesses, Ruby's row-separator
+  (findings 5 and 18 come from them), papaparse's line-ending and delimiter guesses, Ruby's row-separator
   detection and PHP's `fgetcsv` state machine.
 
 ## Status upstream

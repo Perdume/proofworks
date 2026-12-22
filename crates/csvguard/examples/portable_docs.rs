@@ -76,6 +76,19 @@ fn main() {
             n += 1;
         }
     }
+    // Tables that are awkward where a data chunk of pandas starts; those that break S02 alone
+    // are its examples.
+    let mut n = 0;
+    while n < 64 {
+        let doc = corpus::chunk_doc(&mut r);
+        let found = check(doc.as_bytes(), Profile::default());
+        if found.is_empty() {
+            out.write_all(line("chunk", &doc, None).as_bytes()).unwrap();
+            n += 1;
+        } else if found.iter().all(|v| v.rule == Rule::S02) {
+            out.write_all(line("example", &doc, Some(Rule::S02)).as_bytes()).unwrap();
+        }
+    }
     for rule in Rule::ALL {
         for ex in rule.examples() {
             if let Ok(doc) = std::str::from_utf8(ex) {

@@ -1,14 +1,16 @@
 //! The portable profile against the eight reader models.
 //!
 //! Soundness: every document that [`csvguard::check`] passes is read by every model as the
-//! RFC 4180 table ([`csvguard::parse`]), with no error (up to the two allowances of the
+//! RFC 4180 table ([`csvguard::parse`]), with no error (up to the three allowances of the
 //! default profile). Checked on every document of up to 6 characters over an alphabet of
-//! the characters that matter, and on the 320,064 documents of the oracle corpus.
+//! the characters that matter, on the 320,066 documents of the oracle corpus, and on random
+//! tables that are awkward where a data chunk of pandas starts.
 //!
 //! Each rule is also shown to be needed: its example breaks only that rule, and every
 //! reader the rule names reads the example differently.
 mod support;
 
+use csvguard::portable::PANDAS_CHUNK;
 use csvguard::{Dialect, Profile, Reading, Rule, check, parse};
 use std::thread;
 use support::corpus;
@@ -69,6 +71,17 @@ fn disagreeing(doc: &str, profile: Profile) -> Vec<(Dialect, String)> {
         .collect()
 }
 
+/// The document for a message; of a long one, what is around the start of pandas' chunks.
+fn show(doc: &str) -> String {
+    if doc.len() <= 400 {
+        return format!("{doc:?}");
+    }
+    let around = |chunk: usize| &doc.as_bytes()[chunk - 30..doc.len().min(chunk + 30)];
+    let chunks = (PANDAS_CHUNK..doc.len()).step_by(PANDAS_CHUNK);
+    let parts: Vec<_> = chunks.map(|chunk| String::from_utf8_lossy(around(chunk))).collect();
+    format!("{} bytes, ... {parts:?} ...", doc.len())
+}
+
 /// Checks soundness of both profiles on `docs`, in parallel; returns (documents, portable
 /// under default, portable under strict) and panics with the first counterexamples.
 fn soundness(docs: &[String]) -> (usize, usize, usize) {
@@ -92,8 +105,9 @@ fn soundness(docs: &[String]) -> (usize, usize, usize) {
                                 ok += 1
                             }
                             for (d, why) in disagreeing(doc, profile) {
+                                let why: String = why.chars().take(200).collect();
                                 if bad.len() < 20 {
-                                    bad.push(format!("{doc:?} (strict {strict}): {} {why}", d.id()));
+                                    bad.push(format!("{} (strict {strict}): {} {why}", show(doc), d.id()));
                                 }
                             }
                         }
@@ -127,6 +141,38 @@ fn portable_documents_read_alike_corpus() {
     println!("oracle corpus: {n} documents, {ok} portable ({ok_strict} strictly), all read alike by the eight models");
 }
 
+/// Whether `doc` breaks S02 and nothing else; pandas alone must then read another table.
+fn cut_by_pandas(doc: &str) -> bool {
+    let found = check(doc.as_bytes(), Profile::default());
+    let cut = !found.is_empty() && found.iter().all(|v| v.rule == Rule::S02);
+    if cut {
+        let off: Vec<Dialect> = disagreeing(doc, Profile::default()).into_iter().map(|(d, _)| d).collect();
+        assert_eq!(off, [Dialect::Pandas], "{}: {found:?}", show(doc));
+    }
+    cut
+}
+
+#[test]
+fn portable_documents_read_alike_at_chunk_boundaries() {
+    let deep = std::env::var("CSVGUARD_DEPTH").is_ok();
+    let (mut n, mut ok, mut ok_strict, mut cut) = (0, 0, 0, 0);
+    for batch in 0..if deep { 32 } else { 2 } {
+        let doc = |i: u64| corpus::chunk_doc(&mut corpus::Rng::new(0xC40C + batch * 64 + i));
+        let docs: Vec<String> = (0..64).map(doc).collect();
+        let found = soundness(&docs);
+        (n, ok, ok_strict) = (n + found.0, ok + found.1, ok_strict + found.2);
+        cut += thread::scope(|s| {
+            let parts: Vec<_> =
+                docs.chunks(16).map(|part| s.spawn(|| part.iter().filter(|doc| cut_by_pandas(doc)).count())).collect();
+            parts.into_iter().map(|part| part.join().unwrap()).sum::<usize>()
+        });
+    }
+    println!(
+        "chunk boundaries: {n} tables, {ok} portable ({ok_strict} strictly), all read alike by the eight models; {cut} break S02 alone, all misread by pandas alone"
+    );
+    assert!(ok > n / 2 && ok_strict > n / 8 && cut > n / 8);
+}
+
 #[test]
 fn every_rule_is_needed() {
     for rule in Rule::ALL {
@@ -143,8 +189,8 @@ fn every_rule_is_needed() {
                 off.extend(disagreeing(text, profile).into_iter().map(|(d, _)| d));
             }
         }
-        if rule == Rule::U01 || rule == Rule::S01 {
-            continue; // the models take text; S01 is field_limit below
+        if matches!(rule, Rule::U01 | Rule::S01 | Rule::S02) {
+            continue; // the models take text; S01 and S02 are field_limit and chunk_boundary below
         }
         off.sort();
         off.dedup();
@@ -165,6 +211,38 @@ fn field_limit() {
     assert_eq!(found, [Rule::S01]);
     let off: Vec<Dialect> = disagreeing(&over, Profile::default()).into_iter().map(|(d, _)| d).collect();
     assert_eq!(off, Rule::S01.readers());
+}
+
+#[test]
+fn chunk_boundary() {
+    let found = |doc: &str| -> Vec<String> {
+        let found = check(doc.as_bytes(), Profile::default());
+        found.iter().map(|v| format!("{}:{} {}", v.line, v.column, v.rule)).collect()
+    };
+    // Blanks at the start of a record, the first of them the last byte of the chunk.
+    let blanks = "   a,b\n".repeat(40_000);
+    assert!(blanks[PANDAS_CHUNK..].starts_with("  a,b\n"));
+    assert_eq!(found(&blanks), ["37450:2 S02"]);
+    assert!(cut_by_pandas(&blanks));
+    // A U+FEFF in the first record, in quotes too.
+    let text = "한".repeat(PANDAS_CHUNK / 3); // one byte short of a chunk
+    for bom in [format!("{text}a\u{feff}b,c\n"), format!("\"{text}\u{feff}b\",c\n")] {
+        assert!(bom[PANDAS_CHUNK..].starts_with("\u{feff}b"));
+        assert_eq!(found(&bom), ["1:87383 S02"]);
+        assert!(cut_by_pandas(&bom));
+    }
+    // The U+FEFF in a later record; blanks inside a record, after the start of the chunk, or
+    // in quotes: nothing is lost. (The document, and its second chunk.)
+    for (doc, chunk) in [
+        (format!("a,b\n{}\u{feff}b,c\n", &text[3..]), "\u{feff}b,c\n"),
+        (format!("{text}   b,c\n"), "  b,c\n"),
+        (format!("a,b\n{},c\n   a,b\n", &text[6..]), "   a,b\n"),
+        (format!("a,b\n{},c\n\"   a\",b\n", &text[9..]), " a\",b\n"),
+    ] {
+        assert_eq!(&doc[PANDAS_CHUNK..], chunk);
+        assert_eq!(found(&doc), [""; 0], "{}", show(&doc));
+        assert_eq!(disagreeing(&doc, Profile::default()), [], "{}", show(&doc));
+    }
 }
 
 #[test]

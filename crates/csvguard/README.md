@@ -78,13 +78,14 @@ dependencies and builds for `wasm32-unknown-unknown`; the binary needs `std`.
   `a , " CR LF 0xFF` prints back to itself, and the writer's output for random tables reads
   back exactly.
 * **Faithful models.** Each model returns the same rows, fields, nulls and error kind as
-  its real reader on 320,064 generated documents (`tests/corpus.rs`, digests recorded from
+  its real reader on 320,066 generated documents (`tests/corpus.rs`, digests recorded from
   the real readers by `research/csvguard/record.py`).
 * **Portable means portable.** A document that passes `check` is read as its RFC 4180
   table by all eight: checked on the models for every document of up to 6 characters over
-  12 symbols (3,257,437 documents) and all corpus documents, and on the real readers for
-  the 460,557 portable short documents and 15,000 `fmt` outputs. [SPEC.md](SPEC.md) states
-  the profile and the argument.
+  12 symbols (3,257,437 documents), all corpus documents and 128 random tables with blanks
+  and U+FEFF where pandas starts on its next 262,144 bytes, and on the real readers for the
+  460,557 portable short documents, 15,000 `fmt` outputs and 64 such tables.
+  [SPEC.md](SPEC.md) states the profile and the argument.
 * **fmt is safe.** Its output passes `check` (it is checked before it is returned), is read
   back as the input table by all eight models, and is canonical.
 * **Linear time.** `parse`, `check`, the eight models and `lint_summary` take time in
@@ -98,8 +99,8 @@ dependencies and builds for `wasm32-unknown-unknown`; the binary needs `std`.
 ## Conformance suite
 
 [conformance/cases.jsonl](conformance/cases.jsonl): 43 named inputs (RFC 4180 section 2,
-each finding, each rule) with what each real reader returned, the RFC 4180 table and the
-rules `check` reports. `research/csvguard/conformance.py` regenerates it from the real
+each finding and rule that a short input shows) with what each real reader returned, the
+RFC 4180 table and the rules `check` reports. `research/csvguard/conformance.py` regenerates it from the real
 readers; `tests/conformance.rs` holds the models to it. Another CSV implementation can use
 it to see which reader it behaves like.
 
@@ -119,4 +120,5 @@ one symbol deeper.
   (pandas' `skip_blank_lines=False`, csv-parse's `relax_quotes`, ...) are other readers.
 * pandas 3.1 may read a local file of 5 MB or more, named by its path, in several threads
   at once (`_read_csv_parallel`). The model is of the serial reader, which pandas uses for
-  a buffer, for a smaller file and wherever the parallel read gives up.
+  a buffer, for a smaller file and wherever the parallel read gives up. Rule S02 is about
+  that reader too: the threads do not read in chunks.

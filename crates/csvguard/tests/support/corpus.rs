@@ -187,6 +187,10 @@ pub fn big_docs() -> Vec<String> {
         format!("é{}\u{feff}y\n", x(262_142)),
         // Rows of three-byte characters: byte 262,144 is the second one of a character.
         "이름,전화\n".repeat(20_000),
+        // Rows that start with blanks: every chunk starts after one or two blanks of a row, and
+        // pandas loses those.
+        "   a,b\n".repeat(40_000),
+        "     이름,전화\n".repeat(30_000),
     ];
     // Many rows with awkward content across pandas' 262,144-byte chunk boundary: a
     // quoted line break, a lone-CR line followed by a whitespace line, blank lines.
@@ -224,4 +228,87 @@ pub fn big_docs() -> Vec<String> {
         docs.push(d);
     }
     docs
+}
+
+/// Pieces of the values that [`chunk_doc`] puts where a chunk starts.
+const EDGE_TOKENS: &[&str] = &[" ", "  ", "\t", "\u{feff}", "\u{feff}", "a", "é", "한글", ",", "\n", "\""];
+
+/// A table that is awkward where pandas' second or third data chunk starts (every 262,144
+/// bytes): rows that start with blanks, and U+FEFF, also inside a first row that is longer
+/// than the chunk. The text before is of one to four bytes a character.
+pub fn chunk_doc(r: &mut Rng) -> String {
+    const CHUNK: usize = 262_144;
+    let letter = *r.pick(&["x", "é", "한", "😀"]);
+    let brk = *r.pick(&["\n", "\n", "\r\n"]);
+    let strict = r.chance(40); // empty values quoted, no line break at the end
+    // In a first row that long, so many fields that none is over Python's field limit.
+    let first = if r.chance(40) { CHUNK * (1 + r.below(2)) - r.below(8) } else { 0 };
+    let long = first.div_ceil(131_000 * letter.len());
+    let cols = long.max(1 + r.below(4));
+    let cell = |r: &mut Rng, v: String| {
+        let blank = v.chars().all(|c| c == ' ' || c == '\t');
+        if v.contains([',', '\n', '"']) || (cols == 1 && blank) || (strict && v.is_empty()) || r.chance(10) {
+            format!("\"{}\"", v.replace('"', "\"\""))
+        } else {
+            v
+        }
+    };
+    let edge = |r: &mut Rng| -> String { (0..r.below(5)).map(|_| *r.pick(EDGE_TOKENS)).collect() };
+    let row = |r: &mut Rng, out: &mut String| {
+        for j in 0..cols {
+            let blanks = if j == 0 && r.chance(60) { &"    \t    "[r.below(9)..] } else { "" };
+            let v = format!("{blanks}{}", edge(r));
+            out.push_str(if j > 0 { "," } else { "" });
+            out.push_str(&cell(r, v));
+        }
+        out.push_str(brk);
+    };
+    // Rows of text, the last one made to end at byte `to`.
+    let fill = |r: &mut Rng, out: &mut String, to: usize| {
+        while to - out.len() > 8_000 {
+            if r.chance(10) {
+                row(r, out);
+            }
+            let text = letter.repeat(1 + r.below(6_000 / (cols * letter.len())));
+            out.push_str(&vec![text; cols].join(","));
+            out.push_str(brk);
+        }
+        out.push_str(&"z,".repeat(cols - 1));
+        out.push_str(&"z".repeat(to - out.len() - brk.len()));
+        out.push_str(brk);
+    };
+    let mut out = String::new();
+    if first > 0 {
+        for f in 1..=long {
+            let quote = if r.chance(30) { "\"" } else { "" };
+            out.push_str(if f > 1 { "," } else { "" });
+            out.push_str(quote);
+            let end = first * f / long;
+            out.push_str(&letter.repeat((end - out.len()) / letter.len()));
+            out.push_str(&"z".repeat(end - out.len()));
+            if f == long {
+                (0..1 + r.below(4)).for_each(|_| out.push_str(r.pick(&[" ", "\u{feff}", "\u{feff}", "a", "한"])));
+            }
+            out.push_str(quote);
+        }
+        for _ in long..cols {
+            let v = edge(r);
+            out.push(',');
+            out.push_str(&cell(r, v));
+        }
+        out.push_str(brk);
+    } else {
+        let to = CHUNK - r.below(8);
+        fill(r, &mut out, to);
+    }
+    (0..r.below(4)).for_each(|_| row(r, &mut out));
+    if r.chance(30) {
+        let to = ((out.len() + 1_000) / CHUNK + 1) * CHUNK - r.below(8);
+        fill(r, &mut out, to);
+        (0..1 + r.below(4)).for_each(|_| row(r, &mut out));
+    }
+    if strict {
+        out.truncate(out.len() - brk.len());
+    }
+    out
 }

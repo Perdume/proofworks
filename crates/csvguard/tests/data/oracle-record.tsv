@@ -1,4 +1,4 @@
-# csvguard oracle record: 320064 documents from tests/support/corpus.rs
+# csvguard oracle record: 320066 documents from tests/support/corpus.rs
 # Python 3.13.18 csv | pandas 3.1.2 | Go 1.24.7 encoding/csv | Rust csv 1.3.1 | papaparse 5.7.1 | csv-parse 6.1.0 | Ruby 3.3.6 csv 3.2.8 | PHP 8.3.6 fgetcsv
 # per family, per chunk of 1024 documents: SHA-256 (first 64 bits) of each reader's results (record.py serialize())
 # family	first	count	python	pandas	go	rust	papaparse	csv-parse	ruby	php
@@ -317,4 +317,4 @@ mutant	23552	448	d9406c95a8d27169	20f3ad198b7759ab	f872b4fb93976b62	97cfdae46ad0
 long	0	1024	1ad18895bbb6ecaf	d88cdc4d022eedad	3fa1441e27ead197	f71e2225c26d1c9e	55af977c5753e21f	1bad4b78edeed765	b036ddba9a5b3dd3	82f6311194f16b9e
 long	1024	1024	61b799113a74a7ca	db4a1795342a1bf4	4e2aabadaf3005ba	f0893251bdf2a04a	d899a5cb3888c5b8	4c08fb77b5504fa9	48ed250357f301df	ba52504f36a2656a
 long	2048	952	9c474b2b08447a1d	34c235890aaafdaf	120e31e81ffd8753	68a27daf7b460a74	c21d6d301f9bb0ac	578511395e02f54e	00279d98db2125a5	3f064a8a96ce1626
-big	0	11	b75c88c1480b3ba9	dc405ba47bf0e24a	27e5f0815bd361bd	60df9ecbc26ae76f	05d2a2e0115d12fe	156903a0d9a08179	22de5a19f1ed9448	4be6b20f285f1182
+big	0	13	4a020f2281af19ae	c95059b11df0129e	744b6f1edc450bf7	37ee7e1aa5bddb98	6b6986093107ed8d	2019eacae86cb3bb	0001df8f24fed15f	bac0c96af2579bab
