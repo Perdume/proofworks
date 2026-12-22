@@ -2,8 +2,9 @@
 // list, build a message with the column chips and a particle chip, download it and compare
 // with the CLI byte for byte; then the offered fix (an emoji and a one-form particle), another
 // header row, an e-mail list with a subject and a CSV download, a table pasted from Excel,
-// the copy button, files that cannot be read after a sheet was chosen, and a list with two
-// columns of phone numbers. Fails on any network request, console error or page error.
+// the copy button, files that cannot be read after a sheet was chosen, a list with two
+// columns of phone numbers, and a cell Excel would run. Fails on any network request, console
+// error or page error.
 // usage: node e2e.mjs <dist dir> <mailmerge binary> <fixtures dir> [screenshot dir]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -160,6 +161,17 @@ for (const edition of ['mailmerge.html', 'mailmerge.artifact.html']) {
   await page.selectOption('#to', '보호자 휴대폰');
   await until(() => document.querySelector('#msgs .who').textContent.includes('010-3333-4444'));
   check(!(await page.textContent('#findings')).includes('골라 주세요'), 'one is chosen');
+  steps++;
+
+  // 8. a cell Excel would run gets a mark in the CSV, and the page says so
+  const memo = path.join(tmp, '메모.csv');
+  fs.writeFileSync(memo, '이름,휴대폰,메모\n김민수,010-1111-2222,=1+1\n');
+  await page.setInputFiles('#in', memo);
+  await until(() => document.querySelector('#file-line').textContent.includes('메모.csv'));
+  await page.fill('#tpl', '{이름}님 안녕하세요');
+  await firstText('김민수님 안녕하세요');
+  check((await download('#get-csv', memo, '메모 문구.csv')).toString().endsWith(",'=1+1\r\n"), 'the cell is marked');
+  check((await page.textContent('#status')).includes('1칸'), 'marked cells: ' + await page.textContent('#status'));
   steps++;
 
   check(requests.length === 0, `${edition}: network requests: ${requests.join(', ')}`);

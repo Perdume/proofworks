@@ -12,6 +12,8 @@
 #              general findings and, per person, the line, recipient, SMS/LMS, bytes, rule ids
 #              and text the generator computed with its own rules; both output files read
 #              back to the same messages; the page operation gives the same bytes
+#            - lists: two columns of phone numbers, dates in the heading row, people without a
+#              number, rows a filter hides, cells a spreadsheet would run
 #            - robust: every list cut at 40 lengths and bit-flipped 40 times, 300 random
 #              templates (byte counts, the offered fix has no one-form particle and nothing a
 #              phone cannot show), 200 pasted tables: no panic; 10,000 people in < 10 s
@@ -28,8 +30,9 @@
 #            cells but the byte count, header frozen and filtered) and shown by LibreOffice,
 #            the CSV read by Python's csv module, all equal to expect.tsv; byte counts = cp949
 #   e2e      both editions in Chromium from file://: chips build a message, the offered fix,
-#            another header row, e-mail with a subject, a pasted table, copy; 4 downloads =
-#            CLI bytes; 0 network requests, 0 console errors
+#            another header row, e-mail with a subject, a pasted table, copy, files that
+#            cannot be read, two columns of phone numbers, a cell Excel would run; 10 downloads
+#            = CLI bytes; 0 network requests, 0 console errors
 
 SHELL := /bin/bash
 CARGO ?= cargo
