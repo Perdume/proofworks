@@ -448,6 +448,30 @@ fn digits_next_to_a_name() {
     months("digits next to a name", &cases);
 }
 
+#[test]
+fn the_sender_and_the_memo_both_name_people() {
+    let two = "이름,보호자,회비\n김민수,,30000\n이영희,박지영,30000\n";
+    let nobody = "김민수 0/30000 안 냄, 이영희 0/30000 안 냄";
+    let both = "김민수 30000/30000 냄, 이영희 30000/30000 냄";
+    let mut cases: Vec<(String, &str, String)> = Vec::new();
+    // who sent it and whom it is for: someone has to say which
+    for (who, memo) in
+        [("김민수", "이영희 회비"), ("이영희맘", "김민수"), ("박지영", "김민수 3월"), ("김민수", "박지영")]
+    {
+        cases.push((st(&[(who, memo, "30000")]), two, format!("{nobody} | {who}?김민수+이영희")));
+        cases.push((st(&[(who, memo, "60000")]), two, format!("{both} | {who}=김민수+이영희")));
+    }
+    // the same person twice, a stranger's name with a person's, a memo that names nobody
+    for (who, memo) in
+        [("이영희", "이영희 회비"), ("박지영", "이영희"), ("박도현", "이영희 3월"), ("이영희", "3월 회비")]
+    {
+        let want = format!("김민수 0/30000 안 냄, 이영희 30000/30000 냄 | {who}=이영희");
+        cases.push((st(&[(who, memo, "30000")]), two, want));
+    }
+    let cases: Vec<(String, &str, &str)> = cases.iter().map(|(s, r, w)| (s.clone(), *r, w.as_str())).collect();
+    months("the sender and the memo", &cases);
+}
+
 /// `입금 N, 출금 N, 건너뜀 N`, the rows whose money was not counted, and whether all is clear.
 fn counted(run: &Run) -> String {
     let j = report::statement(&run.statement);

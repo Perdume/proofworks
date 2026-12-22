@@ -72,7 +72,7 @@ built from the same Rust code. No dependency outside this workspace:
   are 확인 필요. Rows named 합계/총계/소계/계 are skipped; the same name twice is reported.
 - **Matching** (`matching::run`), on names normalized (NFC, full-width folded, lower case,
   only Hangul syllables, letters, digits and CJK kept):
-  - *strong evidence*, in the who text and then the memo: equal to a name or depositor name;
+  - *strong evidence*, in the who text and in the memo: equal to a name or depositor name;
     or a name (2+ letters) inside the text with only known words glued to it (`회비`, `맘`,
     `님`, `엄마`, `외`, another roster name …; digits, `3월`, `1반` and punctuation never glue, so
     `이영희3월` is 이영희, but `이수진` is not 이수; one-letter endings of given names are not glue

@@ -195,16 +195,17 @@ impl Field {
 }
 
 /// A deposit's text as names are looked for in it.
-struct Text {
+struct Text<'a> {
+    raw: &'a str,
     t: Vec<char>,
     /// Whether something was left out before each character, and after the last.
     gaps: Vec<bool>,
 }
 
-impl Text {
-    fn new(s: &str) -> Text {
-        let (t, gaps) = norm::spaced(s);
-        Text { t, gaps }
+impl Text<'_> {
+    fn new(raw: &str) -> Text<'_> {
+        let (t, gaps) = norm::spaced(raw);
+        Text { raw: raw.trim(), t, gaps }
     }
 
     /// Whether what stands at `i..j` does not break a number: 김민수1 is neither in 김민수12 nor in
@@ -355,20 +356,19 @@ impl Index {
     }
 
     /// Strong hits in a normalized text, and names glued to unknown syllables (weak).
-    fn strong(&self, x: &Text, field: Field) -> (Vec<Hit>, Vec<Weak>, Vec<String>) {
+    fn strong(&self, x: &Text, field: Field) -> (Vec<Hit>, Vec<Weak>) {
         let t = &x.t[..];
         let mut hits: Vec<Hit> = Vec::new();
         let mut weak: Vec<Weak> = Vec::new();
-        let mut glued_texts = Vec::new();
         if t.is_empty() {
-            return (hits, weak, glued_texts);
+            return (hits, weak);
         }
         if let Some(ps) = self.keys.get(t) {
             let key: String = t.iter().collect();
             for &Whose { p, alias, stem } in ps {
                 hits.push(Hit { p, alias, stem, key: key.clone(), exact: true, oe: None, field });
             }
-            return (hits, weak, glued_texts);
+            return (hits, weak);
         }
         let n = t.len();
         let mut occ: Vec<(usize, usize)> = Vec::new();
@@ -419,12 +419,13 @@ impl Index {
                 if ok {
                     hits.push(Hit { p, alias, stem, key: key.clone(), exact: false, oe, field });
                 } else {
-                    weak.push(Weak { p, why: String::new() });
-                    glued_texts.push(key.clone());
+                    weak.push(Weak {
+                        p, why: format!("이름 앞뒤에 다른 글자가 붙어 있어요: {} / {key}", x.raw)
+                    });
                 }
             }
         }
-        (hits, weak, glued_texts)
+        (hits, weak)
     }
 
     fn fuzzy(&self, t: &[char], people: &[Person], out: &mut Vec<Weak>) {
@@ -621,13 +622,10 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
     // ---- pass 1
     for (k, d) in st.deposits.iter().enumerate() {
         let (tw, tm) = (Text::new(&d.who), Text::new(&d.memo));
-        let (mut hits, mut weak, mut glued) = ix.strong(&tw, Field::Who);
-        if hits.is_empty() {
-            let (h2, w2, g2) = ix.strong(&tm, Field::Memo);
-            hits = h2;
-            weak.extend(w2);
-            glued.extend(g2);
-        }
+        let (mut hits, mut weak) = ix.strong(&tw, Field::Who);
+        let (in_memo, weak_in_memo) = ix.strong(&tm, Field::Memo);
+        hits.extend(in_memo);
+        weak.extend(weak_in_memo);
         if let Some(to) = decisions.get(&d.row) {
             if to.is_empty() {
                 outcomes[k] = Some(Outcome {
@@ -669,21 +667,13 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
             continue;
         }
         if hits.is_empty() {
-            let mut w: Vec<Weak> = weak
-                .into_iter()
-                .zip(glued)
-                .map(|(x, g)| Weak {
-                    p: x.p,
-                    why: format!("이름 앞뒤에 다른 글자가 붙어 있어요: {} / {g}", d.who.trim()),
-                })
-                .collect();
             if fuzzy {
-                ix.fuzzy(&tw.t, people, &mut w);
+                ix.fuzzy(&tw.t, people, &mut weak);
                 if !tm.t.is_empty() {
-                    ix.fuzzy(&tm.t, people, &mut w);
+                    ix.fuzzy(&tm.t, people, &mut weak);
                 }
             }
-            pending[k] = Some(Pending::Weak(dedupe_weak(w)));
+            pending[k] = Some(Pending::Weak(dedupe_weak(weak)));
             continue;
         }
         // strong evidence: one reason per person
@@ -750,7 +740,13 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
             v.sort_by_key(|&p| people[p].row);
             v
         };
-        let oe = hits.iter().filter(|h| !drop.contains(&h.p)).find_map(|h| h.oe);
+        // 강도윤외1 with 강서아 in the memo: the other one is named
+        let oe = hits.iter().filter(|h| !drop.contains(&h.p)).find_map(|h| h.oe.map(|m| (m, h.field)));
+        let oe = oe.and_then(|(m, f)| {
+            let here = |p: &usize| hits.iter().any(|h| h.p == *p && h.field == f);
+            let told = named.iter().filter(|p| !here(p)).count() as u32;
+            if told == 0 { Some(m) } else { m.checked_sub(told).filter(|m| *m > 0) }
+        });
         let why_of = |ps: &[usize]| -> Vec<String> {
             let mut w = Vec::new();
             for p in ps {
