@@ -1,0 +1,16 @@
+# Line protocol to the sqltwin engine for the fuzzers in the folder above
+# (research only, not a workspace member).
+[package]
+name = "sqltwin-fuzz-runner"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+sqltwin = { path = "../../../../crates/sqltwin" }
+
+[profile.release]
+opt-level = 3
+debug = 1
+
+[workspace]
