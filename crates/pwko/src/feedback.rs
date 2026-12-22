@@ -110,17 +110,24 @@ pub fn crack_time_text(seconds: f64) -> String {
 }
 
 /// True when the last letter of `word` ends in a consonant sound (받침), for
-/// 을/를, 이/가: Hangul by its final, digits by how they are read.
+/// 을/를 and 이에요/예요: Hangul by its final, anything else by its name: ㅋ
+/// 키읔, 3 삼, r 알. That is how keys are read out, not how an English word
+/// is, so the messages hang no particle on one.
 fn has_final(word: &str) -> bool {
     match word.chars().last() {
         Some(c @ '가'..='힣') => (c as u32 - 0xAC00) % 28 != 0,
-        Some(c) => matches!(c, '0' | '1' | '3' | '6' | '7' | '8'),
+        Some('ㄱ'..='ㅎ') => true,
+        Some(c) => matches!(c.to_ascii_lowercase(), '0' | '1' | '3' | '6' | '7' | '8' | 'l' | 'm' | 'n' | 'r'),
         None => false,
     }
 }
 
 fn eul(word: &str) -> &'static str {
     if has_final(word) { "을" } else { "를" }
+}
+
+fn ieyo(word: &str) -> &'static str {
+    if has_final(word) { "이에요" } else { "예요" }
 }
 
 fn quoted(s: &str) -> String {
@@ -140,7 +147,7 @@ fn describe(m: &Match) -> (&'static str, String) {
             ("pwko/korean-keyboard", format!("한글 {}{} 영문 자판으로 친 것이에요", quoted(w), eul(w)))
         }
         (Pattern::Dictionary, Typed::QwertyInHangul) => {
-            ("pwko/korean-keyboard", format!("영문 단어 {}를 한글 자판으로 친 것이에요", quoted(w)))
+            ("pwko/korean-keyboard", format!("영문 단어를 한글 자판으로 친 것이에요: {}", quoted(w)))
         }
         (Pattern::Dictionary, _) => {
             let mut extra = String::new();
@@ -152,16 +159,18 @@ fn describe(m: &Match) -> (&'static str, String) {
             }
             let extra = if extra.is_empty() { extra } else { format!(" ({})", &extra[2..]) };
             match m.dict {
-                Some(Dict::KoreanWords) => ("pwko/korean-word", format!("흔한 한국어 낱말 {}예요{extra}", quoted(w))),
+                Some(Dict::KoreanWords) => {
+                    ("pwko/korean-word", format!("흔한 한국어 낱말 {}{}{extra}", quoted(w), ieyo(w)))
+                }
                 Some(Dict::KoreanRomanized) => {
                     let h = crate::dict::korean_word(m.rank).unwrap_or(w);
                     ("pwko/korean-word", format!("한국어 낱말 {}{} 로마자로 쓴 것이에요{extra}", quoted(h), eul(h)))
                 }
-                Some(d) if d.is_names() => ("pwko/name", format!("흔한 영어 이름 {}예요{extra}", quoted(w))),
+                Some(d) if d.is_names() => ("pwko/name", format!("흔한 영어 이름이에요: {}{extra}", quoted(w))),
                 Some(Dict::PasswordWords) => {
                     ("pwko/word", format!("비밀번호로 흔히 쓰는 말이에요: {}{extra}", quoted(w)))
                 }
-                _ => ("pwko/word", format!("흔한 영어 단어 {}예요{extra}", quoted(w))),
+                _ => ("pwko/word", format!("흔한 영어 단어예요: {}{extra}", quoted(w))),
             }
         }
         (Pattern::Name, Typed::HangulOnQwerty) => {
@@ -170,14 +179,14 @@ fn describe(m: &Match) -> (&'static str, String) {
         (Pattern::Name, _) if m.token.is_ascii() => {
             ("pwko/name", format!("한국 이름 {}{} 로마자로 쓴 것이에요", quoted(w), eul(w)))
         }
-        (Pattern::Name, _) => ("pwko/name", format!("한국 이름 {}예요", quoted(w))),
+        (Pattern::Name, _) => ("pwko/name", format!("한국 이름 {}{}", quoted(w), ieyo(w))),
         (Pattern::Spatial, Typed::QwertyInHangul) => {
-            ("pwko/korean-keyboard", format!("자판 무늬 {}를 한글 자판으로 친 것이에요", quoted(w)))
+            ("pwko/korean-keyboard", format!("자판 무늬 {}{} 한글 자판으로 친 것이에요", quoted(w), eul(w)))
         }
         (Pattern::Spatial, _) if m.turns == 1 => ("pwko/keyboard", "자판에서 한 줄로 이어진 글쇠예요".into()),
         (Pattern::Spatial, _) => ("pwko/keyboard", "자판에서 이웃한 글쇠를 이어 쳤어요".into()),
         (Pattern::Walk, Typed::QwertyInHangul) => {
-            ("pwko/korean-keyboard", format!("자판 따라 치기 {}를 한글 자판으로 친 것이에요", quoted(w)))
+            ("pwko/korean-keyboard", format!("자판 따라 치기 {}{} 한글 자판으로 친 것이에요", quoted(w), eul(w)))
         }
         (Pattern::Walk, _) if m.kind == "columns" => {
             ("pwko/keyboard", "자판을 세로줄로 따라 쳤어요 (1q2w3e4r처럼)".into())
@@ -406,5 +415,14 @@ mod tests {
         assert_eq!(eul("안녕"), "을");
         assert_eq!(eul("1004"), "를");
         assert_eq!(eul("2580"), "을");
+        for c in 'ㄱ'..='ㅎ' {
+            assert_eq!(eul(&String::from(c)), "을", "{c}");
+        }
+        for c in 'ㅏ'..='ㅣ' {
+            assert_eq!(eul(&String::from(c)), "를", "{c}");
+        }
+        for c in 'a'..='z' {
+            assert_eq!(eul(&String::from(c)), if "lmnr".contains(c) { "을" } else { "를" }, "{c}");
+        }
     }
 }

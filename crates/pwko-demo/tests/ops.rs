@@ -46,6 +46,7 @@ const PASSWORDS: &[&str] = &[
     "abcd1234",
     "hong1988",
     "samsung2024",
+    "O'Connor1987",
     "검은 고양이가 2시에 우산을 샀다",
     "correct horse battery staple",
     "Wkdakcl#2024gksmf",

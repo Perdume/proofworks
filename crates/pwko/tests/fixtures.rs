@@ -324,6 +324,37 @@ fn feedback_is_korean_and_points_at_the_pattern() {
     assert_eq!(pwko::crack_time_text(1e12), "100년 이상");
 }
 
+/// 이에요/예요 and 을/를 follow the sound the word ends in; no particle hangs
+/// on an English word, whose spelling does not say how it is read.
+#[test]
+fn particles_follow_the_word() {
+    let pw = Pwko::new();
+    for (password, text) in [
+        ("사랑", "흔한 한국어 낱말 '사랑'이에요"),
+        ("사랑해", "흔한 한국어 낱말 '사랑해'예요"),
+        ("김민준", "한국 이름 '김민준'이에요"),
+        ("김민수", "한국 이름 '김민수'예요"),
+        ("kimminjun", "한국 이름 '김민준'을 로마자로 쓴 것이에요"),
+        ("ghkdlxld", "한글 '화이팅'을 영문 자판으로 친 것이에요"),
+        ("ㅋㅋㅋㅋ", "'ㅋ'을 4번 되풀이했어요"),
+        ("ㅠㅠㅠㅠ", "'ㅠ'를 4번 되풀이했어요"),
+        ("lnlnln", "'ln'을 3번 되풀이했어요"),
+        ("gkgkgk", "'gk'를 3번 되풀이했어요"),
+        ("ㅋㅌㅊㅍㅠㅜㅡ", "자판 무늬 'zxcvbnm'을 한글 자판으로 친 것이에요"),
+        ("ㅂㅈㄷㄱ", "자판 무늬 'qwer'을 한글 자판으로 친 것이에요"),
+        ("ㅁㄴㅇㄹ", "자판 무늬 'asdf'를 한글 자판으로 친 것이에요"),
+        ("ㅂㅈㄷ123", "자판 따라 치기 'qwe123'을 한글 자판으로 친 것이에요"),
+        ("ㅂㅈㄷㄱ1234", "자판 따라 치기 'qwer1234'를 한글 자판으로 친 것이에요"),
+        ("ㅔㅁㄴㄴ잭ㅇ", "영문 단어를 한글 자판으로 친 것이에요: 'password'"),
+        ("dragon", "흔한 영어 단어예요: 'dragon'"),
+        ("m0nkey", "흔한 영어 단어예요: 'monkey' (o→0 바꿔 씀)"),
+        ("michael", "흔한 영어 이름이에요: 'michael'"),
+    ] {
+        let said: Vec<String> = pw.check(password).findings(0).into_iter().map(|f| f.message).collect();
+        assert_eq!(said, [text], "{password}");
+    }
+}
+
 /// Both zxcvbn projects pwko takes from are named, each with the whole MIT text.
 #[test]
 fn zxcvbn_notices_are_complete() {
