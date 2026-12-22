@@ -11,7 +11,9 @@
 #             - corpus oracle: hazards() flags exactly the 8 documents that Go
 #               encoding/json, Python json.loads and Node JSON.parse read
 #               differently (research/round17), and none of the convergent ones
-#             - strict RFC 8259 parser accept/reject on every corpus case
+#             - strict RFC 8259 parser accept/reject on every corpus case;
+#               a string's bytes are accepted exactly when they are UTF-8
+#               (RFC 3629), as std's from_utf8 judges 1.3 million of them
 #             - lossless: large integer tokens preserved exactly (never f64)
 #             - nesting: DeepNesting on exactly the recorded documents that Go,
 #               Python and Node do not all read (five shapes at ten depths;
