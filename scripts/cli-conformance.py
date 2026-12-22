@@ -287,6 +287,10 @@ JSON_CASES = [
     ("saenggibu", ["--json", "--area", "behavior", "{f:" + NASTY + " 토익 900점\n}"]),
     ("saenggibu", ["--batch", "{r:apps/saenggibu/tests/fixtures/class-high.xlsx}", "--json"]),
     ("saenggibu", ["--batch", "{f:이름,세특\n" + NASTY.replace('"', "'") + ",\"" + NASTY.replace('"', '""') + "\"\n}", "--json"]),
+    ("mailmerge", ["check", "--json", "-t", "{이름}이/가 " + NASTY, "{f:이름,휴대폰\n김민수,010-1234-5678\n"
+                   + NASTY.replace(",", "") + ",1012345678\n}"]),
+    ("mailmerge", ["count", "--json", NASTY, "가" * 50]),
+    ("mailmerge", ["columns", "--json", "{r:crates/mailmerge/tests/data/school/in/3반 명단.xlsx}", "{f:" + NASTY + "\n}"]),
     ("sheetdiff", ["--json", "{r:apps/sheetdiff/tests/fixtures/stock-old.xlsx}",
                    "{r:apps/sheetdiff/tests/fixtures/stock-new.xlsx}", "--key", "품번"]),
     ("sheetdiff", ["--json", "{f:이름,값\n" + NASTY.replace(",", "") + ",1\n}", "{f:이름,값\n" + NASTY.replace(",", "") + ",1\n}"]),

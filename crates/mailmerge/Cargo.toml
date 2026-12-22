@@ -1,0 +1,33 @@
+[package]
+name = "mailmerge"
+version = "0.1.0"
+description = "Personalised group texts and e-mails from a list: {이름}이/가 gets the right particle for every name (numbers, letters and brackets too), each message is measured in SMS bytes (90 SMS, 2,000 LMS, 40-byte subject) with emoji and characters phones cannot show flagged, phone numbers and addresses are checked; reads .xlsx, .xls and CSV in any Korean encoding, writes .xlsx or CSV; CLI and WebAssembly"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/mailmerge"
+publish = false
+keywords = ["sms", "mail-merge", "korean", "josa", "excel"]
+categories = ["command-line-utilities", "text-processing"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` is also a name on crates.io, and a caret range would let the publish
+# dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+emailguard = { version = "=0.1.0", path = "../emailguard", default-features = false }
+hangulkit = { version = "=0.1.0", path = "../hangulkit", default-features = false }
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
+xlslegacy = { version = "=0.1.0", path = "../xlslegacy", default-features = false }
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+
+[[bin]]
+name = "mailmerge"
+path = "src/bin/mailmerge.rs"

@@ -1,0 +1,17 @@
+{
+ "columns": [
+  "성명",
+  "휴대전화",
+  "과목",
+  "점수"
+ ],
+ "counts": {
+  "lms": 0,
+  "sms": 4,
+  "too-long": 0
+ },
+ "general": [],
+ "header_row": 1,
+ "messages": 4,
+ "to_column": "휴대전화"
+}
