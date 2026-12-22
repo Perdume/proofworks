@@ -109,5 +109,5 @@ python-hwpx), a rebuild of the WASM and pages, and Chromium end to end (see the 
   until that text is given as an excluded file.
 - Columns in a PDF are told by the order it was painted in (pdftext's `columns`): a page that was
   painted across them, line by line, is read across them.
-- The engine is 1.06 MB of WebAssembly; the page carries it zlib-compressed (0.45 MB) and
+- The engine is 1.25 MB of WebAssembly; the page carries it zlib-compressed (0.49 MB) and
   inflates it with `DecompressionStream`, or with its own inflater where there is none.

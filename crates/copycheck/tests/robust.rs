@@ -240,7 +240,7 @@ fn pdfs_that_share_their_resources() {
     let plain = read(&pdf(&[forms.concat()]));
 
     // ten forms on a page that name the page's dictionary
-    let shared = pdf_shared(&[all.clone()], &forms, "/Resources 5 0 R");
+    let shared = pdf_shared(std::slice::from_ref(&all), &forms, "/Resources 5 0 R");
     let (got, ring_ms) = timed("ten forms that share a dictionary", || read(&shared));
     assert_eq!(got, plain);
 

@@ -13,8 +13,8 @@ python3 apps/copycheck/build.py --check  # rebuild the pages around the committe
 `dist/copycheck.artifact.html` is the same page without the CSP meta, saving through the
 artifact viewer's downloads capability when there is one. Both carry the engine and an example
 class (eight essays as .hwp, .hwpx, .docx, PDF, .odt and a CP949 text file, and the assignment
-sheet as .hwpx: six pairs). The engine is 1.06 MB of WebAssembly, too big for the 1.5 MB page
-budget as base64, so it is stored zlib-compressed (0.45 MB) and inflated in the page with
+sheet as .hwpx: six pairs). The engine is 1.25 MB of WebAssembly, too big for the 1.5 MB page
+budget as base64, so it is stored zlib-compressed (0.49 MB) and inflated in the page with
 `DecompressionStream('deflate')`, or with `ccInflate` in `glue.js` where a browser has none;
 `build.py --check` reuses the compressed bytes in `dist/` as they are. Both pages are committed
 and checked by `make verify.copycheck` (`tests/node_wasm.mjs`: the page's WASM in Node equals

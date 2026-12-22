@@ -13,8 +13,8 @@ base64) and an example class inside, in two editions.
                       (taken as it is, never compressed again) and fail if they differ (dist
                       must be committed fresh)
 
-The engine is 1.06 MB, 1.42 MB as base64: over the 1.5 MB page budget with the page around it.
-Compressed (zlib, level 9) it is 0.45 MB; the page inflates it with DecompressionStream, or with
+The engine is 1.25 MB, 1.66 MB as base64: over the 1.5 MB page budget.
+Compressed (zlib, level 9) it is 0.49 MB; the page inflates it with DecompressionStream, or with
 the small inflater in glue.js where a browser has none.
 """
 import base64, json, os, re, subprocess, sys, zlib
