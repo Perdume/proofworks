@@ -309,7 +309,7 @@ fn time_of(groups: &[String], text: &str) -> Option<String> {
         [h, m, s, ..] => (num(h)?, num(m)?, Some(num(s)?)),
         _ => return None,
     };
-    let text = text.to_lowercase();
+    let text = text.to_ascii_lowercase();
     let says = |words: [&str; 3]| words.iter().any(|w| text.contains(w));
     let h = match h {
         12 if says(["오전", "am", "a.m"]) => 0,
@@ -872,7 +872,7 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
             roles.push((pri, c, role));
         }
     }
-    roles.sort_by_key(|&(pri, c, _)| (pri, c));
+    roles.sort_unstable_by_key(|&(pri, c, _)| (pri, c));
     let of = |r: SRole| -> Vec<usize> { roles.iter().filter(|x| x.2 == r).map(|x| x.1).collect() };
     let f = |r: SRole| of(r).first().copied();
     // of several headings for one thing, the one over dates or money
@@ -1056,7 +1056,7 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
             None => {}
         }
     }
-    unread.sort();
+    unread.sort_unstable();
     let unread = unread.into_iter().map(|(r, why)| {
         let (who, money) = (String::from(at(r, cols.who)), String::from(at(r, paid)));
         Unread { row: r + 1, who, money, why }
@@ -1291,7 +1291,7 @@ pub fn roster(book: &Book, o: &RosterOpts, amount_opt: Option<i64>) -> Result<Ro
     }
     let mut keys: Vec<(String, usize, usize)> =
         people.iter().enumerate().map(|(i, p)| (norm(&crate::matching::name_key(&p.name)), i, p.row)).collect();
-    keys.sort();
+    keys.sort_unstable();
     let mut duplicates: Vec<(String, Vec<usize>)> = Vec::new();
     let mut i = 0;
     while i < keys.len() {
@@ -1303,7 +1303,7 @@ pub fn roster(book: &Book, o: &RosterOpts, amount_opt: Option<i64>) -> Result<Ro
         }
         i = j;
     }
-    duplicates.sort_by_key(|d| d.1[0]);
+    duplicates.sort_unstable_by_key(|d| d.1[0]);
     let preview = data.iter().take(PREVIEW_ROWS).map(|&r| texts(&rows[r])).collect();
     Ok(Roster {
         kind: book.kind,

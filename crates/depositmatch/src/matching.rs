@@ -771,7 +771,7 @@ fn tags(p: &Person) -> Vec<String> {
         let n = t.chars().count();
         (n >= 2 && !t.chars().all(|c| c.is_ascii_digit())) || n >= 4
     });
-    v.sort();
+    v.sort_unstable();
     v.dedup();
     v
 }
@@ -871,6 +871,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
     let people = &ro.people;
     let ix = Index::new(people);
     let by_row: HashMap<usize, usize> = people.iter().enumerate().map(|(i, p)| (p.row, i)).collect();
+    let roster_row = |&p: &usize| people[p].row;
     let mut decisions: HashMap<usize, Vec<usize>> = HashMap::new();
     for d in decide {
         if !st.deposits.iter().any(|x| x.row == d.row) {
@@ -973,7 +974,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
         let mut payer = false;
         let mut drop: HashSet<usize> = HashSet::new();
         let mut keys: Vec<&String> = hits.iter().map(|h| &h.key).collect();
-        keys.sort();
+        keys.sort_unstable();
         keys.dedup();
         for key in keys {
             let group: Vec<&Hit> = hits.iter().filter(|h| &h.key == key).collect();
@@ -1020,7 +1021,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
         }
         let named: Vec<usize> = {
             let mut v: Vec<usize> = order.iter().copied().filter(|p| !drop.contains(p)).collect();
-            v.sort_by_key(|&p| people[p].row);
+            v.sort_by_key(roster_row);
             v
         };
         // 강도윤외1 with 강서아 in the memo: the other one is named
@@ -1193,7 +1194,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                                 if fits.len() == 1 {
                                     let mut s = named.clone();
                                     s.extend(&fits[0]);
-                                    s.sort_by_key(|&p| people[p].row);
+                                    s.sort_by_key(roster_row);
                                     s
                                 } else {
                                     Vec::new()
