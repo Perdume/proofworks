@@ -15,7 +15,9 @@
 //! ...): the labels in the header row with the course names in the row under it (학번 and
 //! 이름 merged down over both), or in a row over the header row. Either way the courses are
 //! read from their own row, the labels become [`Group`]s, and a student who did not pick as
-//! many of a group as its label says (`택1`, `택1~2`, `2과목`) is reported.
+//! many of a group as its label says (`택1`, `택1~2`, `2과목`) is reported. A names table
+//! (a form's answers) has its 선택군 in the questions: a column headed `1군 (택1)` or
+//! `[2군] 다음 중 2과목` holds the choices of that group.
 
 use crate::table::{key, norm};
 
@@ -72,8 +74,9 @@ pub struct Course {
     pub variants: Vec<String>,
 }
 
-/// A 선택군: the courses under one label of the row over the course names, and how many of
-/// them a student picks when the label says.
+/// A 선택군: the courses under one label of the row over the course names (or, in a names
+/// table, the courses named in the columns its question heads), and how many of them a
+/// student picks when the label says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Group {
     /// The label, as written.
@@ -81,7 +84,8 @@ pub struct Group {
     /// How many of its courses a student picks, at least and at most, when the label says
     /// ([`pick_of`]).
     pub pick: Option<(u32, u32)>,
-    /// Its courses that someone chose, as shown in [`Registration::courses`], in table order.
+    /// Its courses that someone chose, as shown in [`Registration::courses`], in table order
+    /// (in a names table, most chosen first, as [`Registration::courses`]).
     pub courses: Vec<String>,
 }
 
@@ -95,8 +99,8 @@ pub struct Registration {
     /// Row of the course names: the header row, or the row under it when the header row holds
     /// 선택군 labels over them.
     pub course_row: usize,
-    /// Row of the 선택군 labels over the course names, if any: the header row, or the row
-    /// over it.
+    /// Row of the 선택군 labels over the course names, if any: the header row (also where a
+    /// names table's questions are 선택군), or the row over it.
     pub group_row: Option<usize>,
     /// Columns that name the student: 학번, or 학년·반·번호, or the name.
     pub id_cols: Vec<usize>,
@@ -104,8 +108,8 @@ pub struct Registration {
     pub name_col: Option<usize>,
     /// Columns read for choices.
     pub data_cols: Vec<usize>,
-    /// 선택군 from the row of labels over the course names, in table order (none without
-    /// one, or when the table is not a marks table).
+    /// 선택군 from the row of labels over the course names, or from the questions of a names
+    /// table, in table order (none without them, or in a table of one row per choice).
     pub groups: Vec<Group>,
     /// Students with at least one choice, in table order.
     pub students: Vec<Student>,
@@ -572,34 +576,75 @@ pub fn import(rows: &[Vec<String>]) -> Result<Registration, String> {
     }
 
     // 선택군: each label over the course columns up to the next (a column that is no course,
-    // or whose name is not in the row of names, ends it), and who picked other than it says.
+    // or whose name is not in the row of names, ends it); in a names table without such a
+    // row, each question that reads as one (`1군 (택1)`) over its own column.
+    let mut label: Vec<Option<String>> = vec![None; width];
+    let group_row = match (layout, group_row) {
+        (Layout::Rows, _) => None,
+        (_, Some(g)) => {
+            let mut current: Option<String> = None;
+            for (c, l) in label.iter_mut().enumerate() {
+                let named = course_row == header || !cell(&rows[course_row], c).trim().is_empty();
+                if !data_cols.contains(&c) || !named {
+                    current = None;
+                    continue;
+                }
+                let v = norm(cell(&rows[g], c));
+                if !v.is_empty() {
+                    current = Some(v);
+                }
+                l.clone_from(&current);
+            }
+            Some(g)
+        }
+        (Layout::Names, None) => {
+            for &c in &data_cols {
+                if group_like(h(c)) {
+                    label[c] = Some(norm(h(c)));
+                }
+            }
+            Some(header)
+        }
+        (Layout::Marks, None) => None,
+    };
     let mut groups: Vec<Group> = Vec::new();
-    let group_row = group_row.filter(|_| layout == Layout::Marks);
-    if let Some(g) = group_row {
-        let mut current: Option<usize> = None;
-        for c in 0..width {
-            let named = course_row == header || !cell(&rows[course_row], c).trim().is_empty();
-            if !data_cols.contains(&c) || !named {
-                current = None;
-                continue;
+    let mut members: Vec<Vec<usize>> = Vec::new(); // per group, indices into `spell`
+    for (c, l) in label.iter().enumerate() {
+        let Some(l) = l else { continue };
+        let i = groups.iter().position(|x| x.name == *l).unwrap_or_else(|| {
+            groups.push(Group { pick: pick_of(l), name: l.clone(), courses: Vec::new() });
+            members.push(Vec::new());
+            groups.len() - 1
+        });
+        let mut add = |p: &str| {
+            if let Some(&k) = by_key.get(&key(&norm(p))) {
+                if counts[k] > 0 && !members[i].contains(&k) {
+                    members[i].push(k);
+                }
             }
-            let label = norm(cell(&rows[g], c));
-            if !label.is_empty() {
-                current = Some(groups.iter().position(|x| x.name == label).unwrap_or_else(|| {
-                    groups.push(Group { pick: pick_of(&label), name: label, courses: Vec::new() });
-                    groups.len() - 1
-                }));
-            }
-            let Some(i) = current else { continue };
-            let Some(&k) = by_key.get(&key(&norm(h(c)))) else { continue };
-            if counts[k] > 0 && !groups[i].courses.contains(&shown[k]) {
-                groups[i].courses.push(shown[k].clone());
+        };
+        match layout {
+            Layout::Marks => add(h(c)),
+            _ => {
+                for r in body {
+                    for part in cell(r, c).split([',', ';', '\n']) {
+                        add(part);
+                    }
+                }
             }
         }
-        groups.retain(|x| !x.courses.is_empty());
-        if groups.len() == 1 && groups[0].pick.is_none() {
-            groups.clear();
-        }
+    }
+    for (g, m) in groups.iter_mut().zip(&members) {
+        g.courses = match layout {
+            Layout::Names => {
+                courses.iter().filter(|c| m.iter().any(|&k| shown[k] == c.name)).map(|c| c.name.clone()).collect()
+            }
+            _ => m.iter().map(|&k| shown[k].clone()).collect(),
+        };
+    }
+    groups.retain(|x| !x.courses.is_empty());
+    if groups.len() == 1 && groups[0].pick.is_none() {
+        groups.clear();
     }
     for g in &groups {
         let Some((lo, hi)) = g.pick else { continue };

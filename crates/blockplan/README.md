@@ -19,6 +19,7 @@ choices never leave the computer. This crate is the engine of the offline page
 
 ```sh
 blockplan import 수강신청.xlsx --blocks 6 --rooms 10 --max 28 --min 5 -o 2학년.json
+blockplan import 수강신청.xlsx --by-groups --rooms 10 -o 2학년.json   # 선택군 = 블록
 blockplan solve 2학년.json --seconds 60 -o 편성.json     # the plan, each left-out choice explained
 blockplan solve 2학년.json --start 편성.json -o 편성2.json # again from that plan (after fixing a course)
 blockplan xlsx 2학년.json 편성.json                      # 선택과목 블록 편성.xlsx
@@ -60,7 +61,9 @@ next ([`Group`](src/import.rs)), and the students who did not pick as many of a 
 label says (`택1`, `택 2`, `택일`, `택1~2`, `2과목`) are reported by 학번 with their count.
 A row only looks like that when its labels sit over the courses alone (two or more, or one
 that says how many) or the names under them are words over marks: course codes, a title, or
-course names in the cells (the names shape) read as before. A column of totals (합계, 신청 수)
+course names in the cells (the names shape) read as before. A names table (a form's answers)
+has its 선택군 in its questions: a column headed `[1군] 다음 중 1과목을 고르세요` or `2군 (택2)`
+is a group of the courses named in it (a question like `선택1` or `선택 과목` is none). A column of totals (합계, 신청 수)
 or one without a header is no course. A student is named by `학번`, or `학년`·`반`·`번호` put together (2, 3, 7 →
 `20307`), or else the name. Columns a form adds (타임스탬프, 이메일, 비고, 연락처 ...) are not
 choices. Course names that differ only in spaces (`사회와 문화`, `사회와문화`) are one course,
@@ -77,6 +80,14 @@ blocks as the most courses one student chose (or `--blocks`), `--rooms` per bloc
 of `--min` to `--max` students (default 1 to 30), as many sections as the takers need, every
 course allowed in every block. Edit it (or let the page edit it) before solving: a course
 offered only in some blocks, a fixed number of sections, teachers and their loads.
+
+A school that sets its blocks before 수강신청 (선택군 = 블록) gets them with `--by-groups`
+(the page's 선택군대로 블록 정하기; [`group_blocks`](src/project.rs)): each 선택군 as many blocks
+as a student picks of it (`택2` two: `2군-1`, `2군-2`; with no count, as many as one student
+picked), named after its `N군` word or its label without the count (A, B, ... when the labels
+give no short distinct names), its courses only there; the courses in no 선택군 may go
+anywhere, and blocks are added for them, as many as one student chose of them. A 선택군 holds
+courses of one kind; the old blocks' classroom count stays when they all had the same.
 
 ## How it solves
 

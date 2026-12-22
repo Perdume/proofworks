@@ -83,6 +83,32 @@ fn cli() {
     let o = run(&["import", &p("선택군.csv"), "--json"]);
     let j = line(&o);
     assert_eq!(j.get("findings").map(|f| json::to_string(f).matches("blockplan/import-note").count()), Some(1));
+    // the blocks after them: each group's, and its courses only there
+    let o = run(&["import", &p("선택군.csv"), "--by-groups", "--rooms", "4", "-o", &p("gb.json")]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    for line in [
+        "선택군 1군(택1): 물리학Ⅰ, 화학Ⅰ, 생명과학Ⅰ (블록 1군)",
+        "선택군 2군(택2): 한국지리, 세계사, 경제 (블록 2군-1, 2군-2)",
+    ] {
+        assert!(out(&o).lines().any(|l| l == line), "{line}\n{}", out(&o));
+    }
+    let gb = blockplan::project::parse(&std::fs::read_to_string(p("gb.json")).unwrap()).unwrap();
+    let ids: Vec<(&str, Option<u32>)> = gb.model.blocks.iter().map(|b| (b.id.as_str(), b.rooms)).collect();
+    assert_eq!(ids, [("1군", Some(4)), ("2군-1", Some(4)), ("2군-2", Some(4))]);
+    for c in &gb.model.courses {
+        let want: &[usize] =
+            if ["물리학Ⅰ", "화학Ⅰ", "생명과학Ⅰ"].contains(&c.id.as_str()) { &[0] } else { &[1, 2] };
+        assert_eq!(c.blocks, want, "{}", c.id);
+    }
+    let o = run(&["import", &p("선택군.csv"), "--by-groups", "--json"]);
+    assert_eq!(line(&o).get("group_blocks").map(|g| json::to_string(g).matches("\"blocks\"").count()), Some(2));
+    // a file without 선택군: said so; --by-groups gives the blocks, and is import's alone
+    let o = run(&["import", &p("신청.csv"), "--by-groups"]);
+    assert_eq!(o.status.code(), Some(1), "{}", out(&o));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("선택군이 없어요"), "{}", String::from_utf8_lossy(&o.stderr));
+    for args in [&["import", "x.csv", "--by-groups", "--blocks", "5"][..], &["bound", "x.json", "--by-groups"]] {
+        assert_eq!(run(args).status.code(), Some(2), "{args:?}");
+    }
 
     let o = run(&["bound", &p("p.json"), "--json"]);
     assert_eq!(o.status.code(), Some(0), "{}", out(&o));

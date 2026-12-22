@@ -90,6 +90,20 @@ const key = (p) => JSON.stringify(p.students.map((s) => [s.id, s.name ?? '', [..
 if (projects.length === 3 && !(key(projects[0]) === key(projects[1]) && key(projects[1]) === key(projects[2]))) fail('the three shapes give different students');
 console.log(`blockplan app: example school read in three shapes (marks CSV, pasted names, a row per choice) = CLI import, 192 students, 768 choices`);
 
+// 선택군 labels over its courses: the page's blocks after them (op group_blocks on the
+// project op import drafted) = CLI import --by-groups
+{
+  const text = [',,,,과학 (택1~2),,,,사회,,,,,,수학·정보,,,,외국어,', ...csv.trim().split('\r\n')].join('\r\n');
+  const f = path.join(tmp, '선택군.csv');
+  fs.writeFileSync(f, text);
+  const w = call('import', text, { rooms: 8, title: TITLE }).meta;
+  const g = call('group_blocks', JSON.stringify(w.project), { groups: w.registration.groups }).meta;
+  const n = JSON.parse(cli('import', f, '--rooms', '8', '--title', TITLE, '--by-groups', '--json'));
+  if (g.error) fail(`group_blocks: ${g.error}`);
+  else if (!same(g.project, n.project) || !same(g.groups, n.group_blocks)) fail('blocks after 선택군 differ from the CLI import --by-groups');
+  else console.log(`blockplan app: blocks after 선택군 (${g.groups.map((x) => `${x.name || '그 밖'} ${x.blocks.join('·')}`).join(', ')}) = CLI import --by-groups`);
+}
+
 // the example school through every operation
 const project = JSON.stringify(projects[0]);
 const pf = path.join(tmp, 'project.json');
@@ -360,7 +374,7 @@ if (!wtext.startsWith('c ') || !wtext.includes(`${wc.meta.vars}`)) fail('wcnf he
 if (wtext.split('\n').filter((l) => /^(h|\d)/.test(l)).length !== wc.meta.hard + wc.meta.soft) fail('wcnf clause count');
 const noDays = JSON.stringify({ days: [], exams: [], students: [] });
 for (const [op, input, opts] of [['import', '', {}], ['import', 'PK\u0003\u0004broken', {}], ['bound', '{', {}], ['solve', '{"blocks": []}', {}], ['check', project, { sections: [{ course: '없는 과목', block: 'A' }] }], ['xlsx', 'null', {}],
-  ['exam_draft', '{', {}], ['exam_draft', project, { grades: [{ common: ['국어'] }] }], ['exam_roster', 'a,b', {}], ['exam_merge', '[]', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}], ['exam_proctor', 'null', {}], ['exam_rooms', 'null', {}], ['exam_rooms_check', 'null', {}], ['exam_seatmap', 'null', {}], ['exam_slips', 'null', {}]]) {
+  ['exam_draft', '{', {}], ['exam_draft', project, { grades: [{ common: ['국어'] }] }], ['exam_roster', 'a,b', {}], ['exam_merge', '[]', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}], ['exam_proctor', 'null', {}], ['exam_rooms', 'null', {}], ['exam_rooms_check', 'null', {}], ['exam_seatmap', 'null', {}], ['exam_slips', 'null', {}], ['group_blocks', 'null', {}], ['group_blocks', project, {}]]) {
   const r = call(op, input, opts).meta;
   if (!r.error) fail(`${op} on bad input should answer {"error"}`);
   else if (!/[가-힣]/.test(r.error)) fail(`${op}: the error is not in Korean: ${r.error}`);

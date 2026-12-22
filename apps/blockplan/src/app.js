@@ -223,6 +223,8 @@ async function importBytes(bytes, label, draft) {
   try { r = (await call('import', bytes, opts)).meta; } catch (e) { r = { error: String(e.message || e) }; }
   if (r.error) { st.className = 'status err'; st.textContent = `${label}${josa(label, '을', '를')} 읽지 못했어요: ${r.error}`; return false; }
   S.reg = r;
+  groupUndo = null;
+  $('groups-status').textContent = '';
   S.project = old ? carry(old, normalize(r.project)) : normalize(r.project);
   S.result = null;
   st.textContent = old ? `${label}${josa(label, '을', '를')} 읽었어요. 블록, 과목별 반 인원과 블록, 규칙, 교사는 앞의 설정을 그대로 두었어요.` : `${label}${josa(label, '을', '를')} 읽었어요.`;
@@ -295,6 +297,9 @@ function renderSettings() {
   const p = S.project, ids = blockIds();
   $('title').value = p.title || '';
   $('nblocks').value = ids.length;
+  const groups = S.reg?.registration?.groups || [];
+  $('groups-box').hidden = !groups.length;
+  $('groups-names').textContent = groups.map((g) => g.name).join(', ');
   const mins = new Set(p.courses.map((c) => c.min ?? 1)), maxs = new Set(p.courses.map((c) => c.max ?? ''));
   $('all-min').value = mins.size === 1 ? [...mins][0] : '';
   $('all-max').value = maxs.size === 1 ? [...maxs][0] : '';
@@ -409,6 +414,39 @@ function readTeachers() {
   st.className = bad.length ? 'status err' : 'status';
   st.textContent = bad.length ? bad.join(' · ') + ' (이 줄은 빼고 짜요)' : list.length ? `교사 ${list.length}명` : '';
   changed();
+}
+let groupUndo = null; // the blocks before 선택군대로 블록 정하기
+function setBlocks(blocks, courses) { // blocks, and each course's blocks and kind by name
+  const p = S.project;
+  p.blocks = blocks;
+  for (const c of p.courses) {
+    const n = courses.get(c.id);
+    if (!n) continue;
+    if (n.blocks) c.blocks = n.blocks; else delete c.blocks;
+    if (n.kind) c.kind = n.kind; else delete c.kind;
+  }
+  S.result = null;
+  renderSettings(); renderResult(); changed();
+}
+async function blocksByGroups() { // 선택군 = 블록: each group's courses only in its blocks
+  const st = $('groups-status');
+  let r;
+  try { r = (await call('group_blocks', JSON.stringify(S.project), { groups: S.reg.registration.groups })).meta; } catch (e) { r = { error: String(e.message || e) }; }
+  if (r.error) { st.className = 'status err'; st.textContent = r.error; return; }
+  const p = S.project, before = p.blocks.length;
+  groupUndo = { blocks: p.blocks, courses: new Map(p.courses.map((c) => [c.id, { blocks: c.blocks, kind: c.kind }])) };
+  const q = normalize(r.project);
+  setBlocks(q.blocks, new Map(q.courses.map((c) => [c.id, c])));
+  st.className = 'status';
+  const n = p.blocks.length;
+  st.replaceChildren(`블록을 선택군대로 정했어요(${before === n ? `${n}개` : `${before}개에서 ${n}개로`}). ` +
+    r.groups.map((g) => `${g.blocks.join('·')}: ${g.name || '선택군 밖 과목'}`).join(' / ') + '. 과목별 블록 칸에도 들어갔어요. ',
+  el('button', { type: 'button', class: 'link', id: 'groups-undo', text: '되돌리기', onclick: () => {
+    if (!groupUndo) return;
+    setBlocks(groupUndo.blocks, groupUndo.courses);
+    groupUndo = null;
+    st.textContent = '선택군대로 정하기 전의 블록으로 되돌렸어요.';
+  } }));
 }
 function setBlockCount(n) {
   const p = S.project;
@@ -1768,6 +1806,7 @@ $('paste-go').addEventListener('click', async () => {
 });
 $('title').addEventListener('change', (e) => { if (S.project) S.project.title = e.target.value.trim(); });
 $('nblocks').addEventListener('change', (e) => setBlockCount(+e.target.value));
+$('by-groups').addEventListener('click', blocksByGroups);
 $('all-apply').addEventListener('click', () => {
   const lo = $('all-min').value.trim(), hi = $('all-max').value.trim();
   for (const c of S.project.courses) {

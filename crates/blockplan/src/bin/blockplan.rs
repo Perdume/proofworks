@@ -18,13 +18,16 @@ const USAGE: &str = "\
 blockplan: high-school elective blocks (고교학점제 선택과목 블록·분반 편성), made on this computer
 
 usage:
-  blockplan import REGISTRATION [--blocks N] [--rooms N] [--max N] [--min N]
-                   [--title TEXT] [-o PROJECT.json] [--json]
+  blockplan import REGISTRATION [--blocks N | --by-groups] [--rooms N] [--max N]
+                   [--min N] [--title TEXT] [-o PROJECT.json] [--json]
       Read the course registration (.xlsx, .xls, CSV or text in any Korean
       encoding: a column per course with marks, course names in the cells, or a
       row per choice) and draft a project: N blocks (default: the most courses one
       student chose), N rooms per block (default: no limit), sections of --min to
-      --max students (default 1 to 30; --max 0 for no limit).
+      --max students (default 1 to 30; --max 0 for no limit). --by-groups  blocks
+      after the 선택군 of the file (1군(택1), 2군(택2), ...): as many per group as a
+      student picks of it, its courses only there; blocks added for courses in no
+      group.
   blockplan bound PROJECT.json [--json]
       Counts per course and the reasons some choices must be left out, before
       solving, each checkable by hand.
@@ -324,7 +327,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     let mut first_day: Option<String> = None;
     let mut shared: Option<String> = None;
     let (mut room_file, mut mode, mut seating_file) = (None::<String>, None::<String>, None::<String>);
-    let (mut own_room, mut no_study) = (false, false);
+    let (mut own_room, mut no_study, mut by_groups) = (false, false, false);
     let mut it = args[1..].iter();
     let mut rest = false;
     while let Some(a) = it.next() {
@@ -349,6 +352,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             "--mode" => mode = Some(val("--mode")?),
             "--own-room" => own_room = true,
             "--no-study" => no_study = true,
+            "--by-groups" => by_groups = true,
             k if num.iter().any(|(n, _)| *n == k) => {
                 let v = val(k)?;
                 let ok =
@@ -410,6 +414,12 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             return Err(Fail::Usage(format!("--columns is 1 to {}", blockplan::seatmap::MAX_COLUMNS)));
         }
     }
+    if by_groups && cmd != "import" {
+        return Err(Fail::Usage(format!("--by-groups is an option of import, not of {cmd}")));
+    }
+    if by_groups && n("--blocks").is_some() {
+        return Err(Fail::Usage(String::from("--by-groups gives the blocks: leave out --blocks")));
+    }
     if (mode.is_some() || own_room || no_study) && cmd != "exam-rooms" {
         return Err(Fail::Usage(format!("--mode, --own-room and --no-study are options of exam-rooms, not of {cmd}")));
     }
@@ -466,6 +476,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 ("max", n("--max")),
                 ("min", n("--min")),
                 ("title", title.as_deref().map(cli::json_str)),
+                ("by_groups", by_groups.then(|| String::from("true"))),
             ]);
             let report = import_op(&bytes, &opts).map_err(|e| Fail::Input(vec![path.to_string()], e))?;
             let j = json::parse(&report).map_err(|_| "internal: report is not JSON")?;
@@ -503,12 +514,21 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             for c in list(&j, &["registration", "courses"]) {
                 println!("  {} {}명", str_of(c, &["name"]), int_of(c, &["count"]));
             }
-            for g in list(&j, &["registration", "groups"]) {
-                let courses: Vec<&str> = list(g, &["courses"])
+            let strs = |v: &Value, k: &str| -> Vec<String> {
+                list(v, &[k])
                     .iter()
-                    .filter_map(|c| if let Value::Str(s) = c { Some(s.as_str()) } else { None })
-                    .collect();
-                println!("선택군 {}: {}", str_of(g, &["name"]), courses.join(", "));
+                    .filter_map(|c| if let Value::Str(s) = c { Some(s.clone()) } else { None })
+                    .collect()
+            };
+            // with --by-groups, each 선택군's blocks too (and the blocks of the courses in none)
+            let by = list(&j, &["group_blocks"]);
+            for g in if by.is_empty() { list(&j, &["registration", "groups"]) } else { by } {
+                let name = str_of(g, &["name"]);
+                let what =
+                    if name.is_empty() { String::from("선택군 밖 과목") } else { format!("선택군 {name}") };
+                let blocks = strs(g, "blocks");
+                let at = if blocks.is_empty() { String::new() } else { format!(" (블록 {})", blocks.join(", ")) };
+                println!("{what}: {}{at}", strs(g, "courses").join(", "));
             }
             for w in list(&j, &["table", "warnings"]).iter().chain(list(&j, &["registration", "warnings"])) {
                 if let Value::Str(s) = w {

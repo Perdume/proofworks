@@ -114,6 +114,45 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
   const cliReg = cli('import', fewer);
   const offWords = cliReg.split('\n').find((l) => l.startsWith("참고: 선택군 '과학 (택1~2)'"))?.slice(4);
   if (!regNotes.includes('머리글 1~2번째 줄') || !regNotes.includes('선택군 4개: 과학 (택1~2) 물리학·화학·생명과학·지구과학 / 사회 ') || !offWords || !regNotes.includes(offWords)) fail(`${tag}: the 선택군 of the registration file: ${regNotes} (CLI: ${offWords})`);
+  let groupWords = '';
+  // 선택군대로 블록 정하기, on a page of its own (this one keeps its four blocks): the blocks
+  // and each course's blocks of the CLI's import --by-groups, and the words name them
+  {
+    const gp = await browser.newPage({ viewport: { width: 1300, height: 900 } });
+    if (inflater) await gp.addInitScript(() => { delete window.DecompressionStream; });
+    gp.on('pageerror', (e) => errors.push(String(e)));
+    await gp.goto('file://' + path.resolve(dist, edition));
+    await gp.setInputFiles('#reg-file', fewer);
+    await gp.waitForFunction(() => /학생 180명/.test(document.getElementById('bound-box').textContent), null, { timeout: 20000 });
+    if (await gp.isHidden('#by-groups')) fail(`${tag}: no 선택군대로 블록 정하기 button`);
+    await gp.click('#by-groups');
+    await gp.waitForFunction(() => /블록을 선택군대로 정했어요\(4개에서 \d+개로\)/.test(document.getElementById('groups-status').textContent), null, { timeout: 20000 });
+    await gp.waitForFunction(() => /블록 \d+개/.test(document.getElementById('bound-box').textContent), null, { timeout: 20000 });
+    const got = await gp.evaluate(() => {
+      const p = window.__blockplan.S.project;
+      return JSON.stringify([p.blocks.map((b) => b.id), p.courses.map((c) => [c.id, c.blocks || null])]);
+    });
+    const out = path.join(tmp, '선택군대로.json');
+    const said = cli('import', fewer, '--by-groups', '-o', out);
+    const q = JSON.parse(fs.readFileSync(out, 'utf8'));
+    const want = JSON.stringify([q.blocks.map((b) => (typeof b === 'string' ? b : b.id)), q.courses.map((c) => [c.id, c.blocks || null])]);
+    if (got !== want) fail(`${tag}: blocks by 선택군 ${got}, the CLI ${want}`);
+    const words = await gp.textContent('#groups-status');
+    const lines = said.split('\n').filter((l) => / \(블록 .*\)$/.test(l));
+    if (lines.length < 4 || !lines.every((l) => words.includes(l.match(/\(블록 (.*)\)$/)[1].replaceAll(', ', '·')))) fail(`${tag}: 선택군 words ${words} (CLI: ${lines.join(' / ')})`);
+    if (!/과학-1/.test(await gp.textContent('#blocks-t')) || !/블록 \d+개/.test(await gp.textContent('#bound-box'))) fail(`${tag}: blocks by 선택군 not shown`);
+    // and back: the blocks before, every course in any of them
+    const before = JSON.stringify([['A', 'B', 'C', 'D'], q.courses.map((c) => [c.id, null])]);
+    await gp.click('#groups-undo');
+    await gp.waitForFunction(() => /블록 4개/.test(document.getElementById('bound-box').textContent), null, { timeout: 20000 });
+    const back = await gp.evaluate(() => {
+      const p = window.__blockplan.S.project;
+      return JSON.stringify([p.blocks.map((b) => b.id), p.courses.map((c) => [c.id, c.blocks || null])]);
+    });
+    if (back !== before || !/되돌렸어요/.test(await gp.textContent('#groups-status'))) fail(`${tag}: 선택군 blocks undone to ${back}`);
+    groupWords = `, blocks by 선택군 (${JSON.parse(got)[0].length} blocks = CLI import --by-groups) and back`;
+    await gp.close();
+  }
   // a pasted range: the whole school again
   await page.click('#paste-open');
   await page.fill('#paste', lines.map((l) => l.replaceAll(',', '\t')).join('\n'));
@@ -551,7 +590,7 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
 
   if (external.length) fail(`${tag}: network requests: ${external.join(', ')}`);
   if (errors.length) fail(`${tag}: console errors: ${errors.join(' | ')}`);
-  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx, the proctoring workbook and the slips of ${slSaid?.[1]} students on ${slSaid?.[2]} pages = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page, every slip whole and a printed page a page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room, the proctoring workbook of the seating, its ${roomPeriods} seat charts in 5 columns and the slips with each period's room and seat on ${slSeat?.[2]} pages = CLI bytes${inflater ? '' : ', the proctoring workbook assigned by the proctor page, a printed page a chart, every slip whole and a printed page a page'}, stale on a changed setting)${schoolWords}; 0 network requests, 0 console errors`);
+  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept)${groupWords}, stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx, the proctoring workbook and the slips of ${slSaid?.[1]} students on ${slSaid?.[2]} pages = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page, every slip whole and a printed page a page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room, the proctoring workbook of the seating, its ${roomPeriods} seat charts in 5 columns and the slips with each period's room and seat on ${slSeat?.[2]} pages = CLI bytes${inflater ? '' : ', the proctoring workbook assigned by the proctor page, a printed page a chart, every slip whole and a printed page a page'}, stale on a changed setting)${schoolWords}; 0 network requests, 0 console errors`);
   await page.close();
 }
 await browser.close();

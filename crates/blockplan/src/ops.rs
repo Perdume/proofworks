@@ -2,6 +2,8 @@
 //! [`crate::wasm`] only move bytes).
 //!
 //! - [`import_op`]: a registration file → what was read, and a first project.
+//! - [`group_blocks_op`]: a project and the registration's 선택군 → the project with its
+//!   blocks after them.
 //! - [`bound_op`]: a project → counts per course and the reasons choices must be left out.
 //! - [`solve_op`]: a project → the plan, its check, and each left-out choice explained.
 //! - [`check_op`]: a project and a plan (edited by hand) → the same report.
@@ -20,8 +22,8 @@ use blockmodel::{Model, Plan, Report, check};
 
 use crate::explain::{advice, explain};
 use crate::export::labels;
-use crate::import::{Registration, import};
-use crate::project::{self, DraftOptions, Project};
+use crate::import::{Group, Registration, import};
+use crate::project::{self, DraftOptions, GroupBlocks, Project};
 use crate::solve::{SolveOptions, Solved, Status, solve};
 use crate::table::{self, Table, col_letter};
 use crate::whatif::{NO_BETTER, Trial, WhatIf, candidates, effect, what_if};
@@ -124,20 +126,68 @@ fn head_from(r: &Registration) -> usize {
 }
 
 /// `op_import`: read a registration file (bytes of .xlsx, .xls, CSV or pasted text) and
-/// draft a project with options `{"blocks", "rooms", "max", "min", "title"}`.
+/// draft a project with options `{"blocks", "rooms", "max", "min", "title"}`, and
+/// `"by_groups": true` for its blocks after the 선택군 ([`project::group_blocks`]; then
+/// `group_blocks` says which blocks each got, else it is null).
 pub fn import_op(bytes: &[u8], opts: &str) -> Result<String, String> {
     let t = table::read(bytes)?;
     if t.rows.is_empty() {
         return Err("표에 내용이 없어요".into());
     }
     let reg = import(&t.rows)?;
-    let o = draft_options(&json::parse(opts).unwrap_or(Value::Null));
-    let p = project::draft(&reg, &o)?;
+    let j = json::parse(opts).unwrap_or(Value::Null);
+    let p = project::draft(&reg, &draft_options(&j))?;
+    let (p, by_groups) = match j.get("by_groups") {
+        Some(Value::Bool(true)) => {
+            let (q, list) = project::group_blocks(&p, &reg.groups)?;
+            (q, group_blocks_json(&list))
+        }
+        _ => (p, Value::Null),
+    };
     Ok(json::to_string(&json::obj([
         ("table", table_json(&t, Some(head_from(&reg)))),
         ("registration", registration_json(&reg)),
         ("project", project::to_value(&p)),
+        ("group_blocks", by_groups),
     ])))
+}
+
+fn group_blocks_json(list: &[GroupBlocks]) -> Value {
+    arr(list, |g| {
+        json::obj([
+            ("name", json::s(&g.name)),
+            ("blocks", arr(&g.blocks, |b| json::s(b))),
+            ("courses", arr(&g.courses, |c| json::s(c))),
+        ])
+    })
+}
+
+/// `op_group_blocks`: the project with its blocks after the 선택군 (options
+/// `{"groups": [{"name", "pick": [lo, hi] or null, "courses"}]}`, as `op_import` reports
+/// them), and which blocks each got.
+pub fn group_blocks_op(project_src: &str, opts: &str) -> Result<String, String> {
+    let p = read_project(project_src)?;
+    let j = json::parse(opts).map_err(|_| String::from("선택군 설정이 JSON이 아니에요"))?;
+    let bad = || String::from("선택군(groups)은 이름(name)과 과목(courses)이 있는 목록이어야 해요");
+    let Some(Value::Arr(list)) = j.get("groups") else { return Err(bad()) };
+    let mut groups = Vec::new();
+    for g in list {
+        let (Some(Value::Str(name)), Some(Value::Arr(cs))) = (g.get("name"), g.get("courses")) else {
+            return Err(bad());
+        };
+        let pick = match g.get("pick") {
+            Some(Value::Arr(x)) if x.len() == 2 => match (opt_u32(x.first()), opt_u32(x.get(1))) {
+                (Some(lo), Some(hi)) if 1 <= lo && lo <= hi => Some((lo, hi)),
+                _ => return Err(bad()),
+            },
+            None | Some(Value::Null) => None,
+            _ => return Err(bad()),
+        };
+        let courses = cs.iter().map(|c| if let Value::Str(c) = c { Ok(c.clone()) } else { Err(bad()) });
+        groups.push(Group { name: name.clone(), pick, courses: courses.collect::<Result<_, _>>()? });
+    }
+    let (q, list) = project::group_blocks(&p, &groups)?;
+    Ok(json::to_string(&json::obj([("project", project::to_value(&q)), ("groups", group_blocks_json(&list))])))
 }
 
 fn read_project(src: &str) -> Result<Project, String> {

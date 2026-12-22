@@ -54,6 +54,11 @@
       <label>모든 과목 반 인원 <input type="number" id="all-min" min="1" max="999" aria-label="모든 과목 반 최소 인원"> ~ <input type="number" id="all-max" min="0" max="999" aria-label="모든 과목 반 최대 인원"> 명 <button type="button" class="link" id="all-apply">모두에 적용</button></label>
     </div>
     <p class="hint-p">블록은 같은 시간에 수업하는 과목 묶음이에요. 한 학생이 고른 과목은 서로 다른 블록에 있어야 해요. 교실 수를 비우면 한 블록에 반을 몇 개든 둘 수 있어요.</p>
+    <div id="groups-box" hidden>
+      <button type="button" class="secondary" id="by-groups">선택군대로 블록 정하기</button>
+      <p class="hint-p">수강신청 파일의 선택군(<span id="groups-names"></span>)마다 고르는 수(택1, 택2)만큼 블록을 두고, 그 선택군 과목은 그 블록에만 둬요. 선택군 밖 과목은 어느 블록에나 둘 수 있고, 그 몫의 블록을 더해요. 블록 이름과 과목별 블록 칸이 바뀌고 반 인원·교사·규칙은 그대로예요.</p>
+      <p class="status" id="groups-status" role="status"></p>
+    </div>
     <div class="scroll"><table class="form-t" id="blocks-t"></table></div>
     <h3>과목</h3>
     <p class="hint-p">반 수를 비우면 신청 인원과 최대 인원으로 정해요. 블록 칸을 끄면 그 블록에는 두지 않아요(📌 하나만 켜면 그 블록에 고정).</p>

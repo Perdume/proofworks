@@ -6,7 +6,8 @@
 //! frees it with `mem_free`. Errors are `{"error": "..."}` with no binary part. The JSON of
 //! each operation is described in [`crate::ops`].
 //!
-//! - `op_import(file bytes, draft options)`, `op_bound(project)`,
+//! - `op_import(file bytes, draft options)`, `op_group_blocks(project, {"groups"})` (blocks
+//!   after the 선택군), `op_bound(project)`,
 //!   `op_check(project, plan)`, `op_xlsx(project, plan)` (binary: the workbook),
 //!   `op_wcnf(project)` (binary: DIMACS WCNF);
 //! - `op_solve(project, {"seconds", "polls"})` imports `env.now_ms() -> f64` (the clock)
@@ -37,7 +38,7 @@
 use crate::ops::{
     bound_op, check_op, error_json, exam_bound_op, exam_check_op, exam_draft_op, exam_merge_op, exam_proctor_op,
     exam_rooms_check_op, exam_rooms_op, exam_roster_op, exam_seatmap_op, exam_slips_op, exam_solve_op, exam_xlsx_op,
-    import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
+    group_blocks_op, import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
 };
 
 #[cfg(target_arch = "wasm32")]
@@ -134,6 +135,12 @@ fn answer_bytes(r: Result<(String, Vec<u8>), String>) -> u64 {
 #[unsafe(no_mangle)]
 pub extern "C" fn op_import(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
     answer(import_op(slice(ip, il), text(op, ol)))
+}
+
+/// The project (input) with its blocks after the 선택군 (options `{"groups"}`).
+#[unsafe(no_mangle)]
+pub extern "C" fn op_group_blocks(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
+    answer(group_blocks_op(text(ip, il), text(op, ol)))
 }
 
 /// Counts and reasons before solving.
