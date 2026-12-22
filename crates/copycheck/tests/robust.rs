@@ -7,12 +7,13 @@
 //! - forged archive: an entry that claims 4 GB is refused as too big, the rest is read.
 //! - speed: P25 (40 essays of about 2,200 characters) in mixed formats; 120 essays of about
 //!   4,000 characters; two theses of 400,000 characters with 20 shared passages; PDFs whose
-//!   pages and forms share one resource dictionary.
+//!   pages and forms share one resource dictionary; ten long files with 7,000 passages in
+//!   common; 2,000 essays that copied from one long text.
 mod common;
 
 use common::pdfw::*;
 use common::*;
-use copycheck::{Input, Options, check, input};
+use copycheck::{Input, Options, check, input, xlsx};
 use std::time::Instant;
 
 fn mutate(r: &mut Rng, base: &[u8]) -> Vec<u8> {
@@ -262,5 +263,55 @@ fn pdfs_that_share_their_resources() {
     assert!(got == read(&pdf(&forms)), "the imported pages read otherwise");
     println!(
         "speed: PDFs: ten forms that share a dictionary {ring_ms:.0} ms, that draw one another {knot_ms:.0} ms; 800 imported pages {pages_ms:.0} ms"
+    );
+}
+
+/// Ten long files that have 7,000 passages in common, each in an order of its own.
+#[test]
+fn long_files_with_much_in_common() {
+    let mut r = Rng(42);
+    let passages: Vec<String> = (0..7000).map(|_| random_text(&mut r, 40)).collect();
+    let files: Vec<String> = (0..10)
+        .map(|_| {
+            let mut order: Vec<&String> = passages.iter().collect();
+            (1..order.len()).rev().for_each(|i| order.swap(i, r.below(i + 1)));
+            order.into_iter().map(|p| p.clone() + &random_text(&mut r, 10)).collect()
+        })
+        .collect();
+    let names: Vec<String> = (0..10).map(|i| format!("{i}.txt")).collect();
+    let inputs: Vec<Input> = names.iter().zip(&files).map(|(n, f)| Input::new(n, f.as_bytes())).collect();
+    let (c, ms) = timed("ten files with 7,000 common passages", || check(&inputs, &[], &Options::default()));
+    assert_eq!((c.pairs.len(), c.common.len()), (0, 7000));
+    assert!(c.common.iter().all(|p| p.files.len() == 10));
+    println!("speed: ten files with 7,000 common passages {ms:.0} ms");
+}
+
+/// 2,000 essays that each copied another piece of one long text.
+#[test]
+fn many_pairs_with_one_long_text() {
+    let mut r = Rng(43);
+    let source: Vec<String> = (0..2000).map(|_| random_text(&mut r, 600)).collect();
+    let dir = std::env::temp_dir().join(format!("copycheck-long-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut files = vec![(String::from("source.txt"), source.concat())];
+    for (i, s) in source.iter().enumerate() {
+        let piece: String = s.chars().take(60).collect();
+        files.push((format!("{i:04}.txt"), random_text(&mut r, 100) + &piece));
+    }
+    for (name, text) in &files {
+        std::fs::write(dir.join(name), text).unwrap();
+    }
+    let inputs: Vec<Input> = files.iter().map(|(n, t)| Input::new(n, t.as_bytes())).collect();
+    let c = check(&inputs, &[], &Options::default());
+    assert_eq!(c.pairs.len(), 2000);
+    let (book, book_ms) = timed("a workbook of 2,000 pairs", || xlsx::workbook(&c));
+    assert!(input::is_zip(&book));
+    let (out, text_ms) = timed("a report of 2,000 pairs", || {
+        std::process::Command::new(env!("CARGO_BIN_EXE_copycheck")).arg(&dir).output().unwrap()
+    });
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(String::from_utf8(out.stdout).unwrap().matches("줄 ↔ ").count(), 2000);
+    println!(
+        "speed: 2,000 pairs with one text of 1,200,000 characters: workbook {book_ms:.0} ms, report {text_ms:.0} ms"
     );
 }

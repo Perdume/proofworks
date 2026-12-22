@@ -5,6 +5,7 @@
 
 use crate::{Check, excerpt, input};
 use ooxml::{Fill, Look, SheetOptions, Value, WorkbookWriter};
+use simdoc::json::Offsets;
 
 fn t(s: &str) -> (Value<'_>, Look) {
     (Value::Text(s), Look::default())
@@ -91,13 +92,13 @@ pub fn workbook(c: &Check) -> Vec<u8> {
     // 같은 구간: every passage, in the pairs' order
     w.start_sheet("같은 구간", SheetOptions { header_rows: 1, text_columns: vec![1, 3], autofilter: true });
     header(&mut w, &["짝 순위", "과제 1", "과제 1 줄", "과제 2", "과제 2 줄", "글자 수", "과제 1의 글", "과제 2의 글"]);
+    let offs: Vec<Offsets> = (0..c.corpus.len()).map(|i| Offsets::new(c.corpus.text(i))).collect();
     for (k, p) in c.pairs.iter().enumerate() {
-        let (oa, ob) = (simdoc::json::Offsets::new(c.corpus.text(p.a)), simdoc::json::Offsets::new(c.corpus.text(p.b)));
         for s in &p.spans {
             let (rank, la, lb, len) = (
                 (k + 1).to_string(),
-                oa.at(s.a.start).1.to_string(),
-                ob.at(s.b.start).1.to_string(),
+                offs[p.a].at(s.a.start).1.to_string(),
+                offs[p.b].at(s.b.start).1.to_string(),
                 s.len().to_string(),
             );
             w.push_row_styled(&[

@@ -35,7 +35,8 @@
 #              raw texts, passage for passage; 60 random classes give exactly their planted
 #              copies (as written, spaces removed, other punctuation), whatever the order
 #            - damage (4,200 mutated files, no panic), an archive entry that claims 4 GB,
-#              speed (P25, 120 essays, two theses of 400,000 characters)
+#              speed (P25, 120 essays, two theses of 400,000 characters, PDFs whose pages share
+#              one resource dictionary, 7,000 passages in ten long files, 2,000 pairs with one)
 #            - the command line: help, exit codes, folders, standard input, --json, --xlsx,
 #              --text, options
 #   app      apps/copycheck/dist is fresh (rebuilt from src/ around its compressed WASM) and

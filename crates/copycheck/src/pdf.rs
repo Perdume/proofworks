@@ -15,7 +15,7 @@ use pdfpages::{Dict, Obj};
 use pdftext::lex::{Lexer, Tok};
 use pdftext::{BBox, Encoding, FontInput, FontKind, FormInput, GState, ImageInput, PageInput, Resources, WItem};
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Deepest form XObject nesting copied into a page (pdftext follows 8).
 const DEPTH: usize = 8;
@@ -400,22 +400,16 @@ fn drop_running_lines(pages: &mut [PageLines]) -> (usize, Vec<String>, Vec<Strin
         }
         Some(if top { 0 } else { n - 1 })
     };
-    let mut counts: Vec<(bool, String, usize)> = Vec::new();
+    let mut counts: BTreeMap<(bool, String), usize> = BTreeMap::new();
     for p in pages.iter() {
         for top in [true, false] {
             if let Some(i) = edge(p, top) {
-                let k = shape(&p.lines[i].text);
-                match counts.iter_mut().find(|(t, s, _)| *t == top && *s == k) {
-                    Some(c) => c.2 += 1,
-                    None => counts.push((top, k, 1)),
-                }
+                *counts.entry((top, shape(&p.lines[i].text))).or_default() += 1;
             }
         }
     }
     let total = pages.len();
-    let many = |top: bool, k: &str| {
-        total >= 2 && counts.iter().any(|(t, s, n)| *t == top && s == k && *n >= 2 && *n * 2 >= total)
-    };
+    let many = |top: bool, k: String| counts.get(&(top, k)).is_some_and(|&n| n >= 2 && n * 2 >= total);
     let mut dropped = 0;
     let (mut headers, mut footers) = (BTreeSet::new(), BTreeSet::new());
     for p in pages.iter_mut() {
@@ -423,7 +417,7 @@ fn drop_running_lines(pages: &mut [PageLines]) -> (usize, Vec<String>, Vec<Strin
         for top in [true, false] {
             if let Some(i) = edge(p, top) {
                 let t = &p.lines[i].text;
-                if page_number(t) || many(top, &shape(t)) {
+                if page_number(t) || many(top, shape(t)) {
                     if top { &mut headers } else { &mut footers }.insert(t.clone());
                     drop.push(i);
                 }

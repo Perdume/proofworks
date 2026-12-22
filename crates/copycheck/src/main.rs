@@ -7,6 +7,7 @@ use std::process::ExitCode;
 mod cli;
 
 use copycheck::{Check, Doc, Input, LoadError, Options, check, excerpt, json, xlsx};
+use simdoc::json::Offsets;
 
 const USAGE: &str = "\
 copycheck: 과제 서로 베낀 곳 찾기. 학생 과제 파일끼리 같은 구간을 찾아요(파일은 이 컴퓨터 밖으로
@@ -195,17 +196,17 @@ fn text_report(c: &Check, out: &mut dyn Write) -> std::io::Result<()> {
             }
         }
     }
+    let offs: Vec<Offsets> = (0..c.corpus.len()).map(|i| Offsets::new(c.corpus.text(i))).collect();
     for (k, p) in c.pairs.iter().enumerate() {
         writeln!(out, "\n{}. {}", k + 1, json::pair_message(c, p))?;
-        let (oa, ob) = (simdoc::json::Offsets::new(c.corpus.text(p.a)), simdoc::json::Offsets::new(c.corpus.text(p.b)));
         for s in &p.spans {
             writeln!(
                 out,
                 "   {} {}줄 ↔ {} {}줄, {}자: {}",
                 c.docs[p.a].name,
-                oa.at(s.a.start).1,
+                offs[p.a].at(s.a.start).1,
                 c.docs[p.b].name,
-                ob.at(s.b.start).1,
+                offs[p.b].at(s.b.start).1,
                 s.len(),
                 excerpt(&c.corpus.text(p.a)[s.a.clone()], 60)
             )?;

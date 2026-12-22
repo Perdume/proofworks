@@ -36,10 +36,9 @@ type Place = (u64, usize, usize);
 /// `min_shared` fingerprints that so many files share.
 pub fn take_out(corpus: &mut Corpus, limit: usize, min_shared: usize) -> Vec<Common> {
     let (k, long) = (corpus.options().k, corpus.options().guarantee());
-    let texts: Vec<String> = (0..corpus.len()).map(|i| corpus.normalized(i)).collect();
-    let chars: Vec<Vec<char>> = texts.iter().map(|t| t.chars().collect()).collect();
-    let mut taken: BTreeSet<u64> = BTreeSet::new(); // the k-grams of the passages found
-    let mut out: Vec<Common> = Vec::new();
+    let chars: Vec<Vec<char>> = (0..corpus.len()).map(|i| corpus.normalized(i).chars().collect()).collect();
+    let mut found: Vec<Vec<char>> = Vec::new();
+    let mut taken: BTreeSet<u64> = BTreeSet::new(); // their k-grams
     // Once a passage is excluded the windows at its ends pick other fingerprints: look again
     // until nothing new is common.
     loop {
@@ -52,7 +51,7 @@ pub fn take_out(corpus: &mut Corpus, limit: usize, min_shared: usize) -> Vec<Com
         let mut anchors: Vec<&[Place]> = places.chunk_by(|x, y| x.0 == y.0).filter(|c| c.len() >= limit).collect();
         anchors.sort_by_key(|c| (Reverse(c.len()), c[0].1, c[0].2));
         let marks: BTreeSet<u64> = anchors.iter().map(|c| c[0].0).collect();
-        let before = out.len();
+        let before = found.len();
         for a in anchors {
             if taken.contains(&a[0].0) {
                 continue;
@@ -63,20 +62,46 @@ pub fn take_out(corpus: &mut Corpus, limit: usize, min_shared: usize) -> Vec<Com
                 continue;
             }
             taken.extend(grams);
-            let passage: String = passage.iter().collect();
-            let files: Vec<usize> = (0..texts.len()).filter(|&i| texts[i].contains(&passage)).collect();
-            let first = files[0];
-            let from = texts[first].find(&passage).map_or(0, |b| texts[first][..b].chars().count());
-            let n = passage.chars().count();
-            let src = &corpus.normalized_sources(first)[from..from + n];
-            out.push(Common { files, chars: n, at: src[0].start..src[n - 1].end });
-            corpus.exclude(&passage);
+            found.push(passage);
         }
-        if out.len() == before {
+        if found.len() == before {
             break;
         }
+        // All in one call, which sorts everything excluded so far. The letter between them (the
+        // last ideograph of Unicode's extension H) is in no text, so nothing else goes.
+        let new: Vec<String> = found[before..].iter().map(|p| p.iter().collect()).collect();
+        corpus.exclude(&new.join("\u{323AF}"));
     }
+    let mut out = places(corpus, &chars, &found, k);
     out.sort_by_key(|c| (Reverse(c.files.len()), Reverse(c.chars), c.files[0], c.at.start));
+    out
+}
+
+/// The files that have each passage and its first place in the first of them, from one walk
+/// through the texts.
+fn places(corpus: &Corpus, chars: &[Vec<char>], passages: &[Vec<char>], k: usize) -> Vec<Common> {
+    let mut starts: BTreeMap<&[char], Vec<usize>> = BTreeMap::new();
+    for (i, p) in passages.iter().enumerate() {
+        starts.entry(&p[..k]).or_default().push(i);
+    }
+    let mut out: Vec<Common> =
+        passages.iter().map(|p| Common { files: Vec::new(), chars: p.len(), at: 0..0 }).collect();
+    for (file, text) in chars.iter().enumerate() {
+        let mut sources = None;
+        for (from, gram) in text.windows(k).enumerate() {
+            for &i in starts.get(gram).into_iter().flatten() {
+                let (p, c) = (&passages[i], &mut out[i]);
+                if c.files.last() == Some(&file) || !text[from..].starts_with(p) {
+                    continue;
+                }
+                if c.files.is_empty() {
+                    let src = sources.get_or_insert_with(|| corpus.normalized_sources(file));
+                    c.at = src[from].start..src[from + p.len() - 1].end;
+                }
+                c.files.push(file);
+            }
+        }
+    }
     out
 }
 
