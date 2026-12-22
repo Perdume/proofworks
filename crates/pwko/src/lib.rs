@@ -23,6 +23,7 @@
 //! - birthdays the Korean way (`950315`, `19950315`, `0315`, `95년3월15일`),
 //!   mobile phone numbers (`01012345678`, `010-1234`) and resident
 //!   registration numbers, which pwko counts as already known;
+//! - the years 2020 to 2029 (zxcvbn's recent years end at 2019);
 //! - keyboard walks Korean users favour (`1q2w3e4r`, `qwer1234`, `1qaz2wsx`,
 //!   `asdfzxcv`) and Hangul sequences (`가나다라`, `ㄱㄴㄷㄹ`, `일이삼사`);
 //! - Hangul text the attacker has not matched counts by its keys (`각` is 3

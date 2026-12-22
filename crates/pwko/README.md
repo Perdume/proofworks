@@ -62,6 +62,7 @@ scores it 1 and adds:
 | Words people pick as a password | `password`, `admin`, `iloveyou`, `letmein` | rank in a hand-written list of 50 words, with zxcvbn's counts for capitals, l33t and reversed spellings |
 | Korean names | `김민수`, `kimminsu`, `minsukim`, `leejihoon`, `parkjisung` | surname rank × the ranks of the two given-name syllables, each weighted by how usual its spelling is; ×2 for the given name first; a given name alone needs 4 Latin letters or 2 syllables |
 | Birthdays and dates | `950315`, `19950315`, `1995.03.15`, `0315`, `95년3월15일`, `3월15일` | zxcvbn's date count: years from 2017 (at least 20) × 365, ×4 with separators; 366 for month and day alone |
+| Years 2020 to 2029 | `samsung2024` | as zxcvbn counts the years 1900 to 2019, where its pattern ends: years from 2017, at least 20 |
 | Phone numbers | `01012345678`, `010-1234-5678`, `02-123-4567` | 10⁴: known to everyone around you |
 | Resident registration numbers | `9503151234567`, `950315-1234567` | 10⁴, always a high finding |
 | Keyboard walks | `1q2w3e4r`, `1qaz2wsx`, `qwer1234`, `asdfqwer`, `!@#$qwer` | columns: 10 starts × 12 row orders × 2 directions × length; blocks of rows: 10 × 8 × 2 × 5 per block |

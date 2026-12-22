@@ -37,7 +37,7 @@ pub(crate) fn omnimatch(ctx: &Ctx, chars: &[char]) -> Vec<Match> {
     m.extend(spatial_match(chars));
     m.extend(repeat_match(ctx, chars));
     m.extend(sequence_match(chars));
-    m.extend(regex_match(chars));
+    m.extend(regex_match(chars, ctx.korean));
     if ctx.korean {
         // before zxcvbn's dates, so a Korean reading wins a tie
         m.extend(korean::birthday_match(chars));
@@ -414,16 +414,21 @@ fn sequence_match(chars: &[char]) -> Vec<Match> {
     out
 }
 
-/// `19\d\d|200\d|201\d`, leftmost first, without overlaps.
-fn regex_match(chars: &[char]) -> Vec<Match> {
+/// zxcvbn's recent years, `19\d\d|200\d|201\d`, leftmost first, without
+/// overlaps. The Korean profile adds 2020 to 2029, wherever they are, so that
+/// they hide none of zxcvbn's.
+fn regex_match(chars: &[char], korean: bool) -> Vec<Match> {
     let mut out = Vec::new();
     let d = |c: char| c.is_ascii_digit();
-    let mut s = 0;
-    while s + 4 <= chars.len() {
-        let t = &chars[s..s + 4];
-        let hit = (t[0] == '1' && t[1] == '9' && d(t[2]) && d(t[3]))
-            || (t[0] == '2' && t[1] == '0' && (t[2] == '0' || t[2] == '1') && d(t[3]));
-        if hit {
+    let mut free = 0; // where zxcvbn's last year ended
+    for (s, t) in chars.windows(4).enumerate() {
+        let zxcvbn = s >= free
+            && ((t[0] == '1' && t[1] == '9' && d(t[2]) && d(t[3]))
+                || (t[0] == '2' && t[1] == '0' && (t[2] == '0' || t[2] == '1') && d(t[3])));
+        if zxcvbn {
+            free = s + 4;
+        }
+        if zxcvbn || (korean && t[0] == '2' && t[1] == '0' && t[2] == '2' && d(t[3])) {
             out.push(Match {
                 pattern: Pattern::Regex,
                 i: s,
@@ -433,9 +438,6 @@ fn regex_match(chars: &[char]) -> Vec<Match> {
                 year: number(t) as i32,
                 ..Match::default()
             });
-            s += 4;
-        } else {
-            s += 1;
         }
     }
     out

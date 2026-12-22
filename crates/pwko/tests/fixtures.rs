@@ -1,7 +1,7 @@
 //! Reviewed expectations for the passwords Korean users make: each case
 //! gives the score range and the findings (rule, span, words in the message)
 //! that must be there. The spans count characters, end exclusive.
-use pwko::{Dict, Match, Pwko, Severity, Typed, beolsik};
+use pwko::{Dict, Match, Pattern, Pwko, Severity, Typed, beolsik};
 
 struct Case {
     password: &'static str,
@@ -118,6 +118,8 @@ const CASES: &[Case] = &[
         findings: &[("pwko/sequence", 0, 4, ""), ("pwko/sequence", 4, 8, "")],
     },
     Case { password: "hong1988", scores: (0, 1), findings: &[("pwko/year", 4, 8, "")] },
+    // ... and the years after 2019, where zxcvbn's recent years end
+    Case { password: "samsung2024", scores: (0, 1), findings: &[("pwko/year", 7, 11, "")] },
     // Strong: a long Hangul sentence, a passphrase, a mix that is long enough
     Case {
         password: "검은 고양이가 2시에 우산을 샀다",
@@ -183,6 +185,23 @@ fn korean_patterns_are_not_searched_in_the_zxcvbn_profile() {
     for p in CASES.iter().map(|c| c.password).filter(|p| p.is_ascii()) {
         assert!(k.check(p).guesses <= pw.check(p).guesses * (1.0 + 1e-9), "{p}");
     }
+}
+
+#[test]
+fn years_since_2020_are_found_in_the_korean_profile_only() {
+    let (pw, zx) = (Pwko::new(), Pwko::zxcvbn());
+    let years = |p: &Pwko, s: &str| -> Vec<(usize, i32)> {
+        p.matches(s).iter().filter(|m| m.pattern == Pattern::Regex).map(|m| (m.i, m.year)).collect()
+    };
+    for y in 1890..2040 {
+        let s = format!("samsung{y}");
+        let found = |last: i32| if (1900..=last).contains(&y) { vec![(7, y)] } else { vec![] };
+        assert_eq!(years(&zx, &s), found(2019), "{s}");
+        assert_eq!(years(&pw, &s), found(2029), "{s}");
+    }
+    assert_eq!(pw.check("samsung2024").guesses, pw.check("samsung2019").guesses);
+    // a year since 2020 hides none of zxcvbn's that overlaps it
+    assert_eq!(years(&pw, "2021987"), [(0, 2021), (3, 1987)]);
 }
 
 /// Non-comment lines of a list in data/, up to the first tab.
