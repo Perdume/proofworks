@@ -2,6 +2,9 @@
 // person who downloaded them would:
 //   - typing dkssud950315 shows 기준 미달, the Korean-keyboard and birthday
 //     findings, and the parts with the password masked until 보이기
+//   - hidden, the explanations of 503 passwords with quotes and swapped
+//     characters (O'Connor, P@ssw0rd) say nothing of them; the advice does
+//     not depend on the password and is shown whole
 //   - 보이기 shows the pieces and what the keys spell in Hangul (안녕950315)
 //   - the bar (통과 기준) and the zxcvbn switch change the verdict
 //   - a long Hangul sentence passes; an example button fills and checks
@@ -38,6 +41,40 @@ async function run(browser, file) {
   const parts = await page.textContent('#parts');
   assert.ok(!parts.includes('dkssud') && parts.includes('●●●●●●'), parts);
   assert.equal(await page.getAttribute('#pw', 'type'), 'password');
+
+  // Quotes inside the quoted piece, and the characters swapped in a word.
+  for (const [pw, pieces] of [
+    ["O'Connor1987", ['connor', '1987']],
+    ["x'secretx'secret", ['secret']],
+    ['P@ssw0rd', ['password', '@', '→']],
+  ]) {
+    await page.fill('#pw', pw);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const said = (await page.textContent('#findings')) + (await page.textContent('#warning')) + (await page.innerHTML('#parts'));
+    assert.ok(said.includes("'●●●'"), said);
+    for (const p of pieces) assert.ok(!said.toLowerCase().includes(p), `hidden ${pw} shows ${p}: ${said}`);
+  }
+  assert.ok((await page.textContent('#suggestions')).includes("'a' 대신 '@'처럼 뻔하게 바꿔 써도"), 'the advice is masked');
+  const leaks = await page.evaluate(() => {
+    const pieces = ["o'connor", "x'secret", 'p@ssw0rd', 'dr@g0n', 'dkssud', "ㅔㅁㄴㄴ'", '사랑해', "'", 'l0ve', '1987'];
+    const [input, show] = ['pw', 'show'].map((id) => document.getElementById(id));
+    const out = [];
+    let s = 1;
+    const next = (n) => (s = (s * 48271) % 2147483647) % n;
+    for (let k = 0; k < 500; k++) {
+      let pw = '';
+      for (let i = next(3); i >= 0; i--) pw += pieces[next(pieces.length)];
+      if (next(3) === 0) pw += pw;
+      input.value = pw;
+      show.click(); // shown, and hidden again, each drawn at once
+      show.click();
+      const said = Array.from(document.querySelectorAll('#findings .msg, #warning'), (e) => e.textContent).join(' ');
+      if (/['→●]/.test(said.replaceAll("'●●●'", ''))) out.push(pw + ': ' + said);
+    }
+    return out;
+  });
+  assert.deepEqual(leaks.slice(0, 5), [], `${leaks.length} hidden passwords show a piece`);
+  await page.fill('#pw', 'dkssud950315');
 
   await page.click('#show');
   assert.equal(await page.getAttribute('#pw', 'type'), 'text');

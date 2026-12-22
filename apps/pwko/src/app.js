@@ -50,9 +50,12 @@
   function mask(text) {
     return shown ? text : '●'.repeat(Array.from(text).length);
   }
-  // Quoted pieces of a message ('안녕') come from the password: hide them while it is hidden.
-  function maskQuotes(text) {
-    return shown ? text : text.replace(/'[^']*'/g, "'●●●'");
+  // What a message says of the password: the piece it quotes ('안녕'), which can
+  // hold quotes itself, and the characters swapped in it (a→@). Neither shows
+  // while the password is hidden.
+  function maskMessage(text) {
+    if (shown) return text;
+    return text.replace(/'.*'/s, "'●●●'").replace(/(, | \()[^ ]→.* 바꿔 씀\)$/, (_, before) => (before === ', ' ? ')' : ''));
   }
   function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -95,9 +98,10 @@
 
     const w = $('warning');
     w.hidden = !r.warning;
-    w.textContent = maskQuotes(r.warning);
+    w.textContent = maskMessage(r.warning);
+    // the advice is the same for every password: nothing in it to hide
     const sg = $('suggestions');
-    sg.replaceChildren(...r.suggestions.map((s) => el('li', '', maskQuotes(s))));
+    sg.replaceChildren(...r.suggestions.map((s) => el('li', '', s)));
 
     const parts = $('parts');
     parts.replaceChildren(
@@ -112,7 +116,7 @@
     $('findings').replaceChildren(
       ...fs.map((f) => {
         const li = el('li', 'finding sev-' + f.severity);
-        li.append(el('span', 'badge', SEVERITY[f.severity]), el('span', 'msg', maskQuotes(f.message)), el('code', 'rule', f.rule));
+        li.append(el('span', 'badge', SEVERITY[f.severity]), el('span', 'msg', maskMessage(f.message)), el('code', 'rule', f.rule));
         return li;
       }),
     );
