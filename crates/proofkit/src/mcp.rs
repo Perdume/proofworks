@@ -594,7 +594,7 @@ fn scan_text() -> Tool {
 fn canonical_form() -> Tool {
     let input = format!(
         r#"{{"type":"object","properties":{{
-            "form":{{"type":"string","enum":[{forms}],"description":"json: RFC 8785 JSON Canonicalization Scheme. url: WHATWG serialization, as a browser's location.href. ip: RFC 5952 text for IPv6, strict dotted quad for IPv4. cidr: address/prefix with the address in canonical text. image: a container image reference as distribution resolves it. email: RFC 5321 preferred form with the domain in lowercase, for an address that twelve mail libraries read as one mailbox (refused, with the reason, where they part ways)."}},
+            "form":{{"type":"string","enum":[{forms}],"description":"json: RFC 8785 JSON Canonicalization Scheme. url: WHATWG serialization, as a browser's location.href. ip: RFC 5952 text for IPv6, strict dotted quad for IPv4. cidr: address/prefix with the address in canonical text. image: a container image reference as distribution resolves it. email: RFC 5321 preferred form with the domain in lowercase, for an address that twelve mail libraries read as one mailbox (refused, with the reason, where they part ways or one of them could not be compared: email-validator, for a domain with an xn-- label)."}},
             "text":{{"type":"string","maxLength":{MAX_VALUE_CHARS},"description":"The value to rewrite."}}
         }},"required":["form","text"],"additionalProperties":false}}"#,
         forms = quoted(canon::FORMS.iter().map(|form| form.name)),

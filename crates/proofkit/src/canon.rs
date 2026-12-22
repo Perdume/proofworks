@@ -22,9 +22,10 @@ pub const FORMS: &[Form] = &[
 
 /// The canonical form that `check email` reports: the RFC 5321 Mailbox in its
 /// preferred form (a Dot-string local part where its value is one) with the
-/// domain in lowercase, for an address that the twelve libraries compared all
-/// accept as the same mailbox. Where they part ways there is no spelling every
-/// reader agrees on, and the reason is the check's own.
+/// domain in lowercase, for an address that all twelve libraries accept as the
+/// same mailbox. Where they part ways there is no spelling every reader agrees
+/// on, and where one of them was left out of the comparison none that is known
+/// to be: the reason is the check's own.
 fn email(text: &str) -> Result<String, String> {
     use crate::report::{Severity, Verdict};
     use emailguard::rfc5321::{parse_mailbox, Options};
@@ -37,6 +38,11 @@ fn email(text: &str) -> Result<String, String> {
             Ok(_) => "a Mailbox only with SMTPUTF8 (RFC 6531); canonical forms are given for ASCII addresses".to_string(),
             Err(_) => format!("not a Mailbox of RFC 5321: {error}"),
         });
+    }
+    // Nothing but a library that was not asked stands between a Mailbox on
+    // which the others agree and its canonical form.
+    if let (Verdict::Consistent, Some(left_out)) = (report.verdict, report.findings.iter().find(|finding| finding.rule == "email/reader-not-modelled")) {
+        return Err(format!("{} ({})", left_out.message, left_out.rule));
     }
     let mut reason = report.summary.trim_end_matches('.').to_string();
     if let Some(first) = reason.get(..1) {
@@ -80,7 +86,7 @@ mod tests {
 
     #[test]
     fn canonical_forms_are_fixed_points() {
-        for (form, input) in [("json", "{\"z\":[3,2,1],\"a\":null}"), ("url", "https://a.example/x y"), ("ip", "::FFFF:1.2.3.4"), ("image", "ghcr.io/o/r:1"), ("email", "o'Reilly@XN--BCHER-KVA.example")] {
+        for (form, input) in [("json", "{\"z\":[3,2,1],\"a\":null}"), ("url", "https://a.example/x y"), ("ip", "::FFFF:1.2.3.4"), ("image", "ghcr.io/o/r:1"), ("email", "o'Reilly@Mail.EXAMPLE.com")] {
             let once = canonicalize(form, input).unwrap();
             assert_eq!(canonicalize(form, &once).as_deref(), Ok(once.as_str()), "{form}");
         }
@@ -117,6 +123,11 @@ mod tests {
         assert_eq!(refused(&format!("{}@example.com", "a".repeat(65))), "email: not a Mailbox of RFC 5321: local part longer than 64 octets (at byte 0)");
         assert!(refused(&"a".repeat(2_000)).starts_with("email: not a Mailbox of RFC 5321: "));
         assert_eq!(refused("user@bücher.example"), "email: a Mailbox only with SMTPUTF8 (RFC 6531); canonical forms are given for ASCII addresses");
+        // A Mailbox that one of the twelve was not asked about: it makes
+        // info@bücher.example of the first and refuses the second.
+        for input in ["INFO@xn--bcher-kva.example", "user@xn--a.com"] {
+            assert_eq!(refused(input), "email: email-validator was not compared: its model covers ASCII inputs without \"xn--\" (Unicode input goes through NFC and IDNA 2008) (email/reader-not-modelled)");
+        }
         // A Mailbox that the libraries do not read alike: no spelling is
         // everyone's, and the check says why.
         assert_eq!(refused("INFO@example.com"), "email: libraries read different mailboxes of the same domain in this address (email/local-split)");

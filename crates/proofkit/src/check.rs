@@ -702,8 +702,10 @@ fn email(input: &[u8]) -> Result<Report, String> {
     } else {
         report.summary = format!("The {} libraries compared accept this address and read the same mailbox.", count(compared));
         // The preferred form of RFC 5321, and the domain in lowercase: every
-        // library here compares domains without regard to case.
-        report.canonical = smtp.ok().map(|mailbox| {
+        // library here compares domains without regard to case. What a
+        // library that was left out makes of the address is not known, and
+        // then no spelling is known to be everyone's.
+        report.canonical = smtp.ok().filter(|_| left_out.is_empty()).map(|mailbox| {
             let preferred = mailbox.canonical();
             match preferred.rfind('@') {
                 Some(at) => format!("{}{}", &preferred[..at], preferred[at..].to_ascii_lowercase()),
@@ -834,6 +836,13 @@ mod tests {
         assert!(report.summary.starts_with("The eleven libraries compared accept"));
         assert!(report.readings.iter().any(|r| r.reader == "Python email-validator" && r.result.starts_with("not compared")));
         assert!(report.findings[1].message.ends_with("email-validator was not compared: its model covers ASCII inputs without \"xn--\" (Unicode input goes through NFC and IDNA 2008)"), "{}", report.findings[1].message);
+        // So there is no spelling to offer: of INFO@xn--bcher-kva.example
+        // email-validator 2.4 makes info@bücher.example, and it refuses
+        // user@xn--a.com.
+        for one_left_out in ["user@xn--bcher-kva.de", "INFO@xn--bcher-kva.example", "user@xn--a.com"] {
+            let report = run("email", one_left_out);
+            assert_eq!((report.verdict, report.canonical), (Verdict::Consistent, None), "{one_left_out}");
+        }
         // Readers left out for different reasons: each with what its own model covers.
         let report = run("email", &format!("{}x{}é@example.com", "(".repeat(101), ")".repeat(101)));
         let said = &report.findings.iter().find(|finding| finding.rule == "email/reader-not-modelled").expect("three readers are left out").message;

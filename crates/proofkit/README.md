@@ -721,7 +721,7 @@ proofkit: email: libraries read different mailboxes of the same domain in this a
 | `ip` | RFC 5952 text for IPv6; strict dotted-quad IPv4 |
 | `cidr` | address/prefix with the address in canonical text |
 | `image` | container image reference as distribution resolves it |
-| `email` | RFC 5321 Mailbox in its preferred form (a Dot-string local part where its value is one) with the domain in lowercase; given only for an address that the twelve libraries of `check email` all read as the same mailbox, and refused with the check's reason otherwise. The local part keeps its case: RFC 5321 leaves it to the receiving host. |
+| `email` | RFC 5321 Mailbox in its preferred form (a Dot-string local part where its value is one) with the domain in lowercase; given only for an address that the twelve libraries of `check email` all read as the same mailbox, and refused with the check's reason otherwise, also when one of them could not be compared (email-validator, for a domain with an `xn--` label). The local part keeps its case: RFC 5321 leaves it to the receiving host. |
 
 ## Strict codecs, checksums and shell words
 
