@@ -7,8 +7,8 @@
 //! - forged archive: an entry that claims 4 GB is refused as too big, the rest is read.
 //! - speed: P25 (40 essays of about 2,200 characters) in mixed formats; 120 essays of about
 //!   4,000 characters; two theses of 400,000 characters with 20 shared passages; PDFs whose
-//!   pages and forms share one resource dictionary; ten long files with 7,000 passages in
-//!   common; 2,000 essays that copied from one long text.
+//!   pages and forms share one resource dictionary; a web page whose tags never end; ten long
+//!   files with 7,000 passages in common; 2,000 essays that copied from one long text.
 mod common;
 
 use common::pdfw::*;
@@ -264,6 +264,17 @@ fn pdfs_that_share_their_resources() {
     println!(
         "speed: PDFs: ten forms that share a dictionary {ring_ms:.0} ms, that draw one another {knot_ms:.0} ms; 800 imported pages {pages_ms:.0} ms"
     );
+}
+
+/// A web page cut or damaged so that no tag ends outside a quoted value.
+#[test]
+fn a_page_whose_tags_never_end() {
+    let essay = random_text(&mut Rng(44), 60).replace('\n', " ");
+    let page = format!("<p>{essay}</p>{}", "<a title=\">\" ".repeat(60_000));
+    let (l, ms) = timed("a page of 60,000 tags that never end", || input::load(page.as_bytes()).unwrap());
+    let letters = |s: &str| simdoc::normalize(s, &simdoc::Options::default()).0;
+    assert_eq!(letters(&l.text), letters(&essay));
+    println!("speed: a web page of 60,000 tags that never end {ms:.0} ms");
 }
 
 /// Ten long files that have 7,000 passages in common, each in an order of its own.

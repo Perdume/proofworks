@@ -163,6 +163,8 @@ impl Page {
 pub fn html(s: &str) -> (String, usize) {
     let mut page = Page::default();
     let mut s = s;
+    // whether tags still end outside of quotes
+    let mut quoted = true;
     while !s.is_empty() {
         let text = s.find('<').unwrap_or(s.len());
         page.text(&s[..text]);
@@ -186,7 +188,11 @@ pub fn html(s: &str) -> (String, usize) {
         }
         let name = tag.split(|c: char| c.is_whitespace() || c == '>' || c == '/').next().unwrap_or("");
         let name = name.to_ascii_lowercase();
-        s = &s[tag_len(s)..];
+        // one that ends nowhere outside of its quotes ends at the next `>`, and so do all after
+        // it: the rest of the page is looked through once
+        let end = if quoted { tag_len(s) } else { None };
+        quoted = end.is_some();
+        s = &s[end.or_else(|| s.find('>').map(|i| i + 1)).unwrap_or(s.len())..];
         if !close && listed("script style title noscript template", &name) {
             s = &s[find_ci(s, &format!("</{name}")).unwrap_or(s.len())..];
         }
@@ -196,7 +202,8 @@ pub fn html(s: &str) -> (String, usize) {
 }
 
 /// The length of the tag `s` starts with, to its `>`; one in a quoted value does not end it.
-fn tag_len(s: &str) -> usize {
+/// `None` when there is no other in the rest of the page.
+fn tag_len(s: &str) -> Option<usize> {
     let (mut quote, mut value) = (None, false);
     for (i, b) in s.bytes().enumerate() {
         match b {
@@ -205,13 +212,13 @@ fn tag_len(s: &str) -> usize {
                     (quote, value) = (None, false);
                 }
             }
-            b'>' => return i + 1,
+            b'>' => return Some(i + 1),
             b'"' | b'\'' if value => quote = Some(b),
             b'=' => value = true,
             _ => value &= b.is_ascii_whitespace(),
         }
     }
-    s.find('>').map_or(s.len(), |i| i + 1)
+    None
 }
 
 /// The names of the characters U+00A0 to U+00FF, then of the Greek letters from U+0391 (one
@@ -472,8 +479,9 @@ mod tests {
         let table = "<table><caption>표 1</caption><tr><td><p>가</p></td><td>나<br>다</td></tr><tr><th>라<th></th><th>마</table>바";
         assert_eq!(page(table), "표 1\n가\t나\n다\n라\t마\n바");
         assert_eq!(html("<img src=a><IMG src=b/>"), (String::new(), 2));
-        // an attribute that never closes its quotes ends at the next `>`
-        assert_eq!(page("<p class=\"a>가</p>나"), "가\n나");
+        // an attribute that never closes its quotes ends at the next `>`, and so do the tags after it
+        assert_eq!(page("<p class=\"a>가</p>나<br title='b>다"), "가\n나\n다");
+        assert_eq!(page("가<a b=\">\" <a b='>' 나<a"), "가\" ' 나");
     }
 
     #[test]
