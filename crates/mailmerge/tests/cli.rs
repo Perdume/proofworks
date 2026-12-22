@@ -26,6 +26,17 @@ fn run(args: &[&str], stdin: Option<&[u8]>) -> Output {
     child.wait_with_output().unwrap()
 }
 
+/// Runs the command with the reader of its output gone before it can write.
+fn run_unread(args: &[&str], stdin: &str) -> (Option<i32>, String) {
+    let mut c = bin();
+    c.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = c.spawn().unwrap();
+    drop(child.stdout.take());
+    child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+    let o = child.wait_with_output().unwrap();
+    (o.status.code(), text(&o.stderr))
+}
+
 fn text(b: &[u8]) -> String {
     String::from_utf8(b.to_vec()).unwrap()
 }
@@ -195,4 +206,22 @@ fn make_says_that_it_guarded_cells() {
     let xlsx = tmp("메모.xlsx");
     let o = run(&["make", "-t", "{이름}님", "-o", xlsx.to_str().unwrap(), "-"], list);
     assert_eq!((o.status.code(), text(&o.stderr)), (Some(0), String::new()));
+}
+
+#[test]
+fn a_closed_pipe_is_no_error() {
+    let list = "이름,휴대폰\n김민수,010-1111-2222\n";
+    for args in [
+        &["check", "-t", "{이름}님", "-"][..],
+        &["check", "--json", "-t", "{이름}님", "-"],
+        &["make", "-t", "{이름}님", "-o", "-", "-"],
+        &["columns", "-"],
+        &["columns", "--json", "-"],
+        &["count"],
+    ] {
+        assert_eq!(run_unread(args, list), (Some(0), String::new()), "{args:?}");
+    }
+    // the exit code still tells what the check found
+    let (code, _) = run_unread(&["check", "-t", "{이름}님", "-"], "이름,휴대폰\n김민수,\n");
+    assert_eq!(code, Some(1));
 }

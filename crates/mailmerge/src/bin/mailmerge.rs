@@ -64,6 +64,22 @@ mailmerge: 이름 넣은 단체 문자·메일 문구 만들기 (조사 자동, 
   2  사용법 오류, 파일을 찾거나 쓸 수 없음
 ";
 
+/// Writes to standard output. A reader that has gone away (`| head`) is no error: the exit
+/// code still says what was found.
+fn write_out(bytes: &[u8]) {
+    let mut o = std::io::stdout().lock();
+    if let Err(e) = o.write_all(bytes).and_then(|()| o.flush()) {
+        if e.kind() != std::io::ErrorKind::BrokenPipe {
+            cli::fatal(format_args!("표준출력에 쓰지 못했어요: {e}"));
+        }
+    }
+}
+
+/// `println!` through [`write_out`].
+macro_rules! out {
+    ($($a:tt)*) => { write_out(format!("{}\n", format_args!($($a)*)).as_bytes()) };
+}
+
 struct Args {
     cmd: String,
     opts: Options,
@@ -215,18 +231,18 @@ fn open(path: &str) -> Result<Book, (i32, String)> {
 fn print_findings(m: &mailmerge::Merged) {
     let found = findings(m);
     if found.is_empty() {
-        println!("확인할 점: 없음");
+        out!("확인할 점: 없음");
         return;
     }
-    println!("확인할 점:");
+    out!("확인할 점:");
     for f in &found {
-        println!("  [{}] {}", f.check.severity().label(), f.message);
+        out!("  [{}] {}", f.check.severity().label(), f.message);
         if f.lines.is_empty() {
             continue;
         }
         let notes = m.messages.iter().flat_map(|msg| msg.notes.iter().map(move |n| (msg.line, n)));
         for (line, n) in notes.filter(|(_, n)| n.check == f.check).take(5) {
-            println!("      {line}행: {}", n.message);
+            out!("      {line}행: {}", n.message);
         }
     }
 }
@@ -237,19 +253,19 @@ fn describe(path: &str, book: &Book, report: &Json) {
     let sheet = n(list.get("sheet"));
     let sheet_name = book.sheets.get(sheet).map(|s| s.name.as_str()).unwrap_or("");
     let where_ = if book.kind == "text" { String::new() } else { format!("시트 '{sheet_name}', ") };
-    println!("명단: {path} ({where_}열 이름 {}행, {}명)", n(list.get("header_row")), n(list.get("rows")));
+    out!("명단: {path} ({where_}열 이름 {}행, {}명)", n(list.get("header_row")), n(list.get("rows")));
     if list.get("header_sure").and_then(Json::as_bool) == Some(false) {
-        println!("열 이름: 있는 줄을 확실히 찾지 못함 (--header-row 로 고를 수 있어요)");
+        out!("열 이름: 있는 줄을 확실히 찾지 못함 (--header-row 로 고를 수 있어요)");
     }
     let to = report.get("to").and_then(|t| t.get("column")).and_then(Json::as_str);
     let ch = report.get("channel").and_then(Json::as_str).unwrap_or("sms");
     match to {
-        Some(c) => println!("받는 사람: '{c}' 열 ({})", if ch == "email" { "메일" } else { "문자" }),
-        None => println!("받는 사람: 열을 찾지 못함 (--to 로 고를 수 있어요)"),
+        Some(c) => out!("받는 사람: '{c}' 열 ({})", if ch == "email" { "메일" } else { "문자" }),
+        None => out!("받는 사람: 열을 찾지 못함 (--to 로 고를 수 있어요)"),
     }
     let c = report.get("counts").unwrap_or(&Json::Null);
     if ch == "sms" {
-        println!(
+        out!(
             "문구: 단문(SMS) {}명 · 장문(LMS) {}명 · 너무 긺 {}명 (가장 긴 문구 {}바이트)",
             n(c.get("sms")),
             n(c.get("lms")),
@@ -257,13 +273,13 @@ fn describe(path: &str, book: &Book, report: &Json) {
             n(c.get("max_bytes"))
         );
     } else {
-        println!("문구: {}명", n(c.get("messages")));
+        out!("문구: {}명", n(c.get("messages")));
     }
 }
 
 fn show_fixed(report: &Json) {
     if let Some(f) = report.get("template").and_then(|t| t.get("fixed")).and_then(Json::as_str) {
-        println!("\n고친 문구 제안:\n  {}", f.replace('\n', "\n  "));
+        out!("\n고친 문구 제안:\n  {}", f.replace('\n', "\n  "));
     }
 }
 
@@ -272,7 +288,7 @@ fn show_preview(report: &Json, k: usize) {
     if msgs.is_empty() {
         return;
     }
-    println!("\n미리 보기 (처음 {}명):", k.min(msgs.len()));
+    out!("\n미리 보기 (처음 {}명):", k.min(msgs.len()));
     for m in msgs.iter().take(k) {
         let s = |key: &str| m.get(key).and_then(Json::as_str).unwrap_or("");
         let line = m.get("line").and_then(Json::as_usize).unwrap_or(0);
@@ -283,11 +299,11 @@ fn show_preview(report: &Json, k: usize) {
             _ => Kind::TooLong.label(),
         });
         let size = kind.map(|k| format!(" · {bytes}바이트 {k}")).unwrap_or_default();
-        println!("  {line}행 {}{size}", s("to"));
+        out!("  {line}행 {}{size}", s("to"));
         if !s("subject").is_empty() {
-            println!("    제목: {}", s("subject"));
+            out!("    제목: {}", s("subject"));
         }
-        println!("    {}", s("text").replace('\n', "\n    "));
+        out!("    {}", s("text").replace('\n', "\n    "));
     }
 }
 
@@ -301,7 +317,7 @@ fn cmd_check(a: &Args) -> i32 {
             Ok(b) => b,
             Err((c, msg)) => {
                 if a.json {
-                    println!("{}", cli::json_line(path, false, &[], &format!("{{\"error\":{}}}", cli::json_str(&msg))));
+                    out!("{}", cli::json_line(path, false, &[], &format!("{{\"error\":{}}}", cli::json_str(&msg))));
                 } else {
                     eprintln!("{}: {msg}", cli::tool());
                 }
@@ -317,11 +333,11 @@ fn cmd_check(a: &Args) -> i32 {
         }
         if a.json {
             // the page's report with `input` in front
-            println!("{{\"input\":{},{}", cli::json_str(path), &meta[1..]);
+            out!("{{\"input\":{},{}", cli::json_str(path), &meta[1..]);
             continue;
         }
         if i > 0 {
-            println!();
+            out!("");
         }
         describe(path, &book, &report);
         let o = Options::from_json(&json::parse(&opts_text(a, Some(&book))).unwrap_or(Json::Null));
@@ -366,23 +382,21 @@ fn cmd_make(a: &Args) -> i32 {
     }
     let out = a.output.clone().unwrap_or(filename);
     if out == "-" {
-        if std::io::stdout().write_all(&bytes).is_err() {
-            cli::fatal("표준출력에 쓰지 못했어요");
-        }
+        write_out(&bytes);
         return cli::EXIT_OK;
     }
     if let Err(e) = std::fs::write(&out, &bytes) {
         cli::fatal(format_args!("{out}: {e}"));
     }
     if a.json {
-        println!("{{\"input\":{},{}", cli::json_str(path), &meta[1..]);
+        out!("{{\"input\":{},{}", cli::json_str(path), &meta[1..]);
         return cli::EXIT_OK;
     }
     describe(path, &book, &report);
     let o = Options::from_json(&j);
     let list = read::list(&book, o.sheet, o.header_row);
     print_findings(&mailmerge::merge(&list, &o));
-    println!("\n저장했어요: {out}");
+    out!("\n저장했어요: {out}");
     cli::EXIT_OK
 }
 
@@ -430,11 +444,11 @@ fn cmd_count(a: &Args) -> i32 {
             let fs: Vec<String> =
                 found.iter().map(|(id, sev, msg)| cli::finding_json(&format!("mailmerge/{id}"), sev, msg)).collect();
             let rest = json::Obj::new().num("bytes", m.bytes).num("chars", m.chars).str("kind", kind.code()).end();
-            println!("{}", cli::json_line(t, ok, &fs, &rest));
+            out!("{}", cli::json_line(t, ok, &fs, &rest));
         } else {
-            println!("{}바이트 · {} · {}자", m.bytes, kind.label(), m.chars);
+            out!("{}바이트 · {} · {}자", m.bytes, kind.label(), m.chars);
             for (_, sev, msg) in &found {
-                println!("  [{}] {msg}", Severity::from_code(sev).map_or("", Severity::label));
+                out!("  [{}] {msg}", Severity::from_code(sev).map_or("", Severity::label));
             }
         }
     }
@@ -451,7 +465,7 @@ fn cmd_columns(a: &Args) -> i32 {
             Ok(b) => b,
             Err((c, msg)) => {
                 if a.json {
-                    println!("{}", cli::json_line(path, false, &[], &format!("{{\"error\":{}}}", cli::json_str(&msg))));
+                    out!("{}", cli::json_line(path, false, &[], &format!("{{\"error\":{}}}", cli::json_str(&msg))));
                 } else {
                     eprintln!("{}: {msg}", cli::tool());
                 }
@@ -461,20 +475,20 @@ fn cmd_columns(a: &Args) -> i32 {
         };
         let info = wasm::load_json(&book, &opts_text(a, Some(&book)));
         if a.json {
-            println!("{}", cli::json_line(path, true, &[], &info));
+            out!("{}", cli::json_line(path, true, &[], &info));
             continue;
         }
         let j = json::parse(&info).unwrap_or(Json::Null);
         let list = j.get("list").unwrap_or(&Json::Null);
         let n = |v: Option<&Json>| v.and_then(Json::as_usize).unwrap_or(0);
-        println!("명단: {path} ({}{})", book.kind, book.encoding.map(|e| format!(", {e}")).unwrap_or_default());
+        out!("명단: {path} ({}{})", book.kind, book.encoding.map(|e| format!(", {e}")).unwrap_or_default());
         if book.kind != "text" {
             for (i, s) in book.sheets.iter().enumerate() {
                 let mark = if i == n(list.get("sheet")) { "*" } else { " " };
-                println!("  {mark} 시트 {}: {}{}", i + 1, s.name, if s.hidden { " (숨김)" } else { "" });
+                out!("  {mark} 시트 {}: {}{}", i + 1, s.name, if s.hidden { " (숨김)" } else { "" });
             }
         }
-        println!("열 이름: {}행, 사람: {}명", n(list.get("header_row")), n(list.get("rows")));
+        out!("열 이름: {}행, 사람: {}명", n(list.get("header_row")), n(list.get("rows")));
         let first: Vec<String> = j
             .get("preview")
             .and_then(Json::as_array)
@@ -485,11 +499,11 @@ fn cmd_columns(a: &Args) -> i32 {
             .unwrap_or_default();
         for (i, c) in list.get("columns").and_then(Json::as_array).unwrap_or(&[]).iter().enumerate() {
             let sample = first.get(i).map(String::as_str).unwrap_or("");
-            println!("  {{{}}}  예: {sample}", c.as_str().unwrap_or(""));
+            out!("  {{{}}}  예: {sample}", c.as_str().unwrap_or(""));
         }
         for (k, label) in [("phone_column", "휴대폰 번호 열"), ("email_column", "메일 주소 열")] {
             if let Some(c) = j.get(k).and_then(Json::as_str) {
-                println!("{label}: {c}");
+                out!("{label}: {c}");
             }
         }
     }
