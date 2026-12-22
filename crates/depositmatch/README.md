@@ -74,10 +74,12 @@ built from the same Rust code. No dependency outside this workspace:
   only Hangul syllables, letters, digits and CJK kept):
   - *strong evidence*, in the who text and then the memo: equal to a name or depositor name;
     or a name (2+ letters) inside the text with only known words glued to it (`회비`, `맘`,
-    `님`, `엄마`, `외`, another roster name …; digits and punctuation never glue, so `이영희3월`
-    is 이영희, but `이수진` is not 이수; one-letter endings of given names are not glue words).
-    The longer of overlapping names wins. A depositor name that is only a label, a glue word or
-    a month (`어머니`, `회비`, `3월`) names nobody.
+    `님`, `엄마`, `외`, another roster name …; digits, `3월`, `1반` and punctuation never glue, so
+    `이영희3월` is 이영희, but `이수진` is not 이수; one-letter endings of given names are not glue
+    words). The longer of overlapping names wins. A number counts whole: `101호` is not in
+    `1101호`, nor `김민수1` in `김민수12` or `김민수1월`; and with 김민수1 and 김민수2 on the
+    roster, `김민수 2월` may be either. A depositor name that is only a label, a glue word or a
+    month (`어머니`, `회비`, `3월`) names nobody.
   - *weak evidence* (on unless `--no-fuzzy`, and only when nobody has strong evidence): the
     given name alone (`하은맘` → 이하은, with no letter right before it; two-letter surnames
     남궁, 황보, 제갈, 선우 …), a cut name (`남궁민` → 남궁민서), a name one jamo away (3+ letters,
@@ -86,7 +88,8 @@ built from the same Rust code. No dependency outside this workspace:
 - **Verdicts.** 확실 when one person has strong evidence and the amount is up to the due, the
   due, or 2–12 times it; or several people do (two names, a depositor name two siblings share)
   and their dues add up to the amount (the deposit is split); or same-name people are told
-  apart by one of their extra values in the text (`김민수3반`); or the user decided. 확인 필요 with
+  apart by one of their extra values in the text (`김민수3반`; a month, an amount or a word like
+  `현금` and `회원` tells nobody apart); or the user decided. 확인 필요 with
   candidates, and a suggestion when exactly one choice fits: one weak candidate; the one
   same-name person whose due equals the amount; everyone, when one person's name is the others'
   depositor name and their dues add up; the one subset of the named people whose dues add up;

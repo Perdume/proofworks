@@ -40,7 +40,14 @@ pub fn compose(s: &str) -> String {
 
 /// The comparison form of a text (see the module docs).
 pub fn norm(s: &str) -> String {
-    let mut o = String::with_capacity(s.len());
+    spaced(s).0.into_iter().collect()
+}
+
+/// The comparison form of a text, and whether something was left out (a blank, a bracket)
+/// before each of its characters and after the last.
+pub fn spaced(s: &str) -> (Vec<char>, Vec<bool>) {
+    let (mut t, mut gaps) = (Vec::with_capacity(s.len()), Vec::with_capacity(s.len() + 1));
+    let mut gap = false;
     for c in compose(s).chars() {
         let c = match c as u32 {
             0xFF01..=0xFF5E => char::from_u32(c as u32 - 0xFEE0).unwrap_or(c),
@@ -48,10 +55,14 @@ pub fn norm(s: &str) -> String {
         };
         let c = c.to_ascii_lowercase();
         if c.is_ascii_alphanumeric() || is_syllable(c) || is_ideograph(c) {
-            o.push(c);
+            t.push(c);
+            gaps.push(std::mem::take(&mut gap));
+        } else {
+            gap = true;
         }
     }
-    o
+    gaps.push(gap);
+    (t, gaps)
 }
 
 /// The three jamo indices (initial, medial, final) of a syllable.
@@ -222,9 +233,10 @@ pub const GLUE: &[&str] = &[
     "전액",
 ];
 
-/// Whether a run of Hangul syllables can be cut into glue words and roster names.
-pub fn glue_ok(run: &[char], names: &HashSet<String>) -> bool {
-    made_of(run, |w| GLUE.contains(&w) || names.contains(w))
+/// Whether a run of Hangul syllables can be cut into glue words, roster names and a person's own
+/// values (`준회원`, `해님반`).
+pub fn glue_ok(run: &[char], names: &HashSet<String>, own: &[String]) -> bool {
+    made_of(run, |w| GLUE.contains(&w) || names.contains(w) || own.iter().any(|x| x == w))
 }
 
 /// Whether a text can be cut into such words.
@@ -352,6 +364,24 @@ pub fn undone(text: &str) -> bool {
     UNDONE.iter().any(|w| whole.contains(w)) || text.split(|c: char| !c.is_alphanumeric()).any(alone)
 }
 
+/// What belongs to the number before it: a month, a grade, a count, an amount.
+const UNITS: [&str; 23] = [
+    "개월", "학년", "학기", "분기", "월", "달", "년", "일", "주", "회", "차", "번", "명", "인", "반", "조", "호", "동",
+    "층", "기", "만", "천", "원",
+];
+/// Words that only begin like one.
+const NOT_UNITS: [&str; 13] =
+    ["회비", "회원", "회식비", "원비", "원생", "일부", "주문", "인터넷", "인뱅", "반환", "동생", "기부", "조의금"];
+
+/// The length of the unit a text after a digit begins with (`월회비` 1, `학년` 2, `회비` 0).
+pub fn unit(after: &[char]) -> usize {
+    let begins = |w: &str| w.chars().enumerate().all(|(i, c)| after.get(i) == Some(&c));
+    if NOT_UNITS.iter().any(|w| begins(w)) {
+        return 0;
+    }
+    UNITS.iter().find(|w| begins(w)).map_or(0, |w| w.chars().count())
+}
+
 /// Units after a number that make it a date, a count of payments or an amount.
 const WHEN: [&str; 10] = ["년도", "년", "개월", "월", "일", "분기", "학기", "차", "만원", "원"];
 
@@ -389,11 +419,18 @@ mod tests {
         assert_eq!(surname("남궁민"), Some("남궁".into()));
         assert_eq!(jamo_distance(&['김', '철', '수'], &['김', '철', '슈']), Some(1));
         assert_eq!(won(1234567), "1,234,567원");
+        assert_eq!(
+            spaced("김민수 2(3월) "),
+            ("김민수23월".chars().collect(), vec![false, false, false, true, true, false, true])
+        );
+        let unit = |s: &str| unit(&s.chars().collect::<Vec<char>>());
+        assert_eq!(["월회비", "학년", "회", "회비", "원비", ""].map(unit), [1, 2, 1, 0, 0, 0]);
         let names = HashSet::from([String::from("이영희")]);
-        assert!(glue_ok(&['회', '비'], &names));
-        assert!(glue_ok(&['이', '영', '희', '맘'], &names));
-        assert!(!glue_ok(&['진'], &names));
-        assert!(!glue_ok(&['일'], &names));
+        assert!(glue_ok(&['회', '비'], &names, &[]));
+        assert!(glue_ok(&['이', '영', '희', '맘'], &names, &[]));
+        assert!(!glue_ok(&['진'], &names, &[]));
+        assert!(glue_ok(&['진', '회', '비'], &names, &["진".into()]));
+        assert!(!glue_ok(&['일'], &names, &[]));
         assert!(generic("현금입금") && generic("ATM 12") && generic("3월 회비") && generic("이"));
         assert!(!generic("하은맘") && !generic("홍길동"));
         assert!(generic("하나은행 스마트폰뱅킹") && generic("CD공동") && generic("KB국민은행"));

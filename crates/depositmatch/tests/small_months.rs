@@ -376,6 +376,78 @@ fn money_out_and_cancelled_deposits() {
     months("money out and cancelled deposits", &cases);
 }
 
+#[test]
+fn digits_next_to_a_name() {
+    let mut cases: Vec<(String, &str, String)> = Vec::new();
+    // two people told apart by a number: a month, a year or an amount after the name is not it
+    let two = "이름,회비\n김민수1,30000\n김민수2,30000\n";
+    for who in [
+        "김민수 2월회비",
+        "김민수 12월회비",
+        "김민수1월회비",
+        "김민수 2개월분",
+        "김민수 2학년",
+        "김민수2월",
+        "김민수 1차",
+        "김민수12",
+        "김민수2026년",
+        "김민수",
+        "김민수회비",
+    ] {
+        let want = format!("김민수1 0/30000 안 냄, 김민수2 0/30000 안 냄 | {who}?김민수1+김민수2");
+        cases.push((st(&[(who, "", "30000")]), two, want));
+    }
+    for who in ["김민수2", "김민수 2", "김민수2회비", "김민수2 3월", "김민수2(3월)", "3월 김민수2"]
+    {
+        let want = format!("김민수1 0/30000 안 냄, 김민수2 30000/30000 냄 | {who}=김민수2");
+        cases.push((st(&[(who, "", "30000")]), two, want));
+    }
+    // homes: 1101호 is not 101호
+    let homes = "호수,관리비\n101호,30000\n102호,30000\n";
+    for who in ["1101호", "2101호 관리비", "101-1102호"] {
+        let want = format!("101호 0/30000 안 냄, 102호 0/30000 안 냄 | {who}-");
+        cases.push((st(&[(who, "", "30000")]), homes, want));
+    }
+    for who in ["101호", "101호 관리비", "우성101호", "3동 101호", "101호1월", "1월 101호"] {
+        let want = format!("101호 30000/30000 냄, 102호 0/30000 안 냄 | {who}=101호");
+        cases.push((st(&[(who, "", "30000")]), homes, want));
+    }
+    let letters = "이름,회비\nA1,30000\nA2,30000\n";
+    cases.push((st(&[("A12", "", "30000")]), letters, "A1 0/30000 안 냄, A2 0/30000 안 냄 | A12-".into()));
+    cases.push((st(&[("A1 회비", "", "30000")]), letters, "A1 30000/30000 냄, A2 0/30000 안 냄 | A1 회비=A1".into()));
+    // what tells two people of one name apart: 2반 is not in 12반, and a date or a bank word tells nothing
+    let classes = "이름,반,회비\n김민수,1반,30000\n김민수,2반,30000\n";
+    let years = "이름,입학년도,회비\n김민수,2025,30000\n김민수,2026,30000\n";
+    let months_col = "이름,비고,회비\n김민수,3월,30000\n김민수,4월,30000\n";
+    let how = "이름,납부방법,회비\n김민수,계좌이체,30000\n김민수,현금,30000\n";
+    let kinds = "이름,구분,회비\n김민수,회원,30000\n김민수,준회원,30000\n";
+    for (who, memo, ro) in [
+        ("김민수12반", "", classes),
+        ("김민수 11반", "", classes),
+        ("김민수2026년3월", "", years),
+        ("김민수", "2026년 3월", years),
+        ("김민수3월", "", months_col),
+        ("김민수", "계좌이체", how),
+        ("김민수회원", "", kinds),
+        ("김민수", "", classes),
+    ] {
+        let want = format!("김민수@2 0/30000 안 냄, 김민수@3 0/30000 안 냄 | {who}?김민수@2+김민수@3");
+        cases.push((st(&[(who, memo, "30000")]), ro, want));
+    }
+    for (who, memo, ro) in [
+        ("김민수2반", "", classes),
+        ("김민수", "2반 회비", classes),
+        ("2반김민수", "", classes),
+        ("김민수(2026)", "", years),
+        ("김민수준회원", "", kinds),
+    ] {
+        let want = format!("김민수@2 0/30000 안 냄, 김민수@3 30000/30000 냄 | {who}=김민수@3");
+        cases.push((st(&[(who, memo, "30000")]), ro, want));
+    }
+    let cases: Vec<(String, &str, &str)> = cases.iter().map(|(s, r, w)| (s.clone(), *r, w.as_str())).collect();
+    months("digits next to a name", &cases);
+}
+
 /// `입금 N, 출금 N, 건너뜀 N`, the rows whose money was not counted, and whether all is clear.
 fn counted(run: &Run) -> String {
     let j = report::statement(&run.statement);
