@@ -113,3 +113,39 @@ fn a_second_line_of_what_stands_once_is_reported() {
     assert_eq!((ev.uid.as_deref(), ev.summary.as_deref()), (Some("1"), Some("개학식")));
     assert_eq!(ev.start, Some(When::date(Date::new(2026, 3, 9).unwrap())));
 }
+
+#[test]
+fn by_parts_fit_the_frequency() {
+    // The table and the MUST NOTs of RFC 5545 §3.3.10.
+    for bad in [
+        "FREQ=WEEKLY;BYMONTHDAY=1",
+        "BYMONTHDAY=1;FREQ=WEEKLY",
+        "FREQ=DAILY;BYYEARDAY=100",
+        "FREQ=WEEKLY;BYYEARDAY=100",
+        "FREQ=MONTHLY;BYYEARDAY=100",
+        "FREQ=MONTHLY;BYWEEKNO=10",
+        "FREQ=DAILY;BYWEEKNO=10",
+        "FREQ=WEEKLY;BYDAY=1MO",
+        "FREQ=DAILY;BYDAY=MO,-1FR",
+        "FREQ=YEARLY;BYWEEKNO=10;BYDAY=1MO",
+        "FREQ=MONTHLY;BYSETPOS=1",
+        "FREQ=MONTHLY;BYSETPOS=1;WKST=MO",
+    ] {
+        assert!(icskit::parse_rrule(bad).is_err(), "{bad}");
+        let r = event(&format!("DTSTART;VALUE=DATE:20260309\nSUMMARY:가\nRRULE:{bad}"));
+        assert_eq!(lines(&r, Check::BadValue), [9], "{bad}: {:?}", r.findings);
+    }
+    for fine in [
+        "FREQ=WEEKLY;BYDAY=MO,WE",
+        "FREQ=DAILY;BYDAY=MO;BYMONTH=3;BYMONTHDAY=1",
+        "FREQ=MONTHLY;BYDAY=2MO,-1FR",
+        "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1",
+        "FREQ=MONTHLY;BYMONTHDAY=-1",
+        "FREQ=YEARLY;BYDAY=20MO",
+        "FREQ=YEARLY;BYWEEKNO=20;BYDAY=MO",
+        "FREQ=YEARLY;BYYEARDAY=1,100,200;BYMONTH=1",
+        "FREQ=HOURLY;BYYEARDAY=100;BYMINUTE=0,30",
+    ] {
+        assert!(icskit::parse_rrule(fine).is_ok(), "{fine}: {:?}", icskit::parse_rrule(fine));
+    }
+}

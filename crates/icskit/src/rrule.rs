@@ -72,6 +72,30 @@ fn int_list(v: &str, lo: i32, hi: i32, signed: bool) -> bool {
     })
 }
 
+/// The part that RFC 5545 §3.3.10 does not allow beside `freq` or without
+/// another part, if there is one.
+fn misplaced(freq: Freq, parts: &[(String, String)]) -> Option<&'static str> {
+    let part = |key: &str| parts.iter().find(|(k, _)| k == key).map(|(_, v)| v);
+    let yearly = freq == Freq::Yearly;
+    if part("BYMONTHDAY").is_some() && freq == Freq::Weekly {
+        return Some("BYMONTHDAY는 매주 반복(WEEKLY)에 쓸 수 없어요");
+    }
+    if part("BYYEARDAY").is_some() && matches!(freq, Freq::Daily | Freq::Weekly | Freq::Monthly) {
+        return Some("BYYEARDAY는 매일·매주·매월 반복에 쓸 수 없어요");
+    }
+    if part("BYWEEKNO").is_some() && !yearly {
+        return Some("BYWEEKNO는 매년 반복(YEARLY)에만 쓸 수 있어요");
+    }
+    let nth = part("BYDAY").is_some_and(|v| v.contains(|c: char| c.is_ascii_digit()));
+    if nth && !(freq == Freq::Monthly || yearly && part("BYWEEKNO").is_none()) {
+        return Some("BYDAY에 2MO처럼 몇째 요일을 쓰는 것은 매월 반복과 BYWEEKNO가 없는 매년 반복에서만 돼요");
+    }
+    if part("BYSETPOS").is_some() && !parts.iter().any(|(k, _)| k.starts_with("BY") && k != "BYSETPOS") {
+        return Some("BYSETPOS는 BYDAY 같은 다른 항목과 함께 써야 해요");
+    }
+    None
+}
+
 /// Reads and checks an RRULE value. The reason is in Korean.
 ///
 /// ```
@@ -159,6 +183,9 @@ pub fn parse_rrule(s: &str) -> Result<Rule, String> {
     };
     if count.is_some() && until.is_some() {
         return Err(String::from("반복 규칙에 COUNT와 UNTIL을 같이 쓸 수 없어요"));
+    }
+    if let Some(why) = misplaced(freq, &parts) {
+        return Err(format!("반복 규칙의 {why}"));
     }
     Ok(Rule { freq, interval, count, until, parts })
 }
