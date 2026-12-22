@@ -2,7 +2,7 @@
 # ooxml). Run from the repository root as `make verify.depositmatch`, or here as
 # `make verify`.
 #
-# verify (quick, no network, no LibreOffice; about 40 s cold, 8 s warm on 4 vCPU):
+# verify (quick, no network, no LibreOffice; under 2 min cold, 15 s warm on 4 busy vCPU):
 #   hygiene  unsafe code only in src/wasm.rs (the WASM exports); the bundle's
 #            zero-external-dependency rule is checked by the root Makefile
 #   wasm     the library builds for wasm32-unknown-unknown
@@ -10,10 +10,11 @@
 #            statement files (.xlsx, BIFF8 .xls, HTML .xls in euc-kr, Excel 2003 XML,
 #            CP949 CSV, signed-amount CSV, UTF-16 TSV) x three rosters gives the
 #            expected verdicts and statuses (written from the truth, not from the
-#            files); small months of a few lines, one for each way to put money under
+#            files); small months of a few lines, each about one way to put money under
 #            the wrong name; decisions, learned depositor names and the next month; options;
-#            errors; 150 random rosters with 0 wrong 확실 and order independence;
-#            8,000 mutated files without a panic; the CLI; 20,000 deposits timed
+#            errors; 150 random rosters, and 600 of names that stand in each other, with
+#            0 wrong 확실 and order independence; 8,000 mutated files without a panic;
+#            the CLI; 20,000 deposits timed
 #   readers  the result workbook and the roster copy read back by openpyxl (when
 #            installed) agree with the --json report
 #   app      apps/depositmatch/dist is fresh (rebuilt from src/ around its WASM) and

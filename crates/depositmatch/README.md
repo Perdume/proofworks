@@ -100,15 +100,15 @@ built from the same Rust code. No dependency outside this workspace:
     `김민수1월`; and with 김민수1 and 김민수2 on the roster, `김민수 2월` may be either. A
     depositor name that is only a label, a glue word or a month (`어머니`, `회비`, `3월`) names
     nobody.
-  - *weak evidence* (on unless `--no-fuzzy`, and only when nobody has strong evidence): the
-    given name alone (`하은맘` → 이하은, with no letter right before it; two-letter surnames
-    남궁, 황보, 제갈, 선우 …), a cut name (`남궁민` → 남궁민서; a text
-    of 7 letters or more may have been cut anywhere, so `3월회비 김민` → 김민수, and 김민 too if
-    there is one), a name one jamo away (3+ letters, `윤지후` → 윤지호); a name with unknown letters glued to it
-    is a weak candidate too, as 이건 is in `이건모`.
+  - *weak evidence* (on unless `--no-fuzzy`, and only when nobody has strong evidence): the given
+    name alone (`하은맘` → 이하은, with no letter right before it; two-letter surnames 남궁,
+    황보, 제갈, 선우 …), a cut name (`남궁민` → 남궁민서; a text of 7 letters or more may have
+    been cut anywhere, so `3월회비 김민` → 김민수, and 김민 too if there is one), a name one jamo
+    away (3+ letters, `윤지후` → 윤지호); a name with unknown letters glued to it is a weak
+    candidate too, as 이건 is in `이건모`.
   - *amount only*: nobody on the roster is named, and exactly one person still owes exactly this
-    amount. The reason says whether there is no name (`현금입금`) or an unknown one (`홍길동`, who may
-    be somebody's parent).
+    amount. The reason says whether there is no name (`현금입금`) or an unknown one (`홍길동`,
+    who may be somebody's parent).
 - **Verdicts.** 확실 when one person has strong evidence and the amount is up to the due, the
   due, or 2–12 times it; or several people do (two names, a depositor name two siblings share)
   and their dues add up to the amount (the deposit is split); or same-name people are told apart
@@ -197,16 +197,37 @@ JSON as `--json` after its `input`, `ok` and `findings`. Options:
 
 ```
 designed month: 21 file pairs, 420 deposits and 462 people as expected
+small months, the roster's header row: 126 as a careful person would say
+small months, dues: 66 as a careful person would say
+small months, the saved roster: 12 as a careful person would say
+small months, the statement's columns: 26 as a careful person would say
+small months, dates and times: 21 as a careful person would say
+small months, deposits that cannot be read: 44 as a careful person would say
+small months, money out and cancelled deposits: 38 as a careful person would say
+small months, total rows: 19 as a careful person would say
+small months, a row that is there twice: 5 as a careful person would say
+small months, records of several lines: 11 as a careful person would say
+small months, a name over several rows: 15 as a careful person would say
+small months, the sender and the memo: 12 as a careful person would say
+small months, digits next to a name: 41 as a careful person would say
+small months, a class, a number or a title with a name: 82 as a careful person would say
+small months, cut names and others paid for: 29 as a careful person would say
+small months, texts that may name someone else too: 16 as a careful person would say
+small months, an amount without a known name: 8 as a careful person would say
+small months, a shared deposit: 9 as a careful person would say
+small months, learned names: 20 as a careful person would say
+small months, long memos: 60 KB of text in one cell in 0.04 s
 decisions: 7 choices, 5 depositor names learned, next month 4 more deposits 확실
 options: names-only roster, --amount, --no-fuzzy, columns by hand
 errors: empty, zip, encrypted, no_columns, no_rows, sheet, input
 randomized: 150 rosters, 5651 deposits, 0 wrong 확실; named 3626/3626 확실, weak hints offered 437/437; order-independent
+randomized, names in names: 600 rosters, 8587 deposits, 0 wrong 확실; named 3682/3850 확실, weak hints offered 694/694; order-independent
 depositmatch robustness: 8255 runs on mutated statements, rosters and options, no panic
 command line: help, usage errors, findings, unreadable file, inspect, files, all clear
-depositmatch timing: 20,000 deposits x 1,000 people in 0.47 s (JSON and workbook included); 40,000 in 0.94 s
+depositmatch timing: 20,000 deposits x 1,000 people in 0.68 s (JSON and workbook included); 40,000 in 1.43 s
 depositmatch readers: openpyxl 3.1.5 read both workbooks as the report says (22 people, 20 deposits, 5 learned names)
-depositmatch app: dist is fresh: depositmatch.html 1,337,151 B, depositmatch.artifact.html 1,336,965 B (WASM 971,704 B, budget 1,500,000 B)
-app engine (dist/depositmatch.html WASM + glue in Node v22.23.5): 35 reports identical to the CLI, 4 files byte-identical; garbage refused
+depositmatch app: dist is fresh: depositmatch.html 1,479,817 B, depositmatch.artifact.html 1,479,631 B (WASM 1,076,676 B, budget 1,500,000 B)
+app engine (dist/depositmatch.html WASM + glue in Node v22.24.0): 35 reports identical to the CLI, 4 files byte-identical; garbage refused
 ```
 
 The fixtures (`research/depositmatch/make_fixtures.py`) render one month of a class's fees,
@@ -222,6 +243,10 @@ and a misspelt name, `강도윤외1`, three months at once, an odd amount, a par
 deposit with no name, a name with a letter glued on, two names in one text, a name only in
 the memo, a stranger and the bank's interest.
 
+The small months (`tests/small_months.rs`) are a statement and a roster of a few lines each.
+Every test is about one way to put money under the wrong name or to lose it, and what a careful
+person would say of the deposits and of the people on the list is written beside the lines.
+
 The randomized check builds rosters of 5–64 people (same names, siblings sharing a depositor
 name) and statements where every deposit's truth is known: plainly named (must be 확실 for
 exactly those people), a weak hint (never 확실; the person must be among the candidates), a same
@@ -230,7 +255,9 @@ requires the same outcome for every deposit. A second one, `names in names`, doe
 rosters whose names stand in each other (이수, 이수진, 김이수; 김민수1, 김민수12; `101호`,
 `1101호`; some with a class, a number or a title in the cell) and texts that can be taken for
 someone else: `김민수1` and `2월회비`, `이건모`, `이수맘`, two people in one text or one in each
-column, `외1`, a text cut off after two letters of a name.
+column, `외1`, a text cut off after two letters of a name. The named deposits that are not 확실
+there are 확인 필요: the text can mean somebody else as well, as `김하수122월` can, or the amount
+is not what that home owes.
 
 `make verify-full.depositmatch` adds LibreOffice (both workbooks, every sheet exported "as
 shown", must agree with the report), rebuilds the WASM and the pages, and runs
