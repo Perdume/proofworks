@@ -32,7 +32,7 @@ CASES = [
     # Byte order mark, empty input
     ("bom", "\ufeffid,name\n1,x\n", "B01: five readers keep the BOM in the first field"),
     ("empty", "", "E01: pandas fails on an empty document"),
-    ("only-line-break", "\n", "one blank line: seven different readings"),
+    ("only-line-break", "\n", "one blank line: six different readings"),
     # Quotes
     ("bare-quote", "a,b\"c\n", "R01: quote inside an unquoted field"),
     ("space-before-quote", "a, \"b\"\n", "R01: PHP skips the space and reads the quoted value"),
