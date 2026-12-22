@@ -1,0 +1,22 @@
+findings:
+format: json
+encoding: utf-8
+declared: -
+record path: $
+records: 2
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: $ (2)
+columns:
+  월	text (as-written)
+  국가	text (as-written)
+  경유노선	text (as-written)
+  동	text (mixed)
+  버전	text (code-like)
+  증감	number
+  금액	number
+  o3Value	number
+  면적	number
+rows: 2
+| 월	국가	경유노선	동	버전	증감	금액	o3Value	면적
+| 2024.09	+82	140,144,145	101	1.9	+300	    82,500	0.030	1.0E7
+| 2024.10	82	9401	1E5	1.10	-150	1,185,000	0.025	84.97

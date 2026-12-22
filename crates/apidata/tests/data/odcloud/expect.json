@@ -1,5 +1,7 @@
 {
- "findings": [],
+ "findings": [
+  "apidata/thousands-separators"
+ ],
  "kinds": {
   "대표자": "text",
   "매출액": "number",

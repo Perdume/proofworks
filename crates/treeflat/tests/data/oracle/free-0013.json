@@ -1,1 +1,1 @@
-{"response":{"header":{"MSG":"200","baseDate":false,"content":["00"," "]},"body":"No database"}}
+{"total_count":"30","RESULT":{"errMsg":"데이터가 없습니다","errorCode":{"head":{"tags":{"response":["NO_DATA",null]}}},"code":-401}}

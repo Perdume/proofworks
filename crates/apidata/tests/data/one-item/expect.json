@@ -1,6 +1,7 @@
 {
  "findings": [
-  "apidata/single-record-object"
+  "apidata/single-record-object",
+  "apidata/thousands-separators"
  ],
  "kinds": {
   "instNm": "text",

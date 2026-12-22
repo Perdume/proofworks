@@ -1,1 +1,1 @@
-{"schoolInfo":[{"row":{"response":{"list":{"items":"NO_DATA","meta":false}}}},{"head":"가"},{"head":0}]}
+{"status":{"data":"No database","headerCd":"00123","ns2:row":{"err":[[["00123",-401],"INFO-000",""],{}],"ns2:row":{"message":"OK"},"response":"OK"},"resultMsg":200}}

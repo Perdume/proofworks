@@ -205,7 +205,8 @@ scenario('apt-pages',
          {'aptNm': 'text', 'aptSeq': 'text', 'bonbun': 'text', 'bubun': 'text', 'buildYear': 'number',
           'dealAmount': 'number', 'dealDay': 'number', 'dealMonth': 'number', 'dealYear': 'number',
           'excluUseAr': 'number', 'floor': 'number', 'jibun': 'text', 'sggCd': 'text', 'umdCd': 'text',
-          'umdNm': 'text', 'rgstDate': 'text'})
+          'umdNm': 'text', 'rgstDate': 'text'},
+         findings=['apidata/thousands-separators'])
 
 # ---- 2. short-term forecast: JSON, page 1 of 2 (6 of 12 records)
 
@@ -239,7 +240,8 @@ scenario('odcloud',
          [('사업자현황.json', jtext(od).encode())],
          {'target': 'xlsx'}, cols, rows,
          {'사업자등록번호': 'text', '상호': 'text', '대표자': 'text', '전화번호': 'text', '우편번호': 'text',
-          '자본금': 'number', '매출액': 'number', '설립일자': 'text', '비고': 'text'})
+          '자본금': 'number', '매출액': 'number', '설립일자': 'text', '비고': 'text'},
+         findings=['apidata/thousands-separators'])
 
 # ---- 4. air quality stations: XML saved in EUC-KR (CP949), as some older APIs still send
 
@@ -286,7 +288,7 @@ scenario('one-item',
          [('기관정보.xml', data_go_kr_xml(ONE, 1, 1, 10).encode())],
          {'target': 'xlsx'}, cols, rows,
          {'instNm': 'text', 'tel': 'text', 'zip': 'text', 'lat': 'number', 'lng': 'number', 'staff': 'number'},
-         findings=['apidata/single-record-object'])
+         findings=['apidata/single-record-object', 'apidata/thousands-separators'])
 
 # ---- 7. page 1 fine, page 2 refused with code 23 (too many requests in one second)
 

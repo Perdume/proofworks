@@ -676,10 +676,11 @@ def flatten(records, mode, bare):
 # ---------------------------------------------------------------- kinds
 
 NUM = re.compile(r"[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?", re.ASCII)
-ENDS = ("cd", "code", "id", "no", "seq", "dong", "tel", "phone", "fax", "zip", "date", "dt", "ymd")
+ENDS = ("cd", "code", "id", "no", "seq", "dong", "tel", "phone", "fax", "zip", "date", "dt", "ymd", "ym")
 STARTS = ("tel", "zip", "phone")
-HAS = ("code", "jibun", "bonbun", "bubun", "regno", "bizno", "serial", "ymd", "postno", "zipno", "코드", "번호", "우편",
-       "전화", "팩스", "휴대", "법정동", "지번", "본번", "부번", "사업자", "주민", "계좌", "카드", "일자", "날짜", "연월일", "아이디")
+HAS = ("code", "jibun", "bonbun", "bubun", "regno", "bizno", "serial", "ymd", "postno", "zipno", "version", "코드", "번호",
+       "우편", "전화", "팩스", "휴대", "법정동", "지번", "본번", "부번", "사업자", "주민", "계좌", "카드", "일자", "날짜", "연월",
+       "년월", "버전", "아이디")
 
 
 def code_like(name):
@@ -688,8 +689,19 @@ def code_like(name):
     return s.endswith(ENDS) or s.startswith(STARTS) or any(h in s for h in HAS)
 
 
+def as_written(cells):
+    """Do numbers written as text lose what they mean? `cells`: (kind, text) of every value, all numbers."""
+    texts = [t for k, t in cells if k == "s"]
+    signs = {t[0] for _, t in cells} & {"+", "-"}
+    return (signs == {"+"}
+            or (any("," in t for t in texts) and any(re.match(r"[+-]?\d{4}", t) for t in texts))
+            or (len(texts) == len(cells) and any(t.endswith(".10") for t in texts)
+                and all(re.fullmatch(r"(19|20)\d\d\.(0?[1-9]|1[0-2])", t, re.ASCII) for t in texts)))
+
+
 def kind(name, cells):
     num = text = zero = long_ = False
+    values = []
     for k, t in cells:
         t = t.strip(WS)
         if k == "z" or t == "" or t == "-":
@@ -697,11 +709,11 @@ def kind(name, cells):
         if k == "b":
             text = True
             continue
-        m = NUM.fullmatch(t)
-        if not m:
+        if not NUM.fullmatch(t) or (k == "s" and re.fullmatch(r"[+-]?[\d,]+[eE]\d+", t, re.ASCII)):
             text = True
             continue
         num = True
+        values.append((k, t))
         body = t.lstrip("+-")
         if re.search("[eE]", body):
             mant, exp = re.split("[eE]", body, maxsplit=1)
@@ -723,6 +735,8 @@ def kind(name, cells):
         return "text:leading-zero"
     if long_:
         return "text:long-number"
+    if as_written(values):
+        return "text:as-written"
     if code_like(name):
         return "text:code-like"
     return "number"
@@ -930,6 +944,13 @@ FREE_VALUES = ["", " ", "가", "00123", "0", "00", "03", "30", "200", "5", "OK",
                "데이터가 없습니다", "NO_DATA", "No database", None, True, False, Num("0"), Num("200"), Num("-401")]
 
 
+# Columns of numbers and of names that look like numbers, for §7.
+FREE_COLUMNS = [["2024.08", "2024.9", "2024.10", "1999.12"], ["+82", "82", "+1"], ["+300", "-150", "0"],
+                ["140,144,145", "100,102", "9401", "12"], ["82,500", " 1,234.50", "500"], ["101", "1E5", "10e1"],
+                ["1.0E7", "1e+07", "123456.0"], ["0.030", "12.5", "-", "", None], ["2024.10", "1895.10", "2024.75"],
+                [Num("1E5"), Num("2024.10"), Num("1234"), "5,678"]]
+
+
 def free_value(rng, depth):
     r = rng.random()
     if depth and (depth > 5 or r < 0.5):
@@ -950,9 +971,12 @@ def free_answer(rng):
         return Obj([("response", Obj([("header", free_value(rng, 2)), ("body", free_value(rng, 2))]))])
     if r < 0.7:
         return Obj([("header", free_value(rng, 2)), (rng.choice(FREE_KEYS), free_value(rng, 2))])
-    if r < 0.85:
+    if r < 0.8:
         return Obj([(rng.choice(["schoolInfo", "data"]), [Obj([(rng.choice(["head", "row", "row"]), free_value(rng, 2))])
                                                           for _ in range(rng.randint(1, 3))])])
+    if r < 0.9:
+        columns = [(k, rng.choice(FREE_COLUMNS)) for k in rng.sample(["a", "b", "c", "crtrYm", "api_version", "기준년월"], 3)]
+        return [Obj((k, rng.choice(v if rng.random() < 0.95 else FREE_VALUES)) for k, v in columns) for _ in range(rng.randint(1, 5))]
     return Obj((k, rng.choice(FREE_VALUES)) for k in rng.sample(FREE_KEYS, rng.randint(1, 3)))
 
 

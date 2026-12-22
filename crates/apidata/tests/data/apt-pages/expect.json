@@ -1,5 +1,7 @@
 {
- "findings": [],
+ "findings": [
+  "apidata/thousands-separators"
+ ],
  "kinds": {
   "aptNm": "text",
   "aptSeq": "text",

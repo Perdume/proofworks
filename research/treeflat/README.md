@@ -278,8 +278,10 @@ A column is **number** or **text**, and text says why when the values look
 like numbers. Cells that are null, empty or `-` (after trimming white space)
 say nothing. A value is a number when, white space trimmed, it is an optional
 sign, then digits or 1-3 digits followed by `,ddd` groups, then optionally
-`.` and digits, then optionally `e`/`E`, a sign and digits. The first that
-applies:
+`.` and digits, then optionally `e`/`E`, a sign and digits. In quoted text (a
+JSON string, any XML text) an exponent counts only with a sign or after a
+fraction: `1E+5` and `1.0E5` are how programs write numbers, `1E5` is a name.
+The first that applies:
 
 1. no value is a number: text;
 2. numbers and other values (or `true`/`false`): text, `mixed`;
@@ -287,13 +289,22 @@ applies:
    and starts with `0` (`00123`, `0500`): text, `leading-zero`;
 4. more than 15 significant digits, or an exponent beyond ±300: text,
    `long-number` (a spreadsheet would round it);
-5. the column's name says identifier: text, `code-like`. The name's last
+5. quoted text written in a way a number would lose and no quantity has:
+   text, `as-written`. One of
+   * a value starts with `+` and none with `-` (`+82`);
+   * a value has `,` groups and a quoted one has none and more than three
+     digits before the point (`140,144,145` and `9401`: lists);
+   * every value is quoted and a month, a year from 1900 to 2099, `.` and
+     `1`-`12` or `01`-`12`, and one of them ends with `.10` (`2024.10` would
+     be 2024.1);
+6. the column's name says identifier: text, `code-like`. The name's last
    part (after the last `.`, before `[`, without `@`), ASCII letters
    lowercased, ends with `cd code id no seq dong tel phone fax zip date dt
-   ymd`, starts with `tel zip phone`, or contains `code jibun bonbun bubun
-   regno bizno serial ymd postno zipno 코드 번호 우편 전화 팩스 휴대 법정동
-   지번 본번 부번 사업자 주민 계좌 카드 일자 날짜 연월일 아이디`;
-6. number.
+   ymd ym`, starts with `tel zip phone`, or contains `code jibun bonbun bubun
+   regno bizno serial ymd postno zipno version 코드 번호 우편 전화 팩스 휴대
+   법정동 지번 본번 부번 사업자 주민 계좌 카드 일자 날짜 연월 년월 버전
+   아이디`;
+7. number.
 
 A number cell is handed to a spreadsheet normalized: white space, `,` and a
 `+` sign dropped (`"    82,500"` → `82500`); its text stays as written.

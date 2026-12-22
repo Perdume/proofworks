@@ -113,8 +113,8 @@ impl Target {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Finding {
     /// The kebab-case name: [`treeflat::Check::id`], or one of this crate's own
-    /// (`decoded-cp949`, `no-table`, `numbers-as-text`, `excel-limit`, `csv-zeros`,
-    /// `unknown-column`).
+    /// (`decoded-cp949`, `no-table`, `thousands-separators`, `numbers-as-text`,
+    /// `excel-limit`, `csv-zeros`, `unknown-column`).
     pub id: &'static str,
     pub severity: Severity,
     /// What is wrong and what was done about it, in Korean.
@@ -375,6 +375,7 @@ pub fn convert(inputs: &[Input<'_>], settings: &Settings) -> Converted {
     }
     let forced_at: Vec<usize> = forced.iter().filter_map(|n| table.column(n)).collect();
     let columns = describe(&table, &forced_at);
+    findings.extend(thousands_separators(&table));
     let records = merged_records(&pages);
     if table.columns.is_empty() && pages.iter().all(|p| p.ok) {
         let why = if pages.iter().any(|p| p.records > 0) {
@@ -389,6 +390,35 @@ pub fn convert(inputs: &[Input<'_>], settings: &Settings) -> Converted {
     });
     let ok = !findings.iter().any(|f| f.severity == Severity::High);
     Converted { pages, table, columns, dropped, records, findings, ok }
+}
+
+/// Names the number columns with commas in them: `140,144` may be a list of bus routes too.
+fn thousands_separators(table: &Table) -> Option<Finding> {
+    let mut first: Vec<Option<&str>> = vec![None; table.columns.len()];
+    for row in &table.rows {
+        for (c, cell) in row.iter().enumerate() {
+            if let Some(x) = cell.as_ref().filter(|x| x.text.contains(',')) {
+                first[c].get_or_insert(x.text.trim());
+            }
+        }
+    }
+    let columns = table.columns.iter().zip(first).filter(|(c, _)| c.kind == ColumnKind::Number);
+    let said: Vec<String> = columns
+        .filter_map(|(c, x)| x.map(|x| format!("{}({x} → {})", c.name, treeflat::number_text(x).unwrap_or_default())))
+        .collect();
+    if said.is_empty() {
+        return None;
+    }
+    let shown = said[..said.len().min(5)].join(", ");
+    let more = if said.len() > 5 { format!(" 외 {}개", said.len() - 5) } else { String::new() };
+    Some(Finding::own(
+        "thousands-separators",
+        Severity::Low,
+        None,
+        format!(
+            "쉼표를 천 단위 구분으로 읽고 숫자로 바꾼 열이에요: {shown}{more}. 여러 값을 쉼표로 이은 열이면 '글자로 두기'를 골라 주세요"
+        ),
+    ))
 }
 
 fn merged_records(pages: &[Page]) -> usize {
@@ -773,7 +803,7 @@ fn write_csv(c: &Converted, out: &mut Output) {
     let zeros: Vec<&str> = t
         .columns
         .iter()
-        .filter(|col| matches!(col.why, Some(TextWhy::LeadingZero | TextWhy::LongNumber | TextWhy::CodeLike)))
+        .filter(|col| col.why.is_some_and(|w| w != TextWhy::Mixed))
         .map(|col| col.name.as_str())
         .collect();
     if !zeros.is_empty() {
@@ -784,7 +814,7 @@ fn write_csv(c: &Converted, out: &mut Output) {
             Severity::Low,
             None,
             format!(
-                "CSV를 엑셀에서 바로 열면 {}{more} 열의 앞자리 0이나 긴 번호가 바뀔 수 있어요. 엑셀 파일(.xlsx)로 받으면 그대로 남아요",
+                "CSV를 엑셀에서 바로 열면 {}{more} 열의 앞자리 0이나 긴 번호, 2024.10 같은 글자가 바뀔 수 있어요. 엑셀 파일(.xlsx)로 받으면 그대로 남아요",
                 shown.join(", ")
             ),
         ));

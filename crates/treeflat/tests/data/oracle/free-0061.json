@@ -1,1 +1,1 @@
-{"errorCode":"No database","body":"03"}
+{"errorMessage":"00","result":["OK","03"],"resultCode":{"response":[false],"content":"ERROR-337","list":[]},"tags":["ERROR-337"]}

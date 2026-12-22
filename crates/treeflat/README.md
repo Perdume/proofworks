@@ -83,14 +83,16 @@ is numbered as in index mode and reported (`explode-capped`, `join-capped`).
 
 A column is a number only when every value is a plain decimal number (signs,
 `,` thousands groups, fractions, exponents, white space around allowed; empty,
-`-` and null say nothing) and none of these holds:
+`-` and null say nothing; `1E5` in quotes is a name, not a number) and none of
+these holds:
 
 | why (`TextWhy`) | when | example |
 |---|---|---|
 | `mixed` | numbers and other text in one column | `fcstValue`: `-3`, `강수없음` |
 | `leading-zero` | a value starts with 0 | `bonbun` `0123`, `baseTime` `0500` |
 | `long-number` | more than 15 significant digits (a spreadsheet would round it) | a 20-digit ID |
-| `code-like` | the column's name says code, number, ID or date | `sggCd`, `법정동코드`, `stationId`, `baseDate` |
+| `as-written` | text a number would lose, written as no quantity is: a month (`.10` would be `.1`), `+` without any `-`, comma lists | `2024.10`, `+82`, `140,144,145` beside `9401` |
+| `code-like` | the column's name says code, number, ID, date or version | `sggCd`, `법정동코드`, `stationId`, `baseDate`, `기준년월` |
 
 `number_text` gives a number cell as a spreadsheet wants it: `"    82,500"`
 → `82500`, `"+3"` → `3`, `1.50` stays `1.50`.
@@ -187,14 +189,14 @@ data, or `--path` finds nothing; 2 usage or I/O error.
 hygiene (no_std, forbid(unsafe_code)), no_std and wasm32 builds, and
 `cargo test --release`:
 
-* fixtures: 66 synthetic answers (data.go.kr weather, air quality, bus and
+* fixtures: 67 synthetic answers (data.go.kr weather, air quality, bus and
   apartment-trade shapes in JSON and XML, one result as an object, no result
   as `""`, gateway, plain-text and quota errors, result codes under other
-  names, Seoul, NEIS and odcloud shapes, values beside the list, EUC-KR, BOM
-  and UTF-16 files, an HTML page, broken and too deep files, dotted keys,
-  namespaces) give exactly the reviewed reports in `tests/data/*/*.expected`
-  (every check about one answer shown by some file); pages merge, and pages
-  missing or given twice are reported;
+  names, Seoul, NEIS and odcloud shapes, values beside the list, text that
+  looks like numbers, EUC-KR, BOM and UTF-16 files, an HTML page, broken and
+  too deep files, dotted keys, namespaces) give exactly the reviewed reports
+  in `tests/data/*/*.expected` (every check about one answer shown by some
+  file); pages merge, and pages missing or given twice are reported;
 * oracle: the committed corpus (the answers and 200 random ones) gives the
   same tables, in all three array modes, as an independent Python reader on
   `json` + `xml.etree` (`tests/data/oracle/python.txt`); every number and

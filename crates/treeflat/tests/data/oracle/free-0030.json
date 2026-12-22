@@ -1,1 +1,1 @@
-{"tags":"30","ns2:row":"","headerCd":"데이터가 없습니다"}
+{"status":[],"items":"\uac00","meta":"\uac00","errorCode":{"status":"가","name":{"row":{"dataList":200,"@page_no":{},"result":[{"errMsg":"No database","message":200,"name":"ERROR-337","msgHeader":"\ub370\uc774\ud130\uac00 \uc5c6\uc2b5\ub2c8\ub2e4"},200,{"content":"30"}]},"ns2:row":[],"response":{"row":"ERROR-337","dataList":[],"code":true},"MESSAGE":[["ERROR-337"],{"status":0}]}}}

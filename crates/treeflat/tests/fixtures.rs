@@ -5,7 +5,7 @@ mod common;
 
 use common::{answers_in, data, opts_for};
 use std::collections::BTreeSet;
-use treeflat::{Check, ColumnKind, Merged, Options, Report, Table};
+use treeflat::{Check, ColumnKind, Merged, Options, Report, Table, TextWhy};
 
 /// At most this many rows of a table are written to an expected file.
 const SHOWN: usize = 15;
@@ -420,6 +420,51 @@ fn a_result_code_is_read_wherever_it_stands() {
     m.add(read(r#"{"code":-401,"msg":"유효하지 않은 인증키 입니다."}"#));
     let (table, _, _) = m.finish();
     assert_eq!((table.rows.len(), table.columns.len()), (2, 1));
+}
+
+#[test]
+fn quoted_text_a_number_would_rewrite_stays_text() {
+    let kind = |name: &str, values: &str| {
+        let rows: Vec<String> = values.split(' ').map(|v| format!(r#"{{"{name}":{v}}}"#)).collect();
+        let r = treeflat::read(format!("[{}]", rows.join(",")).as_bytes(), &Options::default());
+        let c = r.table.columns[0].clone();
+        (c.kind, c.why)
+    };
+    let text = |why| (ColumnKind::Text, Some(why));
+    // October 2024 is not 2024.1, a country is not 82, and buses 140, 144 and 145 are not 140 million.
+    assert_eq!(kind("월", r#""2024.08" "2024.09" "2024.10""#), text(TextWhy::AsWritten));
+    assert_eq!(kind("월", r#""2024.9" "2024.10" "2025.1""#), text(TextWhy::AsWritten));
+    assert_eq!(kind("country", r#""+82" "82" "+1""#), text(TextWhy::AsWritten));
+    assert_eq!(kind("경유노선", r#""140,144,145" "100,102" "9401""#), text(TextWhy::AsWritten));
+    // Unit 1E5 of a building is no 100,000.
+    assert_eq!(kind("unit", r#""101" "102" "1E5" "10E1""#), text(TextWhy::Mixed));
+    assert_eq!(kind("unit", r#""1E5" "10E1""#), (ColumnKind::Text, None));
+    // Names of versions and months.
+    assert_eq!(kind("version", r#""1.9" "1.10" "1.20""#), text(TextWhy::CodeLike));
+    assert_eq!(kind("기준년월", r#""2024.08" "2024.09""#), text(TextWhy::CodeLike));
+    assert_eq!(kind("dealYm", "202408 202409"), text(TextWhy::CodeLike));
+
+    // Quantities, however an API writes them.
+    let number = (ColumnKind::Number, None);
+    for values in [
+        r#""82,500" "185,000" "9,800" "500""#,
+        r#""1,234.50" "12.00""#,
+        r#""0.030" "0.025" "-""#,
+        r#""37.5600" "37.561101""#,
+        r#""+300" "-150" "0""#,
+        r#""1.2345678E7" "123456.0" "1.0E-4""#,
+        r#""1e+07" "1.5e-05""#,
+        r#""2024.10" "2024.75""#,
+        r#""1895.10" "2024.10""#,
+        "2024.09 2024.10",
+        "1E5 10E1",
+        "1234 \"5,678\"",
+    ] {
+        assert_eq!(kind("값", values), number, "{values}");
+    }
+    // XML has no quotes: its text is read the same way.
+    let r = treeflat::read(b"<r><i><m>2024.10</m><v>0.10</v></i><i><m>2024.11</m><v>0.25</v></i></r>", &Options::default());
+    assert_eq!(r.table.columns.iter().map(|c| c.kind).collect::<Vec<_>>(), [ColumnKind::Text, ColumnKind::Number]);
 }
 
 #[test]

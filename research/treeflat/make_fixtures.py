@@ -221,6 +221,10 @@ def main(out):
     write(a, "numbers.json", '{"items":[{"big":12345678901234567890,"huge":1e999,"tenths":0.1000,"negzero":-0,'
           '"code":"00123","small":-3.5E-7,"int":42,"flag":true,"none":null,"amount":"1,234,567","pct":"12%"},'
           '{"big":1,"huge":2.5,"tenths":0.25,"negzero":0,"code":"00456","small":1,"int":7,"flag":false,"none":null,"amount":"89","pct":"3%"}]}')
+    # Text a number would rewrite, beside text that is a quantity.
+    write(a, "text-numbers.json", j([
+        {"월": "2024.09", "국가": "+82", "경유노선": "140,144,145", "동": "101", "버전": "1.9", "증감": "+300", "금액": "    82,500", "o3Value": "0.030", "면적": "1.0E7"},
+        {"월": "2024.10", "국가": "82", "경유노선": "9401", "동": "1E5", "버전": "1.10", "증감": "-150", "금액": "1,185,000", "o3Value": "0.025", "면적": "84.97"}]))
     write(a, "nan.json", '[{"v": NaN, "w": Infinity, "x": -Infinity, "y": 1}]')
     write(a, "dup-keys.json", '{"data": [{"a": 1, "b": {"x": 1, "y": 2}, "a": 2, "b": {"x": 3}}]}')
     write(a, "dotted-keys.json", '[{"a.b": "dotted", "a": {"b": "nested"}, "c": 1}]')

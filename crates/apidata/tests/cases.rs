@@ -207,6 +207,26 @@ fn a_table_longer_than_a_sheet_says_how_many_sheets() {
     assert!(info(&out).contains(&format!("전체|주의|{two}")));
 }
 
+#[test]
+fn commas_read_as_thousands_separators_are_named() {
+    let read = |values: [&str; 2], settings: &apidata::Settings| {
+        let doc = format!(r#"[{{"노선":"{}","n":1}},{{"노선":"{}","n":2}}]"#, values[0], values[1]);
+        let c = convert(&[Input { name: "a.json", bytes: doc.as_bytes() }], settings);
+        let said: Vec<String> =
+            c.findings.iter().filter(|f| f.id == "thousands-separators").map(|f| f.message.clone()).collect();
+        (c.table.columns[0].kind, cell_out(&c.table, 0, 0).unwrap(), said)
+    };
+    // An amount or a list of bus routes: nothing but the person can tell.
+    let (kind, first, said) = read([" 140,144,145", "100,102"], &Default::default());
+    assert_eq!((kind, first.as_str()), (ColumnKind::Number, "140144145"));
+    assert!(matches!(&said[..], [m] if m.contains("노선(140,144,145 → 140144145)") && m.contains("글자로 두기")), "{said:?}");
+    // Kept as text on request, or as text because another value says that it is a list.
+    let keep = apidata::Settings { as_text: vec!["노선".into()], ..Default::default() };
+    for (values, settings) in [(["140,144,145", "100,102"], &keep), (["140,144,145", "9401"], &Default::default())] {
+        assert_eq!(read(values, settings), (ColumnKind::Text, "140,144,145".into(), vec![]));
+    }
+}
+
 /// A JSON answer: page 1 of a list of `total`, with the records numbered `ids`.
 fn page_one(ids: std::ops::Range<u32>, total: u32) -> Vec<u8> {
     let items: Vec<String> = ids.map(|i| format!("{{\"aptSeq\":\"{i}\"}}")).collect();

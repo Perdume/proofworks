@@ -1,1 +1,1 @@
-{"response":{"header":[],"body":"데이터가 없습니다"}}
+{"dataList":"200","msgHeader":{"headerMsg":"INFO-000","items":{"CODE":"","ns2:row":"30","msg":{"result":"No database","page":"NO_DATA","data":200},"fields":["OK",[],"ERROR-337"]},"msgHeader":"\uac00","fields":-401},"resultMsg":"30"}

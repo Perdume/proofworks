@@ -40,6 +40,9 @@ pub enum TextWhy {
     /// More than 15 significant digits, or beyond what a spreadsheet holds:
     /// a number would round it.
     LongNumber,
+    /// Written as text, in a way a number would lose and no quantity is
+    /// written: a month `2024.10`, a country `+82`, a list `140,144,145`.
+    AsWritten,
     /// The column name says code, number, ID or date (`법정동코드`, `sggCd`,
     /// `stationId`, `baseDate`): an identifier, not a quantity.
     CodeLike,
@@ -52,6 +55,7 @@ impl TextWhy {
         match self {
             TextWhy::LeadingZero => "leading-zero",
             TextWhy::LongNumber => "long-number",
+            TextWhy::AsWritten => "as-written",
             TextWhy::CodeLike => "code-like",
             TextWhy::Mixed => "mixed",
         }
@@ -62,6 +66,7 @@ impl TextWhy {
         match self {
             TextWhy::LeadingZero => "앞자리 0이 있어 글자로 둠",
             TextWhy::LongNumber => "15자리를 넘는 숫자라 글자로 둠",
+            TextWhy::AsWritten => "숫자로 바꾸면 적힌 모양이 달라져 글자로 둠",
             TextWhy::CodeLike => "코드·번호·날짜 열이라 글자로 둠",
             TextWhy::Mixed => "숫자와 글자가 섞여 있어 글자로 둠",
         }
@@ -277,7 +282,10 @@ pub fn json_str(s: &str) -> String {
 
 /// The parts of a number written in text, if it is one.
 struct Numeric<'a> {
-    neg: bool,
+    /// `-` or `+`.
+    sign: Option<u8>,
+    /// It has thousands separators.
+    grouped: bool,
     int: String,
     frac: &'a str,
     exp: &'a str,
@@ -285,17 +293,15 @@ struct Numeric<'a> {
 
 fn numeric(s: &str) -> Option<Numeric<'_>> {
     let t = s.trim_matches(|c: char| c == ' ' || c == '\t' || c == '\n' || c == '\r');
-    let (neg, t) = match t.as_bytes().first()? {
-        b'-' => (true, &t[1..]),
-        b'+' => (false, &t[1..]),
-        _ => (false, t),
-    };
+    let sign = t.bytes().next().filter(|b| matches!(b, b'-' | b'+'));
+    let t = if sign.is_some() { &t[1..] } else { t };
     let end = t.find(['.', 'e', 'E']).unwrap_or(t.len());
     let (int_part, rest) = t.split_at(end);
     if int_part.is_empty() {
         return None;
     }
-    let int = if int_part.contains(',') {
+    let grouped = int_part.contains(',');
+    let int = if grouped {
         // Thousands separators: 1-3 digits, then groups of exactly 3.
         let groups: Vec<&str> = int_part.split(',').collect();
         let first = groups[0];
@@ -333,7 +339,7 @@ fn numeric(s: &str) -> Option<Numeric<'_>> {
         None if rest.is_empty() => "",
         None => return None,
     };
-    Some(Numeric { neg, int, frac, exp })
+    Some(Numeric { sign, grouped, int, frac, exp })
 }
 
 /// The number written in `s`, normalized for a spreadsheet: surrounding
@@ -344,7 +350,7 @@ fn numeric(s: &str) -> Option<Numeric<'_>> {
 pub fn number_text(s: &str) -> Option<String> {
     let n = numeric(s)?;
     let mut o = String::with_capacity(s.len());
-    if n.neg {
+    if n.sign == Some(b'-') {
         o.push('-');
     }
     o.push_str(&n.int);
@@ -359,14 +365,15 @@ pub fn number_text(s: &str) -> Option<String> {
     Some(o)
 }
 
-/// Does the column name say identifier (code, number, ID, date) rather
-/// than quantity? Looks at the last part of the name (`body.sggCd` →
+/// Does the column name say identifier (code, number, ID, date, version)
+/// rather than quantity? Looks at the last part of the name (`body.sggCd` →
 /// `sggCd`), without `@` and `[n]`.
 pub fn code_like(name: &str) -> bool {
     let last = name.rsplit('.').next().unwrap_or(name);
     let last = last.split('[').next().unwrap_or(last).trim_start_matches('@');
     let s: String = last.chars().map(|c| c.to_ascii_lowercase()).collect();
-    const ENDS: &[&str] = &["cd", "code", "id", "no", "seq", "dong", "tel", "phone", "fax", "zip", "date", "dt", "ymd"];
+    const ENDS: &[&str] =
+        &["cd", "code", "id", "no", "seq", "dong", "tel", "phone", "fax", "zip", "date", "dt", "ymd", "ym"];
     const STARTS: &[&str] = &["tel", "zip", "phone"];
     const HAS: &[&str] = &[
         "code",
@@ -379,6 +386,7 @@ pub fn code_like(name: &str) -> bool {
         "ymd",
         "postno",
         "zipno",
+        "version",
         "코드",
         "번호",
         "우편",
@@ -395,16 +403,51 @@ pub fn code_like(name: &str) -> bool {
         "카드",
         "일자",
         "날짜",
-        "연월일",
+        "연월",
+        "년월",
+        "버전",
         "아이디",
     ];
     ENDS.iter().any(|e| s.ends_with(e)) || STARTS.iter().any(|e| s.starts_with(e)) || HAS.iter().any(|e| s.contains(e))
+}
+
+/// How the values of a column are written, for what a number would lose.
+struct Written {
+    plus: bool,
+    minus: bool,
+    /// `9,401` and `9401`.
+    grouped: bool,
+    ungrouped: bool,
+    /// Every value is text and a month, `2024.08`; one of them is `2024.10`.
+    months: bool,
+    october: bool,
+}
+
+impl Written {
+    fn add(&mut self, n: &Numeric<'_>, quoted: bool) {
+        self.plus |= n.sign == Some(b'+');
+        self.minus |= n.sign == Some(b'-');
+        self.grouped |= n.grouped;
+        self.ungrouped |= quoted && !n.grouped && n.int.len() > 3;
+        let year = n.int.len() == 4 && (n.int.starts_with("19") || n.int.starts_with("20"));
+        let month = n.frac.len() < 3 && n.frac.parse().is_ok_and(|m: u8| (1..=12).contains(&m));
+        self.months &= quoted && year && month && !n.grouped && n.sign.is_none() && n.exp.is_empty();
+        self.october |= n.frac == "10";
+    }
+
+    /// Is it a way no quantity is written? One with `+` has `-` elsewhere,
+    /// and one with thousands separators has them everywhere.
+    fn lost(&self) -> bool {
+        (self.plus && !self.minus) || (self.grouped && self.ungrouped) || (self.months && self.october)
+    }
 }
 
 /// The kind of a column named `name` holding `cells`. Empty cells, `-`
 /// and nulls say nothing.
 pub fn column_kind<'a>(name: &str, cells: impl Iterator<Item = &'a Cell>) -> (ColumnKind, Option<TextWhy>) {
     let (mut num, mut text, mut zero, mut long) = (false, false, false, false);
+    let mut written =
+        Written { plus: false, minus: false, grouped: false, ungrouped: false, months: true, october: false };
     for c in cells {
         let t = c.text.trim_matches(|c| matches!(c, ' ' | '\t' | '\n' | '\r'));
         if c.kind == CellKind::Null || t.is_empty() || t == "-" {
@@ -414,9 +457,13 @@ pub fn column_kind<'a>(name: &str, cells: impl Iterator<Item = &'a Cell>) -> (Co
             text = true;
             continue;
         }
-        match numeric(t) {
+        let quoted = c.kind == CellKind::Str;
+        // No program writes a number as text `1E5`: they write `1E+5` or `1.0E5`.
+        let bare_exp = |n: &Numeric<'_>| n.frac.is_empty() && n.exp.starts_with(|c: char| c.is_ascii_digit());
+        match numeric(t).filter(|n| !(quoted && bare_exp(n))) {
             Some(n) => {
                 num = true;
+                written.add(&n, quoted);
                 if n.int.len() > 1 && n.int.starts_with('0') {
                     zero = true;
                 }
@@ -435,6 +482,8 @@ pub fn column_kind<'a>(name: &str, cells: impl Iterator<Item = &'a Cell>) -> (Co
         (ColumnKind::Text, Some(TextWhy::LeadingZero))
     } else if long {
         (ColumnKind::Text, Some(TextWhy::LongNumber))
+    } else if written.lost() {
+        (ColumnKind::Text, Some(TextWhy::AsWritten))
     } else if code_like(name) {
         (ColumnKind::Text, Some(TextWhy::CodeLike))
     } else {
