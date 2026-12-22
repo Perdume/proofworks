@@ -6,7 +6,8 @@ of `../exact/maj_cnf.py` relies on (slices, duality, normal form, restriction co
 elimination) with proofs, the certificates in `../exact/certs`, the results (the median of 3, 5
 and 7 values takes 4, 10 and 19 or 20 instructions; the exact sizes of the threshold functions of
 up to five variables, known before except that of MAJ_5, and of THR_3^6 and THR_4^6), and what the
-Lean library `lean/Minmax` verifies (`Minmax/Median.lean`). It has not been peer reviewed.
+Lean library `lean/Minmax` verifies (`Minmax/Median.lean`, pull request #457, not merged yet). It
+has not been peer reviewed.
 
 ```sh
 cd research/medianet/paper && latexmk -pdf median7.tex

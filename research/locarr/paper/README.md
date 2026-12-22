@@ -4,7 +4,8 @@
 repository: the definitions and monotonicity, the record arrays (Table 1 is
 `crates/locarr/catalog/records/LA_13_2^14.la`), the counting bound, the normal form and its
 proof, the encoding of `../encode_la.py --minrow`, the certified cube split, the LRAT runs of
-[`../k13n12`](../k13n12/README.md), and what the Lean library `lean/Locarr` verifies.
+[`../k13n12`](../k13n12/README.md), and what the Lean library `lean/Locarr` verifies
+(pull request #448, not merged yet).
 
 ```sh
 cd research/locarr/paper && latexmk -pdf locarr-13.tex

@@ -6,7 +6,8 @@ error, adjacent transposition and twin error, the case Verhoeff (1969) left open
 (arXiv:2312.12116) lists as open. It covers the conditions on the check function (with proofs),
 the lemmas that rule out symmetries (fixed symbols, reversal alone), the symmetric SAT search that
 found the code, the ten disjoint length-3 slice codes, the checks (`verify_code.py`, the `checkdigit`
-crate, the Lean library `lean/Checkdigit`), the non-existence over six symbols
+crate, the Lean library `lean/Checkdigit` of pull request #459, not merged yet), the non-existence
+over six symbols
 (`../certs/Q6_L4_T_W.cert`), and the open cases.
 
 ```sh

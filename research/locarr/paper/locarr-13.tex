@@ -351,8 +351,8 @@ and Lemma~\ref{lem:mono}.
 
 \section{Formal verification in Lean}\label{sec:lean}
 
-The library \texttt{lean/Locarr} of the repository (Lean~4.36, core library only, no
-Mathlib) contains:
+The library \texttt{lean/Locarr} (Lean~4.36, core library only, no Mathlib; in pull request~448
+of the repository, not merged yet) contains:
 \begin{itemize}
 \item the definition of $(\bone,2)$-locating arrays, stated literally with sets of at most
 one interaction (\texttt{Locarr.Spec}, about 60 lines, the only file of the library that a reader
@@ -382,8 +382,8 @@ with the record, rebuilds the SHA-256 of every solved cube formula, and checks t
 behind Theorem~\ref{thm:no12} (named in \texttt{crates/locarr/catalog/exact/claims.tsv}) leaves no
 cube open and has the verified proof that the cubes cover every case;
 \texttt{research/locarr/check\_cubes.py --solve M} re-solves the cover and the $M$ fastest
-cubes and re-checks their proofs; \texttt{make lean} builds the Lean proofs. The cube runs
-of this paper used \texttt{research/locarr/run\_cubes.sh} unchanged, on 4-core
+cubes and re-checks their proofs; \texttt{make lean} builds the Lean proofs on the branch of pull
+request~448. The cube runs of this paper used \texttt{research/locarr/run\_cubes.sh} unchanged, on 4-core
 Intel Xeon machines at 2.1--2.3\,GHz.
 
 \section{Open questions}

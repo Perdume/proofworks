@@ -23,7 +23,8 @@ below is re-checked by `make verify.locarr` unless it says otherwise; the tool i
   is UNSAT (1,008 refuted one by one, 22 through a refuted two-column prefix), each with an
   LRAT proof checked by lrat-check; 22.9 CPU hours in all. With the 13-row records this
   settles k = 13 and k = 14, where the published table had 12..14. Section 5; the Lean
-  library `lean/Locarr` states the consequence with the SAT result as its one hypothesis.
+  library `lean/Locarr` (pull request #448, not merged yet) states the consequence with the
+  SAT result as its one hypothesis.
 - **Re-derived known values.** k = 8: no 10-row array (kissat, DRAT checked by drat-trim; the
   claim in `catalog/exact/claims.tsv` is re-checked by its CNF hash in the quick gate and
   re-solved by `make verify-full`). k = 12: no 11-row array (kissat UNSAT) and a 12-row array
@@ -204,8 +205,8 @@ open cubes for `run_cubes.sh`, and `collect_cubes.py` merges new results into th
 
 [`paper/locarr-13.tex`](paper/README.md) writes up section 5 for a reader outside this
 repository, with the definitions, the normal-form proof, the encoding, the certified cube
-split and the Lean library `lean/Locarr`. Its figures of the cube runs come from the
-finished record (all 1,030 cubes refuted).
+split and the Lean library `lean/Locarr` (pull request #448, not merged yet). Its figures of
+the cube runs come from the finished record (all 1,030 cubes refuted).
 
 ## 6. Reproduce
 

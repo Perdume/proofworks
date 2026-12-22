@@ -10,8 +10,8 @@ lrat-check verified. So the smallest size is 13 for k = 13, and also for k = 14 
 column of a 14-column array leaves a 13-column one, and `LA_13_2^14.la` has 13 rows). The
 claim is line `13 12` of
 [`crates/locarr/catalog/exact/claims.tsv`](../../../crates/locarr/catalog/exact/claims.tsv);
-the Lean library `lean/Locarr` (pull request #448) derives both sizes from it: its theorem
-`lanumber_13_14` takes this claim as its one hypothesis.
+the Lean library `lean/Locarr` (pull request #448, not merged yet) derives both sizes from it:
+its theorem `lanumber_13_14` takes this claim as its one hypothesis.
 
 ## What is proved
 

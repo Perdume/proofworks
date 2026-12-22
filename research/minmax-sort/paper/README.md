@@ -3,7 +3,7 @@
 `minmax-sort5.tex` writes up OP-14 for a reader outside this repository: the reduction from
 min/max programs to monotone circuits, the properties of minimal circuits and the pruning rules
 of `fsearch/msearch3` with their proofs, the results for n = 3, 4, 5 with the evidence behind
-each, and what the Lean library `lean/Minmax` verifies.
+each, and what the Lean library `lean/Minmax` verifies (pull request #453, not merged yet).
 
 ```sh
 cd research/minmax-sort/paper && latexmk -pdf minmax-sort5.tex

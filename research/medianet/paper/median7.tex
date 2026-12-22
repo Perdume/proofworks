@@ -20,9 +20,10 @@
 
 \title{The median of seven values needs at least nineteen min/max instructions}
 \author{The proofworks project\thanks{Repository \url{https://github.com/Perdume/proofworks},
-directories \texttt{research/medianet} and \texttt{lean/Minmax}. The searches, the formal
-proofs and this text were produced with the assistance of Claude (Anthropic) and have not been
-peer reviewed; every claim is backed by a certificate or a check described in the text.}}
+directory \texttt{research/medianet}; the Lean library \texttt{lean/Minmax} is in pull
+request~457, not merged yet. The searches, the formal proofs and this text were produced with the
+assistance of Claude (Anthropic) and have not been peer reviewed; every claim is backed by a
+certificate or a check described in the text.}}
 \date{December 2026}
 
 \begin{document}
@@ -355,7 +356,8 @@ under one fixed input, instead of $3$).
 
 \section{Formal verification}\label{sec:lean}
 
-The Lean~4 library \texttt{lean/Minmax} (core Lean, no Mathlib) uses the model of min/max programs
+The Lean~4 library \texttt{lean/Minmax} (core Lean, no Mathlib; pull request~457 of the repository)
+uses the model of min/max programs
 of the repository's median-filter crate, in which a program is correct if, for every type with a
 lawful linear order, every input and every initial value of the other registers, each output is the
 element of the sorted input at the requested rank. It proves:
@@ -390,7 +392,8 @@ that a formula counts on has no certificate (the $2{,}767$ formulas of the $18$-
 $\MAJ_7$, including the $110$ that timed out, take about $25$\,s); \path{exact/LEMMAS.md} states
 the lemmas of Section~\ref{sec:lemmas} as the encoder uses them. The circuits are in
 \path{exact/circuits} and \path{crates/medianet/kernels}, and \texttt{medianet verify} checks them
-on all $0$-$1$ inputs. The Lean library builds with \texttt{make lean}.
+on all $0$-$1$ inputs. The Lean library builds with \texttt{make lean} on the branch of pull
+request~457.
 
 \section{Open questions}
 

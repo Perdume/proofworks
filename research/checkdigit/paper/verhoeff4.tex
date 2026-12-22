@@ -17,10 +17,10 @@
 
 \title{A four-digit decimal code with one check digit\\that detects all transpositions and twin errors}
 \author{The proofworks project\thanks{Repository \url{https://github.com/Perdume/proofworks},
-directories \texttt{research/checkdigit}, \texttt{crates/checkdigit} and \texttt{lean/Checkdigit}.
-The searches, the formal proofs and this text were produced with the assistance of Claude
-(Anthropic) and have not been peer reviewed; every claim is backed by a certificate or a check
-described in the text.}}
+directories \texttt{research/checkdigit} and \texttt{crates/checkdigit}; the Lean library
+\texttt{lean/Checkdigit} is in pull request~459, not merged yet. The searches, the formal proofs
+and this text were produced with the assistance of Claude (Anthropic) and have not been peer
+reviewed; every claim is backed by a certificate or a check described in the text.}}
 \date{December 2026}
 
 \begin{document}
@@ -283,7 +283,8 @@ each type and reports
 \item The Rust crate \texttt{checkdigit}, written separately, computes the same profile
 (\texttt{checkdigit code -c single,transposition,twin}) and ships the code as the scheme
 \texttt{q10-l4}; the repository's test gate compares both programs on every code file.
-\item The Lean~4 library \texttt{lean/Checkdigit}~\cite{Lean4} (core Lean, no Mathlib) defines words
+\item The Lean~4 library \texttt{lean/Checkdigit}~\cite{Lean4} (core Lean, no Mathlib; pull
+request~459 of the repository) defines words
 $\mathrm{Fin}\,L\to\mathrm{Fin}\,q$, the five error types and detection as in
 Section~\ref{sec:defs}, and the code $C_f$ of a check function. It proves the ``if'' directions of
 Lemma~\ref{lem:conditions} and the single-error case for an arbitrary $f$, and checks the
@@ -339,7 +340,7 @@ a solver. \path{sym_cnf.py}~\texttt{10 4 T,W \textquotesingle(0 1 2 3 4 5 6 7 8)
 \path{z9.cnf} rebuilds the $\mathbb Z_9$ instance, \texttt{kissat --seed=1} solves it in a few
 minutes, and \path{decode.py} turns the model into a code file.
 \path{prove_cubes.sh}~\texttt{6 OUT T,W} rebuilds the certificate of Theorem~\ref{thm:six}. The
-Lean library builds with \texttt{make lean}.
+Lean library builds with \texttt{make lean} on the branch of pull request~459.
 
 \begin{thebibliography}{9}
 \bibitem{Damm} H.~M. Damm, Totally anti-symmetric quasigroups for all orders $n\ne2,6$,
