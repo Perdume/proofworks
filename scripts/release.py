@@ -12,8 +12,14 @@
 line is the latch that keeps an accidental `cargo publish` from going out before the naming
 decision in GAPS.md §G4/§G9 is made. `cargo publish --dry-run` refuses latched crates, so the
 check copies the tracked workspace to target/publish-check/ws, drops the latch there, and runs
-the real dry run (package, then build each package from its own tarball). Lifting the latch in
-the repository is the only step left between a green check and a real publish.
+the real dry run (package, then build each package from its own tarball).
+
+That copy is also where a real publish starts. proofkit compiles the command lines of its
+sibling crates from their own files, which no package of proofkit made in the repository would
+hold; the copy has them inside proofkit. After the dry run the crates latched in the repository
+are latched in the copy again, so `cargo publish` refuses them there too. Lifting the latch in
+the repository and running the check again is the only step left between a green check and a
+real publish.
 """
 
 from __future__ import annotations
@@ -30,6 +36,8 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -167,6 +175,97 @@ def forget_earlier_run(target: Path, pkgs: list[dict]) -> int:
     return dropped
 
 
+# In crates/proofkit/src/tools.rs: the source of a command line, in the crate it belongs to.
+SIBLING_RE = re.compile(r'#\[path = "\.\./\.\./([\w-]+)/(src/[^"]+\.rs)"\]')
+# What reads another file into a Rust source: `mod x;`, with or without a `#[path = "..."]`, and
+# `include!`, `include_str!` and `include_bytes!`.
+READS_RE = re.compile(r"""(?mx)
+      ^[ \t]* (?P<attributes> (?: \#\[ [^\]]* \] \s* )*) (?: pub (?: \( [^)]* \) )? \s+ )? mod \s+ (?P<module>\w+) \s* ;
+    | \b include (?: _str | _bytes )? ! \s* \( (?P<argument> [^)]*) \)""")
+
+
+def read_into(source: Path, modules: Path) -> Iterator[tuple[Path, Path]]:
+    """Every file the Rust file `source` reads into itself, and the folder of that file's own modules.
+
+    `modules` is that folder for `source`: where a `mod x;` without a path looks for x.rs or
+    x/mod.rs. It is the file's own folder for a main.rs, a mod.rs and a file a `#[path]` names.
+    """
+    for m in READS_RE.finditer(source.read_text(encoding="utf-8")):
+        if m["module"]:
+            named = re.search(r'#\[path\s*=\s*"([^"]+)"', m["attributes"])
+            if named:
+                file = source.parent / named[1]
+                yield file, file.parent
+            else:
+                file, inner = modules / f"{m['module']}.rs", modules / m["module"]
+                yield (file if file.is_file() else inner / "mod.rs"), inner
+        else:
+            literal = re.fullmatch(r'\s*"([^"\\]+)"\s*,?\s*', m["argument"])
+            if not literal:
+                die(f"publish-check: FAIL ({source}: cannot tell which file `{m[0]}` reads)")
+            file = source.parent / literal[1]
+            yield file, file.parent
+
+
+def copy_siblings_in(crates: Path) -> int:
+    """Give proofkit, in the copied `crates` folder, the files it compiles from its sibling crates.
+
+    crates/proofkit/src/tools.rs compiles the command lines of this workspace from the crates they
+    belong to (`#[path = "../../<crate>/src/bin/<tool>.rs"]`). A package holds only what is under
+    its own folder, so each of those files, and each file it reads in turn, is copied to
+    src/tools/<crate>/ under the path it has in its crate, where the relative paths between them
+    still hold, and tools.rs names the copies. Returns the number of files.
+    """
+    src = crates / "proofkit" / "src"
+    tools = (src / "tools.rs").read_text(encoding="utf-8")
+    for line in tools.splitlines():
+        if re.match(r"\s*#\[\s*path\b", line) and not SIBLING_RE.fullmatch(line.strip()):
+            die(f"publish-check: FAIL (proofkit/src/tools.rs: `{line.strip()}` is not "
+                '`#[path = "../../<crate>/src/<file>.rs"]`)')
+    todo = [(crates / crate / file, (crates / crate / file).parent) for crate, file in SIBLING_RE.findall(tools)]
+    done = set()
+    while todo:
+        source, modules = todo.pop()
+        rel = Path(os.path.relpath(source, crates))  # without the `..` of the paths that led here
+        if rel in done:
+            continue
+        done.add(rel)
+        if not source.is_file():
+            die(f"publish-check: FAIL (proofkit compiles {rel.as_posix()}, which does not exist)")
+        if source.suffix == ".rs":
+            for file, inner in read_into(source, modules):
+                if Path(os.path.relpath(file, crates)).parts[0] != rel.parts[0]:
+                    die(f"publish-check: FAIL ({rel.as_posix()} reads {os.path.relpath(file, crates)}, "
+                        "outside its crate: a package cannot hold it)")
+                todo.append((file, inner))
+        copy = src / "tools" / rel
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, copy)
+    (src / "tools.rs").write_text(SIBLING_RE.sub(r'#[path = "tools/\1/\2"]', tools), encoding="utf-8")
+    return len(done)
+
+
+@contextmanager
+def latch_lifted(manifests: list[Path]) -> Iterator[int]:
+    """`publish = false` is out of `manifests` inside the `with`, and back in them after it.
+
+    The copy they are in stays behind, and nobody should publish a latched crate from it. Gives
+    the number of latched crates.
+    """
+    latched = {}
+    for manifest in manifests:
+        text = manifest.read_text(encoding="utf-8")
+        lifted = re.sub(r"(?m)^publish = false\n", "", text)
+        if lifted != text:
+            latched[manifest] = text
+            manifest.write_text(lifted, encoding="utf-8")
+    try:
+        yield len(latched)
+    finally:
+        for manifest, text in latched.items():
+            manifest.write_text(text, encoding="utf-8")
+
+
 def dry_run() -> None:
     base = ROOT / "target" / "publish-check"
     ws = base / "ws"
@@ -178,15 +277,9 @@ def dry_run() -> None:
             os.symlink(os.readlink(src), dst)
         else:
             shutil.copy2(src, dst)
-    latched = latched_total = 0
-    for manifest in sorted(ws.glob("crates/*/Cargo.toml")):
-        latched_total += 1
-        text = manifest.read_text(encoding="utf-8")
-        lifted = re.sub(r"(?m)^publish = false\n", "", text)
-        latched += text != lifted
-        manifest.write_text(lifted, encoding="utf-8")
-    print(f"publish-check: {latched} of {latched_total} crates latched with `publish = false`; "
-          f"latch lifted in {ws.relative_to(ROOT)}")
+    copied = copy_siblings_in(ws / "crates")
+    print(f"publish-check: {copied} files that proofkit compiles from other crates are copied into its "
+          f"src/tools in {ws.relative_to(ROOT)}")
 
     env = dict(os.environ, CARGO_TARGET_DIR=str(base / "target"))
     dropped = forget_earlier_run(base / "target", packages())
@@ -196,14 +289,19 @@ def dry_run() -> None:
     for old in pkg_dir.rglob("*.crate"):
         old.unlink()
     cmd = ["cargo", "publish", "--dry-run", "--workspace", "--allow-dirty"]
-    print("publish-check: " + " ".join(cmd))
-    if subprocess.run(cmd, cwd=ws, env=env).returncode != 0:
+    manifests = sorted(ws.glob("crates/*/Cargo.toml"))
+    with latch_lifted(manifests) as latched:
+        print(f"publish-check: {latched} of {len(manifests)} crates latched with `publish = false`; "
+              f"latch lifted in {ws.relative_to(ROOT)}")
+        print("publish-check: " + " ".join(cmd))
+        passed = subprocess.run(cmd, cwd=ws, env=env).returncode == 0
+    if not passed:
         die("publish-check: FAIL (cargo publish --dry-run)")
 
     # A multi-package dry run leaves the tarballs in package/tmp-crate (older cargo: package/).
     crates = sorted({c.name: c for c in pkg_dir.rglob("*.crate")}.values())
-    if len(crates) != latched_total:
-        die(f"publish-check: FAIL (expected {latched_total} .crate files, found {len(crates)})")
+    if len(crates) != len(manifests):
+        die(f"publish-check: FAIL (expected {len(manifests)} .crate files, found {len(crates)})")
     too_big = [c for c in crates if c.stat().st_size > CRATE_SIZE_LIMIT]
     for c in too_big:
         print(f"publish-check: {c.name} is {c.stat().st_size / 2**20:.1f} MiB (> 10 MiB)", file=sys.stderr)
@@ -212,9 +310,13 @@ def dry_run() -> None:
     biggest = max(crates, key=lambda c: c.stat().st_size)
     print(f"publish-check: {len(crates)} packages built from their own tarballs; "
           f"largest {biggest.name} {biggest.stat().st_size / 2**20:.2f} MiB of 10 MiB")
+    print(f"publish-check: the copy to publish from (RELEASING.md) is {ws}; "
+          f"{latched} crates are latched there as in the repository")
 
 
 def cmd_check(_: list[str]) -> None:
+    if subprocess.run([sys.executable, str(ROOT / "scripts" / "test_release.py")]).returncode != 0:
+        die("publish-check: FAIL (scripts/test_release.py)")
     pkgs = packages()
     errors = lint(pkgs)
     for e in errors:
