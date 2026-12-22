@@ -554,24 +554,20 @@ fn card(s: &mut Scanner, i: usize) {
         lens[k] = g[k].1 - g[k].0;
     }
     const LAYOUTS: [&[usize]; 4] = [&[4, 4, 4, 4, 3], &[4, 4, 4, 4], &[4, 6, 5], &[4, 6, 4]];
-    let mut end = None;
-    if (13..=19).contains(&lens[0]) && right_ok(b, hi, g[0].1) {
-        end = Some((g[0].1, false));
+    // (end, grouped) if the groups up to `k` are a card
+    let card = |k: usize| {
+        let mut d = [0u8; 19];
+        let nd = digits_of(b, i, g[k].1, &mut d);
+        let d = &d[..nd];
+        (right_ok(b, hi, g[k].1) && luhn_ok(d) && card_iin_ok(d)).then_some((g[k].1, k > 0))
+    };
+    let end = if (13..=19).contains(&lens[0]) {
+        card(0)
     } else {
-        for l in LAYOUTS {
-            if l.len() <= n && &lens[..l.len()] == l && right_ok(b, hi, g[l.len() - 1].1) {
-                end = Some((g[l.len() - 1].1, true));
-                break;
-            }
-        }
-    }
+        // a fifth group that does not belong to the number may be its security code
+        LAYOUTS.iter().filter(|l| l.len() <= n && lens.starts_with(l)).find_map(|l| card(l.len() - 1))
+    };
     let Some((end, grouped)) = end else { return };
-    let mut d = [0u8; 19];
-    let nd = digits_of(b, i, end, &mut d);
-    let d = &d[..nd];
-    if !luhn_ok(d) || !card_iin_ok(d) {
-        return;
-    }
     let conf = match s.ctx(i, context::CARD) {
         Ctx::Neg => return,
         Ctx::Pos => Confidence::High,
