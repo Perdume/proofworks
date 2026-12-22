@@ -6,7 +6,7 @@ mod common;
 
 use common::*;
 use std::time::Instant;
-use vcardkit::{Check, NewCards, NewContact, PhoneKind, PhoneStyle, Version};
+use vcardkit::{AddressKind, Check, Column, NewCards, NewContact, PhoneKind, PhoneStyle, Version, left_out};
 
 fn invariants(input: &[u8]) {
     let r = vcardkit::read(input);
@@ -189,7 +189,7 @@ fn any_contact(rng: &mut Rng, i: usize) -> NewContact {
         c.title = any_text(rng, 8);
     }
     if rng.chance(400) {
-        c.address = any_text(rng, 40);
+        c.addresses.push((*rng.pick(&[AddressKind::Home, AddressKind::Work]), any_text(rng, 40)));
     }
     if rng.chance(600) {
         c.note = any_text(rng, 200);
@@ -198,7 +198,7 @@ fn any_contact(rng: &mut Rng, i: usize) -> NewContact {
         c.groups.push(any_text(rng, 6));
     }
     if rng.chance(100) {
-        c.url = any_text(rng, 20);
+        c.urls.push(any_text(rng, 20));
     }
     if rng.chance(200) {
         c.uid = Some(any_text(rng, 20));
@@ -247,6 +247,44 @@ fn any_text_is_written_clean_or_refused_by_contact() {
     );
 }
 
+/// Every filled cell of a row is in its contact, or `left_out` names it.
+fn nothing_is_lost(cols: &[Option<Column>], cells: &[&str], c: &NewContact) {
+    let out = left_out(cols, cells);
+    let digits = |s: &str| s.chars().filter(char::is_ascii_digit).count();
+    // Pieces of a cell; the ones that say "none" hold nothing.
+    let all_in = |v: &str, seps: &[char], held: &[String]| {
+        let none = |p: &str| matches!(p, "" | "-" | "--" | "없음" | "x" | "X" | "N/A" | "n/a");
+        v.split(seps).map(str::trim).all(|p| none(p) || held.iter().any(|h| h == p))
+    };
+    for (i, v) in cells.iter().map(|v| v.trim()).enumerate().filter(|(_, v)| !v.is_empty()) {
+        let col = cols.get(i).copied().flatten();
+        let held = match (out.iter().find(|u| u.0 == i), col) {
+            (Some((_, None)), None) => true,
+            (Some((_, Some(used))), Some(_)) => cols[*used] == col && *used < i && cells[*used].trim() != v,
+            (Some(_), _) | (None, None) => false,
+            (None, Some(col)) => match col {
+                Column::Name => c.name == v || c.given.as_deref() == Some(v),
+                Column::Family => c.family.as_deref() == Some(v),
+                Column::Given => c.given.as_deref() == Some(v),
+                Column::Phone(kind) => {
+                    digits(v) <= c.phones.iter().filter(|p| p.0 == kind).map(|p| digits(&p.1)).sum::<usize>()
+                }
+                Column::Email => all_in(v, &[',', ';', ' ', '\n'], &c.emails),
+                Column::Org => c.org == v,
+                Column::Department => c.department == v,
+                Column::Title => c.title == v,
+                Column::Address(kind) => c.addresses.iter().any(|a| a.0 == kind && a.1 == v),
+                Column::Url => c.urls.iter().any(|u| u == v),
+                Column::Uid => c.uid.as_deref() == Some(v),
+                Column::Note => c.note.contains(&v.replace("\\n", "\n")),
+                Column::Birthday => c.birthday.is_some(),
+                Column::Groups => all_in(v, &[',', '/', ';', '\n'], &c.groups),
+            },
+        };
+        assert!(held, "cell {i} ({col:?}) of {cells:?} is not in {c:?}, and left_out says {out:?}");
+    }
+}
+
 #[test]
 fn table_rows_of_any_text_never_panic() {
     let headings = [
@@ -290,6 +328,7 @@ fn table_rows_of_any_text_never_panic() {
             .collect();
         let cells: Vec<&str> = cells.iter().map(String::as_str).collect();
         if let Ok(c) = vcardkit::contact_from_row(&cols, &cells) {
+            nothing_is_lost(&cols, &cells, &c);
             let mut cards = NewCards::new(Version::V30);
             cards.contacts.push(c);
             if let Ok(vcf) = vcardkit::write(&cards) {
@@ -298,7 +337,9 @@ fn table_rows_of_any_text_never_panic() {
             }
         }
     }
-    println!("robustness: 2000 table rows of any text without a panic; {ok} became clean contacts");
+    println!(
+        "robustness: 2000 table rows of any text without a panic; {ok} became clean contacts that hold every cell but the ones left_out names"
+    );
 }
 
 fn per_mb(build: &dyn Fn(usize) -> Vec<u8>, small: usize, big: usize) -> (f64, f64) {

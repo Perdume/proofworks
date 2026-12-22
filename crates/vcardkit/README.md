@@ -73,6 +73,14 @@ contact, and `vcardkit make` does both for a whole table.
   names it. 번호 is such a column: it usually numbers the rows (name it
   전화번호 if it holds phone numbers). So are 우편번호, 회사 내선번호 and
   사업자등록번호.
+* Two columns of one kind: numbers, email addresses, addresses, links, notes
+  and groups are all written. A contact holds one name, 회사, 부서, 직책,
+  birthday and UID: the first filled column counts, so 직급 is the title only
+  where 직책 is empty. `left_out` gives the cells a contact does not hold, and
+  `make` lists them by column (`column 4 '직급' is not used where column 3
+  '직책' is filled in (2 rows)`, `column 9 has no heading and is not used`).
+* 회사 주소, 학교 전화 and 사무실 번호 are written as `WORK`, 집 주소 and
+  addresses with no place in the heading as `HOME`.
 * 성 and 이름 in two columns: 이름 is the given name (유 and 유진 are 유유진).
   It is the whole name when it has three syllables or more and starts with 성
   (김 and 김민수, 남궁 and 남궁민), or when a space sets 성 apart (김 and

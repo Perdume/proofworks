@@ -5,7 +5,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use crate::date::{Birthday, parse_birthday};
-use crate::write::{NewContact, PhoneKind};
+use crate::write::{AddressKind, NewContact, PhoneKind};
 
 /// What one column of a contact table holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -26,7 +26,7 @@ pub enum Column {
     Department,
     /// 직책.
     Title,
-    Address,
+    Address(AddressKind),
     /// 메모·비고.
     Note,
     Birthday,
@@ -77,8 +77,8 @@ const EXACT: &[(&str, Column)] = &[
     ("title", Column::Title),
     ("jobtitle", Column::Title),
     ("position", Column::Title),
-    ("address", Column::Address),
-    ("addr", Column::Address),
+    ("address", Column::Address(AddressKind::Home)),
+    ("addr", Column::Address(AddressKind::Home)),
     ("note", Column::Note),
     ("notes", Column::Note),
     ("memo", Column::Note),
@@ -106,9 +106,10 @@ const EXACT: &[(&str, Column)] = &[
 /// 휴대폰·전화·연락처, 집전화, 직장전화, 팩스, 이메일, 회사·소속·학교, 부서,
 /// 직책·직위, 주소, 메모·비고, 생일·생년월일, 그룹·분류, 홈페이지 (and
 /// `name`, `mobile`, `email`, ...). Spaces and case do not matter; a heading
-/// that only contains one of the Korean words (`보호자 휴대폰 번호`) counts.
-/// 번호 alone usually numbers the rows, and 회사 우편번호 or 회사 내선번호 is
-/// no number to dial: `None`.
+/// that only contains one of the Korean words (`보호자 휴대폰 번호`) counts,
+/// and a number or an address is a workplace's when the heading names one
+/// (회사, 사무실, 학교, 기관, ...). 번호 alone usually numbers the rows, and
+/// 회사 우편번호 or 회사 내선번호 is no number to dial: `None`.
 ///
 /// ```
 /// use vcardkit::{Column, PhoneKind, column_of};
@@ -130,6 +131,8 @@ pub fn column_of(heading: &str) -> Option<Column> {
     if has(&["팩스"]) {
         return Some(Column::Phone(PhoneKind::Fax));
     }
+    let home = has(&["집", "자택"]);
+    let work = has(&["직장", "회사", "사무", "근무", "소속", "학교", "기관"]);
     // A phone number when the word before 번호 says so.
     let dialled = ["집", "자택", "직장", "회사", "사무", "사무실", "대표", "직통", "연락"];
     let number = h.split_once("번호").is_some_and(|(before, _)| dialled.iter().any(|w| before.ends_with(w)));
@@ -137,10 +140,10 @@ pub fn column_of(heading: &str) -> Option<Column> {
         if has(&["휴대", "핸드폰"]) {
             return Some(Column::Phone(PhoneKind::Cell));
         }
-        if has(&["집", "자택"]) {
+        if home {
             return Some(Column::Phone(PhoneKind::Home));
         }
-        if has(&["직장", "회사", "사무"]) {
+        if work {
             return Some(Column::Phone(PhoneKind::Work));
         }
         if has(&["전화", "연락처", "폰"]) {
@@ -154,7 +157,7 @@ pub fn column_of(heading: &str) -> Option<Column> {
         (&["메일"], Column::Email),
         (&["생일", "생년"], Column::Birthday),
         (&["홈페이지", "웹사이트"], Column::Url),
-        (&["주소"], Column::Address),
+        (&["주소"], Column::Address(if work && !home { AddressKind::Work } else { AddressKind::Home })),
         (&["메모", "비고"], Column::Note),
         (&["그룹", "분류"], Column::Groups),
         (&["부서"], Column::Department),
@@ -221,14 +224,48 @@ fn is_none_word(s: &str) -> bool {
     matches!(s, "" | "-" | "--" | "없음" | "x" | "X" | "N/A" | "n/a")
 }
 
+/// The cells of a row [`contact_from_row`] leaves out, by index: those under no
+/// column it knows (`None`), and a second value for what a contact holds once
+/// (a name, 회사, 부서, 직책, a birthday, a UID), with the index of the cell it
+/// takes instead, the first filled one. Numbers, addresses, links, notes and
+/// groups are all taken.
+///
+/// ```
+/// use vcardkit::{column_of, contact_from_row, left_out};
+/// let cols: Vec<_> = ["이름", "직책", "직급", "취미"].iter().map(|h| column_of(h)).collect();
+/// let cells = ["홍길동", "교사", "1급", "등산"];
+/// assert_eq!(contact_from_row(&cols, &cells).unwrap().title, "교사");
+/// assert_eq!(left_out(&cols, &cells), [(2, Some(1)), (3, None)]);
+/// assert_eq!(left_out(&cols, &["홍길동", "", "1급"]), []);
+/// ```
+pub fn left_out(cols: &[Option<Column>], cells: &[&str]) -> Vec<(usize, Option<usize>)> {
+    let mut out = Vec::new();
+    let mut once: Vec<(Column, usize)> = Vec::new();
+    for (i, v) in cells.iter().enumerate() {
+        if v.trim().is_empty() {
+            continue;
+        }
+        match cols.get(i).copied().flatten() {
+            None => out.push((i, None)),
+            Some(Column::Phone(_) | Column::Email | Column::Address(_) | Column::Url | Column::Note | Column::Groups) => {}
+            Some(col) => match once.iter().find(|(c, _)| *c == col) {
+                None => once.push((col, i)),
+                Some((_, first)) if cells[*first].trim() != v.trim() => out.push((i, Some(*first))),
+                Some(_) => {}
+            },
+        }
+    }
+    out
+}
+
 /// One table row into a contact: `cols[i]` says what `cells[i]` holds
-/// (from [`column_of`]; `None` columns are skipped). A cell may hold several
-/// numbers, addresses or groups separated by `,` `/` `;` or a line break;
-/// `\n` written out in a note is a line break; a birthday may also be an
-/// Excel date serial (`33008` is 1990-05-15). `Err` lists every problem of
-/// the row, in Korean: a birthday that cannot be read and what
-/// [`crate::problems`] finds (no name, a number or an email address that is
-/// not one), so a row that gives `Ok` is one [`crate::write`] writes.
+/// (from [`column_of`]); [`left_out`] tells what the contact does not hold. A
+/// cell may hold several numbers, email addresses or groups separated by `,`
+/// `/` `;` or a line break; `\n` written out in a note is a line break; a
+/// birthday may also be an Excel date serial (`33008` is 1990-05-15). `Err`
+/// lists every problem of the row, in Korean: a birthday that cannot be read
+/// and what [`crate::problems`] finds (no name, a number or an email address
+/// that is not one), so a row that gives `Ok` is one [`crate::write`] writes.
 ///
 /// Next to a 성 cell, 이름 is the given name (유 and 유진: 유유진). It is the
 /// whole name when it has three syllables or more and starts with 성 (김 and
@@ -253,27 +290,18 @@ pub fn contact_from_row(cols: &[Option<Column>], cells: &[&str]) -> Result<NewCo
     let mut errs = Vec::new();
     let mut name: Option<String> = None;
     let mut notes: Vec<String> = Vec::new();
-    let cell_of = |i: usize| cells.get(i).map_or("", |s| s.trim());
-    let set = |slot: &mut String, v: &str| {
-        if slot.is_empty() {
-            *slot = v.to_string();
-        }
-    };
-    for (i, col) in cols.iter().enumerate() {
+    let unused = left_out(cols, cells);
+    for (i, (col, cell)) in cols.iter().zip(cells).enumerate() {
         let Some(col) = col else { continue };
-        let v = cell_of(i);
-        if v.is_empty() {
+        let v = cell.trim();
+        if v.is_empty() || unused.binary_search_by_key(&i, |u| u.0).is_ok() {
             continue;
         }
         let pieces = |v: &str| -> Vec<String> {
             v.split([',', '/', ';', '\n']).map(str::trim).filter(|p| !is_none_word(p)).map(String::from).collect()
         };
         match col {
-            Column::Name => {
-                if name.is_none() {
-                    name = Some(v.to_string());
-                }
-            }
+            Column::Name => name = Some(v.to_string()),
             Column::Family => c.family = Some(v.to_string()),
             Column::Given => c.given = Some(v.to_string()),
             Column::Phone(kind) => {
@@ -286,11 +314,11 @@ pub fn contact_from_row(cols: &[Option<Column>], cells: &[&str]) -> Result<NewCo
                     c.emails.push(e.to_string());
                 }
             }
-            Column::Org => set(&mut c.org, v),
-            Column::Department => set(&mut c.department, v),
-            Column::Title => set(&mut c.title, v),
-            Column::Address => set(&mut c.address, v),
-            Column::Url => set(&mut c.url, v),
+            Column::Org => c.org = v.to_string(),
+            Column::Department => c.department = v.to_string(),
+            Column::Title => c.title = v.to_string(),
+            Column::Address(kind) => c.addresses.push((*kind, v.to_string())),
+            Column::Url => c.urls.push(v.to_string()),
             Column::Uid => c.uid = Some(v.to_string()),
             Column::Note => notes.push(v.replace("\\n", "\n")),
             Column::Birthday => match parse_birthday(v).or_else(|| excel_serial(v)) {

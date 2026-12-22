@@ -1,6 +1,6 @@
 //! The Korean rules, as tables: phone numbers as people type them, names
 //! split into family and given names, spreadsheet headings, birthdays.
-use vcardkit::{Column, PhoneClass, PhoneKind, column_of, parse_birthday, parse_phone, split_korean_name};
+use vcardkit::{AddressKind, Column, PhoneClass, PhoneKind, column_of, parse_birthday, parse_phone, split_korean_name};
 
 #[test]
 fn phone_numbers_as_people_type_them() {
@@ -131,8 +131,13 @@ fn spreadsheet_headings_name_their_columns() {
         ("부서", Some(Department)),
         ("직책", Some(Title)),
         ("직위", Some(Title)),
-        ("주소", Some(Address)),
-        ("집 주소", Some(Address)),
+        ("주소", Some(Address(AddressKind::Home))),
+        ("집 주소", Some(Address(AddressKind::Home))),
+        ("회사 주소", Some(Address(AddressKind::Work))),
+        ("학교 주소", Some(Address(AddressKind::Work))),
+        ("근무처 전화", Some(Phone(PhoneKind::Work))),
+        ("학교 연락처", Some(Phone(PhoneKind::Work))),
+        ("회사 휴대폰", Some(Phone(PhoneKind::Cell))),
         ("홈페이지 주소", Some(Url)),
         ("메모", Some(Note)),
         ("비고", Some(Note)),
@@ -144,7 +149,7 @@ fn spreadsheet_headings_name_their_columns() {
         ("First Name", Some(Given)),
         ("last_name", Some(Family)),
         ("\u{feff}이름", Some(Name)),
-        ("주소(우편번호 포함)", Some(Address)),
+        ("주소(우편번호 포함)", Some(Address(AddressKind::Home))),
         // Numbers, but not phone numbers.
         ("번호", None),
         ("출석번호", None),

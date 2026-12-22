@@ -4,7 +4,7 @@
 mod common;
 
 use common::*;
-use vcardkit::{NewCards, NewContact, PhoneKind, Version, parse_phone, split_korean_name, stable_uid};
+use vcardkit::{AddressKind, NewCards, NewContact, PhoneKind, Version, parse_phone, split_korean_name, stable_uid};
 
 /// What the writer does to a one-line value.
 fn one_line(s: &str) -> String {
@@ -81,9 +81,15 @@ fn check_contact(seed: u64, cards: &NewCards, want: &NewContact, got: &vcardkit:
     assert_eq!(got.title.clone(), (!title.is_empty()).then_some(title), "seed {seed}");
     let note = multi_line(&want.note);
     assert_eq!(got.notes, if note.is_empty() { vec![] } else { vec![note] }, "seed {seed}");
-    let address = multi_line(&want.address);
-    let streets: Vec<&str> = got.adrs.iter().map(|a| a.street.as_str()).collect();
-    assert_eq!(streets, if address.is_empty() { vec![] } else { vec![address.as_str()] }, "seed {seed}");
+    let addresses: Vec<(String, String)> = want
+        .addresses
+        .iter()
+        .map(|(k, a)| (String::from(if *k == AddressKind::Home { "HOME" } else { "WORK" }), multi_line(a)))
+        .filter(|(_, a)| !a.is_empty())
+        .collect();
+    let got_addresses: Vec<(String, String)> =
+        got.adrs.iter().map(|a| (a.types.join(","), a.street.clone())).collect();
+    assert_eq!(got_addresses, addresses, "seed {seed}");
     let bday = want.birthday.map(|b| if cards.version == Version::V40 { b.basic() } else { b.extended() });
     assert_eq!(got.bday, bday, "seed {seed}");
     let mut groups: Vec<String> = Vec::new();
@@ -94,8 +100,8 @@ fn check_contact(seed: u64, cards: &NewCards, want: &NewContact, got: &vcardkit:
         }
     }
     assert_eq!(got.categories, groups, "seed {seed}");
-    let url = one_line(&want.url);
-    assert_eq!(got.urls, if url.is_empty() { vec![] } else { vec![url] }, "seed {seed}");
+    let urls: Vec<String> = want.urls.iter().map(|u| one_line(u)).filter(|u| !u.is_empty()).collect();
+    assert_eq!(got.urls, urls, "seed {seed}");
     match &want.uid {
         Some(u) => assert_eq!(got.uid.as_deref(), Some(one_line(u).as_str()), "seed {seed}"),
         None if cards.uids => assert!(got.uid.is_some(), "seed {seed}"),
@@ -206,7 +212,7 @@ fn contacts_that_cannot_be_written_are_all_reported() {
     cards.contacts.push(a);
     cards.contacts.push(NewContact::new(""));
     let mut c = NewContact::new("김민수");
-    c.url = String::from("https://example.com/a b");
+    c.urls = vec![String::from("https://example.com/a"), String::from("https://example.com/a b")];
     cards.contacts.push(c);
     cards.contacts.push(NewContact::new("이서연"));
     let errs = vcardkit::write(&cards).unwrap_err();
@@ -221,7 +227,10 @@ fn every_version_has_its_own_shape() {
     let mut c = NewContact::new("황보민수");
     c.phones = vec![(PhoneKind::Cell, String::from("01012345678")), (PhoneKind::Fax, String::from("02-123-4567"))];
     c.emails.push(String::from("minsu@example.com"));
-    c.address = String::from("서울특별시 중구 세종대로 110");
+    c.addresses = vec![
+        (AddressKind::Home, String::from("서울특별시 중구 세종대로 110")),
+        (AddressKind::Work, String::from("Room 3, Example Building")),
+    ];
     c.birthday = vcardkit::parse_birthday("5월 15일");
     c.uid = Some(String::from("x-1"));
     let write = |v: Version| {
@@ -237,6 +246,7 @@ fn every_version_has_its_own_shape() {
         "TEL;WORK;FAX:02-123-4567\r\n",
         "EMAIL;INTERNET:minsu@example.com\r\n",
         "ADR;HOME;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:;;=EC=84=9C",
+        "ADR;WORK:;;Room 3, Example Building;;;;\r\n",
         "BDAY:--05-15\r\n",
     ] {
         assert!(v21.contains(want), "2.1 lacks {want:?}:\n{v21}");
@@ -248,6 +258,7 @@ fn every_version_has_its_own_shape() {
         "TEL;TYPE=WORK,FAX:02-123-4567\r\n",
         "EMAIL;TYPE=INTERNET:minsu@example.com\r\n",
         "ADR;TYPE=HOME:;;서울특별시 중구 세종대로 110;;;;\r\n",
+        "ADR;TYPE=WORK:;;Room 3\\, Example Building;;;;\r\n",
         "UID:x-1\r\n",
     ] {
         assert!(v30.contains(want), "3.0 lacks {want:?}:\n{v30}");

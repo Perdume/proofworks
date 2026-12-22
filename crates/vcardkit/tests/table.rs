@@ -75,3 +75,57 @@ fn a_name_beside_its_family_name() {
     }
     println!("table: {} rows with 성 and 이름 in two columns", table.len());
 }
+
+#[test]
+fn several_columns_of_one_kind() {
+    // A card holds any number of these: every column is written, a workplace's
+    // as WORK.
+    let table = [
+        ("이름", "홍길동"),
+        ("휴대폰", "010-1234-5678"),
+        ("휴대폰2", "010-2222-3333"),
+        ("학교 전화", "02-123-4567"),
+        ("이메일", "gildong@example.com"),
+        ("회사 이메일", "hong@example.org"),
+        ("주소", "가람시 나래로 1"),
+        ("회사 주소", "다솜시 마루로 2"),
+        ("홈페이지", "https://example.com/hong"),
+        ("회사 홈페이지", "https://example.org"),
+        ("메모", "오전에만 통화"),
+        ("비고", "2026년 입학"),
+        ("그룹", "학부모"),
+        ("분류", "1반"),
+    ];
+    let (head, cells): (Vec<&str>, Vec<&str>) = table.iter().copied().unzip();
+    let c = read_back(row(&head, &cells).unwrap());
+    let tels: Vec<(String, &str)> = c.tels.iter().map(|t| (t.types.join(","), t.value.as_str())).collect();
+    let of = |t: &str| String::from(t);
+    assert_eq!(tels, [(of("CELL"), "010-1234-5678"), (of("CELL"), "010-2222-3333"), (of("WORK"), "02-123-4567")]);
+    let emails: Vec<&str> = c.emails.iter().map(|e| e.value.as_str()).collect();
+    assert_eq!(emails, ["gildong@example.com", "hong@example.org"]);
+    let adrs: Vec<(String, &str)> = c.adrs.iter().map(|a| (a.types.join(","), a.street.as_str())).collect();
+    assert_eq!(adrs, [(of("HOME"), "가람시 나래로 1"), (of("WORK"), "다솜시 마루로 2")]);
+    assert_eq!(c.urls, ["https://example.com/hong", "https://example.org"]);
+    assert_eq!(c.notes, ["오전에만 통화\n2026년 입학"]);
+    assert_eq!(c.categories, ["학부모", "1반"]);
+
+    // It holds these once: the first filled column counts.
+    let table = [
+        ("이름", "홍길동"),
+        ("보호자 이름", "홍판서"),
+        ("회사", ""),
+        ("소속 기관", "가람초등학교"),
+        ("직책", "교사"),
+        ("직급", "1급"),
+        ("생일", "1990-05-15"),
+        ("생년월일", "1991-06-16"),
+        ("UID", "hong-1"),
+        ("uid", "hong-2"),
+    ];
+    let (head, cells): (Vec<&str>, Vec<&str>) = table.iter().copied().unzip();
+    let c = read_back(row(&head, &cells).unwrap());
+    assert_eq!((c.full_name.as_deref(), c.title.as_deref()), (Some("홍길동"), Some("교사")));
+    assert_eq!(c.org, ["가람초등학교"]);
+    assert_eq!((c.bday.as_deref(), c.uid.as_deref()), (Some("1990-05-15"), Some("hong-1")));
+    println!("table: 2 columns each of numbers, addresses, links, notes, groups kept; the first of names, birthdays, ...");
+}

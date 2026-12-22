@@ -34,7 +34,7 @@
 #             - korean: numbers, names, spreadsheet headings and birthdays as
 #               people write them
 #             - table: a row into a contact and back out of the written card:
-#               성 and 이름 in two columns
+#               성 and 이름 in two columns, two columns of one kind
 #             - cli: check, show, make (TSV, CSV and UTF-16 tables), checks,
 #               exit codes, JSON lines
 #

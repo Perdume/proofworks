@@ -189,6 +189,29 @@ vcardkit: -: column '집 우편번호' is not used\n"
 }
 
 #[test]
+fn make_tells_what_it_leaves_out() {
+    let table = "이름\t보호자 이름\t직책\t직급\t생일\t생년월일\t집 주소\t회사 주소\t\t휴대폰\n\
+홍길동\t홍판서\t교사\t1급\t1990-05-15\t1990-06-15\t가람시 나래로 1\t다솜시 마루로 2\t3반\t010-1234-5678\n\
+이영희\t이순신\t교사\t교사\t\t1991-01-02\t\t\t\t010-2222-3333\t넘친 칸\n\
+박지우\t\t\t2급\t\t\t\t\t\t\n";
+    let (code, vcf, err) = run(&["make"], Some(table.as_bytes()));
+    assert_eq!(code, 0, "{err}");
+    // 직급 is the title where 직책 is empty, and nothing is lost where both say 교사.
+    assert!(vcf.contains("TITLE:2급\r\n") && vcf.contains("BDAY:1991-01-02\r\n"), "{vcf}");
+    let lines: Vec<&str> = err.lines().collect();
+    assert_eq!(
+        lines,
+        [
+            "vcardkit: -: column 2 '보호자 이름' is not used where column 1 '이름' is filled in (2 rows)",
+            "vcardkit: -: column 4 '직급' is not used where column 3 '직책' is filled in (1 row)",
+            "vcardkit: -: column 6 '생년월일' is not used where column 5 '생일' is filled in (1 row)",
+            "vcardkit: -: column 9 has no heading and is not used (1 row)",
+            "vcardkit: -: column 11 has no heading and is not used (1 row)",
+        ]
+    );
+}
+
+#[test]
 fn make_reads_the_tables_excel_saves() {
     let want = run(&["make"], Some("이름\t휴대폰\t메모\n홍길동\t010-1234-5678\t상담, 화요일\n".as_bytes())).1;
     assert!(want.contains("FN:홍길동\r\n") && want.contains("NOTE:상담\\, 화요일\r\n"));

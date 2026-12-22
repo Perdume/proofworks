@@ -62,6 +62,16 @@ pub enum PhoneKind {
     Other,
 }
 
+/// Whose address it is, for its TYPE.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum AddressKind {
+    /// 집 (`TYPE=HOME`).
+    #[default]
+    Home,
+    /// 직장·학교 (`TYPE=WORK`).
+    Work,
+}
+
 /// One contact to write. Empty strings are left out.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct NewContact {
@@ -79,13 +89,13 @@ pub struct NewContact {
     pub department: String,
     /// 직책.
     pub title: String,
-    /// One address as written, put in the street part of ADR (TYPE=HOME).
-    pub address: String,
+    /// Addresses as written, each put in the street part of its ADR.
+    pub addresses: Vec<(AddressKind, String)>,
     pub note: String,
     pub birthday: Option<Birthday>,
     /// Groups (CATEGORIES): 가족, 학부모, 1반, ...
     pub groups: Vec<String>,
-    pub url: String,
+    pub urls: Vec<String>,
     /// `None`: [`stable_uid`] of the contact when [`NewCards::uids`] is set.
     pub uid: Option<String>,
 }
@@ -271,7 +281,7 @@ struct Checked {
     dept: String,
     phones: Vec<(PhoneKind, Phone)>,
     emails: Vec<String>,
-    url: String,
+    urls: Vec<String>,
 }
 
 /// What [`write`] refuses in a contact, in Korean, in the order of the
@@ -347,19 +357,21 @@ fn checked(c: &NewContact) -> Result<Checked, Vec<String>> {
             Err(why) => errs.push(format!("이메일 주소가 아니에요(값: {e}): {why}")),
         }
     }
-    let url = one_line(&c.url);
-    if url.contains(char::is_whitespace) || url.contains('\\') {
-        errs.push(String::from("링크(URL)에 빈칸이나 역슬래시가 있어요"));
+    let urls: Vec<String> = c.urls.iter().map(|u| one_line(u)).filter(|u| !u.is_empty()).collect();
+    for u in &urls {
+        if u.contains(char::is_whitespace) || u.contains('\\') {
+            errs.push(format!("링크(URL)에 빈칸이나 역슬래시가 있어요(값: {u})"));
+        }
     }
     if !errs.is_empty() {
         return Err(errs);
     }
-    Ok(Checked { family, given, full, org, dept, phones, emails, url })
+    Ok(Checked { family, given, full, org, dept, phones, emails, urls })
 }
 
 fn card(c: &NewContact, cards: &NewCards, seen: &mut BTreeMap<String, u32>) -> Result<String, Vec<String>> {
     let v = cards.version;
-    let Checked { family, given, full, org, dept, phones, emails, url } = checked(c)?;
+    let Checked { family, given, full, org, dept, phones, emails, urls } = checked(c)?;
     let mut groups: Vec<String> = Vec::new();
     for g in &c.groups {
         let g = one_line(g);
@@ -368,7 +380,6 @@ fn card(c: &NewContact, cards: &NewCards, seen: &mut BTreeMap<String, u32>) -> R
         }
     }
     let title = one_line(&c.title);
-    let address = multi_line(&c.address);
     let note = multi_line(&c.note);
 
     let mut o = Out { s: String::with_capacity(400), v };
@@ -404,9 +415,17 @@ fn card(c: &NewContact, cards: &NewCards, seen: &mut BTreeMap<String, u32>) -> R
         let head = if v == Version::V40 { String::from("EMAIL") } else { o.typed("EMAIL", &["INTERNET"]) };
         o.prop(&head, e);
     }
-    if !address.is_empty() {
-        let head = o.typed("ADR", &["HOME"]);
-        let value = format!(";;{};;;;", o.esc(&address));
+    for (kind, a) in &c.addresses {
+        let a = multi_line(a);
+        if a.is_empty() {
+            continue;
+        }
+        let types: &[&str] = match kind {
+            AddressKind::Home => &["HOME"],
+            AddressKind::Work => &["WORK"],
+        };
+        let head = o.typed("ADR", types);
+        let value = format!(";;{};;;;", o.esc(&a));
         o.prop(&head, &value);
     }
     if !note.is_empty() {
@@ -421,8 +440,8 @@ fn card(c: &NewContact, cards: &NewCards, seen: &mut BTreeMap<String, u32>) -> R
         let items: Vec<String> = groups.iter().map(|g| escape_list_item(g, v == Version::V21)).collect();
         o.prop("CATEGORIES", &items.join(","));
     }
-    if !url.is_empty() {
-        o.prop("URL", &url);
+    for u in &urls {
+        o.prop("URL", u);
     }
     let uid = match &c.uid {
         Some(u) => Some(one_line(u)),

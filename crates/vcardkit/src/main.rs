@@ -1,4 +1,5 @@
 //! `vcardkit` command line: check, show and make vCard (.vcf) contact files.
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::process::ExitCode;
 
@@ -33,9 +34,12 @@ make    writes a .vcf from a table (TABLE, or standard input when TABLE is
         (Excel's CSV UTF-8). The first row names the columns, in Korean
         or English: 이름 (name), 성 (family name), 휴대폰 or 전화 (mobile),
         집전화, 직장전화, 팩스, 이메일 (email), 회사 or 소속 (org), 부서, 직책
-        (title), 주소 (address), 메모 (note), 생일 (birthday), 그룹 (groups),
-        홈페이지 (url); a cell may hold several numbers or groups separated by
-        commas. A Korean name is split into family and given names (남궁민수:
+        (title), 주소 or 회사 주소 (address), 메모 (note), 생일 (birthday),
+        그룹 (groups), 홈페이지 (url); a cell may hold several numbers or
+        groups separated by commas. Of two columns for a name, 회사, 부서,
+        직책 or birthday the first filled one counts; other kinds are all
+        kept. Columns and cells that are not used are listed on standard
+        error. A Korean name is split into family and given names (남궁민수:
         남궁 + 민수); next to a 성 column, 이름 is the given name, or the
         whole name when it has three syllables or more and starts with 성 (김
         and 김민수). Numbers are written 010-1234-5678 (--intl:
@@ -354,13 +358,17 @@ fn make(args: Vec<String>) -> ExitCode {
             "{path}: the first row must name a name column (이름, 성 or name; 회사 for companies)"
         ));
     }
-    for (h, c) in head.iter().zip(&cols) {
-        if c.is_none() && !h.trim().is_empty() {
-            let why = match h.trim() {
+    // On one line: a heading cell may hold a line break.
+    let heading =
+        |i: usize| head.get(i).map(|h| h.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
+    for (i, c) in cols.iter().enumerate() {
+        let h = heading(i);
+        if c.is_none() && !h.is_empty() {
+            let why = match h.as_str() {
                 "번호" => " (row numbers? name it 전화번호 if it holds phone numbers)",
                 _ => "",
             };
-            eprintln!("vcardkit: {path}: column '{}' is not used{why}", h.trim());
+            eprintln!("vcardkit: {path}: column '{h}' is not used{why}");
         }
     }
     let mut cards = NewCards::new(version);
@@ -369,14 +377,33 @@ fn make(args: Vec<String>) -> ExitCode {
     // Every problem of every row, in row order: (row, message).
     let mut errors: Vec<(usize, String)> = Vec::new();
     let mut lines = Vec::new();
+    // The rows in which a cell is left out, by its column and the one used.
+    let mut unused: BTreeMap<(usize, Option<usize>), usize> = BTreeMap::new();
     for (line, cells) in body {
         let cells: Vec<&str> = cells.iter().map(String::as_str).collect();
+        for u in vcardkit::left_out(&cols, &cells) {
+            *unused.entry(u).or_default() += 1;
+        }
         match vcardkit::contact_from_row(&cols, &cells) {
             Ok(c) => {
                 lines.push(*line);
                 cards.contacts.push(c);
             }
             Err(es) => errors.extend(es.into_iter().map(|e| (*line, e))),
+        }
+    }
+    for ((i, used), n) in &unused {
+        let rows = if *n == 1 { "1 row".to_string() } else { format!("{n} rows") };
+        let column = format!("vcardkit: {path}: column {}", i + 1);
+        match used {
+            Some(j) => eprintln!(
+                "{column} '{}' is not used where column {} '{}' is filled in ({rows})",
+                heading(*i),
+                j + 1,
+                heading(*j)
+            ),
+            None if heading(*i).is_empty() => eprintln!("{column} has no heading and is not used ({rows})"),
+            None => {} // named above
         }
     }
     if cards.contacts.is_empty() && errors.is_empty() {

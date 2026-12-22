@@ -2,7 +2,7 @@
 //! contact lines research/vcardkit/oracle.py prints.
 #![allow(dead_code)]
 
-use vcardkit::{Birthday, Contact, NewCards, NewContact, PhoneKind, PhoneStyle, Report, Version};
+use vcardkit::{AddressKind, Birthday, Contact, NewCards, NewContact, PhoneKind, PhoneStyle, Report, Version};
 
 /// SplitMix64.
 pub struct Rng(pub u64);
@@ -145,8 +145,13 @@ pub fn contact(rng: &mut Rng, i: usize) -> NewContact {
     if rng.chance(400) {
         c.title = text(rng, 6);
     }
+    // Second addresses and links come with every third `i`, not from `rng`:
+    // the seeds of the committed corpus keep giving the same contacts.
     if rng.chance(400) {
-        c.address = text(rng, 20);
+        c.addresses.push((AddressKind::Home, text(rng, 20)));
+        if i % 3 == 0 {
+            c.addresses.push((AddressKind::Work, format!("가람시 나래로 {i}; 3층")));
+        }
     }
     if rng.chance(600) {
         c.note = text(rng, 120);
@@ -161,7 +166,10 @@ pub fn contact(rng: &mut Rng, i: usize) -> NewContact {
         c.groups = (0..1 + rng.below(3)).map(|_| text(rng, 4)).collect();
     }
     if rng.chance(300) {
-        c.url = format!("https://example.com/경로/{i}?q=1,2&x=a;b");
+        c.urls.push(format!("https://example.com/경로/{i}?q=1,2&x=a;b"));
+        if i % 3 == 0 {
+            c.urls.push(format!("https://example.org/{i}"));
+        }
     }
     if rng.chance(150) {
         c.uid = Some(format!("vk-{i};{}", text(rng, 3).replace(['\n', '\r'], " ")));
