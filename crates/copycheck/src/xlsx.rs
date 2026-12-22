@@ -175,6 +175,12 @@ pub fn workbook(c: &Check) -> Vec<u8> {
     let bold = Look { bold: true, ..Look::default() };
     w.push_row_styled(&[(Value::Text("과제 서로 베낀 곳 찾기 (copycheck)"), bold)]);
     w.push_row(&[]);
+    let left: Vec<String> = c
+        .handouts_skipped
+        .iter()
+        .map(|s| format!("{}: {}", s.name, s.error.message_ko()))
+        .chain(c.handouts.iter().filter_map(|h| h.unread.as_ref().map(|u| format!("{}: {u}", h.name))))
+        .collect();
     let lines: Vec<(String, String)> = vec![
         (String::from("비교한 과제"), format!("{}개", c.docs.len())),
         (String::from("읽지 못한 파일"), format!("{}개", c.skipped.len())),
@@ -211,6 +217,7 @@ pub fn workbook(c: &Check) -> Vec<u8> {
                 c.handouts.iter().map(|h| h.name.as_str()).collect::<Vec<_>>().join(", ")
             },
         ),
+        (String::from("읽지 못해 빼지 못한 글"), if left.is_empty() { String::from("없음") } else { left.join(" ") }),
         (
             String::from("알아 둘 점"),
             String::from(

@@ -155,6 +155,7 @@ fn refused() -> Vec<(&'static str, Vec<u8>, &'static str)> {
         ("marks.xlsx", xlsx, "spreadsheet"),
         ("slides.pptx", pptx, "presentation"),
         ("essay.rtf", b"{\\rtf1\\ansi \\b hello\\b0}".to_vec(), "rtf"),
+        ("essay.hwp.lnk", b"L\0\0\0\x01\x14\x02\0\0\0\0\0\xC0\0\0\0\0\0\0F".to_vec(), "link"),
         ("blob.bin", blob, "binary"),
         ("blank.docx", docx_from_text(""), "empty"),
         ("blank.txt", b" \n\t ... !!\n".to_vec(), "empty"),

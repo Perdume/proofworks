@@ -76,6 +76,8 @@ pub enum LoadError {
     PdfScanned,
     /// A PDF with no text and no pictures.
     PdfEmpty,
+    /// A PDF whose fonts do not say which letters they draw.
+    PdfUnmapped,
     /// A PDF protected with a password.
     PdfLocked,
     /// A PDF that pdfpages cannot read (its reason).
@@ -86,15 +88,17 @@ pub enum LoadError {
     Presentation,
     Rtf,
     /// A document in one XML file (Word 2003, flat ODT), or a page or letter packed as mail
-    /// (`.mht`, `.eml`).
+    /// (`.mht`, `.eml`, or one of them in a .docx).
     Packed,
-    /// A link to a document kept elsewhere (`.gdoc`, `.url`, `.webloc`).
+    /// A link to a document kept elsewhere (`.gdoc`, `.url`, `.webloc`, `.lnk`), or to a folder.
     Link,
     Image,
     /// A ZIP archive inside a ZIP archive (only one level is unpacked).
     NestedZip,
     /// A file in a ZIP archive that has a password.
     ZipEncrypted,
+    /// A ZIP archive with no file in it.
+    ZipEmpty,
     /// The package or its XML is damaged.
     Broken(String),
     /// Bytes that are not text.
@@ -103,6 +107,10 @@ pub enum LoadError {
     Empty,
     /// Over the size limit.
     TooBig,
+    /// A file in a ZIP archive that is past the limit for all of them.
+    ZipTooBig,
+    /// A file or folder that the page could not open.
+    Unopened,
 }
 
 impl LoadError {
@@ -113,6 +121,7 @@ impl LoadError {
             LoadError::Doc => "doc",
             LoadError::PdfScanned => "pdf-scanned",
             LoadError::PdfEmpty => "pdf-empty",
+            LoadError::PdfUnmapped => "pdf-unmapped",
             LoadError::PdfLocked => "pdf-locked",
             LoadError::PdfBroken(_) => "pdf-broken",
             LoadError::Encrypted => "encrypted",
@@ -124,10 +133,13 @@ impl LoadError {
             LoadError::Image => "image",
             LoadError::NestedZip => "nested-zip",
             LoadError::ZipEncrypted => "zip-encrypted",
+            LoadError::ZipEmpty => "zip-empty",
             LoadError::Broken(_) => "broken",
             LoadError::Binary => "binary",
             LoadError::Empty => "empty",
             LoadError::TooBig => "too-big",
+            LoadError::ZipTooBig => "zip-too-big",
+            LoadError::Unopened => "unopened",
         }
     }
 
@@ -148,6 +160,9 @@ impl LoadError {
                 "쪽이 모두 그림인 PDF예요(종이를 스캔하거나 찍은 것). 그림 속 글자는 읽지 못해서 비교하지 않았어요. 원본 파일(한글·워드)을 받아 주세요."
             }
             LoadError::PdfEmpty => "글자가 하나도 없는 PDF예요.",
+            LoadError::PdfUnmapped => {
+                "글꼴에 글자 정보가 없는 PDF라 어떤 글자인지 알 수 없어요(글을 복사해 붙이면 깨져 보여요). 원본 파일(한글·워드)을 받아 주세요."
+            }
             LoadError::PdfLocked => "암호가 걸린 PDF예요. 암호를 넣어 연 뒤 암호 없이 다시 저장하면 비교할 수 있어요.",
             LoadError::PdfBroken(_) => "PDF를 읽지 못했어요. 파일이 손상됐을 수 있어요.",
             LoadError::Encrypted => "암호가 걸린 문서예요. 암호를 풀고 다시 저장하면 비교할 수 있어요.",
@@ -158,17 +173,24 @@ impl LoadError {
                 "XML이나 웹 보관 파일(.mht), 메일로 저장한 문서예요. 열어서 한글 문서(.hwpx)나 Word 문서(.docx)로 다시 저장하면 비교할 수 있어요."
             }
             LoadError::Link => {
-                "글이 들어 있지 않은 바로가기 파일이에요. 바로가기가 여는 문서를 Word 문서(.docx)나 PDF로 내려받아 넣어 주세요."
+                "글이 들어 있지 않은 바로가기예요. 바로가기가 여는 문서를 Word 문서(.docx)나 PDF로 저장해 넣어 주세요."
             }
             LoadError::Image => "사진이나 그림 파일이에요. 글자가 담긴 과제 문서만 비교해요.",
             LoadError::NestedZip => "압축파일 안의 압축파일이에요. 풀어서 따로 놓아 주세요.",
             LoadError::ZipEncrypted => "암호가 걸린 압축파일 속 파일이에요. 압축을 풀어 따로 놓아 주세요.",
+            LoadError::ZipEmpty => "파일이 하나도 들어 있지 않은 압축파일이에요. 과제 파일을 다시 받아 주세요.",
             LoadError::Broken(_) => "파일이 손상되어 읽을 수 없어요. 문서를 만든 프로그램에서 다시 저장해 보세요.",
             LoadError::Binary => {
                 "글자를 읽을 수 없는 파일이에요. 한글(.hwp, .hwpx), 워드(.docx), ODT, PDF, 텍스트(.txt) 파일을 놓아 주세요."
             }
             LoadError::Empty => "글자가 없는 문서예요(빈 문서이거나 그림만 있음).",
             LoadError::TooBig => "파일이 너무 커요(풀면 256MB 넘음).",
+            LoadError::ZipTooBig => {
+                "압축파일 속 파일이 모두 512MB를 넘어 이 파일은 읽지 않았어요. 나누어 넣거나 압축을 풀어 넣어 주세요."
+            }
+            LoadError::Unopened => {
+                "파일이나 폴더를 열지 못했어요(다른 프로그램이 쓰고 있거나, 아직 내려받지 않은 클라우드 파일일 수 있어요). 이 컴퓨터에 복사한 뒤 다시 넣어 주세요."
+            }
         })
     }
 }
@@ -326,7 +348,7 @@ fn read(bytes: &[u8]) -> Result<Loaded, LoadError> {
     if head.starts_with(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1") {
         // Compound file: Hangul (HWP 5.0), old Word, or an encrypted OOXML package.
         match hwp5read::open_bytes(bytes) {
-            Ok(d) => return Ok(from_hwp(d)),
+            Ok(d) => return from_hwp(d),
             Err(e @ (hwp5read::Error::Encrypted | hwp5read::Error::Distribution | hwp5read::Error::Drm)) => {
                 return Err(LoadError::Locked(e.message()));
             }
@@ -368,6 +390,10 @@ fn read(bytes: &[u8]) -> Result<Loaded, LoadError> {
     if bytes.starts_with(b"{\\rtf") {
         return Err(LoadError::Rtf);
     }
+    if head.starts_with(b"L\0\0\0\x01\x14\x02\0") {
+        // a Windows shortcut (.lnk): the document stayed on the student's computer
+        return Err(LoadError::Link);
+    }
     // A text may start with the letters of a picture ("BMI와 건강"), but every picture has zero
     // bytes in its header.
     let picture = head.starts_with(b"\x89PNG")
@@ -399,7 +425,10 @@ fn read(bytes: &[u8]) -> Result<Loaded, LoadError> {
         headers: Vec::new(),
         footers: Vec::new(),
         encoding: Some(det.encoding.name()),
-        warnings: Vec::new(),
+        warnings: match dec.errors {
+            0 => Vec::new(),
+            n => vec![format!("깨져서 알 수 없는 글자 {n}개는 빼고 비교했어요.")],
+        },
         unread: None,
         pictures: 0,
     };
@@ -494,6 +523,13 @@ fn load_package(bytes: &[u8]) -> Result<Loaded, LoadError> {
         }
         unpacked.push((names[i].clone(), data));
     }
+    let part = |name: &str| unpacked.iter().find(|(n, _)| n == name).map_or(&[][..], |(_, d)| d);
+    if contains(part("META-INF/manifest.xml"), b"encryption-data") {
+        // OpenDocument and HWPX lock their parts one by one, and say so here
+        return Err(LoadError::Encrypted);
+    }
+    // a web page or another document put in whole, which Word takes apart when it saves
+    let chunks = part("word/_rels/document.xml.rels").windows(9).filter(|w| *w == b"/aFChunk\"").count();
     let parts: doctext::Parts = unpacked.iter().map(|(n, d)| (n.as_str(), d.as_slice())).collect();
     let opts = doctext::Options { revisions: doctext::Revisions::Accept, ..doctext::Options::default() };
     let doc = doctext::extract_with(&parts, kind, &opts).map_err(|e| broken(&e))?;
@@ -507,14 +543,21 @@ fn load_package(bytes: &[u8]) -> Result<Loaded, LoadError> {
         _ => Format::Odt,
     };
     let pictures = names.iter().filter(|n| is_picture(n)).count();
+    let text = text_of(&doc);
+    if chunks > 0 && !text.contains(char::is_alphanumeric) {
+        return Err(LoadError::Packed);
+    }
+    let unread = (chunks > 0).then(|| {
+        format!("다른 문서를 통째로 끼워 넣은 {chunks}곳은 읽지 못했어요. 워드에서 열어 다시 저장하면 읽을 수 있어요.")
+    });
     Ok(Loaded {
         format,
-        text: text_of(&doc),
+        text,
         headers: margins(&doc.blocks, NoteKind::Header),
         footers: margins(&doc.blocks, NoteKind::Footer),
         encoding: None,
         warnings,
-        unread: None,
+        unread,
         pictures,
     })
 }
@@ -557,21 +600,25 @@ fn hwp_blocks(blocks: &[hwp5read::Block], out: &mut Vec<Block>) {
 }
 
 fn from_pdf(r: crate::pdf::Read) -> Loaded {
-    let unread = (!r.scanned.is_empty()).then(|| {
-        let list: Vec<String> = r.scanned.iter().take(5).map(|n| n.to_string()).collect();
-        let more = if r.scanned.len() > 5 { " 등" } else { "" };
-        format!(
-            "{}쪽 가운데 {}쪽은 그림(스캔한 종이나 사진)이라 글자를 읽지 못했어요({}쪽째{more}).",
-            r.pages,
-            r.scanned.len(),
-            list.join(", ")
-        )
-    });
+    let mut unread = Vec::new();
+    let mut pages = |list: &[usize], what: &str| {
+        if !list.is_empty() {
+            let first: Vec<String> = list.iter().take(5).map(|n| n.to_string()).collect();
+            let more = if list.len() > 5 { " 등" } else { "" };
+            unread.push(format!("{}쪽 가운데 {}쪽은 {what}({}쪽째{more}).", r.pages, list.len(), first.join(", ")));
+        }
+    };
+    pages(&r.scanned, "그림(스캔한 종이나 사진)이라 글자를 읽지 못했어요");
+    pages(&r.cut, "내용이 손상됐거나 너무 커서 끝까지 읽지 못했어요");
     let mut warnings = Vec::new();
     if r.running > 0 {
         warnings.push(format!("쪽마다 되풀이되는 머리말·꼬리말·쪽 번호 {}줄은 빼고 읽었어요.", r.running));
     }
-    if r.unmapped > 0 {
+    let all = r.letters + r.unmapped;
+    if r.unmapped * 20 >= all && r.unmapped > 0 {
+        unread.push(format!("글자 {all}자 가운데 {}자는 글꼴에 글자 정보가 없어 읽지 못했어요.", r.unmapped));
+    } else if r.unmapped > 0 {
+        // the bullets of a list, a few signs
         warnings.push(format!(
             "PDF에 글자로 바꿀 수 없는 글자 {}개가 있어 빼고 비교했어요(글꼴에 글자 정보가 없음).",
             r.unmapped
@@ -584,23 +631,36 @@ fn from_pdf(r: crate::pdf::Read) -> Loaded {
         footers: r.footers,
         encoding: None,
         warnings,
-        unread,
+        unread: (!unread.is_empty()).then(|| unread.join(" ")),
         pictures: r.pictures,
     }
 }
 
-fn from_hwp(d: hwp5read::Document) -> Loaded {
+fn from_hwp(d: hwp5read::Document) -> Result<Loaded, LoadError> {
     let mut blocks = Vec::new();
     hwp_blocks(&d.blocks, &mut blocks);
-    let warnings = d.warnings.iter().map(|w| w.message.clone()).collect();
-    Loaded {
+    let (mut unread, mut warnings) = (Vec::new(), Vec::new());
+    for w in &d.warnings {
+        match w.code {
+            "damaged" => unread.push(String::from("파일 일부가 손상되어 읽을 수 있는 데까지만 읽었어요.")),
+            "missing_section" => unread.push(format!("본문 구역 {}개가 파일에 없어요.", w.count)),
+            "deep_nesting" => unread.push(format!("너무 깊게 겹친 표나 글상자 {}개는 읽지 못했어요.", w.count)),
+            _ => warnings.push(w.message.clone()),
+        }
+    }
+    let (headers, footers) = (margins(&blocks, NoteKind::Header), margins(&blocks, NoteKind::Footer));
+    let text = text_of(&Doc { blocks, ..Doc::default() });
+    if !unread.is_empty() && !text.contains(char::is_alphanumeric) {
+        return Err(LoadError::Broken(unread.join(" ")));
+    }
+    Ok(Loaded {
         format: Format::Hwp,
-        headers: margins(&blocks, NoteKind::Header),
-        footers: margins(&blocks, NoteKind::Footer),
-        text: text_of(&Doc { blocks, ..Doc::default() }),
+        text,
+        headers,
+        footers,
         encoding: None,
         warnings,
-        unread: None,
+        unread: (!unread.is_empty()).then(|| unread.join(" ")),
         pictures: d.stats.images,
-    }
+    })
 }

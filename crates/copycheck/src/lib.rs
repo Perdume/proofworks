@@ -59,11 +59,18 @@ pub struct Input<'a> {
     /// `김하나.zip/독후감.hwp`).
     pub name: String,
     pub bytes: &'a [u8],
+    /// Why there are no bytes to read.
+    pub error: Option<LoadError>,
 }
 
 impl<'a> Input<'a> {
     pub fn new(name: &str, bytes: &'a [u8]) -> Input<'a> {
-        Input { name: name.to_string(), bytes }
+        Input { name: name.to_string(), bytes, error: None }
+    }
+
+    /// A file that could not be opened: said with the files that cannot be read.
+    pub fn failed(name: &str, error: LoadError) -> Input<'a> {
+        Input { name: name.to_string(), bytes: &[], error: Some(error) }
     }
 }
 
@@ -175,7 +182,8 @@ fn unpack<'a>(input: &Input<'a>, out: &mut Vec<Unpacked<'a>>, budget: &mut usize
         *ignored += 1;
         return;
     }
-    let mut whole = || out.push(Unpacked { name: input.name.clone(), data: Ok(input.bytes.into()) });
+    let data = input.error.clone().map_or(Ok(input.bytes.into()), Err);
+    let mut whole = || out.push(Unpacked { name: input.name.clone(), data: data.clone() });
     if !input::is_zip(input.bytes) {
         return whole();
     }
@@ -193,6 +201,7 @@ fn unpack<'a>(input: &Input<'a>, out: &mut Vec<Unpacked<'a>>, budget: &mut usize
         // a document (or a spreadsheet, refused when read)
         return whole();
     }
+    let before = out.len();
     for (e, name) in archive.entries.iter().zip(&names) {
         if e.is_dir() || name.ends_with('/') || junk(name) {
             *ignored += 1;
@@ -200,8 +209,10 @@ fn unpack<'a>(input: &Input<'a>, out: &mut Vec<Unpacked<'a>>, budget: &mut usize
         }
         let data = if e.is_encrypted() {
             Err(LoadError::ZipEncrypted)
-        } else if e.uncompressed_size > *budget as u64 {
+        } else if e.uncompressed_size > input::MAX_PART as u64 {
             Err(LoadError::TooBig)
+        } else if e.uncompressed_size > *budget as u64 {
+            Err(LoadError::ZipTooBig)
         } else {
             archive.extract(input.bytes, e, (*budget).min(input::MAX_PART)).map_err(|err| match err {
                 zipkit::Error::Limit(_) => LoadError::TooBig,
@@ -210,6 +221,10 @@ fn unpack<'a>(input: &Input<'a>, out: &mut Vec<Unpacked<'a>>, budget: &mut usize
         };
         *budget = budget.saturating_sub(data.as_ref().map_or(0, Vec::len));
         out.push(Unpacked { name: format!("{}/{name}", input.name), data: data.map(Into::into) });
+    }
+    if out.len() == before {
+        // all that a student handed in
+        out.push(Unpacked { name: input.name.clone(), data: Err(LoadError::ZipEmpty) });
     }
 }
 
@@ -385,4 +400,22 @@ pub fn excerpt(s: &str, max: usize) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A file that would fit by itself is not called too big when the archives together are.
+    #[test]
+    fn archives_over_the_limit_together() {
+        let mut z = zipkit::write::Writer::new();
+        for name in ["01.txt", "02.txt", "03.txt"] {
+            z.add_file(name.as_bytes(), &[b'x'; 40], &zipkit::write::FileOptions::default()).unwrap();
+        }
+        let bytes = z.finish(b"");
+        let got = files(&[Input::new("3반.zip", &bytes)], &mut 100, &mut 0);
+        let errors: Vec<&str> = got.iter().map(|u| u.data.as_ref().map_or_else(LoadError::id, |_| "")).collect();
+        assert_eq!(errors, ["", "", "zip-too-big"]);
+    }
 }

@@ -132,6 +132,20 @@ fn a_folder_of_the_class() {
     let c = check(&inputs, &[Input::new(&h, &hb)], &Options::default());
     assert_eq!(canon(&c), expected());
     assert_eq!(std::fs::read(&x).unwrap(), xlsx::workbook(&c));
+    // a link to a folder elsewhere, or to nothing, is not followed, and said
+    #[cfg(unix)]
+    {
+        let links = [("09번", "/"), ("10번 과제.hwp", "없는 파일.hwp")].map(|(name, to)| (dir.join(name), to));
+        for (link, to) in &links {
+            std::os::unix::fs::symlink(to, link).unwrap();
+        }
+        let line = out(&run(&["--json", "--exclude", &h, d], None));
+        assert_eq!(line.matches("\"reason\":\"link\"").count(), 4, "{line}");
+        assert_eq!(line.matches("\"format\":\"").count(), 9, "{line}");
+        for (link, _) in links {
+            std::fs::remove_file(link).unwrap();
+        }
+    }
     // a file named again with its folder is one file, which is said; a copy of it is another
     let s01 = dir.join("01번 s01").join("과제 s01.hwp");
     let once = |args: &[&str]| {

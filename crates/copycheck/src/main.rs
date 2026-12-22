@@ -6,7 +6,7 @@ use std::process::ExitCode;
 #[path = "cli_std.rs"]
 mod cli;
 
-use copycheck::{Check, Doc, Input, Options, check, excerpt, json, xlsx};
+use copycheck::{Check, Doc, Input, LoadError, Options, check, excerpt, json, xlsx};
 
 const USAGE: &str = "\
 copycheck: 과제 서로 베낀 곳 찾기. 학생 과제 파일끼리 같은 구간을 찾아요(파일은 이 컴퓨터 밖으로
@@ -96,9 +96,16 @@ fn parse(argv: Vec<String>) -> Result<Args, String> {
     Ok(a)
 }
 
-/// The files of a folder and its subfolders, in name order (symbolic links to folders are not
-/// followed).
-fn walk(dir: &std::path::Path, out: &mut Vec<String>, depth: usize) -> Result<(), String> {
+/// The files named, and the symbolic links in folders that lead to no file (to another folder,
+/// which is not followed, or to nothing).
+#[derive(Default)]
+struct Found {
+    files: Vec<String>,
+    links: Vec<String>,
+}
+
+/// The files of a folder and its subfolders, in name order.
+fn walk(dir: &std::path::Path, out: &mut Found, depth: usize) -> Result<(), String> {
     let err = |e: std::io::Error| format!("{}: {e}", dir.display());
     if depth > 32 {
         return Err(format!("{}: folders nested too deep", dir.display()));
@@ -110,8 +117,9 @@ fn walk(dir: &std::path::Path, out: &mut Vec<String>, depth: usize) -> Result<()
         let ft = e.file_type().map_err(err)?;
         if ft.is_dir() {
             walk(&p, out, depth + 1)?;
-        } else if ft.is_file() || (ft.is_symlink() && p.is_file()) {
-            out.push(p.to_str().ok_or_else(|| format!("{}: the name is not UTF-8", p.display()))?.to_string());
+        } else if ft.is_file() || ft.is_symlink() {
+            let name = p.to_str().ok_or_else(|| format!("{}: the name is not UTF-8", p.display()))?;
+            if p.is_file() { &mut out.files } else { &mut out.links }.push(name.to_string());
         }
     }
     Ok(())
@@ -120,17 +128,17 @@ fn walk(dir: &std::path::Path, out: &mut Vec<String>, depth: usize) -> Result<()
 /// The operands with every folder replaced by the files in it. A file named twice (alone and
 /// with its folder, or by two paths) is one file on the disk and read once, which is said; two
 /// copies of a file are two files.
-fn expand(operands: &[String]) -> Result<Vec<String>, String> {
-    let mut out = Vec::new();
+fn expand(operands: &[String]) -> Result<Found, String> {
+    let mut out = Found::default();
     for f in operands {
         if f != "-" && std::path::Path::new(f).is_dir() {
             walk(std::path::Path::new(f), &mut out, 0)?;
         } else {
-            out.push(f.clone());
+            out.files.push(f.clone());
         }
     }
     let mut seen = std::collections::BTreeSet::new();
-    out.retain(|f| {
+    out.files.retain(|f| {
         let new = f == "-" || std::fs::canonicalize(f).map_or(true, |p| seen.insert(p));
         if !new {
             eprintln!("copycheck: {f}: 두 번 준 파일이라 한 번만 읽어요");
@@ -261,17 +269,13 @@ fn run(args: Args) -> Result<bool, String> {
         };
     }
     let (files, exclude) = (expand(&args.files)?, expand(&args.exclude)?);
-    let mut bytes = Vec::new();
-    for f in &files {
-        bytes.push(read(f)?);
+    let load = |f: &Found| f.files.iter().map(|f| read(f)).collect::<Result<Vec<_>, _>>();
+    let (bytes, ex) = (load(&files)?, load(&exclude)?);
+    fn inputs<'a>(f: &Found, bytes: &'a [Vec<u8>]) -> Vec<Input<'a>> {
+        let links = f.links.iter().map(|l| Input::failed(l, LoadError::Link));
+        f.files.iter().zip(bytes).map(|(f, b)| Input::new(f, b)).chain(links).collect()
     }
-    let mut ex = Vec::new();
-    for f in &exclude {
-        ex.push(read(f)?);
-    }
-    let inputs: Vec<Input> = files.iter().zip(&bytes).map(|(f, b)| Input::new(f, b)).collect();
-    let handouts: Vec<Input> = exclude.iter().zip(&ex).map(|(f, b)| Input::new(f, b)).collect();
-    let c = check(&inputs, &handouts, &args.opts);
+    let c = check(&inputs(&files, &bytes), &inputs(&exclude, &ex), &args.opts);
     if c.docs.len() + c.skipped.len() < 2 {
         cli::usage_error(format!("need at least two assignment files, got {}", c.docs.len() + c.skipped.len()));
     }

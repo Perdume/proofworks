@@ -12,12 +12,15 @@
 #              (LibreOffice), .html (LibreOffice), .hwpx (python-hwpx, hwpxwrite) and .hwp
 #              (hwp5read's writer): the same 6 pairs every time (tests/data/class/expected.tsv), 15 without the
 #              sheet; the class as one archive with a folder per student (UTF-8 and CP949
-#              names, macOS and Windows leftovers); 23 files refused with their reason while the
+#              names, macOS and Windows leftovers); 24 files refused with their reason while the
 #              rest is compared; an essay that starts with "BMI" or speaks of %PDF- is a text;
 #              the JSON line and the workbook agree
 #            - scans and pictures: pages that are pictures with a scanner's mark, a fax header
 #              or a name line on them are never compared as text; a name line and a photo is
 #              read in part, in every format
+#            - unread: a PDF page that does not decode, letters without Unicode, a damaged .hwp,
+#              a locked package, an empty archive and files the page could not open are said, and
+#              the result is not ok
 #            - columns: essays and an assignment sheet in PDFs of 2 and 3 columns are the same
 #              essays in .docx and the same sheet; LibreOffice's page letter for letter
 #            - markup: essays in Moodle's and Word's web pages, .hml and .ipynb share only what
@@ -74,7 +77,7 @@ hygiene:
 test:
 	@rm -rf $(T) && mkdir -p $(T)
 	$(CARGO) test -q --release -p copycheck -- --nocapture --test-threads 4 > $(T)/test.log 2>&1 || { tail -60 $(T)/test.log; exit 1; }
-	@grep -oE '\b(fixtures|handout|archive|refusals|outputs|scans|pictures|columns|markup|same files|common|properties|damage|forged|speed|cli): .*' $(T)/test.log
+	@grep -oE '\b(fixtures|handout|archive|refusals|outputs|scans|pictures|unread|columns|markup|same files|common|properties|damage|forged|speed|cli): .*' $(T)/test.log
 	@grep -E '^test result' $(T)/test.log | awk '{p+=$$4; f+=$$6} END {print "copycheck: " p " tests passed, " f " failed"}'
 
 app:

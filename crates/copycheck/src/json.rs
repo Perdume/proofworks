@@ -22,7 +22,8 @@
 //! the passages that at least `options.common` files share, said once and left out of the pairs;
 //! `at`, `at16` and `line` say where the first of the files has the passage.
 //! `unread` says in words what of a file could not be read, so was not compared (scanned pages,
-//! a photo of the essay); `pictures` counts the pictures in it, whose letters are never read.
+//! a photo of the essay, a damaged part); `pictures` counts the pictures in it, whose letters
+//! are never read.
 //! Offsets are UTF-8 bytes (`a`, `b`) and UTF-16 code units (`a16`, `b16`, for JavaScript
 //! strings) into the text that was compared; lines count from 1. With `texts`, a last field
 //! `"texts"` holds those texts (the page shows the passages in them).

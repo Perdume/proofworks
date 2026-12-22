@@ -22,15 +22,15 @@ normalized characters or more is found, spaces and punctuation aside), [`doctext
 
 화면 맨 위에 "같은 구간이 있는 짝 6쌍"처럼 결론이 나오고, 짝은 같은 글자가 많은 순서로 나온다(같은 글자 수, 각 글에서
 차지하는 비율, 같은 구간 수). 짝을 누르면 두 글이 나란히 나오고 같은 구간이 양쪽에 칠해지며, **다음 구간**(또는 `n`)으로
-차례로 짚는다. 세 사람이 같은 글을 나눠 가졌으면 "같은 부분이 모두 ○○에도 있어요(그 글을 거쳤을 수 있어요)"라고
-알려 준다. 읽지 못한 파일(스캔한 PDF, 암호 걸린 파일, 옛 .hwp 3.0·.doc, 사진 등)은 이유와 함께 따로 보여 주고 나머지는
-비교한다. 스캔한 쪽이 섞인 PDF나 이름만 적고 손글씨 사진을 넣은 문서는 "일부만 읽은 파일"로 알리고, 그런 파일이 있으면
-"짝이 없어요"를 초록색으로 보여 주지 않는다. 두 학생이 낸 파일이 통째로 똑같으면 스캔한 PDF나 사진처럼 글자를 읽지 못하는
-파일이라도 "통째로 똑같은 파일"로 알려 준다. 학생마다 압축파일 하나씩이면 `20101 김하나.zip/독후감.hwp`처럼 압축파일 이름을
-앞에 붙여 누구 것인지 알 수 있다. 안내문 칸에 넣지 않은 양식이나 안내문처럼 많은 파일(파일 수의 절반, 6~10개)에 똑같이
-있는 글은 짝마다 세지 않고 "여러 파일에 함께 있는 글"로 파일 이름과 함께 한 번만 알려 준다. 받은 글이 아니라면 그 학생들이
-함께 베낀 글일 수 있다. **엑셀 파일로 받기**는 짝 목록, 같은 구간마다 두 글의 줄과 본문, 여러 파일에 함께 있는 글, 과제 파일
-목록을 시트별로 준다.
+차례로 짚는다. 세 사람이 같은 글을 나눠 가졌으면 "같은 부분이 모두 ○○에도 있어요(그 글을 거쳤을 수 있어요)"라고 알려 준다.
+읽지 못한 파일(스캔한 PDF, 암호 걸린 파일, 옛 .hwp 3.0·.doc, 사진, 브라우저가 열지 못한 파일이나 폴더 등)은
+이유와 함께 따로 보여 주고 나머지는 비교한다. 스캔한 쪽이 섞인 PDF나 일부가 손상된 파일, 이름만 적고 손글씨 사진을 넣은 문서는
+"일부만 읽은 파일"로 알리고, 그런 파일이 있으면 "짝이 없어요"를 초록색으로 보여 주지 않는다. 두 학생이 낸 파일이 통째로
+똑같으면 스캔한 PDF나 사진처럼 글자를 읽지 못하는 파일이라도 "통째로 똑같은 파일"로 알려 준다. 학생마다 압축파일 하나씩이면
+`20101 김하나.zip/독후감.hwp`처럼 압축파일 이름을 앞에 붙여 누구 것인지 알 수 있다. 안내문 칸에 넣지 않은 양식이나
+안내문처럼 많은 파일(파일 수의 절반, 6~10개)에 똑같이 있는 글은 짝마다 세지 않고 "여러 파일에 함께 있는 글"로 파일 이름과
+함께 한 번만 알려 준다. 받은 글이 아니라면 그 학생들이 함께 베낀 글일 수 있다. **엑셀 파일로 받기**는 짝 목록, 같은
+구간마다 두 글의 줄과 본문, 여러 파일에 함께 있는 글, 과제 파일 목록을 시트별로 준다.
 
 판정은 하지 않는다. "같은 문장이 있다"는 사실과 위치만 보여 주고, 인용·공동 조사·흔한 표현인지는 교사가 두 글을 보고
 판단한다. 인터넷이나 다른 학교 글과는 비교하지 않는다.
@@ -54,21 +54,22 @@ copycheck --text 01번.pdf                            # 비교하는 글(파일�
 
 | input | how |
 |---|---|
-| `.docx`, `.hwpx`, `.odt` | unzipped with zipkit, read by doctext with tracked changes accepted (said): paragraphs with their list labels, table rows (cells joined by tabs), footnotes and endnotes after the body; headers and footers left out (the same on every student's copy of a template) |
-| `.hwp` (HWP 5.0) | hwp5read: the same block model; a password, distribution (배포용) or DRM document is refused with hwp5read's reason |
-| `.pdf` | pdfpages + pdftext, wired as in doccompare (`src/pdf.rs`): lines joined into paragraphs, a page set in columns read a column at a time, running headers, footers and page numbers left out (said); a page that is a picture (a scan, a photo of handwriting), bare or with a stamped line on it (a scanner app's mark, a fax header, a typed name: under 100 letters on less than 3 % of a page its images cover by two fifths or more), is left out and said; a PDF of nothing but such pages, a locked or broken one is refused with its reason |
+| `.docx`, `.hwpx`, `.odt` | unzipped with zipkit, read by doctext with tracked changes accepted (said): paragraphs with their list labels, table rows (cells joined by tabs), footnotes and endnotes after the body; headers and footers left out (the same on every student's copy of a template); under a password refused as locked; a web page put whole into a .docx (`altChunk`) is not read and said |
+| `.hwp` (HWP 5.0) | hwp5read: the same block model; a password, distribution (배포용) or DRM document is refused with hwp5read's reason; a damaged one is read as far as it goes and marked as read in part |
+| `.pdf` | pdfpages + pdftext, wired as in doccompare (`src/pdf.rs`): lines joined into paragraphs, a page set in columns read a column at a time, running headers, footers and page numbers left out (said); a page that is a picture (a scan, a photo of handwriting), bare or with a stamped line on it (a scanner app's mark, a fax header, a typed name: under 100 letters on less than 3 % of a page its images cover by two fifths or more), is left out and said; a PDF of nothing but such pages, a locked or broken one is refused with its reason; a page that does not decode or goes over pdftext's limits is said, and so are letters of fonts that do not say which they are: from one in twenty on the PDF counts as read in part, one of nothing else is refused |
 | pictures in a document | counted and said: letters in them are not read; a document with under 100 letters beside its pictures is marked as read in part (a name line and a photo of the essay) |
-| `.txt` | hanenc: UTF-8, UTF-16, CP949 |
+| `.txt` | hanenc: UTF-8, UTF-16, CP949; broken letters are counted and said |
 | `.html`, `.hml`, `.ipynb` | the text without its markup, which every student's file has alike (`src/markup.rs`): what a web page shows (the answers a learning platform exports, a page a word processor saved; not its title), the paragraphs, tables and notes of Hangul's XML file, and what was typed into the cells of a notebook, not its outputs |
-| `.zip` that is not a document | every entry is one assignment, named by the archive, its folders and its file name (`김하나.zip/독후감.hwp`); names in UTF-8 or CP949; `__MACOSX`, `._*`, `.DS_Store`, `Thumbs.db`, `desktop.ini` left out and counted; an archive inside, an encrypted entry or one over 512 MB in all is refused with its reason |
-| refused, with what to do | HWP 3.0, old .doc, encrypted OOXML, spreadsheets, presentations, RTF, Word 2003 XML and flat ODT, .mht and .eml, links to a document kept elsewhere (.gdoc, .url), pictures, binary files, empty files, broken packages |
+| `.zip` that is not a document | every entry is one assignment, named by the archive, its folders and its file name (`김하나.zip/독후감.hwp`); names in UTF-8 or CP949; `__MACOSX`, `._*`, `.DS_Store`, `Thumbs.db`, `desktop.ini` left out and counted; an archive inside, an encrypted entry or one over 512 MB in all is refused with its reason, and an archive with no file in it is said |
+| refused, with what to do | HWP 3.0, old .doc, encrypted OOXML, spreadsheets, presentations, RTF, Word 2003 XML and flat ODT, .mht and .eml, links to a document kept elsewhere (.gdoc, .url, .lnk), pictures, binary files, empty files, broken packages |
 
 The format is found from the bytes, not the name. Files are taken in name order (the result does
 not depend on the order they were given in), and files with the same name are told apart (`이름
 (2)`). Files that are the same byte for byte are never dropped as given twice, since two students
 may have handed in one file: they are said as a group (`copycheck/same-file`), also when their
 text cannot be read. The command line reads one path once, however often it is named (alone and
-with its folder).
+with its folder); a link in a folder that leads to another folder, or to nothing, is not followed
+and listed with the files not read.
 
 ## How it compares
 
@@ -91,13 +92,13 @@ same 24 pairs as with the prompt excluded.
 
 ## Gates
 
-`make verify`: hygiene, `cargo test --release` (fixtures in 11 formats, the class as an archive,
-23 refusals, scans with a stamped line, photos of an essay, PDFs set in columns, web pages, HML
-and notebooks without their markup, one file from two students, a form nobody gave, P25 in random
-formats = simdoc, 60 random classes = their planted copies, 4,200 mutated files, a forged 4 GB
-entry, speed, the CLI), the page fresh and under 1.5 MB, and its WASM in Node = the CLI (JSON and workbook bytes). `make
-verify-full` adds the oracle (LibreOffice and python-hwpx), a rebuild of the WASM and pages, and
-Chromium end to end (see the Makefile).
+`make verify`: hygiene, `cargo test --release` (fixtures in 11 formats, the class as an archive, 24
+refusals, scans with a stamped line, photos of an essay, damaged pages, sections and letters, PDFs
+set in columns, web pages, HML and notebooks without their markup, one file from two students, a
+form nobody gave, P25 in random formats = simdoc, 60 random classes = their planted copies, 4,200
+mutated files, a forged 4 GB entry, speed, the CLI), the page fresh and under 1.5 MB, and its WASM
+in Node = the CLI (JSON and workbook bytes). `make verify-full` adds the oracle (LibreOffice and
+python-hwpx), a rebuild of the WASM and pages, and Chromium end to end (see the Makefile).
 
 ## Limits
 

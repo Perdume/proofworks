@@ -7,11 +7,12 @@
 //! frees it with `mem_free`. A malformed input gives `{"error": "..."}` with no binary.
 //!
 //! Input of every operation: `[u32 LE count]`, then per file
-//! `[u8 role: 0 assignment, 1 excluded text][u32 LE name length][name UTF-8][u32 LE data length][data]`.
+//! `[u8 role: 0 assignment, 1 excluded text, 2 more when the page could not open it]`
+//! `[u32 LE name length][name UTF-8][u32 LE data length][data]`.
 //! Options: the JSON of [`crate::json::parse_options`].
 #![allow(unsafe_code)]
 
-use crate::{Input, check, json, xlsx};
+use crate::{Input, LoadError, check, json, xlsx};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn mem_alloc(len: usize) -> *mut u8 {
@@ -66,7 +67,9 @@ fn inputs(b: &[u8]) -> Option<(Vec<Input<'_>>, Vec<Input<'_>>)> {
         let name = String::from_utf8_lossy(take(nl)?).into_owned();
         let dl = u32::from_le_bytes(take(4)?.try_into().ok()?) as usize;
         let bytes = take(dl)?;
-        if role == 1 { &mut handouts } else { &mut docs }.push(Input { name, bytes });
+        let opened = role & 2 == 0;
+        let input = if opened { Input::new(&name, bytes) } else { Input::failed(&name, LoadError::Unopened) };
+        if role & 1 == 1 { &mut handouts } else { &mut docs }.push(input);
     }
     Some((docs, handouts))
 }

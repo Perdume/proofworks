@@ -7,7 +7,7 @@
 //! A page that is a picture (a scan, a photo of handwriting), bare or with a stamped line on it,
 //! has nothing to compare: it is left out and said; a file of nothing but such pages is
 //! refused. Codes with no Unicode are never made up (pdftext counts them), and the count is
-//! said.
+//! said, as are the pages that do not decode.
 
 use crate::input::LoadError;
 use doctext::{Block, Doc, Para, Table};
@@ -24,8 +24,14 @@ pub struct Read {
     pub pages: usize,
     /// The pages left out because they are pictures ([`picture_pages`]), counted from 1.
     pub scanned: Vec<usize>,
+    /// The pages that were not read to their end, counted from 1: a stream that does not decode,
+    /// a page over pdftext's limits.
+    pub cut: Vec<usize>,
     /// Pages read whose pictures cover a twentieth of them or more.
     pub pictures: usize,
+    /// Letters read, white space left out.
+    pub letters: u64,
+    /// Letters of fonts that do not say which they are.
     pub unmapped: u64,
     /// Running header, footer and page number lines left out.
     pub running: usize,
@@ -36,6 +42,11 @@ pub struct Read {
 
 /// Reads the text of a PDF file.
 pub fn read(bytes: &[u8]) -> Result<Read, LoadError> {
+    read_with(bytes, &pdftext::Options::default())
+}
+
+/// [`read`] with pdftext's limits given.
+pub fn read_with(bytes: &[u8], opts: &pdftext::Options) -> Result<Read, LoadError> {
     let pdf = pdfpages::Doc::open(bytes).map_err(|e| match e {
         pdfpages::Error::Encrypted => LoadError::PdfLocked,
         e => LoadError::PdfBroken(e.to_string()),
@@ -44,12 +55,17 @@ pub fn read(bytes: &[u8]) -> Result<Read, LoadError> {
     if n == 0 {
         return Err(LoadError::PdfBroken(String::from("no pages")));
     }
-    let opts = pdftext::Options::default();
     let mut pages = Vec::with_capacity(n);
-    let mut unmapped = 0u64;
+    let mut cut = Vec::new();
+    let (mut letters, mut unmapped) = (0u64, 0u64);
     for i in 0..n {
-        let input = page_input(&pdf, i);
-        let t = pdftext::page(&input, &opts);
+        let mut whole = true;
+        let input = page_input(&pdf, i, &mut whole);
+        let t = pdftext::page(&input, opts);
+        if !whole || t.truncated {
+            cut.push(i + 1);
+        }
+        letters += t.glyphs.iter().filter(|g| !g.ch.is_whitespace()).count() as u64;
         unmapped += u64::from(t.unmapped);
         let lines = pdftext::lines(&t);
         let tables = if t.rotate.rem_euclid(360) == 0 {
@@ -63,7 +79,7 @@ pub fn read(bytes: &[u8]) -> Result<Read, LoadError> {
         let (width, height) = (t.media_box[2] - t.media_box[0], t.media_box[3] - t.media_box[1]);
         let ink: f32 = t.glyphs.iter().filter(|g| !g.ch.is_whitespace()).map(|g| g.size * g.adv).sum();
         pages.push(PageLines {
-            letters: t.glyphs.iter().filter(|g| g.ch.is_alphanumeric()).count(),
+            letters: t.glyphs.iter().filter(|g| g.ch.is_alphanumeric()).count() + t.unmapped as usize,
             ink: ink / (width * height).abs().max(1.0),
             text: t,
             lines,
@@ -78,7 +94,17 @@ pub fn read(bytes: &[u8]) -> Result<Read, LoadError> {
         pages[i - 1].tables.clear();
     }
     if pages.iter().all(|p| p.lines.is_empty()) {
-        return Err(if scanned.is_empty() { LoadError::PdfEmpty } else { LoadError::PdfScanned });
+        return Err(if scanned.len() == n {
+            LoadError::PdfScanned
+        } else if unmapped > 0 {
+            LoadError::PdfUnmapped
+        } else if !cut.is_empty() {
+            LoadError::PdfBroken(String::from("the pages do not decode"))
+        } else if scanned.is_empty() {
+            LoadError::PdfEmpty
+        } else {
+            LoadError::PdfScanned
+        });
     }
     let pictures = pages.iter().filter(|p| !p.lines.is_empty() && p.text.image_cover >= 0.05).count();
     let (running, headers, footers) = drop_running_lines(&mut pages);
@@ -87,20 +113,29 @@ pub fn read(bytes: &[u8]) -> Result<Read, LoadError> {
         p.parts = pdftext::columns(&p.text, std::mem::take(&mut p.lines), &p.tables);
     }
     let blocks = paragraphs(&pages, drawn_spaces);
-    Ok(Read { doc: Doc { blocks, ..Doc::default() }, pages: n, scanned, pictures, unmapped, running, headers, footers })
+    let doc = Doc { blocks, ..Doc::default() };
+    Ok(Read { doc, pages: n, scanned, cut, pictures, letters, unmapped, running, headers, footers })
 }
 
 // ---- pdfpages objects -> pdftext's page input
 
-fn page_input(pdf: &pdfpages::Doc, i: usize) -> PageInput {
+/// A page as pdftext takes it; `whole` turns false when a part of it cannot be read.
+fn page_input(pdf: &pdfpages::Doc, i: usize, whole: &mut bool) -> PageInput {
     let info = pdf.page_info(i);
     let d = pdf.page_dict(i);
     PageInput {
         media_box: info.media_box,
         rotate: i32::from(info.rotate),
-        content: pdf.page_contents(i).unwrap_or_default(),
-        resources: d.get(b"Resources").map(|r| resources(pdf, r, 0, &[])).unwrap_or_default(),
+        content: decoded(pdf.page_contents(i), whole),
+        resources: d.get(b"Resources").map(|r| resources(pdf, r, 0, &[], whole)).unwrap_or_default(),
     }
+}
+
+fn decoded(data: Result<Vec<u8>, pdfpages::Error>, whole: &mut bool) -> Vec<u8> {
+    data.unwrap_or_else(|_| {
+        *whole = false;
+        Vec::new()
+    })
 }
 
 fn dict(pdf: &pdfpages::Doc, o: &Obj) -> Option<Dict> {
@@ -131,7 +166,7 @@ fn stream(pdf: &pdfpages::Doc, o: Option<&Obj>) -> Option<Vec<u8>> {
     pdf.stream_decoded(n).ok()
 }
 
-fn resources(pdf: &pdfpages::Doc, o: &Obj, depth: usize, seen: &[u32]) -> Resources {
+fn resources(pdf: &pdfpages::Doc, o: &Obj, depth: usize, seen: &[u32], whole: &mut bool) -> Resources {
     let mut r = Resources::default();
     let Some(d) = dict(pdf, o) else { return r };
     if let Some(fonts) = d.get(b"Font").and_then(|f| dict(pdf, f)) {
@@ -160,8 +195,8 @@ fn resources(pdf: &pdfpages::Doc, o: &Obj, depth: usize, seen: &[u32]) -> Resour
                 let bbox = (b.len() == 4).then(|| [b[0], b[1], b[2], b[3]]);
                 let mut chain = seen.to_vec();
                 chain.push(n);
-                let res = x.get(b"Resources").map(|rr| resources(pdf, rr, depth + 1, &chain));
-                let content = pdf.stream_decoded(n).unwrap_or_default();
+                let res = x.get(b"Resources").map(|rr| resources(pdf, rr, depth + 1, &chain, whole));
+                let content = decoded(pdf.stream_decoded(n), whole);
                 r.forms.push((k.to_vec(), FormInput { matrix, bbox, content, resources: res }));
             }
         }
@@ -270,7 +305,7 @@ struct PageLines {
     tables: Vec<pdftext::Table>,
     /// The page's width (media box).
     width: f32,
-    /// Letters and digits on the page.
+    /// Letters and digits on the page, those without Unicode too.
     letters: usize,
     /// The share of the page its letters take up (size x advance).
     ink: f32,
@@ -296,7 +331,7 @@ fn picture_pages(pages: &[PageLines]) -> Vec<usize> {
     let cover = |p: &PageLines| p.text.image_cover;
     let background: Vec<f32> = pages.iter().filter(|p| p.letters >= STAMP).map(cover).collect();
     let picture = |p: &PageLines| {
-        p.text.scanned
+        (p.text.scanned && p.text.unmapped == 0)
             || (cover(p) >= 0.4
                 && p.letters < STAMP
                 && p.ink < 0.03
