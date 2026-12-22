@@ -383,7 +383,7 @@ fn text_of(p: &Prop, s: &mut Sink) -> String {
 fn calendar(c: &Component, s: &mut Sink, st: &mut State) -> Calendar {
     let mut cal = Calendar { line: c.line, ..Calendar::default() };
     cal.version = c.prop("VERSION").map(|p| p.value.trim().to_string());
-    cal.prodid = c.prop("PRODID").map(|p| p.value.clone());
+    cal.prodid = c.prop("PRODID").map(|p| unescape_text(&p.value).0);
     cal.method = c.prop("METHOD").map(|p| p.value.trim().to_ascii_uppercase());
     cal.name = c.prop("X-WR-CALNAME").map(|p| unescape_text(&p.value).0);
     match cal.version.as_deref() {
@@ -412,7 +412,7 @@ fn calendar(c: &Component, s: &mut Sink, st: &mut State) -> Calendar {
     for ch in &c.children {
         if ch.name == "VTIMEZONE" {
             if let Some(p) = ch.prop("TZID") {
-                cal.timezones.push(p.value.trim().to_string());
+                cal.timezones.push(unescape_text(p.value.trim()).0);
             }
             for part in &ch.children {
                 for name in ["TZOFFSETFROM", "TZOFFSETTO"] {

@@ -16,7 +16,8 @@
 #               every escape, CRLF in text, Seoul/UTC/floating clocks, all-day
 #               spans, alarms, RRULEs) read back exactly with no finding; the
 #               same input gives the same bytes; UIDs stay when events are added
-#               and differ between calendars
+#               and differ between calendars; no text given to the writer starts
+#               a line of its own
 #             - fixtures: Google, Apple, Outlook and school-site exports and 8
 #               broken files give exactly the reviewed findings in
 #               tests/data/*/*.expected (every check shown by some file)

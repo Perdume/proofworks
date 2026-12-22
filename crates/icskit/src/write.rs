@@ -85,7 +85,8 @@ pub struct NewEvent {
     /// Minutes before the start for a display alarm each (an all-day event
     /// starts at 00:00: 540 is 15:00 the day before).
     pub alarms: Vec<u32>,
-    /// An RRULE value (`FREQ=WEEKLY;COUNT=10`), checked before writing.
+    /// An RRULE value (`FREQ=WEEKLY;COUNT=10`), checked and written as
+    /// [`Rule::ics`](crate::Rule::ics) gives it.
     pub rrule: Option<String>,
     pub url: Option<String>,
     /// `None`: [`stable_uid`] of the calendar's name, the span, the title and
@@ -196,6 +197,12 @@ fn clean_line(s: &str) -> String {
     s.chars().filter(|c| !c.is_control() || *c == '\n' || *c == '\r' || *c == '\t').collect()
 }
 
+/// `s` as a TEXT value: every text a caller gives goes through here, so that
+/// none can end its line and start a property of its own.
+fn text_value(s: &str) -> String {
+    escape_text(&clean_line(s))
+}
+
 /// Writes `cal` as iCalendar text: CRLF lines folded at 75 octets without
 /// splitting a character, a `VTIMEZONE` for a fixed zone, all-day events
 /// with an exclusive DTEND, a UID for every event. `Err` lists every event
@@ -205,14 +212,14 @@ pub fn write(cal: &NewCalendar) -> Result<String, Vec<WriteError>> {
     let mut out = String::with_capacity(256 + cal.events.len() * 300);
     fold(&mut out, "BEGIN:VCALENDAR");
     fold(&mut out, "VERSION:2.0");
-    fold(&mut out, &format!("PRODID:{}", clean_line(&cal.prodid).replace(['\r', '\n'], " ")));
+    fold(&mut out, &format!("PRODID:{}", text_value(&cal.prodid)));
     fold(&mut out, "CALSCALE:GREGORIAN");
     fold(&mut out, "METHOD:PUBLISH");
     if let Some(n) = &cal.name {
-        fold(&mut out, &format!("X-WR-CALNAME:{}", escape_text(&clean_line(n))));
+        fold(&mut out, &format!("X-WR-CALNAME:{}", text_value(n)));
     }
     if let Clock::Fixed { tzid, offset_secs, abbr } = &cal.clock {
-        let tzid = clean_line(tzid).replace(['\r', '\n'], " ");
+        let tzid = text_value(tzid);
         fold(&mut out, &format!("X-WR-TIMEZONE:{tzid}"));
         fold(&mut out, "BEGIN:VTIMEZONE");
         fold(&mut out, &format!("TZID:{tzid}"));
@@ -220,7 +227,7 @@ pub fn write(cal: &NewCalendar) -> Result<String, Vec<WriteError>> {
         fold(&mut out, "BEGIN:STANDARD");
         fold(&mut out, &format!("TZOFFSETFROM:{}", offset_text(*offset_secs)));
         fold(&mut out, &format!("TZOFFSETTO:{}", offset_text(*offset_secs)));
-        fold(&mut out, &format!("TZNAME:{}", escape_text(abbr)));
+        fold(&mut out, &format!("TZNAME:{}", text_value(abbr)));
         fold(&mut out, "DTSTART:19700101T000000");
         fold(&mut out, "END:STANDARD");
         fold(&mut out, "END:VTIMEZONE");
@@ -267,8 +274,8 @@ fn event_lines(cal: &NewCalendar, ev: &NewEvent, stamp: &str, seen: &mut Vec<(St
             (s, e)
         }
     };
-    let uid = match &ev.uid {
-        Some(u) if !u.trim().is_empty() => clean_line(u).replace(['\r', '\n'], " "),
+    let uid = match ev.uid.as_deref().map(clean_line) {
+        Some(u) if !u.trim().is_empty() => escape_text(u.trim()),
         _ => {
             let key = format!("{}\u{1f}{}", span_key(&ev.span), ev.summary);
             let n = match seen.iter_mut().find(|(k, _)| *k == key) {
@@ -292,13 +299,13 @@ fn event_lines(cal: &NewCalendar, ev: &NewEvent, stamp: &str, seen: &mut Vec<(St
         l.push(when_line("DTEND", e));
     }
     if !ev.summary.trim().is_empty() {
-        l.push(format!("SUMMARY:{}", escape_text(&clean_line(&ev.summary))));
+        l.push(format!("SUMMARY:{}", text_value(&ev.summary)));
     }
     if !ev.location.trim().is_empty() {
-        l.push(format!("LOCATION:{}", escape_text(&clean_line(&ev.location))));
+        l.push(format!("LOCATION:{}", text_value(&ev.location)));
     }
     if !ev.description.trim().is_empty() {
-        l.push(format!("DESCRIPTION:{}", escape_text(&clean_line(&ev.description))));
+        l.push(format!("DESCRIPTION:{}", text_value(&ev.description)));
     }
     let cats: Vec<String> =
         ev.categories.iter().map(|c| clean_line(c)).filter(|c| !c.trim().is_empty()).map(|c| escape_text(&c)).collect();
@@ -315,17 +322,16 @@ fn event_lines(cal: &NewCalendar, ev: &NewEvent, stamp: &str, seen: &mut Vec<(St
         }
     }
     if let Some(r) = &ev.rrule {
-        let r = r.trim();
         let rule = parse_rrule(r)?;
         rule.check_until(&start).map_err(String::from)?;
-        l.push(format!("RRULE:{r}"));
+        l.push(format!("RRULE:{}", rule.ics()));
     }
     l.push(String::from(if start.is_date() { "TRANSP:TRANSPARENT" } else { "TRANSP:OPAQUE" }));
     for m in &ev.alarms {
         l.push(String::from("BEGIN:VALARM"));
         l.push(String::from("ACTION:DISPLAY"));
-        let what = if ev.summary.trim().is_empty() { String::from("알림") } else { clean_line(&ev.summary) };
-        l.push(format!("DESCRIPTION:{}", escape_text(&what)));
+        let what = if ev.summary.trim().is_empty() { "알림" } else { &ev.summary };
+        l.push(format!("DESCRIPTION:{}", text_value(what)));
         l.push(format!("TRIGGER:{}", trigger(*m)));
         l.push(String::from("END:VALARM"));
     }

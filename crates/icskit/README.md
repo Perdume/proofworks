@@ -43,8 +43,9 @@ for f in &report.findings {
   syllable is 3 octets, and a writer that folds at exactly 75 octets cuts one
   in two, which a reader that decodes each physical line on its own shows as
   `�`. Checked for every Hangul syllable at every offset a fold can fall on.
-  Text is escaped (`\,` `\;` `\\` `\n`); control characters other than
-  line breaks and tabs are dropped.
+  Every text given (names, the UID and the zone too) is escaped (`\,` `\;`
+  `\\` `\n`), so none can start a line of its own; control characters other
+  than line breaks and tabs are dropped.
 * **Times.** `Clock::seoul()` (`Asia/Seoul`, +09:00, KST, what Korean phones
   expect) or `Clock::named("Asia/Tokyo")` writes `DTSTART;TZID=...` with the
   zone's own `VTIMEZONE` (so Outlook gets the offset too) and
@@ -73,12 +74,13 @@ for f in &report.findings {
   `VALARM` (`ACTION:DISPLAY`) each: `-PT10M`, `-P1D`, `-P2DT1H30M`, `PT0S`.
   An all-day event starts at 00:00, so 540 is 15:00 the day before.
 * **Also**: `location`, `description`, `categories`, `url`, and `rrule` (a
-  value such as `FREQ=WEEKLY;COUNT=10`, checked with the reader's rules
-  before writing).
+  value such as `FREQ=WEEKLY;COUNT=10`, checked with the reader's rules and
+  written part by part: `FREQ` first, no spaces).
 
 `Err` lists every event that cannot be written, by index, with a Korean
 reason: an end before the start, a bad RRULE (`COUNT` with `UNTIL`, an
-`UNTIL` with a time on an all-day event, ...), a link with spaces.
+`UNTIL` with a time on an all-day event, ...), a link with spaces, a control
+character in either.
 `DTSTAMP` is the `stamp` passed in, so the output is reproducible.
 
 ## Reading
@@ -203,8 +205,8 @@ hygiene (no_std, forbid(unsafe_code)), no_std and wasm32 builds, and
 * roundtrip: 3,000 random calendars (Hangul, NFD jamo, emoji, every escape,
   line breaks in text, Seoul/UTC/floating clocks, all-day spans, alarms,
   RRULEs) read back exactly with no finding; the same input gives the same
-  bytes; UIDs stay when events are added and differ between calendars; bad
-  events are refused;
+  bytes; UIDs stay when events are added and differ between calendars; no
+  text given to the writer starts a line of its own; bad events are refused;
 * fixtures: synthetic Google, Apple, Outlook and school-site exports and 8
   broken files give exactly the reviewed findings in
   `tests/data/*/*.expected` (every check shown by some file);

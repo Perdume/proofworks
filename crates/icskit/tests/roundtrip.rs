@@ -116,6 +116,84 @@ fn two_calendars_do_not_share_uids() {
     assert_ne!(ours, uid(name, &NewEvent { summary: "입학식(변경)".into(), ..ev.clone() }));
 }
 
+/// `s` with control characters, a line of its own and every character with a
+/// meaning in content lines after it.
+fn hostile(s: &str) -> String {
+    format!("{s}\u{1}\r\nX-INJECTED:1\u{85}\n;=,:\\\"^n\u{7f}")
+}
+
+#[test]
+fn no_value_starts_a_line_of_its_own() {
+    let d = Date::new(2026, 3, 9).unwrap();
+    let t = |h| Time::new(h, 0, 0).unwrap();
+    let clock = Clock::Fixed { tzid: hostile("Asia/Seoul"), offset_secs: 9 * 3600, abbr: hostile("KST") };
+    let mut cal = NewCalendar::new(clock, (d, t(0)));
+    cal.name = Some(hostile("달력"));
+    cal.prodid = hostile("-//a//b//KO");
+    let mut ev = NewEvent::new(Span::Timed { start: (d, t(15)), end: Some((d, t(16))) }, &hostile("제목"));
+    ev.location = hostile("장소");
+    ev.description = hostile("메모");
+    ev.categories = vec![hostile("분류")];
+    ev.alarms = vec![10];
+    ev.uid = Some(hostile("uid"));
+    cal.events.push(ev);
+    let ics = icskit::write(&cal).unwrap();
+    assert!(!ics.replace("\r\n", "").contains(char::is_control), "a control character in\n{ics}");
+    assert!(!ics.contains("\r\nX-INJECTED"), "{ics}");
+    let r = icskit::read(ics.as_bytes());
+    assert!(r.findings.is_empty(), "{:?}\n{ics}", r.findings);
+    let got = &r.calendars[0];
+    let ev = &got.events[0];
+    let same = |got: Option<&str>, given: &str| assert_eq!(got, Some(clean(&hostile(given)).as_str()), "{ics}");
+    same(got.name.as_deref(), "달력");
+    same(got.prodid.as_deref(), "-//a//b//KO");
+    same(got.timezones.first().map(String::as_str), "Asia/Seoul");
+    same(ev.start.as_ref().and_then(When::tzid), "Asia/Seoul");
+    same(ev.uid.as_deref(), "uid");
+    same(ev.summary.as_deref(), "제목");
+    same(ev.location.as_deref(), "장소");
+    same(ev.description.as_deref(), "메모");
+    same(ev.categories.first().map(String::as_str), "분류");
+}
+
+#[test]
+fn an_rrule_is_written_as_it_was_checked() {
+    let d = Date::new(2026, 3, 9).unwrap();
+    let write = |rule: &str| {
+        let mut cal = NewCalendar::new(Clock::seoul(), (d, Time::new(0, 0, 0).unwrap()));
+        let mut ev = NewEvent::new(Span::Days { first: d, last: d }, "반복");
+        ev.rrule = Some(rule.to_string());
+        cal.events.push(ev);
+        icskit::write(&cal)
+    };
+    // Dropping characters would change the rule, and a line break in it would
+    // write the caller's text as a line of the file.
+    for bad in [
+        "FREQ=DAILY;X-NOTE=1\r\nATTENDEE:mailto:a@example.com",
+        "FREQ=DAILY;X-NOTE=1\nEND:VEVENT",
+        "FREQ=DAILY\r\n;COUNT=3",
+        "FREQ=DAILY;\tCOUNT=3",
+        "FREQ=DAILY;X-NOTE=\u{1}",
+        "FREQ=DAILY;X-NOTE=\u{85}1",
+    ] {
+        let errs = write(bad).expect_err(bad);
+        assert!(errs.len() == 1 && errs[0].event == 0 && errs[0].message.contains("제어 문자"), "{bad:?}: {errs:?}");
+        assert!(icskit::parse_rrule(bad).is_err(), "{bad:?}");
+    }
+    for (given, line) in [
+        ("FREQ=WEEKLY;COUNT=10;BYDAY=MO,WE\n", "RRULE:FREQ=WEEKLY;COUNT=10;BYDAY=MO,WE"),
+        // A reader that does not trim takes ` COUNT` for another part and
+        // repeats the event for ever.
+        (" freq=weekly; count=3 ;;byday=mo,we; ", "RRULE:FREQ=WEEKLY;COUNT=3;BYDAY=MO,WE"),
+        // FREQ comes first (RFC 5545 §3.3.10).
+        ("COUNT=3;FREQ=DAILY;X-Note=a b", "RRULE:FREQ=DAILY;COUNT=3;X-NOTE=a b"),
+    ] {
+        let ics = write(given).unwrap();
+        assert!(ics.contains(&format!("\r\n{line}\r\n")), "{given:?}:\n{ics}");
+        assert!(icskit::read(ics.as_bytes()).findings.is_empty(), "{given:?}");
+    }
+}
+
 #[test]
 fn write_refuses_what_cannot_be_written() {
     let d = |m, d| Date::new(2026, m, d).unwrap();

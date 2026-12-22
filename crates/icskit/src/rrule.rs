@@ -84,7 +84,11 @@ pub fn parse_rrule(s: &str) -> Result<Rule, String> {
     let mut count = None;
     let mut until = None;
     let mut parts: Vec<(String, String)> = Vec::new();
-    for item in s.trim().split(';') {
+    let s = s.trim();
+    if s.contains(char::is_control) {
+        return Err(String::from("반복 규칙(RRULE)에 줄바꿈이나 탭 같은 제어 문자가 있어요"));
+    }
+    for item in s.split(';') {
         if item.is_empty() {
             continue;
         }
@@ -158,6 +162,16 @@ pub fn parse_rrule(s: &str) -> Result<Rule, String> {
 }
 
 impl Rule {
+    /// The rule as a value to write: `FREQ` first (RFC 5545 §3.3.10), then the
+    /// other parts in their order, without spaces between them.
+    pub fn ics(&self) -> String {
+        let (freq, rest): (Vec<_>, Vec<_>) = self.parts.iter().partition(|(k, _)| k == "FREQ");
+        let part = |(k, v): &(String, String)| {
+            if k.starts_with("X-") { format!("{k}={v}") } else { format!("{k}={}", v.to_ascii_uppercase()) }
+        };
+        freq.into_iter().chain(rest).map(part).collect::<Vec<_>>().join(";")
+    }
+
     /// The parts sorted by key, joined as `KEY=VALUE;...`: a form two
     /// readers of the same rule agree on whatever order it was written in.
     ///

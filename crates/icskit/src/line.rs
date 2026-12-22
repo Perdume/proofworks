@@ -377,7 +377,8 @@ fn caret(s: &str) -> String {
 }
 
 /// A parameter value as it must be written: quoted when it holds `:`, `;`
-/// or `,`, with RFC 6868 escapes for `^`, `"` and line breaks.
+/// or `,`, with RFC 6868 escapes for `^`, `"` and line breaks. Other control
+/// characters than a tab have no place in one (RFC 5545 §3.1) and are dropped.
 pub fn param_value(v: &str) -> String {
     let mut s = String::with_capacity(v.len() + 2);
     let quote = v.contains([':', ';', ',']);
@@ -396,6 +397,7 @@ pub fn param_value(v: &str) -> String {
                 s.push_str("^n");
             }
             '\n' => s.push_str("^n"),
+            c if c.is_control() && c != '\t' => {}
             c => s.push(c),
         }
     }
