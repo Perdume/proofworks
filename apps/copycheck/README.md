@@ -24,5 +24,6 @@ Chromium.
 Input: many files, a folder (dropped, or chosen with the folder button), or a .zip; the
 assignment sheet and other texts everyone was given in the second box. Output: the pairs in
 order of shared characters, both texts of a pair side by side with the shared passages marked
-(UTF-16 offsets from the engine), the Excel file (`op_xlsx`, the same bytes as
+(UTF-16 offsets from the engine), the files that are the same byte for byte (a file added twice by
+mistake is one of them: one button leaves one of each), the Excel file (`op_xlsx`, the same bytes as
 `copycheck --xlsx`).

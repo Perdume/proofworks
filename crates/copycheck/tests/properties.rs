@@ -7,13 +7,15 @@
 //! - random classes: 60 classes of 4 to 14 essays of random Hangul words, the assignment
 //!   lines in every essay, copies planted between disjoint pairs (as written, with the spaces
 //!   removed, with other punctuation): exactly the planted pairs, each with a passage that
-//!   holds the whole copy; the order of the files and which of them sit in an archive change
-//!   nothing; the JSON line is valid and the workbook is the same bytes every time.
+//!   holds the whole copy; the order of the files changes nothing, and which of them sit in an
+//!   archive changes only their names; the JSON line is valid and the workbook is the same
+//!   bytes every time.
 mod common;
 
 use common::*;
 use copycheck::{Check, Input, Options, check, json, xlsx};
 use simdoc::Corpus;
+use std::cmp::Reverse;
 
 #[derive(Clone, Copy, Debug)]
 enum F {
@@ -42,26 +44,38 @@ fn write(f: F, text: &str) -> (&'static str, Vec<u8>) {
     }
 }
 
-/// Everything about a pair that depends only on the normalized texts, by document name.
+/// Everything about a pair that depends only on the normalized texts, by document name, most
+/// shared text first. The earlier name is written first, whichever document came first (the
+/// name of an archive in front of its files' moves them in the order).
 fn shape(names: &[String], pairs: &[simdoc::Pair]) -> Vec<String> {
-    pairs
+    assert!(pairs.windows(2).all(|w| w[0].shared_chars >= w[1].shared_chars));
+    let mut out: Vec<(Reverse<usize>, String)> = pairs
         .iter()
         .map(|p| {
-            let spans: Vec<String> = p.spans.iter().map(|s| format!("{:?}{:?}", s.a_norm, s.b_norm)).collect();
-            format!(
-                "{} {} fp={} chars={} a={} b={} via={:?} also={} spans={}",
-                names[p.a],
-                names[p.b],
+            let flip = names[p.a] > names[p.b];
+            let (a, b, in_a, in_b) =
+                if flip { (p.b, p.a, p.shared_b, p.shared_a) } else { (p.a, p.b, p.shared_a, p.shared_b) };
+            let mut spans: Vec<_> = p
+                .spans
+                .iter()
+                .map(|s| (s.a_norm.clone(), s.b_norm.clone()))
+                .map(|(a, b)| if flip { (b.start, b.end, a) } else { (a.start, a.end, b) })
+                .collect();
+            spans.sort_by_key(|s| (s.0, s.1, s.2.start));
+            let line = format!(
+                "{} {} fp={} chars={} a={in_a} b={in_b} via={:?} also={} spans={spans:?}",
+                names[a],
+                names[b],
                 p.shared_fingerprints,
                 p.shared_chars,
-                p.shared_a,
-                p.shared_b,
                 p.via.map(|v| names[v].as_str()),
                 p.also_in,
-                spans.join(",")
-            )
+            );
+            (Reverse(p.shared_chars), line)
         })
-        .collect()
+        .collect();
+    out.sort();
+    out.into_iter().map(|(_, line)| line).collect()
 }
 
 fn doc_names(c: &Check) -> Vec<String> {
@@ -240,11 +254,15 @@ fn random_classes_give_exactly_the_planted_pairs() {
             });
             assert!(held, "class {classes}: the copy {piece:?} is in no passage");
         }
-        // the same files in another order, some in an archive: the same result
+        // the same files in another order: the same result; some in an archive: the same but for
+        // the names
         let mut shuffled = files.clone();
         for i in (1..shuffled.len()).rev() {
             shuffled.swap(i, r.below(i + 1));
         }
+        let other: Vec<Input> = shuffled.iter().map(|(n, b)| Input::new(n, b)).collect();
+        let c1 = check(&other, &[Input::new(&hname, &hb)], &o);
+        assert_eq!(json::report(&c1, true), json::report(&c, true));
         let (zipped, loose): (Vec<_>, Vec<_>) = shuffled.into_iter().partition(|_| r.below(2) == 0);
         let z = zip(&zipped, true);
         let mut again: Vec<Input> = loose.iter().map(|(n, b)| Input::new(n, b)).collect();
@@ -252,20 +270,22 @@ fn random_classes_give_exactly_the_planted_pairs() {
             again.push(Input::new("모음.zip", &z));
         }
         let c2 = check(&again, &[Input::new(&hname, &hb)], &o);
-        assert_eq!(doc_names(&c2), dn);
-        assert_eq!(shape(&doc_names(&c2), &c2.pairs), shape(&dn, &c.pairs));
+        let mut dn2 = doc_names(&c2);
+        assert_eq!(shape(&dn2, &c2.pairs), shape(&dn, &c.pairs));
+        dn2.sort();
+        assert_eq!(dn2, dn);
         // reports
         let line = json::line(&c, &names, classes % 2 == 0);
         assert!(json_ok(&line), "{line}");
         if classes % 6 == 0 {
-            assert_eq!(xlsx::workbook(&c), xlsx::workbook(&c2));
+            assert_eq!(xlsx::workbook(&c), xlsx::workbook(&c1));
         }
         classes += 1;
         essays += cl.essays.len();
         planted += cl.plants.len();
     }
     println!(
-        "properties: {classes} random classes ({essays} essays in 6 formats, {planted} planted copies): exactly the planted pairs, each copy inside one passage; order and archives change nothing"
+        "properties: {classes} random classes ({essays} essays in 6 formats, {planted} planted copies): exactly the planted pairs, each copy inside one passage; the order changes nothing, an archive only the names"
     );
 }
 

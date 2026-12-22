@@ -132,6 +132,22 @@ fn a_folder_of_the_class() {
     let c = check(&inputs, &[Input::new(&h, &hb)], &Options::default());
     assert_eq!(canon(&c), expected());
     assert_eq!(std::fs::read(&x).unwrap(), xlsx::workbook(&c));
+    // a file named again with its folder is one file, which is said; a copy of it is another
+    let s01 = dir.join("01번 s01").join("과제 s01.hwp");
+    let once = |args: &[&str]| {
+        let o = run(&[&["--json", "--exclude", &h], args].concat(), None);
+        (out(&o).matches("\"format\":\"").count() - 1, String::from_utf8(o.stderr.clone()).unwrap(), out(&o))
+    };
+    std::fs::remove_file(&x).unwrap();
+    let (docs, said, line) = once(&[d, s01.to_str().unwrap()]);
+    assert_eq!(docs, 8, "{line}");
+    assert!(said.contains("두 번 준 파일") && field(&line, "same_files").starts_with("[]"), "{said}{line}");
+    std::fs::copy(&s01, dir.join("08번 s08").join("과제.hwp")).unwrap();
+    let (docs, said, line) = once(&[d]);
+    assert_eq!((docs, said.as_str()), (9, ""), "{line}");
+    assert_eq!(line.matches("\"rule\":\"copycheck/same-file\"").count(), 1, "{line}");
+    let o = run(&["--exclude", &h, d], None);
+    assert!(out(&o).contains("통째로 똑같은 파일 1묶음"), "{}", out(&o));
     std::fs::remove_dir_all(&dir).unwrap();
     println!(
         "cli: a folder per student in 6 formats: the 6 pairs in --json (5 shared-passage, 1 shared-via-other), --xlsx = the library's workbook"

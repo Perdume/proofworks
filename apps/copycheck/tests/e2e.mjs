@@ -1,9 +1,10 @@
 // End-to-end in Chromium (Playwright): open both editions of the page from file://, give it the
 // class in mixed formats and the assignment sheet, read the verdict and the pairs, step through
 // the passages of a pair (marked on both sides), take the sheet out and put it back, add a
-// scanned PDF, choose a folder of the class, download the Excel file and compare it with the
-// CLI byte for byte, and run the example, also in a browser without DecompressionStream (the
-// page's own inflater). Fails on any network request, console error or page error.
+// scanned PDF, add one essay and one scan twice (kept and said, one button leaves one of each),
+// choose a folder of the class, download the Excel file and compare it with the CLI byte for
+// byte, and run the example, also in a browser without DecompressionStream (the page's own
+// inflater). Fails on any network request, console error or page error.
 // usage: node e2e.mjs <dist dir> <copycheck binary> <class fixtures dir> [screenshot dir]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -95,6 +96,24 @@ for (const edition of ['copycheck.html', 'copycheck.artifact.html']) {
   await page.uncheck('#o-short');
   await headline(page, '같은 구간이 있는 짝 6쌍');
 
+  // one essay twice: two students may have handed it in, so it stays and is said
+  await page.setInputFiles('#file-docs', at('s01.hwp'));
+  await page.waitForFunction(() => document.querySelector('#facts').textContent.includes('통째로 똑같은 파일 1묶음'));
+  if (!(await page.textContent('#notes')).includes('s01.hwp = s01.hwp (2)')) throw new Error('same files: ' + await page.textContent('#notes'));
+  if (!(await page.textContent('#pairs tr[data-p="0"]')).includes('파일이 통째로 똑같아요')) throw new Error('same file pair: ' + await page.textContent('#pairs tr[data-p="0"]'));
+  if (await page.$$eval('#docs-list small.twin', (t) => t.length) !== 1) throw new Error('the copy is not marked in the list');
+  await page.click('#one-each');
+  await headline(page, '같은 구간이 있는 짝 6쌍');
+  if (await page.isVisible('#one-each') || (await page.$$('#docs-list li')).length !== 9) throw new Error('the copy was not taken out');
+  // one scan twice: nothing to compare, still said; with one file left there is no result
+  await page.click('#clear-docs');
+  await page.setInputFiles('#file-docs', at('scan.pdf'));
+  await page.setInputFiles('#file-docs', at('scan.pdf'));
+  await headline(page, '통째로 똑같은 파일 1묶음');
+  if (await page.$eval('#verdict', (v) => v.classList.contains('same'))) throw new Error('two equal scans shown in green');
+  await page.click('#one-each');
+  await page.waitForFunction(() => document.querySelector('#result').classList.contains('hidden'));
+
   // a folder of the class, one subfolder per student, a .DS_Store left over
   await page.click('#clear-docs');
   const dir = path.join(tmp, '2학년 3반');
@@ -129,4 +148,4 @@ for (const edition of ['copycheck.html', 'copycheck.artifact.html']) {
 }
 await browser.close();
 fs.rmSync(tmp, { recursive: true });
-console.log(`app e2e (Chromium, file://): ${results.join('; ')}; sheet out and back, scanned PDF, options, folder, example ok; 0 network requests, 0 console errors`);
+console.log(`app e2e (Chromium, file://): ${results.join('; ')}; sheet out and back, scanned PDF, one file twice, options, folder, example ok; 0 network requests, 0 console errors`);

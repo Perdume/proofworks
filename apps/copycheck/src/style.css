@@ -63,6 +63,7 @@ header.top .promise { margin-left: auto; font-size: 14px; color: var(--ok); back
 .files li { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; border-radius: 8px; background: var(--soft); font-size: 14.5px; }
 .files .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .files small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.files small.twin { color: var(--warn); }
 .files .x { border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; }
 .files .x:hover { background: #dfe7fb; color: var(--ink); }
 

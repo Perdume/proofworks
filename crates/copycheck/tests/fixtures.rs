@@ -81,30 +81,29 @@ fn an_archive_of_the_class() {
         assert_eq!(canon(&c), expected(), "utf8 names: {utf8}");
         assert_eq!(c.ignored, junk.len());
         assert!(
-            c.docs.iter().all(|d| d.name.starts_with("2학년 3반/")),
+            c.docs.iter().all(|d| d.name.starts_with("3반.zip/2학년 3반/")),
             "{:?}",
             c.docs.iter().map(|d| &d.name).collect::<Vec<_>>()
         );
-        assert_eq!(c.docs[3].name, "2학년 3반/04번 학생(s04)/기후 위기 s04.pdf");
+        assert_eq!(c.docs[3].name, "3반.zip/2학년 3반/04번 학생(s04)/기후 위기 s04.pdf");
+        assert!(c.same_files.is_empty());
     }
-    // the archive and two of its files dropped again: the copies of the same file are one
+    // the archive and one of its files dropped again: both are kept and said to be the same
     let z = zip(&entries, true);
     let again = class_file("s01", "hwp");
-    let c = check(
-        &[Input::new("3반.zip", &z), Input::new("2학년 3반/01번 학생(s01)/기후 위기 s01.hwp", &again)],
-        &[Input::new("안내문.hwpx", &sheet)],
-        &o,
-    );
-    assert_eq!(c.docs.len(), 8);
+    let loose = "2학년 3반/01번 학생(s01)/기후 위기 s01.hwp";
+    let c = check(&[Input::new("3반.zip", &z), Input::new(loose, &again)], &[Input::new("안내문.hwpx", &sheet)], &o);
+    assert_eq!(c.docs.len(), 9);
+    assert_eq!(c.same_files, [[loose.to_string(), format!("3반.zip/{loose}")]]);
     // the same name with other bytes is another file, named apart
     let other = class_file("s02", "hwp");
     let c = check(
-        &[Input::new("3반.zip", &z), Input::new("2학년 3반/01번 학생(s01)/기후 위기 s01.hwp", &other)],
+        &[Input::new("3반.zip", &z), Input::new(loose, &again), Input::new(loose, &other)],
         &[Input::new("안내문.hwpx", &sheet)],
         &o,
     );
-    assert_eq!(c.docs.len(), 9);
-    assert!(c.docs.iter().any(|d| d.name == "2학년 3반/01번 학생(s01)/기후 위기 s01.hwp (2)"));
+    assert_eq!(c.docs.len(), 10);
+    assert!(c.docs.iter().any(|d| d.name == format!("{loose} (2)")));
     println!(
         "archive: a folder per student in 6 formats, UTF-8 and CP949 names, 3 macOS/Windows leftovers left out: the 6 pairs"
     );
@@ -193,8 +192,8 @@ fn refused_files_do_not_stop_the_class() {
     assert_eq!(canon(&c), expected());
     let got: BTreeMap<String, &str> = c.skipped.iter().map(|s| (s.name.clone(), s.error.id())).collect();
     let mut want: BTreeMap<String, &str> = cases.iter().map(|(n, _, r)| (n.to_string(), *r)).collect();
-    want.insert(String::from("묶음/안의 압축.zip"), "nested-zip");
-    want.insert(String::from("b.txt"), "zip-encrypted");
+    want.insert(String::from("outer.zip/묶음/안의 압축.zip"), "nested-zip");
+    want.insert(String::from("locked.zip/b.txt"), "zip-encrypted");
     assert_eq!(got, want);
     // one finding per refused file; every message says what to do in Korean
     let line = json::line(&c, &[], false);

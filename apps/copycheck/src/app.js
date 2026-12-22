@@ -85,11 +85,18 @@ async function save(name, bytes, type) {
 // ---- inputs: assignments (files, archives, folders) and the texts everyone was given
 const lists = { docs: [], sheet: [] };
 const sizeStr = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
-const sameBytes = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+function sameBytes(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+// the same bytes as a file before it in the list (empty files say nothing)
+const isCopy = (f, i, list) => f.data.length > 0 && list.slice(0, i).some((x) => sameBytes(x.data, f.data));
 function add(which, files) {
   const list = lists[which];
   for (const f of files) {
-    if (!list.some((x) => x.name === f.name && sameBytes(x.data, f.data))) list.push(f);
+    // an assignment that comes twice stays, since two students may have handed in one file
+    if (which === 'docs' || !list.some((x) => x.name === f.name && sameBytes(x.data, f.data))) list.push(f);
   }
   showList(which);
   $('error').classList.add('hidden');
@@ -97,12 +104,16 @@ function add(which, files) {
 }
 function showList(which) {
   const list = lists[which];
+  const copies = list.map(isCopy);
   $(which + '-list').innerHTML = list.map((f, i) =>
-    `<li><span class="fname" title="${esc(f.name)}">${esc(f.name)}</span><small>${sizeStr(f.data.length)}</small>` +
+    `<li><span class="fname" title="${esc(f.name)}">${esc(f.name)}</span>${copies[i] ? '<small class="twin">앞 파일과 똑같음</small>' : ''}<small>${sizeStr(f.data.length)}</small>` +
     `<button type="button" class="x" data-which="${which}" data-i="${i}" aria-label="${esc(f.name)} 빼기">×</button></li>`).join('');
   const total = list.reduce((s, f) => s + f.data.length, 0);
   $(which + '-count').textContent = list.length ? `${list.length}개 · ${sizeStr(total)}` : '';
-  if (which === 'docs') $('clear-docs').classList.toggle('hidden', !list.length);
+  if (which === 'docs') {
+    $('clear-docs').classList.toggle('hidden', !list.length);
+    $('one-each').classList.toggle('hidden', !copies.includes(true));
+  }
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('button.x');
@@ -112,6 +123,7 @@ document.addEventListener('click', (e) => {
   schedule(250);
 });
 $('clear-docs').addEventListener('click', () => { lists.docs = []; showList('docs'); hideResult(); });
+$('one-each').addEventListener('click', () => { lists.docs = lists.docs.filter((f, i, l) => !isCopy(f, i, l)); showList('docs'); schedule(250); });
 const readFiles = (fs) => Promise.all([...fs].map(async (f) => ({ name: f.webkitRelativePath || f.name, data: new Uint8Array(await f.arrayBuffer()) })));
 async function walk(entry, out, depth) {
   if (entry.isFile) {
@@ -173,7 +185,7 @@ const ready = () => lists.docs.length >= 2 || (lists.docs.length === 1 && /\.zip
 function schedule(ms) {
   clearTimeout(timer);
   if (ready()) timer = setTimeout(run, ms);
-  else if (!lists.docs.length) hideResult();
+  else hideResult();
 }
 $('go').addEventListener('click', () => {
   if (!lists.docs.length) { showError('학생 과제 파일을 놓거나 골라 주세요.'); return; }
@@ -221,7 +233,13 @@ const name = (i) => meta.docs[i].name;
 // what is said about a file's pictures (the engine reads no letters in them)
 const pictures = (d) => d.format === 'pdf' ? `그림이 있는 쪽 ${d.pictures}쪽` : `그림 ${d.pictures}장`;
 const whole = (d) => !d.pictures && !d.unread;
+// the other files that are the same as this one, byte for byte
+function twins(m, n) {
+  const g = m.same_files.find((g) => g.includes(n));
+  return g ? `통째로 똑같은 파일: ${g.filter((x) => x !== n).join(', ')}.` : '';
+}
 function note(p) {
+  if (p.same_file) return '파일이 통째로 똑같아요';
   if (p.identical) return whole(meta.docs[p.a]) && whole(meta.docs[p.b]) ? '글 전체가 같아요' : '읽은 글자는 모두 같아요(그림 속 글자는 비교하지 않았어요)';
   if (p.via !== null) return `같은 부분이 모두 ${name(p.via)}에도 있어요(그 글을 거쳤을 수 있어요)`;
   return '';
@@ -230,19 +248,22 @@ function render(m) {
   const keep = meta && cur.pair >= 0 ? [name(meta.pairs[cur.pair].a), name(meta.pairs[cur.pair].b)].join('\n') : null;
   meta = m;
   $('result').classList.remove('hidden');
-  const n = m.pairs.length, part = m.docs.filter((d) => d.unread);
+  const n = m.pairs.length, same = m.same_files.length, part = m.docs.filter((d) => d.unread);
   // green only when nothing is shared and everything was read
   $('verdict').classList.toggle('same', m.ok);
-  $('headline').textContent = n ? `같은 구간이 있는 짝 ${n}쌍` : m.docs.length < 2 ? `읽은 과제가 ${m.docs.length}개뿐이라 비교하지 못했어요`
+  $('headline').textContent = n ? `같은 구간이 있는 짝 ${n}쌍` : same ? `통째로 똑같은 파일 ${same}묶음` : m.docs.length < 2 ? `읽은 과제가 ${m.docs.length}개뿐이라 비교하지 못했어요`
     : m.ok ? '같은 구간이 있는 짝이 없어요' : '읽은 글에는 같은 구간이 있는 짝이 없어요';
   const facts = [`<li>과제 ${m.docs.length}개 비교</li>`];
   if (m.handouts.length) facts.push(`<li>안내문 ${m.handouts.length}개는 빼고</li>`);
+  if (same && !n && m.docs.length > 1) facts.push('<li>같은 구간이 있는 짝은 없음</li>');
+  if (same && n) facts.push(`<li class="warn">통째로 똑같은 파일 ${same}묶음</li>`);
   if (m.skipped.length) facts.push(`<li class="warn">읽지 못한 파일 ${m.skipped.length}개</li>`);
   if (part.length) facts.push(`<li class="warn">일부만 읽은 파일 ${part.length}개</li>`);
   if (m.ignored) facts.push(`<li>건너뛴 파일 ${m.ignored}개(.DS_Store 같은 숨은 파일, 폴더)</li>`);
   facts.push(`<li>${m.options.guarantee}자 이상 같은 구간은 모두 찾았어요</li>`);
   $('facts').innerHTML = facts.join('');
   const notes = [];
+  if (same) notes.push(`통째로 똑같은 파일: ${m.same_files.slice(0, 10).map((g) => g.join(' = ')).join(' / ')}${same > 10 ? ` 외 ${same - 10}묶음(아래 '자세히'에 모두 있어요)` : ''}. 실수로 두 번 넣은 파일이면 목록에서 하나를 빼 주세요.`);
   for (const s of m.handouts_skipped) notes.push(`안내문 ${s.name}: ${s.message} 이 글은 빼지 못했어요.`);
   for (const h of m.handouts) if (h.unread) notes.push(`안내문 ${h.name}: ${h.unread} 읽지 못한 글은 빼지 못했어요.`);
   for (const s of m.skipped) notes.push(`${s.name}: ${s.message}`);
@@ -262,9 +283,9 @@ function render(m) {
     const mine = m.pairs.filter((p) => p.a === i || p.b === i);
     const top = mine.reduce((x, p) => Math.max(x, p.a === i ? p.score_a : p.score_b), 0);
     return `<tr><td>${esc(d.name)}</td><td>${esc((FORMAT[d.format] || d.format) + (d.encoding ? ` (${d.encoding})` : ''))}</td>` +
-      `<td class="n">${d.chars.toLocaleString()}</td><td class="n">${mine.length}</td><td class="n">${mine.length ? pct(top) : ''}</td><td>${esc([d.unread, ...d.warnings, d.pictures && !d.unread && pictures(d)].filter(Boolean).join(' '))}</td></tr>`;
+      `<td class="n">${d.chars.toLocaleString()}</td><td class="n">${mine.length}</td><td class="n">${mine.length ? pct(top) : ''}</td><td>${esc([twins(m, d.name), d.unread, ...d.warnings, d.pictures && !d.unread && pictures(d)].filter(Boolean).join(' '))}</td></tr>`;
   });
-  for (const s of m.skipped) rows.push(`<tr class="bad"><td>${esc(s.name)}</td><td colspan="4">읽지 못함</td><td>${esc(s.message)}</td></tr>`);
+  for (const s of m.skipped) rows.push(`<tr class="bad"><td>${esc(s.name)}</td><td colspan="4">읽지 못함</td><td>${esc([twins(m, s.name), s.message].filter(Boolean).join(' '))}</td></tr>`);
   $('tech').innerHTML = rows.join('');
   $('get-status').textContent = '';
   const again = keep === null ? -1 : m.pairs.findIndex((p) => [name(p.a), name(p.b)].join('\n') === keep);

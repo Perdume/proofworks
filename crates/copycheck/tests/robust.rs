@@ -134,7 +134,7 @@ fn an_entry_that_claims_4_gb_is_refused() {
     let names: Vec<&str> = c.docs.iter().map(|d| d.name.as_str()).collect();
     assert_eq!(
         names,
-        ["s01.txt", "s03.txt"],
+        ["class.zip/s01.txt", "class.zip/s03.txt"],
         "{:?}",
         c.skipped.iter().map(|s| (&s.name, s.error.id())).collect::<Vec<_>>()
     );

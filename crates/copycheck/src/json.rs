@@ -2,19 +2,22 @@
 //!
 //! ```text
 //! {"input":["1반.zip","안내문.hwp"],"ok":false,
-//!  "findings":[{"rule":"copycheck/shared-passage","severity":"medium","message":"…","a":0,"b":3,"shared_chars":120}, …],
+//!  "findings":[{"rule":"copycheck/same-file","severity":"high","message":"…","files":["가.zip/독후감.hwp","나.zip/독후감.hwp"]},
+//!              {"rule":"copycheck/shared-passage","severity":"medium","message":"…","a":0,"b":3,"shared_chars":120}, …],
 //!  "options":{"k":12,"w":8,"guarantee":19,"min_shared":2,"fold_case":true,"fold_width":true,"unicode":"15.1.0"},
 //!  "docs":[{"name":"김민수/독후감.hwp","format":"hwp","encoding":null,"chars":2191,"own_chars":2150,"fingerprints":332,
 //!           "pictures":1,"unread":null,"warnings":[]}, …],
 //!  "skipped":[{"name":"박지아/독후감.jpg","reason":"image","message":"…"}],
 //!  "handouts":[{"name":"안내문.hwp","format":"hwp","chars":96,"unread":null}],"handouts_skipped":[],"ignored":2,
+//!  "same_files":[["가.zip/독후감.hwp","나.zip/독후감.hwp"]],
 //!  "pairs":[{"a":0,"b":3,"shared_fingerprints":14,"shared_chars":120,"shared_a":120,"shared_b":120,
 //!            "len_a":2150,"len_b":2210,"score_a":0.0558,"score_b":0.0543,"via":null,"also_in":0,
-//!            "identical":false,"longest":120,
+//!            "identical":false,"same_file":false,"longest":120,
 //!            "spans":[{"chars":120,"a":[310,668],"b":[5012,5370],"a16":[120,248],"b16":[1801,1929],
 //!                      "a_line":4,"b_line":12,"a_norm":[100,220],"b_norm":[1650,1770]}]}, …]}
 //! ```
 //!
+//! `same_files` are the files that are the same byte for byte, compared or not.
 //! `unread` says in words what of a file could not be read, so was not compared (scanned pages,
 //! a photo of the essay); `pictures` counts the pictures in it, whose letters are never read.
 //! Offsets are UTF-8 bytes (`a`, `b`) and UTF-16 code units (`a16`, `b16`, for JavaScript
@@ -51,7 +54,9 @@ pub fn pair_message(c: &Check, p: &simdoc::Pair) -> String {
         pct(p.score_b()),
         p.shared_fingerprints
     );
-    if c.identical(p) {
+    if c.same_file(p) {
+        m.push_str(". 파일이 통째로 똑같아요");
+    } else if c.identical(p) {
         m.push_str(if c.whole(p) {
             ". 글 전체가 같아요"
         } else {
@@ -71,12 +76,21 @@ fn skipped_message(s: &Skipped) -> String {
     format!("{}: {}", s.name, s.error.message_ko())
 }
 
-/// One finding per pair (`copycheck/shared-passage`, or `copycheck/shared-via-other` when
+/// One finding per group of files that are the same byte for byte (`copycheck/same-file`), per
+/// pair (`copycheck/shared-passage`, or `copycheck/shared-via-other` when
 /// the shared text came through a third document), per file not read
 /// (`copycheck/unreadable`) or read in part (`copycheck/partly-read`), and per excluded file
 /// not read (`copycheck/handout-unreadable`: its text was not left out).
 pub fn findings(c: &Check) -> Vec<String> {
     let mut out = Vec::new();
+    for g in &c.same_files {
+        out.push(finding(
+            "copycheck/same-file",
+            "high",
+            &format!("파일이 통째로 똑같아요: {}", g.join(", ")),
+            &format!("\"files\":{}", names(g)),
+        ));
+    }
     for p in &c.pairs {
         let (rule, sev) = if p.via.is_some() && !c.identical(p) {
             ("copycheck/shared-via-other", "low")
@@ -118,6 +132,10 @@ pub fn findings(c: &Check) -> Vec<String> {
         ));
     }
     out
+}
+
+fn names(list: &[String]) -> String {
+    format!("[{}]", list.iter().map(|n| string(n)).collect::<Vec<_>>().join(","))
 }
 
 fn finding(rule: &str, severity: &str, message: &str, extra: &str) -> String {
@@ -198,7 +216,8 @@ pub fn report(c: &Check, texts: bool) -> String {
     }
     s.push_str("],\"handouts_skipped\":");
     skipped_list(&mut s, &c.handouts_skipped);
-    let _ = write!(s, ",\"ignored\":{},\"pairs\":[", c.ignored);
+    let same: Vec<String> = c.same_files.iter().map(|g| names(g)).collect();
+    let _ = write!(s, ",\"ignored\":{},\"same_files\":[{}],\"pairs\":[", c.ignored, same.join(","));
     let offs: Vec<Offsets> = (0..c.corpus.len()).map(|i| Offsets::new(c.corpus.text(i))).collect();
     for (n, p) in c.pairs.iter().enumerate() {
         if n > 0 {
@@ -206,7 +225,7 @@ pub fn report(c: &Check, texts: bool) -> String {
         }
         let _ = write!(
             s,
-            "{{\"a\":{},\"b\":{},\"shared_fingerprints\":{},\"shared_chars\":{},\"shared_a\":{},\"shared_b\":{},\"len_a\":{},\"len_b\":{},\"score_a\":{:.4},\"score_b\":{:.4},\"via\":{},\"also_in\":{},\"identical\":{},\"longest\":{},\"spans\":[",
+            "{{\"a\":{},\"b\":{},\"shared_fingerprints\":{},\"shared_chars\":{},\"shared_a\":{},\"shared_b\":{},\"len_a\":{},\"len_b\":{},\"score_a\":{:.4},\"score_b\":{:.4},\"via\":{},\"also_in\":{},\"identical\":{},\"same_file\":{},\"longest\":{},\"spans\":[",
             p.a,
             p.b,
             p.shared_fingerprints,
@@ -220,6 +239,7 @@ pub fn report(c: &Check, texts: bool) -> String {
             p.via.map_or(String::from("null"), |v| v.to_string()),
             p.also_in,
             c.identical(p),
+            c.same_file(p),
             c.longest(p)
         );
         for (m, sp) in p.spans.iter().enumerate() {
@@ -268,14 +288,8 @@ pub fn report(c: &Check, texts: bool) -> String {
 
 /// The whole line: `input` (the names given), `ok`, `findings`, then [`report`].
 pub fn line(c: &Check, inputs: &[String], texts: bool) -> String {
-    let mut s = String::from("{\"input\":[");
-    for (i, n) in inputs.iter().enumerate() {
-        if i > 0 {
-            s.push(',');
-        }
-        s.push_str(&string(n));
-    }
-    let _ = write!(s, "],\"ok\":{},\"findings\":[{}],", c.ok(), findings(c).join(","));
+    let mut s = String::new();
+    let _ = write!(s, "{{\"input\":{},\"ok\":{},\"findings\":[{}],", names(inputs), c.ok(), findings(c).join(","));
     s.push_str(&report(c, texts)[1..]);
     s
 }

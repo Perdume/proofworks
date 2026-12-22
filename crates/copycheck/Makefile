@@ -17,6 +17,8 @@
 #            - scans and pictures: pages that are pictures with a scanner's mark, a fax header
 #              or a name line on them are never compared as text; a name line and a photo is
 #              read in part, in every format
+#            - same files: one file from two students (two archives, two folders, two scans) is
+#              kept, named apart and said
 #            - properties: simdoc's P25 corpus in random formats and archives = simdoc on the
 #              raw texts, passage for passage; 60 random classes give exactly their planted
 #              copies (as written, spaces removed, other punctuation), whatever the order
@@ -63,7 +65,7 @@ hygiene:
 test:
 	@rm -rf $(T) && mkdir -p $(T)
 	$(CARGO) test -q --release -p copycheck -- --nocapture --test-threads 4 > $(T)/test.log 2>&1 || { tail -60 $(T)/test.log; exit 1; }
-	@grep -oE '\b(fixtures|handout|archive|refusals|outputs|scans|pictures|properties|damage|forged|speed|cli): .*' $(T)/test.log
+	@grep -oE '\b(fixtures|handout|archive|refusals|outputs|scans|pictures|same files|properties|damage|forged|speed|cli): .*' $(T)/test.log
 	@grep -E '^test result' $(T)/test.log | awk '{p+=$$4; f+=$$6} END {print "copycheck: " p " tests passed, " f " failed"}'
 
 app:

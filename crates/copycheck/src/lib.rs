@@ -15,7 +15,8 @@
 //! with it). A pair is shown when it shares at least 2 fingerprints (a single 12-letter
 //! match is usually chance) or any passage of the guaranteed length; a pair whose shared
 //! text all comes from a third document that shares more with each is marked as copied
-//! *through* that document ("다른 글을 거쳐").
+//! *through* that document ("다른 글을 거쳐"). Files that are the same byte for byte are said
+//! apart, also when their text cannot be read ([`Check::same_files`]).
 //!
 //! It does not judge. It shows that the same passage is there and where; whether quoting or
 //! group work was allowed is the teacher's call.
@@ -42,12 +43,15 @@ pub mod xlsx;
 pub use input::{Format, LoadError, Loaded};
 pub use simdoc;
 use simdoc::{Corpus, Pair};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet};
 use zipkit::read::Archive;
 
 /// One dropped file (or one file of a dropped ZIP archive).
 #[derive(Clone, Debug)]
 pub struct Input<'a> {
-    /// The file name as dropped (a path in an archive for its files).
+    /// The file name as dropped (the files of an archive get its name in front:
+    /// `김하나.zip/독후감.hwp`).
     pub name: String,
     pub bytes: &'a [u8],
 }
@@ -85,6 +89,8 @@ pub struct Doc {
     pub unread: Option<String>,
     /// Pictures in the document, whose letters are not read ([`Loaded::pictures`]).
     pub pictures: usize,
+    /// Its group in [`Check::same_files`], when another file is the same byte for byte.
+    pub same: Option<usize>,
 }
 
 /// A file that was not compared, and why.
@@ -113,6 +119,9 @@ pub struct Check {
     pub docs: Vec<Doc>,
     /// Pairs that share passages, most shared text first (see [`Corpus::pairs`]).
     pub pairs: Vec<Pair>,
+    /// The names of files that are the same byte for byte, group by group, compared or not (a
+    /// scan handed in by two students has no text to compare). Empty files do not count.
+    pub same_files: Vec<Vec<String>>,
     /// Files that were not compared.
     pub skipped: Vec<Skipped>,
     pub handouts: Vec<Handout>,
@@ -127,9 +136,16 @@ pub struct Check {
 pub const MAX_UNPACKED: usize = 512 << 20;
 
 /// A file to read: its name and its bytes, or why it cannot be read.
-enum Unpacked<'a> {
-    File(String, std::borrow::Cow<'a, [u8]>),
-    Bad(String, LoadError),
+struct Unpacked<'a> {
+    name: String,
+    data: Result<Cow<'a, [u8]>, LoadError>,
+}
+
+impl Unpacked<'_> {
+    /// Its bytes, none for a file that cannot be read.
+    fn bytes(&self) -> &[u8] {
+        self.data.as_deref().unwrap_or(&[])
+    }
 }
 
 fn junk(name: &str) -> bool {
@@ -142,19 +158,19 @@ fn junk(name: &str) -> bool {
 }
 
 /// A dropped file, or the files of a dropped archive (one level: an archive inside is refused).
+/// The archive's name stays in front of theirs: it may be all that says whose file it is.
 fn unpack<'a>(input: &Input<'a>, out: &mut Vec<Unpacked<'a>>, budget: &mut usize, ignored: &mut usize) {
     if junk(&input.name.replace('\\', "/")) {
         // a folder dropped whole brings its .DS_Store and Thumbs.db along
         *ignored += 1;
         return;
     }
+    let mut whole = || out.push(Unpacked { name: input.name.clone(), data: Ok(input.bytes.into()) });
     if !input::is_zip(input.bytes) {
-        out.push(Unpacked::File(input.name.clone(), input.bytes.into()));
-        return;
+        return whole();
     }
     let Ok(archive) = Archive::open(input.bytes) else {
-        out.push(Unpacked::File(input.name.clone(), input.bytes.into()));
-        return;
+        return whole();
     };
     let names = input::entry_names(&archive);
     let mimetype = names
@@ -165,59 +181,63 @@ fn unpack<'a>(input: &Input<'a>, out: &mut Vec<Unpacked<'a>>, budget: &mut usize
         .unwrap_or_default();
     if input::package_kind(&names, &mimetype).is_some() {
         // a document (or a spreadsheet, refused when read)
-        out.push(Unpacked::File(input.name.clone(), input.bytes.into()));
-        return;
+        return whole();
     }
     for (e, name) in archive.entries.iter().zip(&names) {
         if e.is_dir() || name.ends_with('/') || junk(name) {
             *ignored += 1;
             continue;
         }
-        if e.is_encrypted() {
-            out.push(Unpacked::Bad(name.clone(), LoadError::ZipEncrypted));
-            continue;
-        }
-        if e.uncompressed_size > *budget as u64 {
-            out.push(Unpacked::Bad(name.clone(), LoadError::TooBig));
-            continue;
-        }
-        match archive.extract(input.bytes, e, (*budget).min(input::MAX_PART)) {
-            Ok(data) => {
-                *budget = budget.saturating_sub(data.len());
-                out.push(Unpacked::File(name.clone(), data.into()));
-            }
-            Err(zipkit::Error::Limit(_)) => out.push(Unpacked::Bad(name.clone(), LoadError::TooBig)),
-            Err(err) => out.push(Unpacked::Bad(name.clone(), LoadError::Broken(err.to_string()))),
-        }
+        let data = if e.is_encrypted() {
+            Err(LoadError::ZipEncrypted)
+        } else if e.uncompressed_size > *budget as u64 {
+            Err(LoadError::TooBig)
+        } else {
+            archive.extract(input.bytes, e, (*budget).min(input::MAX_PART)).map_err(|err| match err {
+                zipkit::Error::Limit(_) => LoadError::TooBig,
+                err => LoadError::Broken(err.to_string()),
+            })
+        };
+        *budget = budget.saturating_sub(data.as_ref().map_or(0, Vec::len));
+        out.push(Unpacked { name: format!("{}/{name}", input.name), data: data.map(Into::into) });
     }
 }
 
-/// Files in name order (the same result whatever order they were dropped in), a file dropped
-/// twice (same name, same bytes) once, and names made unique (`이름 (2)`).
+/// Files in name order (the same result whatever order they were dropped in), with names made
+/// unique (`이름 (2)`). A file that comes twice stays two files: two students may have handed
+/// in the same one ([`same_files`]).
 fn files<'a>(inputs: &[Input<'a>], budget: &mut usize, ignored: &mut usize) -> Vec<Unpacked<'a>> {
     let mut out = Vec::new();
     for i in inputs {
         unpack(i, &mut out, budget, ignored);
     }
-    let name = |u: &Unpacked| match u {
-        Unpacked::File(n, _) | Unpacked::Bad(n, _) => n.clone(),
-    };
-    out.sort_by_key(|u| name(u));
-    out.dedup_by(|b, a| match (a, b) {
-        (Unpacked::File(n, x), Unpacked::File(m, y)) => n == m && x == y,
-        _ => false,
-    });
-    let mut seen: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
-    for u in &mut out {
-        let n = match u {
-            Unpacked::File(n, _) | Unpacked::Bad(n, _) => n,
-        };
-        let k = seen.entry(n.clone()).or_insert(0);
-        *k += 1;
-        if *k > 1 {
-            *n = format!("{n} ({k})");
+    out.sort_by(|a, b| (&a.name, a.bytes()).cmp(&(&b.name, b.bytes())));
+    let mut taken: BTreeSet<String> = out.iter().map(|u| u.name.clone()).collect();
+    let (mut last, mut k) = (String::new(), 1);
+    for (i, u) in out.iter_mut().enumerate() {
+        if i == 0 || u.name != last {
+            (last, k) = (u.name.clone(), 1);
+            continue;
+        }
+        loop {
+            k += 1;
+            u.name = format!("{last} ({k})");
+            if taken.insert(u.name.clone()) {
+                break;
+            }
         }
     }
+    out
+}
+
+/// The files that are the same byte for byte, group by group; empty ones do not count.
+fn same_files(files: &[Unpacked]) -> Vec<Vec<String>> {
+    let mut groups: BTreeMap<&[u8], Vec<String>> = BTreeMap::new();
+    for u in files.iter().filter(|u| !u.bytes().is_empty()) {
+        groups.entry(u.bytes()).or_default().push(u.name.clone());
+    }
+    let mut out: Vec<Vec<String>> = groups.into_values().filter(|g| g.len() > 1).collect();
+    out.sort();
     out
 }
 
@@ -232,49 +252,46 @@ pub fn check(inputs: &[Input], handouts: &[Input], opts: &Options) -> Check {
         corpus: Corpus::new(opts.compare),
         docs: Vec::new(),
         pairs: Vec::new(),
+        same_files: Vec::new(),
         skipped: Vec::new(),
         handouts: Vec::new(),
         handouts_skipped: Vec::new(),
         ignored: 0,
     };
+    let letters = |l: &Loaded| simdoc::normalize(&l.text, &opts.compare).0.chars().count();
+    let read = |data: Result<Cow<[u8]>, LoadError>| {
+        let l = input::load(&data?)?;
+        if letters(&l) == 0 { Err(LoadError::Empty) } else { Ok(l) }
+    };
     let mut budget = MAX_UNPACKED;
-    for u in files(handouts, &mut budget, &mut c.ignored) {
-        match u {
-            Unpacked::Bad(name, error) => c.handouts_skipped.push(Skipped { name, error }),
-            Unpacked::File(name, bytes) => match input::load(&bytes) {
-                Ok(l) => {
-                    let chars = simdoc::normalize(&l.text, &opts.compare).0.chars().count();
-                    if chars == 0 {
-                        c.handouts_skipped.push(Skipped { name, error: LoadError::Empty });
-                    } else {
-                        c.corpus.exclude(&l.text);
-                        c.handouts.push(Handout { name, format: l.format, chars, unread: l.unread });
-                    }
-                }
-                Err(error) => c.handouts_skipped.push(Skipped { name, error }),
-            },
+    for Unpacked { name, data } in files(handouts, &mut budget, &mut c.ignored) {
+        match read(data) {
+            Ok(l) => {
+                c.corpus.exclude(&l.text);
+                c.handouts.push(Handout { name, format: l.format, chars: letters(&l), unread: l.unread });
+            }
+            Err(error) => c.handouts_skipped.push(Skipped { name, error }),
         }
     }
-    for u in files(inputs, &mut budget, &mut c.ignored) {
-        match u {
-            Unpacked::Bad(name, error) => c.skipped.push(Skipped { name, error }),
-            Unpacked::File(name, bytes) => match input::load(&bytes) {
-                Ok(l) if simdoc::normalize(&l.text, &opts.compare).0.is_empty() => {
-                    c.skipped.push(Skipped { name, error: LoadError::Empty })
-                }
-                Ok(l) => {
-                    c.corpus.add(&name, &l.text);
-                    c.docs.push(Doc {
-                        name,
-                        format: l.format,
-                        encoding: l.encoding,
-                        warnings: l.warnings,
-                        unread: l.unread,
-                        pictures: l.pictures,
-                    });
-                }
-                Err(error) => c.skipped.push(Skipped { name, error }),
-            },
+    let given = files(inputs, &mut budget, &mut c.ignored);
+    c.same_files = same_files(&given);
+    let group: BTreeMap<String, usize> =
+        c.same_files.iter().enumerate().flat_map(|(i, g)| g.iter().map(move |n| (n.clone(), i))).collect();
+    for Unpacked { name, data } in given {
+        match read(data) {
+            Ok(l) => {
+                c.corpus.add(&name, &l.text);
+                c.docs.push(Doc {
+                    same: group.get(&name).copied(),
+                    name,
+                    format: l.format,
+                    encoding: l.encoding,
+                    warnings: l.warnings,
+                    unread: l.unread,
+                    pictures: l.pictures,
+                });
+            }
+            Err(error) => c.skipped.push(Skipped { name, error }),
         }
     }
     c.pairs = c.corpus.pairs(opts.min_shared);
@@ -282,13 +299,20 @@ pub fn check(inputs: &[Input], handouts: &[Input], opts: &Options) -> Check {
 }
 
 impl Check {
-    /// Whether no pair shares a passage and every file was read to its end.
+    /// Whether no pair shares a passage, no two files are the same and every file was read to
+    /// its end.
     pub fn ok(&self) -> bool {
         self.pairs.is_empty()
+            && self.same_files.is_empty()
             && self.skipped.is_empty()
             && self.handouts_skipped.is_empty()
             && self.docs.iter().all(|d| d.unread.is_none())
             && self.handouts.iter().all(|h| h.unread.is_none())
+    }
+
+    /// Whether the two files of a pair are the same byte for byte ([`Check::same_files`]).
+    pub fn same_file(&self, p: &Pair) -> bool {
+        self.docs[p.a].same.is_some() && self.docs[p.a].same == self.docs[p.b].same
     }
 
     /// Whether both files of a pair were compared whole: no pictures in them, nothing unread.

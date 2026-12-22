@@ -18,7 +18,8 @@ copycheck: 과제 서로 베낀 곳 찾기. 학생 과제 파일끼리 같은 �
   copycheck [옵션]               파일 경로를 표준입력에서 한 줄에 하나씩 읽음
   copycheck --text 파일          비교하는 글(파일에서 읽어 낸 본문)을 그대로 씀
   파일: 한글(.hwp, .hwpx), 워드(.docx), .odt, PDF, 텍스트(.txt), 이 파일들을 담은 .zip(압축파일
-  안의 파일 하나하나가 과제 하나), 또는 폴더(하위 폴더까지 모든 파일). -- 뒤는 모두 파일.
+  안의 파일 하나하나가 과제 하나, 이름은 압축파일 이름/안의 이름), 또는 폴더(하위 폴더까지 모든
+  파일). -- 뒤는 모두 파일.
 
 옵션:
   --exclude 파일     모두가 받은 글(과제 안내문, 읽기 자료, 빈 양식): 이 글과 같은 부분은 베낀
@@ -30,17 +31,20 @@ copycheck: 과제 서로 베낀 곳 찾기. 학생 과제 파일끼리 같은 �
   --keep-case        A와 a를 다르게 봄
   --keep-width       전각 Ａ와 A를 다르게 봄
   --xlsx 파일        짝, 같은 구간, 과제 파일 목록을 엑셀 파일로 씀
-  --json             결과를 JSON 한 줄로 씀: input(파일), ok(짝도, 다 읽지 못한 파일도 없음),
-                     findings(짝마다 copycheck/shared-passage, 다른 글을 거친 짝은
-                     copycheck/shared-via-other, 읽지 못한 파일마다 copycheck/unreadable, 일부만
-                     읽은 파일마다 copycheck/partly-read, 읽지 못한 안내문은
-                     copycheck/handout-unreadable), 이어서 options, docs, skipped, handouts,
-                     handouts_skipped, ignored, pairs(바이트·UTF-16·정규화 위치와 줄)
+  --json             결과를 JSON 한 줄로 씀: input(파일), ok(짝도, 똑같은 파일도, 다 읽지 못한
+                     파일도 없음),
+                     findings(통째로 똑같은 파일 묶음마다 copycheck/same-file, 짝마다
+                     copycheck/shared-passage, 다른 글을 거친 짝은 copycheck/shared-via-other,
+                     읽지 못한 파일마다 copycheck/unreadable, 일부만 읽은 파일마다
+                     copycheck/partly-read, 읽지 못한 안내문은 copycheck/handout-unreadable),
+                     이어서 options, docs, skipped, handouts, handouts_skipped, ignored,
+                     same_files, pairs(바이트·UTF-16·정규화 위치와 줄)
   -h, --help         이 도움말
   -V, --version      버전
 
-종료 코드: 0 = 같은 구간이 있는 짝이 없고 모든 파일을 끝까지 읽음, 1 = 같은 구간이 있는 짝이
-있거나 읽지 못한 파일·쪽(스캔한 그림)이 있음, 2 = 사용 오류, 열 수 없는 파일, 과제 파일이 둘보다 적음
+종료 코드: 0 = 같은 구간이 있는 짝도 똑같은 파일도 없고 모든 파일을 끝까지 읽음, 1 = 같은 구간이
+있는 짝이나 통째로 똑같은 파일이 있거나 읽지 못한 파일·쪽(스캔한 그림)이 있음, 2 = 사용 오류, 열 수
+없는 파일, 과제 파일이 둘보다 적음
 ";
 
 struct Args {
@@ -107,7 +111,9 @@ fn walk(dir: &std::path::Path, out: &mut Vec<String>, depth: usize) -> Result<()
     Ok(())
 }
 
-/// The operands with every folder replaced by the files in it.
+/// The operands with every folder replaced by the files in it. A file named twice (alone and
+/// with its folder, or by two paths) is one file on the disk and read once, which is said; two
+/// copies of a file are two files.
 fn expand(operands: &[String]) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
     for f in operands {
@@ -117,6 +123,14 @@ fn expand(operands: &[String]) -> Result<Vec<String>, String> {
             out.push(f.clone());
         }
     }
+    let mut seen = std::collections::BTreeSet::new();
+    out.retain(|f| {
+        let new = f == "-" || std::fs::canonicalize(f).map_or(true, |p| seen.insert(p));
+        if !new {
+            eprintln!("copycheck: {f}: 두 번 준 파일이라 한 번만 읽어요");
+        }
+        new
+    });
     Ok(out)
 }
 
@@ -140,6 +154,12 @@ fn text_report(c: &Check, out: &mut dyn Write) -> std::io::Result<()> {
         writeln!(out, "과제 {}개를 비교했어요{excluded}. {none}.", c.docs.len())?;
     } else {
         writeln!(out, "과제 {}개를 비교했어요{excluded}. 같은 구간이 있는 짝 {}쌍:", c.docs.len(), c.pairs.len())?;
+    }
+    if !c.same_files.is_empty() {
+        writeln!(out, "\n통째로 똑같은 파일 {}묶음:", c.same_files.len())?;
+        for g in &c.same_files {
+            writeln!(out, "   {}", g.join(" = "))?;
+        }
     }
     for (k, p) in c.pairs.iter().enumerate() {
         writeln!(out, "\n{}. {}", k + 1, json::pair_message(c, p))?;

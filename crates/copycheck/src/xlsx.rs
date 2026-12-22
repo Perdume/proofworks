@@ -48,7 +48,9 @@ pub fn workbook(c: &Check) -> Vec<u8> {
         ],
     );
     for (k, p) in c.pairs.iter().enumerate() {
-        let note = if c.identical(p) {
+        let note = if c.same_file(p) {
+            String::from("파일이 통째로 똑같음")
+        } else if c.identical(p) {
             String::from(if c.whole(p) { "글 전체가 같음" } else { "읽은 글자는 모두 같음(그림은 비교하지 않음)" })
         } else if let Some(v) = p.via {
             format!("다른 글({})을 거친 베끼기일 수 있음", name(v))
@@ -109,6 +111,11 @@ pub fn workbook(c: &Check) -> Vec<u8> {
     // 과제: every file, read or not
     w.start_sheet("과제 파일", SheetOptions { header_rows: 1, text_columns: vec![0], autofilter: true });
     header(&mut w, &["파일", "형식", "상태", "비교한 글자 수", "같은 구간이 있는 짝", "가장 높은 비율(%)", "알림"]);
+    let twins = |name: &str| -> Option<String> {
+        let g = c.same_files.iter().find(|g| g.iter().any(|n| n == name))?;
+        let others: Vec<&str> = g.iter().map(String::as_str).filter(|n| *n != name).collect();
+        Some(format!("통째로 똑같은 파일: {}.", others.join(", ")))
+    };
     for (i, d) in c.docs.iter().enumerate() {
         let mine: Vec<f64> = c
             .pairs
@@ -125,7 +132,7 @@ pub fn workbook(c: &Check) -> Vec<u8> {
             .collect();
         let top = mine.iter().cloned().fold(0.0f64, f64::max);
         let (chars, count, top) = (c.corpus.own_len(i).to_string(), mine.len().to_string(), pct(top));
-        let mut warn: Vec<String> = d.unread.iter().chain(&d.warnings).cloned().collect();
+        let mut warn: Vec<String> = twins(&d.name).iter().chain(&d.unread).chain(&d.warnings).cloned().collect();
         if d.pictures > 0 && d.unread.is_none() {
             warn.push(format!("{}. 그림 속 글자는 비교하지 않았어요.", input::pictures_ko(d.format, d.pictures)));
         }
@@ -138,7 +145,7 @@ pub fn workbook(c: &Check) -> Vec<u8> {
         w.push_row_styled(&[t(&d.name), t(d.format.label_ko()), state, n(&chars), n(&count), n(&top), t(&warn)]);
     }
     for s in &c.skipped {
-        let msg = s.error.message_ko();
+        let msg = twins(&s.name).into_iter().chain([s.error.message_ko()]).collect::<Vec<_>>().join(" ");
         let red = Look { fill: Fill::Removed, ..Look::default() };
         w.push_row_styled(&[t(&s.name), t(""), (Value::Text("읽지 못함"), red), t(""), t(""), t(""), t(&msg)]);
     }
@@ -153,6 +160,7 @@ pub fn workbook(c: &Check) -> Vec<u8> {
         (String::from("비교한 과제"), format!("{}개", c.docs.len())),
         (String::from("읽지 못한 파일"), format!("{}개", c.skipped.len())),
         (String::from("일부만 읽은 파일"), format!("{}개", c.docs.iter().filter(|d| d.unread.is_some()).count())),
+        (String::from("통째로 똑같은 파일"), format!("{}묶음", c.same_files.len())),
         (String::from("같은 구간이 있는 짝"), format!("{}쌍", c.pairs.len())),
         (
             String::from("찾는 기준"),

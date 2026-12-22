@@ -109,9 +109,9 @@ fn text_over_a_picture_stays_text() {
     println!("scans: a slide's large letters, a text layer under a scan and text over a background picture are read");
 }
 
-/// A document with a name line and a photo, in every format with pictures.
-fn photo_of_an_essay(line: &str) -> Vec<(&'static str, Vec<u8>)> {
-    let photo = b"\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01".to_vec();
+/// A document with a name line and a photo (its last byte `n`), in every format with pictures.
+fn photo_of_an_essay(line: &str, n: u8) -> Vec<(&'static str, Vec<u8>)> {
+    let photo = [b"\xFF\xD8\xFF\xE0\x00\x10JFIF\x00", &[n][..]].concat();
     let with = |package: &[u8], name: &str| with_entry(package, name, &photo);
     let hwp = {
         use hwpw::*;
@@ -134,7 +134,7 @@ fn photo_of_an_essay(line: &str) -> Vec<(&'static str, Vec<u8>)> {
 
 #[test]
 fn a_photo_of_an_essay_is_not_nothing_shared() {
-    let (a, b) = (photo_of_an_essay("2학년 3반 5번 김하나"), photo_of_an_essay("2학년 3반 6번 이두리"));
+    let (a, b) = (photo_of_an_essay("2학년 3반 5번 김하나", 1), photo_of_an_essay("2학년 3반 6번 이두리", 2));
     for ((ext, a), (_, b)) in a.iter().zip(&b) {
         let c = two(a, b, ext);
         assert_eq!((c.docs.len(), c.docs[0].pictures), (2, 1), "{ext}: {:?}", c.skipped);
@@ -149,8 +149,8 @@ fn a_photo_of_an_essay_is_not_nothing_shared() {
         assert!(json::line(&c, &[], false).contains("\"rule\":\"copycheck/partly-read\""), "{ext}");
     }
     // the same title line in both and nothing else: the letters are the same, not the essays
-    let a = photo_of_an_essay("2026학년도 1학기 국어 수행평가 나의 진로 탐색 보고서");
-    let c = two(&a[0].1, &a[0].1, "docx");
+    let title = "2026학년도 1학기 국어 수행평가 나의 진로 탐색 보고서";
+    let c = two(&photo_of_an_essay(title, 1)[0].1, &photo_of_an_essay(title, 2)[0].1, "docx");
     assert_eq!(c.pairs.len(), 1);
     let m = json::pair_message(&c, &c.pairs[0]);
     assert!(!m.contains("글 전체가 같아요") && m.contains("그림"), "{m}");

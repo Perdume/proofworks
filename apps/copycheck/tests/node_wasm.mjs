@@ -4,8 +4,9 @@
 //   - the compressed engine inflates the same with Node's zlib and with the page's own
 //     inflater (the fallback for browsers without DecompressionStream)
 //   - op_check on the class in every format (the assignment sheet in another format each
-//     time), in mixed formats, and in a ZIP archive with folders: the same JSON line as
-//     `copycheck --json --exclude`, 6 pairs; options (--min-shared 1, --keep-case, -k/-w) too
+//     time), in mixed formats, in a ZIP archive with folders, and in one archive per student
+//     with one essay handed in twice: the same JSON line as `copycheck --json --exclude`, 6
+//     pairs; options (--min-shared 1, --keep-case, -k/-w) too
 //   - op_xlsx: byte-identical to `copycheck --xlsx`
 //   - the passages' UTF-16 offsets cut the same letters out of both texts the page shows
 //   - a scanned PDF among the essays and as the assignment sheet: refused with its reason, the
@@ -107,7 +108,11 @@ function zipStored(entries) {
 const zipped = put('3반 과제.zip', zipStored([...mixed, { name: '__MACOSX/2학년 3반/._01번 s01.hwp', data: new Uint8Array([0, 5, 22, 7]) }]));
 const zm = same([zipped], [sheet], {}, 'archive');
 if (canon(zm) !== WANT || zm.ignored !== 1) throw new Error('archive: ' + canon(zm));
-lines += 2;
+// an archive per student, every file with the name the teacher asked for; one essay came twice
+const own = (who, s) => put(`${who}.zip`, zipStored([{ name: '독후감.hwp', data: bytes(`${s}.hwp`) }]));
+const tm = same([own('20101 김하나', 's01'), own('20102 이두리', 's02'), own('20103 박세찬', 's01')], [sheet], {}, 'an archive per student');
+if (tm.docs.length !== 3 || tm.pairs.length !== 1 || !tm.pairs[0].same_file || tm.same_files.join() !== '20101 김하나.zip/독후감.hwp,20103 박세찬.zip/독후감.hwp') throw new Error('one essay twice: ' + JSON.stringify(tm.same_files));
+lines += 3;
 // options
 const docsTxt = STUDENTS.map((s) => put(`${s}.txt`, bytes(`${s}.txt`)));
 const sheetTxt = put('안내문.txt', bytes('handout.txt'));
@@ -157,5 +162,5 @@ if (exGot !== exWant || exm.handouts.length !== 1 || exm.docs.length !== 8) thro
 const formats = new Set(exm.docs.map((d) => d.format));
 fs.rmSync(tmp, { recursive: true });
 console.log(`app engine (dist/copycheck.html WASM + glue in Node ${process.version}; ${zbytes.length.toLocaleString('en')} B compressed, ` +
-  `the page's inflater = zlib): ${lines} JSON lines = CLI (7 formats, mixed, archive, 4 option sets), ${books} workbooks byte-identical, ` +
+  `the page's inflater = zlib): ${lines} JSON lines = CLI (7 formats, mixed, archive, an archive per student, 4 option sets), ${books} workbooks byte-identical, ` +
   `${spans} passages cut at the UTF-16 offsets match, scanned PDF refused as essay and as sheet, example in ${formats.size} formats = the 6 pairs`);
