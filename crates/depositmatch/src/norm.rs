@@ -1,8 +1,6 @@
 //! Text as names are compared: Hangul composed, full-width ASCII folded, lower case, and only
 //! Hangul syllables, ASCII letters and digits, and CJK ideographs kept.
 
-use std::collections::HashSet;
-
 /// Hangul syllable `가`..`힣`.
 pub fn is_syllable(c: char) -> bool {
     ('\u{AC00}'..='\u{D7A3}').contains(&c)
@@ -233,14 +231,8 @@ pub const GLUE: &[&str] = &[
     "전액",
 ];
 
-/// Whether a run of Hangul syllables can be cut into glue words, roster names and a person's own
-/// values (`준회원`, `해님반`).
-pub fn glue_ok(run: &[char], names: &HashSet<String>, own: &[String]) -> bool {
-    made_of(run, |w| GLUE.contains(&w) || names.contains(w) || own.iter().any(|x| x == w))
-}
-
-/// Whether a text can be cut into such words.
-fn made_of(run: &[char], word: impl Fn(&str) -> bool) -> bool {
+/// Whether a text can be cut into words of up to 12 letters.
+pub fn made_of(run: &[char], word: impl Fn(&[char]) -> bool) -> bool {
     let n = run.len();
     let mut ok = vec![false; n + 1];
     ok[0] = true;
@@ -249,10 +241,7 @@ fn made_of(run: &[char], word: impl Fn(&str) -> bool) -> bool {
             continue;
         }
         for j in i + 1..=n.min(i + 12) {
-            let w: String = run[i..j].iter().collect();
-            if word(&w) {
-                ok[j] = true;
-            }
+            ok[j] = ok[j] || word(&run[i..j]);
         }
     }
     ok[n]
@@ -338,10 +327,13 @@ const BANKS: &[&str] = &[
     "제주",
 ];
 
+fn listed(words: &[&str], w: &[char]) -> bool {
+    words.iter().any(|x| x.chars().eq(w.iter().copied()))
+}
+
 /// Whether a text without its digits is empty or made of bank labels and glue words.
 fn only_labels(t: &[char]) -> bool {
-    made_of(t, |w| GLUE.contains(&w) || LABELS.contains(&w))
-        || made_of(t, |w| BANKS.contains(&w) || LABELS.contains(&w))
+    made_of(t, |w| listed(GLUE, w) || listed(LABELS, w)) || made_of(t, |w| listed(BANKS, w) || listed(LABELS, w))
 }
 
 /// Whether a deposit's text names no one (a bank label, glue words only, or fewer than two
@@ -425,12 +417,11 @@ mod tests {
         );
         let unit = |s: &str| unit(&s.chars().collect::<Vec<char>>());
         assert_eq!(["월회비", "학년", "회", "회비", "원비", ""].map(unit), [1, 2, 1, 0, 0, 0]);
-        let names = HashSet::from([String::from("이영희")]);
-        assert!(glue_ok(&['회', '비'], &names, &[]));
-        assert!(glue_ok(&['이', '영', '희', '맘'], &names, &[]));
-        assert!(!glue_ok(&['진'], &names, &[]));
-        assert!(glue_ok(&['진', '회', '비'], &names, &["진".into()]));
-        assert!(!glue_ok(&['일'], &names, &[]));
+        let glue = |run: &[char]| made_of(run, |w| listed(GLUE, w) || w == ['이', '영', '희']);
+        assert!(glue(&['회', '비']));
+        assert!(glue(&['이', '영', '희', '맘']));
+        assert!(!glue(&['진']));
+        assert!(!glue(&['일']));
         assert!(generic("현금입금") && generic("ATM 12") && generic("3월 회비") && generic("이"));
         assert!(!generic("하은맘") && !generic("홍길동"));
         assert!(generic("하나은행 스마트폰뱅킹") && generic("CD공동") && generic("KB국민은행"));

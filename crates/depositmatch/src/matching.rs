@@ -259,10 +259,12 @@ const MASK: u32 = u32::MAX;
 
 struct Index {
     keys: HashMap<Vec<char>, Vec<Whose>>,
-    all: HashSet<String>,
+    /// The lengths of the keys that are looked for inside a text.
+    lens: Vec<usize>,
+    /// What may stand next to a name: glue words and the other names.
+    words: HashSet<Vec<char>>,
     /// What else the roster says of each person ([`tags`]).
     tags: Vec<Vec<String>>,
-    max_len: usize,
     given: HashMap<Vec<char>, Vec<usize>>,
     prefixes: HashMap<Vec<char>, Vec<(usize, String)>>,
     sigs: HashMap<Vec<u32>, Vec<(usize, Vec<char>)>>,
@@ -278,13 +280,20 @@ fn flat(cs: &[char]) -> Option<Vec<u32>> {
     Some(v)
 }
 
+/// See [`Index::cuts`].
+struct Cuts {
+    before: Vec<bool>,
+    after: Vec<bool>,
+    unit: Vec<bool>,
+}
+
 impl Index {
     fn new(people: &[Person]) -> Index {
         let mut ix = Index {
             keys: HashMap::new(),
-            all: HashSet::new(),
+            lens: Vec::new(),
+            words: norm::GLUE.iter().map(|w| w.chars().collect()).collect(),
             tags: people.iter().map(tags).collect(),
-            max_len: 0,
             given: HashMap::new(),
             prefixes: HashMap::new(),
             sigs: HashMap::new(),
@@ -304,15 +313,14 @@ impl Index {
             }
             for (k, alias) in own {
                 let cs: Vec<char> = k.chars().collect();
-                ix.max_len = ix.max_len.max(cs.len());
                 if cs.len() >= 2 {
-                    ix.all.insert(k.clone());
+                    ix.words.insert(cs.clone());
                     for l in 2..cs.len() {
                         if norm::generic(&cs[..l].iter().collect::<String>()) {
                             continue;
                         }
                         let e = ix.prefixes.entry(cs[..l].to_vec()).or_default();
-                        if !e.iter().any(|(q, _)| *q == p) {
+                        if e.last().is_none_or(|(q, _)| *q != p) {
                             e.push((p, k.clone()));
                         }
                     }
@@ -324,13 +332,13 @@ impl Index {
                         let mut s = v.clone();
                         s[m] = MASK;
                         let e = ix.sigs.entry(s).or_default();
-                        if !e.iter().any(|(q, _)| *q == p) {
+                        if e.last().is_none_or(|(q, _)| *q != p) {
                             e.push((p, cs.clone()));
                         }
                     }
                 }
                 let e = ix.keys.entry(cs).or_default();
-                if !e.iter().any(|x| x.p == p) {
+                if e.last().is_none_or(|x| x.p != p) {
                     e.push(Whose { p, alias, stem: false });
                 }
             }
@@ -348,22 +356,49 @@ impl Index {
             if ps.len() + same.iter().filter(|x| !x.alias).count() < 2 {
                 continue;
             }
-            ix.max_len = ix.max_len.max(s.len());
-            ix.all.insert(s.iter().collect());
+            ix.words.insert(s.clone());
             let e = ix.keys.entry(s).or_default();
             e.extend(ps.into_iter().map(|p| Whose { p, alias: false, stem: true }));
         }
+        ix.lens = ix.keys.keys().map(Vec::len).filter(|&l| l >= 2).collect();
+        ix.lens.sort_unstable();
+        ix.lens.dedup();
         ix
     }
 
-    /// Strong hits in a normalized text, and names glued to unknown syllables (weak).
+    /// For each place in a text, whether the syllables from the start of their run up to it, and
+    /// from it to the end, can be cut into glue words and names; and whether what stands before it
+    /// is only the unit of a number (`3월`, `1반`). Each run is cut once, however many names it holds.
+    fn cuts(&self, x: &Text) -> Cuts {
+        let (t, n) = (&x.t[..], x.t.len());
+        let mut c = Cuts { before: vec![false; n + 1], after: vec![false; n + 1], unit: vec![false; n + 1] };
+        let words = |i: usize| {
+            let run = t[i..].iter().take(12).take_while(|c| is_syllable(**c)).count();
+            (1..=run).filter(move |l| self.words.contains(&t[i..i + l])).map(move |l| i + l)
+        };
+        for i in 0..=n {
+            if i == 0 || !is_syllable(t[i - 1]) {
+                c.before[i] = true;
+                let u = if i > 0 && t[i - 1].is_ascii_digit() { norm::unit(&t[i..]) } else { 0 };
+                if u > 0 {
+                    (c.before[i + u], c.unit[i + u]) = (true, !self.words.contains(&t[i..i + u]));
+                }
+            }
+            if c.before[i] {
+                words(i).for_each(|j| c.before[j] = true);
+            }
+        }
+        for i in (0..=n).rev() {
+            c.after[i] = i == n || !is_syllable(t[i]) || words(i).any(|j| c.after[j]);
+        }
+        c
+    }
+
+    /// Strong hits in a text, and names glued to unknown syllables (weak).
     fn strong(&self, x: &Text, field: Field) -> (Vec<Hit>, Vec<Weak>) {
-        let t = &x.t[..];
+        let (t, n) = (&x.t[..], x.t.len());
         let mut hits: Vec<Hit> = Vec::new();
         let mut weak: Vec<Weak> = Vec::new();
-        if t.is_empty() {
-            return (hits, weak);
-        }
         if let Some(ps) = self.keys.get(t) {
             let key: String = t.iter().collect();
             for &Whose { p, alias, stem } in ps {
@@ -371,62 +406,67 @@ impl Index {
             }
             return (hits, weak);
         }
-        let n = t.len();
+        // the longer of overlapping names wins
+        let ends = |i: usize| self.lens.iter().map(move |l| i + l).take_while(move |&j| j <= n);
         let mut occ: Vec<(usize, usize)> = Vec::new();
+        let mut longest = vec![0; n];
         for i in 0..n {
-            for j in i + 2..=n.min(i + self.max_len) {
-                if self.keys.contains_key(&t[i..j]) && x.whole(i, j) {
-                    occ.push((i, j));
-                }
+            for j in ends(i).filter(|&j| self.keys.contains_key(&t[i..j]) && x.whole(i, j)) {
+                occ.push((i, j));
+                longest[i..j].iter_mut().for_each(|l| *l = (*l).max(j - i));
             }
         }
-        let keep: Vec<(usize, usize)> =
-            occ.iter().copied().filter(|&(i, j)| !occ.iter().any(|&(a, b)| b - a > j - i && a < j && i < b)).collect();
-        for (i, j) in keep {
-            let key: String = t[i..j].iter().collect();
+        occ.retain(|&(i, j)| longest[i..j].iter().all(|&l| l == j - i));
+        if occ.is_empty() {
+            return (hits, weak);
+        }
+        let cuts = self.cuts(x);
+        for (i, j) in occ {
             let whose = &self.keys[&t[i..j]];
             let (ok, oe) = if is_syllable(t[i]) {
-                let mut b = i;
-                while b > 0 && is_syllable(t[b - 1]) {
-                    b -= 1;
-                }
-                let mut e = j;
-                while e < n && is_syllable(t[e]) {
-                    e += 1;
-                }
-                let after = &t[j..e];
                 let mut oe = None;
-                if after.first() == Some(&'외') && after.len() == 1 {
-                    let digits: String = t[e..].iter().take_while(|c| c.is_ascii_digit()).collect();
+                if t.get(j) == Some(&'외') && t.get(j + 1).is_none_or(|c| !is_syllable(*c)) {
+                    let digits: String = t[j + 1..].iter().take_while(|c| c.is_ascii_digit()).take(9).collect();
                     oe = Some(digits.parse::<u32>().unwrap_or(0).min(99));
                 }
-                let mut before = vec![&t[b..i]];
-                if b > 0 && t[b - 1].is_ascii_digit() {
-                    // `3월`, `1반` before the name; but 1조이수 is not 이수 for sure
-                    let u = norm::unit(&t[b..i]);
-                    if u > 0 && (b + u < i || j - i > 2 || x.gaps[i]) {
-                        before.push(&t[b + u..i]);
-                    }
-                }
-                let ok = |own: &[String]| {
-                    before.iter().any(|w| norm::glue_ok(w, &self.all, own)) && norm::glue_ok(after, &self.all, own)
-                };
-                (ok(&[]) || whose.iter().any(|w| ok(&self.tags[w.p])), oe)
+                // 1조이수 is not 이수 for sure
+                let first_group = cuts.unit[i] && j - i == 2 && !x.gaps[i];
+                let ok = cuts.before[i] && !first_group && cuts.after[j];
+                (ok || whose.iter().any(|w| self.own(t, i, j, w.p)), oe)
             } else {
                 let glued = (i > 0 && t[i - 1].is_ascii_alphabetic()) || (j < n && t[j].is_ascii_alphabetic());
                 (!glued, None)
             };
+            let key: String = t[i..j].iter().collect();
             for &Whose { p, alias, stem } in whose {
-                if ok {
-                    hits.push(Hit { p, alias, stem, key: key.clone(), exact: false, oe, field });
+                if !ok {
+                    if !weak.iter().any(|w| w.p == p) {
+                        let why = format!("이름 앞뒤에 다른 글자가 붙어 있어요: {} / {key}", x.raw);
+                        weak.push(Weak { p, why });
+                    }
+                } else if let Some(h) = hits.iter_mut().find(|h| h.p == p && h.key == key) {
+                    h.oe = h.oe.or(oe);
                 } else {
-                    weak.push(Weak {
-                        p, why: format!("이름 앞뒤에 다른 글자가 붙어 있어요: {} / {key}", x.raw)
-                    });
+                    hits.push(Hit { p, alias, stem, key: key.clone(), exact: false, oe, field });
                 }
             }
         }
         (hits, weak)
+    }
+
+    /// Whether a name stands among glue words and this person's own values: `김민수준회원`.
+    fn own(&self, t: &[char], i: usize, j: usize, p: usize) -> bool {
+        let own: Vec<Vec<char>> = self.tags[p].iter().map(|x| x.chars().collect()).collect();
+        let near = |c: &&char| is_syllable(**c);
+        let b = i - t[..i].iter().rev().take(40).take_while(near).count();
+        let e = j + t[j..].iter().take(40).take_while(near).count();
+        let word = |w: &[char]| self.words.contains(w) || own.iter().any(|x| x == w);
+        let u = if b > 0 && t[b - 1].is_ascii_digit() { norm::unit(&t[b..i]) } else { 0 };
+        !own.is_empty()
+            && i - b < 40
+            && e - j < 40
+            && norm::made_of(&t[j..e], word)
+            && (norm::made_of(&t[b..i], word) || norm::made_of(&t[b + u..i], word))
     }
 
     fn fuzzy(&self, t: &[char], people: &[Person], out: &mut Vec<Weak>) {
@@ -457,11 +497,12 @@ impl Index {
             }
         }
         // one jamo away
-        for len in 3..=n.min(8) {
+        for &len in self.lens.iter().filter(|&&l| (3..=n.min(8)).contains(&l)) {
             for i in 0..=n - len {
                 let Some(v) = flat(&t[i..i + len]) else { continue };
+                let mut s = v.clone();
                 for m in 1..v.len() {
-                    let mut s = v.clone();
+                    s[m - 1] = v[m - 1];
                     s[m] = MASK;
                     if let Some(list) = self.sigs.get(&s) {
                         for (p, key) in list {
@@ -478,14 +519,10 @@ impl Index {
     }
 }
 
-fn dedupe_weak(w: Vec<Weak>) -> Vec<Weak> {
-    let mut out: Vec<Weak> = Vec::new();
-    for x in w {
-        if !out.iter().any(|y| y.p == x.p) {
-            out.push(x);
-        }
-    }
-    out
+fn dedupe_weak(mut w: Vec<Weak>) -> Vec<Weak> {
+    let mut seen = HashSet::new();
+    w.retain(|x| seen.insert(x.p));
+    w
 }
 
 /// The part of a name with a number or a letter at its end that is a name by itself (김민수2,

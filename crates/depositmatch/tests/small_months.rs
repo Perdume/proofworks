@@ -510,6 +510,20 @@ fn a_shared_deposit_is_split_by_what_each_owes() {
     seen.push((format!("{s}{ro}notes"), notes.join("|"), "|".into()));
     all_as_said("a shared deposit", seen);
 }
+/// A name written thousands of times into one memo, or a page of text pasted there.
+#[test]
+fn a_long_memo_takes_no_longer_than_its_length() {
+    let ro = "이름,회비\n김민수,30000\n이영희,30000\n남궁민서,30000\n";
+    let mut slowest = 0f64;
+    for unit in ["김민수", "김민수회비", "회비", "가나다라", "김민", "민수", "1", "김민수1월 "] {
+        let s = st(&[("박도현", &unit.repeat(60_000 / unit.len()), "30000")]);
+        let t = std::time::Instant::now();
+        go(&s, ro.as_bytes(), &Options::default());
+        slowest = slowest.max(t.elapsed().as_secs_f64());
+        assert!(slowest < 5.0, "a memo of {unit} took {slowest:.1} s");
+    }
+    println!("small months, long memos: 60 KB of text in one cell in {slowest:.2} s");
+}
 
 /// `입금 N, 출금 N, 건너뜀 N`, the rows whose money was not counted, and whether all is clear.
 fn counted(run: &Run) -> String {
