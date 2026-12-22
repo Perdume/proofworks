@@ -1,0 +1,96 @@
+//! Lists as people keep them: two columns of phone numbers.
+
+use mailmerge::json::{self, Json};
+use mailmerge::{read, wasm};
+
+/// The page's report for a list and the options it would send.
+fn report(name: &str, bytes: &[u8], opts: &str) -> (Json, Vec<u8>) {
+    let book = read::read(name, bytes).unwrap_or_else(|p| panic!("{name}: {}", p.message));
+    let (meta, data) = wasm::merge_json(&book, opts);
+    (json::parse(&meta).unwrap(), data)
+}
+
+fn csv(text: &str, opts: &str) -> (Json, Vec<u8>) {
+    report("명단.csv", text.as_bytes(), opts)
+}
+
+fn arr<'a>(j: &'a Json, k: &str) -> &'a [Json] {
+    j.get(k).and_then(Json::as_array).unwrap_or(&[])
+}
+
+fn get<'a>(j: &'a Json, k: &str) -> &'a str {
+    j.get(k).and_then(Json::as_str).unwrap_or("")
+}
+
+/// (rule, severity, message) of each finding.
+fn findings(j: &Json) -> Vec<(String, String, String)> {
+    arr(j, "findings")
+        .iter()
+        .map(|f| (get(f, "rule").to_string(), get(f, "severity").to_string(), get(f, "message").to_string()))
+        .collect()
+}
+
+fn finding(j: &Json, rule: &str) -> Option<(String, String)> {
+    findings(j).into_iter().find(|f| f.0 == format!("mailmerge/{rule}")).map(|f| (f.1, f.2))
+}
+
+fn to_column(j: &Json) -> String {
+    j.get("to").map(|t| get(t, "column").to_string()).unwrap_or_default()
+}
+
+#[test]
+fn two_columns_of_numbers_are_pointed_out() {
+    const T: &str = r#"{"template":"{보호자}님, {학생}이/가 결석했어요."}"#;
+    let list = "학생,학생 휴대폰,보호자,보호자 휴대폰\n\
+                김민수,010-1111-2222,김영희,010-3333-4444\n이서연,010-5555-6666,박정우,010-7777-8888\n";
+    let (j, _) = csv(list, T);
+    assert_eq!(to_column(&j), "학생 휴대폰");
+    let (severity, message) = finding(&j, "many-recipient-columns").expect("which column is used is not said");
+    assert_eq!(severity, "high");
+    assert!(message.contains("‘학생 휴대폰’") && message.contains("‘보호자 휴대폰’"), "{message}");
+    assert_eq!(j.get("ok").and_then(Json::as_bool), Some(false));
+    // chosen by a person: nothing to say
+    let (j, _) = csv(list, r#"{"template":"{보호자}님","to":"보호자 휴대폰"}"#);
+    assert_eq!(findings(&j), []);
+    let (j, _) =
+        csv("상품,주문자연락처,수령인연락처\n책,010-1111-2222,010-3333-4444\n", r#"{"template":"{상품} 도착"}"#);
+    assert!(finding(&j, "many-recipient-columns").is_some());
+    // e-mail the same way
+    let mail = "이름,이메일,보호자 이메일\n김민수,minsu@example.com,home@example.com\n";
+    let (j, _) = csv(mail, r#"{"template":"{이름}님","channel":"email"}"#);
+    assert!(finding(&j, "many-recipient-columns").is_some_and(|f| f.0 == "high"));
+    // columns no header names, but both full of numbers
+    let (j, _) = csv("이름,본인,비상\n김민수,010-1111-2222,010-3333-4444\n이서연,010-5555-6666,010-7777-8888\n", T);
+    assert!(finding(&j, "many-recipient-columns").is_some());
+}
+
+#[test]
+fn a_column_without_numbers_is_no_second_choice() {
+    // named after the phone, but holding a carrier, a consent, a landline
+    for (list, want) in [
+        ("이름,휴대폰 통신사,휴대폰 번호\n김민수,SKT,010-1111-2222\n이서연,KT,010-3333-4444\n", "휴대폰 번호"),
+        ("이름,휴대폰,전화 상담\n김민수,010-1111-2222,O\n이서연,010-3333-4444,X\n", "휴대폰"),
+        ("이름,집전화,휴대폰\n김민수,02-123-4567,010-1111-2222\n이서연,031-123-4567,010-3333-4444\n", "휴대폰"),
+        ("이름,연락처,비상 연락처\n김민수,010-1111-2222,\n이서연,010-3333-4444,\n", "연락처"),
+        // the same people twice, or one number in the remarks
+        ("이름,받는 사람,휴대폰\n김민수,010-1111-2222,01011112222\n이서연,010-3333-4444,01033334444\n", "휴대폰"),
+        (
+            "이름,휴대폰,비고\n김민수,010-1111-2222,010-5555-6666\n이서연,010-3333-4444,\n정다솔,010-7777-8888,\n",
+            "휴대폰",
+        ),
+    ] {
+        let (j, _) = csv(list, r#"{"template":"{이름}님"}"#);
+        assert_eq!(to_column(&j), want, "{list}");
+        assert_eq!(finding(&j, "many-recipient-columns"), None, "{list}");
+    }
+    let (j, _) = csv(
+        "이름,메일 수신 동의,메일 주소\n김민수,Y,minsu@example.com\n",
+        r#"{"template":"{이름}님","channel":"email"}"#,
+    );
+    assert_eq!(to_column(&j), "메일 주소");
+    assert_eq!(finding(&j, "many-recipient-columns"), None);
+    // numbers nobody can read are still the named column's
+    let (j, _) = csv("이름,휴대폰\n김민수,010-****-2222\n", r#"{"template":"{이름}님"}"#);
+    assert_eq!(to_column(&j), "휴대폰");
+    assert!(finding(&j, "bad-phone").is_some());
+}

@@ -217,7 +217,8 @@ function render() {
   const high = r.findings.filter((f) => f.severity === 'high');
   let head;
   if (!r.template.fields.length && !$('tpl').value.trim()) head = '문구를 쓰면 사람마다 만들어 보여 드려요';
-  else if (high.length) head = c.high ? `${c.messages}명 중 ${c.high}명은 보내기 전에 고쳐야 해요` : '문구에 고칠 점이 있어요';
+  else if (high.some((f) => !f.count)) head = '보내기 전에 고칠 점이 있어요'; // for everyone, not some rows
+  else if (high.length) head = `${c.messages}명 중 ${c.high}명은 보내기 전에 고쳐야 해요`;
   else if (r.findings.length) head = `${c.messages}명에게 보낼 문구예요 · 확인할 점이 있어요`;
   else head = `${c.messages}명에게 보낼 문구를 다 만들었어요`;
   $('headline-text').textContent = head;

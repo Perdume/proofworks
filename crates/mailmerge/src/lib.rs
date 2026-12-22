@@ -16,8 +16,9 @@
 //! - measures each message as text services count it ([`measure`]: EUC-KR bytes, SMS up to
 //!   90, LMS up to 2,000, a 40-byte subject) and flags emoji (the send fails), characters
 //!   CP949 cannot hold, and syllables some phones show as `?`;
-//! - checks the recipients ([`recipient`]: mobile numbers, numbers Excel stripped of their
-//!   leading 0, landlines, e-mail addresses and slips like `naver.con`, people listed twice);
+//! - checks the recipients ([`recipient`]: a second column that could be meant, mobile
+//!   numbers, numbers Excel stripped of their leading 0, landlines, e-mail addresses and
+//!   slips like `naver.con`, people listed twice);
 //! - writes every message with its size and notes to an `.xlsx` (text kept as text) or a
 //!   CSV ([`write`]).
 //!
@@ -184,6 +185,7 @@ checks! {
     NoRows "no-rows" High "명단에 사람이 없어요";
     UnclosedBrace "unclosed-brace" Medium "닫히지 않은 { 가 글자 그대로 들어가요";
     BareJosa "bare-josa" Medium "받침에 따라 바뀌는 조사를 한 가지로만 썼어요";
+    ManyRecipientColumns "many-recipient-columns" High "받는 사람으로 쓸 수 있는 열이 여러 개라 하나를 골라야 해요";
     NoRecipientColumn "no-recipient-column" Medium "받는 사람 번호(주소)가 든 열을 찾지 못해 확인하지 않았어요";
     NoField "no-field" Low "문구에 {열 이름}이 없어 모두 같은 문구를 받아요";
     EmptyValue "empty-value" High "칸이 비어 있어 문구에 빈자리가 생겨요";
@@ -490,8 +492,23 @@ pub fn merge(list: &List, opts: &Options) -> Merged {
         },
         None => (recipient::guess_column(columns, &cells, email), true),
     };
+    let what = if email { "메일 주소" } else { "휴대폰 번호" };
+    if let (Some(c), true) = (to_col, to_guessed) {
+        let others = recipient::other_columns(columns, &cells, email, c);
+        if !others.is_empty() {
+            let unused: Vec<String> = others.iter().map(|&o| format!("‘{}’", columns[o])).collect();
+            general.push(Note::new(
+                Check::ManyRecipientColumns,
+                format!(
+                    "{what}가 든 열이 {}개예요. ‘{}’ 열로 보내고 {} 열로는 보내지 않아요. 받는 사람 열을 골라 주세요",
+                    others.len() + 1,
+                    columns[c],
+                    unused.join(", ")
+                ),
+            ));
+        }
+    }
     if to_col.is_none() && opts.to.is_none() && !list.rows.is_empty() {
-        let what = if email { "메일 주소" } else { "휴대폰 번호" };
         general.push(Note::new(
             Check::NoRecipientColumn,
             format!("{what}가 든 열을 찾지 못해 받는 사람은 확인하지 않았어요"),

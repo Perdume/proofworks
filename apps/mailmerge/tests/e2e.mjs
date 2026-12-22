@@ -2,8 +2,8 @@
 // list, build a message with the column chips and a particle chip, download it and compare
 // with the CLI byte for byte; then the offered fix (an emoji and a one-form particle), another
 // header row, an e-mail list with a subject and a CSV download, a table pasted from Excel,
-// the copy button, and files that cannot be read after a sheet was chosen. Fails on any
-// network request, console error or page error.
+// the copy button, files that cannot be read after a sheet was chosen, and a list with two
+// columns of phone numbers. Fails on any network request, console error or page error.
 // usage: node e2e.mjs <dist dir> <mailmerge binary> <fixtures dir> [screenshot dir]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -146,6 +146,20 @@ for (const edition of ['mailmerge.html', 'mailmerge.artifact.html']) {
   }
   await page.fill('#tpl', '3반 {이름}은/는 와요');
   await firstText('3반 박지호는 와요');
+  steps++;
+
+  // 7. two columns of numbers: the page says which one is used until one is chosen
+  const two = '학생,학생 휴대폰,보호자,보호자 휴대폰\n김민수,010-1111-2222,김영희,010-3333-4444\n';
+  await page.setInputFiles('#in', { name: '조퇴.csv', mimeType: 'text/csv', buffer: Buffer.from(two) });
+  await until(() => document.querySelector('#file-line').textContent.includes('조퇴.csv'));
+  await page.fill('#tpl', '{보호자}님, {학생}이/가 조퇴했어요');
+  await firstText('김영희님, 김민수가 조퇴했어요');
+  const which = await page.textContent('#findings');
+  check(which.includes('‘학생 휴대폰’ 열로 보내고 ‘보호자 휴대폰’ 열로는 보내지 않아요'), 'two columns: ' + which);
+  check((await page.textContent('#headline-text')) === '보내기 전에 고칠 점이 있어요', 'headline: ' + await page.textContent('#headline-text'));
+  await page.selectOption('#to', '보호자 휴대폰');
+  await until(() => document.querySelector('#msgs .who').textContent.includes('010-3333-4444'));
+  check(!(await page.textContent('#findings')).includes('골라 주세요'), 'one is chosen');
   steps++;
 
   check(requests.length === 0, `${edition}: network requests: ${requests.join(', ')}`);

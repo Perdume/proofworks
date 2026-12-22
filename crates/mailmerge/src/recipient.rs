@@ -202,39 +202,70 @@ fn header_key(h: &str) -> String {
     h.chars().filter(|c| !c.is_whitespace() && *c != '_').flat_map(char::to_lowercase).collect()
 }
 
-/// The column that holds the recipients: by its header first, then by its values (most of
-/// them phone numbers, or addresses, for `email`). `None` when no column looks like it.
-pub fn guess_column(columns: &[String], rows: &[Vec<String>], email: bool) -> Option<usize> {
+/// Whom a cell reaches: the mobile number, or for `email` the address.
+fn target(cell: &str, email: bool) -> Option<String> {
+    if email { check_email(cell).address().map(String::from) } else { check_phone(cell).number().map(String::from) }
+}
+
+/// What the header and the cells of a column say about it.
+struct Column {
+    at: usize,
+    /// The header names a phone number (for `email`, an address).
+    named: bool,
+    /// Cells with a value, those a message can go to, and those that are at least a phone
+    /// number (landlines).
+    filled: usize,
+    good: usize,
+    numbers: usize,
+}
+
+fn survey(columns: &[String], rows: &[Vec<String>], email: bool) -> Vec<Column> {
     let words = if email { EMAIL_WORDS } else { PHONE_WORDS };
-    let by_name = columns.iter().position(|h| {
+    let one = |(at, h): (usize, &String)| {
         let k = header_key(h);
-        words.iter().any(|w| k.contains(w)) && !(email && k.contains("전화"))
-    });
-    if by_name.is_some() {
-        return by_name;
-    }
-    let mut best: Option<(usize, usize)> = None;
-    for c in 0..columns.len() {
-        let mut filled = 0;
-        let mut good = 0;
-        for r in rows.iter().take(500) {
-            let v = r.get(c).map(String::as_str).unwrap_or("");
-            if v.trim().is_empty() {
-                continue;
-            }
-            filled += 1;
-            let ok = if email {
-                check_email(v).address().is_some()
-            } else {
-                !matches!(check_phone(v), Phone::Bad | Phone::Empty)
-            };
-            good += usize::from(ok);
+        let named = words.iter().any(|w| k.contains(w)) && !(email && k.contains("전화"));
+        let mut c = Column { at, named, filled: 0, good: 0, numbers: 0 };
+        for v in rows.iter().filter_map(|r| r.get(at)).filter(|v| !v.trim().is_empty()) {
+            c.filled += 1;
+            c.good += usize::from(target(v, email).is_some());
+            c.numbers += usize::from(!email && check_phone(v) != Phone::Bad);
         }
-        if filled > 0 && good * 10 >= filled * 6 && best.is_none_or(|(_, g)| good > g) {
-            best = Some((c, good));
-        }
-    }
-    best.map(|(c, _)| c)
+        c
+    };
+    columns.iter().enumerate().map(one).collect()
+}
+
+/// Most of a column: six in ten of its values.
+fn most(n: usize, filled: usize) -> bool {
+    n > 0 && n * 10 >= filled * 6
+}
+
+/// The column that holds the recipients. Among the columns that hold any, the first one
+/// named for them, passing over one that is mostly something else (landlines, a consent) if
+/// there is another; then an unnamed one that mostly holds them. When no column holds any:
+/// the first one with such a name, or one that is mostly landlines. `None` when no column
+/// looks like it.
+pub fn guess_column(columns: &[String], rows: &[Vec<String>], email: bool) -> Option<usize> {
+    let cols = survey(columns, rows, email);
+    // `max_by_key` gives the last of equals, so the columns are taken from the right
+    let holding = cols.iter().rev().filter(|c| c.good > 0 && c.named || most(c.good, c.filled));
+    let best = holding.max_by_key(|c| if c.named { (1 + usize::from(c.good * 2 >= c.filled), 0) } else { (0, c.good) });
+    best.or_else(|| cols.iter().find(|c| c.named))
+        .or_else(|| cols.iter().rev().filter(|c| most(c.numbers, c.filled)).max_by_key(|c| c.numbers))
+        .map(|c| c.at)
+}
+
+/// The columns besides `chosen` that may have been meant: named for the recipients and
+/// holding any, or holding one for at least half of the rows. Not one that reaches the
+/// same people.
+pub fn other_columns(columns: &[String], rows: &[Vec<String>], email: bool, chosen: usize) -> Vec<usize> {
+    let to = |r: &Vec<String>, c: usize| r.get(c).and_then(|v| target(v, email));
+    survey(columns, rows, email)
+        .iter()
+        .filter(|c| c.at != chosen && c.good > 0 && (c.named || c.good * 2 >= rows.len() && most(c.good, c.filled)))
+        .filter(|c| rows.iter().any(|r| to(r, c.at) != to(r, chosen)))
+        .map(|c| c.at)
+        .collect()
 }
 
 #[cfg(test)]
