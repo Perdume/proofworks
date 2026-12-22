@@ -202,3 +202,38 @@ fn outputs_never_replace_a_file() {
         assert!(!dir.join("다른 곳.xlsx").exists());
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn links_in_a_folder() {
+    let dir = tmp("링크");
+    std::fs::create_dir_all(dir.join("안")).unwrap();
+    std::fs::create_dir_all(dir.join("밖")).unwrap();
+    std::fs::write(dir.join("밖/명단.txt"), "김민준 900101-1234568\n").unwrap();
+    std::fs::write(dir.join("안/메모.txt"), "회의\n").unwrap();
+    let scan = |json: &[&str]| run(&[json, &[dir.join("안").to_str().unwrap()]].concat());
+    assert_eq!(scan(&[]).status.code(), Some(0));
+    // a link to a folder is not followed (it may lead in a circle): said, and no clean result
+    std::os::unix::fs::symlink(dir.join("밖"), dir.join("안/바로가기")).unwrap();
+    let o = scan(&[]);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o.stdout));
+    assert!(text(&o.stderr).contains("안/바로가기"), "{}", text(&o.stderr));
+    let o = scan(&["--json"]);
+    assert!(text(&o.stdout).contains("안/바로가기"), "{}", text(&o.stdout));
+    // the workbook has a row for it
+    let book = dir.join("결과.xlsx");
+    assert_eq!(scan(&["report", "-o", book.to_str().unwrap()]).status.code(), Some(1));
+    let book = std::fs::read(book).unwrap();
+    let z = zipkit::read::Archive::open(&book[..]).unwrap();
+    let words = z.entries.iter().find(|e| e.name == b"xl/sharedStrings.xml").unwrap();
+    let words = String::from_utf8(z.extract(&book[..], words, 1 << 20).unwrap()).unwrap();
+    assert!(words.contains("안/바로가기") && words.contains("이어진 링크"), "{words}");
+    // the files behind these are read under their own name, or are not there
+    std::fs::remove_file(dir.join("안/바로가기")).unwrap();
+    std::fs::create_dir(dir.join("안/하위")).unwrap();
+    std::os::unix::fs::symlink(dir.join("안/하위"), dir.join("안/또")).unwrap();
+    std::os::unix::fs::symlink(dir.join("안"), dir.join("안/하위/위로")).unwrap();
+    std::os::unix::fs::symlink(dir.join("없는 파일"), dir.join("안/끊김")).unwrap();
+    let o = scan(&[]);
+    assert_eq!((o.status.code(), text(&o.stderr).as_str()), (Some(0), ""), "{}", text(&o.stdout));
+}

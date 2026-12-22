@@ -65,7 +65,8 @@ $ piscan lock 2024/명단.xlsx 2024/잠긴.pdf -o 보관.zip --password-file 새
 ```
 
 `scan` (the default) reads files and folders (subfolders too; `-` or no operand
-reads standard input). It exits 0 when nothing was found and
+reads standard input). A link to a folder is not followed; one that leads out of
+the folder given is listed as not opened. It exits 0 when nothing was found and
 every document was read, 1 when something was found or a file could not be
 opened or read, 2 on usage or I/O errors; `--fail-on sure` ignores to-check
 finds, and `--fail-on never` leaves 1 for what could not be opened. `--json`

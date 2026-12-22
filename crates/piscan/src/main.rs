@@ -19,8 +19,9 @@ const USAGE: &str = "piscan - 내 PC 개인정보 파일 찾기: 폴더 안 문�
   piscan report PATH... -o OUT.xlsx [--kinds LIST] [--password-file FILE] [--year YYYY]
   piscan lock PATH... -o OUT.zip --password-file FILE [--seed HEX]
 
-PATH는 파일이나 폴더예요(폴더는 안의 폴더까지 읽어요). PATH가 없거나 `-`이면
-표준입력을 파일 하나로 읽어요. 파일은 이 컴퓨터 밖으로 나가지 않아요.
+PATH는 파일이나 폴더예요(폴더는 안의 폴더까지 읽어요. 다른 폴더로 이어진 링크는
+따라가지 않고 알려요). PATH가 없거나 `-`이면 표준입력을 파일 하나로 읽어요.
+파일은 이 컴퓨터 밖으로 나가지 않아요.
 읽는 문서: 엑셀(.xlsx .xls), 한글(.hwp .hwpx), 워드(.docx .odt), 파워포인트(.pptx),
 PDF, CSV·TXT(UTF-8, CP949, UTF-16), 그리고 ZIP이나 문서 안에 든 이 문서들. 사진·
 동영상·프로그램은 열지 않고 건너뛰어요. 읽지 못한 문서(스캔한 문서, 암호 문서,
@@ -156,23 +157,28 @@ fn settings(a: &Args) -> Settings {
 enum Input {
     File(PathBuf, String),
     Stdin,
+    /// A link to a folder elsewhere, which is not followed.
+    Link(String),
     /// A file or folder that could not be listed or opened, and why.
     Error(String, String),
 }
+
+const LINK: &str = "다른 폴더로 이어진 링크라 따라가지 않았어요. 그 폴더도 살펴보려면 따로 적어 주세요";
 
 fn show_path(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
 
-/// Files under `dir`, sorted by name, folders after the files beside them;
-/// links to folders are not followed (no loops).
-fn walk(dir: &Path, out: &mut Vec<Input>) {
+/// Files under `dir`, sorted by name, folders after the files beside them.
+/// Links to folders are not followed (no loops): one that leads out of `top` is listed.
+fn walk(dir: &Path, top: &Path, out: &mut Vec<Input>) {
     let rd = match std::fs::read_dir(dir) {
         Ok(rd) => rd,
         Err(e) => return out.push(Input::Error(show_path(dir), e.to_string())),
     };
     let mut files = Vec::new();
     let mut dirs = Vec::new();
+    let mut links = Vec::new();
     for e in rd {
         let e = match e {
             Ok(e) => e,
@@ -182,21 +188,42 @@ fn walk(dir: &Path, out: &mut Vec<Input>) {
             }
         };
         let path = e.path();
-        match e.file_type() {
-            Ok(t) if t.is_dir() => dirs.push(path),
-            Ok(t) if t.is_file() => files.push(path),
-            Ok(t) if t.is_symlink() && path.is_file() => files.push(path),
-            _ => {} // links to folders, sockets, devices
+        let is_link = e.file_type().is_ok_and(|t| t.is_symlink());
+        match std::fs::metadata(&path) {
+            Ok(m) if m.is_file() => files.push(path),
+            Ok(m) if m.is_dir() && !is_link => dirs.push(path),
+            Ok(m) if m.is_dir() => {
+                let inside = std::fs::canonicalize(&path).is_ok_and(|p| p.starts_with(top));
+                if !inside {
+                    links.push(show_path(&path));
+                }
+            }
+            // a socket or a device, a link that leads nowhere
+            Ok(_) => {}
+            Err(e) if is_link && e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => out.push(Input::Error(show_path(&path), e.to_string())),
         }
     }
     files.sort();
     dirs.sort();
+    links.sort();
+    out.extend(links.into_iter().map(Input::Link));
     out.extend(files.into_iter().map(|p| {
         let s = show_path(&p);
         Input::File(p, s)
     }));
     for d in dirs {
-        walk(&d, out);
+        walk(&d, top, out);
+    }
+}
+
+/// The inputs an operand stands for: itself, or the files under it.
+fn operand(p: &str, out: &mut Vec<Input>) {
+    let path = PathBuf::from(p);
+    match std::fs::metadata(&path) {
+        Ok(m) if m.is_dir() => walk(&path, &std::fs::canonicalize(&path).unwrap_or_default(), out),
+        Ok(_) => out.push(Input::File(path, p.to_string())),
+        Err(e) => cli::fatal(format_args!("{p}: {e}")),
     }
 }
 
@@ -206,16 +233,7 @@ fn inputs(paths: &[String]) -> Vec<Input> {
     }
     let mut v = Vec::new();
     for p in paths {
-        if p == "-" {
-            v.push(Input::Stdin);
-            continue;
-        }
-        let path = PathBuf::from(p);
-        match std::fs::metadata(&path) {
-            Ok(m) if m.is_dir() => walk(&path, &mut v),
-            Ok(_) => v.push(Input::File(path, p.clone())),
-            Err(e) => cli::fatal(format_args!("{p}: {e}")),
-        }
+        if p == "-" { v.push(Input::Stdin) } else { operand(p, &mut v) }
     }
     v
 }
@@ -224,6 +242,7 @@ fn read_input(input: &Input) -> Result<(String, Vec<u8>), (String, String)> {
     match input {
         Input::Stdin => Ok(("-".to_string(), cli::read_stdin(USAGE))),
         Input::File(p, s) => std::fs::read(p).map(|b| (s.clone(), b)).map_err(|e| (s.clone(), e.to_string())),
+        Input::Link(s) => Err((s.clone(), LINK.to_string())),
         Input::Error(s, e) => Err((s.clone(), e.clone())),
     }
 }
@@ -372,6 +391,12 @@ fn scan(a: &Args) {
             Err((name, e)) => {
                 t.errors += 1;
                 t.failed = true;
+                if a.cmd == "report" {
+                    let link = matches!(input, Input::Link(_));
+                    let why = if link { e.clone() } else { format!("열지 못했어요 ({e})") };
+                    let (name, why) = (cli::json_str(&name), cli::json_str(&why));
+                    records.push_str(&format!("{{\"path\":{name},\"status\":\"unread\",\"message\":{why}}}\n"));
+                }
                 if a.json {
                     cli::json_line(&name, false, &[], &format!("{{\"error\":{}}}", cli::json_str(&e)))
                 } else {
@@ -440,16 +465,12 @@ fn lock(a: &Args) {
     let out = output(a);
     let mut names: Vec<(String, PathBuf)> = Vec::new();
     for p in &a.paths {
-        let op = PathBuf::from(p);
         let mut list = Vec::new();
-        match std::fs::metadata(&op) {
-            Ok(m) if m.is_dir() => walk(&op, &mut list),
-            Ok(_) => list.push(Input::File(op.clone(), p.clone())),
-            Err(e) => cli::fatal(format_args!("{p}: {e}")),
-        }
+        operand(p, &mut list);
         for i in list {
             match i {
-                Input::File(f, _) => names.push((member_name(&op, &f), f)),
+                Input::File(f, _) => names.push((member_name(Path::new(p), &f), f)),
+                Input::Link(s) => eprintln!("{}: {s}: {LINK}", cli::tool()),
                 Input::Error(s, e) => cli::fatal(format_args!("{s}: {e}")),
                 Input::Stdin => {}
             }
