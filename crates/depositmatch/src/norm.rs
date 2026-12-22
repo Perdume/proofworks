@@ -345,12 +345,16 @@ pub fn generic(text: &str) -> bool {
 
 /// Words for money that was taken back or given back.
 pub const UNDONE: [&str; 5] = ["취소", "환불", "환급", "불능", "착오"];
-/// The same, but people's names begin so too (정정민, 반송희): only alone or beside labels.
+/// The same, but people's names begin so too (정정민, 정정모, 반송희): only alone or beside labels
+/// of more than one letter.
 const UNDONE_ALONE: [&str; 3] = ["정정", "반송", "반환"];
 
 /// Whether a text speaks of money taken back or given back: `입금취소`, `김민수 환불`, `착오송금 반환`.
 pub fn undone(text: &str) -> bool {
-    let labels = |x: &str| only_labels(&norm(x).chars().filter(|c| !c.is_ascii_digit()).collect::<Vec<char>>());
+    let labels = |x: &str| {
+        let t: Vec<char> = norm(x).chars().filter(|c| !c.is_ascii_digit()).collect();
+        t.len() != 1 && only_labels(&t)
+    };
     let alone = |x: &str| UNDONE_ALONE.iter().any(|w| x.split_once(w).is_some_and(|(a, b)| labels(a) && labels(b)));
     let whole: String = text.chars().filter(|c| !c.is_whitespace()).collect();
     UNDONE.iter().any(|w| whole.contains(w)) || text.split(|c: char| !c.is_alphanumeric()).any(alone)
@@ -428,7 +432,7 @@ mod tests {
         assert!(!generic("하나맘") && !generic("홍길동 카카오뱅크"));
         assert!(["어머니", "3월 회비", "2026년 3월", "계좌이체", "30,000원", "모"].iter().all(|t| says_nothing(t)));
         assert!(["입금취소", "환불김민수", "김민수 취 소", "착오송금 반환", "입금정정"].iter().all(|t| undone(t)));
-        assert!(["정정민", "반송희 회비", "김반환", "회비"].iter().all(|t| !undone(t)));
+        assert!(["정정민", "정정모", "반송희 회비", "김반환", "회비"].iter().all(|t| !undone(t)));
         assert!(["101호", "3반", "3학년", "1234", "하은맘", "A1"].iter().all(|t| !says_nothing(t)));
     }
 }
