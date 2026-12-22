@@ -64,7 +64,7 @@
 | `region-mismatch` | medium | 우편번호 앞 두 자리의 시·도와 주소의 시·도가 다르다 |
 | `area-moved` | medium | 군위군은 2023년 7월부터 대구광역시(우편번호 431로 시작) |
 | `new-postcode-area` | medium | 2026년 7월 영종구·검단구가 되며 새 우편번호를 받은 인천 영종·검단 |
-| `duplicate` | low | 같은 이름·같은 주소가 두 번 이상 |
+| `duplicate` | low | 같은 이름·같은 소속·같은 주소가 두 번 이상(띄어쓰기는 보지 않고, `12-3`과 `123`은 다르다) |
 | `lost-zero` | low | 엑셀이 앞의 0을 지운 4자리 우편번호(0을 붙여 인쇄) |
 | `missing-postcode` | low | 우편번호가 없다(열이 아예 없으면 한 번만) |
 | `missing-name` | low | 받는 분도 소속도 없다(주소만 인쇄) |

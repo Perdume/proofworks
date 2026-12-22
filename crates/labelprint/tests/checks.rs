@@ -161,6 +161,30 @@ fn each_rule_on_its_row() {
 }
 
 #[test]
+fn the_same_person_at_the_same_address() {
+    let dup = |rows: &str| -> Vec<i64> {
+        let csv = format!("회사,담당자,주소,상세주소\n{rows}");
+        let (v, _) = run("read", csv.as_bytes(), "{\"name\":\"a.csv\"}");
+        let mut noted: Vec<i64> = rules(&v).into_iter().filter(|(r, _)| r == "duplicate").map(|(_, n)| n).collect();
+        noted.sort();
+        // what the note says and what --skip-duplicates leaves out are the same rows
+        let (v, _) = run("layout", csv.as_bytes(), "{\"name\":\"a.csv\",\"boxes\":true,\"skip_duplicates\":true}");
+        let kept: Vec<i64> = jv::arr_of(&v, "boxes").iter().map(|b| n(b, "row")).collect();
+        let all = csv.lines().count() as i64;
+        assert_eq!((2..=all).filter(|r| !kept.contains(r)).collect::<Vec<_>>(), noted, "{rows}");
+        noted
+    };
+    const A: &str = "서울특별시 강남구 테헤란로 123";
+    // another company in the building, another house number, another floor
+    assert_eq!(dup(&format!("가나상사,인사담당자,{A},\n다라물산,인사담당자,{A},\n")), vec![]);
+    assert_eq!(dup(&format!("가나상사,인사담당자,{A},\n가나상사,인사담당자,서울특별시 강남구 테헤란로 12-3,\n")), vec![]);
+    assert_eq!(dup("가나상사,김민준,세종대로 1,10호\n가나상사,김민준,세종대로 11,0호\n"), vec![]);
+    // the same, however it is spaced, punctuated, split or capitalised
+    assert_eq!(dup(&format!("가나 상사,Kim Minsu,{A},101동 202호\n가나상사,KIM MINSU,\"서울특별시 강남구 테헤란로123, 101동 202호\",\n")), vec![3]);
+    assert_eq!(dup("가나상사,김민준,세종대로 12-3,\n가나상사,김민준,세종대로 12–3,\n가나상사,김민준,세종대로 12 - 3,\n"), vec![3, 4]);
+}
+
+#[test]
 fn parts_of_the_address_in_other_columns() {
     let told = |csv: &str| -> Option<String> {
         let (v, _) = run("read", csv.as_bytes(), "{\"name\":\"a.csv\"}");

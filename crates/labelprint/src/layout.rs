@@ -3,6 +3,8 @@
 //! Hangul syllable one em, the widest Latin letters 0.9 em), so what fits here fits in any
 //! common Korean font; a line that cannot fit even at the smallest size is reported.
 
+use std::collections::BTreeSet;
+
 use crate::check::{Finding, Severity};
 use crate::fields::Record;
 
@@ -412,19 +414,8 @@ pub fn layout(records: &[Record], opt: &Options, findings: &mut Vec<Finding>) ->
         order.sort_by_key(key);
     }
     if opt.skip_duplicates {
-        let mut seen: Vec<String> = Vec::new();
-        order.retain(|&i| {
-            let r = &records[i];
-            if r.name.is_empty() {
-                return true;
-            }
-            let k: String = format!("{}|{}{}", r.name, r.address1, r.address2).chars().filter(|c| c.is_alphanumeric() || *c == '|').collect();
-            if seen.contains(&k) {
-                return false;
-            }
-            seen.push(k);
-            true
-        });
+        let mut seen = BTreeSet::new();
+        order.retain(|&i| crate::check::same(&records[i]).is_none_or(|k| seen.insert(k)));
     }
     let copies = opt.copies.clamp(1, 100);
     let mut blocks = Vec::new();

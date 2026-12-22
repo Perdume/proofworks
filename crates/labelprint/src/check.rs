@@ -2,6 +2,8 @@
 //! postcode is in another 시·도, areas renamed or moved, the same person twice, rows left
 //! out. Each note names the row as the spreadsheet shows it.
 
+use std::collections::BTreeMap;
+
 use crate::fields::{List, Record};
 use crate::region::{self, Change, Postcode};
 
@@ -61,7 +63,7 @@ pub const CHECKS: &[(&str, Severity, &str)] = &[
     ("region-mismatch", Severity::Medium, "우편번호와 주소의 시·도가 달라요"),
     ("area-moved", Severity::Medium, "옮겨 간 지역(군위군은 2023년 7월부터 대구)"),
     ("new-postcode-area", Severity::Medium, "2026년 7월 새 우편번호를 받은 지역(인천 영종·검단)"),
-    ("duplicate", Severity::Low, "같은 사람·같은 주소가 두 번 이상"),
+    ("duplicate", Severity::Low, "같은 사람·같은 소속·같은 주소가 두 번 이상"),
     ("lost-zero", Severity::Low, "엑셀이 앞의 0을 지운 우편번호(고쳐서 인쇄)"),
     ("missing-postcode", Severity::Low, "우편번호가 없어요"),
     ("missing-name", Severity::Low, "받는 분 이름이 없어요(주소만 인쇄)"),
@@ -103,8 +105,32 @@ pub fn euro(word: &str) -> &'static str {
     if last_sound(word) == 1 { "으로" } else { "로" }
 }
 
-fn key(s: &str) -> String {
-    s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase()
+/// What two rows for the same person at the same place have in common: the name, the company
+/// and the address, however they are spaced (`None` without a name). `테헤란로 12-3` is not
+/// `테헤란로 123`.
+pub fn same(r: &Record) -> Option<String> {
+    if r.name.is_empty() {
+        return None;
+    }
+    let mut key = String::new();
+    for part in [r.name.as_str(), "|", r.org.as_str(), "|", r.address1.as_str(), " ", r.address2.as_str()] {
+        key.push_str(&part.to_lowercase());
+    }
+    let mut out = String::new();
+    let mut gap = String::new();
+    for c in key.chars() {
+        if !c.is_alphanumeric() && c != '|' {
+            gap.push(c);
+            continue;
+        }
+        // between two numbers it matters what stood there
+        if !gap.is_empty() && c.is_ascii_digit() && out.ends_with(|c: char| c.is_ascii_digit()) {
+            out.push(if gap.contains(['-', '–', '—', '−', '~']) { '-' } else { ' ' });
+        }
+        gap.clear();
+        out.push(c);
+    }
+    Some(out)
 }
 
 /// The notes for a list (before layout; layout adds `overflow` and `small-text`).
@@ -150,18 +176,13 @@ pub fn check(list: &List) -> Vec<Finding> {
     if !has_code_col {
         out.push(f("missing-postcode", 0, String::from("우편번호 열이 없어요. 우편번호 없이 주소만 인쇄해요")));
     }
-    let mut seen: Vec<(String, usize)> = Vec::new();
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
     for r in &list.records {
         record(r, has_code_col, &mut out);
-        if !r.name.is_empty() {
-            let k = format!("{}|{}{}", key(&r.name), key(&r.address1), key(&r.address2));
-            match seen.iter().find(|(s, _)| *s == k) {
-                Some((_, first)) => out.push(f(
-                    "duplicate",
-                    r.row,
-                    format!("{}행: {}행과 같은 사람·같은 주소예요({})", r.row, first, r.name),
-                )),
-                None => seen.push((k, r.row)),
+        if let Some(k) = same(r) {
+            let first = *seen.entry(k).or_insert(r.row);
+            if first != r.row {
+                out.push(f("duplicate", r.row, format!("{}행: {first}행과 같은 사람·같은 주소예요({})", r.row, r.name)));
             }
         }
     }
