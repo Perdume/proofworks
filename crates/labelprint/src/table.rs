@@ -94,11 +94,13 @@ pub fn decode(bytes: &[u8]) -> (String, &'static str) {
 fn open_text(bytes: &[u8], lower: &str) -> Table {
     let (text, encoding) = decode(bytes);
     let mut t = Table { encoding, ..Table::default() };
-    let tabbed = text.lines().any(|l| l.contains('\t'));
+    // a .csv may hold a tab in a cell: its first line with either tells
+    let tabs = |l: &str| l.matches('\t').count() > l.matches(',').count();
+    let tabbed = if lower.ends_with(".csv") { text.lines().find(|l| l.contains(['\t', ','])).is_some_and(tabs) } else { text.contains('\t') };
     if tabbed || lower.ends_with(".tsv") {
         t.format = "tsv";
-        for (i, line) in text.lines().enumerate() {
-            t.push(i + 1, line.split('\t').map(|c| unquote(c.trim())).collect());
+        for (i, cells) in copied_rows(&text).into_iter().enumerate() {
+            t.push(i + 1, cells);
         }
         return t;
     }
@@ -106,15 +108,9 @@ fn open_text(bytes: &[u8], lower: &str) -> Table {
     let lines = text.lines().filter(|l| !l.trim().is_empty()).take(20).count();
     if lower.ends_with(".csv") || (lines > 0 && commas * 2 > lines && !lower.ends_with(".txt")) {
         t.format = "csv";
-        let doc = csvguard::parse(text.as_bytes());
-        // a record's row number: count the line breaks before it (a quoted field may hold
-        // some), which csvguard keeps in the field bytes
-        let mut n = 1;
-        for r in doc.rows() {
-            let cells: Vec<String> = r.iter().map(|f| String::from_utf8_lossy(f).trim().to_string()).collect();
-            let breaks: usize = r.iter().map(|f| f.iter().filter(|&&b| b == b'\n').count()).sum();
-            t.push(n, cells);
-            n += 1 + breaks;
+        // a record is one row of the spreadsheet, however many lines its cells have
+        for (i, r) in csvguard::parse(text.as_bytes()).rows().iter().enumerate() {
+            t.push(i + 1, r.iter().map(|f| String::from_utf8_lossy(f).trim().to_string()).collect());
         }
         return t;
     }
@@ -125,10 +121,45 @@ fn open_text(bytes: &[u8], lower: &str) -> Table {
     t
 }
 
-fn unquote(s: &str) -> String {
-    match s.strip_prefix('"').and_then(|x| x.strip_suffix('"')) {
-        Some(inner) => inner.replace("\"\"", "\""),
-        None => s.to_string(),
+/// The rows of cells copied from a spreadsheet: tabs between cells, and quotes around a cell
+/// with a line break, a tab or a quote in it.
+fn copied_rows(text: &str) -> Vec<Vec<String>> {
+    let mut rows = vec![Vec::new()];
+    let mut rest = text;
+    loop {
+        let (cell, after) = quoted(rest).unwrap_or_else(|| {
+            let (cell, after) = rest.split_at(rest.find(['\t', '\n']).unwrap_or(rest.len()));
+            (cell.to_string(), after)
+        });
+        if let Some(row) = rows.last_mut() {
+            row.push(cell.trim().to_string());
+        }
+        if let Some(r) = after.strip_prefix('\t') {
+            rest = r;
+        } else if let Some(r) = after.strip_prefix("\r\n").or_else(|| after.strip_prefix('\n')) {
+            rows.push(Vec::new());
+            rest = r;
+        } else {
+            return rows;
+        }
+    }
+}
+
+/// A cell in quotes at the start of `text`, and what follows it. `None`: a quote that does
+/// not close at the end of a cell is a character like any other (`"한빛" 상사`).
+fn quoted(text: &str) -> Option<(String, &str)> {
+    let mut rest = text.strip_prefix('"')?;
+    let mut cell = String::new();
+    loop {
+        let (part, after) = rest.split_once('"')?;
+        cell.push_str(part);
+        match after.strip_prefix('"') {
+            Some(r) => {
+                cell.push('"');
+                rest = r;
+            }
+            None => return (after.is_empty() || after.starts_with(['\t', '\n']) || after.starts_with("\r\n")).then_some((cell, after)),
+        }
     }
 }
 

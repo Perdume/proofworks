@@ -191,10 +191,10 @@ fn rows_keep_their_spreadsheet_numbers() {
     let csv = "이름,주소,우편번호\n\n김민준,서울특별시 강남구 테헤란로 123,135-080\n,,\n이서연,부산광역시 해운대구 센텀중앙로 79,06234\n";
     let v = read(csv.as_bytes(), "{\"name\":\"a.csv\"}");
     assert_eq!(rules(&v), vec![("old-postcode".to_string(), 3), ("region-mismatch".into(), 5)]);
-    // a quoted field with a line break moves the next row down
+    // a cell with a line break is one row in the spreadsheet, however many lines the file has
     let csv = "이름,주소\n\"김\n민준\",서울특별시 강남구 테헤란로 123\n이서연,제주특별자치도 제주시 문연로 6\n";
     let v = read(csv.as_bytes(), "{\"name\":\"a.csv\"}");
-    assert_eq!(n(&preview(&v, 1), "row"), 4);
+    assert_eq!(n(&preview(&v, 1), "row"), 3);
 }
 
 #[test]
@@ -276,6 +276,33 @@ fn title_rows_above_the_headings() {
     // told there is no heading row, every row with an address is a row of the list
     let v = read(format!("주소록,,,\n{list}").as_bytes(), "{\"name\":\"a.csv\",\"header\":false}");
     assert_eq!((n(&v, "header_row"), n(&v, "records")), (0, 3));
+}
+
+#[test]
+fn pasted_cells_with_line_breaks() {
+    // Excel puts a cell with a line break in quotes; "" is a quote
+    let text = "받는 분\t주소\t우편번호\r\n김민준\t\"서울특별시 강남구 테헤란로 123\n101동 202호 \"\"한빛\"\"\"\t06234\r\n이서연\t부산광역시 연제구 중앙대로 1001\t47545\r\n";
+    let v = read(text.as_bytes(), "{}");
+    assert_eq!((s(&v, "format"), n(&v, "records")), ("tsv".into(), 2));
+    let p = preview(&v, 0);
+    assert_eq!((s(&p, "address"), s(&p, "postcode")), ("서울특별시 강남구 테헤란로 123\n101동 202호 \"한빛\"".into(), "06234".into()));
+    assert_eq!(n(&preview(&v, 1), "row"), 3);
+    assert_eq!(rules(&v), vec![]);
+    let (v, _) = run("layout", text.as_bytes(), "{\"boxes\":true}");
+    let lines: Vec<String> = jv::arr_of(&jv::arr_of(&v, "boxes")[0], "lines").iter().map(|l| s(l, "text")).collect();
+    assert_eq!(lines, vec!["06234", "서울특별시 강남구 테헤란로 123", "101동 202호 \"한빛\"", "김민준 귀하"]);
+    // a quote that is only a character: an inch mark, a nickname in quotes
+    let text = "\"한빛\" 상사\t서울특별시 강남구 테헤란로 123\n\"가온\t부산광역시 연제구 중앙대로 1001\n다온\t대전광역시 서구 둔산로 100 \"본관\"\n";
+    let v = read(text.as_bytes(), "{\"map\":{\"org\":0,\"address\":1}}");
+    assert_eq!(n(&v, "records"), 3);
+    let got: Vec<(String, String)> = (0..3).map(|i| (s(&preview(&v, i), "org"), s(&preview(&v, i), "address"))).collect();
+    assert_eq!(got[0].0, "\"한빛\" 상사");
+    assert_eq!(got[1], ("\"가온".into(), "부산광역시 연제구 중앙대로 1001".into()));
+    assert_eq!(got[2].1, "대전광역시 서구 둔산로 100 \"본관\"");
+    // a tab inside one cell does not make a .csv a pasted table
+    let csv = "받는 분,우편번호,주소\n김민준,06234,서울특별시 강남구 테헤란로\t123\n이서연,47545,부산광역시 연제구 중앙대로 1001\n";
+    let v = read(csv.as_bytes(), "{\"name\":\"a.csv\"}");
+    assert_eq!((s(&v, "format"), n(&v, "records")), ("csv".into(), 2));
 }
 
 #[test]
