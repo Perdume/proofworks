@@ -866,8 +866,8 @@ pub(crate) fn email_ok(v: &str) -> Result<(), &'static str> {
     if v.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err("빈칸이 있어요");
     }
-    if v.contains([',', ';', '<', '>', '"']) {
-        return Err("주소에 쓸 수 없는 글자(, ; < > \")가 있어요");
+    if v.contains([',', ';', '<', '>', '"', '\\']) {
+        return Err("주소에 쓸 수 없는 글자(, ; < > \" \\)가 있어요");
     }
     let Some((local, domain)) = v.rsplit_once('@') else { return Err("'@'가 없어요") };
     if local.is_empty() || local.contains('@') {

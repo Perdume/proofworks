@@ -409,7 +409,9 @@ fn card(c: &NewContact, cards: &NewCards, seen: &mut BTreeMap<String, u32>) -> R
             PhoneKind::Other => &[],
         };
         let head = o.typed("TEL", types);
-        o.prop(&head, &p.format(cards.phone_style));
+        // The comma before an extension is escaped like any other.
+        let value = o.esc(&p.format(cards.phone_style));
+        o.prop(&head, &value);
     }
     for e in &emails {
         let head = if v == Version::V40 { String::from("EMAIL") } else { o.typed("EMAIL", &["INTERNET"]) };

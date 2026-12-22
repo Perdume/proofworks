@@ -225,7 +225,11 @@ fn contacts_that_cannot_be_written_are_all_reported() {
 #[test]
 fn every_version_has_its_own_shape() {
     let mut c = NewContact::new("황보민수");
-    c.phones = vec![(PhoneKind::Cell, String::from("01012345678")), (PhoneKind::Fax, String::from("02-123-4567"))];
+    c.phones = vec![
+        (PhoneKind::Cell, String::from("01012345678")),
+        (PhoneKind::Fax, String::from("02-123-4567")),
+        (PhoneKind::Work, String::from("02-987-6543 내선 12")),
+    ];
     c.emails.push(String::from("minsu@example.com"));
     c.addresses = vec![
         (AddressKind::Home, String::from("서울특별시 중구 세종대로 110")),
@@ -244,6 +248,7 @@ fn every_version_has_its_own_shape() {
         "N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=ED=99=A9=EB=B3=B4;=EB=AF=BC=\r\n=EC=88=98;;;\r\n",
         "TEL;CELL:010-1234-5678\r\n",
         "TEL;WORK;FAX:02-123-4567\r\n",
+        "TEL;WORK:02-987-6543,12\r\n",
         "EMAIL;INTERNET:minsu@example.com\r\n",
         "ADR;HOME;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:;;=EC=84=9C",
         "ADR;WORK:;;Room 3, Example Building;;;;\r\n",
@@ -256,6 +261,7 @@ fn every_version_has_its_own_shape() {
     for want in [
         "N:황보;민수;;;\r\n",
         "TEL;TYPE=WORK,FAX:02-123-4567\r\n",
+        "TEL;TYPE=WORK:02-987-6543\\,12\r\n",
         "EMAIL;TYPE=INTERNET:minsu@example.com\r\n",
         "ADR;TYPE=HOME:;;서울특별시 중구 세종대로 110;;;;\r\n",
         "ADR;TYPE=WORK:;;Room 3\\, Example Building;;;;\r\n",
@@ -264,11 +270,25 @@ fn every_version_has_its_own_shape() {
         assert!(v30.contains(want), "3.0 lacks {want:?}:\n{v30}");
     }
     let v40 = write(Version::V40);
-    for want in ["VERSION:4.0\r\n", "TEL;TYPE=cell:010-1234-5678\r\n", "EMAIL:minsu@example.com\r\n", "BDAY:--0515\r\n"]
-    {
+    for want in [
+        "VERSION:4.0\r\n",
+        "TEL;TYPE=cell:010-1234-5678\r\n",
+        "TEL;TYPE=work:02-987-6543\\,12\r\n",
+        "EMAIL:minsu@example.com\r\n",
+        "BDAY:--0515\r\n",
+    ] {
         assert!(v40.contains(want), "4.0 lacks {want:?}:\n{v40}");
     }
     for v in [&v21, &v30, &v40] {
-        assert!(vcardkit::read(v.as_bytes()).findings.is_empty());
+        let r = vcardkit::read(v.as_bytes());
+        assert!(r.findings.is_empty());
+        assert_eq!(r.contacts[0].tels[2].value, "02-987-6543,12");
     }
+    // A backslash is no part of an address, and `\n` in one would read back as
+    // a line break.
+    c.emails = vec![String::from("corp\\new@example.com")];
+    assert_eq!(
+        vcardkit::problems(&c),
+        ["이메일 주소가 아니에요(값: corp\\new@example.com): 주소에 쓸 수 없는 글자(, ; < > \" \\)가 있어요"]
+    );
 }
