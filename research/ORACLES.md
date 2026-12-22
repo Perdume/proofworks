@@ -38,7 +38,8 @@ official suites from the default branch instead of the pinned commit,
 ## Pins
 
 - Interpreters: `scripts/oracle-pins.env` (CPython 3.13, Go 1.24, Node 22, JDK 21 for
-  datefmt and pathguard, and for datefmt Ruby 3.3, PHP 8.3, as major.minor lines; pathguard's
+  datefmt, pathguard and yamlguard, Ruby 3.3 for datefmt and yamlguard, and for datefmt PHP 8.3
+  and the .NET 8.0 SDK, as major.minor lines; pathguard's
   `std::path` probes run on whatever `rustc` is installed and record its version; imgref's module oracles need Go 1.25, so that probe runs
   on the exact go1.25.0 toolchain the go command downloads).
 - Chromium (corsguard, cspguard, httpcache): the Chrome for Testing build

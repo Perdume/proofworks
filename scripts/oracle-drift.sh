@@ -136,9 +136,20 @@ need_cc() {
   ORACLES+=("gcc $(gcc -dumpversion) -std=$ORACLE_CSTD / $libc")
 }
 need_java() {
-  command -v java >/dev/null && command -v javac >/dev/null || unverified "java/javac not found (pinned JDK $ORACLE_JAVA)"
-  local v
-  v="$(javac -version 2>&1 | grep -v '^Picked up' | awk '{print $2}')"
+  local v="" home="JAVA_HOME_${ORACLE_JAVA}_X64"
+  javac_version() { javac -version 2>&1 | grep -v '^Picked up' | awk '{print $2}'; }
+  if command -v java >/dev/null && command -v javac >/dev/null; then v="$(javac_version)"; fi
+  case "$v" in
+    "$ORACLE_JAVA" | "$ORACLE_JAVA".*) ;;
+    *)
+      # GitHub's runner image carries several JDKs and names each this way.
+      if [ -n "${!home:-}" ] && [ -x "${!home}/bin/javac" ]; then
+        export JAVA_HOME="${!home}" PATH="${!home}/bin:$PATH"
+        v="$(javac_version)"
+      fi
+      ;;
+  esac
+  [ -n "$v" ] || unverified "java/javac not found (pinned JDK $ORACLE_JAVA)"
   pin_check java "$v" "$ORACLE_JAVA"
   ORACLES+=("JDK $v")
 }

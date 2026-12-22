@@ -560,8 +560,8 @@ G31을 고치며 실제 리더를 다시 설치했다가 알게 됐다. csvguard
 - 할 일: (1) 취소는 PR에만 건다. `release.yml`은 이미
   `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`다. main에서는 돌던 실행이 끝나고 가장 최근 병합만 다음
   차례로 남는다. 같은 파일을 고칠 때 `make layout`도 잡으로 넣는다(지금은 `make verify` 전체를 돌릴 때만 검사한다).
-  (2) `oracle-drift.yml`에서 JDK를 설치하는 단계(`actions/setup-java`)의 조건에 `pathguard`를 더한다. 지금은 `datefmt`에서만
-  설치하므로 주간 점검의 `pathguard` 잡은 JDK 버전이 맞지 않아 `UNVERIFIED`로 끝난다.
+  (2) 끝냄(2026-12-22): 주간 점검의 `pathguard`와 `yamlguard` 잡은 러너의 기본 JDK(25)가 핀(21)과 달라 `UNVERIFIED`로
+  끝났다. 이제 `scripts/oracle-drift.sh`가 러너에 함께 깔린 JDK 21(`JAVA_HOME_21_X64`)을 찾아 쓴다. 워크플로는 그대로다.
   (3) 이미 병합된 커밋의 대기 실행을 취소한다. (4) main에서 `verify`와 `lean`이 한 번 끝까지 도는 것을 확인하고
   결과를 아래 "게이트 실측"에 적는다.
 
