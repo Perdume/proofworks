@@ -28,7 +28,8 @@
 #               exactly as icalendar 7.3.3 read it (tests/data/oracle/python.tsv)
 #             - robustness: 40,000 random and mutated inputs without a panic,
 #               findings ordered and capped, JSON one line; linear time on 16 MB
-#               inputs (events, one long line, folds, nesting, unpaired END)
+#               inputs (events, one long line, folds, nesting, unpaired END) and
+#               in the number of zones, rule parts, dates and events written
 #             - cli: check, show, make, checks, exit codes, JSON lines
 #
 # verify-full (needs python3 with venv and pip; network on the first run):

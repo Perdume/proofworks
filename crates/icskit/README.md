@@ -218,7 +218,8 @@ hygiene (no_std, forbid(unsafe_code)), no_std and wasm32 builds, and
   icalendar 7.3.3 read it (`tests/data/oracle/python.tsv`);
 * robustness: 40,000 random and mutated inputs without a panic, findings
   ordered and capped, JSON on one line; linear time on 16 MB inputs (events,
-  one long line, folds, nesting, unpaired END);
+  one long line, folds, nesting, unpaired END) and in the number of zones,
+  rule parts, dates and events written;
 * cli: check, show, make, checks, exit codes, JSON lines.
 
 `make verify-full` adds `research/icskit/compare.sh` (icalendar re-reads the

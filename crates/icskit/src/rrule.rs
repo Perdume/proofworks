@@ -1,4 +1,5 @@
 //! RRULE values (RFC 5545 §3.3.10): read and checked, not expanded.
+use alloc::collections::BTreeSet;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -84,6 +85,7 @@ pub fn parse_rrule(s: &str) -> Result<Rule, String> {
     let mut count = None;
     let mut until = None;
     let mut parts: Vec<(String, String)> = Vec::new();
+    let mut keys = BTreeSet::new();
     let s = s.trim();
     if s.contains(char::is_control) {
         return Err(String::from("반복 규칙(RRULE)에 줄바꿈이나 탭 같은 제어 문자가 있어요"));
@@ -97,7 +99,7 @@ pub fn parse_rrule(s: &str) -> Result<Rule, String> {
         };
         let k = k.trim().to_ascii_uppercase();
         let v = v.trim();
-        if parts.iter().any(|(p, _)| *p == k) {
+        if !keys.insert(k.clone()) {
             return Err(format!("반복 규칙에 {k}가 두 번 있어요"));
         }
         let up = v.to_ascii_uppercase();

@@ -1,5 +1,5 @@
 //! Components into calendars and events, and every check on the way.
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -293,7 +293,7 @@ pub fn read(bytes: &[u8]) -> Report {
             cals.push(calendar(root, &mut s, &mut st));
         } else if root.name == "VEVENT" {
             loose_lines.add(root.line);
-            loose.events.push(event(root, &[], &mut s, &mut st));
+            loose.events.push(event(root, &BTreeSet::new(), &mut s, &mut st));
         } else {
             loose_lines.add(root.line);
         }
@@ -330,7 +330,7 @@ struct State {
     floating: Count,
     empty_summary: Count,
     other: Count,
-    tz_reported: Vec<String>,
+    tz_reported: BTreeSet<String>,
 }
 
 impl State {
@@ -426,12 +426,10 @@ fn calendar(c: &Component, s: &mut Sink, st: &mut State) -> Calendar {
             }
         }
     }
+    let tz: BTreeSet<&str> = cal.timezones.iter().map(String::as_str).collect();
     for ch in &c.children {
         match ch.name.as_str() {
-            "VEVENT" => {
-                let tz = cal.timezones.clone();
-                cal.events.push(event(ch, &tz, s, st));
-            }
+            "VEVENT" => cal.events.push(event(ch, &tz, s, st)),
             "VTODO" => {
                 cal.todos += 1;
                 st.other.add(ch.line);
@@ -449,11 +447,11 @@ fn calendar(c: &Component, s: &mut Sink, st: &mut State) -> Calendar {
     cal
 }
 
-/// Reads `v`, the value of `p` or one of its values, and reports it when it
-/// is wrong. A `TZID` that has no place there leaves a date to go on with.
-fn read_when(p: &Prop, v: &str, s: &mut Sink) -> Option<When> {
-    let value = p.param("VALUE");
-    match parse_when(v, value, p.param("TZID")) {
+/// Reads `v`, the value of `p` or one of its values, with the `VALUE` and
+/// `TZID` of `p`, and reports it when it is wrong. A `TZID` that has no place
+/// there leaves a date to go on with.
+fn read_when(p: &Prop, v: &str, value: Option<&str>, tzid: Option<&str>, s: &mut Sink) -> Option<When> {
+    match parse_when(v, value, tzid) {
         Ok(w) => Some(w),
         Err(why) => {
             let w = parse_when(v, value, None).ok();
@@ -464,8 +462,8 @@ fn read_when(p: &Prop, v: &str, s: &mut Sink) -> Option<When> {
     }
 }
 
-fn when_of(p: &Prop, s: &mut Sink, st: &mut State, tz: &[String]) -> Option<When> {
-    let w = read_when(p, &p.value, s)?;
+fn when_of(p: &Prop, s: &mut Sink, st: &mut State, tz: &BTreeSet<&str>) -> Option<When> {
+    let w = read_when(p, &p.value, p.param("VALUE"), p.param("TZID"), s)?;
     if let Zone::Tzid(id) = &w.zone {
         zone_check(id, p.line, tz, s, st);
     }
@@ -475,11 +473,10 @@ fn when_of(p: &Prop, s: &mut Sink, st: &mut State, tz: &[String]) -> Option<When
     Some(w)
 }
 
-fn zone_check(id: &str, line: u32, tz: &[String], s: &mut Sink, st: &mut State) {
-    if tz.iter().any(|t| t == id) || st.tz_reported.iter().any(|t| t == id) {
+fn zone_check(id: &str, line: u32, tz: &BTreeSet<&str>, s: &mut Sink, st: &mut State) {
+    if tz.contains(id) || !st.tz_reported.insert(id.to_string()) {
         return;
     }
-    st.tz_reported.push(id.to_string());
     if iana_like(id) {
         s.push(
             Check::MissingVtimezone,
@@ -518,7 +515,7 @@ fn utc_secs(w: &When) -> Option<i64> {
     }
 }
 
-fn event(c: &Component, tz: &[String], s: &mut Sink, st: &mut State) -> Event {
+fn event(c: &Component, tz: &BTreeSet<&str>, s: &mut Sink, st: &mut State) -> Event {
     let mut ev = Event { line: c.line, ..Event::default() };
     for p in &c.props {
         match p.name.as_str() {
@@ -639,11 +636,12 @@ fn event(c: &Component, tz: &[String], s: &mut Sink, st: &mut State) -> Event {
     }
     for name in ["EXDATE", "RDATE"] {
         for p in c.props_named(name) {
-            if p.param("VALUE").is_some_and(|v| v.eq_ignore_ascii_case("PERIOD")) {
+            let (value, tzid) = (p.param("VALUE"), p.param("TZID"));
+            if value.is_some_and(|v| v.eq_ignore_ascii_case("PERIOD")) {
                 continue;
             }
             for v in p.value.split(',') {
-                let Some(w) = read_when(p, v, s) else { continue };
+                let Some(w) = read_when(p, v, value, tzid, s) else { continue };
                 if ev.start.as_ref().is_some_and(|a| a.is_date() != w.is_date()) {
                     s.push(
                         Check::MixedDateTypes,

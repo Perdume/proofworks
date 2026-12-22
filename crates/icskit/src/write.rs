@@ -1,5 +1,6 @@
 //! Writing calendars: [`NewCalendar`] → `.ics` text that phone and PC
 //! calendars import the same way.
+use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -233,7 +234,7 @@ pub fn write(cal: &NewCalendar) -> Result<String, Vec<WriteError>> {
         fold(&mut out, "END:VTIMEZONE");
     }
     let stamp = When::at(cal.stamp.0, cal.stamp.1, Zone::Utc).ics();
-    let mut seen: Vec<(String, u32)> = Vec::new();
+    let mut seen = BTreeMap::new();
     for (i, ev) in cal.events.iter().enumerate() {
         match event_lines(cal, ev, &stamp, &mut seen) {
             Ok(lines) => {
@@ -248,7 +249,7 @@ pub fn write(cal: &NewCalendar) -> Result<String, Vec<WriteError>> {
     if errors.is_empty() { Ok(out) } else { Err(errors) }
 }
 
-fn event_lines(cal: &NewCalendar, ev: &NewEvent, stamp: &str, seen: &mut Vec<(String, u32)>) -> Result<Vec<String>, String> {
+fn event_lines(cal: &NewCalendar, ev: &NewEvent, stamp: &str, seen: &mut BTreeMap<String, u32>) -> Result<Vec<String>, String> {
     let mut l = Vec::with_capacity(16);
     let (start, end): (When, Option<When>) = match ev.span {
         Span::Days { first, last } => {
@@ -277,17 +278,7 @@ fn event_lines(cal: &NewCalendar, ev: &NewEvent, stamp: &str, seen: &mut Vec<(St
     let uid = match ev.uid.as_deref().map(clean_line) {
         Some(u) if !u.trim().is_empty() => escape_text(u.trim()),
         _ => {
-            let key = format!("{}\u{1f}{}", span_key(&ev.span), ev.summary);
-            let n = match seen.iter_mut().find(|(k, _)| *k == key) {
-                Some((_, n)) => {
-                    *n += 1;
-                    *n
-                }
-                None => {
-                    seen.push((key, 0));
-                    0
-                }
-            };
+            let n = seen.entry(format!("{}\u{1f}{}", span_key(&ev.span), ev.summary)).and_modify(|n| *n += 1).or_insert(0);
             stable_uid(&[cal.name.as_deref().unwrap_or(""), &span_key(&ev.span), &ev.summary, &n.to_string()])
         }
     };

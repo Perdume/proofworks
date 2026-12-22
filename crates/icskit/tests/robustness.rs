@@ -4,6 +4,7 @@
 mod common;
 
 use common::*;
+use icskit::{Clock, Date, NewCalendar, NewEvent, Span, Time};
 use std::time::Instant;
 
 fn invariants(input: &[u8]) {
@@ -166,4 +167,59 @@ fn time_is_linear_in_the_input() {
         assert!(ratio < 3.0, "{name}: {ratio:.2}x per MB at 8 times the size");
     }
     println!("linear time: 16 MB inputs cost at most {worst:.2}x per MB of 2 MB ones");
+}
+
+#[test]
+fn time_is_linear_in_the_number_of_entries() {
+    // Entries that are looked up among each other: eight times as many cost
+    // about eight times the time, and 64 times when each is compared with all
+    // the others.
+    let file = |body: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\n{body}END:VCALENDAR\r\n");
+    let event = |lines: &str| format!("BEGIN:VEVENT\r\nUID:1\r\nDTSTAMP:20260301T000000Z\r\n{lines}\r\nEND:VEVENT\r\n");
+    let zoned = |n: usize| -> String { (0..n).map(|i| event(&format!("DTSTART;TZID=Zone {i}:20260302T090000"))).collect() };
+    let list = |n: usize, item: &dyn Fn(usize) -> String| (0..n).map(item).collect::<Vec<_>>();
+    let day = Date::new(2026, 3, 2).unwrap();
+    let time = |f: &dyn Fn()| {
+        let mut best = f64::MAX;
+        for _ in 0..3 {
+            let t = Instant::now();
+            f();
+            best = best.min(t.elapsed().as_secs_f64());
+            if best > 1.0 {
+                break; // no need to measure a second time how slow it is
+            }
+        }
+        best
+    };
+    let read = |s: String| time(&|| drop(std::hint::black_box(icskit::read(s.as_bytes()))));
+    let mut slow = Vec::new();
+    for (name, n, run) in [
+        ("zone names", 10_000, &(|n: usize| read(file(&zoned(n)))) as &dyn Fn(usize) -> f64),
+        ("defined zones", 2_500, &|n: usize| {
+            let zones: String = (0..n).map(|i| format!("BEGIN:VTIMEZONE\r\nTZID:Zone {i}\r\nEND:VTIMEZONE\r\n")).collect();
+            read(file(&(zones + &zoned(n))))
+        }),
+        ("rule parts", 10_000, &|n: usize| {
+            let parts = list(n, &|i| format!("X-{i}=1")).join(";");
+            read(file(&event(&format!("DTSTART;VALUE=DATE:20260302\r\nRRULE:FREQ=DAILY;{parts}"))))
+        }),
+        ("dates with parameters", 10_000, &|n: usize| {
+            let params = list(n, &|i| format!("X-{i}=1")).join(";");
+            read(file(&event(&format!("DTSTART;VALUE=DATE:20260302\r\nEXDATE;{params}:{}", vec!["20260302"; n].join(",")))))
+        }),
+        ("events written", 10_000, &|n: usize| {
+            let mut cal = NewCalendar::new(Clock::seoul(), (day, Time::new(0, 0, 0).unwrap()));
+            cal.events = (0..n).map(|i| NewEvent::new(Span::Days { first: day, last: day }, &format!("일정 {i}"))).collect();
+            time(&|| drop(std::hint::black_box(icskit::write(&cal).unwrap())))
+        }),
+    ] {
+        let (small, large) = (run(n), run(8 * n));
+        println!("linear time: {name}: {n} in {:.1} ms, {} in {:.1} ms", small * 1e3, 8 * n, large * 1e3);
+        // Room for a busy machine and for times too short to compare: where
+        // the time grows with the square, these numbers take seconds.
+        if large >= 20.0 * small + 0.25 {
+            slow.push(format!("{name}: {:.0}x the time for 8x the entries", large / small));
+        }
+    }
+    assert!(slow.is_empty(), "{slow:?}");
 }
