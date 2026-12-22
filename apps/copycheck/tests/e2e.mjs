@@ -2,9 +2,10 @@
 // class in mixed formats and the assignment sheet, read the verdict and the pairs, step through
 // the passages of a pair (marked on both sides), take the sheet out and put it back, add a
 // scanned PDF, add one essay and one scan twice (kept and said, one button leaves one of each),
-// choose a folder of the class, download the Excel file and compare it with the CLI byte for
-// byte, and run the example, also in a browser without DecompressionStream (the page's own
-// inflater). Fails on any network request, console error or page error.
+// choose a folder of the class, give it 12 essays on a form nobody gave (said once, as pairs
+// when asked), download the Excel file and compare it with the CLI byte for byte, and run the
+// example, also in a browser without DecompressionStream (the page's own inflater). Fails on
+// any network request, console error or page error.
 // usage: node e2e.mjs <dist dir> <copycheck binary> <class fixtures dir> [screenshot dir]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -129,6 +130,25 @@ for (const edition of ['copycheck.html', 'copycheck.artifact.html']) {
   if (first !== '2학년 3반/04번/s04.pdf') throw new Error('folder names: ' + first);
   if (!(await page.textContent('#facts')).includes('건너뛴 파일 1개')) throw new Error('the .DS_Store was not skipped');
 
+  // 12 essays on a form nobody gave: its line is said once, not as 66 pairs, unless asked
+  await page.click('#clear-docs');
+  await page.click('#sheet-list button.x');
+  const line = '1. 우리 동네에서 고치고 싶은 것과 그 까닭을 자세히 쓰시오.';
+  await page.setInputFiles('#file-docs', Array.from({ length: 12 }, (_, i) => {
+    const own = Array.from({ length: 90 }, (_, j) => String.fromCharCode(0xac00 + ((i + 1) * 7919 + j * j * 31 + j * 977 * (i + 3)) % 11172)).join('');
+    const f = path.join(tmp, `${String(i + 1).padStart(2, '0')}번.txt`);
+    fs.writeFileSync(f, `${line}\n${own}\n`);
+    return f;
+  }));
+  await headline(page, '여러 파일에 함께 있는 글 1곳');
+  const said = await page.textContent('#common');
+  if (!said.includes('모든 파일 12개') || !said.includes('우리 동네에서 고치고 싶은 것')) throw new Error('common text: ' + said);
+  if (await page.$eval('#verdict', (v) => v.classList.contains('same')) || await page.isVisible('#pairs-box')) throw new Error('a text in 12 files shown as nothing or as pairs');
+  await page.check('#o-common');
+  await headline(page, '같은 구간이 있는 짝 66쌍');
+  if (await page.isVisible('#common-box')) throw new Error('common text shown twice');
+  await page.uncheck('#o-common');
+
   // the example, from a fresh page
   await page.reload();
   await page.click('#try');
@@ -148,4 +168,4 @@ for (const edition of ['copycheck.html', 'copycheck.artifact.html']) {
 }
 await browser.close();
 fs.rmSync(tmp, { recursive: true });
-console.log(`app e2e (Chromium, file://): ${results.join('; ')}; sheet out and back, scanned PDF, one file twice, options, folder, example ok; 0 network requests, 0 console errors`);
+console.log(`app e2e (Chromium, file://): ${results.join('; ')}; sheet out and back, scanned PDF, one file twice, options, folder, a form in 12 files, example ok; 0 network requests, 0 console errors`);

@@ -21,6 +21,8 @@
 #              kept, named apart and said
 #            - handout: a form's page header and footer (docx, hwpx, odt, hwp, PDF) are left out
 #              of one-page PDFs of it
+#            - common: a form 30 essays share and nobody gave is said once, not as 435 pairs; so
+#              is a paragraph in 10 of them, with its files
 #            - properties: simdoc's P25 corpus in random formats and archives = simdoc on the
 #              raw texts, passage for passage; 60 random classes give exactly their planted
 #              copies (as written, spaces removed, other punctuation), whatever the order
@@ -67,7 +69,7 @@ hygiene:
 test:
 	@rm -rf $(T) && mkdir -p $(T)
 	$(CARGO) test -q --release -p copycheck -- --nocapture --test-threads 4 > $(T)/test.log 2>&1 || { tail -60 $(T)/test.log; exit 1; }
-	@grep -oE '\b(fixtures|handout|archive|refusals|outputs|scans|pictures|same files|properties|damage|forged|speed|cli): .*' $(T)/test.log
+	@grep -oE '\b(fixtures|handout|archive|refusals|outputs|scans|pictures|same files|common|properties|damage|forged|speed|cli): .*' $(T)/test.log
 	@grep -E '^test result' $(T)/test.log | awk '{p+=$$4; f+=$$6} END {print "copycheck: " p " tests passed, " f " failed"}'
 
 app:

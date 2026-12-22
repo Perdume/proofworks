@@ -11,12 +11,14 @@
 //! `w + k - 1` normalized characters (19 by default) that two documents share is found,
 //! whatever the spacing and punctuation around it. The assignment handout, a reading passage
 //! or a form everyone filled in is given as *excluded* text: every k-gram of it is removed,
-//! so copying the handout is never a match (P25: 780 of 780 pairs matched without it, 26
+//! so copying the handout is never a match (P25: 780 of 780 pairs matched without it, 24
 //! with it). A pair is shown when it shares at least 2 fingerprints (a single 12-letter
 //! match is usually chance) or any passage of the guaranteed length; a pair whose shared
 //! text all comes from a third document that shares more with each is marked as copied
-//! *through* that document ("다른 글을 거쳐"). Files that are the same byte for byte are said
-//! apart, also when their text cannot be read ([`Check::same_files`]).
+//! *through* that document ("다른 글을 거쳐"). A passage that half of the class shares (a form
+//! nobody gave as excluded text) is said once instead of in every pair ([`common`]), and files
+//! that are the same byte for byte are said apart, also when their text cannot be read
+//! ([`Check::same_files`]).
 //!
 //! It does not judge. It shows that the same passage is there and where; whether quoting or
 //! group work was allowed is the teacher's call.
@@ -33,6 +35,7 @@
 //! ```
 #![deny(unsafe_code)]
 
+pub mod common;
 pub mod input;
 pub mod json;
 pub mod pdf;
@@ -40,6 +43,7 @@ pub mod pdf;
 mod wasm;
 pub mod xlsx;
 
+pub use common::Common;
 pub use input::{Format, LoadError, Loaded};
 pub use simdoc;
 use simdoc::{Corpus, Pair};
@@ -70,11 +74,14 @@ pub struct Options {
     /// A pair is shown when it shares at least this many fingerprints, or any passage of the
     /// guaranteed length (default 2; 1 shows every match).
     pub min_shared: usize,
+    /// A passage in at least this many files is said once ([`Check::common`]) and left out of
+    /// the pairs; 0 never. By default half of the files, at least 6 and at most 10.
+    pub common: Option<usize>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { compare: simdoc::Options::default(), min_shared: 2 }
+        Options { compare: simdoc::Options::default(), min_shared: 2, common: None }
     }
 }
 
@@ -119,6 +126,8 @@ pub struct Check {
     pub docs: Vec<Doc>,
     /// Pairs that share passages, most shared text first (see [`Corpus::pairs`]).
     pub pairs: Vec<Pair>,
+    /// Passages that many files share, left out of the pairs; those most files have first.
+    pub common: Vec<Common>,
     /// The names of files that are the same byte for byte, group by group, compared or not (a
     /// scan handed in by two students has no text to compare). Empty files do not count.
     pub same_files: Vec<Vec<String>>,
@@ -265,6 +274,7 @@ pub fn check(inputs: &[Input], handouts: &[Input], opts: &Options) -> Check {
         corpus: Corpus::new(opts.compare),
         docs: Vec::new(),
         pairs: Vec::new(),
+        common: Vec::new(),
         same_files: Vec::new(),
         skipped: Vec::new(),
         handouts: Vec::new(),
@@ -306,20 +316,29 @@ pub fn check(inputs: &[Input], handouts: &[Input], opts: &Options) -> Check {
             Err(error) => c.skipped.push(Skipped { name, error }),
         }
     }
+    if let Some(n) = common::limit(c.docs.len(), opts) {
+        c.common = common::take_out(&mut c.corpus, n, opts.min_shared);
+    }
     c.pairs = c.corpus.pairs(opts.min_shared);
     c
 }
 
 impl Check {
-    /// Whether no pair shares a passage, no two files are the same and every file was read to
-    /// its end.
+    /// Whether no two files share a passage or are the same, and every file was read to its
+    /// end.
     pub fn ok(&self) -> bool {
         self.pairs.is_empty()
+            && self.common.is_empty()
             && self.same_files.is_empty()
             && self.skipped.is_empty()
             && self.handouts_skipped.is_empty()
             && self.docs.iter().all(|d| d.unread.is_none())
             && self.handouts.iter().all(|h| h.unread.is_none())
+    }
+
+    /// A passage many files share, as the first of them has it.
+    pub fn common_text(&self, p: &Common) -> &str {
+        &self.corpus.text(p.files[0])[p.at.clone()]
     }
 
     /// Whether the two files of a pair are the same byte for byte ([`Check::same_files`]).

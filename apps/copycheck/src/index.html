@@ -67,6 +67,12 @@
     </div>
     <ul class="notes hidden" id="notes"></ul>
 
+    <section class="pairs hidden" id="common-box">
+      <h3>여러 파일에 함께 있는 글 <small>짝으로 세지 않고 한 번만 알려 드려요</small></h3>
+      <p class="small">모두가 받은 글(과제 안내문, 양식)이면 위의 ‘과제 안내문’ 칸에 넣어 주세요. 받은 글이 아니면 함께 베낀 글일 수 있어요.</p>
+      <ul class="common" id="common"></ul>
+    </section>
+
     <section class="pairs" id="pairs-box">
       <h3>같은 구간이 있는 짝 <small>많이 겹친 순서</small></h3>
       <div class="table-wrap">
@@ -98,6 +104,7 @@
       <h3>찾는 방법</h3>
       <div class="opt-grid">
         <label><input type="checkbox" id="o-short"> 짧은 일치도 보기 <span class="hint">지문이 하나뿐인 짧은 일치는 우연일 때가 많아 숨겨요. 켜면 모두 보여요.</span></label>
+        <label><input type="checkbox" id="o-common"> 여러 파일에 함께 있는 글도 짝마다 보기 <span class="hint">끄면 안내문이나 양식처럼 많은 파일에 똑같이 있는 글은 한 번만 알려 드려요</span></label>
         <label><input type="checkbox" id="o-case"> 영어 대문자와 소문자를 다르게 보기 <span class="hint">끄면 Climate와 climate를 같게 봐요</span></label>
         <label><input type="checkbox" id="o-width"> 전각 글자를 다르게 보기 <span class="hint">끄면 ＡＢＣ와 ABC를 같게 봐요</span></label>
       </div>
@@ -109,7 +116,7 @@
         <button class="btn primary" id="get-xlsx" type="button">엑셀 파일로 받기 (.xlsx)</button>
       </div>
       <p class="status" id="get-status" role="status"></p>
-      <p class="small">짝 목록, 같은 구간마다 두 글의 줄과 본문, 과제 파일 목록이 시트별로 들어 있어요.</p>
+      <p class="small">짝 목록, 같은 구간마다 두 글의 줄과 본문, 여러 파일에 함께 있는 글, 과제 파일 목록이 시트별로 들어 있어요.</p>
     </section>
 
     <details class="tech">
@@ -123,7 +130,7 @@
   <section class="how">
     <div>
       <h3>무엇을 찾나요</h3>
-      <p>학생 글끼리 같은 구간이요. 띄어쓰기와 문장부호는 빼고 글자만 비교해서, 띄어쓰기를 지우거나 마침표를 쉼표로 바꾼 문장도 같다고 찾아요. <b>19자 이상 같은 구간은 빠짐없이</b> 찾아요(위노잉 지문, 대학 과제 검사에 쓰는 MOSS와 같은 방식). 셋 이상이 같은 글을 나눠 가졌으면 누구를 거쳤을 수 있는지도 알려 드려요.</p>
+      <p>학생 글끼리 같은 구간이요. 띄어쓰기와 문장부호는 빼고 글자만 비교해서, 띄어쓰기를 지우거나 마침표를 쉼표로 바꾼 문장도 같다고 찾아요. <b>19자 이상 같은 구간은 빠짐없이</b> 찾아요(위노잉 지문, 대학 과제 검사에 쓰는 MOSS와 같은 방식). 셋 이상이 같은 글을 나눠 가졌으면 누구를 거쳤을 수 있는지도 알려 드려요. 많은 파일에 함께 있는 글은 짝마다 세지 않고 한 번만 알려 드려요.</p>
     </div>
     <div>
       <h3>판정은 선생님이</h3>

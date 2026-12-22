@@ -1,5 +1,6 @@
 //! The Excel list (.xlsx, written by ooxml, packed by zipkit): one sheet of pairs, one of the
-//! shared passages, one of the files read and not read, one of how they were compared.
+//! shared passages, one of the passages many files share when there are any, one of the files
+//! read and not read, one of how they were compared.
 //! The same check gives the same bytes (no date, no random name).
 
 use crate::{Check, excerpt, input};
@@ -112,6 +113,20 @@ pub fn workbook(c: &Check) -> Vec<u8> {
         }
     }
 
+    // 여러 파일에 함께 있는 글: said once, not in the pairs
+    if !c.common.is_empty() {
+        w.start_sheet(
+            "여러 파일에 함께 있는 글",
+            SheetOptions { header_rows: 1, text_columns: vec![0, 3], autofilter: true },
+        );
+        header(&mut w, &["글", "글자 수", "파일 수", "파일"]);
+        for p in &c.common {
+            let files: Vec<&str> = p.files.iter().map(|&i| name(i)).collect();
+            let (chars, count, files) = (p.chars.to_string(), p.files.len().to_string(), files.join(", "));
+            w.push_row_styled(&[t(c.common_text(p)), n(&chars), n(&count), t(&files)]);
+        }
+    }
+
     // 과제: every file, read or not
     w.start_sheet("과제 파일", SheetOptions { header_rows: 1, text_columns: vec![0], autofilter: true });
     header(&mut w, &["파일", "형식", "상태", "비교한 글자 수", "같은 구간이 있는 짝", "가장 높은 비율(%)", "알림"]);
@@ -165,6 +180,7 @@ pub fn workbook(c: &Check) -> Vec<u8> {
         (String::from("읽지 못한 파일"), format!("{}개", c.skipped.len())),
         (String::from("일부만 읽은 파일"), format!("{}개", c.docs.iter().filter(|d| d.unread.is_some()).count())),
         (String::from("통째로 똑같은 파일"), format!("{}묶음", c.same_files.len())),
+        (String::from("여러 파일에 함께 있는 글"), format!("{}곳(짝으로 세지 않음)", c.common.len())),
         (String::from("같은 구간이 있는 짝"), format!("{}쌍", c.pairs.len())),
         (
             String::from("찾는 기준"),

@@ -26,6 +26,9 @@ copycheck: 과제 서로 베낀 곳 찾기. 학생 과제 파일끼리 같은 �
                      곳으로 치지 않음. 여러 번 쓸 수 있음
   --min-shared N     같은 지문이 N개보다 적고 19자 이상 같은 구간도 없는 짝은 숨김(기본 2: 지문
                      하나짜리 짧은 일치는 우연일 때가 많음. 1이면 모두 보임)
+  --common N         N개 이상의 파일에 함께 있는 글(--exclude로 주지 않은 양식이나 안내문 따위)은
+                     짝마다 세지 않고 파일 이름과 함께 한 번만 알림. 기본은 파일 수의 절반(6개보다
+                     적으면 6개, 10개보다 많으면 10개). 0이면 짝마다 모두 보임
   -k N               (고급) 비교 단위 글자 수(기본 12)
   -w N               (고급) 창 크기, 단위 개수(기본 8). 찾는 기준 길이는 w + k - 1
   --keep-case        A와 a를 다르게 봄
@@ -33,18 +36,19 @@ copycheck: 과제 서로 베낀 곳 찾기. 학생 과제 파일끼리 같은 �
   --xlsx 파일        짝, 같은 구간, 과제 파일 목록을 엑셀 파일로 씀
   --json             결과를 JSON 한 줄로 씀: input(파일), ok(짝도, 똑같은 파일도, 다 읽지 못한
                      파일도 없음),
-                     findings(통째로 똑같은 파일 묶음마다 copycheck/same-file, 짝마다
-                     copycheck/shared-passage, 다른 글을 거친 짝은 copycheck/shared-via-other,
-                     읽지 못한 파일마다 copycheck/unreadable, 일부만 읽은 파일마다
-                     copycheck/partly-read, 읽지 못한 안내문은 copycheck/handout-unreadable),
-                     이어서 options, docs, skipped, handouts, handouts_skipped, ignored,
-                     same_files, pairs(바이트·UTF-16·정규화 위치와 줄)
+                     findings(통째로 똑같은 파일 묶음마다 copycheck/same-file, 여러 파일에 함께
+                     있는 글마다 copycheck/common-passage, 짝마다 copycheck/shared-passage, 다른
+                     글을 거친 짝은 copycheck/shared-via-other, 읽지 못한 파일마다
+                     copycheck/unreadable, 일부만 읽은 파일마다 copycheck/partly-read, 읽지 못한
+                     안내문은 copycheck/handout-unreadable), 이어서 options, docs, skipped,
+                     handouts, handouts_skipped, ignored, same_files, common,
+                     pairs(바이트·UTF-16·정규화 위치와 줄)
   -h, --help         이 도움말
   -V, --version      버전
 
-종료 코드: 0 = 같은 구간이 있는 짝도 똑같은 파일도 없고 모든 파일을 끝까지 읽음, 1 = 같은 구간이
-있는 짝이나 통째로 똑같은 파일이 있거나 읽지 못한 파일·쪽(스캔한 그림)이 있음, 2 = 사용 오류, 열 수
-없는 파일, 과제 파일이 둘보다 적음
+종료 코드: 0 = 같은 구간이 있는 파일도 똑같은 파일도 없고 모든 파일을 끝까지 읽음, 1 = 같은 구간이
+있는 짝, 여러 파일에 함께 있는 글이나 통째로 똑같은 파일이 있거나 읽지 못한 파일·쪽(스캔한 그림)이
+있음, 2 = 사용 오류, 열 수 없는 파일, 과제 파일이 둘보다 적음
 ";
 
 struct Args {
@@ -60,6 +64,7 @@ fn number(it: &mut dyn Iterator<Item = String>, name: &str) -> Result<usize, Str
     let v = it.next().ok_or_else(|| format!("{name} needs a number"))?;
     match v.parse::<usize>() {
         Ok(n) if (1..=10_000).contains(&n) => Ok(n),
+        Ok(0) if name == "--common" => Ok(0),
         _ => Err(format!("{name}: '{v}' is not a number from 1 to 10000")),
     }
 }
@@ -81,6 +86,7 @@ fn parse(argv: Vec<String>) -> Result<Args, String> {
             "--exclude" => a.exclude.push(it.next().ok_or("--exclude needs a file")?),
             "--xlsx" => a.xlsx = Some(it.next().ok_or("--xlsx needs a file name")?),
             "--min-shared" => a.opts.min_shared = number(&mut it, "--min-shared")?,
+            "--common" => a.opts.common = Some(number(&mut it, "--common")?),
             "-k" => a.opts.compare.k = number(&mut it, "-k")?,
             "-w" => a.opts.compare.w = number(&mut it, "-w")?,
             s if s.starts_with('-') && s != "-" => return Err(format!("unknown option '{s}'")),
@@ -152,17 +158,33 @@ fn text_report(c: &Check, out: &mut dyn Write) -> std::io::Result<()> {
     } else if c.pairs.is_empty() {
         let none = if c.ok() {
             "같은 구간이 있는 짝은 없어요"
+        } else if !c.common.is_empty() {
+            "여러 파일에 함께 있는 글(아래) 말고는 같은 구간이 있는 짝이 없어요"
         } else {
             "읽은 글에는 같은 구간이 있는 짝이 없어요"
         };
         writeln!(out, "과제 {}개를 비교했어요{excluded}. {none}.", c.docs.len())?;
     } else {
-        writeln!(out, "과제 {}개를 비교했어요{excluded}. 같은 구간이 있는 짝 {}쌍:", c.docs.len(), c.pairs.len())?;
+        writeln!(out, "과제 {}개를 비교했어요{excluded}. 같은 구간이 있는 짝 {}쌍.", c.docs.len(), c.pairs.len())?;
     }
     if !c.same_files.is_empty() {
         writeln!(out, "\n통째로 똑같은 파일 {}묶음:", c.same_files.len())?;
         for g in &c.same_files {
             writeln!(out, "   {}", g.join(" = "))?;
+        }
+    }
+    if !c.common.is_empty() {
+        writeln!(
+            out,
+            "\n여러 파일에 함께 있는 글 {}곳(짝으로 세지 않았어요. 모두가 받은 글이면 --exclude로 빼고, 아니면 함께 베낀 글일 수 있어요):",
+            c.common.len()
+        )?;
+        for p in &c.common {
+            writeln!(out, "   {}", json::common_message(c, p))?;
+            if p.files.len() < c.docs.len() {
+                let names: Vec<&str> = p.files.iter().map(|&i| c.docs[i].name.as_str()).collect();
+                writeln!(out, "      {}", names.join(", "))?;
+            }
         }
     }
     for (k, p) in c.pairs.iter().enumerate() {

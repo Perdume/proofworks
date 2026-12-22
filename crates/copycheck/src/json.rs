@@ -4,12 +4,13 @@
 //! {"input":["1반.zip","안내문.hwp"],"ok":false,
 //!  "findings":[{"rule":"copycheck/same-file","severity":"high","message":"…","files":["가.zip/독후감.hwp","나.zip/독후감.hwp"]},
 //!              {"rule":"copycheck/shared-passage","severity":"medium","message":"…","a":0,"b":3,"shared_chars":120}, …],
-//!  "options":{"k":12,"w":8,"guarantee":19,"min_shared":2,"fold_case":true,"fold_width":true,"unicode":"15.1.0"},
+//!  "options":{"k":12,"w":8,"guarantee":19,"min_shared":2,"common":10,"fold_case":true,"fold_width":true,"unicode":"15.1.0"},
 //!  "docs":[{"name":"김민수/독후감.hwp","format":"hwp","encoding":null,"chars":2191,"own_chars":2150,"fingerprints":332,
 //!           "pictures":1,"unread":null,"warnings":[]}, …],
 //!  "skipped":[{"name":"박지아/독후감.jpg","reason":"image","message":"…"}],
 //!  "handouts":[{"name":"안내문.hwp","format":"hwp","chars":96,"unread":null}],"handouts_skipped":[],"ignored":2,
 //!  "same_files":[["가.zip/독후감.hwp","나.zip/독후감.hwp"]],
+//!  "common":[{"chars":43,"files":[0,1,2,4,5,7,8,9,11,12],"at":[0,101],"at16":[0,55],"line":1}],
 //!  "pairs":[{"a":0,"b":3,"shared_fingerprints":14,"shared_chars":120,"shared_a":120,"shared_b":120,
 //!            "len_a":2150,"len_b":2210,"score_a":0.0558,"score_b":0.0543,"via":null,"also_in":0,
 //!            "identical":false,"same_file":false,"longest":120,
@@ -17,14 +18,16 @@
 //!                      "a_line":4,"b_line":12,"a_norm":[100,220],"b_norm":[1650,1770]}]}, …]}
 //! ```
 //!
-//! `same_files` are the files that are the same byte for byte, compared or not.
+//! `same_files` are the files that are the same byte for byte, compared or not. `common` are
+//! the passages that at least `options.common` files share, said once and left out of the pairs;
+//! `at`, `at16` and `line` say where the first of the files has the passage.
 //! `unread` says in words what of a file could not be read, so was not compared (scanned pages,
 //! a photo of the essay); `pictures` counts the pictures in it, whose letters are never read.
 //! Offsets are UTF-8 bytes (`a`, `b`) and UTF-16 code units (`a16`, `b16`, for JavaScript
 //! strings) into the text that was compared; lines count from 1. With `texts`, a last field
 //! `"texts"` holds those texts (the page shows the passages in them).
 
-use crate::{Check, Options, Skipped};
+use crate::{Check, Common, Options, Skipped, common, excerpt};
 use simdoc::json::{Offsets, escape};
 use std::fmt::Write;
 
@@ -72,15 +75,22 @@ pub fn pair_message(c: &Check, p: &simdoc::Pair) -> String {
     m
 }
 
+/// `10개 파일에 함께 있는 글, 120자: “…”`.
+pub fn common_message(c: &Check, p: &Common) -> String {
+    let all = if p.files.len() == c.docs.len() { "모든 파일" } else { "파일" };
+    format!("{all} {}개에 함께 있는 글, {}자: “{}”", p.files.len(), p.chars, excerpt(c.common_text(p), 60))
+}
+
 fn skipped_message(s: &Skipped) -> String {
     format!("{}: {}", s.name, s.error.message_ko())
 }
 
 /// One finding per group of files that are the same byte for byte (`copycheck/same-file`), per
-/// pair (`copycheck/shared-passage`, or `copycheck/shared-via-other` when
-/// the shared text came through a third document), per file not read
-/// (`copycheck/unreadable`) or read in part (`copycheck/partly-read`), and per excluded file
-/// not read (`copycheck/handout-unreadable`: its text was not left out).
+/// passage that many files share (`copycheck/common-passage`), per pair
+/// (`copycheck/shared-passage`, or `copycheck/shared-via-other` when the shared text came
+/// through a third document), per file not read (`copycheck/unreadable`) or read in part
+/// (`copycheck/partly-read`), and per excluded file not read (`copycheck/handout-unreadable`:
+/// its text was not left out).
 pub fn findings(c: &Check) -> Vec<String> {
     let mut out = Vec::new();
     for g in &c.same_files {
@@ -89,6 +99,15 @@ pub fn findings(c: &Check) -> Vec<String> {
             "high",
             &format!("파일이 통째로 똑같아요: {}", g.join(", ")),
             &format!("\"files\":{}", names(g)),
+        ));
+    }
+    for p in &c.common {
+        let files: Vec<String> = p.files.iter().map(|&i| c.docs[i].name.clone()).collect();
+        out.push(finding(
+            "copycheck/common-passage",
+            "medium",
+            &common_message(c, p),
+            &format!("\"files\":{},\"chars\":{}", names(&files), p.chars),
         ));
     }
     for p in &c.pairs {
@@ -165,11 +184,12 @@ pub fn report(c: &Check, texts: bool) -> String {
     let mut s = String::new();
     let _ = write!(
         s,
-        "{{\"options\":{{\"k\":{},\"w\":{},\"guarantee\":{},\"min_shared\":{},\"fold_case\":{},\"fold_width\":{},\"unicode\":\"{}\"}},\"docs\":[",
+        "{{\"options\":{{\"k\":{},\"w\":{},\"guarantee\":{},\"min_shared\":{},\"common\":{},\"fold_case\":{},\"fold_width\":{},\"unicode\":\"{}\"}},\"docs\":[",
         o.k,
         o.w,
         o.guarantee(),
         c.options.min_shared.max(1),
+        common::limit(c.docs.len(), &c.options).map_or(String::from("null"), |n| n.to_string()),
         o.fold_case,
         o.fold_width,
         simdoc::UNICODE_VERSION
@@ -217,8 +237,25 @@ pub fn report(c: &Check, texts: bool) -> String {
     s.push_str("],\"handouts_skipped\":");
     skipped_list(&mut s, &c.handouts_skipped);
     let same: Vec<String> = c.same_files.iter().map(|g| names(g)).collect();
-    let _ = write!(s, ",\"ignored\":{},\"same_files\":[{}],\"pairs\":[", c.ignored, same.join(","));
+    let _ = write!(s, ",\"ignored\":{},\"same_files\":[{}],\"common\":[", c.ignored, same.join(","));
     let offs: Vec<Offsets> = (0..c.corpus.len()).map(|i| Offsets::new(c.corpus.text(i))).collect();
+    for (n, p) in c.common.iter().enumerate() {
+        if n > 0 {
+            s.push(',');
+        }
+        let at = &offs[p.files[0]];
+        let ((from, line), (to, _)) = (at.at(p.at.start), at.at(p.at.end));
+        let files: Vec<String> = p.files.iter().map(usize::to_string).collect();
+        let _ = write!(
+            s,
+            "{{\"chars\":{},\"files\":[{}],\"at\":[{},{}],\"at16\":[{from},{to}],\"line\":{line}}}",
+            p.chars,
+            files.join(","),
+            p.at.start,
+            p.at.end
+        );
+    }
+    s.push_str("],\"pairs\":[");
     for (n, p) in c.pairs.iter().enumerate() {
         if n > 0 {
             s.push(',');
@@ -314,7 +351,7 @@ fn bool_field(o: &str, key: &str) -> Option<bool> {
     }
 }
 
-/// The page's options: `{"min_shared": 2, "k": 12, "w": 8, "keep_case": false,
+/// The page's options: `{"min_shared": 2, "common": 0, "k": 12, "w": 8, "keep_case": false,
 /// "keep_width": false, "texts": true}`; missing or out-of-range fields keep the defaults.
 /// Returns the options and whether the texts are wanted.
 pub fn parse_options(o: &str) -> (Options, bool) {
@@ -323,6 +360,7 @@ pub fn parse_options(o: &str) -> (Options, bool) {
     if let Some(n) = number_field(o, "min_shared").filter(|&n| ok(n)) {
         opts.min_shared = n;
     }
+    opts.common = number_field(o, "common").filter(|&n| n == 0 || ok(n));
     if let Some(n) = number_field(o, "k").filter(|&n| ok(n)) {
         opts.compare.k = n;
     }

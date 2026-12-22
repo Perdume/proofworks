@@ -27,7 +27,10 @@ normalized characters or more is found, spaces and punctuation aside), [`doctext
 비교한다. 스캔한 쪽이 섞인 PDF나 이름만 적고 손글씨 사진을 넣은 문서는 "일부만 읽은 파일"로 알리고, 그런 파일이 있으면
 "짝이 없어요"를 초록색으로 보여 주지 않는다. 두 학생이 낸 파일이 통째로 똑같으면 스캔한 PDF나 사진처럼 글자를 읽지 못하는
 파일이라도 "통째로 똑같은 파일"로 알려 준다. 학생마다 압축파일 하나씩이면 `20101 김하나.zip/독후감.hwp`처럼 압축파일 이름을
-앞에 붙여 누구 것인지 알 수 있다. **엑셀 파일로 받기**는 짝 목록, 같은 구간마다 두 글의 줄과 본문, 과제 파일 목록을 시트별로 준다.
+앞에 붙여 누구 것인지 알 수 있다. 안내문 칸에 넣지 않은 양식이나 안내문처럼 많은 파일(파일 수의 절반, 6~10개)에 똑같이
+있는 글은 짝마다 세지 않고 "여러 파일에 함께 있는 글"로 파일 이름과 함께 한 번만 알려 준다. 받은 글이 아니라면 그 학생들이
+함께 베낀 글일 수 있다. **엑셀 파일로 받기**는 짝 목록, 같은 구간마다 두 글의 줄과 본문, 여러 파일에 함께 있는 글, 과제 파일
+목록을 시트별로 준다.
 
 판정은 하지 않는다. "같은 문장이 있다"는 사실과 위치만 보여 주고, 인용·공동 조사·흔한 표현인지는 교사가 두 글을 보고
 판단한다. 인터넷이나 다른 학교 글과는 비교하지 않는다.
@@ -35,15 +38,17 @@ normalized characters or more is found, spaces and punctuation aside), [`doctext
 명령줄:
 
 ```sh
-copycheck --exclude 안내문.hwp 과제/                 # 폴더의 과제끼리 (종료 코드 0 없음, 1 짝, 똑같은 파일이나 다 못 읽은 파일 있음, 2 오류)
+copycheck --exclude 안내문.hwp 과제/                 # 폴더의 과제끼리 (종료 코드 0 없음, 1 같은 글, 똑같은 파일이나 다 못 읽은 파일 있음, 2 오류)
 copycheck --exclude 안내문.hwpx 3반.zip --xlsx 결과.xlsx  # 압축파일 그대로, 엑셀로도
 copycheck --min-shared 1 *.hwp                       # 지문 하나짜리 짧은 일치까지
+copycheck --common 0 과제/                           # 여러 파일에 함께 있는 글도 짝마다
 copycheck --text 01번.pdf                            # 비교하는 글(파일에서 읽어 낸 본문)
 ```
 
 `--json`(화면이 받는 것과 같은 JSON, CLI.md 형식: 짝마다 `copycheck/shared-passage`, 다른 글을 거친 짝은
-`copycheck/shared-via-other`, 통째로 똑같은 파일은 `copycheck/same-file`, 못 읽은 파일은 `copycheck/unreadable`, 일부만 읽은
-파일은 `copycheck/partly-read`), `--keep-case`, `--keep-width`, `-k`, `-w`.
+`copycheck/shared-via-other`, 여러 파일에 함께 있는 글은 `copycheck/common-passage`, 통째로 똑같은 파일은
+`copycheck/same-file`, 못 읽은 파일은 `copycheck/unreadable`, 일부만 읽은 파일은 `copycheck/partly-read`), `--keep-case`,
+`--keep-width`, `-k`, `-w`.
 
 ## What it reads
 
@@ -76,10 +81,17 @@ or a passage of 19 characters or more (`--min-shared`); its passages are the max
 mapped back to the original text (bytes, UTF-16 for the page, lines). A pair whose shared text is
 all also in a third essay that shares more with each of them is marked as going through it.
 
+A passage that at least half of the files share (never fewer than 6, never more than 10 needed;
+`--common N`, 0 for never) is said once with its files and then left out like excluded text, as
+MOSS ignores a passage in more than 10 files. 30 essays on one form that nobody gave as an
+excluded file would otherwise be 435 pairs, with the real copies somewhere among them. The P25
+essays without their prompt: 780 pairs with `--common 0`; by default the prompt once and the
+same 24 pairs as with the prompt excluded.
+
 ## Gates
 
 `make verify`: hygiene, `cargo test --release` (fixtures in 10 formats, the class as an archive,
-16 refusals, scans with a stamped line, photos of an essay, one file from two students, P25 in random formats = simdoc, 60 random classes = their planted copies, 3,000
+16 refusals, scans with a stamped line, photos of an essay, one file from two students, a form nobody gave, P25 in random formats = simdoc, 60 random classes = their planted copies, 3,000
 mutated files, a forged 4 GB entry, speed, the CLI), the page fresh and under 1.5 MB, and its
 WASM in Node = the CLI (JSON and workbook bytes). `make verify-full` adds the oracle
 (LibreOffice and python-hwpx), a rebuild of the WASM and pages, and Chromium end to end (see the
@@ -90,7 +102,7 @@ Makefile).
 - No web or database search: only the essays given are compared with each other.
 - A copy shorter than 19 normalized characters may be missed; a paraphrase (same meaning, other
   words) is not found.
-- A passage everyone wrote the same way without the sheet (a quotation all were told to use) is a
-  pair until that text is given as an excluded file.
+- A passage that few of the files share the same way (a quotation five were told to use) is a pair
+  until that text is given as an excluded file.
 - The engine is 1.06 MB of WebAssembly; the page carries it zlib-compressed (0.45 MB) and
   inflates it with `DecompressionStream`, or with its own inflater where there is none.

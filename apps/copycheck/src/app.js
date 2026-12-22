@@ -177,8 +177,8 @@ $('try').addEventListener('click', () => {
 });
 
 // ---- options
-const opts = (extra) => Object.assign({ min_shared: $('o-short').checked ? 1 : 2, keep_case: $('o-case').checked, keep_width: $('o-width').checked }, extra || {});
-['o-short', 'o-case', 'o-width'].forEach((id) => $(id).addEventListener('change', () => { if (meta) run(); }));
+const opts = (extra) => Object.assign({ min_shared: $('o-short').checked ? 1 : 2, common: $('o-common').checked ? 0 : undefined, keep_case: $('o-case').checked, keep_width: $('o-width').checked }, extra || {});
+['o-short', 'o-common', 'o-case', 'o-width'].forEach((id) => $(id).addEventListener('change', () => { if (meta) run(); }));
 
 let timer = null;
 const ready = () => lists.docs.length >= 2 || (lists.docs.length === 1 && /\.zip$/i.test(lists.docs[0].name));
@@ -248,15 +248,16 @@ function render(m) {
   const keep = meta && cur.pair >= 0 ? [name(meta.pairs[cur.pair].a), name(meta.pairs[cur.pair].b)].join('\n') : null;
   meta = m;
   $('result').classList.remove('hidden');
-  const n = m.pairs.length, same = m.same_files.length, part = m.docs.filter((d) => d.unread);
+  const n = m.pairs.length, same = m.same_files.length, common = m.common.length, part = m.docs.filter((d) => d.unread);
+  const found = [n && `같은 구간이 있는 짝 ${n}쌍`, same && `통째로 똑같은 파일 ${same}묶음`, common && `여러 파일에 함께 있는 글 ${common}곳`].filter(Boolean);
   // green only when nothing is shared and everything was read
   $('verdict').classList.toggle('same', m.ok);
-  $('headline').textContent = n ? `같은 구간이 있는 짝 ${n}쌍` : same ? `통째로 똑같은 파일 ${same}묶음` : m.docs.length < 2 ? `읽은 과제가 ${m.docs.length}개뿐이라 비교하지 못했어요`
-    : m.ok ? '같은 구간이 있는 짝이 없어요' : '읽은 글에는 같은 구간이 있는 짝이 없어요';
+  $('headline').textContent = found[0] || (m.docs.length < 2 ? `읽은 과제가 ${m.docs.length}개뿐이라 비교하지 못했어요`
+    : m.ok ? '같은 구간이 있는 짝이 없어요' : '읽은 글에는 같은 구간이 있는 짝이 없어요');
   const facts = [`<li>과제 ${m.docs.length}개 비교</li>`];
   if (m.handouts.length) facts.push(`<li>안내문 ${m.handouts.length}개는 빼고</li>`);
-  if (same && !n && m.docs.length > 1) facts.push('<li>같은 구간이 있는 짝은 없음</li>');
-  if (same && n) facts.push(`<li class="warn">통째로 똑같은 파일 ${same}묶음</li>`);
+  if (found.length && !n && m.docs.length > 1) facts.push('<li>같은 구간이 있는 짝은 없음</li>');
+  for (const f of found.slice(1)) facts.push(`<li class="warn">${f}</li>`);
   if (m.skipped.length) facts.push(`<li class="warn">읽지 못한 파일 ${m.skipped.length}개</li>`);
   if (part.length) facts.push(`<li class="warn">일부만 읽은 파일 ${part.length}개</li>`);
   if (m.ignored) facts.push(`<li>건너뛴 파일 ${m.ignored}개(.DS_Store 같은 숨은 파일, 폴더)</li>`);
@@ -271,9 +272,15 @@ function render(m) {
   for (const d of m.docs) if (d.warnings.length) notes.push(`${d.name}: ${d.warnings.join(' ')}`);
   const pics = m.docs.filter((d) => d.pictures && !d.unread);
   if (pics.length) notes.push(`그림이 든 파일 ${pics.length}개는 글자만 비교했어요. 그림 속 글자는 읽지 못해요: ${pics.slice(0, 5).map((d) => `${d.name}(${pictures(d)})`).join(', ')}${pics.length > 5 ? ` 외 ${pics.length - 5}개` : ''}`);
-  if (n && !m.handouts.length && !lists.sheet.length) notes.push('과제 안내문을 넣지 않았어요. 모두가 받은 안내문·읽기 자료를 넣으면 그 글과 같은 부분은 빼고 찾아요.');
+  if (n && !common && !m.handouts.length && !lists.sheet.length) notes.push('과제 안내문을 넣지 않았어요. 모두가 받은 안내문·읽기 자료를 넣으면 그 글과 같은 부분은 빼고 찾아요.');
   $('notes').innerHTML = notes.map((t) => `<li>${esc(t)}</li>`).join('');
   $('notes').classList.toggle('hidden', !notes.length);
+  $('common-box').classList.toggle('hidden', !common);
+  $('common').innerHTML = m.common.map((c) => {
+    const all = c.files.length === m.docs.length;
+    return `<li><b>${all ? '모든 파일' : '파일'} ${c.files.length}개 · ${c.chars.toLocaleString()}자</b>“${esc(excerpt(m.texts[c.files[0]].slice(c.at16[0], c.at16[1]), 200))}”` +
+      (all ? '' : `<small>${esc(c.files.map(name).join(', '))}</small>`) + '</li>';
+  }).join('');
   $('pairs-box').classList.toggle('hidden', !n);
   $('pairs').innerHTML = m.pairs.map((p, i) =>
     `<tr data-p="${i}" tabindex="0"><td class="n">${i + 1}</td><td>${esc(name(p.a))}</td><td>${esc(name(p.b))}</td>` +

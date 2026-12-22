@@ -172,8 +172,15 @@ fn text_and_options() {
     assert!(field(&base, "options").starts_with("{\"k\":12,\"w\":8"), "{base}");
     assert!(field(&k, "options").starts_with("{\"k\":20,\"w\":4"), "{k}");
     let all = out(&run(&["--json", "--min-shared", "1", &a, &b], None));
-    assert!(field(&all, "options").contains("\"min_shared\":1"));
+    assert!(field(&all, "options").contains("\"min_shared\":1,\"common\":null"));
+    // the prompt that three of three files have is said once only when asked for
+    let files = ["class/s01.txt", "class/s05.txt", "class/s07.txt"].map(path);
+    let three = |args: &[&str]| out(&run(&[args, &files.each_ref().map(String::as_str)].concat(), None));
+    let (pairs, once) = (three(&[]), three(&["--common", "3"]));
+    assert!(pairs.contains("같은 구간이 있는 짝 3쌍") && !pairs.contains("함께 있는 글"), "{pairs}");
+    assert!(once.contains("여러 파일에 함께 있는 글 1곳") && once.contains("모든 파일 3개에 함께 있는 글"), "{once}");
+    assert_eq!(three(&["--common", "0"]), pairs);
     println!(
-        "cli: --text = the library's text for .hwp, PDF, CP949 and ODT, a scanned PDF refused; -k, -w, --min-shared reach the options"
+        "cli: --text = the library's text for .hwp, PDF, CP949 and ODT, a scanned PDF refused; -k, -w, --min-shared, --common reach the options"
     );
 }
