@@ -56,7 +56,7 @@ copycheck --text 01번.pdf                            # 비교하는 글(파일�
 |---|---|
 | `.docx`, `.hwpx`, `.odt` | unzipped with zipkit, read by doctext with tracked changes accepted (said): paragraphs with their list labels, table rows (cells joined by tabs), footnotes and endnotes after the body; headers and footers left out (the same on every student's copy of a template) |
 | `.hwp` (HWP 5.0) | hwp5read: the same block model; a password, distribution (배포용) or DRM document is refused with hwp5read's reason |
-| `.pdf` | pdfpages + pdftext, wired as in doccompare (`src/pdf.rs`): lines joined into paragraphs, running headers, footers and page numbers left out (said); a page that is a picture (a scan, a photo of handwriting), bare or with a stamped line on it (a scanner app's mark, a fax header, a typed name: under 100 letters on less than 3 % of a page its images cover by two fifths or more), is left out and said; a PDF of nothing but such pages, a locked or broken one is refused with its reason |
+| `.pdf` | pdfpages + pdftext, wired as in doccompare (`src/pdf.rs`): lines joined into paragraphs, a page set in columns read a column at a time, running headers, footers and page numbers left out (said); a page that is a picture (a scan, a photo of handwriting), bare or with a stamped line on it (a scanner app's mark, a fax header, a typed name: under 100 letters on less than 3 % of a page its images cover by two fifths or more), is left out and said; a PDF of nothing but such pages, a locked or broken one is refused with its reason |
 | pictures in a document | counted and said: letters in them are not read; a document with under 100 letters beside its pictures is marked as read in part (a name line and a photo of the essay) |
 | `.txt` | hanenc: UTF-8, UTF-16, CP949 |
 | `.html`, `.hml`, `.ipynb` | the text without its markup, which every student's file has alike (`src/markup.rs`): what a web page shows (the answers a learning platform exports, a page a word processor saved; not its title), the paragraphs, tables and notes of Hangul's XML file, and what was typed into the cells of a notebook, not its outputs |
@@ -92,10 +92,10 @@ same 24 pairs as with the prompt excluded.
 ## Gates
 
 `make verify`: hygiene, `cargo test --release` (fixtures in 11 formats, the class as an archive,
-23 refusals, scans with a stamped line, photos of an essay, web pages, HML and notebooks without
-their markup, one file from two students, a form nobody gave, P25 in random formats = simdoc, 60
-random classes = their planted copies, 3,900 mutated files, a forged 4 GB entry, speed, the CLI),
-the page fresh and under 1.5 MB, and its WASM in Node = the CLI (JSON and workbook bytes). `make
+23 refusals, scans with a stamped line, photos of an essay, PDFs set in columns, web pages, HML
+and notebooks without their markup, one file from two students, a form nobody gave, P25 in random
+formats = simdoc, 60 random classes = their planted copies, 4,200 mutated files, a forged 4 GB
+entry, speed, the CLI), the page fresh and under 1.5 MB, and its WASM in Node = the CLI (JSON and workbook bytes). `make
 verify-full` adds the oracle (LibreOffice and python-hwpx), a rebuild of the WASM and pages, and
 Chromium end to end (see the Makefile).
 
@@ -106,5 +106,7 @@ Chromium end to end (see the Makefile).
   words) is not found.
 - A passage that few of the files share the same way (a quotation five were told to use) is a pair
   until that text is given as an excluded file.
+- Columns in a PDF are told by the order it was painted in (pdftext's `columns`): a page that was
+  painted across them, line by line, is read across them.
 - The engine is 1.06 MB of WebAssembly; the page carries it zlib-compressed (0.45 MB) and
   inflates it with `DecompressionStream`, or with its own inflater where there is none.

@@ -10,6 +10,7 @@ essays with planted copies):
   NAME.html        LibreOffice's web page of the text
   NAME.hwpx        python-hwpx: one paragraph per line
   scan.pdf         a one-page PDF holding only a picture, as a scanner makes (no text)
+  ../columns.pdf   LibreOffice's PDF export of s01 set in two columns under its title
 
 The .hwp files are written by the crate's own test (hwp5read's format writer):
 COPYCHECK_WRITE_HWP=1 cargo test -p copycheck --release --test fixtures.
@@ -17,6 +18,7 @@ COPYCHECK_WRITE_HWP=1 cargo test -p copycheck --release --test fixtures.
 usage: make_fixtures.py [DIR]     (default: crates/copycheck/tests/data/class;
                                    needs soffice and python-hwpx, see requirements.txt)
 """
+import html
 import os
 import shutil
 import subprocess
@@ -42,6 +44,21 @@ def write_hwpx(lines, path):
     for line in lines:
         d.add_paragraph(line)
     d.save(path)
+
+
+def write_columns_odt(lines, path):
+    """A flat ODT: the first line across the page, the rest in two columns 8 mm apart."""
+    para = lambda l: f'<text:p>{html.escape(l)}</text:p>'
+    ns = ' '.join(f'xmlns:{p}="urn:oasis:names:tc:opendocument:xmlns:{u}:1.0"' for p, u in (
+        ('office', 'office'), ('style', 'style'), ('text', 'text'), ('fo', 'xsl-fo-compatible')))
+    open(path, 'w', encoding='utf-8').write(
+        f'<?xml version="1.0" encoding="UTF-8"?>\n<office:document {ns} office:version="1.2" '
+        'office:mimetype="application/vnd.oasis.opendocument.text"><office:automatic-styles>'
+        '<style:style style:name="S" style:family="section"><style:section-properties>'
+        '<style:columns fo:column-count="2" fo:column-gap="0.8cm"/></style:section-properties></style:style>'
+        f'</office:automatic-styles><office:body><office:text>{para(lines[0])}'
+        f'<text:section text:style-name="S" text:name="S">{"".join(map(para, lines[1:]))}</text:section>'
+        '</office:text></office:body></office:document>\n')
 
 
 def write_scan_pdf(path):
@@ -81,6 +98,11 @@ def main():
             for fmt in ('docx', 'odt', 'pdf', 'html'):
                 soffice(src, fmt, tmp, infilter='Text (encoded):UTF8,LF,,,')
                 shutil.copy(os.path.join(tmp, f'{name}.{fmt}'), os.path.join(out, f'{name}.{fmt}'))
+        src = os.path.join(tmp, 'columns.fodt')
+        lines = open(os.path.join(out, 's01.txt'), encoding='utf-8').read().split('\n')
+        write_columns_odt([l for l in lines if l.strip()], src)
+        soffice(src, 'pdf', tmp)
+        shutil.copy(os.path.join(tmp, 'columns.pdf'), os.path.join(out, '..', 'columns.pdf'))
     write_scan_pdf(os.path.join(out, 'scan.pdf'))
     print(f'make_fixtures: {len(NAMES)} texts written as .cp949.txt, .docx, .odt, .pdf, .html, .hwpx in {out}')
 

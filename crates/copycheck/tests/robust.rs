@@ -1,9 +1,9 @@
 //! Damaged files, forged archives and speed.
 //!
-//! - damage: 3,900 mutated copies of the class files (text, CP949, Word, ODT, PDF, scanned
-//!   PDF, .hwpx, .hwp, .html, .hml, .ipynb and a ZIP archive of the class), each read alone,
-//!   compared with a good essay and given as the assignment sheet: no panic, every file read or
-//!   refused.
+//! - damage: 4,200 mutated copies of the class files (text, CP949, Word, ODT, PDF, a PDF in
+//!   columns, scanned PDF, .hwpx, .hwp, .html, .hml, .ipynb and a ZIP archive of the class), each
+//!   read alone, compared with a good essay and given as the assignment sheet: no panic, every
+//!   file read or refused.
 //! - forged archive: an entry that claims 4 GB is refused as too big, the rest is read.
 //! - speed: P25 (40 essays of about 2,200 characters) in mixed formats; 120 essays of about
 //!   4,000 characters; two theses of 400,000 characters with 20 shared passages.
@@ -69,6 +69,7 @@ fn damaged_files_never_panic() {
         ("docx", class_file("s01", "docx")),
         ("odt", class_file("s01", "odt")),
         ("pdf", class_file("s01", "pdf")),
+        ("pdf", read("columns.pdf")),
         ("pdf", read("class/scan.pdf")),
         ("hwpx", class_file("s01", "hwpx")),
         ("hwp", class_file("s01", "hwp")),

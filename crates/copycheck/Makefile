@@ -18,6 +18,8 @@
 #            - scans and pictures: pages that are pictures with a scanner's mark, a fax header
 #              or a name line on them are never compared as text; a name line and a photo is
 #              read in part, in every format
+#            - columns: essays and an assignment sheet in PDFs of 2 and 3 columns are the same
+#              essays in .docx and the same sheet; LibreOffice's page letter for letter
 #            - markup: essays in Moodle's and Word's web pages, .hml and .ipynb share only what
 #              was copied, never a tag; links and .mht files are refused
 #            - same files: one file from two students (two archives, two folders, two scans) is
@@ -29,7 +31,7 @@
 #            - properties: simdoc's P25 corpus in random formats and archives = simdoc on the
 #              raw texts, passage for passage; 60 random classes give exactly their planted
 #              copies (as written, spaces removed, other punctuation), whatever the order
-#            - damage (3,900 mutated files, no panic), an archive entry that claims 4 GB,
+#            - damage (4,200 mutated files, no panic), an archive entry that claims 4 GB,
 #              speed (P25, 120 essays, two theses of 400,000 characters)
 #            - the command line: help, exit codes, folders, standard input, --json, --xlsx,
 #              --text, options
@@ -72,7 +74,7 @@ hygiene:
 test:
 	@rm -rf $(T) && mkdir -p $(T)
 	$(CARGO) test -q --release -p copycheck -- --nocapture --test-threads 4 > $(T)/test.log 2>&1 || { tail -60 $(T)/test.log; exit 1; }
-	@grep -oE '\b(fixtures|handout|archive|refusals|outputs|scans|pictures|markup|same files|common|properties|damage|forged|speed|cli): .*' $(T)/test.log
+	@grep -oE '\b(fixtures|handout|archive|refusals|outputs|scans|pictures|columns|markup|same files|common|properties|damage|forged|speed|cli): .*' $(T)/test.log
 	@grep -E '^test result' $(T)/test.log | awk '{p+=$$4; f+=$$6} END {print "copycheck: " p " tests passed, " f " failed"}'
 
 app:

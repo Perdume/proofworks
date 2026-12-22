@@ -43,7 +43,7 @@ fn a_line_stamped_on_a_scan_is_not_the_essay() {
         photo + &show(60.0, 780.0, 14.0, name),
         scan() + &show(40.0, 822.0, 9.0, fax) + &show(420.0, 12.0, 9.0, MARK) + &show(290.0, 24.0, 9.0, "- 1 -"),
     ] {
-        assert_eq!(input::load(&pdf(&[page.clone()])).err(), Some(LoadError::PdfScanned), "{page}");
+        assert_eq!(input::load(&pdf(std::slice::from_ref(&page))).err(), Some(LoadError::PdfScanned), "{page}");
     }
     println!("scans: a scanner's mark, a fax header or a name line on a picture of a page is no text to compare");
 }

@@ -2,7 +2,8 @@
 
 - `make_fixtures.py`: writes the test class (`crates/copycheck/tests/data/class/`) in every
   format from its UTF-8 texts: CP949 text, LibreOffice's .docx, .odt, PDF and .html, python-hwpx's
-  .hwpx, and a scanned PDF with no text. The .hwp files come from hwp5read's writer
+  .hwpx, and a scanned PDF with no text; and one essay as a PDF in two columns (`columns.pdf`,
+  one folder up). The .hwp files come from hwp5read's writer
   (`COPYCHECK_WRITE_HWP=1 cargo test -p copycheck --release --test fixtures`).
 - `oracle.py`: the text copycheck reads against LibreOffice, python-hwpx and the source texts;
   random classes made by LibreOffice and python-hwpx give the same pairs in every format

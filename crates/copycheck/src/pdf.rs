@@ -65,13 +65,11 @@ pub fn read(bytes: &[u8]) -> Result<Read, LoadError> {
         pages.push(PageLines {
             letters: t.glyphs.iter().filter(|g| g.ch.is_alphanumeric()).count(),
             ink: ink / (width * height).abs().max(1.0),
-            cover: t.image_cover,
-            scanned: t.scanned,
-            glyphs: t.glyphs,
+            text: t,
             lines,
+            parts: Vec::new(),
             tables,
             width,
-            segments: t.segments,
         });
     }
     let scanned = picture_pages(&pages);
@@ -82,9 +80,13 @@ pub fn read(bytes: &[u8]) -> Result<Read, LoadError> {
     if pages.iter().all(|p| p.lines.is_empty()) {
         return Err(if scanned.is_empty() { LoadError::PdfEmpty } else { LoadError::PdfScanned });
     }
-    let pictures = pages.iter().filter(|p| !p.lines.is_empty() && p.cover >= 0.05).count();
+    let pictures = pages.iter().filter(|p| !p.lines.is_empty() && p.text.image_cover >= 0.05).count();
     let (running, headers, footers) = drop_running_lines(&mut pages);
-    let blocks = paragraphs(&pages, breaks_inside_words(&pdf));
+    let drawn_spaces = breaks_inside_words(&pdf) || draws_spaces(&pages);
+    for p in &mut pages {
+        p.parts = pdftext::columns(&p.text, std::mem::take(&mut p.lines), &p.tables);
+    }
+    let blocks = paragraphs(&pages, drawn_spaces);
     Ok(Read { doc: Doc { blocks, ..Doc::default() }, pages: n, scanned, pictures, unmapped, running, headers, footers })
 }
 
@@ -260,21 +262,25 @@ fn font(pdf: &pdfpages::Doc, d: &Dict) -> FontInput {
 // ---- lines -> paragraphs and tables
 
 struct PageLines {
-    glyphs: Vec<pdftext::Glyph>,
+    text: pdftext::PageText,
+    /// The lines that run across the page, until its running lines are out.
     lines: Vec<pdftext::Line>,
+    /// Then the same in the order they are read in: each column to its end.
+    parts: Vec<pdftext::Part>,
     tables: Vec<pdftext::Table>,
     /// The page's width (media box).
     width: f32,
-    /// Ruling lines (for the grid of a table).
-    segments: Vec<pdftext::Seg>,
     /// Letters and digits on the page.
     letters: usize,
     /// The share of the page its letters take up (size x advance).
     ink: f32,
-    /// The share of the page its images cover.
-    cover: f32,
-    /// Images and no glyph at all.
-    scanned: bool,
+}
+
+impl PageLines {
+    /// Its lines in reading order.
+    fn read(&self) -> impl Iterator<Item = &pdftext::Line> {
+        self.parts.iter().flat_map(|q| &q.lines)
+    }
 }
 
 /// Most letters a stamped line, a fax header or a typed name line leave on a scanned page.
@@ -287,13 +293,14 @@ const STAMP: usize = 100;
 /// makes any two scans 100 % the same. A picture that lies just as large behind a page full of
 /// text is a background: such pages are text.
 fn picture_pages(pages: &[PageLines]) -> Vec<usize> {
-    let background: Vec<f32> = pages.iter().filter(|p| p.letters >= STAMP).map(|p| p.cover).collect();
+    let cover = |p: &PageLines| p.text.image_cover;
+    let background: Vec<f32> = pages.iter().filter(|p| p.letters >= STAMP).map(cover).collect();
     let picture = |p: &PageLines| {
-        p.scanned
-            || (p.cover >= 0.4
+        p.text.scanned
+            || (cover(p) >= 0.4
                 && p.letters < STAMP
                 && p.ink < 0.03
-                && !background.iter().any(|c| (c - p.cover).abs() < 0.02))
+                && !background.iter().any(|c| (c - cover(p)).abs() < 0.02))
     };
     (1..).zip(pages).filter(|(_, p)| picture(p)).map(|(i, _)| i).collect()
 }
@@ -425,7 +432,7 @@ fn first_word(p: &PageLines, l: &pdftext::Line) -> f32 {
             }
             continue;
         }
-        if let Some(gl) = p.glyphs.get(g as usize) {
+        if let Some(gl) = p.text.glyphs.get(g as usize) {
             if gl.ch.is_whitespace() {
                 // a space the producer drew
                 if x0.is_some() {
@@ -454,7 +461,7 @@ fn hangul(c: char) -> bool {
 fn tight_gap(pages: &[PageLines]) -> f32 {
     let mut gaps: Vec<f32> = Vec::new();
     for p in pages {
-        for l in p.lines.iter().filter(|l| l.dir == 0) {
+        for l in p.read().filter(|l| l.dir == 0) {
             let cs: Vec<char> = l.text.chars().collect();
             for i in 1..cs.len().saturating_sub(1) {
                 if cs[i] == ' ' && l.chars.get(i) == Some(&u32::MAX) && hangul(cs[i - 1]) && hangul(cs[i + 1]) {
@@ -475,7 +482,7 @@ fn tight_gap(pages: &[PageLines]) -> f32 {
 /// The gap at the space pdftext put at `i` (between characters `i - 1` and `i + 1`), against
 /// the font size.
 fn gap(p: &PageLines, l: &pdftext::Line, i: usize) -> Option<f32> {
-    let glyph = |i: usize| l.chars.get(i).and_then(|&g| p.glyphs.get(g as usize));
+    let glyph = |i: usize| l.chars.get(i).and_then(|&g| p.text.glyphs.get(g as usize));
     let (a, b) = (glyph(i - 1)?, glyph(i + 1)?);
     let size = a.size.max(b.size);
     (size > 0.0).then(|| (b.x - (a.x + a.adv)) / size)
@@ -502,7 +509,7 @@ fn line_text(p: &PageLines, l: &pdftext::Line, tight: f32) -> String {
 
 /// The first and last glyph of a line (dir 0): its characters as drawn, a drawn space included.
 fn ends(p: &PageLines, l: &pdftext::Line) -> (Option<char>, Option<char>) {
-    let ch = |g: Option<&u32>| g.and_then(|&g| p.glyphs.get(g as usize)).map(|g| g.ch);
+    let ch = |g: Option<&u32>| g.and_then(|&g| p.text.glyphs.get(g as usize)).map(|g| g.ch);
     (ch(l.chars.first()), ch(l.chars.last()))
 }
 
@@ -512,7 +519,7 @@ fn ink_x1(p: &PageLines, l: &pdftext::Line) -> f32 {
     l.chars
         .iter()
         .rev()
-        .filter_map(|&g| p.glyphs.get(g as usize))
+        .filter_map(|&g| p.text.glyphs.get(g as usize))
         .find(|g| !g.ch.is_whitespace())
         .map_or(l.bbox.x1, |g| g.x + g.adv)
 }
@@ -524,7 +531,7 @@ fn first_chunk(p: &PageLines, l: &pdftext::Line) -> f32 {
     let (mut x0, mut x1) = (None, 0.0f32);
     let mut closing = false; // after a syllable: only closing marks go with it
     for &g in &l.chars {
-        let Some(gl) = p.glyphs.get(g as usize) else {
+        let Some(gl) = p.text.glyphs.get(g as usize) else {
             if x0.is_some() {
                 break;
             }
@@ -549,7 +556,7 @@ fn first_chunk(p: &PageLines, l: &pdftext::Line) -> f32 {
 
 /// The advance of a space the producer drew at the end of a line (dir 0).
 fn trailing_space(p: &PageLines, l: &pdftext::Line) -> Option<f32> {
-    let g = p.glyphs.get(*l.chars.last()? as usize)?;
+    let g = p.text.glyphs.get(*l.chars.last()? as usize)?;
     g.ch.is_whitespace().then_some(g.adv)
 }
 
@@ -602,7 +609,7 @@ fn cells_again(p: &PageLines, t: &pdftext::Table, tight: f32, mid_word: bool) ->
     const TOL: f32 = 1.5;
     let b = t.bbox;
     let (mut xs, mut ys) = (Vec::new(), Vec::new());
-    for s in &p.segments {
+    for s in &p.text.segments {
         let (lo_x, hi_x, lo_y, hi_y) = (s.x0.min(s.x1), s.x0.max(s.x1), s.y0.min(s.y1), s.y0.max(s.y1));
         if hi_y - lo_y < 0.5 && hi_x - lo_x > 3.0 {
             let y = (s.y0 + s.y1) / 2.0;
@@ -639,7 +646,7 @@ fn cells_again(p: &PageLines, t: &pdftext::Table, tight: f32, mid_word: bool) ->
         }
     }
     let mut bins: Vec<Vec<&pdftext::Glyph>> = vec![Vec::new(); nr * nc];
-    for g in p.glyphs.iter().filter(|g| g.dir == 0) {
+    for g in p.text.glyphs.iter().filter(|g| g.dir == 0) {
         let (cx, cy) = (g.x + g.adv / 2.0, g.y + 0.25 * g.size);
         if cx < xs[0] || cx >= xs[nc] || cy > ys[0] || cy <= ys[nr] {
             continue;
@@ -723,6 +730,13 @@ fn breaks_inside_words(pdf: &pdfpages::Doc) -> bool {
     has(b"LibreOffice") || has(b"OpenOffice")
 }
 
+/// Whether the producer draws the space a line broke at: then a line with no space at its end
+/// broke inside a word (`기간` + `을` is `기간을`).
+fn draws_spaces(pages: &[PageLines]) -> bool {
+    let at_end = |p: &PageLines, l: &pdftext::Line| ends(p, l).1 == Some(' ') && l.text.trim_end() != l.text;
+    pages.iter().any(|p| p.lines.iter().any(|l| l.dir == 0 && at_end(p, l)))
+}
+
 /// Whether a paragraph's text ends a sentence (`.`, `?`, `!`, then closing marks).
 fn ends_sentence(t: &str) -> bool {
     let t = t.trim_end_matches(|c: char| c.is_whitespace() || ")]}\"'”’」』".contains(c));
@@ -770,20 +784,73 @@ fn push_table(out: &mut Vec<Block>, new: Block, continues: bool, mid_word: bool)
     old.rows.extend(rows);
 }
 
+/// What is read to its end before the next: a page, or one column of it.
+struct Sheet<'a> {
+    page: &'a PageLines,
+    lines: Vec<&'a pdftext::Line>,
+    tables: Vec<&'a pdftext::Table>,
+    /// Where its text begins and ends across the page.
+    left: f32,
+    right: f32,
+    /// It takes up where the one before broke off: a new page, the next column.
+    goes_on: bool,
+}
+
+fn sheets(pages: &[PageLines]) -> Vec<Sheet<'_>> {
+    // the text column: from the leftmost to the rightmost line of the document (a last page of
+    // short lines has the same margins)
+    let edges = |p: &PageLines, l: &pdftext::Line| (l.dir == 0).then(|| (l.bbox.x0, ink_x1(p, l)));
+    let widest = |(a, z): (f32, f32), (b, y): (f32, f32)| (a.min(b), z.max(y));
+    let none = (f32::INFINITY, f32::NEG_INFINITY);
+    let (left, right) = pages.iter().flat_map(|p| p.read().filter_map(move |l| edges(p, l))).fold(none, widest);
+    // a document of short lines never reaches its right margin: take it as wide as the left
+    // one (when the text is on the left half of the page)
+    let page_width = pages.iter().map(|p| p.width).fold(0.0f32, f32::max);
+    let right = if left.is_finite() && left < page_width / 2.0 { right.max(page_width - left) } else { right };
+    let mut out = Vec::new();
+    for page in pages {
+        let holds = |q: &pdftext::Part, t: &pdftext::Table| q.lines.iter().any(|l| inside(&l.bbox, &t.bbox));
+        let home = |t| page.parts.iter().position(|q| holds(q, t)).unwrap_or(0);
+        let homes: Vec<usize> = page.tables.iter().map(home).collect();
+        let column = |q: &pdftext::Part| q.lines.iter().filter_map(|l| edges(page, l)).fold(none, widest);
+        // columns are as wide as the widest beside them: the last one may be of short lines
+        let columns = page.parts.iter().filter(|q| q.column).map(column);
+        let width = columns.map(|(a, z)| z - a).fold(0.0f32, f32::max);
+        for (i, q) in page.parts.iter().enumerate() {
+            let (left, right) = if q.column { (column(q).0, column(q).0 + width) } else { (left, right) };
+            let here = |h: &usize| *h == i;
+            let elsewhere =
+                |l: &pdftext::Line| page.tables.iter().zip(&homes).any(|(t, h)| !here(h) && inside(&l.bbox, &t.bbox));
+            out.push(Sheet {
+                page,
+                lines: q.lines.iter().filter(|l| !elsewhere(l)).collect(),
+                tables: page.tables.iter().zip(&homes).filter(|(_, h)| here(h)).map(|(t, _)| t).collect(),
+                left,
+                right,
+                goes_on: i == 0 || (q.column && page.parts[i - 1].column),
+            });
+        }
+    }
+    out
+}
+
 /// The line before, as paragraphs are made.
 #[derive(Clone, Copy)]
 struct Prev {
     /// Its box, ending where its ink ends.
     bbox: BBox,
     size: f32,
-    page: usize,
+    /// The sheet it is on, and that one's margins.
+    sheet: usize,
+    left: f32,
+    right: f32,
     /// Its last glyph (a drawn space included).
     last: Option<char>,
     /// The advance of a space drawn at its end.
     space: Option<f32>,
 }
 
-fn paragraphs(pages: &[PageLines], breaks_inside_words: bool) -> Vec<Block> {
+fn paragraphs(pages: &[PageLines], drawn_spaces: bool) -> Vec<Block> {
     let mut out: Vec<Block> = Vec::new();
     let mut cur: Option<(String, usize)> = None; // text, lines in it
     let flush = |out: &mut Vec<Block>, cur: &mut Option<(String, usize)>| {
@@ -795,30 +862,13 @@ fn paragraphs(pages: &[PageLines], breaks_inside_words: bool) -> Vec<Block> {
     };
     let mut prev: Option<Prev> = None;
     let tight = tight_gap(pages);
-    // a producer that draws the space a line broke at broke a line with no space at the end
-    // inside a word: `기간` + `을` is `기간을`
-    let drawn_spaces = breaks_inside_words
-        || pages.iter().any(|p| {
-            p.lines.iter().filter(|l| l.dir == 0).any(|l| ends(p, l).1 == Some(' ') && l.text.trim_end() != l.text)
-        });
-    // the text column: from the leftmost to the rightmost line of the document (a last page of
-    // short lines has the same margins)
-    let all = || pages.iter().flat_map(|p| p.lines.iter()).filter(|l| l.dir == 0);
-    let left = all().map(|l| l.bbox.x0).fold(f32::INFINITY, f32::min);
-    let right = pages
-        .iter()
-        .flat_map(|p| p.lines.iter().filter(|l| l.dir == 0).map(move |l| ink_x1(p, l)))
-        .fold(f32::NEG_INFINITY, f32::max);
-    // a document of short lines never reaches its right margin: take it as wide as the left
-    // one (when the text is on the left half of the page)
-    let page_width = pages.iter().map(|p| p.width).fold(0.0f32, f32::max);
-    let right = if left.is_finite() && left < page_width / 2.0 { right.max(page_width - left) } else { right };
+    let sheets = sheets(pages);
     // the distance between two lines of one paragraph: a low one among the distances between
     // lines in a row of one size, outside tables (most may be between paragraphs)
     let mut pitches: Vec<f32> = Vec::new();
-    for p in pages {
-        let body: Vec<&pdftext::Line> =
-            p.lines.iter().filter(|l| l.dir == 0 && !p.tables.iter().any(|t| inside(&l.bbox, &t.bbox))).collect();
+    for s in &sheets {
+        let body: Vec<&&pdftext::Line> =
+            s.lines.iter().filter(|l| l.dir == 0 && !s.tables.iter().any(|t| inside(&l.bbox, &t.bbox))).collect();
         for w in body.windows(2) {
             let (size, d) = (w[0].size.max(1.0), w[0].bbox.y0 - w[1].bbox.y0);
             if (w[1].size - w[0].size).abs() <= 0.15 * size && d > 0.5 * size && d < 3.0 * size {
@@ -828,29 +878,30 @@ fn paragraphs(pages: &[PageLines], breaks_inside_words: bool) -> Vec<Block> {
     }
     pitches.sort_by(f32::total_cmp);
     let pitch = pitches.get(pitches.len() / 10).copied();
-    // the last block came from the end of the page before (a table there may go on here)
-    let mut page_end_table = false;
-    for (pi, p) in pages.iter().enumerate() {
-        let mut done = vec![false; p.tables.len()];
-        // nothing of this page out yet
+    // the last block came from the end of the sheet before (a table there may go on here)
+    let mut sheet_end_table = false;
+    for (si, s) in sheets.iter().enumerate() {
+        let p = s.page;
+        let mut done = vec![false; s.tables.len()];
+        // nothing of this sheet out yet
         let mut fresh = true;
-        let continued = page_end_table;
+        let continued = sheet_end_table && s.goes_on;
         let table = |out: &mut Vec<Block>, cur: &mut Option<(String, usize)>, t: &pdftext::Table, fresh: &mut bool| {
             flush(out, cur);
             push_table(out, table_block(p, t, tight, drawn_spaces), *fresh && continued, drawn_spaces);
             *fresh = false;
         };
-        for l in &p.lines {
-            if let Some(k) = p.tables.iter().position(|t| inside(&l.bbox, &t.bbox)) {
+        for l in &s.lines {
+            if let Some(k) = s.tables.iter().position(|t| inside(&l.bbox, &t.bbox)) {
                 if !done[k] {
-                    table(&mut out, &mut cur, &p.tables[k], &mut fresh);
+                    table(&mut out, &mut cur, s.tables[k], &mut fresh);
                     done[k] = true;
                 }
                 prev = None;
                 continue;
             }
             // tables above this line that held no text line come first
-            for (k, t) in p.tables.iter().enumerate() {
+            for (k, t) in s.tables.iter().enumerate() {
                 if !done[k] && t.bbox.y0 >= l.bbox.y1 {
                     table(&mut out, &mut cur, t, &mut fresh);
                     done[k] = true;
@@ -862,7 +913,7 @@ fn paragraphs(pages: &[PageLines], breaks_inside_words: bool) -> Vec<Block> {
                 continue;
             }
             let joins = match (&cur, prev) {
-                (Some(c), Some(Prev { bbox: pb, size: ps, page: ppi, space: pl, .. })) if l.dir == 0 => {
+                (Some(c), Some(Prev { bbox: pb, size: ps, space: pl, right, .. })) if l.dir == 0 => {
                     let size = ps.max(l.size);
                     let same_size = (l.size - ps).abs() <= 0.15 * ps.max(1.0);
                     let would_fit = if drawn_spaces {
@@ -878,7 +929,7 @@ fn paragraphs(pages: &[PageLines], breaks_inside_words: bool) -> Vec<Block> {
                     } else {
                         pb.x1 + 0.3 * size + first_word(p, l) <= right + 0.5 * size
                     };
-                    let gap_ok = if ppi == pi {
+                    let gap_ok = if prev.is_some_and(|p| p.sheet == si) {
                         let d = pb.y0 - l.bbox.y0;
                         match pitch {
                             Some(m) if m <= 1.9 * size => d > 0.0 && d <= m * 1.35 + 1.0,
@@ -888,11 +939,12 @@ fn paragraphs(pages: &[PageLines], breaks_inside_words: bool) -> Vec<Block> {
                             None => d > 0.0 && d <= 2.0 * size,
                         }
                     } else {
-                        // over a page break the gap says nothing: a paragraph goes on unless
-                        // the page ended with a full stop
+                        // over a page or column break the gap says nothing: a paragraph goes
+                        // on unless the page ended with a full stop
                         !ends_sentence(&c.0)
                     };
-                    let indented = c.1 >= 2 && l.bbox.x0 > left + 0.8 * size && pb.x0 <= left + 0.5 * size;
+                    let flush_left = prev.is_some_and(|p| pb.x0 <= p.left + 0.5 * size);
+                    let indented = c.1 >= 2 && l.bbox.x0 > s.left + 0.8 * size && flush_left;
                     same_size && !would_fit && gap_ok && !indented && !starts_item(text)
                 }
                 _ => false,
@@ -920,24 +972,26 @@ fn paragraphs(pages: &[PageLines], breaks_inside_words: bool) -> Vec<Block> {
             prev = (l.dir == 0).then(|| Prev {
                 bbox: BBox { x1: ink_x1(p, l), ..l.bbox },
                 size: l.size,
-                page: pi,
+                sheet: si,
+                left: s.left,
+                right: s.right,
                 last: ends(p, l).1,
                 space: trailing_space(p, l),
             });
         }
         let mut last_table = false;
-        for (k, t) in p.tables.iter().enumerate() {
+        for (k, t) in s.tables.iter().enumerate() {
             if !done[k] {
                 table(&mut out, &mut cur, t, &mut fresh);
                 prev = None;
                 last_table = true;
             }
         }
-        // a table whose lines were the last on the page also ends it
+        // a table whose lines were the last on the sheet also ends it
         if !last_table {
             last_table = matches!(out.last(), Some(Block::Table(_))) && cur.is_none() && prev.is_none() && !fresh;
         }
-        page_end_table = last_table;
+        sheet_end_table = last_table;
     }
     flush(&mut out, &mut cur);
     for b in &mut out {
