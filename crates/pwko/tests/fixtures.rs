@@ -180,7 +180,9 @@ fn korean_patterns_are_not_searched_in_the_zxcvbn_profile() {
         );
     }
     // ... and on ASCII, where both profiles count unmatched characters the
-    // same, the Korean patterns can only make a password cheaper to guess.
+    // same, the Korean patterns make none of these dearer. Not a rule: zxcvbn's
+    // search drops a cover when one of fewer matches ends at the same character
+    // for less, though the dropped one can be the cheaper way to go on.
     let k = Pwko::new();
     for p in CASES.iter().map(|c| c.password).filter(|p| p.is_ascii()) {
         assert!(k.check(p).guesses <= pw.check(p).guesses * (1.0 + 1e-9), "{p}");

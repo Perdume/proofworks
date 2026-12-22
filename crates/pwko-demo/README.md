@@ -32,9 +32,9 @@ Input that is not UTF-8 and options that cannot be read give
 ## Gate
 
 `make verify.pwko-demo`: hygiene (`unsafe` only in `src/wasm.rs`), the
-operations' tests (`check` is the CLI's report for 40 reviewed passwords;
+operations' tests (`check` is the CLI's report for 46 reviewed passwords;
 `apps/pwko/tests/golden.json` is what the engine gives today), the wasm32
 build, `apps/pwko/build.py --check` and the node tests on the engine inside
 the committed pages and on a fresh build. `make verify-full.pwko-demo` adds
 the Chromium test of both pages (`apps/pwko/tests/e2e.js`). The module is
-654 KB with custom sections stripped (the word lists are 384 KB of it).
+655 KB with custom sections stripped (the word lists are 385 KB of it).

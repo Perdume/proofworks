@@ -129,7 +129,7 @@ does not, 2 on a usage error. The command line follows [CLI.md](../../CLI.md).
 
 ## Word lists and where they come from
 
-Embedded with `include_str!`, 384 KB in all. No list of leaked or collected
+Embedded with `include_str!`, 385 KB in all. No list of leaked or collected
 passwords is used, directly or to rank anything.
 
 | File | Words | Source | License |
@@ -185,16 +185,24 @@ passwords against a list of leaked ones.
   of tables, a look-ahead parse instead of an automaton) gave the keys of all
   11,172 syllables 가..힣 and the decoding of 3,000 random key strings; pwko
   agrees on every one, both ways.
-- **fixtures**: 37 reviewed Korean passwords (`tests/fixtures.rs`) give their
-  score range and their findings at the expected spans with the expected
-  words; the zxcvbn profile never reports a Korean pattern; on ASCII the
-  Korean profile never estimates more guesses than the zxcvbn profile; the
-  word lists are clean (no duplicates, Hangul only, spellings in lowercase).
+- **fixtures**: 53 reviewed passwords (`tests/fixtures.rs`) give their score
+  range and their findings at the expected spans with the expected words;
+  2,700 Korean words and names typed in English mode are found with a capital
+  first letter, in capitals and with each of seven letters after them; 66
+  words for a password score 0 alone and at most 2 with ten usual endings
+  (`1!`, `123`, `2024`); the zxcvbn profile never reports a Korean pattern;
+  the word lists are clean (no duplicates, Hangul only, spellings in
+  lowercase). On the reviewed ASCII passwords the Korean profile estimates no
+  more guesses than the zxcvbn profile. That is not a rule: zxcvbn's search
+  drops a cover when one of fewer matches ends at the same character for
+  less, so a pattern only the Korean profile knows can cost a little more
+  further on (`01012345678wkdakcl`: 10^11.30 guesses, 10^11.18 in the zxcvbn
+  profile).
 - **robustness**: 20,000 random and mutated passwords (Hangul, jamo,
   conjoining jamo, emoji, controls, every plane) in both profiles: no panic,
   the sequence covers exactly the scored characters, every finding is a known
   rule inside the password, the JSON is one valid line, the same input gives
-  the same report. 18 inputs built to be slow (repeats, l33t-heavy strings,
+  the same report. 19 inputs built to be slow (repeats, l33t-heavy strings,
   100 Hangul syllables, walks) take at most ~15 ms, and a 7 MB password costs
   what its first 100 characters cost plus one pass to count them.
 - **cli**: check (text, `--json`, `--min-score`, `--zxcvbn`, standard
@@ -209,11 +217,11 @@ equal-cost ties; the Python decoder re-makes both recordings and agrees on
 
 ## Size
 
-The library is about 4,200 lines of Rust (with the generated keyboard
-graphs and the shared command-line module) and 384 KB of word lists. The demo's
-WebAssembly module (pwko-demo, which is pwko plus the exports) is 654 KB
+The library is about 4,300 lines of Rust (with the generated keyboard
+graphs and the shared command-line module) and 385 KB of word lists. The demo's
+WebAssembly module (pwko-demo, which is pwko plus the exports) is 655 KB
 with custom sections stripped; the single-file page with it in base64 is
-896 KB.
+902 KB.
 
 ## Limits
 
@@ -229,8 +237,10 @@ with custom sections stripped; the single-file page with it in base64 is
   where some Windows input methods show ㄳ). Other layouts (3-beolsik) are not
   modelled.
 - Dates follow zxcvbn (years 1000-2050, reference year 2017) and, in the
-  Korean profile, Korean order and Korean date words; a birthday counts as
-  one of 366 days in 20 years however old the person is.
+  Korean profile, Korean order and Korean date words. A birthday with its
+  year counts 365 guesses for every year between it and 2017, at least 20
+  years (`19900315` 9,855, `19500315` 24,455), though someone who knows how
+  old the person is needs far fewer; month and day alone count 366.
 - Matching is on Unicode scalar values: a decomposed Hangul syllable
   (conjoining jamo, as macOS may send it) is counted character by character.
 

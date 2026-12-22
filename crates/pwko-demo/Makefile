@@ -7,9 +7,9 @@
 #              exported functions); bundle depends on workspace crates only
 #              (checked by the root Makefile)
 #   test       cargo test: `check` gives exactly the findings and report of
-#              `pwko check --json` for the 40 reviewed passwords, decode,
+#              `pwko check --json` for the 46 reviewed passwords, decode,
 #              encode, rules, about, bad input and options as error metadata,
-#              the result frame; apps/pwko/tests/golden.json (59 requests) is
+#              the result frame; apps/pwko/tests/golden.json (65 requests) is
 #              what the engine gives today
 #   wasm       crates/pwko-demo builds for wasm32-unknown-unknown
 #   dist       apps/pwko/build.py --check: both committed pages are what the

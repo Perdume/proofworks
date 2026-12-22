@@ -15,10 +15,13 @@
 #               2-beolsik decoder gave the keys of all 11,172 syllables 가..힣
 #               and the decoding of 3,000 random key strings, and pwko agrees
 #               on every one
-#             - fixtures: 37 reviewed Korean passwords (Hangul typed in English
-#               mode, names, birthdays, phone and resident numbers, keyboard
-#               walks, Hangul sequences) give their score range and findings;
-#               the word lists are clean
+#             - fixtures: 53 reviewed passwords (Hangul typed in English mode,
+#               names, birthdays, phone and resident numbers, keyboard walks,
+#               Hangul sequences, words for a password) give their score range
+#               and findings; 2,700 words and names typed in English mode are
+#               found in capitals and with letters after them; 66 words for a
+#               password stay below 3 with the usual endings; the word lists
+#               are clean
 #             - robustness: 20,000 random and mutated passwords in both
 #               profiles: no panic, the sequence covers exactly the scored
 #               characters, findings inside, JSON one valid line; inputs built
