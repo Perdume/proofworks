@@ -561,6 +561,9 @@ pub fn roster_xlsx(run: &Run) -> Result<(Vec<u8>, usize), Error> {
             .iter()
             .enumerate()
             .map(|(i, c)| {
+                if c.above && r > ro.first && i != target {
+                    return (String::new(), None);
+                }
                 let mut v = if text_like { plain_int(&c.text) } else { number(c).filter(|_| plainly(&c.text)) };
                 if v.is_none() && Some(i) == ro.cols.amount && !c.text.is_empty() {
                     v = crate::table::amount_text(&c.text).map(|a| a.to_string());
@@ -608,5 +611,34 @@ pub fn roster_xlsx(run: &Run) -> Result<(Vec<u8>, usize), Error> {
             .collect();
         w.push_row(&cells);
     }
-    Ok((zip(w.finish())?, added))
+    let mut pkg = w.finish();
+    let merged = merged_down(ro, target);
+    if !merged.is_empty() {
+        let all = format!("</sheetData><mergeCells count=\"{}\">{}</mergeCells>", merged.len(), merged.concat());
+        for p in pkg.parts.iter_mut().filter(|p| p.name.starts_with("xl/worksheets/")) {
+            p.data = String::from_utf8_lossy(&p.data).replacen("</sheetData>", &all, 1).into_bytes();
+        }
+    }
+    Ok((zip(pkg)?, added))
+}
+
+/// The cells of the list that are merged down over several rows, for the saved roster: a name over
+/// two rows is one person next month too. Not in the column that takes the learned names, where
+/// each person has a cell.
+fn merged_down(ro: &crate::table::Roster, target: usize) -> Vec<String> {
+    let shift = 1 + usize::from(ro.header.is_none());
+    let mut out = Vec::new();
+    for c in (0..ro.names.len()).filter(|&c| c != target) {
+        let above = |r: &usize| ro.grid[*r].get(c).is_some_and(|x| x.above);
+        let mut r = ro.first;
+        while r < ro.grid.len() {
+            let last = (r + 1..ro.grid.len()).take_while(above).last().unwrap_or(r);
+            if last > r {
+                let col = ooxml::col_name(c);
+                out.push(format!("<mergeCell ref=\"{col}{}:{col}{}\"/>", r + shift, last + shift));
+            }
+            r = last + 1;
+        }
+    }
+    out
 }

@@ -703,6 +703,13 @@ fn cell<'a>(rows: &'a [Vec<Cell>], r: usize, c: Option<usize>) -> Option<&'a Cel
     rows.get(r)?.get(c?)
 }
 
+/// What a column holds in row `r` and in the rows below that go on with it. A cell merged down over
+/// them counts once.
+fn lines(rows: &[Vec<Cell>], r: usize, goes_on: impl Fn(usize) -> bool, c: Option<usize>) -> Vec<&Cell> {
+    let all = (r..rows.len()).take_while(|&l| l == r || goes_on(l));
+    all.filter_map(|l| cell(rows, l, c).filter(|x| (l == r || !x.above) && !x.text.is_empty())).collect()
+}
+
 fn empty_row(r: &[Cell]) -> bool {
     r.iter().all(|c| c.text.is_empty())
 }
@@ -916,6 +923,20 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
     let at = |r: usize, c: Option<usize>| cell(rows, r, c).map(|x| x.text.as_str()).unwrap_or_default();
     let sum = |r: usize, c: Option<usize>| cell(rows, r, c).filter(|x| !blank(x)).map_or(Some(0), amount);
     let paid = cols.inc.or(cols.amount);
+    // an amount merged down over several rows is one amount, and the rows are the lines of its text,
+    // unless each has a date of its own; a row without money under a merged date is such a line too
+    let goes_on = |r: usize| {
+        let filled = |c: Option<usize>| cell(rows, r, c).filter(|x| !blank(x));
+        let money = [paid, cols.out].map(|c| filled(c).map(|x| (x.above, sum(r, c) != Some(0))));
+        let has = |above: bool, moves: bool| money.contains(&Some((above, moves)));
+        let (own_day, day_above) =
+            filled(cols.date).map_or((false, false), |x| (!x.above && date(x).is_some(), x.above));
+        !own_day && !has(false, true) && (has(true, true) || day_above && !has(false, false))
+    };
+    let goes_on: Vec<bool> = (0..rows.len()).map(goes_on).collect();
+    let lines = |r: usize, c: Option<usize>| -> Vec<&str> {
+        lines(rows, r, |l| goes_on[l], c).into_iter().map(|x| x.text.as_str()).collect()
+    };
     let went = directions(rows, &data, cols.kind);
     let kinds = || data.iter().copied().zip(went.iter().copied());
     let told = kinds().any(|(r, way)| way.is_some() && cell(rows, r, cols.date).and_then(date).is_some());
@@ -923,7 +944,7 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
     // the cells that may speak of 취소 or 환불
     let mut said: Vec<usize> = cols.kind.into_iter().chain(cols.who).chain(cols.memo).collect();
     said.extend(&who_cands);
-    let undone = |r: usize| said.iter().map(|&c| at(r, Some(c))).find(|t| norm::undone(t));
+    let undone = |r: usize| said.iter().flat_map(|&c| lines(r, Some(c))).find(|t| norm::undone(t));
     // what two rows of one deposit have in common, in two downloads that overlap
     let balance = f(SRole::Balance);
     let same: Vec<usize> =
@@ -935,7 +956,7 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
     let mut backs: Vec<(usize, String, i64, bool)> = Vec::new();
     let (mut withdrawals, mut skipped, mut in_total) = (0, 0, 0i64);
     let mut period: Option<(String, String)> = None;
-    for (r, way) in kinds() {
+    for (r, way) in kinds().filter(|&(r, _)| !goes_on[r]) {
         let row = &rows[r];
         let mut day = cell(rows, r, cols.date).and_then(date);
         if let Some(d) = &mut day
@@ -996,7 +1017,7 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
         match did {
             Move::In(a) => {
                 in_total += a;
-                let (who, memo) = (String::new(), String::from(at(r, cols.memo)));
+                let (who, memo) = (String::new(), String::new());
                 deposits.push(Deposit { row: r + 1, date: day.clone(), who, memo, amount: a, doubt: None });
             }
             Move::Out(a) => {
@@ -1035,7 +1056,9 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
         cols.who = col.map(|x| x.0).filter(|&c| Some(c) != cols.memo);
     }
     for d in &mut deposits {
-        d.who = String::from(at(d.row - 1, cols.who));
+        let mut who = lines(d.row - 1, cols.who).into_iter();
+        d.who = String::from(who.next().unwrap_or_default());
+        d.memo = lines(d.row - 1, cols.memo).into_iter().chain(who).collect::<Vec<_>>().join(" ");
         if undone(d.row - 1).is_some() {
             d.doubt = Some(String::from("취소나 환불 같은 말이 있어 낸 돈인지 확인이 필요해요"));
         }
@@ -1044,7 +1067,8 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
     let newest_first = deposits.first().zip(deposits.last()).is_some_and(|(a, b)| a.date > b.date);
     let when = |date: &str, row: usize| (String::from(date), if newest_first { usize::MAX - row } else { row });
     for (r, day, a, surely) in backs {
-        let texts: Vec<&str> = said.iter().filter(|&&c| Some(c) != cols.kind).map(|&c| at(r, Some(c))).collect();
+        let texts: Vec<&str> =
+            said.iter().filter(|&&c| Some(c) != cols.kind).flat_map(|&c| lines(r, Some(c))).collect();
         let (name, word) = (taken_from(&texts.join(" ")), undone(r));
         let nameless = name.is_empty() && (surely || word.and_then(direction) == Some(true));
         let same = |d: &Deposit| {
@@ -1071,8 +1095,8 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
     }
     unread.sort_unstable();
     let unread = unread.into_iter().map(|(r, why)| {
-        let (who, money) = (String::from(at(r, cols.who)), String::from(at(r, paid)));
-        Unread { row: r + 1, who, money, why }
+        let who = lines(r, cols.who).first().copied().unwrap_or_default();
+        Unread { row: r + 1, who: String::from(who), money: String::from(at(r, paid)), why }
     });
     let unread = unread.collect();
     let preview = rows.iter().skip(header + 1).filter(|r| !empty_row(r)).take(PREVIEW_ROWS).map(|r| texts(r)).collect();
@@ -1270,7 +1294,10 @@ pub fn roster(book: &Book, o: &RosterOpts, amount_opt: Option<i64>) -> Result<Ro
         .collect();
     let mut people = Vec::new();
     let mut used_amount = false;
-    for &r in &data {
+    // a name merged down over several rows is one person, with the depositor names and dues of them all
+    let goes_on = |r: usize| cell(rows, r, cols.name).is_some_and(|x| x.above);
+    for &r in data.iter().filter(|&&r| !goes_on(r)) {
+        let lines = |c: usize| lines(rows, r, goes_on, Some(c));
         let name = rows[r].get(name_col).map(|c| c.text.trim().to_string()).unwrap_or_default();
         let key = norm(&name);
         if key.is_empty() || under_the_list(&name) {
@@ -1280,19 +1307,23 @@ pub fn roster(book: &Book, o: &RosterOpts, amount_opt: Option<i64>) -> Result<Ro
         if head.get(name_col).is_some_and(|h| *h == name) {
             continue;
         }
-        let aliases = cols.alias.iter().filter_map(|&c| rows[r].get(c)).flat_map(|c| split_aliases(&c.text)).collect();
-        let extra = cols.extra.iter().map(|&c| rows[r].get(c).map(|x| x.text.clone()).unwrap_or_default()).collect();
-        let (due, due_text) = match cols.amount.and_then(|c| rows[r].get(c)).filter(|c| !c.text.is_empty()) {
-            Some(c) => match amount(c).filter(|a| *a >= 0) {
-                Some(a) => (Some(a), None),
-                None => (None, Some(c.text.clone())),
-            },
-            None => {
+        let aliases = cols.alias.iter().flat_map(|&c| lines(c)).flat_map(|c| split_aliases(&c.text)).collect();
+        let several = |c: usize| {
+            let mut v: Vec<&str> = lines(c).into_iter().map(|x| x.text.as_str()).collect();
+            v.dedup();
+            v.join(", ")
+        };
+        let extra = cols.extra.iter().map(|&c| several(c)).collect();
+        let owed = cols.amount.map_or_else(Vec::new, lines);
+        let (due, due_text) = match owed.iter().find(|c| amount(c).is_none_or(|a| a < 0)) {
+            Some(c) => (None, Some(c.text.clone())),
+            None if owed.is_empty() => {
                 if amount_opt.is_some() {
                     used_amount = true;
                 }
                 (amount_opt, None)
             }
+            None => (Some(owed.into_iter().filter_map(amount).fold(0, i64::saturating_add)), None),
         };
         people.push(Person { row: r + 1, name, aliases, extra, due, due_text });
     }

@@ -49,12 +49,14 @@ pub struct Cell {
     pub num: Option<f64>,
     /// A date cell: `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SS`.
     pub date: Option<String>,
+    /// Part of the cell right above, which is merged down to here.
+    pub above: bool,
 }
 
 impl Cell {
     /// A text cell.
     pub fn text(s: &str) -> Cell {
-        Cell { text: String::from(s.trim()), num: None, date: None }
+        Cell { text: String::from(s.trim()), ..Cell::default() }
     }
 }
 
@@ -107,23 +109,24 @@ pub fn open(bytes: &[u8]) -> Result<Book, Error> {
 fn from_xlsx_cell(c: xlsxread::Cell) -> Cell {
     let text = String::from(c.display.trim());
     match c.value {
-        xlsxread::Value::Num(n, _) => Cell { text, num: Some(n), date: None },
-        xlsxread::Value::Date { serial, iso } => Cell { text, num: Some(serial), date: Some(iso) },
-        _ => Cell { text, num: None, date: None },
+        xlsxread::Value::Num(n, _) => Cell { text, num: Some(n), ..Cell::default() },
+        xlsxread::Value::Date { serial, iso } => Cell { text, num: Some(serial), date: Some(iso), above: false },
+        _ => Cell { text, ..Cell::default() },
     }
 }
 
 fn from_legacy_cell(c: xlslegacy::Cell) -> Cell {
     let text = String::from(c.display.trim());
     match c.value {
-        xlslegacy::Value::Num(n, _) => Cell { text, num: Some(n), date: None },
-        xlslegacy::Value::Date { serial, iso } => Cell { text, num: Some(serial), date: Some(iso) },
-        _ => Cell { text, num: None, date: None },
+        xlslegacy::Value::Num(n, _) => Cell { text, num: Some(n), ..Cell::default() },
+        xlslegacy::Value::Date { serial, iso } => Cell { text, num: Some(serial), date: Some(iso), above: false },
+        _ => Cell { text, ..Cell::default() },
     }
 }
 
 /// Copy the top cell of every range merged over several rows into the empty cells below it
-/// (a class or group column merged over its members). Ranges within one row (titles) stay.
+/// (a class or group column merged over its members), and mark what belongs to the cell above.
+/// Another value left inside a range stays. Ranges within one row (titles) stay.
 fn fill_merged(rows: &mut [Vec<Cell>], merged: &[(usize, usize, usize, usize)]) {
     for &(r0, c0, r1, c1) in merged {
         if r1 <= r0 || r0 >= rows.len() {
@@ -134,14 +137,17 @@ fn fill_merged(rows: &mut [Vec<Cell>], merged: &[(usize, usize, usize, usize)]) 
             continue;
         }
         let last = r1.min(rows.len() - 1);
-        for row in rows.iter_mut().take(last + 1).skip(r0) {
-            if row.len() <= c1 {
-                row.resize(c1 + 1, Cell::default());
+        for r in r0..=last {
+            if rows[r].len() <= c1 {
+                rows[r].resize(c1 + 1, Cell::default());
             }
-            for cell in &mut row[c0..=c1] {
-                if cell.text.is_empty() {
-                    *cell = top.clone();
+            let (up, row) = rows.split_at_mut(r);
+            for (c, cell) in row[0].iter_mut().enumerate().take(c1 + 1).skip(c0) {
+                if !cell.text.is_empty() && cell.text != top.text {
+                    continue;
                 }
+                let above = r > r0 && up[r - 1][c].text == top.text && (r - 1 == r0 || up[r - 1][c].above);
+                *cell = Cell { above, ..top.clone() };
             }
         }
     }

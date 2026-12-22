@@ -16,7 +16,8 @@ built from the same Rust code. No dependency outside this workspace:
 붙여 넣거나 이름만 한 줄에 하나씩 적어도 됩니다(그때는 "모두가 낼 돈"을 적어 주세요). 낼 돈은
 숫자로 적어 주세요. `3만원`이나 `면제`처럼 숫자가 아닌 칸은 짐작하지 않고 누구 것인지 알려
 줍니다. 위쪽의 제목 줄, 아래쪽의 합계 줄은 알아서 건너뛰고, 날짜·입금액·보낸 사람·메모 열을 열
-이름으로 찾습니다. 못 찾으면 첫 줄들을 보여 주고 머리글 줄과 열을 고르게 합니다. 나간 돈은 세지
+이름으로 찾습니다. 못 찾으면 첫 줄들을 보여 주고 머리글 줄과 열을 고르게 합니다. 두 줄에 걸쳐
+합친 칸은 한 번만 세서, 그런 입금액은 입금 한 건이고 그런 이름은 한 사람입니다. 나간 돈은 세지
 않고, 금액이나 날짜를 읽지 못한 입금은 몇 행인지 알려 줍니다. 은행이 되돌린 입금(`입금취소`)과
 `환불`이라고 적힌 입금은 확인 필요로 둡니다. 두 번 받은 파일을 이어 붙여 시각과 잔액까지 똑같은
 줄이 있으면 한 번만 세고 알려 줍니다.
@@ -36,8 +37,11 @@ built from the same Rust code. No dependency outside this workspace:
 - **Reading** (`read::open`): `.xlsx`; old `.xls` as banks export them: Excel 97-2003
   (BIFF8), HTML tables named `.xls` (euc-kr or UTF-8) and Excel 2003 XML; text tables in UTF-8
   (with or without BOM), CP949 or UTF-16, comma or tab. Cells as Excel shows them; date cells
-  become `YYYY-MM-DD HH:MM:SS`; cells merged down rows are filled. An encrypted file is refused
-  with a pointer to the 파일 암호 열기 tool.
+  become `YYYY-MM-DD HH:MM:SS`. A cell merged down over rows stands for each of them (a class
+  over its members, a due over several names), with two exceptions: an amount of the statement
+  over several lines of text is one deposit, whose memo takes in the lines below, and a name
+  over several rows of the roster is one person, with the depositor names of them all and their
+  dues added up. An encrypted file is refused with a pointer to the 파일 암호 열기 tool.
 - **The statement** (`table::statement`): the header row is the row in the first 40 with a date
   word and a deposit or amount word and the most distinct roles; where `거래금액` stands over
   `출금 | 입금`, the lower row's words count. Roles by header words (spaces and punctuation
@@ -128,8 +132,9 @@ built from the same Rust code. No dependency outside this workspace:
   the same deposit is split between the same people. Bank labels (`현금입금`, `ATM`, `이자`,
   `국민은행`, `토스`) and glue-only texts are never learned. The roster copy (`--roster-out`)
   puts the names in its `입금자명` column (or a new one) and keeps every row where it was, titles
-  and totals too, and what each cell showed: amounts stay numbers, and `010-1234-5678`, `00007`
-  or a date is written as it looked. A list without a header gets one.
+  and totals too, the cells merged down over rows, and what each cell showed: amounts stay
+  numbers, and `010-1234-5678`, `00007` or a date is written as it looked. A list without a
+  header gets one.
 
 ## CLI
 

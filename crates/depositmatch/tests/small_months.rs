@@ -813,6 +813,12 @@ fn names_with_a_class_a_number_or_a_title() {
 /// A workbook of one sheet from rows of `(value, number format)`: `""` = a text cell, `General`
 /// or any other format = a number.
 fn workbook(rows: &[Vec<(&str, &str)>], date1904: bool) -> Vec<u8> {
+    merged_workbook(rows, date1904, &[])
+}
+
+/// The same with ranges such as `A2:A4` merged, whatever their cells hold.
+fn merged_workbook(rows: &[Vec<(&str, &str)>], date1904: bool, merged: &[&str]) -> Vec<u8> {
+    let merged: String = merged.iter().map(|m| format!("<mergeCell ref=\"{m}\"/>")).collect();
     let mut formats: Vec<&str> = vec!["General"];
     let mut data = String::new();
     for (r, row) in rows.iter().enumerate() {
@@ -870,7 +876,10 @@ fn workbook(rows: &[Vec<(&str, &str)>], date1904: bool) -> Vec<u8> {
                 formats.len()
             ),
         ),
-        ("xl/worksheets/sheet1.xml", format!("<worksheet {main}><sheetData>{data}</sheetData></worksheet>")),
+        (
+            "xl/worksheets/sheet1.xml",
+            format!("<worksheet {main}><sheetData>{data}</sheetData><mergeCells>{merged}</mergeCells></worksheet>"),
+        ),
     ];
     let mut z = zipkit::write::Writer::new();
     for (name, xml) in parts {
@@ -1126,4 +1135,189 @@ fn the_same_row_twice_is_one_deposit() {
         "거래내역 3행: 2행과 똑같은 줄이라 한 번만 셌어요".into(),
     ));
     all_as_said("a row that is there twice", seen);
+}
+
+/// A table as a web page has it: `^` is a cell merged with the one above.
+fn html(table: &str) -> String {
+    let rows: Vec<Vec<&str>> = table.lines().map(|l| l.split('|').map(str::trim).collect()).collect();
+    let mut s = String::from("<html><head><meta charset=\"utf-8\"></head><body><table>");
+    for (r, row) in rows.iter().enumerate() {
+        s += "<tr>";
+        for (c, text) in row.iter().enumerate().filter(|x| *x.1 != "^") {
+            let down = rows[r + 1..].iter().take_while(|x| x.get(c) == Some(&"^")).count();
+            s += &format!("<td rowspan={}>{text}</td>", down + 1);
+        }
+        s += "</tr>";
+    }
+    s + "</table></body></html>"
+}
+
+#[test]
+fn a_record_of_several_lines_is_one_deposit() {
+    let ro = "이름,회비\n김철수,30000\n이영희,30000\n박민수,30000\n";
+    let (paid, no) = ("30000/30000 냄", "0/30000 안 냄");
+    let mut seen = Vec::new();
+    let mut is = |head: &str, rows: &[&str], want: &str, count: &str| {
+        let table = format!("{head}\n{}", rows.join("\n"));
+        let run = go(&html(&table), ro.as_bytes(), &Options::default());
+        seen.push((table, format!("{} | {}", told(&run), counted(&run)), format!("{want} | {count}, 볼 것 있음")));
+    };
+    let head = "거래일시|보낸분|출금액|입금액|잔액";
+    let two = format!("김철수 {paid}, 이영희 {paid}, 박민수 {no}");
+    let rows = [
+        "2026.03.02 10:00:00|김철수|0|30,000|130,000",
+        "^|3월 회비|^|^|^",
+        "2026.03.03 10:00:00|이영희|0|30,000|160,000",
+        "^|모바일뱅킹|^|^|^",
+    ];
+    is(head, &rows, &format!("{two} | 김철수=김철수, 이영희=이영희"), "입금 2, 출금 0, 건너뜀 0, 못 읽음 []");
+    // the name on a later line
+    let rows = [
+        "2026.03.02 10:00:00|타행이체||30,000|130,000",
+        "^|김철수|^|^|^",
+        "2026.03.03 10:00:00|||30,000|160,000",
+        "^|이영희|^|^|^",
+        "^|3월분|^|^|^",
+    ];
+    is(head, &rows, &format!("{two} | 타행이체=김철수, 이영희=이영희"), "입금 2, 출금 0, 건너뜀 0, 못 읽음 []");
+    // with nothing but the day merged
+    let rows = [
+        "2026.03.02|타행이체|0|30,000|130,000",
+        "^|김철수|||",
+        "2026.03.03|이영희|0|30,000|160,000",
+        "^|김이지|0|0|160,000",
+    ];
+    is(head, &rows, &format!("{two} | 타행이체=김철수, 이영희=이영희"), "입금 2, 출금 0, 건너뜀 1, 못 읽음 []");
+    // and a second name there
+    let rows = [
+        "2026.03.02 10:00:00|김철수||30,000|130,000",
+        "^|이영희 회비|^|^|^",
+        "2026.03.03 10:00:00|박민수||90,000|220,000",
+        "^|김철수 이영희 회비|^|^|^",
+    ];
+    let all = format!("김철수 {paid}, 이영희 {paid}, 박민수 {paid}");
+    let want = format!("{all} | 김철수?김철수+이영희, 박민수=김철수+이영희+박민수");
+    is(head, &rows, &want, "입금 2, 출금 0, 건너뜀 0, 못 읽음 []");
+    // money that went out, came back or cannot be read is told once
+    let rows = [
+        "2026.03.02 10:00:00|김철수||30,000|130,000",
+        "^|3월 회비|^|^|^",
+        "2026.03.03 10:00:00|가게|5,000|0|125,000",
+        "^|간식|^|^|^",
+        "2026.03.04 10:00:00|입금취소||-30,000|95,000",
+        "^|김철수|^|^|^",
+        "2026.03.05 10:00:00|이영희||3만원|125,000",
+        "^|3월 회비|^|^|^",
+    ];
+    let none = format!("김철수 {no}, 이영희 {no}, 박민수 {no}");
+    is(head, &rows, &format!("{none} | 김철수?김철수"), "입금 1, 출금 2, 건너뜀 0, 못 읽음 [8행]");
+    let rows = ["2026.03.02 10:00:00|박민수||30,000|130,000", "^|3월 회비 환불|^|^|^"];
+    is(head, &rows, &format!("{none} | 박민수?박민수"), "입금 1, 출금 0, 건너뜀 0, 못 읽음 []");
+    // one day over several deposits is something else, and so is one amount over days of their own
+    let want = format!("{two} | 김철수=김철수, 이영희=이영희");
+    let rows = ["2026.03.02|김철수||30,000|130,000", "^|이영희||30,000|160,000"];
+    is(head, &rows, &want, "입금 2, 출금 0, 건너뜀 0, 못 읽음 []");
+    let rows = ["2026.03.02|김철수||30,000|", "2026.03.03|이영희||^|"];
+    is(head, &rows, &want, "입금 2, 출금 0, 건너뜀 0, 못 읽음 []");
+    // the time below the date, and a heading for each line
+    let rows = [
+        "2026.03.02|김철수||30,000|130,000",
+        "10:00:00|3월 회비|^|^|^",
+        "2026.03.03|이영희||30,000|160,000",
+        "10:01:00|국민은행|^|^|^",
+    ];
+    is(head, &rows, &want, "입금 2, 출금 0, 건너뜀 0, 못 읽음 []");
+    let rows = [
+        "^|메모|^|^|^",
+        "2026.03.02 10:00:00|김철수||30,000|130,000",
+        "^|3월 회비|^|^|^",
+        "2026.03.03 10:00:00|이영희||30,000|160,000",
+        "^|회비|^|^|^",
+    ];
+    is(head, &rows, &format!("{two} | =김철수, =이영희"), "입금 2, 출금 0, 건너뜀 0, 못 읽음 []");
+    // some programs leave the value in every cell of a merged range
+    let (t, n) = (|s| (s, ""), |s| (s, "#,##0"));
+    let rows = [
+        ["거래일시", "보낸분", "입금액"].map(t).to_vec(),
+        vec![t("2026-03-02 10:00:00"), t("김철수"), n("30000")],
+        vec![t("2026-03-02 10:00:00"), t("3월 회비"), n("30000")],
+        vec![t("2026-03-03 10:00:00"), t("이영희"), n("30000")],
+    ];
+    let book = merged_workbook(&rows, false, &["A2:A3", "C2:C3"]);
+    let run = depositmatch::run(&book, ro.as_bytes(), &Options::default()).unwrap();
+    seen.push((".xlsx with every cell filled".into(), told(&run), want));
+    all_as_said("records of several lines", seen);
+}
+
+#[test]
+fn a_name_over_several_rows_is_one_person() {
+    let mut seen = Vec::new();
+    // next month the saved roster must say the same
+    let mut read = |what: &str, ro: &[u8], paid: &[(&str, &str, &str)], amount: Option<i64>, want: &str| {
+        let o = Options { amount, ..Options::default() };
+        let run = go(&st(paid), ro, &o);
+        let (saved, _) = report::roster_xlsx(&run).unwrap();
+        for (what, run) in [(what, &run), ("the saved roster", &go(&st(paid), &saved, &o))] {
+            let dues: Vec<&str> = run.roster.people.iter().filter_map(|p| p.due_text.as_deref()).collect();
+            seen.push((String::from(what), format!("{} [{}]", told(run), dues.join(" ")), String::from(want)));
+        }
+    };
+    let mut is = |table: &str, paid: &[(&str, &str, &str)], amount, want: &str| {
+        read(table, html(table).as_bytes(), paid, amount, want);
+    };
+    is(
+        "이름|회비|보호자\n박서준|60,000|이순자\n^|^|김철호\n이영희|50,000|최미나",
+        &[("이순자", "", "30000"), ("김철호", "", "30000"), ("최미나", "", "50000")],
+        None,
+        "박서준 60000/60000 냄, 이영희 50000/50000 냄 | 이순자=박서준, 김철호=박서준, 최미나=이영희 []",
+    );
+    is(
+        "반|이름|과목|수강료\n1반|김하은|수학|50,000\n^|^|영어|60,000\n^|이영희|수학|50,000\n2반|박서준|영어|60,000\n^|^|국어|상담",
+        &[("김하은", "", "110000"), ("이영희", "", "50000"), ("박서준", "", "60000")],
+        None,
+        "김하은 110000/110000 냄, 이영희 50000/50000 냄, 박서준 0/? 안 냄 | 김하은=김하은, 이영희=이영희, 박서준?박서준>박서준 [상담]",
+    );
+    is(
+        "이름|보호자\n박서준|이순자\n^|김철호\n이영희|최미나",
+        &[("김철호", "", "30000"), ("이영희", "", "30000")],
+        Some(30_000),
+        "박서준 30000/30000 냄, 이영희 30000/30000 냄 | 김철호=박서준, 이영희=이영희 []",
+    );
+    is(
+        "이름|과목|회비\n박서준|피아노|\n^|미술|40,000\n이영희|미술|",
+        &[("박서준", "", "40000"), ("이영희", "", "30000")],
+        Some(30_000),
+        "박서준 40000/40000 냄, 이영희 30000/30000 냄 | 박서준=박서준, 이영희=이영희 []",
+    );
+    // without a header the saved one gets its first row
+    is(
+        "김하은|50,000\n^|60,000\n이영희|50,000\n박서준|40,000\n최지우|40,000\n정다은|40,000",
+        &[("김하은", "", "110000")],
+        None,
+        "김하은 110000/110000 냄, 이영희 0/50000 안 냄, 박서준 0/40000 안 냄, 최지우 0/40000 안 냄, 정다은 0/40000 안 냄 | 김하은=김하은 []",
+    );
+    // a program that leaves the name in every cell of the range, and one with somebody else's in it
+    let (t, n) = (|s| (s, ""), |s| (s, "#,##0"));
+    let mut rows = vec![
+        vec![t("이름"), t("회비")],
+        vec![t("김하은"), n("50000")],
+        vec![t("김하은"), n("60000")],
+        vec![t(""), n("40000")],
+        vec![t("박서준"), n("40000")],
+    ];
+    let paid = [("김하은", "", "150000")];
+    let want = "김하은 150000/150000 냄, 박서준 0/40000 안 냄 | 김하은=김하은 []";
+    read(".xlsx with the name in two of three cells", &merged_workbook(&rows, false, &["A2:A4"]), &paid, None, want);
+    rows[2][0] = t("이영희");
+    let want = "김하은@2 0/50000 안 냄, 이영희 0/60000 안 냄, 김하은@4 0/40000 안 냄, 박서준 0/40000 안 냄 | 김하은?김하은@2+김하은@4 []";
+    read(".xlsx with another name between", &merged_workbook(&rows, false, &["A2:A4"]), &paid, None, want);
+    // one depositor over two people, and a name learned for the second
+    let ro = html("이름|회비|입금자명\n박서준|30,000|이순자\n박서연|30,000|^\n이영희|50,000|");
+    let run = go(&st(&[("이순자", "", "60000"), ("김미라", "", "30000")]), ro.as_bytes(), &decide(&[(3, &[3])]));
+    let (saved, _) = report::roster_xlsx(&run).unwrap();
+    let run = go(&st(&[("이순자", "", "60000"), ("김미라", "", "30000")]), &saved, &Options::default());
+    let want =
+        "박서준 30000/30000 냄, 박서연 60000/30000 더 냄, 이영희 0/50000 안 냄 | 이순자=박서준+박서연, 김미라=박서연";
+    seen.push(("a name learned for the second of two".into(), told(&run), want.into()));
+    all_as_said("a name over several rows", seen);
 }
