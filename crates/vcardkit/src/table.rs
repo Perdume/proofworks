@@ -59,7 +59,6 @@ const EXACT: &[(&str, Column)] = &[
     ("phone", Column::Phone(PhoneKind::Cell)),
     ("tel", Column::Phone(PhoneKind::Cell)),
     ("telephone", Column::Phone(PhoneKind::Cell)),
-    ("번호", Column::Phone(PhoneKind::Cell)),
     ("home", Column::Phone(PhoneKind::Home)),
     ("homephone", Column::Phone(PhoneKind::Home)),
     ("work", Column::Phone(PhoneKind::Work)),
@@ -108,6 +107,8 @@ const EXACT: &[(&str, Column)] = &[
 /// 직책·직위, 주소, 메모·비고, 생일·생년월일, 그룹·분류, 홈페이지 (and
 /// `name`, `mobile`, `email`, ...). Spaces and case do not matter; a heading
 /// that only contains one of the Korean words (`보호자 휴대폰 번호`) counts.
+/// 번호 alone usually numbers the rows, and 회사 우편번호 or 회사 내선번호 is
+/// no number to dial: `None`.
 ///
 /// ```
 /// use vcardkit::{Column, PhoneKind, column_of};
@@ -115,6 +116,7 @@ const EXACT: &[(&str, Column)] = &[
 /// assert_eq!(column_of("보호자 휴대폰 번호"), Some(Column::Phone(PhoneKind::Cell)));
 /// assert_eq!(column_of("직장 전화"), Some(Column::Phone(PhoneKind::Work)));
 /// assert_eq!(column_of("E-Mail"), Some(Column::Email));
+/// assert_eq!(column_of("번호"), None);
 /// assert_eq!(column_of("좋아하는 음식"), None);
 /// ```
 pub fn column_of(heading: &str) -> Option<Column> {
@@ -128,7 +130,10 @@ pub fn column_of(heading: &str) -> Option<Column> {
     if has(&["팩스"]) {
         return Some(Column::Phone(PhoneKind::Fax));
     }
-    if has(&["전화", "연락처", "번호", "휴대", "핸드폰", "폰"]) {
+    // A phone number when the word before 번호 says so.
+    let dialled = ["집", "자택", "직장", "회사", "사무", "사무실", "대표", "직통", "연락"];
+    let number = h.split_once("번호").is_some_and(|(before, _)| dialled.iter().any(|w| before.ends_with(w)));
+    if number || has(&["전화", "연락처", "휴대", "핸드폰", "폰"]) {
         if has(&["휴대", "핸드폰"]) {
             return Some(Column::Phone(PhoneKind::Cell));
         }
@@ -141,6 +146,9 @@ pub fn column_of(heading: &str) -> Option<Column> {
         if has(&["전화", "연락처", "폰"]) {
             return Some(Column::Phone(PhoneKind::Cell));
         }
+    }
+    if h.ends_with("번호") {
+        return None;
     }
     let table: &[(&[&str], Column)] = &[
         (&["메일"], Column::Email),

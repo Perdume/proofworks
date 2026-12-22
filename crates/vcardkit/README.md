@@ -68,6 +68,11 @@ two contacts share name, first number and first email.
 `column_of` tells what a heading names, `contact_from_row` makes one row a
 contact, and `vcardkit make` does both for a whole table.
 
+* Headings are read in Korean or English, also when they only contain the word
+  (`보호자 휴대폰 번호`). A column no heading explains is left out, and `make`
+  names it. 번호 is such a column: it usually numbers the rows (name it
+  전화번호 if it holds phone numbers). So are 우편번호, 회사 내선번호 and
+  사업자등록번호.
 * 성 and 이름 in two columns: 이름 is the given name (유 and 유진 are 유유진).
   It is the whole name when it has three syllables or more and starts with 성
   (김 and 김민수, 남궁 and 남궁민), or when a space sets 성 apart (김 and

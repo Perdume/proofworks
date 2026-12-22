@@ -356,7 +356,11 @@ fn make(args: Vec<String>) -> ExitCode {
     }
     for (h, c) in head.iter().zip(&cols) {
         if c.is_none() && !h.trim().is_empty() {
-            eprintln!("vcardkit: {path}: column '{}' is not used", h.trim());
+            let why = match h.trim() {
+                "번호" => " (row numbers? name it 전화번호 if it holds phone numbers)",
+                _ => "",
+            };
+            eprintln!("vcardkit: {path}: column '{}' is not used{why}", h.trim());
         }
     }
     let mut cards = NewCards::new(version);

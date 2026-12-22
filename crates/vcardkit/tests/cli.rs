@@ -174,6 +174,21 @@ fn make_writes_every_version_and_style() {
 }
 
 #[test]
+fn make_does_not_dial_row_numbers() {
+    let table = "번호\t이름\t휴대폰\t집 우편번호\n\
+1\t홍길동\t010-1234-5678\t06164\n\
+114\t이영희\t010-2222-3333\t\n";
+    let (code, vcf, err) = run(&["make"], Some(table.as_bytes()));
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(vcf.matches("\r\nTEL").count(), 2, "{vcf}");
+    assert_eq!(
+        err,
+        "vcardkit: -: column '번호' is not used (row numbers? name it 전화번호 if it holds phone numbers)\n\
+vcardkit: -: column '집 우편번호' is not used\n"
+    );
+}
+
+#[test]
 fn make_reads_the_tables_excel_saves() {
     let want = run(&["make"], Some("이름\t휴대폰\t메모\n홍길동\t010-1234-5678\t상담, 화요일\n".as_bytes())).1;
     assert!(want.contains("FN:홍길동\r\n") && want.contains("NOTE:상담\\, 화요일\r\n"));
