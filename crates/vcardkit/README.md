@@ -164,11 +164,13 @@ vcardkit checks
 
 `make` reads a table as Excel copies or saves it: tab-separated (copied
 cells, "유니코드 텍스트" in UTF-16) or comma-separated ("CSV UTF-8"), quoted
-cells with separators, line breaks and doubled quotes included. It lists every
-problem of every row (`row 4: 전화번호로 읽을 수 없어요(값: 010-123-456): ...`)
-and writes nothing until all rows can be written. The version option is
-`--vcard` because `--version` prints the tool's version in every proofworks
-tool (CLI.md).
+cells with separators, line breaks and doubled quotes included. A cell that
+opens a quote and does not end with one is an error that names its row: the
+rows after it would be read into that cell. `make` lists every problem of every
+row (`row 4: 전화번호로 읽을 수 없어요(값: 010-123-456): ...`), counting rows as
+the spreadsheet does, and writes nothing until all rows can be written. The
+version option is `--vcard` because `--version` prints the tool's version in
+every proofworks tool (CLI.md).
 
 ## Tests
 

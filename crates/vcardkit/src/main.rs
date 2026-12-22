@@ -53,7 +53,7 @@ checks  lists every check: severity, rule and what it means.
 Exit status: 0 nothing at the --fail-on level (check), read (show), written
 (make); 1 findings at that level, not a vCard (show), rows that cannot be
 written, each listed and nothing written (make); 2 usage or I/O error, or a
-table with no name column or no rows (make).";
+table with no name column, no rows or a quote that does not close (make).";
 
 fn main() -> ExitCode {
     cli::std_flags(USAGE);
@@ -256,65 +256,58 @@ fn table_text(path: &str, bytes: Vec<u8>) -> String {
     }
 }
 
+/// The inside of a quoted cell, up to the first quote that is not doubled, and
+/// what follows that quote. `s` starts after the opening quote.
+fn quoted_cell(s: &str) -> Option<(&str, &str)> {
+    let mut at = 0;
+    loop {
+        let end = at + s[at..].find('"')?;
+        if !s[end + 1..].starts_with('"') {
+            return Some((&s[..end], &s[end + 1..]));
+        }
+        at = end + 2;
+    }
+}
+
 /// Rows as a spreadsheet writes them, cells separated by `sep` (a tab when
 /// copied or saved as text, a comma in CSV): a cell in double quotes may hold
-/// separators, line breaks and doubled quotes. Each row with the line it
-/// starts on (1-based).
-fn table_rows(text: &str, sep: char) -> Vec<(usize, Vec<String>)> {
+/// separators, line breaks and doubled quotes. Each row with its number in the
+/// spreadsheet, blank rows counted. `Err` names the row with a cell that opens
+/// a quote and does not end with one: the rows after it would be read into it.
+fn table_rows(text: &str, sep: char) -> Result<Vec<(usize, Vec<String>)>, String> {
+    let ends = |c: char| c == sep || c == '\n' || c == '\r';
+    let ended = |s: &str| s.is_empty() || s.starts_with(ends);
     let mut rows = Vec::new();
     let mut row: Vec<String> = Vec::new();
-    let mut cell = String::new();
-    let mut line = 1;
-    let mut start = 1;
-    let mut quoted = false;
-    let mut at_start = true;
-    let mut it = text.chars().peekable();
-    while let Some(c) = it.next() {
-        if quoted {
-            match c {
-                '"' if it.peek() == Some(&'"') => {
-                    it.next();
-                    cell.push('"');
-                }
-                '"' => quoted = false,
-                '\n' => {
-                    line += 1;
-                    cell.push('\n');
-                }
-                '\r' => {}
-                c => cell.push(c),
+    let mut rest = text;
+    while !rest.is_empty() || !row.is_empty() {
+        row.push(match rest.strip_prefix('"').map(quoted_cell) {
+            Some(Some((inside, after))) if ended(after.trim_start_matches(' ')) => {
+                rest = after.trim_start_matches(' ');
+                inside.replace("\"\"", "\"").replace('\r', "")
             }
+            Some(cell) if cell.is_none_or(|(inside, _)| inside.contains(ends)) => {
+                return Err(format!(
+                    "row {}: a cell starts with a quote (\") and does not end with one; delete it, or put the whole cell in quotes and double the ones inside",
+                    rows.len() + 1
+                ));
+            }
+            // Not quoted, or copied with quotes of its own: "급함" 표시.
+            _ => {
+                let (cell, after) = rest.split_at(rest.find(ends).unwrap_or(rest.len()));
+                rest = after;
+                cell.to_string()
+            }
+        });
+        if let Some(next) = rest.strip_prefix(sep) {
+            rest = next;
             continue;
         }
-        match c {
-            '"' if at_start => {
-                quoted = true;
-                at_start = false;
-            }
-            c if c == sep => {
-                row.push(std::mem::take(&mut cell));
-                at_start = true;
-            }
-            '\r' if it.peek() == Some(&'\n') => {}
-            '\n' | '\r' => {
-                row.push(std::mem::take(&mut cell));
-                rows.push((start, std::mem::take(&mut row)));
-                line += 1;
-                start = line;
-                at_start = true;
-            }
-            c => {
-                cell.push(c);
-                at_start = false;
-            }
-        }
-    }
-    if !cell.is_empty() || !row.is_empty() {
-        row.push(cell);
-        rows.push((start, row));
+        rest = rest.strip_prefix("\r\n").or_else(|| rest.strip_prefix(['\n', '\r'])).unwrap_or(rest);
+        rows.push((rows.len() + 1, std::mem::take(&mut row)));
     }
     rows.retain(|(_, r)| r.iter().any(|c| !c.trim().is_empty()));
-    rows
+    Ok(rows)
 }
 
 fn make(args: Vec<String>) -> ExitCode {
@@ -347,10 +340,16 @@ fn make(args: Vec<String>) -> ExitCode {
     let path = files.pop().unwrap_or_else(|| String::from("-"));
     let bytes = read_input(&path).unwrap_or_else(|e| cli::fatal(e));
     let text = table_text(&path, bytes);
-    // Tabs, unless the first row has none and has commas (CSV).
-    let first = text.lines().next().unwrap_or("");
+    // Tabs, unless the first row has none and has commas (CSV). A quoted
+    // heading may hold a line break.
+    let mut quoted = false;
+    let outside = text.chars().filter(|c| {
+        quoted ^= *c == '"';
+        !quoted
+    });
+    let first: String = outside.take_while(|c| !matches!(c, '\n' | '\r')).collect();
     let sep = if !first.contains('\t') && first.contains(',') { ',' } else { '\t' };
-    let rows = table_rows(&text, sep);
+    let rows = table_rows(&text, sep).unwrap_or_else(|e| cli::fatal(format_args!("{path}: {e}")));
     let Some(((_, head), body)) = rows.split_first() else { cli::fatal(format_args!("{path}: the table is empty")) };
     let cols: Vec<Option<Column>> = head.iter().map(|h| vcardkit::column_of(h)).collect();
     let named = cols.iter().any(|c| matches!(c, Some(Column::Name | Column::Family | Column::Given | Column::Org)));
@@ -378,20 +377,20 @@ fn make(args: Vec<String>) -> ExitCode {
     cards.uids = uids;
     // Every problem of every row, in row order: (row, message).
     let mut errors: Vec<(usize, String)> = Vec::new();
-    let mut lines = Vec::new();
+    let mut numbers = Vec::new();
     // The rows in which a cell is left out, by its column and the one used.
     let mut unused: BTreeMap<(usize, Option<usize>), usize> = BTreeMap::new();
-    for (line, cells) in body {
+    for (row, cells) in body {
         let cells: Vec<&str> = cells.iter().map(String::as_str).collect();
         for u in vcardkit::left_out(&cols, &cells) {
             *unused.entry(u).or_default() += 1;
         }
         match vcardkit::contact_from_row(&cols, &cells) {
             Ok(c) => {
-                lines.push(*line);
+                numbers.push(*row);
                 cards.contacts.push(c);
             }
-            Err(es) => errors.extend(es.into_iter().map(|e| (*line, e))),
+            Err(es) => errors.extend(es.into_iter().map(|e| (*row, e))),
         }
     }
     for ((i, used), n) in &unused {
@@ -414,14 +413,14 @@ fn make(args: Vec<String>) -> ExitCode {
     let vcf = match vcardkit::write(&cards) {
         Ok(s) => s,
         Err(errs) => {
-            errors.extend(errs.into_iter().map(|e| (lines[e.contact], e.message)));
+            errors.extend(errs.into_iter().map(|e| (numbers[e.contact], e.message)));
             String::new()
         }
     };
     if !errors.is_empty() {
         errors.sort_by_key(|e| e.0);
-        for (line, e) in &errors {
-            eprintln!("vcardkit: {path}: row {line}: {e}");
+        for (row, e) in &errors {
+            eprintln!("vcardkit: {path}: row {row}: {e}");
         }
         return ExitCode::from(1);
     }

@@ -1,7 +1,7 @@
 //! The `vcardkit` command line: check, show, make, checks and exit codes.
 mod common;
 
-use common::data;
+use common::{Rng, data, text};
 use std::process::{Command, Stdio};
 
 fn bin() -> Command {
@@ -240,6 +240,66 @@ fn make_reads_the_tables_excel_saves() {
     let (code, _, err) = run(&["make"], Some(b"\xc0\xcc\xb8\xa7\n\xc8\xab\xb1\xe6\xb5\xbf\n"));
     assert_eq!(code, 2);
     assert!(err.contains("CSV UTF-8"), "{err}");
+}
+
+#[test]
+fn make_refuses_a_quote_that_does_not_close() {
+    let refused = |table: &str, row: usize| {
+        let (code, out, err) = run(&["make"], Some(table.as_bytes()));
+        assert_eq!((code, out.as_str()), (2, ""), "{table}\n{err}");
+        assert!(err.starts_with(&format!("vcardkit: -: row {row}: a cell starts with a quote")), "{table}\n{err}");
+    };
+    // Every row after it would go into the note of 홍길동.
+    refused("이름\t메모\n홍길동\t\"월요일에 전화\n이영희\t\n박지우\t\n", 2);
+    refused("이름,메모\r\n홍길동,\r\n이영희,\"월요일에 전화\r\n박지우,\r\n", 3);
+    // A second stray quote closes the first one a row later.
+    refused("이름\t메모\n홍길동\t\"월요일에 전화\n이영희\t\"급함\n박지우\t\n", 2);
+    // Quotes a cell holds: copied as they are, or quoted and doubled.
+    let table = "이름\t메모\t휴대폰\n\
+홍길동\t\"급함\" 표시\t010-1234-5678\n\
+이영희\t\"\"\"급함\"\" 표시\" \t010-2222-3333\n\
+박지우\t키 5\"\t010-4444-5555";
+    let (code, vcf, err) = run(&["make"], Some(table.as_bytes()));
+    assert_eq!((code, err.as_str()), (0, ""));
+    assert_eq!(vcf.matches("NOTE:\"급함\" 표시\r\n").count(), 2, "{vcf}");
+    assert!(vcf.contains("NOTE:키 5\"\r\n") && vcf.matches("TEL;").count() == 3, "{vcf}");
+}
+
+/// Notes with every separator, line break and quote, saved as a spreadsheet
+/// saves them and read back out of the card.
+#[test]
+fn make_reads_cells_as_the_spreadsheet_saved_them() {
+    let mut rng = Rng(17);
+    for sep in ['\t', ','] {
+        let notes: Vec<String> = (0..400).map(|_| text(&mut rng, 12)).collect();
+        let mut table = format!("이름{sep}메모{sep}부서\r\n");
+        for n in &notes {
+            let cell =
+                if n.contains([sep, '"', '\r', '\n']) { format!("\"{}\"", n.replace('"', "\"\"")) } else { n.clone() };
+            table += &format!("홍길동{sep}{cell}{sep}끝\r\n");
+        }
+        let (code, vcf, err) = run(&["make"], Some(table.as_bytes()));
+        assert_eq!((code, err.as_str()), (0, ""));
+        let r = vcardkit::read(vcf.as_bytes());
+        assert_eq!(r.contacts.len(), notes.len());
+        for (c, n) in r.contacts.iter().zip(&notes) {
+            assert_eq!((c.notes.as_slice(), c.org[1].as_str()), (&[n.replace("\r\n", "\n")][..], "끝"));
+        }
+    }
+}
+
+#[test]
+fn make_counts_rows_as_the_spreadsheet_does() {
+    // Row 2 holds a line break and row 3 is blank.
+    let table = "이름\t메모\t휴대폰\n홍길동\t\"두 줄\n메모\"\t010-1234-5678\n\t\t\n이영희\t\t모름\n";
+    let (code, _, err) = run(&["make"], Some(table.as_bytes()));
+    assert_eq!(code, 1);
+    assert!(err.starts_with("vcardkit: -: row 4: 전화번호로 읽을 수 없어요(값: 모름)"), "{err}");
+    // A heading with a line break, first in a CSV.
+    let csv = "\"이름\n(한글)\",휴대폰\r\n홍길동,010-1234-5678\r\n";
+    let (code, vcf, err) = run(&["make"], Some(csv.as_bytes()));
+    assert_eq!((code, err.as_str()), (0, ""));
+    assert!(vcf.contains("FN:홍길동\r\nTEL;TYPE=CELL:010-1234-5678\r\n"), "{vcf}");
 }
 
 #[test]
