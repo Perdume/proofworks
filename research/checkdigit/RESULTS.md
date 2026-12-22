@@ -1,5 +1,7 @@
 # checkdigit results (OP-19)
 
+Write-up of section 1 with proofs: [`paper/verhoeff4.tex`](paper/README.md).
+
 ## 1. A 4-digit decimal code with one check digit that catches every single error, transposition and twin error exists
 
 **Question** (Verhoeff, *Error detecting decimal codes*, Mathematisch Centrum 1969, §1.5): is there a decimal code

@@ -1,0 +1,355 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\newcommand{\Q}{[q]}
+
+\title{A four-digit decimal code with one check digit\\that detects all transpositions and twin errors}
+\author{The proofworks project\thanks{Repository \url{https://github.com/Perdume/proofworks},
+directories \texttt{research/checkdigit}, \texttt{crates/checkdigit} and \texttt{lean/Checkdigit}.
+The searches, the formal proofs and this text were produced with the assistance of Claude
+(Anthropic); every claim is backed by a certificate or a check described in the text.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A check digit should expose the common typing errors: single errors, adjacent transpositions
+($ab\to ba$) and twin errors ($aa\to bb$). Verhoeff (1969) gave decimal codes of length three with
+one check digit that detect all three kinds and remarked that none of greater length was known;
+the existence of one of length four has been repeated as an open question since. We give a decimal
+code of length four with one check digit ($1{,}000$ codewords) that detects every single error,
+adjacent transposition and twin error. A SAT solver found it once the search was restricted to
+codes invariant under the cyclic group of order nine acting on the digits $0,\dots,8$, so $112$
+values determine its table. We check it with two independent programs and in Lean~4 from the
+definitions. Its ten slices (first digit fixed) are pairwise disjoint codes of length three with
+the same properties that together contain all $1{,}000$ three-digit words. Over six symbols no
+such code of length four exists, by checked DRAT proofs. Whether a decimal code of length four can
+also detect all jump transpositions and jump twin errors, and whether one of length five detects
+transpositions and twin errors, remain open.
+\end{abstract}
+
+\section{Introduction}
+
+A number that people copy by hand, such as an account, order or member number, usually carries a
+check digit so that a mistyped number is rejected rather than accepted as a different valid one.
+Verhoeff's study of decimal codes~\cite{Verhoeff} classified the typing errors that occur in
+practice. Besides single errors the commonest are adjacent transpositions ($12\to21$); rarer
+are twin errors ($11\to22$), jump transpositions ($123\to321$) and jump twin errors
+($121\to323$). The widely used schemes are built from groups or quasigroups and work for every
+length, but in base ten they miss some of these errors. With three data digits and one check
+digit, the Luhn scheme~\cite{Luhn} misses $2.22\%$ of the adjacent transpositions and $6.67\%$ of
+the twin errors, Verhoeff's dihedral scheme misses $4.44\%$ of the twin errors, and Damm's
+quasigroup scheme~\cite{Damm} $10.2\%$ of them (exact counts over all valid numbers, from the
+error profiles of the \texttt{checkdigit} crate).
+
+Verhoeff also asked for codes without algebraic structure: sets of words with one check digit
+that detect \emph{every} single error, adjacent transposition and twin error. He gave such codes
+of length three ($100$ codewords, which also detect the jump errors) and remarked that no decimal
+code with more digits and one check digit was known~\cite{Verhoeff}. Dunning~\cite{Dunning2023}
+states that the existence of a code of length four with three information digits having these
+properties remains an open question, and notes that such a code would give ten pairwise disjoint
+codes of length three with the same properties; \cite{Dunning2025b} constructs three pairwise
+disjoint codes of length three (with further properties).
+
+\begin{theorem}\label{thm:main}
+There is a decimal code of length four with one check digit ($1{,}000$ codewords) that detects
+every single error, every adjacent transposition and every twin error. One is given in
+Table~\ref{tab:code}; it is invariant under adding one modulo nine to every digit $0,\dots,8$
+(with $9$ fixed). It does not detect every jump transposition or jump twin error.
+\end{theorem}
+
+\begin{corollary}\label{cor:slices}
+The $1{,}000$ decimal words of length three split into ten codes of $100$ words, each of which
+detects every single error, adjacent transposition and twin error.
+\end{corollary}
+
+\begin{theorem}\label{thm:six}
+Over an alphabet of six symbols no code of length four with one check symbol detects every single
+error, adjacent transposition and twin error.
+\end{theorem}
+
+Theorem~\ref{thm:main} is a finite statement, which we check in three ways, the last in Lean~4
+from the definitions (Section~\ref{sec:verify}). Finding the code was the hard part: the plain SAT
+encoding with $10{,}000$ variables did not finish in $40$ minutes, while restricting to codes with
+a symmetry (Section~\ref{sec:search}) gave an instance with $1{,}112$ variables that kissat solved
+in about four minutes. Theorem~\ref{thm:six} rests on two DRAT proofs checked by
+\texttt{drat-trim}; it shows that the decimal case is not a consequence of a construction for every
+alphabet, and it rules out some of the symmetries one might try.
+
+\section{Codes and errors}\label{sec:defs}
+
+Let $\Q=\{0,\dots,q-1\}$. A \emph{code} of length $L$ is a set $C\subseteq\Q^L$ of
+\emph{codewords}. For words $w$ and $w'$ and positions $i<j$ we use the following error types,
+in each case with all positions other than those named unchanged:
+\begin{itemize}
+\item \emph{single error}: $w'$ differs from $w$ in exactly one position;
+\item \emph{adjacent transposition}: $j=i+1$, $w_i\ne w_j$, $w'_i=w_j$ and $w'_j=w_i$
+  ($ab\to ba$);
+\item \emph{twin error}: $j=i+1$, $w_i=w_j$, $w'_i=w'_j\ne w_i$ ($aa\to bb$);
+\item \emph{jump transposition} and \emph{jump twin error}: the same with $j=i+2$
+  ($axc\to cxa$, $axa\to bxb$).
+\end{itemize}
+A code \emph{detects} an error type if no error of that type turns a codeword into a codeword.
+
+A code detects single errors exactly when any two codewords differ in at least two positions, so
+each \emph{line} (the $q$ words that agree outside one position) holds at most one codeword. A code
+has \emph{one check symbol} if it has $q^{L-1}$ codewords and detects single errors; then every
+line holds exactly one codeword. For $L=4$ such a code is
+\[
+C_f=\{(a,b,c,f(a,b,c)) : a,b,c\in\Q\}
+\]
+for a \emph{check function} $f:\Q^3\to\Q$ that is a permutation in each argument when the other two
+are fixed; conversely every such $f$ gives a code with one check symbol. We number positions from
+$1$ to $4$ and write $\sigma_{ab}(c)=f(a,b,c)$ for the \emph{slice permutations}.
+
+\begin{lemma}\label{lem:conditions}
+Let $f$ be a check function. The code $C_f$ detects adjacent transpositions if and only if
+\begin{itemize}
+\item[(T12)] $f(a,b,c)\ne f(b,a,c)$ whenever $a\ne b$,
+\item[(T23)] $f(a,b,c)\ne f(a,c,b)$ whenever $b\ne c$,
+\item[(T34)] no slice permutation $\sigma_{ab}$ has a cycle of length two;
+\end{itemize}
+and it detects twin errors if and only if
+\begin{itemize}
+\item[(W12)] $f(a,a,c)\ne f(b,b,c)$ whenever $a\ne b$,
+\item[(W23)] $f(a,b,b)\ne f(a,c,c)$ whenever $b\ne c$,
+\item[(W34)] no slice permutation $\sigma_{ab}$ has two fixed points.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+A transposition of positions $1,2$ turns the codeword $(a,b,c,f(a,b,c))$ with $a\ne b$ into
+$(b,a,c,f(a,b,c))$, which is a codeword if and only if $f(b,a,c)=f(a,b,c)$; positions $2,3$ are
+alike. A transposition of positions $3,4$ turns $(a,b,c,d)$ with $d=\sigma_{ab}(c)\ne c$ into
+$(a,b,d,c)$, which is a codeword if and only if $\sigma_{ab}(d)=c$, that is, if $c$ and $d$ form a
+cycle of length two. A twin error at positions $1,2$ turns $(a,a,c,f(a,a,c))$ into
+$(b,b,c,f(a,a,c))$, a codeword if and only if $f(b,b,c)=f(a,a,c)$; positions $2,3$ are alike. At
+positions $3,4$ it turns $(a,b,c,c)$, a codeword if and only if $c$ is a fixed point of
+$\sigma_{ab}$, into $(a,b,e,e)$, a codeword if and only if $e$ is one too.
+\end{proof}
+
+\begin{lemma}\label{lem:slices}
+If $C_f$ detects adjacent transpositions and twin errors, every slice permutation is a
+permutation of $\Q$ with exactly one fixed point and no cycle of length two. In particular no such
+code exists for $q=2$ or $q=3$.
+\end{lemma}
+
+\begin{proof}
+For each $a$ and $c$ exactly one $b$ satisfies $f(a,b,c)=c$, because $f$ is a permutation in its
+second argument. So $C_f$ has exactly $q^2$ codewords of the form $(a,b,c,c)$, one for each fixed
+point of a slice permutation, spread over $q^2$ slices; by (W34) each slice has at most one, so
+each has exactly one. With (T34) the rest follows; for $q\le3$ the symbols other than the fixed
+point would form a cycle of length one or two.
+\end{proof}
+
+\begin{lemma}\label{lem:fixed}
+Let $g$ be a permutation of $\Q$, acting on words position by position, with $g(C_f)=C_f$, and let
+$F$ be the set of symbols $g$ fixes. Then $C_f\cap F^4$ is a code over $F$ with one check symbol
+that detects every error type $C_f$ detects.
+\end{lemma}
+
+\begin{proof}
+For $a,b,c\in F$ the word $g(a,b,c,f(a,b,c))=(a,b,c,g(f(a,b,c)))$ is a codeword, and the line
+through it holds only one, so $g(f(a,b,c))=f(a,b,c)\in F$. Hence $C_f\cap F^4$ has $|F|^3$ words,
+and an error that turns one of them into another is an error between codewords of $C_f$.
+\end{proof}
+
+\begin{lemma}\label{lem:reversal}
+For $q\ge2$ no code of length four with one check symbol that detects adjacent transpositions and
+twin errors at positions $2,3$ is invariant under reversal $w_1w_2w_3w_4\mapsto w_4w_3w_2w_1$.
+\end{lemma}
+
+\begin{proof}
+Fix $a$. For every $b$ exactly one $c=\mu(b)$ makes $(a,b,c,a)$ a codeword, and $\mu$ is a
+permutation. Reversal maps $(a,b,\mu(b),a)$ to $(a,\mu(b),b,a)$, so $\mu$ is an involution. If
+$\mu(b)\ne b$ the two codewords differ by a transposition at positions $2,3$; hence $\mu$ is the
+identity, and then $(a,b,b,a)$ and $(a,b',b',a)$ for $b\ne b'$ differ by a twin error.
+\end{proof}
+
+\section{Search}\label{sec:search}
+
+\paragraph{Encoding.} One Boolean variable per word of $\Q^4$ says whether it is a codeword. Every
+line holds exactly one codeword (a clause saying at least one, and a binary clause per pair saying
+at most one), and every pair of words related by an error of a required type gets a binary clause
+forbidding both. For twin errors we add the clauses implied by Lemma~\ref{lem:slices} and its
+analogues at positions $1,2$ and $2,3$: along each adjacent pair of positions every slice holds
+exactly one twin codeword. The encoder is \texttt{cd\_cnf.py}; the checker \texttt{verify\_code.py}
+decodes a model and counts the undetected errors of each type by brute force.
+
+For $q=6$ the instance is small, but kissat did not decide it in $300$\,s; the symmetry cubes of
+Section~\ref{sec:six} settle it in about a second. For $q=10$ the instance has $10{,}000$ variables
+and was undecided after $40$ minutes in two solver configurations, and the ten symmetry cubes built
+the same way were still open after $20$ minutes.
+
+\paragraph{Symmetric codes.} Relabelling all symbols by one permutation maps every error type onto
+itself, so for a group $G$ of permutations of $\Q$ we may ask for a code with $g(C)=C$ for all
+$g\in G$. Such codes are the models of the encoding in which all words of a $G$-orbit get the same
+value, so one variable per orbit suffices (\texttt{sym\_cnf.py}). Lemmas~\ref{lem:slices}
+and~\ref{lem:fixed} rule out every group with an element that fixes exactly two or three symbols,
+and Theorem~\ref{thm:six} every group with an element that fixes exactly six; for example the groups
+generated by a cycle of length $7$ or $8$, and the extension of $\mathbb Z_9$ by $x\mapsto-x$ (which fixes $0$ and $9$).
+By Lemma~\ref{lem:reversal} no symmetry may reverse the positions. The cyclic group $\mathbb Z_{10}$
+was refuted by kissat in $0.3$\,s.
+
+The group $\mathbb Z_9$ generated by $s=(0\,1\,2\,\cdots\,8)$, fixing $9$, passes these tests. It
+has $1{,}112$ orbits on $\Q^4$ (the word $9999$ and $9{,}999/9$ orbits of size nine), and kissat
+4.0.4 (\texttt{--seed=1}) found a model in $258$\,s. The translations of $\mathbb Z_3\times\mathbb
+Z_3$ on $0,\dots,8$, fixing $9$, gave a second code in $356$\,s, and an independent encoding of the
+$\mathbb Z_9$ case (equality constraints added to the plain encoding, another seed) a third in about
+four minutes.
+
+\section{The code}\label{sec:code}
+
+The $\mathbb Z_9$-invariant code satisfies $f(s(a),s(b),s(c))=s(f(a,b,c))$ with $s(x)=x+1\bmod 9$
+for $x\le8$ and $s(9)=9$. Each orbit of $\mathbb Z_9$ on $\Q^3$ has a representative with first
+digit $0$, or of the form $(9,0,c)$, $(9,9,0)$ or $(9,9,9)$, so the $112$ values of
+Table~\ref{tab:code} determine the code; the file \texttt{codes/q10\_L4\_TW\_z9.txt} lists all
+$1{,}000$ codewords. Every slice permutation is a $9$-cycle with one fixed point.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{c|cccccccccc}
+\toprule
+$f(0,b,c)$ & $c=0$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$\\
+\midrule
+$b=0$ & 4 & 1 & 3 & 8 & 2 & 9 & 0 & 6 & 5 & 7\\
+$b=1$ & 8 & 7 & 6 & 3 & 5 & 1 & 4 & 9 & 2 & 0\\
+$b=2$ & 7 & 9 & 5 & 2 & 1 & 0 & 6 & 8 & 4 & 3\\
+$b=3$ & 0 & 2 & 7 & 1 & 9 & 8 & 5 & 4 & 3 & 6\\
+$b=4$ & 5 & 8 & 9 & 6 & 3 & 2 & 1 & 7 & 0 & 4\\
+$b=5$ & 3 & 0 & 8 & 7 & 4 & 6 & 2 & 5 & 9 & 1\\
+$b=6$ & 6 & 5 & 2 & 4 & 0 & 3 & 9 & 1 & 7 & 8\\
+$b=7$ & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 0 & 1 & 9\\
+$b=8$ & 1 & 6 & 0 & 9 & 7 & 4 & 3 & 2 & 8 & 5\\
+$b=9$ & 9 & 4 & 1 & 0 & 8 & 5 & 7 & 3 & 6 & 2\\
+\midrule
+$f(9,0,c)$ & 5 & 8 & 9 & 6 & 3 & 2 & 1 & 7 & 0 & 4\\
+\bottomrule
+\end{tabular}
+\caption{The check digits of the code of Theorem~\ref{thm:main} for first digit $0$, and for the
+words $9\,0\,c$; further $f(9,9,0)=2$ and $f(9,9,9)=9$. All other values follow from
+$f(s(a),s(b),s(c))=s(f(a,b,c))$. For example $f(1,2,3)=s(f(0,1,2))=7$, so $1237$ is a
+codeword.}
+\label{tab:code}
+\end{table}
+
+Of the $1{,}800$ jump transpositions that apply to codewords (a codeword and one of the two pairs
+of positions $1,3$ and $2,4$ holding different digits), $162$ produce another codeword, for
+example $0108\to0801$; of the $1{,}800$ jump twin errors, $216$ do, for example $0004\to2024$.
+The $\mathbb Z_3\times\mathbb Z_3$-invariant code (\texttt{codes/q10\_L4\_TW\_z3x3.txt}) misses
+$270$ and $162$.
+
+\begin{proof}[Proof of Corollary~\ref{cor:slices}]
+For each first digit $a$ let $S_a=\{(b,c,f(a,b,c))\}$. An error inside $S_a$ is an error at
+positions $2$ to $4$ of $C_f$, so $S_a$ detects what $C_f$ detects; a word in $S_a\cap S_{a'}$
+with $a\ne a'$ would give two codewords of $C_f$ that differ in the first position only. Ten
+disjoint sets of $100$ words cover all $1{,}000$.
+\end{proof}
+
+Conversely, a code $C_f$ with these properties is the same thing as a split of $\Q^3$ into $q$
+such codes $S_a$ that also satisfy (T12) and (W12); Dunning~\cite{Dunning2023} observed the first
+direction. The slices of our code detect single errors, transpositions and twin errors only;
+the three codes of~\cite{Dunning2025b} satisfy further conditions (jump, cyclic and phonetic
+errors).
+
+\section{Verification}\label{sec:verify}
+
+Theorem~\ref{thm:main} and the counts above were checked three times.
+\begin{itemize}
+\item \path{research/checkdigit/verify_code.py} enumerates every codeword and every error of
+each type and reports
+\begin{center}\small
+\texttt{single-undetected=0 transposition-undetected=0 twin-undetected=0}\\
+\texttt{jump-transposition-undetected=162 jump-twin-undetected=216}.
+\end{center}
+\item The Rust crate \texttt{checkdigit}, written separately, computes the same profile
+(\texttt{checkdigit code -c single,transposition,twin}) and ships the code as the scheme
+\texttt{q10-l4}; the repository's test gate compares both programs on every code file.
+\item The Lean~4 library \texttt{lean/Checkdigit}~\cite{Lean4} (core Lean, no Mathlib) defines words
+$\mathrm{Fin}\,L\to\mathrm{Fin}\,q$, the five error types and detection as in
+Section~\ref{sec:defs}, and the code $C_f$ of a check function. It proves the ``if'' directions of
+Lemma~\ref{lem:conditions} and the single-error case for an arbitrary $f$, and checks the
+conditions for our $f$ by evaluation in the kernel (\texttt{decide +kernel}, about $11$\,s; no
+\texttt{native\_decide}). The theorem \texttt{z9\_detects} states Theorem~\ref{thm:main} and depends
+on no axiom but \texttt{propext}; \texttt{z9\_slices} states Corollary~\ref{cor:slices},
+\texttt{z9\_shift} the symmetry and \texttt{z9\_misses\_jump} the two examples of missed jump
+errors. As a check on the definitions, the library also shows that the codes with check digit $0$
+and with check digit $a+b+c\bmod 10$ fail single errors, respectively transpositions and twin
+errors. The table in Lean is generated from the code file, and the build fails if they differ.
+\end{itemize}
+
+\section{Six symbols}\label{sec:six}
+
+\begin{proof}[Proof of Theorem~\ref{thm:six}]
+Suppose $C_f$ is such a code over $q=6$ symbols. By Lemma~\ref{lem:slices} the slice permutation
+$\sigma_{00}$ is a $5$-cycle with one fixed point. Relabelling all symbols by one permutation
+$\pi$ preserves every error type and replaces the slice $(s,s)$ by $(\pi(s),\pi(s))$; choosing
+$\pi$ with $\pi(0)=0$ that numbers the $5$-cycle consecutively, we may assume $\sigma_{00}$ is
+$(0\,1\,2\,3\,4)$ with $5$ fixed, or $(1\,2\,3\,4\,5)$ with $0$ fixed. Each of these two cubes,
+added to the encoding of Section~\ref{sec:search}, was refuted by kissat with a DRAT proof that
+\texttt{drat-trim}~\cite{DRATtrim} verified ($0.7$ and $0.6$\,s to solve, $1.5$ and $1.4$\,s to
+check; \texttt{certs/Q6\_L4\_T\_W.cert}). That the two cubes cover all $144$ admissible slice
+permutations is checked by brute force (\texttt{mkcubes.py --check-cover 6}).
+\end{proof}
+
+A smaller set of conditions already fails: twin errors at positions $2,3$ and $3,4$ together with
+transpositions at positions $3,4$ (\texttt{certs/Q6\_L4\_Ta2\_Wa1\_Wa2.cert}). Over six symbols,
+codes of length three that detect transpositions and twin errors exist, none of length three
+detects all five error types (DRAT, \texttt{certs/Q6\_L3\_all.cert}), and a code of length four
+that detects transpositions can miss as few as $40$ of the $540$ twin errors; whether fewer is
+possible is open.
+
+\section{Open questions}
+
+\begin{itemize}
+\item Is there a decimal code of length four with one check digit that also detects every jump
+transposition and jump twin error, as Verhoeff's codes of length three do? The $\mathbb Z_9$ and
+$\mathbb Z_3\times\mathbb Z_3$ instances were undecided after $27$ minutes of kissat. All five
+error types are also preserved by exchanging positions $1$ and $4$ (or $2$ and $3$), which gives
+further symmetric instances to try.
+\item Is there one of length five that detects transpositions and twin errors? The $\mathbb Z_9$
+instance ($11{,}112$ variables, $295{,}062$ clauses) was undecided after $27$ minutes.
+\item What is the fewest number of twin errors a code of length four over six symbols must miss
+if it detects all transpositions?
+\end{itemize}
+
+\section{Reproduction}
+
+Everything is in \path{research/checkdigit} of the repository.
+\path{verify_code.py}~\texttt{10}~\path{codes/q10_L4_TW_z9.txt} checks the code in seconds without
+a solver. \path{sym_cnf.py}~\texttt{10 4 T,W \textquotesingle(0 1 2 3 4 5 6 7 8)\textquotesingle}
+\path{z9.cnf} rebuilds the $\mathbb Z_9$ instance, \texttt{kissat --seed=1} solves it in a few
+minutes, and \path{decode.py} turns the model into a code file.
+\path{prove_cubes.sh}~\texttt{6 OUT T,W} rebuilds the certificate of Theorem~\ref{thm:six}. The
+Lean library builds with \texttt{make lean}.
+
+\begin{thebibliography}{9}
+\bibitem{Damm} H.~M. Damm, Totally anti-symmetric quasigroups for all orders $n\ne2,6$,
+\emph{Discrete Mathematics} 307 (2007), 715--729.
+\bibitem{Dunning2023} L.~A. Dunning, Length 3 check digit codes with grouped tags and disjoint
+coding applications, arXiv:2312.12116 (2023, revised 2024).
+\bibitem{Dunning2025b} L.~A. Dunning, Totally disjoint 3-digit decimal check digit codes,
+arXiv:2504.05326 (2025).
+\bibitem{DRATtrim} N.~Wetzler, M.~J.~H.~Heule and W.~A.~Hunt~Jr., DRAT-trim: efficient checking
+and trimming using expressive clausal proofs, in \emph{SAT 2014}, LNCS 8561, 422--429.
+\bibitem{Lean4} L.~de~Moura and S.~Ullrich, The Lean 4 theorem prover and programming language,
+in \emph{CADE-28}, LNCS 12699 (2021), 625--635.
+\bibitem{Luhn} H.~P. Luhn, Computer for verifying numbers, US Patent 2,950,048 (1960).
+\bibitem{Verhoeff} J.~Verhoeff, \emph{Error Detecting Decimal Codes}, Mathematical Centre Tracts
+29, Mathematisch Centrum, Amsterdam, 1969.
+\end{thebibliography}
+
+\end{document}
