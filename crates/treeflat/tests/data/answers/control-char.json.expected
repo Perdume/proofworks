@@ -1,0 +1,16 @@
+findings:
+  low control-char line 1 x1: 문자열 안에 제어 문자(U+0009)가 그대로 있어요: JSON에서는 \u로 써야 해요
+  low control-char line 1 x1: 문자열 안에 제어 문자(U+0001)가 그대로 있어요: JSON에서는 \u로 써야 해요
+format: json
+encoding: utf-8
+declared: -
+record path: $
+records: 1
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: $ (1)
+columns:
+  memo	text
+  n	number
+rows: 1
+| memo	n
+| "tab	here and  there"	1

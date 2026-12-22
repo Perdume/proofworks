@@ -1,0 +1,12 @@
+findings:
+  high path-not-found line 0 x1: 문서에 이 경로가 없어요: response.body.items.item. 찾은 목록: stores (2개)
+format: json
+encoding: utf-8
+declared: -
+record path: -
+records: 0
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: stores (2)
+columns:
+rows: 0
+| 

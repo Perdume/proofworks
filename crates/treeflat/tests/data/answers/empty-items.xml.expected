@@ -1,0 +1,11 @@
+findings:
+  low no-data line 0 x1: 결과가 0건이에요(totalCount 0)
+format: xml
+encoding: utf-8
+declared: UTF-8
+record path: -
+records: 0
+header: resultCode=00 resultMsg=NORMAL SERVICE. totalCount=0 pageNo=1 numOfRows=10
+columns:
+rows: 0
+| 

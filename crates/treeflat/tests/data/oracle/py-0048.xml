@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<response xmlns:ns1="urn:x"><header><resultCode>INFO-000</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item></item><item>+3</item><item>
+<list ns1:kind="20240101"/>
+<이름 id='한글' lang='😀'>0</이름>
+<이름>  82,500</이름>
+</item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>10</totalCount></body></response>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<response xmlns:ns1="urn:x">
+  <header>
+  <resultCode>03</resultCode>
+  <resultMsg>NORMAL SERVICE.</resultMsg>
+  </header>
+  <body>
+  <items>
+  <item lang="12345678901234567890" ns1:kind="😀">&lt;&amp;&gt;</item>
+  <item>
+  </item>
+  <item>1.5</item>
+  <item>
+  </item>
+  <item>
+  <baseDate>
+<x>0</x>
+<item unit="1e999">
+  </item>
+  <![CDATA[]]>
+</baseDate>
+  <법정동코드/>
+  <pm10Value id="줄
+바꿈">1.5</pm10Value>
+  </item>
+  </items>
+  <numOfRows>10</numOfRows>
+  <pageNo>1</pageNo>
+  <totalCount>5</totalCount>
+  </body>
+  </response>

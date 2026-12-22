@@ -1,0 +1,27 @@
+findings:
+format: xml
+encoding: utf-8
+declared: UTF-8
+record path: response.body.items.item
+records: 2
+header: resultCode=00 resultMsg=NORMAL SERVICE. totalCount=2 pageNo=1 numOfRows=100
+lists: response.body.items.item (2)
+columns:
+  거래금액	number
+  건축년도	number
+  년	number
+  법정동	text
+  아파트	text
+  월	number
+  일	number
+  전용면적	number
+  지번	text (mixed)
+  지역코드	text (code-like)
+  층	number
+  법정동본번코드	text (leading-zero)
+  법정동부번코드	text (leading-zero)
+  법정동읍면동코드	text (code-like)
+rows: 2
+| 거래금액	건축년도	년	법정동	아파트	월	일	전용면적	지번	지역코드	층	법정동본번코드	법정동부번코드	법정동읍면동코드
+|     82,500	2008	2025	 사직동	래미안광화문	1	8	84.97	123	11110	12	0123	0000	10100
+|    185,000	2017	2025	 홍파동	경희궁자이	1	21	59.92	45-2	11110	3	0045	0002	11500

@@ -1,0 +1,16 @@
+<rows xmlns:ns1="urn:x"><row>
+<pm10Value>
+<code><![CDATA[00123]]></code>
+<code>00123x</code>
+<fcstValue unit="true" lang="가">1.5</fcstValue><![CDATA[섞인 글]]>
+</pm10Value>
+<val><floor></floor><dealAmount></dealAmount><이름>1.5</이름><이름>x y</이름></val>
+<val><![CDATA[True]]></val>
+<fcstValue>12345678901234567890</fcstValue>
+<fcstValue/><![CDATA[섞인 글]]>
+</row><row>00123x</row><row>
+<x>
+<val>0500</val>섞인 글
+</x>
+<이름/>섞인 글
+</row><row/></rows>

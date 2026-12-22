@@ -1,0 +1,96 @@
+== page1.json
+findings:
+  page page1.json medium partial-page: 전체 12건 중 6건만 들어 있어요(pageNo 1, numOfRows 6). 나머지 페이지도 받아 함께 넣으면 모두 모여요
+columns:
+  baseDate	text (code-like)
+  baseTime	text (leading-zero)
+  category	text
+  fcstDate	text (code-like)
+  fcstTime	text (leading-zero)
+  fcstValue	number
+  nx	number
+  ny	number
+rows: 6
+| baseDate	baseTime	category	fcstDate	fcstTime	fcstValue	nx	ny
+| 20250115	0500	TMP	20250115	0600	-3	60	127
+| 20250115	0500	UUU	20250115	0600	0.7	60	127
+| 20250115	0500	VVV	20250115	0600	-1.2	60	127
+| 20250115	0500	VEC	20250115	0600	300	60	127
+| 20250115	0500	WSD	20250115	0600	1.8	60	127
+| 20250115	0500	SKY	20250115	0600	1	60	127
+
+== page1.json + page2.json
+findings:
+columns:
+  baseDate	text (code-like)
+  baseTime	text (leading-zero)
+  category	text
+  fcstDate	text (code-like)
+  fcstTime	text (leading-zero)
+  fcstValue	text (mixed)
+  nx	number
+  ny	number
+rows: 12
+| baseDate	baseTime	category	fcstDate	fcstTime	fcstValue	nx	ny
+| 20250115	0500	TMP	20250115	0600	-3	60	127
+| 20250115	0500	UUU	20250115	0600	0.7	60	127
+| 20250115	0500	VVV	20250115	0600	-1.2	60	127
+| 20250115	0500	VEC	20250115	0600	300	60	127
+| 20250115	0500	WSD	20250115	0600	1.8	60	127
+| 20250115	0500	SKY	20250115	0600	1	60	127
+| 20250115	0500	PTY	20250115	0600	0	60	127
+| 20250115	0500	POP	20250115	0600	20	60	127
+| 20250115	0500	WAV	20250115	0600	0	60	127
+| 20250115	0500	PCP	20250115	0600	강수없음	60	127
+| 20250115	0500	REH	20250115	0600	85	60	127
+| 20250115	0500	SNO	20250115	0600	적설없음	60	127
+
+== page1.json + page2.xml
+findings:
+columns:
+  baseDate	text (code-like)
+  baseTime	text (leading-zero)
+  category	text
+  fcstDate	text (code-like)
+  fcstTime	text (leading-zero)
+  fcstValue	text (mixed)
+  nx	number
+  ny	number
+rows: 12
+| baseDate	baseTime	category	fcstDate	fcstTime	fcstValue	nx	ny
+| 20250115	0500	TMP	20250115	0600	-3	60	127
+| 20250115	0500	UUU	20250115	0600	0.7	60	127
+| 20250115	0500	VVV	20250115	0600	-1.2	60	127
+| 20250115	0500	VEC	20250115	0600	300	60	127
+| 20250115	0500	WSD	20250115	0600	1.8	60	127
+| 20250115	0500	SKY	20250115	0600	1	60	127
+| 20250115	0500	PTY	20250115	0600	0	60	127
+| 20250115	0500	POP	20250115	0600	20	60	127
+| 20250115	0500	WAV	20250115	0600	0	60	127
+| 20250115	0500	PCP	20250115	0600	강수없음	60	127
+| 20250115	0500	REH	20250115	0600	85	60	127
+| 20250115	0500	SNO	20250115	0600	적설없음	60	127
+
+== page1.json + other.json
+findings:
+  run medium partial-page: 전체 12건 중 7건만 모였어요(파일 2개). 빠진 페이지를 더 받아 함께 넣어 주세요
+  run low different-paths: 파일마다 목록 위치가 달라요: response.body.items.item, data
+columns:
+  baseDate	text (code-like)
+  baseTime	text (leading-zero)
+  category	text
+  fcstDate	text (code-like)
+  fcstTime	text (leading-zero)
+  fcstValue	number
+  nx	number
+  ny	number
+  x	number
+rows: 7
+| baseDate	baseTime	category	fcstDate	fcstTime	fcstValue	nx	ny	x
+| 20250115	0500	TMP	20250115	0600	-3	60	127	
+| 20250115	0500	UUU	20250115	0600	0.7	60	127	
+| 20250115	0500	VVV	20250115	0600	-1.2	60	127	
+| 20250115	0500	VEC	20250115	0600	300	60	127	
+| 20250115	0500	WSD	20250115	0600	1.8	60	127	
+| 20250115	0500	SKY	20250115	0600	1	60	127	
+| 								1

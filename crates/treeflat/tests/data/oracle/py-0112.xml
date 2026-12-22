@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><response xmlns="urn:d" xmlns:ns1="urn:x"><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item>
+  <tags><val></val><fcstValue>20240101</fcstValue><fcstValue>007</fcstValue></tags>
+  <fcstValue><![CDATA[가]]></fcstValue>섞인 글
+  </item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>1</totalCount></body></response>

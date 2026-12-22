@@ -1,0 +1,11 @@
+findings:
+  high parse-error line 1 x1: XML 문법 오류(1번째 줄 37번째 글자): 닫는 태그의 이름이 달라요(여는 태그 <a>, 닫는 태그 </b>)
+format: xml
+encoding: utf-8
+declared: -
+record path: -
+records: 0
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+columns:
+rows: 0
+| 

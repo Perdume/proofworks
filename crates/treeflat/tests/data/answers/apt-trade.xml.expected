@@ -1,0 +1,30 @@
+findings:
+format: xml
+encoding: utf-8
+declared: UTF-8
+record path: response.body.items.item
+records: 2
+header: resultCode=000 resultMsg=OK totalCount=2 pageNo=1 numOfRows=100
+lists: response.body.items.item (2)
+columns:
+  aptDong	text (code-like)
+  aptNm	text
+  aptSeq	text
+  bonbun	text (leading-zero)
+  bubun	text (leading-zero)
+  buildYear	number
+  dealAmount	number
+  dealDay	number
+  dealMonth	number
+  dealYear	number
+  excluUseAr	number
+  floor	number
+  jibun	text (mixed)
+  rgstDate	text
+  sggCd	text (code-like)
+  umdCd	text (code-like)
+  umdNm	text
+rows: 2
+| aptDong	aptNm	aptSeq	bonbun	bubun	buildYear	dealAmount	dealDay	dealMonth	dealYear	excluUseAr	floor	jibun	rgstDate	sggCd	umdCd	umdNm
+| 	래미안광화문	11110-2245	0123	0000	2008	    82,500	8	1	2025	84.97	12	123	25.01.20	11110	10100	사직동
+| 102	경희궁자이	11110-2381	0045	0002	2017	   185,000	21	1	2025	59.92	3	45-2		11110	11500	홍파동

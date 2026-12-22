@@ -1,0 +1,50 @@
+{
+ "meta": {
+  "source": "합성 데이터",
+  "count": 2
+ },
+ "stores": [
+  {
+   "id": 1,
+   "name": "김밥천국 종로점",
+   "addr": {
+    "road": "서울특별시 종로구 종로 1",
+    "zip": "03154"
+   },
+   "tags": [
+    "분식",
+    "포장"
+   ],
+   "menus": [
+    {
+     "name": "김밥",
+     "price": 3500
+    },
+    {
+     "name": "라면",
+     "price": 4500
+    }
+   ],
+   "open": true,
+   "rating": 4.5
+  },
+  {
+   "id": 2,
+   "name": "Cafe \"Q\"",
+   "addr": {
+    "road": "부산광역시 해운대구 해운대로 2",
+    "zip": "48058"
+   },
+   "tags": [],
+   "menus": [
+    {
+     "name": "아메리카노",
+     "price": 4000,
+     "hot": true
+    }
+   ],
+   "open": false,
+   "rating": null
+  }
+ ]
+}

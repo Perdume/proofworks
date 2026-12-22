@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<response xmlns="urn:d" xmlns:ns1="urn:x"><header><resultCode>INFO-000</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item></item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>1</totalCount></body></response>

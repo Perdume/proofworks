@@ -1,0 +1,136 @@
+findings:
+  medium join-capped line 0 x1: 합치면 빈 자리가 너무 많아 번호를 붙인 열로 두었어요(1번째 기록, 배열 a: 원소 120개, 열 120개)
+format: json
+encoding: utf-8
+declared: -
+record path: data
+records: 1
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: data (1)
+columns:
+  id	text (code-like)
+  a[0].k000	number
+  a[1].k001	number
+  a[2].k002	number
+  a[3].k003	number
+  a[4].k004	number
+  a[5].k005	number
+  a[6].k006	number
+  a[7].k007	number
+  a[8].k008	number
+  a[9].k009	number
+  a[10].k010	number
+  a[11].k011	number
+  a[12].k012	number
+  a[13].k013	number
+  a[14].k014	number
+  a[15].k015	number
+  a[16].k016	number
+  a[17].k017	number
+  a[18].k018	number
+  a[19].k019	number
+  a[20].k020	number
+  a[21].k021	number
+  a[22].k022	number
+  a[23].k023	number
+  a[24].k024	number
+  a[25].k025	number
+  a[26].k026	number
+  a[27].k027	number
+  a[28].k028	number
+  a[29].k029	number
+  a[30].k030	number
+  a[31].k031	number
+  a[32].k032	number
+  a[33].k033	number
+  a[34].k034	number
+  a[35].k035	number
+  a[36].k036	number
+  a[37].k037	number
+  a[38].k038	number
+  a[39].k039	number
+  a[40].k040	number
+  a[41].k041	number
+  a[42].k042	number
+  a[43].k043	number
+  a[44].k044	number
+  a[45].k045	number
+  a[46].k046	number
+  a[47].k047	number
+  a[48].k048	number
+  a[49].k049	number
+  a[50].k050	number
+  a[51].k051	number
+  a[52].k052	number
+  a[53].k053	number
+  a[54].k054	number
+  a[55].k055	number
+  a[56].k056	number
+  a[57].k057	number
+  a[58].k058	number
+  a[59].k059	number
+  a[60].k060	number
+  a[61].k061	number
+  a[62].k062	number
+  a[63].k063	number
+  a[64].k064	number
+  a[65].k065	number
+  a[66].k066	number
+  a[67].k067	number
+  a[68].k068	number
+  a[69].k069	number
+  a[70].k070	number
+  a[71].k071	number
+  a[72].k072	number
+  a[73].k073	number
+  a[74].k074	number
+  a[75].k075	number
+  a[76].k076	number
+  a[77].k077	number
+  a[78].k078	number
+  a[79].k079	number
+  a[80].k080	number
+  a[81].k081	number
+  a[82].k082	number
+  a[83].k083	number
+  a[84].k084	number
+  a[85].k085	number
+  a[86].k086	number
+  a[87].k087	number
+  a[88].k088	number
+  a[89].k089	number
+  a[90].k090	number
+  a[91].k091	number
+  a[92].k092	number
+  a[93].k093	number
+  a[94].k094	number
+  a[95].k095	number
+  a[96].k096	number
+  a[97].k097	number
+  a[98].k098	number
+  a[99].k099	number
+  a[100].k100	number
+  a[101].k101	number
+  a[102].k102	number
+  a[103].k103	number
+  a[104].k104	number
+  a[105].k105	number
+  a[106].k106	number
+  a[107].k107	number
+  a[108].k108	number
+  a[109].k109	number
+  a[110].k110	number
+  a[111].k111	number
+  a[112].k112	number
+  a[113].k113	number
+  a[114].k114	number
+  a[115].k115	number
+  a[116].k116	number
+  a[117].k117	number
+  a[118].k118	number
+  a[119].k119	number
+  b.x	text
+  b.y	text
+rows: 1
+| id	a[0].k000	a[1].k001	a[2].k002	a[3].k003	a[4].k004	a[5].k005	a[6].k006	a[7].k007	a[8].k008	a[9].k009	a[10].k010	a[11].k011	a[12].k012	a[13].k013	a[14].k014	a[15].k015	a[16].k016	a[17].k017	a[18].k018	a[19].k019	a[20].k020	a[21].k021	a[22].k022	a[23].k023	a[24].k024	a[25].k025	a[26].k026	a[27].k027	a[28].k028	a[29].k029	a[30].k030	a[31].k031	a[32].k032	a[33].k033	a[34].k034	a[35].k035	a[36].k036	a[37].k037	a[38].k038	a[39].k039	a[40].k040	a[41].k041	a[42].k042	a[43].k043	a[44].k044	a[45].k045	a[46].k046	a[47].k047	a[48].k048	a[49].k049	a[50].k050	a[51].k051	a[52].k052	a[53].k053	a[54].k054	a[55].k055	a[56].k056	a[57].k057	a[58].k058	a[59].k059	a[60].k060	a[61].k061	a[62].k062	a[63].k063	a[64].k064	a[65].k065	a[66].k066	a[67].k067	a[68].k068	a[69].k069	a[70].k070	a[71].k071	a[72].k072	a[73].k073	a[74].k074	a[75].k075	a[76].k076	a[77].k077	a[78].k078	a[79].k079	a[80].k080	a[81].k081	a[82].k082	a[83].k083	a[84].k084	a[85].k085	a[86].k086	a[87].k087	a[88].k088	a[89].k089	a[90].k090	a[91].k091	a[92].k092	a[93].k093	a[94].k094	a[95].k095	a[96].k096	a[97].k097	a[98].k098	a[99].k099	a[100].k100	a[101].k101	a[102].k102	a[103].k103	a[104].k104	a[105].k105	a[106].k106	a[107].k107	a[108].k108	a[109].k109	a[110].k110	a[111].k111	a[112].k112	a[113].k113	a[114].k114	a[115].k115	a[116].k116	a[117].k117	a[118].k118	a[119].k119	b.x	b.y
+| 1	0	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15	16	17	18	19	20	21	22	23	24	25	26	27	28	29	30	31	32	33	34	35	36	37	38	39	40	41	42	43	44	45	46	47	48	49	50	51	52	53	54	55	56	57	58	59	60	61	62	63	64	65	66	67	68	69	70	71	72	73	74	75	76	77	78	79	80	81	82	83	84	85	86	87	88	89	90	91	92	93	94	95	96	97	98	99	100	101	102	103	104	105	106	107	108	109	110	111	112	113	114	115	116	117	118	119	1;3	2;

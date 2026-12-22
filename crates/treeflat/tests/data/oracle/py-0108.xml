@@ -1,0 +1,28 @@
+<response xmlns:ns1="urn:x">
+  <header>
+  <resultCode>00</resultCode>
+  <resultMsg>NORMAL SERVICE.</resultMsg>
+  </header>
+  <body>
+  <items>
+  <item>
+<data>True</data>
+<name>00123x</name>
+<fcstValue>
+<sggCd>0.1000</sggCd>
+<법정동코드>x y</법정동코드>
+<법정동코드 lang="12345678901234567890" id="">a"b</법정동코드>
+  <![CDATA[섞인 글]]>
+</fcstValue>
+<floor>
+<pm10Value>x y</pm10Value>
+</floor>섞인 글
+</item>
+  <item/>
+  <item lang="1,234">1.5</item>
+  </items>
+  <numOfRows>10</numOfRows>
+  <pageNo>1</pageNo>
+  <totalCount>3</totalCount>
+  </body>
+  </response>

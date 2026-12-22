@@ -1,0 +1,15 @@
+﻿<response xmlns="urn:d" xmlns:ns1="urn:x"><header><resultCode>30</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item><code>1.5</code><tags>
+  <tags/>
+  <dealAmount><![CDATA[-0]]></dealAmount>
+  <법정동코드></법정동코드>
+  <item ns1:kind='서울특별시 종로구'/>
+  </tags><pm10Value>null</pm10Value><![CDATA[섞인 글]]></item><item>42</item><item>
+  <이름><val></val><nodeid><![CDATA[]]></nodeid><dealAmount>-0</dealAmount><name>0.1000</name></이름>
+  <name>12345678901234567890</name>
+  <tags>
+  <data><![CDATA[-3.5E-7]]></data>
+  <법정동코드>-</법정동코드>
+  <ns1:val>0.1000</ns1:val>
+  </tags>
+  <tags unit="한글" id="줄&#10;바꿈"><data unit="-0"/><list/><nodeid>한글</nodeid></tags>
+  </item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>3</totalCount></body></response>

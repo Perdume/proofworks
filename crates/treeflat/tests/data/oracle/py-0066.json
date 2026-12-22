@@ -1,0 +1,1 @@
+{"response":{"header":{"resultCode":"00","resultMsg":"NORMAL SERVICE."},"body":{"items":{"item":{"addr":"tab\there","floor":1.5,"pm10Value":1e999,"dealAmount":true}},"numOfRows":10,"pageNo":1,"totalCount":1}}}
