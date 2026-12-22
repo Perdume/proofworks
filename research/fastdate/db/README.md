@@ -16,7 +16,10 @@ input of their ranges against fastdate's proved kernel. Results: [`RESULTS.md`](
 
 Compiler flags follow each project's release build: PostgreSQL `-O2 -fwrapv
 -fexcess-precision=standard -fno-strict-aliasing`, SQLite and MariaDB `-O2`, DuckDB
-`-O3 -DNDEBUG` (assertions off, as in release). DuckDB is compiled with clang++ by
+`-O3 -DNDEBUG` (assertions off, as in release). The C files are compiled as
+`-std=gnu17` and DuckDB as `-std=c++17`, so a compiler with a newer default (gcc 15
+reads C as C23, where the MariaDB shim's `typedef char bool` is an error) builds the
+same code. DuckDB is compiled with clang++ by
 default because clang turns `Date::ExtractYearOffset`'s 400-year loops into a
 closed form; with g++ the same code runs the loops and the full run takes much
 longer. `build.sh --gxx` builds that variant; its full output is identical.
