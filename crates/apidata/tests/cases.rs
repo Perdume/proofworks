@@ -133,6 +133,33 @@ fn info_sheet_lists_files_columns_and_findings() {
     assert!(all.contains("전체|주의|전체 6건 중 3건만 모였어요"), "{all}");
 }
 
+/// A JSON answer: page 1 of a list of `total`, with the records numbered `ids`.
+fn page_one(ids: std::ops::Range<u32>, total: u32) -> Vec<u8> {
+    let items: Vec<String> = ids.map(|i| format!("{{\"aptSeq\":\"{i}\"}}")).collect();
+    let body = format!("{{\"items\":{{\"item\":[{}]}},\"pageNo\":1,\"totalCount\":{total}}}", items.join(","));
+    format!("{{\"response\":{{\"header\":{{\"resultCode\":\"00\"}},\"body\":{body}}}}}").into_bytes()
+}
+
+/// The findings of a conversion: rule and file name (`""` for the whole table).
+fn said(c: &apidata::Converted) -> Vec<(&'static str, &str)> {
+    c.findings.iter().map(|f| (f.id, f.file.map_or("", |i| c.pages[i].name.as_str()))).collect()
+}
+
+#[test]
+fn missing_and_repeated_pages_are_named() {
+    let both = |a: &[u8], b: &[u8]| {
+        convert(&[Input { name: "1월.json", bytes: a }, Input { name: "2월.json", bytes: b }], &Default::default())
+    };
+    // two months, each cut at 100: together more rows than either totalCount
+    let (jan, feb) = (page_one(0..100, 120), page_one(500..600, 130));
+    assert_eq!(said(&both(&jan, &feb)), [("partial-page", "1월.json"), ("partial-page", "2월.json")]);
+    // one page saved under two names: as many rows as totalCount, half of them twice
+    let half = page_one(0..3, 6);
+    assert_eq!(said(&both(&half, &half)), [("repeated-page", "2월.json"), ("partial-page", "")]);
+    // two whole months
+    assert_eq!(said(&both(&page_one(0..5, 5), &page_one(5..12, 7))), []);
+}
+
 #[test]
 fn options_drop_and_keep_as_text() {
     let dir = data().join("utf16");

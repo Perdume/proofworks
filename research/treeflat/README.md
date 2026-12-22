@@ -218,9 +218,24 @@ A number cell is handed to a spreadsheet normalized: white space, `,` and a
 
 Several answers make one table: rows in file order, columns joined by name in
 first-appearance order, kinds worked out over all rows. One answer reports
-its own `partial-page`; several are judged together against the largest
-`totalCount` of the answers that are not errors. Record lists found at
-different paths are reported (`different-paths`, low).
+its own `partial-page`. Several are judged list by list: pages belong to one
+list when their records are at the same path and they give the same
+`totalCount`. Errors and answers without records or `totalCount` take no part.
+
+* A page whose cells are all those of an earlier page is `repeated-page`
+  (medium) and is left out of the counts below.
+* A page with all of its list (as many records as `totalCount`) is a request
+  of its own. The other pages of a list have to give `totalCount` records
+  together: fewer is `partial-page`, said once for the list, or by the page
+  itself when it is the only one and other files hold records too.
+* Each page of one request has its own `pageNo`. When the most frequent
+  `pageNo` comes k times, the pages are k requests with equal totals if every
+  `pageNo` comes k times and there are k × `totalCount` records (without
+  `pageNo`: any multiple of `totalCount`). Otherwise a `pageNo` that comes
+  more than once, or more records than `totalCount`, is `repeated-page`: rows
+  may be there twice.
+
+Record lists found at different paths are reported (`different-paths`, low).
 
 ## 9. The dump (`oracle.py dump`, `tests/common/mod.rs`)
 

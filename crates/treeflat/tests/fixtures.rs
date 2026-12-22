@@ -10,6 +10,9 @@ use treeflat::{Check, ColumnKind, Merged, Options, Report, Table};
 /// At most this many rows of a table are written to an expected file.
 const SHOWN: usize = 15;
 
+/// The checks only several files can show (`pages_merge_into_one_table`).
+const OF_PAGES: [Check; 2] = [Check::RepeatedPage, Check::DifferentPaths];
+
 fn table(t: &Table) -> String {
     let mut s = String::new();
     for c in &t.columns {
@@ -119,10 +122,10 @@ fn fixtures_give_the_reviewed_reports() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     let missing: Vec<&str> =
-        Check::ALL.iter().filter(|c| !seen.contains(c) && **c != Check::DifferentPaths).map(|c| c.id()).collect();
+        Check::ALL.iter().filter(|c| !seen.contains(c) && !OF_PAGES.contains(c)).map(|c| c.id()).collect();
     assert!(missing.is_empty(), "no fixture shows {missing:?}");
     println!(
-        "fixtures: {files} answers give the reviewed reports and tables ({rows} rows); every check but different-paths shown"
+        "fixtures: {files} answers give the reviewed reports and tables ({rows} rows); every check about one answer shown"
     );
 }
 
@@ -151,6 +154,7 @@ fn pages_merge_into_one_table() {
         merge(&["page1.json"]),
         merge(&["page1.json", "page2.json"]),
         merge(&["page1.json", "page2.xml"]),
+        merge(&["page1.json", "page1.json"]),
         merge(&["page1.json", "other.json"]),
     ]
     .join("\n");
@@ -158,7 +162,9 @@ fn pages_merge_into_one_table() {
     check("pages", &got, &data("pages/merged.expected"), &mut failures);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert!(got.contains("run medium partial-page"), "one page of two is partial");
-    assert!(got.contains("different-paths"));
+    for c in OF_PAGES {
+        assert!(got.contains(c.id()), "{}", c.id());
+    }
     // Two pages of one answer make the table one page of all of it makes.
     let (one, _, _) = {
         let mut m = Merged::new();
@@ -170,8 +176,54 @@ fn pages_merge_into_one_table() {
     whole.append(page("page2.json").table);
     assert_eq!(one, whole);
     println!(
-        "fixtures: 2 pages (JSON + JSON, JSON + XML) merge into one 12-row table; a missing page and another answer are reported"
+        "fixtures: 2 pages (JSON + JSON, JSON + XML) merge into one 12-row table; a missing page, one page twice and another answer are reported"
     );
+}
+
+/// A data.go.kr page: the records numbered `ids` of a list of `total`.
+fn list_page(ids: std::ops::Range<u32>, total: u32, page_no: &str) -> Report {
+    let items: Vec<String> = ids.map(|i| format!("{{\"no\":\"{i}\"}}")).collect();
+    let page_no = if page_no.is_empty() { String::new() } else { format!(",\"pageNo\":{page_no}") };
+    let body = format!("{{\"items\":{{\"item\":[{}]}}{page_no},\"totalCount\":{total}}}", items.join(","));
+    let doc = format!("{{\"response\":{{\"header\":{{\"resultCode\":\"00\"}},\"body\":{body}}}}}");
+    treeflat::read(doc.as_bytes(), &Options::default())
+}
+
+#[test]
+fn pages_are_judged_list_by_list() {
+    let judge = |pages: &[(std::ops::Range<u32>, u32, &str)]| -> Vec<String> {
+        let mut m = Merged::new();
+        for (ids, total, no) in pages {
+            m.add(list_page(ids.clone(), *total, no));
+        }
+        let (_, per_page, run) = m.finish();
+        let per_page = per_page.iter().map(|(i, f)| format!("{i} {}", f.check.id()));
+        per_page.chain(run.iter().map(|f| format!("run {}", f.check.id()))).collect()
+    };
+    let none: [&str; 0] = [];
+    // Two requests (two months, say), each cut short: 200 rows are more than either total.
+    assert_eq!(judge(&[(0..100, 120, "1"), (500..600, 130, "1")]), ["0 partial-page", "1 partial-page"]);
+    // One page saved twice, with or without a pageNo: 6 rows for a total of 6, 3 of them new.
+    assert_eq!(judge(&[(0..3, 6, "1"), (0..3, 6, "1")]), ["1 repeated-page", "run partial-page"]);
+    assert_eq!(judge(&[(0..3, 6, ""), (0..3, 6, "")]), ["1 repeated-page", "run partial-page"]);
+    assert_eq!(judge(&[(0..3, 9, "1"), (0..3, 9, "1"), (3..6, 9, "2")]), ["1 repeated-page", "run partial-page"]);
+    // A whole list saved twice.
+    assert_eq!(judge(&[(0..6, 6, "1"), (0..6, 6, "1")]), ["1 repeated-page"]);
+    // The first halves of two requests whose totals happen to be equal.
+    assert_eq!(judge(&[(0..60, 120, "1"), (500..560, 120, "1")]), ["run repeated-page"]);
+    // Page 2 asked for with a smaller numOfRows: rows 50 to 100 come twice.
+    assert_eq!(judge(&[(0..100, 120, "1"), (50..100, 120, "2")]), ["run repeated-page"]);
+    assert_eq!(judge(&[(0..100, 120, ""), (50..100, 120, "")]), ["run repeated-page"]);
+
+    // Nothing is missing or doubled: the pages of one request, two whole requests with other
+    // totals, with equal totals, and with equal totals in two pages each.
+    assert_eq!(judge(&[(0..3, 6, "1"), (3..6, 6, "2")]), none);
+    assert_eq!(judge(&[(0..24, 24, "1"), (500..530, 30, "1")]), none);
+    assert_eq!(judge(&[(0..24, 24, "1"), (500..524, 24, "1")]), none);
+    for (one, two) in [("1", "2"), ("", "")] {
+        let years = [(0..100, 120, one), (100..120, 120, two), (500..600, 120, one), (600..620, 120, two)];
+        assert_eq!(judge(&years), none);
+    }
 }
 
 #[test]

@@ -2,6 +2,7 @@
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::cmp::Ordering;
 
 /// How much a problem matters to a person turning an API answer into a
 /// spreadsheet.
@@ -9,8 +10,8 @@ use alloc::vec::Vec;
 pub enum Severity {
     /// Worth knowing; the table is complete and correct.
     Low,
-    /// The table is correct but not everything: rows are missing or a
-    /// limit was reached.
+    /// The cells are correct but the table is not the whole list once: rows
+    /// are missing or there twice, or a limit was reached.
     Medium,
     /// No table: the file could not be read, or the API answered with an
     /// error instead of data.
@@ -70,6 +71,7 @@ checks! {
     TooDeep "too-deep" High,
     PathNotFound "path-not-found" High,
     PartialPage "partial-page" Medium,
+    RepeatedPage "repeated-page" Medium,
     ExplodeCapped "explode-capped" Medium,
     JoinCapped "join-capped" Medium,
     BadUtf16 "bad-utf16" Medium,
@@ -102,6 +104,7 @@ impl Check {
             Check::TooDeep => "중첩이 너무 깊음(256단계 초과)",
             Check::PathNotFound => "지정한 경로(--path)가 문서에 없음",
             Check::PartialPage => "전체 건수(totalCount)보다 적게 받음: 다른 페이지가 더 있음",
+            Check::RepeatedPage => "여러 파일에 같은 페이지가 두 번 있거나 전체 건수(totalCount)보다 많이 모임: 행이 겹쳤을 수 있음",
             Check::ExplodeCapped => "배열 펼치기(--explode)로 행이 너무 많아져 일부는 펼치지 않음",
             Check::JoinCapped => "배열 합치기(--join)로 빈 자리가 너무 많아져 일부는 번호를 붙인 열로 둠",
             Check::BadUtf16 => "깨진 UTF-16: 일부 글자를 �로 바꿈",
@@ -148,6 +151,12 @@ impl Finding {
     pub fn rule(&self) -> String {
         format!("treeflat/{}", self.check.id())
     }
+
+    /// The order findings are listed in: severity (high first), then line,
+    /// then check.
+    pub(crate) fn order(&self, other: &Finding) -> Ordering {
+        other.severity().cmp(&self.severity()).then(self.line.cmp(&other.line)).then(self.check.cmp(&other.check))
+    }
 }
 
 /// At most this many findings of one check are listed; the rest are
@@ -190,14 +199,14 @@ impl Sink {
         self.listed[check as usize] > 0
     }
 
-    /// Sorted: severity (high first), then line, then check.
+    /// Sorted by [`Finding::order`].
     pub fn finish(mut self) -> Vec<Finding> {
         for (check, line, n) in self.extra {
             let mut f = Finding::new(check, line, format!("같은 문제가 {n}건 더 있어요"));
             f.count = n;
             self.list.push(f);
         }
-        self.list.sort_by(|a, b| b.severity().cmp(&a.severity()).then(a.line.cmp(&b.line)).then(a.check.cmp(&b.check)));
+        self.list.sort_by(Finding::order);
         self.list
     }
 }

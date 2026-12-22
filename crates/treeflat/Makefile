@@ -12,8 +12,9 @@
 #               as "", gateway and plain-text errors, Seoul and odcloud
 #               shapes, EUC-KR, BOM and UTF-16 files, HTML pages, broken and
 #               too deep files) give exactly the reviewed reports in
-#               tests/data/*/*.expected (every check shown by some file);
-#               pages of one request merge into one table
+#               tests/data/*/*.expected (every check about one answer shown by
+#               some file); pages of one request merge into one table, and
+#               pages missing or given twice are reported list by list
 #             - oracle: treeflat reads the committed corpus (the answers and
 #               120 random ones) exactly as Python's json + ElementTree read
 #               it (tests/data/oracle/python.txt), in three array modes; every

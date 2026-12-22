@@ -59,9 +59,11 @@ mod table;
 mod xml;
 
 use alloc::borrow::Cow;
+use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
+use core::ops::Range;
 
 pub use decode::Encoding;
 pub use findings::{Check, Finding, MAX_PER_CHECK, Severity};
@@ -409,11 +411,22 @@ pub struct Merged {
     pub records: usize,
     /// Each page's findings, with the page's index. When there is more
     /// than one page, [`Merged::finish`] judges [`Check::PartialPage`] for
-    /// the pages together instead.
+    /// the pages of each list together instead.
     pub findings: Vec<(usize, Finding)>,
-    pages: usize,
+    pages: Vec<Added>,
     paths: Vec<String>,
-    total: Option<u64>,
+}
+
+/// A page in a [`Merged`].
+#[derive(Clone, Debug)]
+struct Added {
+    /// Where its records are and the totalCount it gives. `None` for an
+    /// error, no records or no totalCount.
+    list: Option<(String, u64)>,
+    page_no: Option<String>,
+    records: usize,
+    /// Its rows in the table.
+    rows: Range<usize>,
 }
 
 impl Merged {
@@ -423,55 +436,148 @@ impl Merged {
 
     /// Adds one page below the others.
     pub fn add(&mut self, r: Report) {
-        let page = self.pages;
-        self.pages += 1;
+        let page = self.pages.len();
         self.findings.extend(r.findings.into_iter().map(|f| (page, f)));
-        if let Some(p) = r.record_path {
-            if !self.paths.contains(&p) {
-                self.paths.push(p);
+        if let Some(p) = &r.record_path {
+            if !self.paths.contains(p) {
+                self.paths.push(p.clone());
             }
         }
-        if r.api_error.is_none() {
-            if let Some(t) = r.header.total() {
-                self.total = Some(self.total.map_or(t, |m| m.max(t)));
-            }
-        }
-        self.records += r.records;
+        let total = r.header.total().filter(|_| r.api_error.is_none() && r.records > 0);
+        let start = self.table.rows.len();
         if self.table.columns.is_empty() && self.table.rows.is_empty() {
             self.table = r.table;
         } else {
             self.table.append_rows(r.table);
         }
+        self.records += r.records;
+        self.pages.push(Added {
+            list: r.record_path.zip(total),
+            page_no: r.header.page_no,
+            records: r.records,
+            rows: start..self.table.rows.len(),
+        });
     }
 
     /// The table with its kinds worked out for every page together, and
-    /// the findings about the pages together: too few records for the
-    /// largest totalCount ([`Check::PartialPage`]), records found in
-    /// different places ([`Check::DifferentPaths`]).
+    /// the findings about the pages together: a list with fewer records
+    /// than its totalCount ([`Check::PartialPage`]) or with pages that
+    /// overlap ([`Check::RepeatedPage`]), records found in different places
+    /// ([`Check::DifferentPaths`]).
     pub fn finish(mut self) -> (Table, Vec<(usize, Finding)>, Vec<Finding>) {
         self.table.infer_kinds();
         let mut sink = Sink::default();
-        if self.pages > 1 {
-            // One page says which page it is; several are judged together.
-            self.findings.retain(|(_, f)| f.check != Check::PartialPage);
-        }
-        if let Some(total) = self.total.filter(|_| self.pages > 1) {
-            if (self.records as u64) < total && self.records > 0 {
-                let pages = self.pages;
-                sink.add(
-                    Check::PartialPage,
-                    0,
-                    format!(
-                        "전체 {total}건 중 {}건만 모였어요(파일 {pages}개). 빠진 페이지를 더 받아 함께 넣어 주세요",
-                        self.records
-                    ),
-                );
-            }
+        if self.pages.len() > 1 {
+            self.judge(&mut sink);
         }
         if self.paths.len() > 1 {
             sink.add(Check::DifferentPaths, 0, format!("파일마다 목록 위치가 달라요: {}", self.paths.join(", ")));
         }
         (self.table, self.findings, sink.finish())
+    }
+
+    /// What is missing from the pages or in them twice, list by list. Pages
+    /// belong to one list when their records are at the same path and they
+    /// give the same totalCount; a page with all of its list is a request
+    /// of its own.
+    fn judge(&mut self, sink: &mut Sink) {
+        let pages = &self.pages;
+        let same_as = self.repeats();
+        let fresh = |i: usize| pages[i].records > 0 && same_as[i].is_none();
+        let holding = (0..pages.len()).filter(|&i| fresh(i)).count();
+        let mut lists: BTreeMap<(&str, u64), Vec<usize>> = BTreeMap::new();
+        for (i, p) in pages.iter().enumerate().filter(|&(i, _)| fresh(i)) {
+            if let Some((path, total)) = &p.list {
+                if (p.records as u64) < *total {
+                    lists.entry((path, *total)).or_default().push(i);
+                }
+            }
+        }
+        let mut alone = Vec::new();
+        for ((_, total), of) in lists {
+            if of.len() == 1 && holding > 1 {
+                // The other files hold other lists: the page's own finding says it, and names it.
+                alone.push(of[0]);
+                continue;
+            }
+            let of: Vec<&Added> = of.into_iter().map(|i| &pages[i]).collect();
+            let got = of.iter().map(|p| p.records as u64).sum();
+            if got < total {
+                let files = of.len();
+                sink.add(
+                    Check::PartialPage,
+                    0,
+                    format!(
+                        "전체 {total}건 중 {got}건만 모였어요(파일 {files}개). 빠진 페이지를 더 받아 함께 넣어 주세요"
+                    ),
+                );
+            }
+            if let Some(message) = overlap(&of, total, got) {
+                sink.add(Check::RepeatedPage, 0, message);
+            }
+        }
+        let twice = same_as.iter().enumerate().filter_map(|(i, first)| {
+            let message = format!(
+                "{}번째 파일과 내용이 똑같아요({}건). 같은 답을 두 번 넣었으면 하나를 빼 주세요",
+                (*first)? + 1,
+                pages[i].records
+            );
+            Some((i, Finding::new(Check::RepeatedPage, 0, message)))
+        });
+        self.findings.retain(|(i, f)| f.check != Check::PartialPage || alone.contains(i));
+        self.findings.extend(twice);
+        self.findings.sort_by(|(i, a), (j, b)| i.cmp(j).then_with(|| a.order(b)));
+    }
+
+    /// For each page whose cells are all those of an earlier page (the same
+    /// answer saved twice), the first such page.
+    fn repeats(&self) -> Vec<Option<usize>> {
+        let cells = |i: usize| {
+            let rows = &self.table.rows[self.pages[i].rows.clone()];
+            rows.iter().flatten().map(|c| c.as_ref().map(|c| c.text.as_str()))
+        };
+        let mut order: Vec<usize> = (0..self.pages.len()).filter(|&i| !self.pages[i].rows.is_empty()).collect();
+        order.sort_by(|&a, &b| cells(a).cmp(cells(b)).then(a.cmp(&b)));
+        let mut same_as = alloc::vec![None; self.pages.len()];
+        for w in order.windows(2) {
+            if cells(w[0]).eq(cells(w[1])) {
+                same_as[w[1]] = same_as[w[0]].or(Some(w[0]));
+            }
+        }
+        same_as
+    }
+}
+
+/// Whether the pages of a list of `total` records, `got` in all, overlap.
+/// Each page of one request has its own pageNo, so a pageNo that comes k
+/// times means k requests with equal totals (fine when each is whole) or
+/// the same rows twice.
+fn overlap(pages: &[&Added], total: u64, got: u64) -> Option<String> {
+    let mut times: BTreeMap<&str, u64> = BTreeMap::new();
+    for p in pages {
+        *times.entry(p.page_no.as_deref().map_or("", records::trim_ws)).or_default() += 1;
+    }
+    let numbered = !times.contains_key("");
+    let most = times.values().copied().max()?;
+    let whole = if numbered {
+        times.values().all(|&n| n == most) && total.checked_mul(most) == Some(got)
+    } else {
+        got % total == 0
+    };
+    if whole {
+        None
+    } else if numbered && most > 1 {
+        let no = times.iter().find(|(_, n)| **n == most).map_or("", |(no, _)| no);
+        Some(format!(
+            "pageNo가 {no}인 파일이 {most}개인데 내용은 서로 달라요(전체 {total}건). 서로 다른 요청의 답이면 요청마다 빠진 페이지가 없는지, 같은 요청이면 행이 겹치지 않는지 확인해 주세요"
+        ))
+    } else if got > total {
+        Some(format!(
+            "전체 {total}건인데 {got}건이 모였어요(파일 {}개). 겹치는 페이지가 있거나 서로 다른 요청의 답이 섞였는지 확인해 주세요",
+            pages.len()
+        ))
+    } else {
+        None
     }
 }
 

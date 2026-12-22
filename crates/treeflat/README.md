@@ -51,7 +51,10 @@ the first rule that applies:
 Header fields (`resultCode`, `resultMsg`, `totalCount`, `pageNo`,
 `numOfRows`, and their Seoul and odcloud names) are read from outside the
 record list. Fewer records than `totalCount` is `partial-page` (medium):
-give the other pages too and they merge into one table (`Merged`).
+give the other pages too and they merge into one table (`Merged`). Pages are
+judged list by list (the same place, the same `totalCount`), so two requests
+cut short are both reported; a page given twice, or more records than
+`totalCount`, is `repeated-page` (medium).
 
 XML maps to the same tree: an element without attributes or children is its
 text as written; otherwise attributes come first as `@name`, children by name
@@ -151,7 +154,8 @@ $ echo $?
 ```
 
 Several files given to `flat` are pages: one table, columns joined by name,
-and one `partial-page` for the pages together when records are still missing.
+and one `partial-page` for the pages of a list together when records are
+still missing.
 Findings go to standard error as `treeflat: FILE[:LINE]: severity: message
 [rule]`; an answer with no records writes no table.
 
@@ -163,7 +167,7 @@ null). `inspect --json` writes one line per file with the fields of
 `Report::to_json()`: `format`, `encoding`, `declared_encoding`,
 `record_path`, `records`, `rows`, `columns` (`name`, `kind`, `why`),
 `header`, `api_error` (`code`, `message`, `explain`), `candidates` (other
-lists with their lengths), `namespaces`. `treeflat checks` lists the 26
+lists with their lengths), `namespaces`. `treeflat checks` lists the 27
 checks with their severity and meaning.
 
 Exit status (CLI.md): 0 read (no high finding); 1 a file is empty, broken,
@@ -181,7 +185,8 @@ hygiene (no_std, forbid(unsafe_code)), no_std and wasm32 builds, and
   as `""`, gateway, plain-text and quota errors, Seoul and odcloud shapes,
   EUC-KR, BOM and UTF-16 files, an HTML page, broken and too deep files,
   dotted keys, namespaces) give exactly the reviewed reports in
-  `tests/data/*/*.expected` (every check shown by some file); pages merge;
+  `tests/data/*/*.expected` (every check about one answer shown by some
+  file); pages merge, and pages missing or given twice are reported;
 * oracle: the committed corpus (the answers and 120 random ones) gives the
   same tables, in all three array modes, as an independent Python reader on
   `json` + `xml.etree` (`tests/data/oracle/python.txt`); every number and
