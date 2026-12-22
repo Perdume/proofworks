@@ -237,6 +237,9 @@ fn describe(path: &str, book: &Book, report: &Json) {
     let sheet_name = book.sheets.get(sheet).map(|s| s.name.as_str()).unwrap_or("");
     let where_ = if book.kind == "text" { String::new() } else { format!("시트 '{sheet_name}', ") };
     println!("명단: {path} ({where_}열 이름 {}행, {}명)", n(list.get("header_row")), n(list.get("rows")));
+    if list.get("header_sure").and_then(Json::as_bool) == Some(false) {
+        println!("열 이름: 있는 줄을 확실히 찾지 못함 (--header-row 로 고를 수 있어요)");
+    }
     let to = report.get("to").and_then(|t| t.get("column")).and_then(Json::as_str);
     let ch = report.get("channel").and_then(Json::as_str).unwrap_or("sms");
     match to {

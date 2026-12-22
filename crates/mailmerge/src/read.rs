@@ -5,7 +5,8 @@
 //! Cells are taken as Excel shows them (`50,000`, `2026-12-20`, `010-1234-5678` from a
 //! number formatted `000-0000-0000`): that is the text the message should carry.
 
-use crate::csv;
+use crate::recipient::{Phone, check_email, check_phone};
+use crate::{csv, template};
 
 /// Largest list file accepted.
 pub const MAX_INPUT: usize = 100 << 20;
@@ -227,9 +228,49 @@ fn valuelike(c: &str) -> bool {
     numeric && c.chars().any(|ch| ch.is_ascii_digit()) || (c.contains('@') && c.contains('.'))
 }
 
-/// The header row of a grid (0-based) and whether it looks like one: among the first rows,
-/// the first whose filled cells are at least six in ten of the usual width (and two), none
-/// of them a value. Title rows above the header are skipped this way.
+/// Column names of lists everywhere, as the end of a header (`보호자 휴대폰`, `이메일 주소`).
+const COLUMN_WORDS: &[&str] = &[
+    "이름",
+    "성명",
+    "성함",
+    "고객명",
+    "회원명",
+    "학생명",
+    "휴대폰",
+    "핸드폰",
+    "휴대전화",
+    "전화",
+    "연락처",
+    "번호",
+    "메일",
+    "주소",
+    "학번",
+    "비고",
+    "name",
+    "phone",
+    "mobile",
+    "mail",
+];
+
+/// Whether a cell is such a name, a number or a remark after it aside (`연락처2`, `휴대폰(필수)`).
+fn names_column(c: &str) -> bool {
+    let k = template::key(c);
+    let k = k.split(['(', '（']).next().unwrap_or("").trim_end_matches(|c: char| c.is_ascii_digit());
+    COLUMN_WORDS.iter().any(|w| k.ends_with(w))
+}
+
+/// Whether a cell holds somebody's number or address.
+fn reaches(c: &str) -> bool {
+    !matches!(check_phone(c), Phone::Bad | Phone::Empty) || check_email(c).address().is_some()
+}
+
+/// The header row of a grid (0-based) and whether it looks like one. Among the first rows,
+/// those whose filled cells are at least six in ten of the usual width (and two) can be it:
+/// the one with the most everyday column names, unless it holds a phone number or address
+/// or stands below two rows that do (the one above it is the office's in a title). Failing
+/// that the first of them, for certain when it holds no value; else, not for certain, one
+/// without values above the first person, or the first. Title rows above the header are
+/// skipped this way.
 pub fn guess_header_row(grid: &[Vec<String>]) -> (usize, bool) {
     let filled = |r: &Vec<String>| r.iter().filter(|c| !c.trim().is_empty()).count();
     let mut counts: Vec<(usize, usize)> = Vec::new();
@@ -251,14 +292,23 @@ pub fn guess_header_row(grid: &[Vec<String>]) -> (usize, bool) {
         .or_else(|| counts.iter().map(|(n, _)| *n).max())
         .unwrap_or(0);
     let need = if usual <= 1 { 1 } else { 2.max((usual * 6).div_ceil(10)) };
-    for (i, r) in grid.iter().enumerate().take(HEADER_SEARCH_ROWS) {
-        let cells: Vec<&str> = r.iter().map(|c| c.trim()).filter(|c| !c.is_empty()).collect();
-        // repeated names are allowed: `list` numbers them (`이름 (2)`)
-        if cells.len() >= need && !cells.iter().any(|c| valuelike(c)) {
-            return (i, true);
-        }
+    let top = || grid.iter().enumerate().take(HEADER_SEARCH_ROWS);
+    let people: Vec<usize> = top().filter(|(_, r)| r.iter().any(|c| reaches(c))).map(|(i, _)| i).collect();
+    let person = |k: usize| people.get(k).copied().unwrap_or(usize::MAX);
+    let wide: Vec<usize> = top().filter(|(_, r)| filled(r) >= need).map(|(i, _)| i).collect();
+    let names = |i: usize| grid[i].iter().filter(|c| names_column(c)).count();
+    let named = wide.iter().copied().filter(|&i| i < person(1) && !people.contains(&i) && names(i) > 0);
+    // of equals the first (`max_by_key` gives the last)
+    if let Some(i) = named.rev().max_by_key(|&i| names(i)) {
+        return (i, true);
     }
-    (grid.iter().position(|r| filled(r) > 0).unwrap_or(0), false)
+    let plain = |i: usize| i < person(0) && !grid[i].iter().any(|c| valuelike(c));
+    match wide[..] {
+        [] => (grid.iter().position(|r| filled(r) > 0).unwrap_or(0), false),
+        [i, ..] if plain(i) => (i, true),
+        [i, ..] if people.is_empty() => (i, false),
+        [i, ..] => (wide.iter().copied().find(|&w| plain(w)).unwrap_or(i), false),
+    }
 }
 
 /// Excel's column letters for a 0-based column (`0` → `A`, `27` → `AB`).
@@ -359,6 +409,37 @@ mod tests {
         assert_eq!(guess_header_row(&grid), (2, true));
         let grid = g(&[&["1", "김민수", "010-1111-2222"], &["2", "이서연", "010-3333-4444"]]);
         assert_eq!(guess_header_row(&grid), (0, false));
+    }
+
+    #[test]
+    fn header_above_the_people() {
+        // dates among the column names, and a person without a phone number further down
+        let grid = g(&[
+            &["이름", "휴대폰", "3/5", "3/12", "3/19"],
+            &["김민수", "010-1111-2222", "O", "O", "X"],
+            &["이서연", "010-3333-4444", "O", "X", "O"],
+            &["정다솔", "", "O", "O", "O"],
+        ]);
+        assert_eq!(guess_header_row(&grid), (0, true));
+        let grid = g(&[&["이름", "3/5", "3/12"], &["김민수", "O", "X"], &["정다솔", "O", "O"]]);
+        assert_eq!(guess_header_row(&grid), (0, true));
+        // the office's number in a title row is nobody's in the list
+        let grid = g(&[
+            &["담당", "김선생", "전화", "02-123-4567"],
+            &["번호", "이름", "반", "휴대폰"],
+            &["1", "김민수", "3반", "010-1111-2222"],
+            &["2", "이서연", "3반", "010-3333-4444"],
+        ]);
+        assert_eq!(guess_header_row(&grid), (1, true));
+        // column names nobody foresaw: still the row above the people, and the page asks
+        let grid = g(&[
+            &["봄 학기 출석"],
+            &["닉네임", "카톡", "3/5", "3/12"],
+            &["별님", "010-1111-2222", "O", "X"],
+            &["달님", "", "O", "O"],
+            &["해님", "010-5555-6666", "O", "O"],
+        ]);
+        assert_eq!(guess_header_row(&grid), (1, false));
     }
 
     #[test]

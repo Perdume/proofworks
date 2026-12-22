@@ -1,4 +1,5 @@
-//! Lists as people keep them: two columns of phone numbers.
+//! Lists as people keep them: two columns of phone numbers, attendance dates in the header
+//! row, people without a number.
 
 use mailmerge::json::{self, Json};
 use mailmerge::{read, wasm};
@@ -36,6 +37,10 @@ fn finding(j: &Json, rule: &str) -> Option<(String, String)> {
 
 fn to_column(j: &Json) -> String {
     j.get("to").map(|t| get(t, "column").to_string()).unwrap_or_default()
+}
+
+fn texts(j: &Json) -> Vec<String> {
+    arr(j, "messages").iter().map(|m| get(m, "text").to_string()).collect()
 }
 
 #[test]
@@ -93,4 +98,21 @@ fn a_column_without_numbers_is_no_second_choice() {
     let (j, _) = csv("이름,휴대폰\n김민수,010-****-2222\n", r#"{"template":"{이름}님"}"#);
     assert_eq!(to_column(&j), "휴대폰");
     assert!(finding(&j, "bad-phone").is_some());
+}
+
+#[test]
+fn people_without_a_number_are_not_the_heading() {
+    // an attendance sheet: dates in the header row, one person without a phone
+    let list = "이름,휴대폰,3/5,3/12,3/19\n김민수,010-1111-2222,O,O,X\n이서연,010-3333-4444,O,X,O\n정다솔,,O,O,O\n";
+    let (j, _) = csv(list, r#"{"template":"{이름}님"}"#);
+    assert_eq!(texts(&j), ["김민수님", "이서연님", "정다솔님"]);
+    let l = j.get("list").unwrap();
+    assert_eq!(l.get("header_row").and_then(Json::as_usize), Some(1));
+    assert_eq!(l.get("header_sure").and_then(Json::as_bool), Some(true));
+    // no header at all: the first person's row, and the page asks
+    let (j, _) =
+        csv("김민수,010-1111-2222,3반\n이서연,,3반\n박지호,010-3333-4444,2반\n", r#"{"template":"안녕하세요"}"#);
+    let l = j.get("list").unwrap();
+    assert_eq!(l.get("header_row").and_then(Json::as_usize), Some(1));
+    assert_eq!(l.get("header_sure").and_then(Json::as_bool), Some(false));
 }
