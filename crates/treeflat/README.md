@@ -113,10 +113,11 @@ than the bytes have is reported (`declared-encoding`, low).
   records, candidates, header, api_error, table, findings }`,
   `Report::ok()` (no high finding), `Report::to_json()`.
 * `Table { columns, rows }` with `get(row, col)`, `number(row, col)`,
-  `column(name)`, `cells()`, `append(other)`, `to_tsv()`, `to_csv()` (UTF-8
-  BOM and CRLF, for Excel), `to_json()`. `Column { name, kind:
-  ColumnKind::{Number, Text}, why: Option<TextWhy> }`, `Cell { text, kind:
-  CellKind::{Str, Num, Bool, Null} }`; a missing cell is `None`.
+  `column(name)`, `cells()`, `append(other)`, `to_tsv()`, `to_csv()` (for
+  Excel: UTF-8 BOM, CRLF, a `'` in front of what it would run as a formula),
+  `to_json()`. `Column { name, kind: ColumnKind::{Number, Text}, why:
+  Option<TextWhy> }`, `Cell { text, kind: CellKind::{Str, Num, Bool, Null} }`;
+  a missing cell is `None`.
 * `Merged::new()`, `add(Report)`, `finish() -> (Table, page findings, run
   findings)`: pages of one request (or several requests) as one table,
   columns joined by name.
@@ -129,7 +130,8 @@ than the bytes have is reported (`declared-encoding`, low).
   `treeflat/<id>`; `Check::ALL`, `Check::about()`, `severity()`.
 * `parse(bytes) -> Doc` / `parse_str`: the tree only (`Node`, numbers as
   written), `Path::parse` / `Display`, `column_kind`, `code_like`,
-  `number_text`, `json_str`.
+  `number_text`, `json_str`; `runs_as_formula(text)`: `=1+1`, `@SUM(1,1)`
+  and `+82-10-…` in a CSV, not `-3` or `+82`.
 
 ## CLI
 

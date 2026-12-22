@@ -72,7 +72,9 @@ pub use flat::{Arrays, MAX_EXPLODE};
 pub use json::MAX_DEPTH;
 pub use node::{Node, NumKind, Path, Seg, num_kind};
 pub use records::{ApiError, Header, explain};
-pub use table::{Cell, CellKind, Column, ColumnKind, Table, TextWhy, code_like, column_kind, json_str, number_text};
+pub use table::{
+    Cell, CellKind, Column, ColumnKind, Table, TextWhy, code_like, column_kind, json_str, number_text, runs_as_formula,
+};
 
 use findings::Sink;
 

@@ -468,6 +468,26 @@ fn quoted_text_a_number_would_rewrite_stays_text() {
 }
 
 #[test]
+fn a_csv_for_excel_runs_no_formula() {
+    let runs = ["=1+1", "=cmd|' /C calc'!A0", "@SUM(1,1)", "+82-10-0000-0000", "-1+1", "--1", "\t=1+1", "\r=1+1"];
+    let stays = ["-3", "+82", "-1,234.50", "-5%", "-.43", "-1e-5", "-", "+", "1+1", " =1+1", "가=나", "'=1", ""];
+    for (values, guard) in [(&runs[..], "'"), (&stays[..], "")] {
+        for v in values {
+            let doc = format!("[{{\"이름\":{}}}]", treeflat::json_str(v));
+            let t = treeflat::read(doc.as_bytes(), &Options::default()).table;
+            let field = |s: String| if s.contains([',', '"', '\r']) { format!("\"{s}\"") } else { s };
+            assert_eq!(t.to_csv(), format!("\u{FEFF}이름\r\n{}\r\n", field(format!("{guard}{v}"))), "{v:?}");
+            // The other forms are for programs: as written.
+            assert!(t.to_tsv().ends_with(&format!("{}\n", if v.contains(['\t', '\r']) { format!("\"{v}\"") } else { v.to_string() })));
+            assert!(t.to_json().contains(&treeflat::json_str(v)));
+        }
+    }
+    // A name comes from the answer as well.
+    let t = treeflat::read(br#"[{"=1+1":"a"}]"#, &Options::default()).table;
+    assert_eq!(t.to_csv(), "\u{FEFF}'=1+1\r\na\r\n");
+}
+
+#[test]
 fn explain_covers_the_gateway_codes() {
     // data.go.kr's gateway table (selectErrCodePopupView.do, 2026-12-18): 23 and 29, and the
     // three names code 20 comes with.

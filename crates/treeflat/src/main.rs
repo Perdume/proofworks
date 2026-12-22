@@ -20,10 +20,11 @@ flat     reads each JSON or XML FILE (- or none: standard input), finds the
          rows go into one table, columns joined by name. --explode makes a
          row of each element of an array inside a record; --join SEP puts
          an array in one cell, elements separated by SEP. Output: TSV
-         (default), --csv (UTF-8 with BOM and CRLF, for Excel), or --json:
-         one JSON line for the run (input: the files, ok, findings, then
-         record_paths, records, columns, kinds, why, rows). Findings go to
-         standard error as FILE: severity: message [rule].
+         (default), --csv (for Excel: UTF-8 with BOM, CRLF, a ' in front of
+         text it would run as a formula), or --json: one JSON line for the
+         run (input: the files, ok, findings, then record_paths, records,
+         columns, kinds, why, rows). Findings go to standard error as FILE:
+         severity: message [rule].
 inspect  tells what each FILE holds: format and encoding, where the records
          are, rows, columns with their kinds (number, or text and why),
          header fields (resultCode, resultMsg, totalCount, pageNo,

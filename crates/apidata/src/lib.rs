@@ -114,7 +114,7 @@ impl Target {
 pub struct Finding {
     /// The kebab-case name: [`treeflat::Check::id`], or one of this crate's own
     /// (`decoded-cp949`, `no-table`, `thousands-separators`, `numbers-as-text`,
-    /// `excel-limit`, `csv-zeros`, `unknown-column`).
+    /// `excel-limit`, `csv-formula`, `csv-zeros`, `unknown-column`).
     pub id: &'static str,
     pub severity: Severity,
     /// What is wrong and what was done about it, in Korean.
@@ -409,16 +409,18 @@ fn thousands_separators(table: &Table) -> Option<Finding> {
     if said.is_empty() {
         return None;
     }
-    let shown = said[..said.len().min(5)].join(", ");
-    let more = if said.len() > 5 { format!(" 외 {}개", said.len() - 5) } else { String::new() };
-    Some(Finding::own(
-        "thousands-separators",
-        Severity::Low,
-        None,
-        format!(
-            "쉼표를 천 단위 구분으로 읽고 숫자로 바꾼 열이에요: {shown}{more}. 여러 값을 쉼표로 이은 열이면 '글자로 두기'를 골라 주세요"
-        ),
-    ))
+    let message = format!(
+        "쉼표를 천 단위 구분으로 읽고 숫자로 바꾼 열이에요: {}. 여러 값을 쉼표로 이은 열이면 '글자로 두기'를 골라 주세요",
+        first_five(&said)
+    );
+    Some(Finding::own("thousands-separators", Severity::Low, None, message))
+}
+
+/// `a, b, c, d, e 외 2개`.
+fn first_five<S: AsRef<str>>(names: &[S]) -> String {
+    let shown: Vec<&str> = names.iter().take(5).map(AsRef::as_ref).collect();
+    let more = if names.len() > 5 { format!(" 외 {}개", names.len() - 5) } else { String::new() };
+    format!("{}{more}", shown.join(", "))
 }
 
 fn merged_records(pages: &[Page]) -> usize {
@@ -528,7 +530,8 @@ pub struct Output {
     pub numbers_as_text: usize,
     /// `.xlsx`: what had to change to fit Excel's limits.
     pub xlsx_report: Option<ooxml::Report>,
-    /// Findings about the file written (`numbers-as-text`, `excel-limit`, `csv-zeros`).
+    /// Findings about the file written (`excel-limit`, `csv-formula`, `csv-zeros`,
+    /// `numbers-as-text`).
     pub findings: Vec<Finding>,
 }
 
@@ -562,14 +565,17 @@ pub fn severity_ko(s: Severity) -> &'static str {
     }
 }
 
-/// What [`write`] will give, without the file: its name and type, and what Excel's limits
-/// will change (`excel-limit`).
+/// What [`write`] will give, without the file: its name and type, and what Excel will not
+/// take as it is (`excel-limit`; `csv-formula` and `csv-zeros` for CSV).
 pub fn plan(c: &Converted, target: Target) -> Output {
     Output {
         target,
         filename: output_name(&c.pages, target),
         mime: target.mime(),
-        findings: if target == Target::Xlsx { excel_limits(&c.table).into_iter().collect() } else { Vec::new() },
+        findings: match target {
+            Target::Xlsx => excel_limits(&c.table).into_iter().collect(),
+            Target::Csv => csv_formulas(&c.table).into_iter().chain(csv_zeros(&c.table)).collect(),
+        },
         ..Output::default()
     }
 }
@@ -776,19 +782,64 @@ pub fn encoding_ko(e: &str) -> &'static str {
     }
 }
 
+/// The CSV has no text cells as a workbook has: Excel runs `=1+1` in it.
+fn csv_text(s: &str) -> Cow<'_, str> {
+    if treeflat::runs_as_formula(s) { Cow::Owned(format!("'{s}")) } else { Cow::Borrowed(s) }
+}
+
+/// Counts what [`csv_text`] marks, and names the columns.
+fn csv_formulas(t: &Table) -> Option<Finding> {
+    let mut marked = 0;
+    let mut columns = Vec::new();
+    for (col, column) in t.columns.iter().enumerate() {
+        let cells = (0..t.rows.len()).filter(|&r| {
+            t.get(r, col).is_some_and(|x| treeflat::runs_as_formula(&x.text))
+                && !matches!(out_cell(t, r, col), OutCell::Number(_))
+        });
+        let n = usize::from(treeflat::runs_as_formula(&column.name)) + cells.count();
+        if n > 0 {
+            marked += n;
+            columns.push(column.name.as_str());
+        }
+    }
+    if columns.is_empty() {
+        return None;
+    }
+    let message = format!(
+        "엑셀이 CSV를 열 때 수식으로 실행할 글자 {}칸은 앞에 '를 붙여요: {} 열. 엑셀 파일(.xlsx)로 받으면 적힌 그대로예요",
+        commas(marked),
+        first_five(&columns)
+    );
+    Some(Finding::own("csv-formula", Severity::Low, None, message))
+}
+
+/// Names the columns whose text Excel turns into something else when it opens the CSV.
+fn csv_zeros(t: &Table) -> Option<Finding> {
+    let changed = t.columns.iter().filter(|col| col.why.is_some_and(|w| w != TextWhy::Mixed));
+    let names: Vec<&str> = changed.map(|col| col.name.as_str()).collect();
+    if names.is_empty() {
+        return None;
+    }
+    let message = format!(
+        "CSV를 엑셀에서 바로 열면 {} 열의 앞자리 0이나 긴 번호, 2024.10 같은 글자가 바뀔 수 있어요. 엑셀 파일(.xlsx)로 받으면 그대로 남아요",
+        first_five(&names)
+    );
+    Some(Finding::own("csv-zeros", Severity::Low, None, message))
+}
+
 fn write_csv(c: &Converted, out: &mut Output) {
     let t = &c.table;
     let mut s = String::from("\u{FEFF}");
-    let names: Vec<Cow<str>> = t.columns.iter().map(|col| Cow::Borrowed(col.name.as_str())).collect();
+    let names: Vec<Cow<str>> = t.columns.iter().map(|col| csv_text(&col.name)).collect();
     csv_row(&mut s, &names);
     for r in 0..t.rows.len() {
         let cells: Vec<Cow<str>> = (0..t.columns.len())
             .map(|col| match out_cell(t, r, col) {
                 OutCell::Empty => Cow::Borrowed(""),
-                OutCell::Text(x) => Cow::Borrowed(x),
+                OutCell::Text(x) => csv_text(x),
                 OutCell::NumberAsText(x) => {
                     out.numbers_as_text += 1;
-                    Cow::Borrowed(x)
+                    csv_text(x)
                 }
                 OutCell::Number(n) => {
                     out.numbers += 1;
@@ -800,25 +851,6 @@ fn write_csv(c: &Converted, out: &mut Output) {
     }
     out.bytes = s.into_bytes();
     say_numbers_as_text(out);
-    let zeros: Vec<&str> = t
-        .columns
-        .iter()
-        .filter(|col| col.why.is_some_and(|w| w != TextWhy::Mixed))
-        .map(|col| col.name.as_str())
-        .collect();
-    if !zeros.is_empty() {
-        let shown: Vec<&str> = zeros.iter().take(5).copied().collect();
-        let more = if zeros.len() > 5 { format!(" 외 {}개", zeros.len() - 5) } else { String::new() };
-        out.findings.push(Finding::own(
-            "csv-zeros",
-            Severity::Low,
-            None,
-            format!(
-                "CSV를 엑셀에서 바로 열면 {}{more} 열의 앞자리 0이나 긴 번호, 2024.10 같은 글자가 바뀔 수 있어요. 엑셀 파일(.xlsx)로 받으면 그대로 남아요",
-                shown.join(", ")
-            ),
-        ));
-    }
 }
 
 /// Appends one CSV record (RFC 4180, CRLF): a field with a comma, quote, CR or LF is quoted.

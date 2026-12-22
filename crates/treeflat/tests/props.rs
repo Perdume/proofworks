@@ -273,7 +273,9 @@ fn tsv_and_csv_read_back() {
         assert_eq!(read_delimited(&t.to_tsv(), '\t'), want);
         let csv = t.to_csv();
         assert!(csv.starts_with('\u{FEFF}') && csv.ends_with("\r\n"));
-        assert_eq!(read_delimited(&csv, ','), want);
+        let mark = |c: &String| if treeflat::runs_as_formula(c) { format!("'{c}") } else { c.clone() };
+        let marked: Vec<Vec<String>> = want.iter().map(|r| r.iter().map(mark).collect()).collect();
+        assert_eq!(read_delimited(&csv, ','), marked);
         assert!(jsonguard::parse(t.to_json().as_bytes()).is_ok());
     }
     println!("roundtrip: 3000 tables with tabs, commas, quotes and line breaks in cells read back from TSV and CSV");

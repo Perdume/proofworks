@@ -227,6 +227,28 @@ fn commas_read_as_thousands_separators_are_named() {
     }
 }
 
+#[test]
+fn a_csv_runs_no_formula_and_says_what_was_done() {
+    let doc = r#"[{"=이름":"=1+1","전화":"+82-10-0000-0000","증감":"-3"},{"=이름":"@SUM(1,1)","전화":"0212345678","증감":"-1.5"}]"#;
+    let c = convert(&[Input { name: "a.json", bytes: doc.as_bytes() }], &Default::default());
+    let csv = write(&c, Target::Csv);
+    let rows = read_csv(std::str::from_utf8(&csv.bytes[3..]).unwrap());
+    let want = [["'=이름", "전화", "증감"], ["'=1+1", "'+82-10-0000-0000", "-3"], ["'@SUM(1,1)", "0212345678", "-1.5"]];
+    assert_eq!(rows, want);
+    let said = csv.findings.iter().find(|f| f.id == "csv-formula").map(|f| f.message.as_str()).unwrap();
+    assert!(said.contains("4칸") && said.contains("=이름, 전화") && said.contains("xlsx"), "{said}");
+    // It is known before the file is written, like the leading zeros Excel would drop.
+    let ids = |o: &apidata::Output| o.findings.iter().map(|f| f.id).collect::<Vec<_>>();
+    assert_eq!(ids(&apidata::plan(&c, Target::Csv)), ["csv-formula"]);
+    let zeros = convert(&[Input { name: "a.json", bytes: br#"[{"zip":"03187"}]"# }], &Default::default());
+    assert_eq!(ids(&apidata::plan(&zeros, Target::Csv)), ["csv-zeros"]);
+    assert_eq!(ids(&write(&zeros, Target::Csv)), ["csv-zeros"]);
+    // A workbook has text cells: as written.
+    let xlsx = write(&c, Target::Xlsx);
+    assert_eq!(ids(&xlsx), Vec::<&str>::new());
+    assert_eq!(sheets(&xlsx.bytes)[0].rows[1][0], Cell::Text("=1+1".into()));
+}
+
 /// A JSON answer: page 1 of a list of `total`, with the records numbered `ids`.
 fn page_one(ids: std::ops::Range<u32>, total: u32) -> Vec<u8> {
     let items: Vec<String> = ids.map(|i| format!("{{\"aptSeq\":\"{i}\"}}")).collect();

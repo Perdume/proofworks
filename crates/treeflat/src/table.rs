@@ -167,30 +167,34 @@ impl Table {
     /// ends. A cell holding a tab, a line break or `"` is quoted as in CSV
     /// (Excel pastes and opens such files the same way).
     pub fn to_tsv(&self) -> String {
-        self.delimited('\t', "\n")
+        self.delimited('\t', "\n", |_| false)
     }
 
     /// CSV for Excel: a UTF-8 byte order mark first (without it Excel reads
     /// Korean as garbage), CRLF line ends, cells with `,`, `"` or a line
-    /// break quoted (RFC 4180).
+    /// break quoted (RFC 4180), a `'` in front of names and cells that
+    /// [`runs_as_formula`] tells.
     pub fn to_csv(&self) -> String {
         let mut s = String::from("\u{FEFF}");
-        s.push_str(&self.delimited(',', "\r\n"));
+        s.push_str(&self.delimited(',', "\r\n", runs_as_formula));
         s
     }
 
-    fn delimited(&self, sep: char, eol: &str) -> String {
+    fn delimited(&self, sep: char, eol: &str, guard: fn(&str) -> bool) -> String {
         let mut out = String::new();
         let mut line = |cells: &mut dyn Iterator<Item = &str>| {
             for (i, t) in cells.enumerate() {
                 if i > 0 {
                     out.push(sep);
                 }
+                let mark = if guard(t) { "'" } else { "" };
                 if t.contains([sep, '"', '\n', '\r']) {
                     out.push('"');
+                    out.push_str(mark);
                     out.push_str(&t.replace('"', "\"\""));
                     out.push('"');
                 } else {
+                    out.push_str(mark);
                     out.push_str(t);
                 }
             }
@@ -363,6 +367,45 @@ pub fn number_text(s: &str) -> Option<String> {
         o.push_str(n.exp);
     }
     Some(o)
+}
+
+/// Does Excel run `text` as a formula when it opens a CSV that holds it? It
+/// does with `=…`, and with `+…`, `-…` and `@…` that are no number (`+82-10`,
+/// `@SUM(1,1)`; not `-3`, `+82`, `-₩500`, `-5%`). A tab or a carriage return
+/// in front counts too: a program that drops it runs what follows.
+pub fn runs_as_formula(text: &str) -> bool {
+    match text.as_bytes() {
+        [b'=' | b'\t' | b'\r', ..] | [b'@', _, ..] => true,
+        [b'+' | b'-', _, ..] => !excel_reads_number(&text[1..]),
+        _ => false,
+    }
+}
+
+/// Is `s`, the text after a sign, a number to Excel? It knows more of them
+/// than [`numeric`]: `.5`, `3.`, `₩500`, `5%`.
+fn excel_reads_number(s: &str) -> bool {
+    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    let s = s.trim_end_matches(' ');
+    let s = s.strip_prefix(['₩', '￦', '$']).unwrap_or(s);
+    let (s, exp) = match s.strip_suffix('%') {
+        Some(s) => (s, None),
+        None => s.split_once(['e', 'E']).map_or((s, None), |(m, e)| (m, Some(e))),
+    };
+    let (int, frac) = s.split_once('.').unwrap_or((s, ""));
+    let int_ok = match int.split_once(',') {
+        None => digits(int),
+        Some((first, rest)) => {
+            exp.is_none()
+                && (1..4).contains(&first.len())
+                && digits(first)
+                && rest.split(',').all(|g| g.len() == 3 && digits(g))
+        }
+    };
+    let exp_ok = exp.is_none_or(|e| {
+        let d = e.strip_prefix(['+', '-']).unwrap_or(e);
+        (1..4).contains(&d.len()) && digits(d)
+    });
+    int_ok && exp_ok && digits(frac) && !(int.is_empty() && frac.is_empty())
 }
 
 /// Does the column name say identifier (code, number, ID, date, version)

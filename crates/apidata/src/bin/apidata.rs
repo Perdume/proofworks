@@ -39,7 +39,8 @@ convert options:
   --text NAME     keep column NAME as text even when it holds numbers
   --to xlsx|csv   xlsx (default): numbers as numbers, codes, leading zeros
                   and long numbers as text, a second sheet 정보 with the
-                  files, columns and problems; csv: UTF-8 with BOM, CRLF
+                  files, columns and problems; csv: UTF-8 with BOM, CRLF,
+                  a ' in front of text Excel would run as a formula
   --json          print the summary as one JSON line for the run (what the
                   web page gets): input (the FILEs), ok, findings, then
                   files, records, rows, columns, dropped, target, filename,

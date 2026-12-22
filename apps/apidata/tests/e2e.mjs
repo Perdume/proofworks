@@ -1,9 +1,9 @@
 // End-to-end in Chromium (Playwright): open each edition of dist/ from file://, drop three
 // pages of one request and download both kinds of file, leave a column out and keep one as
 // text, lay out arrays inside a record (joined, exploded), pick another record list or the
-// whole document, save more columns than Excel has, paste an answer, read an EUC-KR answer and
-// an API error; every download is compared with the CLI byte for byte. Fails on any network
-// request, console error or page error.
+// whole document, save more columns than Excel has and text Excel would run, paste an answer,
+// read an EUC-KR answer and an API error; every download is compared with the CLI byte for
+// byte. Fails on any network request, console error or page error.
 // usage: node e2e.mjs <dist dir> <apidata binary> <fixtures dir> [screenshot dir]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,6 +41,10 @@ fs.mkdirSync(library);
 fs.writeFileSync(path.join(library, '도서관.json'), JSON.stringify({
   id: '0001', name: '가 도서관', hours: [{ day: '월', open: '0900' }, { day: '화', open: '1000' }], tel: '02-0000-0000',
 }));
+// text that Excel runs as a formula when it opens a CSV
+const formula = path.join(tmp, 'formula');
+fs.mkdirSync(formula);
+fs.writeFileSync(path.join(formula, '연락처.json'), JSON.stringify([{ 기관: '가 도서관', 전화: '+82-2-0000-0000', 메모: '=1+1' }]));
 // more columns than an Excel sheet has (16,384)
 const wide = path.join(tmp, 'wide');
 fs.mkdirSync(wide);
@@ -94,6 +98,7 @@ for (const edition of ['apidata.html', 'apidata.artifact.html']) {
   await download(apt, {}, '아파트매매_p1 외 2개.xlsx');
   await page.check('input[name=target][value=csv]');
   await settle('#get-name', '.csv');
+  await settle('#facts', '앞자리 0이나 긴 번호');
   await download(apt, { target: 'csv' }, '아파트매매_p1 외 2개.csv');
   await page.check('input[name=target][value=xlsx]');
   await settle('#get-name', '.xlsx');
@@ -146,6 +151,15 @@ for (const edition of ['apidata.html', 'apidata.artifact.html']) {
   if ((await page.textContent('#facts')).includes('한도')) throw new Error('a CSV has no such limit');
   await download(wide, { target: 'csv' }, '넓은 표.csv');
 
+  // what a CSV would run is marked, and said before saving; a workbook holds it as written
+  await drop(formula);
+  await settle('#result-line', '1줄 × 3열');
+  if ((await page.textContent('#facts')).includes('수식')) throw new Error('a workbook runs no text');
+  await page.check('input[name=target][value=csv]');
+  await settle('#facts', '글자 2칸은 앞에');
+  await download(formula, { target: 'csv' }, '연락처.csv');
+  if (!fs.readFileSync(path.join(tmp, 'got'), 'utf8').endsWith("가 도서관,'+82-2-0000-0000,'=1+1\r\n")) throw new Error('formulas in the CSV');
+
   // 4. an API error next to a good page: explained, and the good page still converts
   const err = folder('page-error');
   await drop(err);
@@ -178,4 +192,4 @@ for (const edition of ['apidata.html', 'apidata.artifact.html']) {
 }
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log(`apidata e2e: both editions from file://, ${downloads} downloads = CLI bytes (pages, both targets, drop and text, joined and exploded arrays, another list, the whole document, more columns than Excel has, an API error, EUC-KR, a paste), 0 network requests, 0 console errors`);
+console.log(`apidata e2e: both editions from file://, ${downloads} downloads = CLI bytes (pages, both targets, drop and text, joined and exploded arrays, another list, the whole document, more columns than Excel has, formulas, an API error, EUC-KR, a paste), 0 network requests, 0 console errors`);
