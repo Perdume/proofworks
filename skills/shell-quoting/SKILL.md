@@ -31,7 +31,8 @@ array and say that the quoting is not tool-checked.
    with the words and the line passed as JSON, so no shell stands between you and the tool
    and no level of quoting is added on the way: `quote_shell_words` takes
    `{"words": ["cp", "--", "it's here"]}` and gives `{"line": "cp -- 'it'\"'\"'s here'"}`,
-   and `split_shell_words` takes `{"line": ...}` and gives `{"words": [...]}`.
+   and `split_shell_words` takes `{"line": ...}` and gives `{"words": [...]}`, with
+   `commands`, the words of each, when line breaks make several commands of the line.
 2. **The `proofkit` CLI.** One binary, no dependencies. If it is missing and `cargo` is
    available:
 
@@ -42,10 +43,11 @@ array and say that the quoting is not tool-checked.
    `proofkit sh quote -- WORD...` prints one line that a POSIX shell splits back into exactly
    those words, the first as the name of the command. `proofkit sh split [--json] [-- LINE]`
    prints the words of a line, one per line (`--json` for words that contain a newline);
-   without `LINE` it reads standard input. `split` is Python's `shlex.split`, and `quote` is
-   Python's `shlex.quote` (the engine matches Python byte for byte on 1,906 split and 767
-   quote cases) plus single quotes around the few
-   [bare words that a shell reads as something else](#bare-words-that-a-shell-reads-as-something-else).
+   without `LINE` it reads standard input. `split` reads quotes, backslashes, blanks and line
+   breaks as dash, bash, zsh, ksh93, mksh, busybox sh and yash do, compared on
+   [2,848 lines](https://github.com/Perdume/proofworks/tree/main/research/proofkit/sh-split).
+   `quote` is Python's `shlex.quote` (byte for byte on 767 cases) plus single quotes around
+   the few [bare words that a shell reads as something else](#bare-words-that-a-shell-reads-as-something-else).
    `proofkit shlex` runs the workspace's smaller
    [shlex](https://github.com/Perdume/proofworks/tree/main/crates/shlex) command line, which
    is Python's `shlex` and no more: `proofkit shlex join -- WORD...`,
@@ -59,7 +61,7 @@ array and say that the quoting is not tool-checked.
    cp -- 'a b' --json
    $ set -- --json x; proofkit sh quote "$@"; proofkit sh quote -- "$@"
    {"ok":true,"line":"x"}
-   --json x
+   '--json' x
    ```
 
 3. **The quoting function of the language you are writing**, for one level: in Python
@@ -252,7 +254,7 @@ cmd.exe, fish, csh) and the result is not tool-checked.
 
 ## What `proofkit sh split` does not model
 
-`split` follows Python's `shlex`: quotes and backslashes, nothing else. It does not expand
+`split` reads quotes, backslashes, blanks and line breaks, nothing else. It does not expand
 anything and does not know operators, so on a line written by hand it can disagree with the
 shell:
 
@@ -263,7 +265,7 @@ $ proofkit sh split < expansions.sh
 printf
 [%s]\n
 $HOME
-a\$b
+a$b
 ~/notes
 reports/*.csv
 reports/*.csv
@@ -278,10 +280,11 @@ $ HOME=/home/u sh < expansions.sh
 [hi]
 ```
 
-Also different: `;`, `|`, `&&`, `>` stay inside words in `split`; `#` starts a comment in
-the shell and not in `split`; backslash-newline joins lines in the shell and keeps the
-newline in `split`. The 22-line comparison with dash and bash is in
+Also different: `;`, `|`, `&&`, `>` stay inside words in `split`, and `#` starts a comment in
+the shell and not in `split`. The 22-line comparison with dash and bash is in
 [research/shell-quoting/divergence.LOG.txt](https://github.com/Perdume/proofworks/blob/main/research/shell-quoting/divergence.LOG.txt).
+Python's `shlex.split` is further from the shell: it keeps the backslash of `"a\$b"`, and to
+it a line break or a carriage return outside quotes is a blank like any other.
 
 So: trust `split` for strings built from `quote` output (step 3). For anything written by
 hand, or with expansions you intend, run the `printf` dry run in the shell that will read it.
@@ -290,15 +293,16 @@ hand, or with expansions you intend, run the `printf` dry run in the shell that 
 
 ### Bare words that a shell reads as something else
 
-No character in `=ls`, `PATH=/tmp`, `if` or `%1` needs quoting, so `shlex.quote` leaves them
-bare, and a shell still does not read them as those words:
+No character in `=ls`, `PATH=/tmp`, `if`, `%1` or `-x` needs quoting, so `shlex.quote` leaves
+them bare, and a shell still does not read them as those words:
 
 | Word | Where | What the shell does |
 |---|---|---|
 | starts with `=` (`=ls`) | anywhere, in zsh | puts the path of that command there ([zsh manual, "= expansion"](https://zsh.sourceforge.io/Doc/Release/Expansion.html)): `/usr/bin/ls`, or `zsh:1: x not found` |
 | `NAME=value`, `NAME+=value` (ksh93 also `a.b=c`, zsh also `1=x`) | first word | assigns a variable; the next word becomes the command |
 | `if`, `for`, `while`, `in`, `time`, `function`, `select` and other reserved words | first word | starts a statement: a syntax error, and in zsh `until x` is a loop that never ends |
-| starts with `%` (`%1`) | first word, in zsh | brings a job to the foreground |
+| starts with `%` (`%1`) | first word, in zsh and bash | brings a job to the foreground; in bash even in quotes, so a program of that name needs `env %1` |
+| starts with `-` or `+` (`-x`) | first word of the line given to `sh -c` | taken for an option of the shell: the line does not run |
 
 `proofkit sh quote` puts single quotes around exactly these words in these places. Which
 they are was measured on 9,729 bare words in dash, bash, zsh, ksh93, mksh, busybox sh and
@@ -330,6 +334,18 @@ options with `--` (`rm -- "$f"`), or make the path start with `./`.
 
 `split` prints one word per line, so a word containing a newline looks like two. Use
 `proofkit sh split --json`, which prints the words as a JSON array.
+
+### A line break outside quotes ends the command
+
+A value with a newline in it, pasted into a line without quotes, starts a second command.
+`split` says so: `commands` lists the words of each (without `--json`, a warning does).
+
+```console
+$ printf 'rm -rf build\ndist\n' | proofkit sh split --json
+{"input":"rm -rf build\ndist","ok":true,"words":["rm","-rf","build","dist"],"commands":[["rm","-rf","build"],["dist"]]}
+$ proofkit sh quote -- rm -rf "$(printf 'build\ndist')" | proofkit sh split --json
+{"input":"rm -rf 'build\ndist'","ok":true,"words":["rm","-rf","build\ndist"]}
+```
 
 ### An unbalanced quote is an error, not a guess
 

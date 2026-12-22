@@ -938,15 +938,25 @@ fn json_shown(text: &str, max_chars: usize) -> String {
     out
 }
 
-/// Words for a summary, as a JSON array: `["rm", "-rf", "a b"]`, the first
-/// twenty of many.
-fn words_shown(words: &[String]) -> String {
+/// The commands of a line for a summary, each as a JSON array of its words:
+/// `["rm", "-rf", "a b"], then ["ls"]`, the first twenty words of many.
+fn commands_shown(commands: &[Vec<String>]) -> String {
     const SHOWN: usize = 20;
-    let mut shown: Vec<String> = words.iter().take(SHOWN).map(|word| json_shown(word, 100)).collect();
-    if words.len() > SHOWN {
-        shown.push(format!("and {} more", words.len() - SHOWN));
+    let mut room = SHOWN;
+    let mut shown = Vec::new();
+    for words in commands {
+        if room == 0 {
+            shown.push(format!("{} more", plural(commands.len() - shown.len(), "command")));
+            break;
+        }
+        let mut some: Vec<String> = words.iter().take(room).map(|word| json_shown(word, 100)).collect();
+        if words.len() > room {
+            some.push(format!("and {} more", words.len() - room));
+        }
+        room = room.saturating_sub(words.len());
+        shown.push(format!("[{}]", some.join(", ")));
     }
-    format!("[{}]", shown.join(", "))
+    shown.join(", then ")
 }
 
 fn quote_shell_words() -> Tool {
@@ -960,7 +970,7 @@ fn quote_shell_words() -> Tool {
         "Quote words into one shell command line",
         "One command line that a POSIX shell (sh, dash, bash, zsh, ksh, mksh, busybox sh, yash) splits back into exactly these words: the first as the name of the command, the others as its arguments. \
          Use it whenever a value goes into text that a shell reads (subprocess with shell=True, os.system, sh -c, ssh host \"...\", docker exec, a CI run step, a Makefile recipe) instead of escaping by hand. For each level of nesting, quote the inner line again as one word of the outer command, and check every level with split_shell_words. \
-         Quoting is Python's shlex.quote, plus single quotes around the bare words that a shell still reads as something else: a word that starts with = (zsh), and in the place of the command name an assignment (A=b), a reserved word (if, time) or a job (%1). The name of an alias is left to the shell that defines it. Not for PowerShell, cmd.exe, fish or csh.",
+         Quoting is Python's shlex.quote, plus single quotes around the bare words that a shell still reads as something else: a word that starts with = (zsh), and in the place of the command name an assignment (A=b), a reserved word (if, time), a job (%1) or an option of the shell's own (-x, +x under sh -c). bash takes a first word that starts with % for a job even in quotes: put env in front of it. The name of an alias is left to the shell that defines it. Not for PowerShell, cmd.exe, fish or csh.",
         &input,
         |args| {
             let words = texts(args, "words");
@@ -968,7 +978,10 @@ fn quote_shell_words() -> Tool {
             if total > MAX_VALUE_CHARS {
                 return ToolResult::error(format!("The words have {total} characters in all; this tool quotes at most {MAX_VALUE_CHARS} in one call."));
             }
-            let line = shell::join(&words);
+            let line = match shell::join(&words) {
+                Ok(line) => line,
+                Err(reason) => return ToolResult::error(format!("These words make no command line: {reason}.")),
+            };
             let summary = if line.chars().any(hidden) {
                 format!("{} as one command line, here as a JSON string because it holds characters that cannot be shown: {}", plural(words.len(), "word"), json_shown(&line, 300))
             } else {
@@ -991,22 +1004,30 @@ fn split_shell_words() -> Tool {
     Tool::new(
         "split_shell_words",
         "Split a shell command line into its words",
-        "The words that a POSIX shell passes to the program for this command line, as Python's shlex.split reads it: single quotes, double quotes and backslashes. \
+        "The words that a POSIX shell passes to the program for this command line, with single quotes, double quotes, backslashes and line breaks read as sh reads them. \
          Use it to show that a line built with quote_shell_words, or found in code or a config, gives exactly the words meant before it runs, and report those words rather than a reading of the quotes by eye. \
-         It models quoting and nothing else: $variables, $(...), backquotes, ~, globs and # comments stay as written; ;, |, &&, > and the like are not operators here, so they stay inside a word or are words of their own; a backslash before a newline keeps the newline; and a bare first word that the shell reads as an assignment, a reserved word or an alias (A=b, if, ll) is not told apart from the same word in quotes. For a line written by hand that relies on any of these, run it in the shell that will read it with printf '[%s]\\n' in place of the program.",
+         A line break outside quotes ends a command: a line with more than one has the words of each in `commands`. \
+         It models quoting and nothing else: $variables, $(...), backquotes, $'...', ~, globs and # comments stay as written; ;, |, &&, > and the like are not operators here, so they stay inside a word or are words of their own; and a bare first word that the shell reads as an assignment, a reserved word or an alias (A=b, if, ll) is not told apart from the same word in quotes. For a line written by hand that relies on any of these, run it in the shell that will read it with printf '[%s]\\n' in place of the program.",
         &input,
-        |args| match shell::split(text(args, "line")) {
-            Ok(words) => {
-                let summary = match words.len() {
+        |args| match shell::commands(text(args, "line")) {
+            Ok(commands) => {
+                let words = commands.concat();
+                let listed = |words: &[String]| json::arr(words.iter().map(|word| json::s(word.as_str())).collect());
+                let mut pairs = vec![("words", listed(&words))];
+                let summary = match commands.len() {
                     0 => "No words: the line is empty or white space.".to_string(),
-                    count => format!("{}: {}", plural(count, "word"), words_shown(&words)),
+                    1 => format!("{}: {}", plural(words.len(), "word"), commands_shown(&commands)),
+                    several => {
+                        pairs.push(("commands", json::arr(commands.iter().map(|words| listed(words)).collect())));
+                        format!("{} in {several} commands, because a line break outside quotes ends a command: {}", plural(words.len(), "word"), commands_shown(&commands))
+                    }
                 };
-                ToolResult::ok(summary, json::obj(vec![("words", json::arr(words.iter().map(|word| json::s(word.as_str())).collect()))]))
+                ToolResult::ok(summary, json::obj(pairs))
             }
             Err(reason) => ToolResult::error(format!("The line does not split into words: {reason}.")),
         },
     )
-    .output_schema(r#"{"type":"object","properties":{"words":{"type":"array","items":{"type":"string"},"description":"the words in order, the first where the name of the command stands"}},"required":["words"]}"#)
+    .output_schema(r#"{"type":"object","properties":{"words":{"type":"array","items":{"type":"string"},"description":"the words in order, the first where the name of the command stands"},"commands":{"type":"array","items":{"type":"array","items":{"type":"string"}},"description":"only when line breaks outside quotes make it more than one command: the words of each"}},"required":["words"]}"#)
     .read_only()
     .idempotent()
 }
@@ -1315,7 +1336,7 @@ mod tests {
         let quoted = call(&server, "quote_shell_words", r#"{"words":["rm","-rf","my file; echo pwned","it's",""]}"#);
         assert_eq!(quoted.summary, r#"5 words as one command line: rm -rf 'my file; echo pwned' 'it'"'"'s' ''"#);
         let line = json::get(quoted.structured.as_ref().unwrap(), "line").and_then(json::as_str).unwrap().to_string();
-        assert_eq!(line, crate::shell::join(&["rm", "-rf", "my file; echo pwned", "it's", ""].map(String::from)));
+        assert_eq!(Ok(line.clone()), crate::shell::join(&["rm", "-rf", "my file; echo pwned", "it's", ""].map(String::from)));
         let split = call(&server, "split_shell_words", &json::to_string(&json::obj(vec![("line", json::s(line.as_str()))])));
         assert_eq!(split.summary, r#"5 words: ["rm", "-rf", "my file; echo pwned", "it's", ""]"#);
         assert_eq!(json::to_string(split.structured.as_ref().unwrap()), r#"{"words":["rm","-rf","my file; echo pwned","it's",""]}"#);
@@ -1330,6 +1351,20 @@ mod tests {
         let quoted = call(&server, "quote_shell_words", r#"{"words":["printf","%s\\n","a\nb"]}"#);
         assert_eq!(quoted.summary, r#"3 words as one command line, here as a JSON string because it holds characters that cannot be shown: "printf '%s\\n' 'a\nb'""#);
         assert_eq!(call(&server, "split_shell_words", r#"{"line":"  "}"#).summary, "No words: the line is empty or white space.");
+
+        // As sh reads it: \$ and \` in double quotes, and a carriage return.
+        let split = call(&server, "split_shell_words", r#"{"line":"printf \"a\\$b \\`c\" d\re"}"#);
+        assert_eq!(json::to_string(split.structured.as_ref().unwrap()), r#"{"words":["printf","a$b `c","d\re"]}"#);
+        // A line break outside quotes: two commands, and the answer says so.
+        let split = call(&server, "split_shell_words", r#"{"line":"rm -rf a\nb c"}"#);
+        assert_eq!(split.summary, r#"5 words in 2 commands, because a line break outside quotes ends a command: ["rm", "-rf", "a"], then ["b", "c"]"#);
+        assert_eq!(json::to_string(split.structured.as_ref().unwrap()), r#"{"words":["rm","-rf","a","b","c"],"commands":[["rm","-rf","a"],["b","c"]]}"#);
+
+        // No argument can hold NUL, and shells drop it from a line.
+        let refused = call(&server, "quote_shell_words", r#"{"words":["rm","a\u0000b"]}"#);
+        assert!(refused.is_error && refused.summary.contains("NUL"), "{}", refused.summary);
+        let refused = call(&server, "split_shell_words", r#"{"line":"rm 'a\u0000b'"}"#);
+        assert!(refused.is_error && refused.summary.contains("NUL"), "{}", refused.summary);
 
         for (line, reason) in [("echo 'unclosed", "a quoted string is never closed"), ("echo \\", "the line ends with a backslash that escapes nothing")] {
             let refused = call(&server, "split_shell_words", &json::to_string(&json::obj(vec![("line", json::s(line))])));

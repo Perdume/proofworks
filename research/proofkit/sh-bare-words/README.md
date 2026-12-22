@@ -77,8 +77,24 @@ Not on the list, and read as themselves by every shell here: `1a=b`, `a.1=b`, `1
 in `record.py`).
 
 `proofkit sh quote` puts single quotes around exactly the words of every row but the last
-two, in exactly these places, and around `=` alone (one rule for every word with a leading
-`=`).
+two, in exactly these places, around `=` alone (one rule for every word with a leading `=`),
+and around a first word that starts with `-` or `+`:
+
+**A first word with a leading `-` or `+`** is read as itself on a line of a script, which is
+what the file records. But a line is also handed over whole, and then its first character
+decides. As the argument of `sh -c` a line that starts with such a word runs in none of the
+nine shells, which take it for an option of their own (`sh -c '-x a'`: `Illegal option`), and
+`eval` does the same with a leading `-` in bash, ksh93, mksh and yash. In single quotes the
+word is run by all nine in both ways, but for `-` alone, which zsh takes for a modifier
+however it is written.
+
+**A first word with a leading `%`** is a job for bash however it is written: `%1`, `'%1'` and
+`\%1` all end in `fg: no job control`. Bare and quoted come out equal, so the file names zsh
+alone. Quotes help there and not in bash; `env %1 x` runs a program of that name in all nine.
+
+```sh
+python3 research/proofkit/sh-bare-words/first-word.py   # both paragraphs, 15 words in each shell
+```
 
 **Aliases are left alone.** An alias is a setting of the shell that reads the line, and
 quoting the word switches the alias off. That is no gain where the alias is all there is:

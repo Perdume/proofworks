@@ -734,32 +734,50 @@ fn any_tool_call_is_answered_within_its_schema() {
     }
 
     // quote_shell_words gives the line of `sh quote` and split_shell_words the
-    // words of `sh split`: a quoted line splits back into its words, and a
-    // line that does not split is refused with the reason.
+    // words of `sh split`: a quoted line splits back into its words, one with
+    // several commands names them, and a line that does not split is refused
+    // with the reason, as are words that no line can hold.
     let mut rng = Rng(0x5E11_5A1D_0F0A_57ED);
-    let letters: Vec<char> = "ab =-~#$`'\"\\;|&<>()*?[]{}!%^\n\t\u{e9}\u{202e}\u{1b}".chars().collect();
+    let letters: Vec<char> = "ab =-~#$`'\"\\;|&<>()*?[]{}!%^\n\r\t\0\u{e9}\u{202e}\u{1b}".chars().collect();
     let word = |rng: &mut Rng| -> String { (0..rng.below(6)).map(|_| letters[rng.below(letters.len())]).collect() };
-    let listed = |structured: &json::Json| -> Option<Vec<String>> { json::get(structured, "words").and_then(json::as_array).map(|items| items.iter().filter_map(json::as_str).map(str::to_string).collect()) };
+    let listed = |words: &json::Json| -> Option<Vec<String>> { json::as_array(words).map(|items| items.iter().filter_map(json::as_str).map(str::to_string).collect()) };
+    let mut several = 0;
     for _ in 0..3000 {
         let words: Vec<String> = (0..1 + rng.below(4)).map(|_| word(&mut rng)).collect();
         let (summary, structured, is_error) = tool_call(&mut server, "quote_shell_words", json::obj(vec![("words", json::arr(words.iter().map(|word| json::s(word.as_str())).collect()))]));
-        let line = json::get(&structured, "line").and_then(json::as_str).unwrap_or_default().to_string();
-        assert!(!is_error && printable(&summary) && line == proofkit::shell::join(&words), "{words:?}: {summary:?}");
-        let (summary, structured, is_error) = tool_call(&mut server, "split_shell_words", json::obj(vec![("line", json::s(line.as_str()))]));
-        assert!(!is_error && printable(&summary) && listed(&structured).as_ref() == Some(&words), "{line:?}: {summary:?}");
+        assert!(printable(&summary), "{words:?}: {summary:?}");
+        match proofkit::shell::join(&words) {
+            Ok(line) => {
+                assert!(!is_error && json::get(&structured, "line").and_then(json::as_str) == Some(line.as_str()), "{words:?}: {summary:?}");
+                let (summary, structured, is_error) = tool_call(&mut server, "split_shell_words", json::obj(vec![("line", json::s(line.as_str()))]));
+                assert!(!is_error && printable(&summary) && json::get(&structured, "words").and_then(listed).as_ref() == Some(&words), "{line:?}: {summary:?}");
+                assert!(json::get(&structured, "commands").is_none(), "{line:?}: {summary:?}");
+                calls += 1;
+            }
+            Err(reason) => {
+                assert!(is_error && words.iter().any(|word| word.contains('\0')) && summary == format!("These words make no command line: {reason}."), "{words:?}: {summary}");
+                refused += 1;
+            }
+        }
         // The same characters as a line of their own.
         let line = words.concat();
         let (summary, structured, is_error) = tool_call(&mut server, "split_shell_words", json::obj(vec![("line", json::s(line.as_str()))]));
         assert!(printable(&summary), "{line:?}: {summary:?}");
-        match proofkit::shell::split(&line) {
-            Ok(split) => assert!(!is_error && listed(&structured) == Some(split), "{line:?}: {summary}"),
+        match proofkit::shell::commands(&line) {
+            Ok(commands) => {
+                assert!(!is_error && json::get(&structured, "words").and_then(listed) == Some(commands.concat()), "{line:?}: {summary}");
+                let shown = json::get(&structured, "commands").and_then(json::as_array).map(|items| items.iter().filter_map(listed).collect::<Vec<_>>());
+                several += usize::from(shown.is_some());
+                assert_eq!(shown, (commands.len() > 1).then_some(commands), "{line:?}: {summary}");
+            }
             Err(reason) => {
                 assert!(is_error && summary == format!("The line does not split into words: {reason}."), "{line:?}: {summary}");
                 refused += 1;
             }
         }
-        calls += 3;
+        calls += 2;
     }
+    assert!(several > 100, "only {several} lines with more than one command");
 
     // explain_rule knows every rule that can be reported, and says so when it does not know one.
     let rules = scan::all_rules();

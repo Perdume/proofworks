@@ -1,8 +1,8 @@
 # shell-quoting research
 
 Evidence for the [`shell-quoting`](../../skills/shell-quoting/SKILL.md) skill: what
-`proofkit sh quote` / `sh split` (Python `shlex` semantics) guarantee in real shells, where
-they stop, and how common process APIs pass arguments.
+`proofkit sh quote` / `sh split` guarantee in real shells, where they stop, and how common
+process APIs pass arguments.
 
 | script | what it checks | log |
 |---|---|---|
@@ -34,11 +34,13 @@ bash research/shell-quoting/apis.sh
   has the problem when a zsh login shell (the macOS default) reads it. Which bare words
   shells misread, also as the first word of a line, is measured in
   [research/proofkit/sh-bare-words](../proofkit/sh-bare-words).
-- **`split` is not a shell.** It disagrees with dash on 14 of the 22 hand-written lines:
-  `$X`, `"$X"`, `$(...)`, `~`, globs, `;`, `|`, `&&`, `>`, `#` comments, backslash-newline,
-  and `\$` / `` \` `` inside double quotes (Python's `shlex` only lets `\` escape `"` and `\`
-  there; POSIX also `$`, `` ` `` and newline). It is exact for lines built from `quote`
-  output, which only use single quotes and characters that are never special.
+- **`split` is not a shell.** It disagrees with dash on 10 of the 22 hand-written lines:
+  `$X`, `"$X"`, `$(...)`, `~`, globs, `;`, `|`, `&&`, `>` and `#` comments. Quotes,
+  backslashes, blanks and line breaks it reads as the shells do, which
+  [research/proofkit/sh-split](../proofkit/sh-split) measures; until 2026-12-22 it was
+  Python's `shlex.split`, which also keeps the backslash of `\$` and `` \` `` in double quotes
+  and the line break of a backslash-newline. It is exact for lines built from `quote` output,
+  which only use quotes and characters that are never special.
 - **`sh quote` takes every word from the first one on.** `proofkit sh quote cp -- a` keeps
   the `--`, `proofkit sh quote ls --json x` the `--json` and
   `proofkit sh quote git push --force` the `--force`; the first binary read options anywhere

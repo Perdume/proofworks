@@ -21,7 +21,9 @@
 #               quote` quotes exactly the bare words that dash, bash, zsh,
 #               ksh93, mksh, busybox sh or yash read as something else, of
 #               9,729 tried in each (tests/data/sh-bare-words.tsv, recorded
-#               by research/proofkit/sh-bare-words/record.py).
+#               by research/proofkit/sh-bare-words/record.py), and `sh split`
+#               finds the commands and words they find on 2,848 lines
+#               (tests/data/sh-split.tsv, by research/proofkit/sh-split).
 #             - robustness: hostile bytes never panic a check or a scan; every
 #               report is printable (no control or direction-override
 #               characters) and valid JSON or SARIF; every canonical form

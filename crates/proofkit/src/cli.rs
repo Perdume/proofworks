@@ -244,7 +244,7 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
         "encode" | "decode" => cmd_codec(command, rest, &flags, stdin, out, terminal),
         "hash" => cmd_hash(rest, &flags, stdin, out),
         "canon" => cmd_canon(rest, &flags, stdin, out),
-        "sh" => cmd_sh(rest, &flags, stdin, out),
+        "sh" => cmd_sh(rest, &flags, stdin, out, err),
         "explain" => cmd_explain(rest, &flags, out),
         "list" => cmd_list(rest, &flags, out),
         other if tools::find(other).is_some() => Err(Failure::Usage(format!("'{other}' takes its options after its name: proofkit {other} [OPTION...] (proofkit {other} --help)"))),
@@ -606,20 +606,32 @@ fn cmd_canon(rest: &[&str], flags: &Flags, stdin: &mut dyn Read, out: &mut dyn W
     Ok(EXIT_OK)
 }
 
-fn cmd_sh(rest: &[&str], flags: &Flags, stdin: &mut dyn Read, out: &mut dyn Write) -> Result<u8, Failure> {
+fn cmd_sh(rest: &[&str], flags: &Flags, stdin: &mut dyn Read, out: &mut dyn Write, err: &mut dyn Write) -> Result<u8, Failure> {
     match rest.split_first() {
         Some((&"split", args)) => {
             if args.len() > 1 {
                 return Err(Failure::Usage("sh split: pass the command line as one quoted argument, or on standard input".into()));
             }
-            let line = text(value(args.first().copied(), stdin, !flags.raw, flags)?)?;
-            let words = shell::split(&line).map_err(|e| Failure::Input(Some(line.clone()), format!("sh split: {e}")))?;
+            let mut line = text(value(args.first().copied(), stdin, false, flags)?)?;
+            // Only the line feed that `echo` adds is dropped here: a carriage
+            // return before it is one more character of the last word to a shell.
+            if matches!(args, [] | ["-"]) && !flags.raw && line.ends_with('\n') {
+                line.pop();
+            }
+            let commands = shell::commands(&line).map_err(|e| Failure::Input(Some(line.clone()), format!("sh split: {e}")))?;
             if flags.json {
-                let object = json::obj(vec![("input", json::s(line.as_str())), ("ok", Json::Bool(true)), ("words", json::arr(words.into_iter().map(json::s).collect()))]);
-                writeln!(out, "{}", json::to_string(&object))?;
+                let listed = |words: &[String]| json::arr(words.iter().map(|word| json::s(word.as_str())).collect());
+                let mut pairs = vec![("input", json::s(line.as_str())), ("ok", Json::Bool(true)), ("words", listed(&commands.concat()))];
+                if commands.len() > 1 {
+                    pairs.push(("commands", json::arr(commands.iter().map(|words| listed(words)).collect())));
+                }
+                writeln!(out, "{}", json::to_string(&json::obj(pairs)))?;
             } else {
-                for word in words {
+                for word in commands.iter().flatten() {
                     writeln!(out, "{word}")?;
+                }
+                if commands.len() > 1 {
+                    let _ = writeln!(err, "proofkit: warning: sh split: a line break outside quotes ends a command: a shell reads {} commands here (--json shows them apart)", commands.len());
                 }
             }
             Ok(EXIT_OK)
@@ -629,7 +641,7 @@ fn cmd_sh(rest: &[&str], flags: &Flags, stdin: &mut dyn Read, out: &mut dyn Writ
             // no words (`sh quote -- "$@"` in a script that was given none),
             // and the line is empty.
             let words: Vec<String> = if args.is_empty() && !flags.end_of_options { vec![text(value(None, stdin, !flags.raw, flags)?)?] } else { args.iter().map(|a| a.to_string()).collect() };
-            let line = shell::join(&words);
+            let line = shell::join(&words).map_err(|e| Failure::Input(None, format!("sh quote: {e}")))?;
             if flags.json {
                 let object = json::obj(vec![("ok", Json::Bool(true)), ("line", json::s(line))]);
                 writeln!(out, "{}", json::to_string(&object))?;
@@ -914,7 +926,7 @@ fn tool_table() -> String {
 
 /// Help for one command; the top-level help when there is none.
 fn help_for(command: &str) -> String {
-    let example = |kind: &check::Kind| format!("proofkit check {} {}", kind.name, shell::quote(kind.example));
+    let example = |kind: &check::Kind| format!("proofkit check {} {}", kind.name, shell::quote(kind.example).unwrap_or_default());
     match command {
         "check" => {
             let mut text = String::from(
@@ -960,7 +972,11 @@ KINDS (and the readers behind each)
 proofkit sh quote [--] [WORD...]
 
 split prints the words a POSIX shell would pass to a program, one per line
-(a JSON array with --json), as Python's shlex.split does.
+(a JSON array with --json). It reads quotes, backslashes, blanks and line
+breaks as sh does, and nothing else: variables, $(...), ~, globs, operators
+such as ; and |, # comments and $'...' stay as they are written.
+A line break outside quotes ends a command. The words of a line with more
+than one come with a warning, and --json adds `commands`, the words of each.
 
 quote turns words into one command line that sh, bash, zsh, ksh and mksh
 split back into exactly those words: the first as the name of the command,
@@ -972,8 +988,12 @@ it whenever the words come from somewhere else.
 Quoting is Python's shlex.quote, and single quotes around the words that
 shlex.quote leaves bare and a shell does not read as themselves: a word that
 starts with `=` (zsh puts the path of a command there), and a first word
-that is an assignment (A=b), a reserved word (if, time) or a job (%1).
-The name of an alias is left to the shell that has the alias.
+that is an assignment (A=b), a reserved word (if, time) or a job (%1), or
+that starts with - or + (sh -c takes it for an option of its own).
+Two things quotes cannot do. bash takes a first word that starts with % for
+a job in quotes too: put env in front of it. And the name of an alias is left
+to the shell that has the alias. A word that holds a NUL character is
+refused: no argument can hold one.
 
   proofkit sh quote rm -rf 'my file; reboot'
   proofkit sh quote -- \"$program\" \"$@\"
@@ -1236,15 +1256,15 @@ mod tests {
         assert_eq!(cli(&["check", "int", "-5"], "").0, EXIT_OK);
         assert_eq!(cli(&["decode", "base64url", "-_-_"], "").0, EXIT_OK);
         assert_eq!(cli(&["decode", "base64url", "-_8", "--json"], "").1, "{\"input\":\"-_8\",\"ok\":true,\"codec\":\"base64url\",\"bytes\":2,\"hex\":\"fbff\",\"text\":null}\n");
-        assert_eq!(cli(&["sh", "quote", "--", "--force", "a b"], "").1, "--force 'a b'\n");
+        assert_eq!(cli(&["sh", "quote", "--", "--force", "a b"], "").1, "'--force' 'a b'\n");
         // From the first word on, nothing is an option of proofkit's.
         assert_eq!(cli(&["sh", "quote", "rm", "--", "-rf"], "").1, "rm -- -rf\n");
         assert_eq!(cli(&["sh", "quote", "curl", "--json", "{}", "--help", "--fail-on", "x", "--nonsense"], "").1, "curl --json '{}' --help --fail-on x --nonsense\n");
-        assert_eq!(cli(&["sh", "quote", "--", "--", "--json"], "").1, "-- --json\n");
-        assert_eq!(cli(&["sh", "quote", "-x", "--json"], "").1, "-x --json\n");
+        assert_eq!(cli(&["sh", "quote", "--", "--", "--json"], "").1, "'--' --json\n");
+        assert_eq!(cli(&["sh", "quote", "-x", "--json"], "").1, "'-x' --json\n");
         // Its own options stand before the first word.
         assert_eq!(cli(&["sh", "quote", "--json", "ls", "--json"], "").1, "{\"ok\":true,\"line\":\"ls --json\"}\n");
-        assert_eq!(cli(&["--json", "sh", "quote", "--", "--json"], "").1, "{\"ok\":true,\"line\":\"--json\"}\n");
+        assert_eq!(cli(&["--json", "sh", "quote", "--", "--json"], "").1, "{\"ok\":true,\"line\":\"'--json'\"}\n");
         assert_eq!(cli(&["sh", "quote", "--help"], "").0, EXIT_OK);
         let (code, _, err) = cli(&["sh", "quote", "--force", "x"], "");
         assert_eq!(code, EXIT_USAGE);
@@ -1279,6 +1299,40 @@ mod tests {
         assert_eq!(cli(&["sh", "split", "a 'b c' d"], "").1, "a\nb c\nd\n");
         assert_eq!(cli(&["sh", "split", "--json"], "a 'b c'\n").1, "{\"input\":\"a 'b c'\",\"ok\":true,\"words\":[\"a\",\"b c\"]}\n");
         assert_eq!(cli(&["sh", "split", "'open"], "").0, EXIT_FINDINGS);
+        // A line from a file with CR LF line ends: the shell takes the CR for
+        // a part of the word. The LF that `echo` adds is not part of the line.
+        assert_eq!(cli(&["sh", "split", "--json"], "ls a\r\n").1, "{\"input\":\"ls a\\r\",\"ok\":true,\"words\":[\"ls\",\"a\\r\"]}\n");
+        assert_eq!(cli(&["sh", "split", "--json", "ls a\n"], "").1, "{\"input\":\"ls a\\n\",\"ok\":true,\"words\":[\"ls\",\"a\"]}\n");
+    }
+
+    #[test]
+    fn a_line_break_outside_quotes_ends_a_command_and_the_answer_says_so() {
+        // The words alone are those of `rm -rf a b`.
+        let (code, out, err) = cli(&["sh", "split", "--json", "rm -rf a\nb"], "");
+        assert_eq!((code, err.as_str()), (EXIT_OK, ""));
+        assert_eq!(out, "{\"input\":\"rm -rf a\\nb\",\"ok\":true,\"words\":[\"rm\",\"-rf\",\"a\",\"b\"],\"commands\":[[\"rm\",\"-rf\",\"a\"],[\"b\"]]}\n");
+        let (code, out, err) = cli(&["sh", "split", "rm -rf a\nb"], "");
+        assert_eq!((code, out.as_str()), (EXIT_OK, "rm\n-rf\na\nb\n"));
+        assert_eq!(err, "proofkit: warning: sh split: a line break outside quotes ends a command: a shell reads 2 commands here (--json shows them apart)\n");
+        // In quotes, after a backslash and around the line it does not.
+        for line in ["rm -rf 'a\nb'", "rm -rf a \\\nb", "\n\nrm -rf a\n\n"] {
+            let (code, out, err) = cli(&["sh", "split", "--json", line], "");
+            assert_eq!((code, err.as_str()), (EXIT_OK, ""));
+            assert!(!out.contains("\"commands\""), "{out}");
+            assert_eq!(cli(&["sh", "split", line], "").2, "", "{line:?}");
+        }
+    }
+
+    #[test]
+    fn sh_refuses_nul() {
+        // No argument can hold it, and dash and bash drop it from a script.
+        for command in ["quote", "split"] {
+            let (code, out, err) = cli(&["sh", command], "a\0b\n");
+            assert_eq!((code, out.as_str()), (EXIT_FINDINGS, ""), "{command}");
+            assert!(err.starts_with(&format!("proofkit: sh {command}: ")) && err.contains("NUL"), "{err:?}");
+            let (code, out, _) = cli(&["sh", command, "--json"], "a\0b\n");
+            assert!(code == EXIT_FINDINGS && out.contains("\"ok\":false") && out.contains("NUL"), "{out:?}");
+        }
     }
 
     #[test]

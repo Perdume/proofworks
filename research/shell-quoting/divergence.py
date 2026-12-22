@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Where `proofkit sh split` (= Python shlex.split) and a real shell disagree.
+"""Where `proofkit sh split` and a real shell disagree.
 
 Each line is split by `proofkit sh split --json` and by dash and bash running
 `printf '%s\\0' <line>` in an empty directory holding a.txt and b.txt, with
@@ -12,10 +12,10 @@ LINES = [
     "a 'b c' \"d e\"",          # quotes: agree
     "'it'\"'\"'s'",             # single quote inside single quotes: agree
     "\"a\\\"b\" 'a\\b'",          # backslash in double quotes before " and inside single quotes: agree
-    "\"a\\$b\"",                 # \$ inside double quotes
-    "\"a\\`b\"",                 # \` inside double quotes
+    "\"a\\$b\"",                 # \$ inside double quotes: agree
+    "\"a\\`b\"",                 # \` inside double quotes: agree
     "\"a\\nb\"",                 # \n inside double quotes: backslash kept by both
-    "a\\\nb",                    # backslash-newline (line continuation)
+    "a\\\nb",                    # backslash-newline (line continuation): agree
     "$X",                        # parameter expansion + field splitting
     "\"$X\"",                    # parameter expansion, no splitting
     "'$X'",                      # no expansion in single quotes: agree

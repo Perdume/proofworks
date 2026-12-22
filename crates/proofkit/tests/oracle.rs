@@ -8,6 +8,10 @@
 //! value stands) is worked out here, and so is every "nobody reads this".
 //! `check json` and `scan` must say about each document what the three do.
 //!
+//! `tests/data/sh-bare-words.tsv` and `tests/data/sh-split.tsv` record how
+//! seven shells read words and lines (`research/proofkit/sh-bare-words` and
+//! `research/proofkit/sh-split` write them), for `sh quote` and `sh split`.
+//!
 //! `tests/data/whatwg-host.tsv` records what Node's URL parser makes of 4,000
 //! host strings (`research/proofkit/whatwg-host.mjs` writes it). Whenever
 //! `check ip` shows a "WHATWG URL parser" row, the row must say what Node says:
@@ -17,6 +21,7 @@
 
 use core::net::IpAddr;
 use proofkit::check::check;
+use proofkit::json;
 use proofkit::report::Verdict;
 use proofkit::scan;
 
@@ -136,14 +141,14 @@ fn json_is_accepted_by_whom_the_reports_say() {
 
 const SH_BARE_WORDS: &str = include_str!("data/sh-bare-words.tsv");
 
-/// `tests/data/sh-bare-words.tsv` records, for 8,317 words made only of
-/// characters that need no quoting, which of dash, bash and zsh read the bare
-/// word differently from the quoted one: as an argument, and as the name of
-/// the command (`research/proofkit/sh-bare-words/record.py` writes it).
-/// `sh quote` must put quotes around exactly those, in exactly that place.
+/// `tests/data/sh-bare-words.tsv` records, for 9,729 words made only of
+/// characters that need no quoting, which of seven shells read the bare word
+/// differently from the quoted one: as an argument, and as the name of the
+/// command. `sh quote` must put quotes around exactly those, in exactly that
+/// place, and around a first word that starts with `-` or `+`.
 #[test]
 fn sh_quote_quotes_the_bare_words_shells_misread_and_no_others() {
-    let (mut words, mut anywhere, mut first_only, mut aliases) = (0, 0, 0, 0);
+    let (mut words, mut anywhere, mut first_only, mut aliases, mut options) = (0, 0, 0, 0, 0);
     for line in SH_BARE_WORDS.lines().filter(|line| !line.starts_with('#')) {
         let fields: Vec<&str> = line.split('\t').collect();
         let [word, as_argument, as_command] = fields[..] else { panic!("malformed corpus line {line:?}") };
@@ -152,8 +157,8 @@ fn sh_quote_quotes_the_bare_words_shells_misread_and_no_others() {
         let by_alias = as_command.split(',').filter(|shell| shell.ends_with("(alias)")).count();
         let (misread_as_argument, misread_as_command) = (as_argument != "-", as_command != "-" && by_alias < as_command.split(',').count());
         aliases += usize::from(by_alias > 0 && !misread_as_command);
-        let argument = proofkit::shell::join(&["printf".to_string(), word.to_string()]);
-        let command = proofkit::shell::join(&[word.to_string(), "x".to_string()]);
+        let argument = proofkit::shell::join(&["printf".to_string(), word.to_string()]).expect("no NUL in it");
+        let command = proofkit::shell::join(&[word.to_string(), "x".to_string()]).expect("no NUL in it");
         let quoted_as_argument = match argument.strip_prefix("printf ") {
             Some(bare) if bare == word => false,
             Some(quoted) if quoted == format!("'{word}'") => true,
@@ -164,7 +169,7 @@ fn sh_quote_quotes_the_bare_words_shells_misread_and_no_others() {
             Some(quoted) if quoted == format!("'{word}'") => true,
             _ => panic!("{word:?} as the command became {command:?}"),
         };
-        assert_eq!(proofkit::shell::quote(word), if quoted_as_argument { format!("'{word}'") } else { word.to_string() });
+        assert_eq!(proofkit::shell::quote(word), Ok(if quoted_as_argument { format!("'{word}'") } else { word.to_string() }));
         // Whatever is misread as an argument is misread as the command too.
         assert!(misread_as_command || !misread_as_argument, "{word:?}");
         if word == "=" {
@@ -174,13 +179,44 @@ fn sh_quote_quotes_the_bare_words_shells_misread_and_no_others() {
             continue;
         }
         assert_eq!(quoted_as_argument, misread_as_argument, "{word:?} as an argument: read differently by {as_argument}");
-        assert_eq!(quoted_as_command, misread_as_command, "{word:?} as the command: read differently by {as_command}");
+        // The file is about a line of a script. The same line as the argument
+        // of `sh -c` is an option to the shell when it starts with - or +.
+        let option = word.starts_with(['-', '+']);
+        assert_eq!(quoted_as_command, misread_as_command || option, "{word:?} as the command: read differently by {as_command}");
+        options += usize::from(option);
         words += 1;
         anywhere += usize::from(misread_as_argument);
         first_only += usize::from(misread_as_command && !misread_as_argument);
     }
-    assert!(words > 9000 && anywhere > 300 && first_only > 1400 && aliases > 10, "the corpus no longer exercises sh quote: {words} words, {anywhere} misread anywhere, {first_only} only as the command, {aliases} aliases");
+    assert!(words > 9000 && anywhere > 300 && first_only > 1400 && aliases > 10 && options > 400, "the corpus no longer exercises sh quote: {words} words, {anywhere} misread anywhere, {first_only} only as the command, {aliases} aliases, {options} options");
     println!(
-        "oracle: {words} words of harmless characters: sh quote quotes exactly those that dash, bash, zsh, ksh93, mksh, busybox sh or yash misread ({anywhere} anywhere on the line, {first_only} only as the first word), and leaves {aliases} names of aliases to the shell that defines them"
+        "oracle: {words} words of harmless characters: sh quote quotes exactly those that dash, bash, zsh, ksh93, mksh, busybox sh or yash misread ({anywhere} anywhere on the line, {first_only} only as the first word) and the {options} that start with - or + as the first word, and leaves {aliases} names of aliases to the shell that defines them"
     );
+}
+
+const SH_SPLIT: &str = include_str!("data/sh-split.tsv");
+
+/// `tests/data/sh-split.tsv` records into which commands, and which words,
+/// seven shells split a line, for the lines they all read alike. `sh split`
+/// must find the same, and refuse the lines that they refuse.
+#[test]
+fn sh_split_finds_the_commands_and_words_shells_find() {
+    let (mut split, mut several, mut refused) = (0, 0, 0);
+    for row in SH_SPLIT.lines().filter(|row| !row.starts_with('#')) {
+        let (line, recorded) = row.split_once('\t').unwrap_or_else(|| panic!("malformed corpus line {row:?}"));
+        let line = json::parse(line).as_ref().and_then(json::as_str).expect("a JSON string").to_string();
+        let words = |words: &json::Json| -> Vec<String> { json::as_array(words).expect("an array").iter().map(|word| json::as_str(word).expect("a word").to_string()).collect() };
+        let recorded: Option<Vec<Vec<String>>> = json::as_array(&json::parse(recorded).expect("JSON")).map(|commands| commands.iter().map(words).collect());
+        assert_eq!(proofkit::shell::commands(&line).ok(), recorded, "{line:?}");
+        match recorded {
+            None => refused += 1,
+            Some(commands) => {
+                assert_eq!(proofkit::shell::split(&line), Ok(commands.concat()), "{line:?}");
+                split += 1;
+                several += usize::from(commands.len() > 1);
+            }
+        }
+    }
+    assert!(split > 1500 && several > 300 && refused > 500, "the corpus no longer exercises sh split: {split} lines split, {several} of them into more than one command, {refused} refused");
+    println!("oracle: {} lines of quotes, backslashes, blanks and line breaks: sh split finds the commands and words that dash, bash, zsh, ksh93, mksh, busybox sh and yash find ({split} lines, {several} with more than one command) and refuses the {refused} that they refuse", split + refused);
 }
