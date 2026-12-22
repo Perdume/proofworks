@@ -4,7 +4,7 @@
 
 mod common;
 use common::*;
-use copycheck::{Input, Options, check, json, xlsx};
+use copycheck::{Format, Input, Options, check, input, json, xlsx};
 use std::collections::BTreeMap;
 
 /// `.hwp` fixtures are hwp5read's format writer's output (COPYCHECK_WRITE_HWP=1 writes them).
@@ -134,12 +134,20 @@ fn refused() -> Vec<(&'static str, Vec<u8>, &'static str)> {
         cfb(&streams(&Info::default(), &[w.b], 0x2, true), 9)
     };
     locked_hwp.truncate(locked_hwp.len());
+    // a PDF file cut short, bare, in a saved mail and in plain text
+    let half = class_file("s01", "pdf")[..9000].to_vec();
+    let mailed = [b"Content-Type: application/pdf\r\n\r\n", &half[..]].concat();
+    let typed = b"\xEF\xBB\xBF%PDF-1.4\n1 0 obj\n<< /Length 30 >>\nstream\nBT (essay) Tj ET\n".to_vec();
     let mut rng = Rng(7);
     let blob: Vec<u8> = (0..4000).map(|_| rng.next() as u8).collect();
     vec![
         ("scan.pdf", read("class/scan.pdf"), "pdf-scanned"),
         ("photo.jpg", b"\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01".to_vec(), "image"),
         ("photo.png", b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR".to_vec(), "image"),
+        ("photo.gif", b"GIF89a\x10\x00\x10\x00\x80\x00\x00".to_vec(), "image"),
+        ("photo.bmp", b"BM\x46\x00\x00\x00\x00\x00\x00\x00\x36\x00\x00\x00".to_vec(), "image"),
+        ("photo.heic", b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00".to_vec(), "image"),
+        ("photo.tif", b"II*\x00\x08\x00\x00\x00".to_vec(), "image"),
         ("old.hwp", b"HWP Document File V3.00 \x1a\x01\x02\x03\x04\x05".to_vec(), "hwp3"),
         ("old.doc", hwpw::cfb(&cfb_doc, 9), "doc"),
         ("locked.docx", hwpw::cfb(&cfb_enc, 9), "encrypted"),
@@ -151,7 +159,29 @@ fn refused() -> Vec<(&'static str, Vec<u8>, &'static str)> {
         ("blank.docx", docx_from_text(""), "empty"),
         ("blank.txt", b" \n\t ... !!\n".to_vec(), "empty"),
         ("half.docx", broken, "broken"),
+        ("half.pdf", half, "pdf-broken"),
+        ("mailed.pdf", mailed, "pdf-broken"),
+        ("typed.pdf", typed, "pdf-broken"),
     ]
+}
+
+/// The first letters of an essay may be those a picture or a PDF file starts with.
+#[test]
+fn a_text_is_told_by_all_of_it() {
+    for t in [
+        "BMI와 건강의 관계를 조사하였다. 몸무게를 키의 제곱으로 나눈 값이다.",
+        "BMW 공장 견학 보고서",
+        "GIF89a 형식은 1989년에 나왔다.",
+        "특징ftyp이라는 말이 다섯째 글자부터 온다.",
+        "파일 형식 보고서\nPDF 파일은 %PDF-1.7로 시작한다.",
+        "%PDF- 라는 글자로 시작하는 파일을 조사하였다.",
+    ] {
+        for (what, bytes) in [("utf-8", t.as_bytes().to_vec()), ("cp949", cp949(t)), ("utf-16", utf16(t))] {
+            let l = input::load(&bytes).unwrap_or_else(|e| panic!("{what} {t}: {}", e.id()));
+            assert_eq!((l.format, l.text.as_str()), (Format::Txt, t), "{what}");
+        }
+    }
+    println!("fixtures: essays that start with BMI, GIF89a or %PDF- are texts");
 }
 
 /// An archive whose second entry has the encryption flag (ZipCrypto / AES) set.
@@ -211,7 +241,7 @@ fn refused_files_do_not_stop_the_class() {
     assert_eq!(canon(&c).len(), 15);
     assert!(json::line(&c, &[], false).contains("\"rule\":\"copycheck/handout-unreadable\""));
     println!(
-        "refusals: {} kinds of file refused with their reason, the class around them still gives the 6 pairs",
+        "refusals: {} files refused, each with its reason, the class around them still gives the 6 pairs",
         want.len()
     );
 }

@@ -12,8 +12,9 @@
 #              (LibreOffice), .html (LibreOffice), .hwpx (python-hwpx, hwpxwrite) and .hwp
 #              (hwp5read's writer): the same 6 pairs every time (tests/data/class/expected.tsv), 15 without the
 #              sheet; the class as one archive with a folder per student (UTF-8 and CP949
-#              names, macOS and Windows leftovers); 16 kinds of file refused with their reason
-#              while the rest is compared; the JSON line and the workbook agree
+#              names, macOS and Windows leftovers); 23 files refused with their reason while the
+#              rest is compared; an essay that starts with "BMI" or speaks of %PDF- is a text;
+#              the JSON line and the workbook agree
 #            - scans and pictures: pages that are pictures with a scanner's mark, a fax header
 #              or a name line on them are never compared as text; a name line and a photo is
 #              read in part, in every format

@@ -92,7 +92,7 @@ same 24 pairs as with the prompt excluded.
 ## Gates
 
 `make verify`: hygiene, `cargo test --release` (fixtures in 11 formats, the class as an archive,
-16 refusals, scans with a stamped line, photos of an essay, web pages, HML and notebooks without
+23 refusals, scans with a stamped line, photos of an essay, web pages, HML and notebooks without
 their markup, one file from two students, a form nobody gave, P25 in random formats = simdoc, 60
 random classes = their planted copies, 3,900 mutated files, a forged 4 GB entry, speed, the CLI),
 the page fresh and under 1.5 MB, and its WASM in Node = the CLI (JSON and workbook bytes). `make

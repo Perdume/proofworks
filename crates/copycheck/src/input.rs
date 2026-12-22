@@ -351,61 +351,46 @@ fn read(bytes: &[u8]) -> Result<Loaded, LoadError> {
     if bytes.starts_with(b"HWP Document File") {
         return Err(LoadError::Hwp3);
     }
-    if contains(&bytes[..bytes.len().min(1024)], b"%PDF-") {
-        let r = crate::pdf::read(bytes)?;
-        let unread = (!r.scanned.is_empty()).then(|| {
-            let list: Vec<String> = r.scanned.iter().take(5).map(|n| n.to_string()).collect();
-            let more = if r.scanned.len() > 5 { " 등" } else { "" };
-            format!(
-                "{}쪽 가운데 {}쪽은 그림(스캔한 종이나 사진)이라 글자를 읽지 못했어요({}쪽째{more}).",
-                r.pages,
-                r.scanned.len(),
-                list.join(", ")
-            )
-        });
-        let mut warnings = Vec::new();
-        if r.running > 0 {
-            warnings.push(format!("쪽마다 되풀이되는 머리말·꼬리말·쪽 번호 {}줄은 빼고 읽었어요.", r.running));
+    let start = &bytes[..bytes.len().min(1024)];
+    let mut damaged = None;
+    if let Some(at) = start.windows(5).position(|w| w == b"%PDF-") {
+        let before = start[..at].strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&start[..at]);
+        let quoted = before.iter().any(|b| b.is_ascii_alphanumeric() || !b.is_ascii());
+        let version = start.get(at + 5).is_some_and(u8::is_ascii_digit);
+        match crate::pdf::read(bytes) {
+            Ok(r) => return Ok(from_pdf(r)),
+            // a text about PDF files has the mark in it too: read below, if it is one
+            Err(e @ LoadError::PdfBroken(_)) if quoted || !version => damaged = Some(e),
+            Err(e) => return Err(e),
         }
-        if r.unmapped > 0 {
-            warnings.push(format!(
-                "PDF에 글자로 바꿀 수 없는 글자 {}개가 있어 빼고 비교했어요(글꼴에 글자 정보가 없음).",
-                r.unmapped
-            ));
-        }
-        return Ok(Loaded {
-            format: Format::Pdf,
-            text: text_of(&r.doc),
-            headers: r.headers,
-            footers: r.footers,
-            encoding: None,
-            warnings,
-            unread,
-            pictures: r.pictures,
-        });
     }
+    let binary = damaged.unwrap_or(LoadError::Binary);
     if bytes.starts_with(b"{\\rtf") {
         return Err(LoadError::Rtf);
     }
-    if head.starts_with(b"\x89PNG")
+    // A text may start with the letters of a picture ("BMI와 건강"), but every picture has zero
+    // bytes in its header.
+    let picture = head.starts_with(b"\x89PNG")
         || head.starts_with(b"\xFF\xD8\xFF")
         || head.starts_with(b"GIF8")
         || head.starts_with(b"BM")
+        || head.starts_with(b"II*\0")
+        || head.starts_with(b"MM\0*")
         || (head.starts_with(b"RIFF") && head.get(8..12) == Some(b"WEBP"))
-        || head.get(4..12).is_some_and(|h| h.starts_with(b"ftyp"))
-    {
+        || head.get(4..12).is_some_and(|h| h.starts_with(b"ftyp"));
+    if picture && bytes.contains(&0) {
         return Err(LoadError::Image);
     }
     let (det, dec) = hanenc::detect::decode_auto(bytes);
     let utf16 = matches!(det.encoding, hanenc::Encoding::Utf16Le | hanenc::Encoding::Utf16Be);
     if !utf16 && bytes.contains(&0) {
-        return Err(LoadError::Binary);
+        return Err(binary);
     }
     let chars = dec.text.chars().count().max(1);
     let controls = dec.text.chars().filter(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t' | '\u{c}')).count();
     // A few stray control characters in a short note are still text; a file of them is not.
     if dec.errors * 20 > chars || (controls >= 16 && controls * 20 > chars) {
-        return Err(LoadError::Binary);
+        return Err(binary);
     }
     let text = dec.text.trim_start_matches('\u{feff}').replace("\r\n", "\n").replace('\r', "\n");
     let mut l = Loaded {
@@ -568,6 +553,39 @@ fn hwp_blocks(blocks: &[hwp5read::Block], out: &mut Vec<Block>) {
             }
             hwp5read::Block::Image(_) => {}
         }
+    }
+}
+
+fn from_pdf(r: crate::pdf::Read) -> Loaded {
+    let unread = (!r.scanned.is_empty()).then(|| {
+        let list: Vec<String> = r.scanned.iter().take(5).map(|n| n.to_string()).collect();
+        let more = if r.scanned.len() > 5 { " 등" } else { "" };
+        format!(
+            "{}쪽 가운데 {}쪽은 그림(스캔한 종이나 사진)이라 글자를 읽지 못했어요({}쪽째{more}).",
+            r.pages,
+            r.scanned.len(),
+            list.join(", ")
+        )
+    });
+    let mut warnings = Vec::new();
+    if r.running > 0 {
+        warnings.push(format!("쪽마다 되풀이되는 머리말·꼬리말·쪽 번호 {}줄은 빼고 읽었어요.", r.running));
+    }
+    if r.unmapped > 0 {
+        warnings.push(format!(
+            "PDF에 글자로 바꿀 수 없는 글자 {}개가 있어 빼고 비교했어요(글꼴에 글자 정보가 없음).",
+            r.unmapped
+        ));
+    }
+    Loaded {
+        format: Format::Pdf,
+        text: text_of(&r.doc),
+        headers: r.headers,
+        footers: r.footers,
+        encoding: None,
+        warnings,
+        unread,
+        pictures: r.pictures,
     }
 }
 
