@@ -263,7 +263,9 @@ async function download(target) {
     if (r.meta.error) { status('status', r.meta.error, true); return; }
     await save(r.meta.output.filename, r.data, r.meta.output.mime);
     const high = r.meta.counts.high ? ` · 고칠 점이 있는 ${r.meta.counts.high}명도 들어 있어요(‘확인할 점’ 열)` : '';
-    status('status', `받았어요: ${r.meta.output.filename} (${r.meta.counts.messages}명)${high}`);
+    const n = r.meta.output.guarded;
+    const marks = n ? ` · 엑셀에서 수식으로 읽힐 ${n}칸은 앞에 작은따옴표(')를 붙였어요. ‘엑셀로 받기’는 붙이지 않아요` : '';
+    status('status', `받았어요: ${r.meta.output.filename} (${r.meta.counts.messages}명)${high}${marks}`);
   } catch (e) {
     status('status', '파일을 만들지 못했어요: ' + e.message, true);
   } finally {

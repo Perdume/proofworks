@@ -69,7 +69,12 @@ pub fn merge_json(book: &Book, opts: &str) -> (String, Vec<u8>) {
     let mut data = Vec::new();
     if j.get("target").and_then(Json::as_str).is_some() {
         let out = write(book, &list, &m, o.target);
-        let desc = Obj::new().str("filename", &out.filename).str("mime", out.mime).num("bytes", out.bytes.len()).end();
+        let desc = Obj::new()
+            .str("filename", &out.filename)
+            .str("mime", out.mime)
+            .num("bytes", out.bytes.len())
+            .num("guarded", out.guarded)
+            .end();
         rest.pop();
         rest.push_str(",\"output\":");
         rest.push_str(&desc);

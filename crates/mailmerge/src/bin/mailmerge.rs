@@ -19,6 +19,7 @@ mailmerge: 이름 넣은 단체 문자·메일 문구 만들기 (조사 자동, 
   mailmerge make [옵션] [-o 결과파일] 명단
       사람마다 만든 문구를 엑셀(.xlsx) 또는 CSV로 저장해요. 기본 파일 이름은
       '<명단 이름> 문구.xlsx'(지금 폴더)이고, -o - 는 CSV를 표준출력으로 써요.
+      CSV에서는 엑셀이 수식으로 읽을 칸(=1+1, @SUM(...)) 앞에 '를 붙이고 알려 줘요.
   mailmerge count [--json] [문구...]
       문구 하나의 바이트와 단문(SMS)·장문(LMS) 판정. 문구가 없으면 표준입력 전체가
       문구 하나예요.
@@ -357,8 +358,12 @@ fn cmd_make(a: &Args) -> i32 {
     }
     let (meta, bytes) = wasm::merge_json(&book, &text);
     let report = json::parse(&meta).unwrap_or(Json::Null);
-    let filename =
-        report.get("output").and_then(|o| o.get("filename")).and_then(Json::as_str).unwrap_or("문구.xlsx").to_string();
+    let output = report.get("output").unwrap_or(&Json::Null);
+    let filename = output.get("filename").and_then(Json::as_str).unwrap_or("문구.xlsx").to_string();
+    let guarded = output.get("guarded").and_then(Json::as_usize).unwrap_or(0);
+    if guarded > 0 {
+        eprintln!("{}: 엑셀이 수식으로 읽을 {guarded}칸 앞에 '를 붙였어요 (.xlsx에는 붙이지 않아요)", cli::tool());
+    }
     let out = a.output.clone().unwrap_or(filename);
     if out == "-" {
         if std::io::stdout().write_all(&bytes).is_err() {

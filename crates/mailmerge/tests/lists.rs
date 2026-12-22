@@ -1,5 +1,5 @@
 //! Lists as people keep them: two columns of phone numbers, attendance dates in the header
-//! row, people without a number, rows hidden by a filter.
+//! row, people without a number, rows hidden by a filter, cells a spreadsheet would run.
 
 use std::collections::BTreeSet;
 
@@ -193,4 +193,26 @@ fn rows_a_filter_hides_are_pointed_out() {
     assert_eq!(lines_with(&j, "hidden-row"), BTreeSet::from([3, 5]));
     let (j, _) = report("명단.xlsx", &workbook(CLASS, &[]), r#"{"template":"{이름}님"}"#);
     assert_eq!(findings(&j), []);
+}
+
+#[test]
+fn cells_a_spreadsheet_would_run_are_guarded_in_csv() {
+    let list = "이름,휴대폰,메모\n김민수,010-1111-2222,=1+1\n이서연,010-3333-4444,\"=HYPERLINK(\"\"http://x.example\"\",\"\"눌러요\"\")\"\n\
+                박지호,010-5555-6666,-5\n정다솔,010-7777-8888,@SUM(1)\n최하늘,010-9999-0000,-\n한가람,010-1234-5678,+82 10-1234-5678\n";
+    let (j, data) = csv(list, r#"{"template":"{메모}","target":"csv"}"#);
+    let table = mailmerge::csv::parse(std::str::from_utf8(&data[3..]).unwrap(), b',');
+    let (text, memo) = (table.rows[0].iter().position(|h| h == "문구").unwrap(), table.rows[0].len() - 1);
+    let got: Vec<&str> = table.rows[1..].iter().map(|r| r[memo].as_str()).collect();
+    assert_eq!(
+        got,
+        ["'=1+1", "'=HYPERLINK(\"http://x.example\",\"눌러요\")", "-5", "'@SUM(1)", "-", "'+82 10-1234-5678"]
+    );
+    assert!(table.rows[1..].iter().all(|r| r[text] == r[memo]), "the message is a cell like any other");
+    // said, since the mark goes out with a message uploaded from the CSV
+    assert_eq!(j.get("output").and_then(|o| o.get("guarded")).and_then(Json::as_usize), Some(8));
+    // text cells of the .xlsx are never run
+    let (j, data) = csv(list, r#"{"template":"{메모}","target":"xlsx"}"#);
+    let back = read::read("x.xlsx", &data).unwrap();
+    assert_eq!(back.sheets[0].grid[1].last().map(String::as_str), Some("=1+1"));
+    assert_eq!(j.get("output").and_then(|o| o.get("guarded")).and_then(Json::as_usize), Some(0));
 }

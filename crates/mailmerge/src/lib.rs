@@ -817,6 +817,19 @@ pub struct Output {
     pub filename: String,
     pub mime: &'static str,
     pub bytes: Vec<u8>,
+    /// Cells of a CSV given a `'` in front ([`runs`]).
+    pub guarded: usize,
+}
+
+/// Whether a spreadsheet that opens a CSV would run this cell instead of showing it: it
+/// starts with `=`, `@`, a tab or a carriage return, or with `+` or `-` and is no number.
+/// (`csvfix --formula-guard` guards the same cells.)
+pub fn runs(cell: &str) -> bool {
+    let number = |s: &str| s.contains(|c: char| c.is_ascii_digit()) && s.chars().all(|c| "0123456789,.%₩$".contains(c));
+    match cell.strip_prefix(['+', '-', '@']) {
+        Some(rest) => !rest.is_empty() && (cell.starts_with('@') || !number(rest)),
+        None => cell.starts_with(['=', '\t', '\r']),
+    }
 }
 
 /// The output's header: the recipient (if a column was found), the subject (if any), the
@@ -867,6 +880,7 @@ pub fn write(book: &Book, list: &List, m: &Merged, target: Target) -> Output {
         .map(|msg| output_row(m, msg, list.rows.get(msg.index).map(|r| r.1.as_slice()).unwrap_or(&[])))
         .collect();
     let filename = format!("{} 문구{}", read::stem(&book.name), target.suffix());
+    let mut guarded = 0;
     let bytes = match target {
         Target::Xlsx => {
             let bytes_col = header.iter().position(|h| h == "바이트" && m.channel == Channel::Sms);
@@ -900,12 +914,16 @@ pub fn write(book: &Book, list: &List, m: &Merged, target: Target) -> Output {
         }
         Target::Csv => {
             let mut text = String::new();
-            for r in std::iter::once(&header).chain(rows.iter()) {
+            for mut r in std::iter::once(header).chain(rows) {
+                for cell in r.iter_mut().filter(|c| runs(c)) {
+                    cell.insert(0, '\'');
+                    guarded += 1;
+                }
                 let refs: Vec<&str> = r.iter().map(String::as_str).collect();
                 csv::write_row(&mut text, &refs, b',', "\r\n");
             }
             hanenc::utf8::encode_with_bom(&text)
         }
     };
-    Output { filename, mime: target.mime(), bytes }
+    Output { filename, mime: target.mime(), bytes, guarded }
 }

@@ -184,3 +184,15 @@ fn columns_lists_the_header() {
     assert_eq!(j.get("phone_column").and_then(Json::as_str), Some("휴대폰"));
     assert_eq!(j.get("list").and_then(|l| l.get("header_row")).and_then(Json::as_usize), Some(3));
 }
+
+#[test]
+fn make_says_that_it_guarded_cells() {
+    let list = Some("이름,휴대폰,메모\n김민수,010-1111-2222,=1+1\n".as_bytes());
+    let o = run(&["make", "-t", "{이름}님", "-o", "-", "-"], list);
+    assert_eq!(o.status.code(), Some(0));
+    assert!(text(&o.stdout).ends_with(",'=1+1\r\n"), "{}", text(&o.stdout));
+    assert!(text(&o.stderr).contains("1칸"), "{}", text(&o.stderr));
+    let xlsx = tmp("메모.xlsx");
+    let o = run(&["make", "-t", "{이름}님", "-o", xlsx.to_str().unwrap(), "-"], list);
+    assert_eq!((o.status.code(), text(&o.stderr)), (Some(0), String::new()));
+}
