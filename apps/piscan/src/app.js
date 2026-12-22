@@ -124,7 +124,7 @@ async function call(op, bytes, opts) {
 const $ = (id) => document.getElementById(id);
 const EMPTY = new Uint8Array(0);
 const year = Math.min(2099, Math.max(1900, new Date().getFullYear()));
-let items = []; // { path, file, r } in the command line's order
+let items = []; // { path, file, r } in the command line's order; `lost` says why there is no file
 let filter = "found";
 let password = "";
 let started = 0;
@@ -193,39 +193,67 @@ function fromList(list) {
   return [...list].map((file) => ({ path: (file.webkitRelativePath || file.name).replace(/^\/+/, ""), file }));
 }
 
-// A dropped folder: walk its entries (readEntries gives at most 100 at a time).
+// A dropped entry with the methods of a handle.
+function asHandle(entry) {
+  const ask = (o, what) => new Promise((res, rej) => o[what](res, rej));
+  return {
+    kind: entry.isDirectory ? "directory" : "file",
+    name: entry.name,
+    getFile: () => ask(entry, "file"),
+    async *values() {
+      const reader = entry.createReader();
+      for (;;) {
+        const batch = await ask(reader, "readEntries"); // at most 100 at a time
+        if (!batch.length) return;
+        yield* batch.map(asHandle);
+      }
+    },
+  };
+}
+
+// Dropped files and folders. Chrome and Edge give a page opened from a file (file://) no entries
+// but handles, Firefox and Safari have entries only. What cannot be opened stays in the list.
 async function fromDrop(dt) {
   const out = [];
-  const roots = [...dt.items].map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
-  async function visit(entry) {
-    if (entry.isFile) {
-      const file = await new Promise((res, rej) => entry.file(res, rej)).catch(() => null);
-      if (file) out.push({ path: entry.fullPath.replace(/^\/+/, ""), file });
+  async function visit(h, path) {
+    if (h.kind === "file") {
+      const file = await h.getFile().catch(() => null);
+      out.push(file ? { path, file } : { path, lost: "이 파일을 열지 못했어요. 직접 열어 확인하세요" });
       return;
     }
-    if (!entry.isDirectory) return;
-    const reader = entry.createReader();
-    for (;;) {
-      const batch = await new Promise((res, rej) => reader.readEntries(res, rej)).catch(() => []);
-      if (!batch.length) break;
-      for (const e of batch) await visit(e);
+    try {
+      for await (const x of h.values()) await visit(x, `${path}/${x.name}`);
+    } catch {
+      out.push({ path: path + "/", lost: "이 폴더를 다 열지 못했어요. '폴더 고르기'로 고르거나 직접 열어 확인하세요" });
     }
   }
-  for (const r of roots) await visit(r);
-  if (!out.length && dt.files.length) return fromList(dt.files);
+  // the drop is only there until the first wait
+  const roots = [...dt.items].filter((it) => it.kind === "file").map((it) => ({
+    file: it.getAsFile(),
+    entry: it.webkitGetAsEntry(),
+    handle: it.getAsFileSystemHandle ? it.getAsFileSystemHandle().catch(() => null) : null,
+  }));
+  for (const { file, entry, handle } of roots) {
+    const h = (await handle) || (entry && asHandle(entry));
+    if (h) await visit(h, h.name);
+    else if (file) out.push({ path: file.name, file }); // from another program, on no disk
+  }
   return out;
 }
 
 // ---- scanning
 
-function crashed(message) {
+function unread(message, detail) {
   return {
-    format: "other", status: "unread", why: "damaged", message: "이 파일을 읽다가 멈췄어요. 직접 열어 확인하세요", detail: message,
+    format: "other", status: "unread", why: "damaged", message, detail,
     sure: 0, check: 0, kinds: [], hits: [], more: 0, notes: [], partial: false, incomplete: true, chars: 0, entries: [],
   };
 }
 
+const crashed = (detail) => unread("이 파일을 읽다가 멈췄어요. 직접 열어 확인하세요", detail);
+
 async function scanOne(it) {
+  if (it.lost) return unread(it.lost, "");
   try {
     let r = await call("scan", EMPTY, query(it.path, "size=" + it.file.size));
     if (r.meta.need) {
@@ -307,18 +335,24 @@ function render(secs) {
   if (c.found) {
     v.className = "verdict danger";
     v.append(el("h2", { text: `개인정보가 든 파일 ${fmt(c.found)}개를 찾았어요` }),
-      el("p", { text: `파일 ${fmt(c.files)}개를 살펴봤어요${took}. 확실 ${fmt(c.sure)}건, 확인 필요 ${fmt(c.check)}건이에요. 필요 없는 파일은 지우고, 보관해야 하면 암호를 거세요.` }));
+      el("p", { text: `파일 ${fmt(c.files)}개를 살펴봤어요${took}. 확실 ${fmt(c.sure)}건, 확인 필요 ${fmt(c.check)}건이에요. 필요 없는 파일은 지우고, 보관해야 하면 암호를 거세요.${c.unread ? ` 읽지 못한 문서 ${fmt(c.unread)}개는 직접 열어 확인하세요.` : ""}` }));
   } else if (c.unread) {
     v.className = "verdict warn";
     v.append(el("h2", { text: "찾은 개인정보는 없지만, 읽지 못한 문서가 있어요" }),
       el("p", { text: `파일 ${fmt(c.files)}개를 살펴봤어요${took}. 읽지 못한 문서 ${fmt(c.unread)}개는 직접 열어 확인하세요: '0건'이 '안전'이라는 뜻은 아니에요.` }));
-  } else {
+  } else if (c.files > c.skipped) {
+    const skipped = c.skipped ? ` 사진·프로그램처럼 건너뛴 파일 ${fmt(c.skipped)}개는 열어 보지 않았어요.` : "";
     v.className = "verdict clean";
-    v.append(el("h2", { text: "찾은 개인정보가 없어요" }), el("p", { text: `파일 ${fmt(c.files)}개를 모두 읽었어요${took}.` }));
+    v.append(el("h2", { text: "찾은 개인정보가 없어요" }),
+      el("p", { text: `문서 ${fmt(c.files - c.skipped)}개의 글자를 모두 읽었어요${took}.${skipped}` }));
+  } else {
+    v.className = "verdict warn";
+    v.append(el("h2", { text: "살펴볼 문서가 없어요" }),
+      el("p", { text: `파일 ${fmt(c.files)}개를 모두 건너뛰었어요: 사진·동영상·프로그램 속 글자는 읽지 않아요. 신분증 사진이 있는지는 직접 확인하세요.` }));
   }
   $("cards").replaceChildren(
     card("danger", c.found, `개인정보가 있는 파일 (확실 ${fmt(c.sure)}건 · 확인 필요 ${fmt(c.check)}건)`),
-    card("warn", c.unread, "읽지 못한 문서 (스캔 PDF·암호·손상·옛 형식): 직접 확인하세요"),
+    card("warn", c.unread, "읽지 못한 문서 (스캔·암호·손상·모르는 형식): 직접 확인하세요"),
     card("muted", c.skipped, "건너뛴 파일 (사진·동영상·프로그램)"),
   );
   $("pw-count").textContent = c.locked ? `${fmt(c.locked)}개` : "";
@@ -382,11 +416,15 @@ function memberRows(path, r, out) {
 function renderRows() {
   const rows = [];
   let n = 0;
+  let left = 0;
   for (const it of items) {
     if (!wanted(it.r)) continue;
     n++;
-    if (rows.length > 6000) continue;
-    const box = el("input", { type: "checkbox", title: "암호 ZIP 사본에 넣기", checked: it.pick });
+    if (rows.length > 6000) {
+      left++;
+      continue;
+    }
+    const box = el("input", { type: "checkbox", title: "암호 ZIP 사본에 넣기", checked: it.pick, disabled: !it.file });
     box.addEventListener("change", () => {
       it.pick = box.checked;
       updatePicks();
@@ -397,14 +435,14 @@ function renderRows() {
   }
   $("rows").replaceChildren(...rows);
   const names = { found: "개인정보가 있는 파일이", unread: "읽지 못한 문서가", all: "문서가", skipped: "건너뛴 파일이" };
-  $("list-note").textContent = n ? "" : `${names[filter]} 없어요.`;
+  $("list-note").textContent = left ? `표가 길어 ${fmt(left)}개는 여기 다 보이지 않아요. 결과 엑셀에는 모두 들어 있어요.` : n ? "" : `${names[filter]} 없어요.`;
   updatePicks();
 }
 
 function updatePicks() {
   const n = items.filter((it) => it.pick).length;
   $("lock-n").textContent = fmt(n);
-  $("pick-all").checked = n > 0 && n === items.filter((it) => wanted(it.r)).length;
+  $("pick-all").checked = n > 0 && n === items.filter((it) => it.file && wanted(it.r)).length;
 }
 
 // ---- saving
@@ -480,7 +518,9 @@ async function makeLock() {
     const name = enc.encode(it.path);
     const t = new Uint8Array(8);
     new DataView(t.buffer).setBigUint64(0, BigInt(Math.max(0, Math.floor((it.file.lastModified || 0) / 1000))), true);
-    const data = new Uint8Array(await it.file.arrayBuffer());
+    const file = await it.file.arrayBuffer().catch(() => null);
+    if (!file) return (note.className = "note bad", note.textContent = `${it.path}: 파일이 바뀌었거나 없어져 묶지 못했어요. 폴더를 다시 살펴본 뒤 묶으세요.`);
+    const data = new Uint8Array(file);
     parts.push(u32(name.length), name, t, u32(data.length), data);
   }
   const total = parts.reduce((a, p) => a + p.length, 0);
@@ -549,7 +589,10 @@ function init() {
   for (const ev of ["dragleave", "drop"]) drop.addEventListener(ev, () => drop.classList.remove("over"));
   drop.addEventListener("drop", async (e) => {
     e.preventDefault();
-    scanAll(await fromDrop(e.dataTransfer));
+    setBusy("폴더를 여는 중…");
+    const list = await fromDrop(e.dataTransfer);
+    setBusy("");
+    scanAll(list);
   });
   // Dropping a file anywhere else must not open it in the browser.
   window.addEventListener("dragover", (e) => e.preventDefault());
@@ -563,7 +606,7 @@ function init() {
     });
   }
   $("pick-all").addEventListener("change", (e) => {
-    for (const it of items) if (wanted(it.r)) it.pick = e.target.checked;
+    for (const it of items) if (it.file && wanted(it.r)) it.pick = e.target.checked;
     renderRows();
   });
   $("save").addEventListener("click", saveReport);

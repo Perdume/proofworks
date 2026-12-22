@@ -1,13 +1,14 @@
 // The built pages in a real browser (Playwright + Chromium), opened from file://:
 // pick a folder, read the summary, save the result workbook, open the locked
-// files with a password, make the locked ZIP copy, try the example.
+// files with a password, make the locked ZIP copy, try the example, drop folders.
 // Checks: no network request at all, no console error (a CSP violation would
 // show as one), the counts are the command line's, the downloaded workbook is
-// byte for byte the command line's, the locked copy opens with its password only.
+// byte for byte the command line's, the locked copy opens with its password only,
+// a file that was not read is never counted among those that were.
 //
 // usage: node e2e.mjs DIST_DIR PISCAN_BIN CASES_DIR [SCREENSHOT_DIR]
 import { createRequire } from "node:module";
-import { readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -24,6 +25,13 @@ const failures = [];
 const expect = (ok, msg) => ok || failures.push(msg);
 const pw = join(tmp, "pw.txt");
 writeFileSync(pw, "1234\n");
+
+// A folder of a clean file, a photo and, in a subfolder, a list (the number is made up).
+const folder = join(tmp, "자료");
+mkdirSync(join(folder, "급여"), { recursive: true });
+writeFileSync(join(folder, "메모.txt"), "회의는 세 시에 시작해요\n");
+writeFileSync(join(folder, "사진.png"), "\x89PNG");
+writeFileSync(join(folder, "급여/명단.txt"), "김민준 900101-1234568\n");
 
 // The command line from the folder's parent, so its paths are the page's (cases/…).
 function cli(args) {
@@ -43,6 +51,41 @@ function want(extra) {
 }
 function cards(page) {
   return page.$$eval("#cards .card b", (bs) => bs.map((b) => Number(b.textContent.replace(/[^0-9]/g, ""))));
+}
+const finished = (page) => page.waitForSelector("#report:not(.hidden)", { timeout: 60000 });
+async function again(page) {
+  await page.click("#again");
+  await page.waitForFunction(() => window.scrollY === 0);
+}
+// Files dropped as the desktop does it: the page gets what the browser gives it.
+async function drop(page, files) {
+  const box = await page.locator("#drop").boundingBox();
+  const at = { x: box.x + 40, y: box.y + 20, data: { items: [], files, dragOperationsMask: 1 } };
+  const cdp = await page.context().newCDPSession(page);
+  for (const type of ["dragEnter", "dragOver", "drop"]) await cdp.send("Input.dispatchDragEvent", { type, ...at });
+  await finished(page);
+}
+// A dropped folder in which a file and a subfolder cannot be opened: runs in the page.
+function dropUnreadable(handles) {
+  const no = () => new DOMException("", "NotReadableError");
+  const file = (name, text) => ({
+    kind: "file", name, isDirectory: false,
+    getFile: async () => { if (text) return new File([text], name); throw no(); },
+    file: (ok, bad) => (text ? ok(new File([text], name)) : bad(no())),
+  });
+  const folder = (name, list) => ({
+    kind: "directory", name, isDirectory: true,
+    async *values() { if (!list) throw no(); yield* list; },
+    createReader: () => ({ readEntries: (ok, bad) => (list ? ok(list.splice(0)) : bad(no())) }),
+  });
+  const top = folder("2024", [file("메모.txt", "회의는 세 시에 시작해요"), file("명단.xlsx"), folder("급여")]);
+  const item = { kind: "file", getAsFile: () => null, webkitGetAsEntry: () => top };
+  if (handles) item.getAsFileSystemHandle = async () => top;
+  // a file that is on no disk, as a mail program gives its attachment
+  const loose = { kind: "file", getAsFile: () => new File(["회의는 세 시에 시작해요"], "첨부.txt"), webkitGetAsEntry: () => null };
+  const e = new Event("drop", { cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { items: [item, loose] } });
+  document.querySelector("#drop").dispatchEvent(e);
 }
 async function download(page, button, to) {
   const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), page.click(button)]);
@@ -71,7 +114,7 @@ for (const name of ["piscan.html", "piscan.artifact.html"]) {
 
   // a folder
   await page.setInputFiles("#folder", cases);
-  await page.waitForSelector("#report:not(.hidden)", { timeout: 60000 });
+  await finished(page);
   let c = await cards(page);
   expect(c.join() === [plain.found, plain.unread, plain.skipped].join(), `${name}: cards ${c}, want ${plain.found},${plain.unread},${plain.skipped}`);
   expect((await page.textContent("#verdict h2")).includes("찾았어요"), `${name}: verdict`);
@@ -131,6 +174,40 @@ for (const name of ["piscan.html", "piscan.artifact.html"]) {
   c = await cards(page);
   expect(c.join() === "2,2,1", `${name}: example cards ${c}`);
 
+  // dropped: a folder, and a single file
+  await again(page);
+  await drop(page, [folder]);
+  c = await cards(page);
+  expect(c.join() === "1,0,1", `${name}: cards ${c} for a dropped folder`);
+  const at = await page.textContent("#rows .path");
+  expect(at === "자료/급여/명단.txt", `${name}: ${at} for a file of a dropped folder`);
+  await again(page);
+  await drop(page, [join(folder, "메모.txt")]);
+  c = await cards(page);
+  expect(c.join() === "0,0,0", `${name}: cards ${c} for a dropped file`);
+
+  // what cannot be opened is listed, by handles (Chrome, Edge) and by entries (Firefox, Safari)
+  for (const handles of [true, false]) {
+    await again(page);
+    await page.evaluate(dropUnreadable, handles);
+    await finished(page);
+    c = await cards(page);
+    const verdict = await page.textContent("#verdict");
+    const paths = await page.locator("#rows .path").allTextContents();
+    expect(c.join() === "0,2,0" && ["읽지 못한 문서가 있어요", "파일 4개"].every((w) => verdict.includes(w)) && paths.join() === "2024/명단.xlsx,2024/급여/",
+      `${name}: with a file and a folder that cannot be opened, cards ${c}, "${verdict}", rows ${paths}`);
+  }
+
+  // a photo that was skipped is not among the files read
+  const photo = join(folder, "사진.png");
+  for (const [files, words] of [[[join(folder, "메모.txt"), photo], ["문서 1개", "건너뛴 파일 1개"]], [[photo], ["살펴볼 문서가 없어요"]]]) {
+    await again(page);
+    await page.setInputFiles("#files", files);
+    await finished(page);
+    const verdict = await page.textContent("#verdict");
+    expect(words.every((w) => verdict.includes(w)), `${name}: "${verdict}" does not say ${words}`);
+  }
+
   expect(network.length === 0, `${name}: network requests ${network.join(", ")}`);
   expect(errors.length === 0, `${name}: console errors ${errors.join(" | ")}`);
   await ctx.close();
@@ -142,4 +219,4 @@ if (failures.length) {
   console.error(failures.join("\n"));
   process.exit(1);
 }
-console.log(`e2e: ${pages} pages: a folder of ${plain.found} files with finds, ${plain.unread} unread and ${plain.skipped} skipped as the command line counts; workbook byte-identical before and after a password; the locked copy opens with its password only; example shown; 0 network requests, 0 console errors`);
+console.log(`e2e: ${pages} pages: a folder of ${plain.found} files with finds, ${plain.unread} unread and ${plain.skipped} skipped as the command line counts; workbook byte-identical before and after a password; the locked copy opens with its password only; example shown; a dropped folder is read, what cannot be opened is listed; 0 network requests, 0 console errors`);
