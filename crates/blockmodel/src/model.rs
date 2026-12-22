@@ -45,7 +45,7 @@ pub struct Course {
     pub per_block: u32,
 }
 
-/// A teacher and the courses they can teach.
+/// A teacher, the courses they can teach and the blocks they can teach in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Teacher {
     /// Name.
@@ -54,6 +54,10 @@ pub struct Teacher {
     pub courses: Vec<usize>,
     /// Most sections in all; `None` = no limit.
     pub max: Option<u32>,
+    /// Blocks they can teach in (indices, increasing, at least one). Every block unless the
+    /// file names some: a part-time or visiting teacher (시간강사, 순회교사) who comes on
+    /// some days only can take only the blocks that fall on those days.
+    pub blocks: Vec<usize>,
 }
 
 /// A student and the courses they chose (수강신청 결과).
@@ -359,7 +363,19 @@ impl Model {
                     if max.is_some_and(|x| x > MAX_NUMBER) {
                         return Err(err(format!("{p}.max"), format!("{MAX_NUMBER} 이하여야 합니다")));
                     }
-                    teachers.push(Teacher { id, courses: cs, max });
+                    let tb = match t.get("blocks") {
+                        None | Some(Value::Null) => (0..blocks.len()).collect(),
+                        Some(x) => {
+                            let q = format!("{p}.blocks");
+                            let mut l = name_list(x, &q, |n| blocks.iter().position(|b| b.id == n), "블록")?;
+                            if l.is_empty() {
+                                return Err(err(q, "교사가 올 수 있는 블록이 하나는 있어야 합니다"));
+                            }
+                            l.sort_unstable();
+                            l
+                        }
+                    };
+                    teachers.push(Teacher { id, courses: cs, max, blocks: tb });
                 }
             }
             Some(_) => return Err(err("teachers", "배열이어야 합니다")),
@@ -499,6 +515,12 @@ impl Model {
             if t.max.is_some_and(|x| x > MAX_NUMBER) {
                 return Err(err(format!("{p}.max"), format!("{MAX_NUMBER} 이하여야 합니다")));
             }
+            if t.blocks.is_empty() || !increasing(&t.blocks, nb) {
+                return Err(err(
+                    format!("{p}.blocks"),
+                    "블록 목록이 비었거나, 없는 블록이 있거나 블록 번호가 차례대로가 아닙니다",
+                ));
+            }
         }
         if let Some(i) = repeated(self.teachers.iter().map(|t| t.id.as_str())) {
             let id = &self.teachers[i].id;
@@ -602,6 +624,12 @@ impl Model {
                 if let Some(x) = t.max {
                     m.push((String::from("max"), json::int(x)));
                 }
+                if t.blocks.len() < self.blocks.len() {
+                    m.push((
+                        String::from("blocks"),
+                        Value::Arr(t.blocks.iter().map(|&b| json::s(&self.blocks[b].id)).collect()),
+                    ));
+                }
                 Value::Obj(m)
             })
             .collect();
@@ -686,6 +714,27 @@ impl Model {
             }
         }
         q
+    }
+
+    /// The blocks where each course can open a section: its own blocks, and for a course
+    /// with teachers only those where one of them can teach.
+    pub fn staffed_blocks(&self) -> Vec<Vec<usize>> {
+        let q = self.qualified();
+        self.courses
+            .iter()
+            .enumerate()
+            .map(|(c, course)| {
+                if q[c].is_empty() {
+                    return course.blocks.clone();
+                }
+                course
+                    .blocks
+                    .iter()
+                    .copied()
+                    .filter(|b| q[c].iter().any(|&t| self.teachers[t].blocks.contains(b)))
+                    .collect()
+            })
+            .collect()
     }
 
     /// Block names joined with ", " (for messages).

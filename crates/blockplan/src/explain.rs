@@ -1,7 +1,9 @@
 //! Why each left-out choice is left out, worded for the talk with the student (선택 조정
 //! 상담), and what could change: a seat the plan already has, a move of another course
 //! that makes room, or courses with seats in the student's free blocks. A free block where
-//! the course could open a section but the special rooms it needs are all in use says so.
+//! the course could open a section but the special rooms it needs are all in use, none of
+//! its teachers comes (a part-time teacher's other days) or they all teach another section
+//! then says so.
 
 use blockmodel::{Model, Plan, Rule};
 
@@ -89,6 +91,14 @@ pub fn explain(m: &Model, plan: &Plan) -> Vec<Why> {
     let load = Load::new(m, plan);
     let chosen = m.chosen_counts();
     let nb = m.blocks.len();
+    let qualified = m.qualified();
+    // the blocks each teacher teaches a section in
+    let mut busy = vec![vec![false; nb]; m.teachers.len()];
+    for sec in &plan.sections {
+        if let Some(t) = sec.teacher.filter(|&t| t < m.teachers.len() && sec.block < nb) {
+            busy[t][sec.block] = true;
+        }
+    }
     let block = |b: usize| m.blocks[b].id.as_str();
     let course = |c: usize| m.courses[c].id.as_str();
     let mut out = Vec::with_capacity(plan.dropped.len());
@@ -115,6 +125,30 @@ pub fn explain(m: &Model, plan: &Plan) -> Vec<Why> {
                 .collect();
             if !full.is_empty() {
                 labs.push(format!("{} 블록은 {name} {rooms}개 모두 사용 중", full.join(", ")));
+            }
+        }
+        // free blocks without a section of the course that none of its teachers comes to,
+        // and those where all who come teach another section
+        let q = &qualified[c];
+        if !q.is_empty() {
+            let shut: Vec<usize> = free_blocks
+                .iter()
+                .copied()
+                .filter(|&b| m.courses[c].blocks.contains(&b) && load.k[c][b] == 0)
+                .collect();
+            let comes = |b: usize| q.iter().copied().filter(move |&t| m.teachers[t].blocks.contains(&b));
+            let away: Vec<&str> = shut.iter().copied().filter(|&b| comes(b).next().is_none()).map(block).collect();
+            if !away.is_empty() {
+                labs.push(format!("{} 블록엔 이 과목 교사가 오지 않음", away.join(", ")));
+            }
+            let taken: Vec<&str> = shut
+                .iter()
+                .copied()
+                .filter(|&b| comes(b).next().is_some() && comes(b).all(|t| busy[t][b]))
+                .map(block)
+                .collect();
+            if !taken.is_empty() {
+                labs.push(format!("{} 블록은 이 과목 교사가 모두 다른 반 수업 중", taken.join(", ")));
             }
         }
         let mut fits = None;

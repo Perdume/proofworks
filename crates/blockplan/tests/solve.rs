@@ -296,10 +296,18 @@ fn first_plan_starts_the_search() {
     rules.rules.push(blockmodel::Rule::Apart(idx(&rules, &["경제", "프로그래밍"])));
     for (k, c) in (0..rules.courses.len()).enumerate() {
         let max = rules.courses[c].max_sections.div_ceil(2).max(1);
-        rules.teachers.push(blockmodel::Teacher { id: format!("교사{k}a"), courses: vec![c], max: Some(max) });
+        let all: Vec<usize> = (0..rules.blocks.len()).collect();
+        rules.teachers.push(blockmodel::Teacher {
+            id: format!("교사{k}a"),
+            courses: vec![c],
+            max: Some(max),
+            blocks: all.clone(),
+        });
         let mut two = vec![c, (c + 1) % rules.courses.len()];
         two.sort_unstable();
-        rules.teachers.push(blockmodel::Teacher { id: format!("교사{k}b"), courses: two, max: Some(max) });
+        rules
+            .teachers
+            .push(blockmodel::Teacher { id: format!("교사{k}b"), courses: two, max: Some(max), blocks: all });
     }
     rules.validate().unwrap();
     for (name, m) in [("spare block", &spare), ("tight", &tight), ("labs, apart, teachers", &rules)] {

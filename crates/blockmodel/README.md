@@ -12,8 +12,9 @@ teacher takes each section and which students sit in it, so that
 - no student has two courses in one block,
 - every section stays within its size limits and every course within its section count,
 - no block needs more classrooms than it has,
-- every section has a teacher who teaches that course, is free in that block and stays
-  within their load,
+- every section has a teacher who teaches that course, is free in that block (and comes
+  to school then: a part-time teacher may come on some days only) and stays within their
+  load,
 - courses that must not meet together (a shared lab, a part-time teacher) do not.
 
 When that is impossible the plan leaves the fewest choices out, and those are the students
@@ -60,7 +61,7 @@ for v in &report.violations {
   ],
   "teachers": [
     {"id": "김민수", "courses": ["물리학", "화학"], "max": 3},
-    {"id": "박지영", "courses": ["화학"]}
+    {"id": "박지영", "courses": ["화학"], "blocks": ["A", "C"]}
   ],
   "students": [
     {"id": "20101", "courses": ["물리학", "화학", "일본어"]},
@@ -84,7 +85,9 @@ for v in &report.violations {
   the students who chose it need, `ceil(chosen / max)`, or 1 without `max`; a course nobody
   chose gets none); `per_block` caps the sections in one block (default: no cap beyond
   `sections`). A bare string is a course with every default.
-- `teachers`: the courses each one can teach and their most sections in all (`max`). A
+- `teachers`: the courses each one can teach, their most sections in all (`max`) and the
+  blocks they can teach in (`blocks`, default every block: a part-time or visiting teacher,
+  시간강사 or 순회교사, who comes on some days takes only the blocks that meet then). A
   course no teacher lists needs no teacher.
 - `students`: unique `id` and the chosen courses (no repeats, at most 64).
 - `rules`: `apart` keeps the listed courses out of each other's blocks; `rooms` is a set of
@@ -123,7 +126,7 @@ Plan (`decode`, `Plan::to_json`; `size` is ignored on reading):
 | `empty_section`, `too_small`, `too_large` | a section's size |
 | `per_block`, `section_count` | sections of a course in one block, in all |
 | `rooms` | more sections in a block than classrooms |
-| `no_teacher`, `not_qualified`, `teacher_clash`, `teacher_load` | teachers |
+| `no_teacher`, `not_qualified`, `teacher_away`, `teacher_clash`, `teacher_load` | teachers (`teacher_away`: a block they cannot come to) |
 | `missing`, `twice`, `student_clash`, `not_chosen` | a choice in no section, in two places (sections or the drop list), two courses of one student in one block, a student in a course they did not choose |
 | `drop_not_allowed` | a choice left out under `"allow_drop": false` |
 | `apart` | courses of an `apart` rule in one block |
@@ -148,7 +151,8 @@ a choice left out), as every proofworks tool does ([CLI.md](../../CLI.md)).
   Any such count splits into `k` sections of allowed size, so `decode` splits the takers
   as evenly as it can and the checker agrees.
 - `teach(t, c, b)`: as many qualified teachers as sections, at most one section per
-  teacher per block, at most `max` in all.
+  teacher per block, at most `max` in all; only for the blocks the teacher can come to, so
+  a block none of a course's teachers comes to gets no section of it.
 - `apart`: at most one of the listed courses has a section in each block.
 - `rooms` rules: in each block, at most `rooms` of the listed courses' sections (a totalizer
   over their section ladders).
@@ -207,11 +211,18 @@ person can check by hand:
   화학·경제=2)` (single-section courses pairwise chosen together; looked for only when the
   others find nothing, since it never raises the bound above 1).
 
+A course with teachers opens only in the blocks one of them can come to, and every reason
+above reckons with those blocks: `1: 고른 과목 2개 중 서로 다른 블록에 넣을 수 있는 것은 1개뿐 (1개는
+조정 필요, 물리학은 교사가 올 수 있는 B 블록에만, 화학은 교사가 올 수 있는 B 블록에만)`, `물리학:
+3명이 골랐지만 교사가 올 수 있는 블록이 B뿐이라 열 수 있는 반의 자리는 2명뿐 (1명은 조정 필요)`, and
+`경제: 1명이 골랐지만 가르칠 교사가 이 과목의 블록(A, B)에 올 수 없어 반을 열 수 없음 (1명은 조정
+필요)`.
+
 `drops` is the larger of two sums over disjoint sets of choices, each plus the choices of
 closed courses: the students' matching shortfalls, and the open courses' seat shortfalls plus
 the students the rooms leave out (or 1 for a clique). It never exceeds the true minimum (the
-random gate compares it with brute force on 2,000 models, and it is exact on 682 of the 748
-that must leave choices out, some with special rooms; on 600 small 선택군 schools, the
+random gate compares it with brute force on 2,000 models, and it is exact on 696 of the 771
+that must leave choices out, some with special rooms or part-time teachers; on 600 small 선택군 schools, the
 kept-blocks rooms reason speaks in 244 and is exact in 241); it is often lower. With
 `"allow_drop": false` a positive bound means there is no plan, and the messages say why.
 
@@ -243,7 +254,8 @@ no_std and wasm32 builds, and `cargo test --release`:
 
 - **random vs brute force**: 2,000 random small models (1-3 blocks, 1-4 courses, 1-4
   students, kinds, rooms, block lists, sizes, section counts, per-block caps, teachers
-  with loads, `apart`, special rooms, drops allowed or not): the MaxSAT optimum of the encoding (satkit,
+  with loads and some with the blocks they come to, `apart`, special rooms, drops allowed
+  or not): the MaxSAT optimum of the encoding (satkit,
   dev-dependency only) equals the fewest choices left out over every plan (enumerated);
   "no plan" is exactly "hard clauses unsatisfiable"; the solver's plan passes the checker
   at that cost and reads back from its JSON; the bound never exceeds the optimum.
@@ -254,11 +266,11 @@ no_std and wasm32 builds, and `cargo test --release`:
   the solver returns in 1.5 s passes the checker at the solver's cost.
 - **fixtures**: a valid plan and one fault at a time for every rule; exact violations and
   messages; the pinned encoding agrees. The bound's reasons word for word, special rooms
-  among them.
+  and part-time teachers among them.
 - **school**: the table above (spare block: optimum 0 required; no spare block: a checked
   plan within 5 s).
 - **fuzz**: 60,000 byte-mutated and 40,000 tree-mutated model JSON documents, mutated plan
-  JSON, garbage solver bits, plans with indices out of range, 30 invalid models built in
+  JSON, garbage solver bits, plans with indices out of range, 33 invalid models built in
   code: no panic; accepted models read back from their own JSON unchanged.
 - **cli**: encode (file, `-o`, standard input), decode (bit string and literal lines),
   check (good plan, broken plan, `--json`), bound, stats, errors.

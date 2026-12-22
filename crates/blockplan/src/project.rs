@@ -180,8 +180,9 @@ pub struct GroupBlocks {
 /// short distinct names), and its courses go only into those. A course in no 선택군 may go
 /// into any block of its kind, and blocks are added for them (A, B, ...): as many as the
 /// most of them one student chose. A 선택군 holds courses of one kind (its blocks are of
-/// it). New blocks keep the classroom count all the old ones shared, if they did; the
-/// rest of the project (sections, teachers, rules) stays.
+/// it). New blocks keep the classroom count all the old ones shared, if they did; a teacher
+/// who comes on some blocks' days keeps those of them whose names stay (every block when
+/// none does); the rest of the project (sections, teachers, rules) stays.
 pub fn group_blocks(p: &Project, groups: &[Group]) -> Result<(Project, Vec<GroupBlocks>), String> {
     let m = &p.model;
     let index = |name: &str| m.courses.iter().position(|c| c.id == name);
@@ -299,6 +300,12 @@ pub fn group_blocks(p: &Project, groups: &[Group]) -> Result<(Project, Vec<Group
         } else {
             (0..blocks.len()).filter(|&b| blocks[b].kind == course.kind).collect()
         };
+    }
+    for t in &mut model.teachers {
+        let mut kept: Vec<usize> =
+            t.blocks.iter().filter_map(|&b| blocks.iter().position(|x| x.id == m.blocks[b].id)).collect();
+        kept.sort_unstable();
+        t.blocks = if kept.is_empty() || t.blocks.len() == m.blocks.len() { (0..blocks.len()).collect() } else { kept };
     }
     model.blocks = blocks;
     // a course in no 선택군 whose kind has no block (nobody chose it): any block, its kind or not

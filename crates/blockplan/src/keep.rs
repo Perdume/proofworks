@@ -62,10 +62,11 @@ impl Earlier {
 
     /// The earlier plan on the model, a start for [`solve`]: every choice it did not place
     /// left out, and mended where the settings no longer allow it. A section in a block its
-    /// course may no longer use, more sections than a course may have (in all or in one
-    /// block) or a block has rooms for (classrooms, or special rooms its courses share), and
-    /// fewer students than the smallest size allows close, the smallest first; students over
-    /// the largest size are left out. The search places them again.
+    /// course may no longer use (or none of its teachers comes to), more sections than a
+    /// course may have (in all, or in one block: no more than its teachers who come then) or
+    /// a block has rooms for (classrooms, or special rooms its courses share), and fewer
+    /// students than the smallest size allows close, the smallest first; students over the
+    /// largest size are left out. The search places them again.
     pub fn plan(&self, m: &Model) -> Plan {
         let n = self.sections.len();
         let sec = &self.sections;
@@ -75,7 +76,14 @@ impl Earlier {
                 members[k].push(s);
             }
         }
-        let mut open: Vec<bool> = sec.iter().map(|x| m.courses[x.course].blocks.contains(&x.block)).collect();
+        let staffed = m.staffed_blocks();
+        let q = m.qualified();
+        // sections a course may have in a block: per_block, and no more than its teachers then
+        let per_block = |c: usize, b: usize| -> usize {
+            let p = m.courses[c].per_block as usize;
+            if q[c].is_empty() { p } else { p.min(q[c].iter().filter(|&&t| m.teachers[t].blocks.contains(&b)).count()) }
+        };
+        let mut open: Vec<bool> = sec.iter().map(|x| staffed[x.course].contains(&x.block)).collect();
         let count = |open: &[bool], f: &dyn Fn(usize) -> bool| (0..n).filter(|&k| open[k] && f(k)).count();
         let close = |open: &mut [bool], members: &[Vec<usize>], f: &dyn Fn(usize) -> bool| {
             if let Some(k) = (0..n).filter(|&k| open[k] && f(k)).min_by_key(|&k| members[k].len()) {
@@ -85,7 +93,7 @@ impl Earlier {
         for (c, course) in m.courses.iter().enumerate() {
             for &b in &course.blocks {
                 let here = |k: usize| sec[k].course == c && sec[k].block == b;
-                while count(&open, &here) > course.per_block as usize {
+                while count(&open, &here) > per_block(c, b) {
                     close(&mut open, &members, &here);
                 }
             }

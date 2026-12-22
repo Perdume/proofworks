@@ -245,6 +245,56 @@ fn teachers_word_for_word() {
 }
 
 #[test]
+fn part_time_teacher_word_for_word() {
+    // Three blocks: Y in A and W in B for everyone who takes them, V in C, X in B or C; ten
+    // take X with Y and V (X only in B), five with Y and W (X only in C). 김 teaches X (two
+    // sections at most) but comes on A's and B's days only: X's five are left out, and 김
+    // coming on C's day too seats them.
+    let courses = r#"[{"id":"X","max":10,"sections":{"min":1,"max":2},"blocks":["B","C"]},{"id":"Y","blocks":["A"]},{"id":"W","blocks":["B"]},{"id":"V","blocks":["C"]}]"#;
+    let kim = r#"[{"id":"김","courses":["X"],"max":2,"blocks":["A","B"]}]"#;
+    let groups: &[(usize, &str)] = &[(10, r#"["X","Y","V"]"#), (5, r#"["X","Y","W"]"#)];
+    let p = school(r#"["A","B","C"]"#, courses, kim, groups);
+    let plan = planned(&p.model, 4_000);
+    assert_eq!(plan.dropped.len(), 5);
+    let come = Staff::Come { teacher: 0, block: 2 };
+    assert_eq!(
+        candidates(&p.model, &plan, 8),
+        [Change::Seat { course: 0, from: 10 }, Change::Teacher { course: 0, staff: come, room: None }]
+    );
+    let (w, _) = run(&p, &plan, 4_000, 8);
+    sound(&p, &plan, &w);
+    assert_eq!(
+        lines(&w),
+        [
+            "김 C 블록에도 수업 (A, B → A, B, C): 5 → Some(0), X 반 2개(B 블록, C 블록), 김은 C 블록 X",
+            "X 반 정원 한 명 더 (10명 → 11명): 5 → Some(5), 이 바꿈으로 조정을 더 줄이는 편성은 찾지 못했어요",
+        ]
+    );
+    let best = w.ranked()[0];
+    assert_eq!(best.change.code(), "come");
+    assert_eq!(best.change.words(&p.model), best.change.words(&best.model));
+    assert_eq!(json::to_string(&best.edit.to_value()), r#"[{"teacher":"김","set":{"blocks":["A","B","C"]}}]"#);
+    // Its plan needs 김 on C's day: the unchanged teachers cannot teach it.
+    assert!(restaff(&loosened(&p.model), best.plan.as_ref().unwrap()).is_none());
+
+    // With one section only, the section and 김's day come together.
+    let one = courses.replace(r#""sections":{"min":1,"max":2}"#, r#""sections":1"#);
+    let p = school(r#"["A","B","C"]"#, &one, kim, groups);
+    let plan = planned(&p.model, 4_000);
+    assert_eq!(
+        candidates(&p.model, &plan, 8),
+        [Change::Seat { course: 0, from: 10 }, Change::Section { course: 0, from: 1, room: None, staff: Some(come) }]
+    );
+    let (w, _) = run(&p, &plan, 4_000, 8);
+    sound(&p, &plan, &w);
+    assert_eq!(
+        lines(&w)[0],
+        "X 반 하나 더 (1개 → 2개), 김 C 블록에도 수업 (A, B → A, B, C): 5 → Some(0), X 반 2개(B 블록, C 블록), 김은 C 블록 X"
+    );
+    assert_eq!(w.ranked()[0].change.code(), "section_come");
+}
+
+#[test]
 fn teachers_chosen_again() {
     // X has two teachers; a plan whose X section a third (a change's new teacher) teaches,
     // or that 김 teaches over 김's most, is a plan of the settings with their teachers.

@@ -139,3 +139,45 @@ fn special_rooms_in_use() {
         ]
     );
 }
+
+#[test]
+fn teachers_who_do_not_come() {
+    // 물리학's teacher 박 comes on A's and B's days only: x (경제 in A) is free in B and C, and
+    // 박 never comes in C. 화학's teachers: 김 (also 지구과학, which 김 teaches in A) and 이,
+    // who comes in B only; y (지리 in C) is free in A, where 김 teaches another section.
+    let m = Model::from_json(
+        r#"{"blocks": ["A", "B", "C"],
+            "courses": [{"id": "물리학", "max": 2}, {"id": "화학", "max": 1}, "경제", "지리", "지구과학"],
+            "teachers": [{"id": "박", "courses": ["물리학"], "blocks": ["A", "B"]},
+                         {"id": "김", "courses": ["화학", "지구과학"], "max": 3},
+                         {"id": "이", "courses": ["화학"], "blocks": ["B"]}],
+            "students": [{"id": "x", "courses": ["물리학", "경제"]}, {"id": "p1", "courses": ["물리학"]},
+                         {"id": "p2", "courses": ["물리학"]}, {"id": "q", "courses": ["화학"]},
+                         {"id": "r", "courses": ["화학"]}, {"id": "y", "courses": ["화학", "지리"]},
+                         {"id": "e", "courses": ["지구과학"]}]}"#,
+    )
+    .unwrap();
+    let plan = Plan::from_json(
+        &m,
+        r#"{"sections": [
+              {"course": "물리학", "block": "A", "teacher": "박", "students": ["p1", "p2"]},
+              {"course": "경제", "block": "A", "students": ["x"]},
+              {"course": "지구과학", "block": "A", "teacher": "김", "students": ["e"]},
+              {"course": "화학", "block": "B", "teacher": "김", "students": ["q"]},
+              {"course": "화학", "block": "B", "teacher": "이", "students": ["r"]},
+              {"course": "지리", "block": "C", "students": ["y"]}],
+            "dropped": [{"student": "x", "course": "물리학"}, {"student": "y", "course": "화학"}]}"#,
+    )
+    .unwrap();
+    let r = check(&m, &plan).unwrap();
+    assert!(r.feasible(), "{:?}", r.violations);
+    let whys = explain(&m, &plan);
+    let reasons: Vec<&str> = whys.iter().map(|w| w.reason.as_str()).collect();
+    assert_eq!(
+        reasons,
+        [
+            "A 블록은 경제 수업, C 블록엔 이 과목 교사가 오지 않음",
+            "B 블록 반은 다 참 (2/2명), A 블록은 이 과목 교사가 모두 다른 반 수업 중"
+        ]
+    );
+}

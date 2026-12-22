@@ -2,7 +2,8 @@
 //! more student in each of its sections, one more classroom in a block, one more of the
 //! special rooms some courses share (a lab), or, where a course's teachers are listed and
 //! none of them could teach one more section where its left-out students are free, one more
-//! section for one of them or one more teacher of the course; each tried alone.
+//! section for one of them, one of them coming to that block too (a part-time teacher on one
+//! more day) or one more teacher of the course; each tried alone.
 //!
 //! The changes are picked from the plan on screen: a course with choices left out whose
 //! sections are all open (one more section, with the room and the teacher it needs) or full
@@ -47,11 +48,19 @@ pub enum Staff {
         /// The course's teachers now.
         from: u32,
     },
+    /// One of its teachers who does not come to that block now (a part-time teacher on
+    /// other days), with a section to spare, coming to it too.
+    Come {
+        /// Teacher index.
+        teacher: usize,
+        /// The block.
+        block: usize,
+    },
 }
 
 impl Staff {
-    /// "김교사 맡는 반 하나 더 (4개 → 5개)", "화학 교사 한 명 더 (1명 → 2명)"; `also`: after
-    /// another change ("맡는 반도", "교사도").
+    /// "김교사 맡는 반 하나 더 (4개 → 5개)", "화학 교사 한 명 더 (1명 → 2명)", "박강사 C
+    /// 블록에도 수업 (A, B → A, B, C)"; `also`: after another change ("맡는 반도", "교사도").
     fn words(self, m: &Model, course: usize, also: bool) -> String {
         let too = if also { "도" } else { "" };
         match self {
@@ -59,6 +68,14 @@ impl Staff {
                 format!("{} 맡는 반{too} 하나 더 ({from}개 → {}개)", m.teachers[teacher].id, from + 1)
             }
             Staff::New { from } => format!("{} 교사{too} 한 명 더 ({from}명 → {}명)", m.courses[course].id, from + 1),
+            Staff::Come { teacher, block } => {
+                // the same words on the settings before the change and after it
+                let t = &m.teachers[teacher];
+                let before: Vec<usize> = t.blocks.iter().copied().filter(|&b| b != block).collect();
+                let names = |l: &[usize]| l.iter().map(|&b| m.blocks[b].id.as_str()).collect::<Vec<_>>().join(", ");
+                let after = comes_to(&before, block);
+                format!("{} {} 블록에도 수업 ({} → {})", t.id, m.blocks[block].id, names(&before), names(&after))
+            }
         }
     }
 }
@@ -114,14 +131,14 @@ pub enum Change {
 }
 
 impl Change {
-    /// What it asks of the school, least first: a bigger class (0), a room (1), a section or
-    /// a teacher's section more (a teacher's hours, 2), a new teacher (3); a section adds what
-    /// it comes with (a room 1, a teacher's section 1, a new teacher 2), as does a teacher
-    /// its room.
+    /// What it asks of the school, least first: a bigger class (0), a room (1), a section, a
+    /// teacher's section more (a teacher's hours) or a teacher's day more (2), a new teacher
+    /// (3); a section adds what it comes with (a room 1, a teacher's section or day 1, a new
+    /// teacher 2), as does a teacher its room.
     pub fn rank(self) -> u8 {
         let room = |r: Option<(usize, u32)>| u8::from(r.is_some());
         let staff = |s: Staff| match s {
-            Staff::More { .. } => 1,
+            Staff::More { .. } | Staff::Come { .. } => 1,
             Staff::New { .. } => 2,
         };
         match self {
@@ -134,10 +151,11 @@ impl Change {
 
     /// Short code: the kind, then what it comes with: `"seat"`, `"room"`, `"section"`,
     /// `"section_room"`, `"section_load"` (a teacher's section more), `"section_teacher"` (a
-    /// new teacher), `"section_room_load"`, `"section_room_teacher"`, `"load"`, `"teacher"`,
-    /// `"load_room"`, `"teacher_room"` or `"lab"`.
+    /// new teacher), `"section_come"` (a teacher's day more), `"section_room_load"`,
+    /// `"section_room_teacher"`, `"section_room_come"`, `"load"`, `"teacher"`, `"come"`,
+    /// `"load_room"`, `"teacher_room"`, `"come_room"` or `"lab"`.
     pub fn code(self) -> &'static str {
-        use Staff::{More, New};
+        use Staff::{Come, More, New};
         match self {
             Change::Seat { .. } => "seat",
             Change::Room { .. } => "room",
@@ -146,12 +164,16 @@ impl Change {
             Change::Section { room: Some(_), staff: None, .. } => "section_room",
             Change::Section { room: None, staff: Some(More { .. }), .. } => "section_load",
             Change::Section { room: None, staff: Some(New { .. }), .. } => "section_teacher",
+            Change::Section { room: None, staff: Some(Come { .. }), .. } => "section_come",
             Change::Section { room: Some(_), staff: Some(More { .. }), .. } => "section_room_load",
             Change::Section { room: Some(_), staff: Some(New { .. }), .. } => "section_room_teacher",
+            Change::Section { room: Some(_), staff: Some(Come { .. }), .. } => "section_room_come",
             Change::Teacher { staff: More { .. }, room: None, .. } => "load",
             Change::Teacher { staff: New { .. }, room: None, .. } => "teacher",
+            Change::Teacher { staff: Come { .. }, room: None, .. } => "come",
             Change::Teacher { staff: More { .. }, room: Some(_), .. } => "load_room",
             Change::Teacher { staff: New { .. }, room: Some(_), .. } => "teacher_room",
+            Change::Teacher { staff: Come { .. }, room: Some(_), .. } => "come_room",
         }
     }
 
@@ -186,6 +208,15 @@ impl Change {
             Change::Lab { rule, from } => format!("{} 하나 더 ({from}개 → {}개)", lab_name(m, rule), from + 1),
         }
     }
+}
+
+/// `blocks` (increasing) with `block` too.
+fn comes_to(blocks: &[usize], block: usize) -> Vec<usize> {
+    let mut v = blocks.to_vec();
+    if let Err(i) = v.binary_search(&block) {
+        v.insert(i, block);
+    }
+    v
 }
 
 /// The name of rule `rule`'s special rooms.
@@ -334,6 +365,11 @@ pub fn edit(project: &Value, m: &Model, ch: Change) -> Result<(Edit, Model), Str
                 (String::from("max"), json::int(1)),
             ],
         },
+        Staff::Come { teacher, block } => {
+            let t = &m.teachers[teacher];
+            let names = comes_to(&t.blocks, block).iter().map(|&b| json::s(&m.blocks[b].id)).collect();
+            Part { list: "teachers", id: t.id.clone(), set: vec![(String::from("blocks"), Value::Arr(names))] }
+        }
     };
     match ch {
         Change::Section { course: c, from, room, staff } => {
@@ -392,9 +428,10 @@ pub fn edit(project: &Value, m: &Model, ch: Change) -> Result<(Edit, Model), Str
 ///   it may open sections at all (its takers fill its smallest section and its count is
 ///   not 0); with what it needs in the block where the most of its left-out students are
 ///   free: one more classroom when that block's classrooms are all in use, and a teacher
-///   when none of the course's teachers could teach it there (all teach a section there, or
-///   have as many as they may: one of those free there takes one more, else one more
-///   teacher of the course);
+///   when none of the course's teachers could teach it there (all who come then teach a
+///   section there, or have as many as they may: one of those free there takes one more,
+///   else one who does not come then and has a section to spare comes then too, else one
+///   more teacher of the course);
 /// - a teacher, as above, for such a course whose sections are not all open, when none of
 ///   its teachers could teach one more in that block (with its room, when they are full);
 /// - one more student in each section of such a course when one of its sections is full;
@@ -419,12 +456,19 @@ pub fn candidates(m: &Model, plan: &Plan, limit: usize) -> Vec<Change> {
     // Who would teach one more section of course `c` in block `b`, when none of its
     // teachers can: one free then who has as many as they may, else one more teacher.
     let staff = |c: usize, b: usize| -> Option<Staff> {
-        let free = || qualified[c].iter().copied().filter(|&t| !busy[t][b]);
-        if qualified[c].is_empty() || free().any(|t| m.teachers[t].max.is_none_or(|mx| taught[t] < mx)) {
+        let comes = |t: usize| m.teachers[t].blocks.contains(&b);
+        let spare = |t: usize| m.teachers[t].max.is_none_or(|mx| taught[t] < mx);
+        let free = || qualified[c].iter().copied().filter(|&t| comes(t) && !busy[t][b]);
+        if qualified[c].is_empty() || free().any(spare) {
             return None;
         }
-        match free().find_map(|t| m.teachers[t].max.filter(|&mx| mx < MAX_NUMBER).map(|mx| (t, mx))) {
-            Some((teacher, from)) => Some(Staff::More { teacher, from }),
+        if let Some((teacher, from)) =
+            free().find_map(|t| m.teachers[t].max.filter(|&mx| mx < MAX_NUMBER).map(|mx| (t, mx)))
+        {
+            return Some(Staff::More { teacher, from });
+        }
+        match qualified[c].iter().copied().find(|&t| !comes(t) && spare(t)) {
+            Some(teacher) => Some(Staff::Come { teacher, block: b }),
             None if nt < MAX_TEACHERS => Some(Staff::New { from: qualified[c].len() as u32 }),
             None => None,
         }
@@ -509,14 +553,18 @@ pub fn candidates(m: &Model, plan: &Plan, limit: usize) -> Vec<Change> {
     kept
 }
 
-/// Whether two changes make the same edit: a teacher's one more section (with the same
-/// room), whichever course it was found for.
+/// Whether two changes make the same edit: a teacher's one more section, or their coming to
+/// one more block (with the same room), whichever course it was found for.
 fn same_edit(a: Change, b: Change) -> bool {
     match (a, b) {
         (
             Change::Teacher { staff: Staff::More { teacher: s, .. }, room: r, .. },
             Change::Teacher { staff: Staff::More { teacher: t, .. }, room: q, .. },
         ) => s == t && r == q,
+        (
+            Change::Teacher { staff: Staff::Come { teacher: s, block: x }, room: r, .. },
+            Change::Teacher { staff: Staff::Come { teacher: t, block: y }, room: q, .. },
+        ) => s == t && x == y && r == q,
         _ => a == b,
     }
 }
@@ -641,8 +689,8 @@ impl Flow {
 }
 
 /// `plan` with every section's teacher chosen again for `m`: one of the course's teachers
-/// (none for a course no teacher lists), one section a block for each teacher, each within
-/// their most sections. A plan's teachers are its own to choose, so a plan whose sections fit
+/// who comes to its block (none for a course no teacher lists), one section a block for
+/// each teacher, each within their most sections. A plan's teachers are its own to choose, so a plan whose sections fit
 /// `m` fits it with these, whatever teachers a change gave it (one it added, one over a load
 /// it raised). `None` when the teachers of `m` cannot teach its sections.
 pub fn restaff(m: &Model, plan: &Plan) -> Option<Plan> {
@@ -662,14 +710,14 @@ pub fn restaff(m: &Model, plan: &Plan) -> Option<Plan> {
     for (j, &i) in need.iter().enumerate() {
         f.edge(src, first + j, 1);
         let sec = &plan.sections[i];
-        for &t in &qualified[sec.course] {
+        for &t in qualified[sec.course].iter().filter(|&&t| m.teachers[t].blocks.contains(&sec.block)) {
             f.edge(first + j, pairs + t * nb + sec.block, 1);
         }
     }
     let mut used = vec![false; nt * nb];
     for &i in &need {
         let sec = &plan.sections[i];
-        for &t in &qualified[sec.course] {
+        for &t in qualified[sec.course].iter().filter(|&&t| m.teachers[t].blocks.contains(&sec.block)) {
             used[t * nb + sec.block] = true;
         }
     }
@@ -812,9 +860,10 @@ pub fn barer(ch: Change) -> Vec<Change> {
 /// What the change does in the trial's plan, in a few words: how many sections the course
 /// has and where ("화학 반 3개(A 블록, C 블록 2개)"), how many sections take one more
 /// student, how many sections meet in the block, how many sections a teacher with one more
-/// teaches ("김교사 반 5개", alone with their courses: "김교사 반 5개(화학 3개, 물리학 2개)")
-/// and where a new teacher does ("새 교사(화학)는 C 블록"). A plan that does not need its
-/// change: [`NO_BETTER`].
+/// teaches ("김교사 반 5개", alone with their courses: "김교사 반 5개(화학 3개, 물리학 2개)"),
+/// where a new teacher does ("새 교사(화학)는 C 블록") and what a teacher who comes to one more
+/// block teaches there ("박강사는 C 블록 음악 연주"). A plan that does not need its change:
+/// [`NO_BETTER`].
 pub fn effect(t: &Trial) -> String {
     let Some(plan) = &t.plan else { return String::from("시간 안에 편성을 찾지 못했어요") };
     if !t.used {
@@ -855,6 +904,18 @@ pub fn effect(t: &Trial) -> String {
                 let id = &m.teachers[new].id;
                 (!at.is_empty()).then(|| format!("{id}{} {} 블록", crate::josa(id, "은", "는"), at.join(" 블록, ")))
             }
+            Staff::Come { teacher, block } => {
+                let what: Vec<&str> = plan
+                    .sections
+                    .iter()
+                    .filter(|s| s.teacher == Some(teacher) && s.block == block)
+                    .map(|s| m.courses[s.course].id.as_str())
+                    .collect();
+                let id = &m.teachers[teacher].id;
+                (!what.is_empty()).then(|| {
+                    format!("{id}{} {} 블록 {}", crate::josa(id, "은", "는"), m.blocks[block].id, what.join(", "))
+                })
+            }
         }
     };
     let with = |mut w: String, part: Option<String>| {
@@ -875,7 +936,7 @@ pub fn effect(t: &Trial) -> String {
             };
             with(w, staff.and_then(staffed))
         }
-        Change::Teacher { course, staff: st @ Staff::New { .. }, room } => {
+        Change::Teacher { course, staff: st @ (Staff::New { .. } | Staff::Come { .. }), room } => {
             let (_, words) = sections(course);
             with(with(words, room_used(room).map(|(b, _)| in_block(b))), staffed(st))
         }

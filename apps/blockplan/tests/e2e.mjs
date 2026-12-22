@@ -734,9 +734,77 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
     await lp.close();
   }
 
+  // A part-time teacher (시간강사) who teaches 물리학 and 지구과학 and comes on A's day only:
+  // a line naming a block the school lacks is told and left out; the bound names the
+  // teacher's block; the plan puts 박강사's sections in A only (= CLI check, the workbook =
+  // CLI bytes) and says why a left-out 물리학 does not open elsewhere; what one change would
+  // buy has 박강사 coming on another block's day too, and taking it writes that block into
+  // the teacher box and puts its plan on screen (= CLI check)
+  let partWords = '';
+  {
+    const tp = await browser.newPage({ acceptDownloads: true, viewport: { width: 1300, height: 900 } });
+    if (inflater) await tp.addInitScript(() => { delete window.DecompressionStream; });
+    tp.on('request', (r) => { if (!/^(file|blob|data):/.test(r.url())) external.push(r.url()); });
+    tp.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    tp.on('pageerror', (e) => errors.push(String(e)));
+    await tp.goto('file://' + path.resolve(dist, edition));
+    await tp.click('#example');
+    await tp.waitForFunction(() => /학생 192명/.test(document.getElementById('bound-box').textContent), null, { timeout: 20000 });
+    await tp.click('#more summary');
+    await tp.fill('#teachers', '박강사\t물리학, 지구과학\t\tA\n최강사: 화학 (Z 블록)');
+    await tp.dispatchEvent('#teachers', 'change');
+    if (!(await tp.textContent('#teachers-status')).includes('최강사: 없는 블록 Z')) fail(`${tag}: a teacher line with a block the school lacks: "${await tp.textContent('#teachers-status')}"`);
+    await tp.fill('#teachers', '박강사: 물리학, 지구과학 (A 블록만)');
+    await tp.dispatchEvent('#teachers', 'change');
+    const ptStatus = await tp.textContent('#teachers-status');
+    if (ptStatus !== '교사 1명 (오는 블록을 정한 교사 1명)') fail(`${tag}: teacher status "${ptStatus}"`);
+    const ptJson = await tp.evaluate(() => JSON.stringify(window.__blockplan.S.project.teachers));
+    if (ptJson !== JSON.stringify([{ id: '박강사', courses: ['물리학', '지구과학'], blocks: ['A'] }])) fail(`${tag}: teachers ${ptJson}`);
+    await tp.waitForFunction(() => /물리학은 교사가 올 수 있는 A 블록에만/.test(document.getElementById('bound-box').textContent), null, { timeout: 20000 });
+    await tp.selectOption('#seconds', '10');
+    await tp.click('#solve');
+    await solved(tp);
+    const ptFile = async (name) => {
+      const { app: _a, version: _v, plan, exam: _e, ...project } = JSON.parse(await tp.evaluate(() => window.__blockplan.projectText()));
+      const [pf, lf] = ['project', 'plan'].map((n) => path.join(tmp, `${tag}-${name}-${n}.json`));
+      fs.writeFileSync(pf, JSON.stringify(project));
+      fs.writeFileSync(lf, JSON.stringify(plan));
+      return { pf, lf, plan, check: JSON.parse(cli('check', pf, lf, '--json')) };
+    };
+    const onlyIn = (plan, blocks) => plan.sections.filter((x) => x.teacher === '박강사').every((x) => blocks.includes(x.block));
+    const ptLeft = await tp.locator('#dropped-t tbody tr').count();
+    const pt1 = await ptFile('강사');
+    if (!onlyIn(pt1.plan, ['A'])) fail(`${tag}: 박강사 teaches outside block A`);
+    if (pt1.check.report.hard || pt1.check.dropped.length !== ptLeft) fail(`${tag}: with 박강사 in A only the page leaves out ${ptLeft}, the CLI check ${pt1.check.dropped.length} with ${pt1.check.report.hard} rules broken`);
+    const why = await tp.locator('#dropped-t tbody').textContent();
+    if (!/블록엔 이 과목 교사가 오지 않음/.test(why)) fail(`${tag}: no left-out choice says the teacher does not come`);
+    const px = await download(tp, '#get-xlsx', `${tag}-강사.xlsx`);
+    const pxp = path.join(tmp, `${tag}-강사-xlsxplan.json`), pcx = path.join(tmp, `${tag}-강사-cli.xlsx`);
+    fs.writeFileSync(pxp, JSON.stringify(await tp.evaluate(() => window.__blockplan.xlsxPlan())));
+    cli('xlsx', pt1.pf, pxp, '-o', pcx);
+    if (!fs.readFileSync(px.path).equals(fs.readFileSync(pcx))) fail(`${tag}: the workbook with a part-time teacher differs from the CLI's`);
+    await tp.click('#wi-go');
+    await tp.waitForFunction(() => document.getElementById('wi-stop').hidden && window.__blockplan.whatIf()?.meta, null, { timeout: 120000 });
+    const pwi = await tp.evaluate(() => window.__blockplan.whatIf().meta);
+    const come = pwi.trials.find((t) => /^(section_)?(room_)?come(_room)?$/.test(t.kind) && /박강사 [B-D] 블록에도 수업 \(A → A, [B-D]\)/.test(t.words));
+    if (!come || !(come.gain > 0)) fail(`${tag}: 박강사 on another day does not help: ${JSON.stringify(pwi.trials.map((t) => [t.kind, t.words, t.cost, t.gain]))}`);
+    else {
+      const day = come.words.match(/박강사 ([B-D]) 블록에도/)[1];
+      await tp.locator('#wi-t tbody tr', { hasText: come.words }).locator('button').click();
+      await tp.waitForFunction(() => /바꿔 보기에서 고른 편성/.test(document.getElementById('status-words').textContent));
+      const box = await tp.inputValue('#teachers');
+      if (box !== `박강사\t물리학, 지구과학\t\tA, ${day}` || (await tp.textContent('#teachers-status')) !== '교사 1명 (오는 블록을 정한 교사 1명)') fail(`${tag}: the teacher box after "${come.words}": ${JSON.stringify(box)}`);
+      const now = await tp.locator('#dropped-t tbody tr').count();
+      const pt2 = await ptFile('강사2');
+      if (now !== come.cost || pt2.check.report.hard || pt2.check.dropped.length !== come.cost || !onlyIn(pt2.plan, ['A', day])) fail(`${tag}: after "${come.words}" ${now} left out, its plan ${come.cost}, the CLI check ${pt2.check.dropped.length} with ${pt2.check.report.hard} rules broken`);
+      partWords = `; a part-time teacher (박강사 in A only: ${ptLeft} left out = CLI check, .xlsx = CLI bytes, "${come.words}" → ${come.cost} taken into the box)`;
+    }
+    await tp.close();
+  }
+
   if (external.length) fail(`${tag}: network requests: ${external.join(', ')}`);
   if (errors.length) fail(`${tag}: console errors: ${errors.join(' | ')}`);
-  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept)${groupWords}, stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip${keptWords}; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx, the proctoring workbook and the slips of ${slSaid?.[1]} students on ${slSaid?.[2]} pages = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page, every slip whole and a printed page a page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room, the proctoring workbook of the seating, its ${roomPeriods} seat charts in 5 columns and the slips with each period's room and seat on ${slSeat?.[2]} pages = CLI bytes${inflater ? '' : ', the proctoring workbook assigned by the proctor page, a printed page a chart, every slip whole and a printed page a page'}, stale on a changed setting)${schoolWords}${labWords}; 0 network requests, 0 console errors`);
+  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept)${groupWords}, stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip${keptWords}; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx, the proctoring workbook and the slips of ${slSaid?.[1]} students on ${slSaid?.[2]} pages = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page, every slip whole and a printed page a page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room, the proctoring workbook of the seating, its ${roomPeriods} seat charts in 5 columns and the slips with each period's room and seat on ${slSeat?.[2]} pages = CLI bytes${inflater ? '' : ', the proctoring workbook assigned by the proctor page, a printed page a chart, every slip whole and a printed page a page'}, stale on a changed setting)${schoolWords}${labWords}${partWords}; 0 network requests, 0 console errors`);
   await page.close();
 }
 await browser.close();

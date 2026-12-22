@@ -240,3 +240,59 @@ fn special_rooms_named_after_the_plan() {
     );
     assert!(kept < afresh, "kept {kept}, afresh {afresh}");
 }
+
+#[test]
+fn part_time_teachers_after_the_plan() {
+    // The plan is out; then a teacher can no longer come on the day of a block they teach
+    // in: another teacher of the course takes the section. When none of the course's
+    // teachers can come then, its sections there close and their students go elsewhere;
+    // few other choices move.
+    let kids0 = kids(9, 180, 4);
+    let p0 = project_for(&kids0, 5, 10);
+    let mut v0 = blockplan::project::to_value(&p0);
+    let mut ts = Vec::new();
+    for (c, course) in p0.model.courses.iter().enumerate() {
+        for t in ["가", "나"] {
+            ts.push(format!("{{\"id\":\"{}{t}\",\"courses\":[\"{}\"],\"max\":3}}", c + 1, course.id));
+        }
+    }
+    if let blockmodel::json::Value::Obj(f) = &mut v0 {
+        f.retain(|(k, _)| k != "teachers");
+        f.push((String::from("teachers"), blockmodel::json::parse(&format!("[{}]", ts.join(","))).unwrap()));
+    }
+    let p0 = blockplan::project::parse(&blockmodel::json::to_string(&v0)).unwrap();
+    let plan0 = plan_of(&p0.model, &polls(20_000));
+    let v = plan0.to_value(&p0.model);
+    let first = &plan0.sections[0];
+    let (c, b, t) = (first.course, first.block, first.teacher.unwrap());
+    let there: usize = plan0.sections.iter().filter(|s| s.course == c && s.block == b).map(|s| s.students.len()).sum();
+    for gone in [vec![t], p0.model.qualified()[c].clone()] {
+        let mut m = p0.model.clone();
+        for &x in &gone {
+            m.teachers[x].blocks.retain(|&y| y != b);
+        }
+        let e = earlier(&m, &v);
+        let mut now = || 0.0;
+        let k = solve_keeping(&m, &e, &polls(20_000), &mut now, &mut |_, _| {}).unwrap();
+        let plan = k.solved.plan.as_ref().unwrap();
+        assert!(k.solved.report.as_ref().unwrap().feasible());
+        assert!(!plan.sections.iter().any(|s| s.teacher.is_some_and(|x| gone.contains(&x)) && s.block == b));
+        let fresh = plan_of(&m, &polls(20_000));
+        let afresh = moved(&m, &e, &fresh);
+        println!(
+            "part-time: {} no longer in {} ({there} students of {} there); kept plan moves {} of {} earlier choices, left out {} (afresh moves {afresh})",
+            gone.iter().map(|&x| m.teachers[x].id.as_str()).collect::<Vec<_>>().join(", "),
+            m.blocks[b].id,
+            m.courses[c].id,
+            moves(&k),
+            e.placed(),
+            k.solved.cost.unwrap()
+        );
+        if gone.len() == 1 {
+            assert_eq!(moves(&k), 0);
+        } else {
+            assert!(!plan.sections.iter().any(|s| s.course == c && s.block == b));
+            assert!(moves(&k) * 10 < afresh);
+        }
+    }
+}

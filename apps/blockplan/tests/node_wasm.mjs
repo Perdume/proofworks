@@ -7,7 +7,8 @@
 // drafted, merged with other grades' weeks (one from a list of students), solved, checked
 // and written the same, its exam rooms seated, checked and written the same; what one change
 // would buy on a small school the same; two courses sharing one 과학실: bound, plan, check
-// and one more 과학실 the same; after 수강 정정, solving again keeping that plan,
+// and one more 과학실 the same; a part-time teacher: bound, plan, check and their coming on
+// one more block's day the same; after 수강 정정, solving again keeping that plan,
 // comparing with it and its workbook sheet the same; WCNF, errors, and a 2 s time limit that
 // ends on time.
 // usage: node node_wasm.mjs DIST_DIR CLI_BIN
@@ -421,6 +422,52 @@ else {
       if (c.error || c.report.hard || c.dropped.length !== 0) fail(`whatif with a 과학실: the plan with two 과학실: ${c.error || JSON.stringify(c.report).slice(0, 200)}`);
     }
     console.log(`blockplan app: 물리학 and 화학 sharing one 과학실: bound ${lb.bound.drops}, plan ${ls.cost} left out with lab sections per block ${perBlock.join(', ')}, check (two in a block reported) and '${wi.trials?.[0]?.words}' → ${wi.trials?.[0]?.cost} = CLI`);
+  }
+}
+
+// a part-time teacher: 김 teaches X but comes on A's and B's days only, and X may meet in B
+// or C; the five who are free for X only in C are left out. The bound (naming 김's blocks),
+// the plan, its check (a section of 김's in C reported) and 김 coming on C's day too the same
+// as the CLI
+{
+  const students = Array.from({ length: 15 }, (_, i) => ({ id: `2${String(i).padStart(4, '0')}`, courses: i < 10 ? ['X', 'Y', 'V'] : ['X', 'Y', 'W'] }));
+  const school = {
+    blocks: ['A', 'B', 'C'],
+    courses: [{ id: 'X', max: 10, sections: { min: 1, max: 2 }, blocks: ['B', 'C'] }, { id: 'Y', blocks: ['A'] }, { id: 'W', blocks: ['B'] }, { id: 'V', blocks: ['C'] }],
+    teachers: [{ id: '김', courses: ['X'], max: 2, blocks: ['A', 'B'] }],
+    students,
+  };
+  const text = JSON.stringify(school);
+  const tf = path.join(tmp, 'part-time.json');
+  fs.writeFileSync(tf, text);
+  const tb = call('bound', text).meta;
+  if (!same(tb, strip(JSON.parse(cli('bound', tf, '--json'))))) fail('bound with a part-time teacher differs from the CLI');
+  if (tb.bound.drops !== 5 || !tb.bound.messages.every((m) => /X은\(는\) 교사가 올 수 있는 B 블록에만\)$/.test(m))) fail(`bound with a part-time teacher: ${JSON.stringify(tb).slice(0, 300)}`);
+  const ts = call('solve', text, { polls: 2000 }).meta;
+  if (ts.error) fail(`solve with a part-time teacher: ${ts.error}`);
+  else {
+    if (!same(strip(ts), strip(JSON.parse(cli('solve', tf, '--polls', '2000', '--json'))))) fail('solve with a part-time teacher differs from the CLI');
+    const plan = { sections: ts.result.plan.sections, dropped: ts.result.plan.dropped };
+    if (ts.cost !== 5 || plan.sections.some((x) => x.teacher === '김' && x.block === 'C')) fail(`solve with a part-time teacher: ${ts.cost} left out, ${JSON.stringify(plan.sections)}`);
+    const tpf = path.join(tmp, 'part-time-plan.json');
+    fs.writeFileSync(tpf, JSON.stringify(plan));
+    const tc = call('check', text, plan).meta;
+    if (!same(tc, strip(JSON.parse(cli('check', tf, tpf, '--json'))))) fail('check with a part-time teacher differs from the CLI');
+    const away = { sections: plan.sections.map((x) => (x.course === 'X' ? { ...x, block: 'C' } : x)), dropped: plan.dropped };
+    const bad = call('check', text, away).meta;
+    if (!bad.report.violations.some((v) => v.kind === 'teacher_away' && /김은 C 블록에 올 수 없음 \(올 수 있는 블록: A, B\)/.test(v.message))) fail(`a section in a block its teacher does not come to not reported: ${JSON.stringify(bad.report).slice(0, 300)}`);
+    const wi = call('whatif', text, { plan, polls: 2000 }).meta;
+    if (wi.error) fail(`whatif with a part-time teacher: ${wi.error}`);
+    else {
+      if (!same(wi, strip(JSON.parse(cli('whatif', tf, tpf, '--polls', '2000', '--json'))))) fail('whatif with a part-time teacher differs from the CLI');
+      const best = wi.trials[0];
+      if (best.kind !== 'come' || best.words !== '김 C 블록에도 수업 (A, B → A, B, C)' || best.cost !== 0) fail(`whatif with a part-time teacher: best ${JSON.stringify(best).slice(0, 200)}`);
+      const edited = JSON.parse(text);
+      for (const part of best.edit) Object.assign(edited.teachers.find((t) => t.id === part.teacher), part.set);
+      const c = call('check', JSON.stringify(edited), best.plan).meta;
+      if (c.error || c.report.hard || c.dropped.length !== 0) fail(`whatif with a part-time teacher: the plan with 김 on C's day: ${c.error || JSON.stringify(c.report).slice(0, 200)}`);
+    }
+    console.log(`blockplan app: a part-time teacher (김 on A's and B's days): bound ${tb.bound.drops}, plan ${ts.cost} left out, check (a section of 김's in C reported) and '${wi.trials?.[0]?.words}' → ${wi.trials?.[0]?.cost} = CLI`);
   }
 }
 

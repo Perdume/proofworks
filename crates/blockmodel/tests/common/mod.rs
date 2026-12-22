@@ -260,6 +260,15 @@ pub fn random_model(rng: &mut Rng, shape: Shape) -> Model {
             if rng.chance(1, 3) {
                 o.push((String::from("max"), int(rng.range(1, 3))));
             }
+            // a part-time teacher who comes on some blocks' days only
+            if nb >= 2 && rng.chance(1, 3) {
+                let k = rng.range(1, nb as u64 - 1) as usize;
+                let pick = rng.subset(nb, k);
+                o.push((
+                    String::from("blocks"),
+                    Value::Arr(pick.iter().map(|&b| s(&format!("{}", (b'A' + b as u8) as char))).collect()),
+                ));
+            }
             teachers.push(Value::Obj(o));
         }
         let mut students = Vec::with_capacity(ns);
@@ -486,7 +495,7 @@ fn assign_teachers(
         if same && t <= prev {
             continue;
         }
-        if busy[t][b] || m.teachers[t].max.is_some_and(|mx| load[t] >= mx) {
+        if busy[t][b] || !m.teachers[t].blocks.contains(&b) || m.teachers[t].max.is_some_and(|mx| load[t] >= mx) {
             continue;
         }
         busy[t][b] = true;

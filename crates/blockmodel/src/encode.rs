@@ -12,8 +12,8 @@
 //! choice is taken nowhere); one course per block per student; a taken course has a section
 //! there; `k` sections of a course in a block hold between `min·k` and `max·k` students
 //! (so the students split into sections of allowed size); section totals per course; rooms
-//! per block; as many teachers as sections, a teacher in at most one section per block and
-//! within their load; `apart` rules; for a `rooms` rule, its courses' sections in each block
+//! per block; as many teachers as sections, a teacher in at most one section per block, only
+//! in the blocks they can come to and within their load; `apart` rules; for a `rooms` rule, its courses' sections in each block
 //! within its rooms.
 //!
 //! Soft clauses: `¬drop(s, i)`, weight 1 each, so the cost of a plan is the number of
@@ -422,7 +422,16 @@ pub fn encode(m: &Model) -> Result<(Wcnf, Decoder), EncodeError> {
         }
         let pb = course.per_block as usize;
         for p in 0..course.blocks.len() {
-            let w: Vec<(usize, i32)> = qualified[c].iter().map(|&t| (t, e.var())).collect();
+            // the qualified teachers who can come to this block (none: no section here)
+            let b = course.blocks[p];
+            let w: Vec<(usize, i32)> =
+                qualified[c].iter().filter(|&&t| m.teachers[t].blocks.contains(&b)).map(|&t| (t, e.var())).collect();
+            if w.is_empty() {
+                for &l in &sec[c][p] {
+                    e.hard(&[-l]);
+                }
+                continue;
+            }
             let lits: Vec<i32> = w.iter().map(|&(_, v)| v).collect();
             let ladder = sec[c][p].clone();
             let cap = lits.len().min(pb + 1);

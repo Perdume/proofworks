@@ -224,6 +224,28 @@ fn teachers() {
     let rows = with(GOOD, "물리학 A 박지영: 3", "물리학 C 김민수: 3");
     let msgs = case(&m, &refs(&rows), &[], &[K::TeacherLoad], Seen::Yes);
     assert_eq!(msgs, ["김민수: 모두 3개 반, 최대 2개 반"]);
+    // 박지영 comes only on the days of blocks B and C (a part-time teacher).
+    let mut m = base();
+    m.teachers[1].blocks = vec![1, 2];
+    let msgs = case(&m, GOOD, &[], &[K::TeacherAway], Seen::Yes);
+    assert_eq!(msgs, ["물리학 A 블록 2반: 박지영은 A 블록에 올 수 없음 (올 수 있는 블록: B, C)"]);
+    let rows = with(GOOD, "물리학 A 박지영: 3", "물리학 C 박지영: 3");
+    assert!(case(&m, &refs(&rows), &[], &[], Seen::Yes).is_empty());
+    // the file names the blocks, and writes them back only when they are not all
+    let text = m.to_json();
+    assert!(text.contains(r#"{"id":"김민수","courses":["물리학","화학"],"max":2}"#), "{text}");
+    assert!(text.contains(r#"{"id":"박지영","courses":["물리학"],"blocks":["B","C"]}"#), "{text}");
+    assert_eq!(Model::from_json(&text).unwrap(), m);
+    let bad = |t: &str| {
+        Model::from_json(&format!(
+            r#"{{"blocks": ["A", "B"], "courses": ["물리학"], "students": [], "teachers": [{t}]}}"#
+        ))
+        .unwrap_err()
+        .to_string()
+    };
+    assert!(bad(r#"{"id": "김", "courses": ["물리학"], "blocks": []}"#).contains("하나는 있어야"));
+    assert!(bad(r#"{"id": "김", "courses": ["물리학"], "blocks": ["Z"]}"#).contains("없는 블록 'Z'"));
+    assert!(bad(r#"{"id": "김", "courses": ["물리학"], "blocks": ["A", "A"]}"#).contains("두 번"));
 }
 
 #[test]
@@ -389,4 +411,42 @@ fn bound_reasons() {
     );
     let (w, _) = encode(&m).unwrap();
     assert_eq!(solve(&w, &[], None).cost, Some(1));
+}
+
+#[test]
+fn bound_with_part_time_teachers() {
+    // Both of 물리학's teachers and 화학's come only in block B: a student of both loses one;
+    // 물리학 has one section a block, so one section in all for its three takers; nobody who
+    // teaches 경제 (A or B) comes then.
+    let m = Model::from_json(
+        r#"{"blocks": ["A", "B", "C"],
+            "courses": [{"id": "물리학", "max": 2, "per_block": 1}, "화학", {"id": "경제", "blocks": ["A", "B"]}],
+            "teachers": [{"id": "김민수", "courses": ["물리학", "화학"], "blocks": ["B"]},
+                         {"id": "박지영", "courses": ["물리학"], "blocks": ["B"]},
+                         {"id": "이수진", "courses": ["경제"], "blocks": ["C"]}],
+            "students": [{"id": "1", "courses": ["물리학", "화학"]}, {"id": "2", "courses": ["물리학", "경제"]},
+                         {"id": "3", "courses": ["물리학"]}]}"#,
+    )
+    .unwrap();
+    let b = bound(&m).unwrap();
+    assert_eq!(
+        b.messages(&m),
+        [
+            "1: 고른 과목 2개 중 서로 다른 블록에 넣을 수 있는 것은 1개뿐 (1개는 조정 필요, 물리학은 교사가 올 수 있는 B 블록에만, 화학은 교사가 올 수 있는 B 블록에만)",
+            "물리학: 3명이 골랐지만 교사가 올 수 있는 블록이 B뿐이라 열 수 있는 반의 자리는 2명뿐 (1명은 조정 필요)",
+            "경제: 1명이 골랐지만 가르칠 교사가 이 과목의 블록(A, B)에 올 수 없어 반을 열 수 없음 (1명은 조정 필요)"
+        ]
+    );
+    // student sum 1 + 경제 1; course sum 물리학 1 + 경제 1
+    assert_eq!(b.drops, 2);
+    let (w, _) = encode(&m).unwrap();
+    assert_eq!(solve(&w, &[], None).cost, Some(2));
+    // without the blocks the teachers come to, nothing has to give
+    let mut free = m.clone();
+    for t in &mut free.teachers {
+        t.blocks = vec![0, 1, 2];
+    }
+    assert_eq!(bound(&free).unwrap().drops, 0);
+    let (w, _) = encode(&free).unwrap();
+    assert_eq!(solve(&w, &[], None).cost, Some(0));
 }

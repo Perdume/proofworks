@@ -91,6 +91,15 @@ science sections over six blocks gets no more than two in a block; without the r
 search may put three in one (made-up school of 240: science sections per block 1, 3, 3, 2,
 2, 2 without it, 2 in each with it; left out 0 without, 14 with, and the bound sees 12).
 
+A part-time or visiting teacher (시간강사, 순회교사) comes on some days only, so they can take
+only the blocks that meet then: `{"id": "박강사", "courses": ["음악 연주"], "max": 2, "blocks":
+["A", "C"]}`. A course with teachers then opens only in the blocks one of them comes to (one
+section a block each), the bound reckons with those blocks and names them (`물리학은 교사가 올 수
+있는 A 블록에만`), and a left-out choice says so (`C 블록엔 이 과목 교사가 오지 않음`, or `A 블록은
+이 과목 교사가 모두 다른 반 수업 중`). On the page's example school, a teacher of 물리학 and
+지구과학 who comes on A's day only leaves 49 choices out (one section of the two can meet), and
+coming on C's day too brings that to 23.
+
 A school that sets its blocks before 수강신청 (선택군 = 블록) gets them with `--by-groups`
 (the page's 선택군대로 블록 정하기; [`group_blocks`](src/project.rs)): each 선택군 as many blocks
 as a student picks of it (`택2` two: `2군-1`, `2군-2`; with no count, as many as one student
@@ -104,7 +113,7 @@ courses of one kind; the old blocks' classroom count stays when they all had the
 0. **A first plan, without search** ([`first`](src/first.rs), a few milliseconds): each
    course's sections spread over the blocks where its students clash least (its fewest
    sections first, within classrooms, special rooms, `apart`, teachers one section a block
-   within their loads), each student matched to the sections of their courses, sections too
+   in the blocks they come to and within their loads), each student matched to the sections of their courses, sections too
    small closed. The search starts from it, and it is the answer when there is no time to
    search. Without it the solver's first answer left every choice out, and the bound the
    linear search tightens (a totalizer as large as that count) took much of the memory: the
@@ -181,24 +190,26 @@ in use there, the reason says so: `A 블록은 경제 수업, B, C 블록은 과
 
 When choices are left out, the question in the room is what to change: open one more section
 (a teacher's hours), take one more student in each section, find one more classroom, and
-with the teachers listed, give a teacher one more section or find one more teacher (a
-part-time teacher, 시간강사). [`whatif`](src/whatif.rs) tries each alone, from the plan on
+with the teachers listed, give a teacher one more section, ask a part-time teacher to come
+on one more block's day, or find one more teacher (a part-time teacher, 시간강사).
+[`whatif`](src/whatif.rs) tries each alone, from the plan on
 screen, and says how many choices the plan with that change leaves out:
 
 - **which changes**: for each course with choices left out, one more section when its
   sections are all open, with what it needs in the block where most of its left-out
   students are free: one more classroom when that block's rooms are all in use, and a
-  teacher when none of the course's teachers could teach it there (each teaches a section
-  there or has as many as they may: one of them free there takes one more, `김교사 맡는 반도
-  하나 더 (4개 → 5개)`, else `화학 교사도 한 명 더 (1명 → 2명)`, a new teacher for one
-  section); that teacher alone when the course may open more sections but has no teacher
+  teacher when none of the course's teachers could teach it there (each who comes then
+  teaches a section there or has as many as they may: one of them free there takes one
+  more, `김교사 맡는 반도 하나 더 (4개 → 5개)`, else one who does not come then and has a
+  section to spare comes then too, `박강사 C 블록에도 수업 (A, B → A, B, C)`, else `화학 교사도
+  한 명 더 (1명 → 2명)`, a new teacher for one section); that teacher alone when the course may open more sections but has no teacher
   for one there; one more student each when one of its sections is full; one more classroom
   in each block whose rooms are all in use where such a course may go; one more of a
   `rooms` rule's special rooms (`과학실 하나 더 (1개 → 2개)`) when they are all in use in a
   block where one of its courses with choices left out may go. Those that may help
   the most left-out choices first, ties cheapest first (a seat, a room, a section or a
-  teacher's section or a special room, a new teacher; what a section comes with adds to
-  it), each edit once
+  teacher's section or day or a special room, a new teacher; what a section comes with
+  adds to it), each edit once
   (a teacher of two such courses), at most 8.
 - **credited fairly**: the settings as they are get the same search time first, from the
   plan on screen, and each change is solved from the best plan of the unchanged settings
@@ -206,15 +217,15 @@ screen, and says how many choices the plan with that change leaves out:
   settings (it lowers their count instead), and a plan found for one change that fits
   another's settings is shared (a section with its room whose plan uses only the room counts
   for that room alone too). A plan's teachers are its own to choose: a plan whose sections
-  the unchanged teachers can teach (one section a block each, within their loads: a flow,
-  `restaff`) does not use a change of teachers, whatever teacher the search gave a section.
+  the unchanged teachers can teach (one section a block each, in the blocks they come to,
+  within their loads: a flow, `restaff`) does not use a change of teachers, whatever teacher the search gave a section.
   A change whose plan does not need the classroom or the teacher it came with (the new
   section met in another block) is shown and taken without it.
   A change's gain is how many fewer it leaves out than the unchanged settings' best, so
   searching longer is not taken for the change's doing.
 - **the same settings the page will have**: a change is an edit of the project JSON (a
   course's `sections` or `max`, a block's `rooms`, a `rooms` rule's `rooms` found by its
-  `name`, a teacher's `max`, or one more teacher
+  `name`, a teacher's `max` or `blocks`, or one more teacher
   `새 교사(화학)` of that course for one section, who joins the list); one more student each
   keeps the course's section count when the count worked out from the takers would fall.
   The plan a change found passes the checker against the project with that edit, so taking
@@ -233,7 +244,8 @@ teach one section: `X 반 하나 더 (1개 → 2개), 김 맡는 반도 하나 �
 made-up school in 6 blocks with ten teachers of two courses each, at most four sections (69
 left out after searching as long), `교사1 맡는 반 하나 더 (4개 → 5개)` gives 51. When 물리학 (20
 takers, sections of 10) and 화학 (10) share one 과학실 in two blocks, `과학실 하나 더 (1개 →
-2개)` 10 → 0.
+2개)` 10 → 0. When X's teacher 김 comes on A's and B's days only and X's five left out are
+free in C: `김 C 블록에도 수업 (A, B → A, B, C)` 5 → 0 (`김은 C 블록 X`).
 
 ## After 수강 정정 (앞 편성 지키기)
 
@@ -244,9 +256,9 @@ new registration from the earlier plan (`solve --keep EARLIER.json`; the page ke
 on screen when the registration file is read again) and weighs two plans:
 
 - **the plan that moves fewest**: the earlier plan mended to fit the new registration (its
-  sections whose course or block no longer fits closed, too-big ones trimmed, the choices
-  that lost their place left out), then a search in which every place of that plan stays
-  and each choice left out, each earlier place not kept (a student's course in the block of
+  sections whose course or block no longer fits closed, as are those over the teachers who
+  come to their block, too-big ones trimmed, the choices that lost their place left out),
+  then a search in which every place of that plan stays and each choice left out, each earlier place not kept (a student's course in the block of
   the earlier plan) and each earlier section's teacher not kept in its block weighs one.
 - **the plan that leaves out fewest**: a search for the fewest left out from the mended plan
   (about half the time), then a search under that count for the most earlier places and
@@ -282,8 +294,9 @@ with its size and teacher, to print), **반별 명단** (a row per student per s
 **학생별** (every student's course in each block, left-out choices in red), **조정 필요**
 (학번, 이름, 과목, 이유, 할 수 있는 일, 빈 블록), **과목별 인원** (chosen, placed, left out,
 sections and their blocks), **점검** (how the search ended, the checker's verdict, the
-reasons found before solving, and each special room with its courses and how many of their
-sections each block uses). 학번 cells are text, so leading zeros stay.
+reasons found before solving, each special room with its courses and how many of their
+sections each block uses, and each teacher who comes on some blocks' days with what they
+teach then). 학번 cells are text, so leading zeros stay.
 
 ## Exam timetable (고사 시간표)
 
@@ -567,12 +580,16 @@ reported first, with labs, `apart` and teachers too; proven optimum with a spare
 tight case at most 13 left out with a fixed budget where plain linear search leaves 25; the
 same budget gives the same plan; the time limit; a start plan is the floor and keeps a fixed
 course; no time: the first plan, or nothing found when there is none; relaxed, no plan), every
-reason, what one change would buy (the small schools word for word; on the 180-student school
+reason (a teacher who does not come, or teaches another section then, among them), what one
+change would buy (the small schools word for word, a part-time teacher's day among them; on
+the 180-student school
 every change's edit gives the settings it was solved with, the plan on screen fits them
 leaving out as many, every plan passes the checker, a plan that does not need its change
 counts for the unchanged settings; the JSON answer the same twice and sorted by gain), 수강
 정정 (keeping moves under a tenth of what solving afresh moves and leaves out no more;
-sections kept where fewer would do; teachers keep their blocks; the other plan compared the
+sections kept where fewer would do; teachers keep their blocks; a teacher who stops coming
+on a block's day hands the section to another teacher of the course and nobody moves, and
+when none of them comes then only that section's students move; the other plan compared the
 same), the workbook read back, the CLI; for exams, 600 random weeks against every timetable
 there is (the encoding's cost is the checker's on each, the solver's answer is the optimum,
 the reasons never claim too much), the reasons word for word, a school after its block plan

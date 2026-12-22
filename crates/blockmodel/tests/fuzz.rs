@@ -272,6 +272,9 @@ fn bad_models_in_code() {
     bad.push(edit(&|m| m.teachers[0].courses.push(99)));
     bad.push(edit(&|m| m.teachers[0].courses = vec![1, 0]));
     bad.push(edit(&|m| m.teachers[0].max = Some(u32::MAX)));
+    bad.push(edit(&|m| m.teachers[0].blocks.clear()));
+    bad.push(edit(&|m| m.teachers[0].blocks.push(99)));
+    bad.push(edit(&|m| m.teachers[0].blocks.insert(0, 1)));
     bad.push(edit(&|m| {
         let t = m.teachers[0].clone();
         m.teachers.push(t);

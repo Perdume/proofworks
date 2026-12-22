@@ -72,9 +72,9 @@
         <textarea id="labs" rows="3" placeholder="예: 과학실 2: 물리학, 화학, 생명과학, 지구과학&#10;컴퓨터실 1: 프로그래밍, 인공지능 기초"></textarea></label>
       <p class="hint-p">한 블록에서 이 과목들의 반은 모두 합쳐 특별실 수까지만 열어요. 특별실도 블록의 교실 수에 들어가요.</p>
       <p class="status" id="labs-status" role="status"></p>
-      <label class="block-l">교사 (한 줄에 한 명: 이름 [탭] 가르칠 수 있는 과목들 [탭] 최대 반 수)
-        <textarea id="teachers" rows="4" placeholder="예: 김교사&#9;물리학, 화학&#9;4"></textarea></label>
-      <p class="hint-p">교사를 적은 과목은 그 교사들 중 한 명이 맡고, 한 교사는 한 블록에 한 반만 맡아요. 교사를 적지 않은 과목은 교사를 따지지 않아요.</p>
+      <label class="block-l">교사 (한 줄에 한 명: 이름 [탭] 가르칠 수 있는 과목들 [탭] 최대 반 수 [탭] 올 수 있는 블록)
+        <textarea id="teachers" rows="4" placeholder="예: 김교사&#9;물리학, 화학&#9;4&#10;박강사&#9;음악 연주&#9;2&#9;A, C"></textarea></label>
+      <p class="hint-p">교사를 적은 과목은 그 교사들 중 한 명이 맡고, 한 교사는 한 블록에 한 반만 맡아요. 교사를 적지 않은 과목은 교사를 따지지 않아요. 시간강사·순회교사처럼 오는 날이 정해진 교사는 넷째 칸에 그날 수업이 있는 블록을 적어요(비우면 모든 블록). "박강사: 음악 연주 (최대 2) (A, C 블록)"처럼 써도 돼요.</p>
       <p class="status" id="teachers-status" role="status"></p>
       <label class="chk-l"><input type="checkbox" id="strict"> 모든 선택을 꼭 넣기 (못 넣으면 조정 명단 대신 "편성이 없다"고 알려 줘요)</label>
     </details>

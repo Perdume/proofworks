@@ -6,6 +6,8 @@
 //! - A course chosen by more students than its sections can seat, or one that cannot open
 //!   at all (fewer takers than its smallest section, no section allowed). Its choices are
 //!   left out whatever happens, so they count in both sums below.
+//! - A course with teachers opens only in the blocks one of them can come to: every reason
+//!   reckons with those blocks, and names them where they are fewer than the course's.
 //! - Rooms: when every block of a kind has a room count, the sections of that kind's
 //!   courses cannot outnumber the rooms in all. If seating the takers needs more sections,
 //!   the sections whose loss leaves out the fewest students still leave some out. These
@@ -41,7 +43,9 @@ pub enum Reason {
     Student { student: usize, chosen: usize, fit: usize },
     /// Course `course` was chosen by `chosen` students but can seat at most `seats`.
     /// `lab`: the `rooms` rule whose special rooms hold it to fewer sections, if one does.
-    Course { course: usize, chosen: u64, seats: u64, lab: Option<usize> },
+    /// `staffed`: the blocks its teachers can come to hold it to fewer sections (none, when
+    /// `seats` is 0).
+    Course { course: usize, chosen: u64, seats: u64, lab: Option<usize>, staffed: bool },
     /// `courses` (each opens at most one section) are pairwise chosen together, but can
     /// only use `blocks`. `witnesses` holds one student per pair: (course, course, student).
     Clique { courses: Vec<usize>, blocks: Vec<usize>, witnesses: Vec<(usize, usize, usize)> },
@@ -70,6 +74,13 @@ pub struct Bound {
 impl Bound {
     /// One plain Korean line per reason.
     pub fn messages(&self, m: &Model) -> Vec<String> {
+        let staffed = m.staffed_blocks();
+        // "물리학은 교사가 올 수 있는 A, B 블록에만" for a course its teachers hold to fewer blocks
+        let kept = |c: usize| -> Option<String> {
+            let (id, b) = (&m.courses[c].id, &staffed[c]);
+            (!b.is_empty() && b.len() < m.courses[c].blocks.len())
+                .then(|| format!("{id}{} 교사가 올 수 있는 {} 블록에만", josa(id, "은", "는"), m.block_names(b)))
+        };
         self.reasons
             .iter()
             .map(|r| match r {
@@ -80,9 +91,14 @@ impl Bound {
                     } else {
                         format!("고른 과목 중 열 수 있는 {chosen}개 가운데")
                     };
-                    format!("{}: {which} 서로 다른 블록에 넣을 수 있는 것은 {fit}개뿐 ({}개는 조정 필요)", st.id, chosen - fit)
+                    let mut why = format!("{}개는 조정 필요", chosen - fit);
+                    for w in st.courses.iter().filter_map(|&c| kept(c)) {
+                        why.push_str(", ");
+                        why.push_str(&w);
+                    }
+                    format!("{}: {which} 서로 다른 블록에 넣을 수 있는 것은 {fit}개뿐 ({why})", st.id)
                 }
-                Reason::Course { course, chosen, seats, lab } => {
+                Reason::Course { course, chosen, seats, lab, staffed: by_staff } => {
                     let c = &m.courses[*course];
                     let lab = match lab.and_then(|i| m.rules.get(i)) {
                         Some(Rule::Rooms { name, rooms, .. }) => {
@@ -90,8 +106,20 @@ impl Bound {
                         }
                         _ => String::new(),
                     };
+                    let lab = match staffed.get(*course) {
+                        Some(b) if *by_staff && !b.is_empty() => {
+                            format!("{lab}교사가 올 수 있는 블록이 {}뿐이라 ", m.block_names(b))
+                        }
+                        _ => lab,
+                    };
                     if *seats == 0 && *chosen < c.min as u64 {
                         format!("{}: {chosen}명만 골라 반의 최소 인원 {}명이 안 되므로 반을 열 수 없음 ({chosen}명은 조정 필요)", c.id, c.min)
+                    } else if *seats == 0 && staffed.get(*course).is_some_and(|b| b.is_empty()) {
+                        format!(
+                            "{}: {chosen}명이 골랐지만 가르칠 교사가 이 과목의 블록({})에 올 수 없어 반을 열 수 없음 ({chosen}명은 조정 필요)",
+                            c.id,
+                            m.block_names(&c.blocks)
+                        )
                     } else if *seats == 0 {
                         format!("{}: {chosen}명이 골랐지만 열 수 있는 반이 없음 ({chosen}명은 조정 필요)", c.id)
                     } else {
@@ -221,6 +249,21 @@ fn matching(adj: &[Vec<usize>], nblocks: usize) -> usize {
 /// ([`Model::validate`]) is an error.
 pub fn bound(m: &Model) -> Result<Bound, ModelError> {
     m.validate()?;
+    // A course with teachers opens only where one of them can come: reckon with those
+    // blocks (the messages name them).
+    let full = m;
+    let staffed = m.staffed_blocks();
+    let narrowed;
+    let m = if (0..m.courses.len()).any(|c| staffed[c].len() < m.courses[c].blocks.len()) {
+        let mut x = m.clone();
+        for (course, blocks) in x.courses.iter_mut().zip(staffed) {
+            course.blocks = blocks;
+        }
+        narrowed = x;
+        &narrowed
+    } else {
+        m
+    };
     let nb = m.blocks.len();
     let chosen = m.chosen_counts();
     let mut reasons = Vec::new();
@@ -235,10 +278,11 @@ pub fn bound(m: &Model) -> Result<Bound, ModelError> {
     for (c, course) in m.courses.iter().enumerate() {
         let n = chosen[c] as u64;
         // sections a block may hold: per_block, its rooms, and the special rooms it needs
-        let in_blocks = |per: u64| -> u64 {
-            let room: u64 = course.blocks.iter().map(|&b| m.blocks[b].rooms.map_or(per, |r| per.min(r as u64))).sum();
+        let over = |blocks: &[usize], per: u64| -> u64 {
+            let room: u64 = blocks.iter().map(|&b| m.blocks[b].rooms.map_or(per, |r| per.min(r as u64))).sum();
             (course.max_sections as u64).min(room)
         };
+        let in_blocks = |per: u64| over(&course.blocks, per);
         let lab = (0..m.rules.len())
             .filter_map(|i| match &m.rules[i] {
                 Rule::Rooms { courses, rooms, .. } if courses.contains(&c) => Some((*rooms as u64, i)),
@@ -248,6 +292,7 @@ pub fn bound(m: &Model) -> Result<Bound, ModelError> {
         let per = lab.map_or(course.per_block as u64, |(r, _)| r.min(course.per_block as u64));
         usable[c] = in_blocks(per);
         let lab = lab.map(|(_, i)| i).filter(|_| usable[c] < in_blocks(course.per_block as u64));
+        let staffed = usable[c] > 0 && usable[c] < over(&full.courses[c].blocks, per);
         let usable = usable[c];
         closed[c] = n < course.min as u64 || usable == 0;
         if n == 0 {
@@ -263,7 +308,7 @@ pub fn bound(m: &Model) -> Result<Bound, ModelError> {
         };
         if seats < n {
             by_course += n - seats;
-            course_reasons.push(Reason::Course { course: c, chosen: n, seats, lab });
+            course_reasons.push(Reason::Course { course: c, chosen: n, seats, lab, staffed });
         }
     }
 

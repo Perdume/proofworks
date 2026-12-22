@@ -35,6 +35,8 @@ pub enum ViolationKind {
     NoTeacher,
     /// A teacher who does not teach this course.
     NotQualified,
+    /// A teacher in a block they cannot come to.
+    TeacherAway,
     /// A teacher in two sections of the same block.
     TeacherClash,
     /// A teacher over their load.
@@ -70,6 +72,7 @@ impl ViolationKind {
             ViolationKind::Rooms => "rooms",
             ViolationKind::NoTeacher => "no_teacher",
             ViolationKind::NotQualified => "not_qualified",
+            ViolationKind::TeacherAway => "teacher_away",
             ViolationKind::TeacherClash => "teacher_clash",
             ViolationKind::TeacherLoad => "teacher_load",
             ViolationKind::Missing => "missing",
@@ -222,6 +225,20 @@ pub fn check(m: &Model, plan: &Plan) -> Result<Report, ModelError> {
                         label(i),
                         m.teachers[t].id,
                         josa(&m.teachers[t].id, "은", "는")
+                    ),
+                );
+            }
+            Some(t) if !m.teachers[t].blocks.contains(&s.block) => {
+                let tc = &m.teachers[t];
+                out.hard(
+                    ViolationKind::TeacherAway,
+                    format!(
+                        "{}: {}{} {} 블록에 올 수 없음 (올 수 있는 블록: {})",
+                        label(i),
+                        tc.id,
+                        josa(&tc.id, "은", "는"),
+                        m.blocks[s.block].id,
+                        m.block_names(&tc.blocks)
                     ),
                 );
             }

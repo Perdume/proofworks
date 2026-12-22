@@ -265,6 +265,28 @@ pub fn xlsx(p: &Project, plan: &Plan, notes: &[String], earlier: Option<&Earlier
         let words = format!("{name} {rooms}개: {} (블록마다 쓰는 반: {})", names.join(", "), used.join(", "));
         row(&mut w, &[t("특별실"), C::T(words)], plain());
     }
+    // teachers who come on some blocks' days only, and what they teach then
+    for (k, tc) in m.teachers.iter().enumerate().filter(|(_, tc)| tc.blocks.len() < m.blocks.len()) {
+        let names: Vec<&str> = tc.blocks.iter().filter_map(|&b| m.blocks.get(b)).map(|b| b.id.as_str()).collect();
+        let mut taught: Vec<(usize, &str)> = plan
+            .sections
+            .iter()
+            .filter(|s| s.teacher == Some(k) && s.block < m.blocks.len() && s.course < m.courses.len())
+            .map(|s| (s.block, m.courses[s.course].id.as_str()))
+            .collect();
+        taught.sort_unstable();
+        let list: Vec<String> = taught.iter().map(|&(b, c)| format!("{} {c}", m.blocks[b].id)).collect();
+        let what = if list.is_empty() {
+            String::from("맡은 반 없음")
+        } else {
+            format!("맡은 반: {}", list.join(", "))
+        };
+        row(
+            &mut w,
+            &[t("오는 날이 정해진 교사"), C::T(format!("{}: {} 블록에만 ({what})", tc.id, names.join(", ")))],
+            plain(),
+        );
+    }
     match check(m, plan) {
         Ok(rep) => {
             let hard: Vec<&blockmodel::Violation> = rep.violations.iter().filter(|v| v.hard).collect();

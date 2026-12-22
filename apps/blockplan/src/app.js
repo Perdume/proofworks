@@ -381,7 +381,7 @@ function renderRuleBoxes() {
   if (!S.project) return;
   $('apart').value = S.project.rules.filter((r) => r.type === 'apart').map((r) => r.courses.join(', ')).join('\n');
   $('labs').value = S.project.rules.filter((r) => r.type === 'rooms').map((r) => `${r.name} ${r.rooms}: ${r.courses.join(', ')}`).join('\n');
-  $('teachers').value = S.project.teachers.map((t) => [t.id, t.courses.join(', '), t.max ?? ''].join('\t').replace(/\t$/, '')).join('\n');
+  $('teachers').value = S.project.teachers.map((t) => [t.id, t.courses.join(', '), t.max ?? '', (t.blocks || []).join(', ')].join('\t').replace(/\t+$/, '')).join('\n');
   $('more').open ||= S.project.rules.length > 0 || S.project.teachers.length > 0;
 }
 const splitNames = (s) => s.split(/[,，\t]/).map((x) => x.trim()).filter(Boolean);
@@ -431,36 +431,70 @@ function readLabs() { // 과학실 2: 물리학, 화학 / 과학실(2개): … /
   st.textContent = bad.length ? bad.join(' · ') + ' (이 줄은 빼고 짜요)' : rules.length ? `특별실 ${rules.map((r) => `${r.name} ${r.rooms}개(과목 ${r.courses.length}개)`).join(', ')}` : '';
   changed();
 }
-function readTeachers() {
+function readTeachers() { // 이름 [탭] 과목들 [탭] 최대 반 수 [탭] 올 수 있는 블록, or 이름: 과목, 과목 (최대 3) (A, C 블록)
   const known = new Set(S.project.courses.map((c) => c.id));
+  const ids = blockIds(), knownBlocks = new Set(ids);
   const list = [], bad = [], seen = new Set();
   for (const line of $('teachers').value.split(/\r?\n/)) {
     if (!line.trim()) continue;
     let parts = line.includes('\t') ? line.split('\t') : line.includes('|') ? line.split('|') : line.split(/:(.*)/s);
     parts = parts.map((x) => (x ?? '').trim());
-    let [name, courses = '', max = ''] = parts;
-    if (!line.includes('\t') && !line.includes('|')) { // 이름: 과목, 과목 (최대 3)
-      const m = courses.match(/^(.*?)(?:\(\s*(?:최대\s*)?(\d+)\s*\))?\s*$/);
-      courses = m[1]; max = m[2] || '';
+    let [name, courses = '', max = '', blocks = ''] = parts;
+    if (!line.includes('\t') && !line.includes('|')) { // the brackets at the end: (최대 3), (A, C 블록), (3, A·C 블록만)
+      max = ''; blocks = '';
+      for (;;) {
+        const g = courses.match(/\(([^()]*)\)\s*$/);
+        if (!g) break;
+        const inner = g[1].trim();
+        let m;
+        if ((m = inner.match(/^(?:최대\s*)?(\d+)\s*(?:반|개)?$/))) max = m[1];
+        else if ((m = inner.match(/^(?:최대\s*)?(\d+)\s*(?:반|개)?\s*[,，]\s*(.+?)\s*블록\s*만?$/))) { max = m[1]; blocks = m[2]; }
+        else if ((m = inner.match(/^(.+?)\s*블록\s*만?$/))) blocks = m[1];
+        else break;
+        courses = courses.slice(0, g.index).trim();
+      }
     }
     const cs = splitNames(courses);
     const unknown = cs.filter((x) => !known.has(x));
+    const bs = blocks.split(/[,，·/\s]+/).filter(Boolean);
+    const strange = bs.filter((x) => !knownBlocks.has(x));
     if (!name || !cs.length) { bad.push(`이름과 과목이 있어야 해요: ${line.trim()}`); continue; }
     if (unknown.length) { bad.push(`${name}: 없는 과목 ${unknown.join(', ')}`); continue; }
+    if (strange.length) { bad.push(`${name}: 없는 블록 ${strange.join(', ')}`); continue; }
     if (seen.has(name)) { bad.push(`같은 이름이 두 번: ${name}`); continue; }
     seen.add(name);
     const t = { id: name, courses: [...new Set(cs)] };
     if (/^\d+$/.test(max) && +max > 0) t.max = +max;
+    const comes = ids.filter((b) => bs.includes(b));
+    if (comes.length && comes.length < ids.length) t.blocks = comes;
     list.push(t);
   }
   S.project.teachers = list;
-  const st = $('teachers-status');
-  st.className = bad.length ? 'status err' : 'status';
-  st.textContent = bad.length ? bad.join(' · ') + ' (이 줄은 빼고 짜요)' : list.length ? `교사 ${list.length}명` : '';
+  teacherStatus(bad);
   changed();
 }
+function teacherStatus(bad = [], note = '') {
+  const st = $('teachers-status'), list = S.project.teachers;
+  const some = list.filter((t) => t.blocks).length;
+  st.className = bad.length ? 'status err' : 'status';
+  st.textContent = bad.length ? bad.join(' · ') + ' (이 줄은 빼고 짜요)'
+    : list.length ? `교사 ${list.length}명${some ? ` (오는 블록을 정한 교사 ${some}명)` : ''}${note}` : '';
+}
+// After the blocks changed: each teacher keeps those of their blocks still there (every block,
+// when none is); says whose were let go.
+function fitTeacherBlocks() {
+  const ids = new Set(blockIds()), lost = [];
+  for (const t of S.project.teachers) {
+    if (!t.blocks) continue;
+    const keep = t.blocks.filter((b) => ids.has(b));
+    if (keep.length === t.blocks.length) continue;
+    if (keep.length && keep.length < ids.size) t.blocks = keep; else { delete t.blocks; if (!keep.length) lost.push(t.id); }
+  }
+  renderRuleBoxes();
+  teacherStatus([], lost.length ? `. 블록이 바뀌어 ${lost.join(', ')}의 오는 블록을 지웠어요(모든 블록). 다시 적어 주세요` : '');
+}
 let groupUndo = null; // the blocks before 선택군대로 블록 정하기
-function setBlocks(blocks, courses) { // blocks, and each course's blocks and kind by name
+function setBlocks(blocks, courses, teachers = null) { // blocks, each course's blocks and kind by name, and each teacher's blocks
   const p = S.project;
   p.blocks = blocks;
   for (const c of p.courses) {
@@ -469,6 +503,10 @@ function setBlocks(blocks, courses) { // blocks, and each course's blocks and ki
     if (n.blocks) c.blocks = n.blocks; else delete c.blocks;
     if (n.kind) c.kind = n.kind; else delete c.kind;
   }
+  if (teachers) {
+    for (const t of p.teachers) if (teachers.has(t.id)) { const b = teachers.get(t.id); if (b) t.blocks = b; else delete t.blocks; }
+    renderRuleBoxes(); teacherStatus();
+  } else fitTeacherBlocks();
   S.result = null;
   renderSettings(); renderResult(); changed();
 }
@@ -478,7 +516,7 @@ async function blocksByGroups() { // 선택군 = 블록: each group's courses on
   try { r = (await call('group_blocks', JSON.stringify(S.project), { groups: S.reg.registration.groups })).meta; } catch (e) { r = { error: String(e.message || e) }; }
   if (r.error) { st.className = 'status err'; st.textContent = r.error; return; }
   const p = S.project, before = p.blocks.length;
-  groupUndo = { blocks: p.blocks, courses: new Map(p.courses.map((c) => [c.id, { blocks: c.blocks, kind: c.kind }])) };
+  groupUndo = { blocks: p.blocks, courses: new Map(p.courses.map((c) => [c.id, { blocks: c.blocks, kind: c.kind }])), teachers: new Map(p.teachers.map((t) => [t.id, t.blocks])) };
   const q = normalize(r.project);
   setBlocks(q.blocks, new Map(q.courses.map((c) => [c.id, c])));
   st.className = 'status';
@@ -487,7 +525,7 @@ async function blocksByGroups() { // 선택군 = 블록: each group's courses on
     r.groups.map((g) => `${g.blocks.join('·')}: ${g.name || '선택군 밖 과목'}`).join(' / ') + '. 과목별 블록 칸에도 들어갔어요. ',
   el('button', { type: 'button', class: 'link', id: 'groups-undo', text: '되돌리기', onclick: () => {
     if (!groupUndo) return;
-    setBlocks(groupUndo.blocks, groupUndo.courses);
+    setBlocks(groupUndo.blocks, groupUndo.courses, groupUndo.teachers);
     groupUndo = null;
     st.textContent = '선택군대로 정하기 전의 블록으로 되돌렸어요.';
   } }));
@@ -514,6 +552,7 @@ function setBlockCount(n) {
       c.blocks = c.blocks.filter((b) => keep.has(b));
       if (!c.blocks.length) delete c.blocks;
     }
+    fitTeacherBlocks();
   }
   renderSettings();
   changed();
@@ -972,9 +1011,9 @@ function takeWhatIf(r) {
   $('wi-status').textContent = r ? `바꿨어요: ${r.words}. 설정 칸에도 들어갔어요.` : '설정은 그대로 두고 더 찾은 편성을 쓰기로 했어요.';
   renderSettings();
   if (r?.edit.some((part) => part.teacher !== undefined)) {
+    for (const t of S.project.teachers) if (t.blocks && t.blocks.length >= blockIds().length) delete t.blocks;
     renderRuleBoxes();
-    $('teachers-status').className = 'status';
-    $('teachers-status').textContent = `교사 ${S.project.teachers.length}명`;
+    teacherStatus();
   }
   if (r?.edit.some((part) => part.rule !== undefined)) {
     renderRuleBoxes();

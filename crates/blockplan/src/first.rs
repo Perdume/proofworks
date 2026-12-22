@@ -10,8 +10,8 @@
 //! formula gone too); 500 students with 8 choices, 2,098 MB and 37 s before, 851 MB and 14 s.
 //!
 //! The plan keeps every hard rule (blocks a course may use, classrooms, special rooms,
-//! `apart`, sections per block and in all, section sizes, teachers one section a block
-//! within their loads); when the checker finds it breaks one anyway (a course nobody can
+//! `apart`, sections per block and in all, section sizes, teachers one section a block,
+//! only in the blocks they come to and within their loads); when the checker finds it breaks one anyway (a course nobody can
 //! teach, sizes no split can meet) there is no first plan and the search begins as before.
 
 use blockmodel::{Model, Plan, Rule, Section, check};
@@ -63,6 +63,8 @@ pub fn first_plan(m: &Model) -> Option<Plan> {
         .collect();
     let teachers_of: Vec<Vec<usize>> =
         (0..nc).map(|c| (0..m.teachers.len()).filter(|&t| m.teachers[t].courses.contains(&c)).collect()).collect();
+    // the blocks each course may use where one of its teachers comes
+    let staffed = m.staffed_blocks();
 
     // How many sections: as many as the takers need, within the course's counts, and no
     // more than its takers can fill to the smallest size.
@@ -78,14 +80,14 @@ pub fn first_plan(m: &Model) -> Option<Plan> {
             while k > course.min_sections && n < course.min.saturating_mul(k) {
                 k -= 1;
             }
-            k.min(course.per_block.saturating_mul(course.blocks.len() as u32))
+            k.min(course.per_block.saturating_mul(staffed[c].len() as u32))
         })
         .collect();
 
     // Sections into blocks: the courses with the fewest blocks to go to first, then the
     // most chosen; each section where its takers clash least with what is there.
     let mut order: Vec<usize> = (0..nc).filter(|&c| want[c] > 0).collect();
-    order.sort_by_key(|&c| (m.courses[c].blocks.len(), core::cmp::Reverse(takers[c].len()), c));
+    order.sort_by_key(|&c| (staffed[c].len(), core::cmp::Reverse(takers[c].len()), c));
     let mut placed = vec![vec![0u32; nb]; nc];
     let mut rooms_left: Vec<u32> = m.blocks.iter().map(|b| b.rooms.unwrap_or(u32::MAX)).collect();
     let mut in_block = vec![0u32; nb];
@@ -109,7 +111,7 @@ pub fn first_plan(m: &Model) -> Option<Plan> {
                 teachers_of[c]
                     .iter()
                     .copied()
-                    .filter(|&t| !busy[t][b] && load_left[t] > 0)
+                    .filter(|&t| !busy[t][b] && load_left[t] > 0 && m.teachers[t].blocks.contains(&b))
                     .min_by_key(|&t| (m.teachers[t].courses.len(), core::cmp::Reverse(load_left[t]), t))
             };
             let fits = |b: usize| {
@@ -132,8 +134,7 @@ pub fn first_plan(m: &Model) -> Option<Plan> {
                 }
                 x
             };
-            let Some(b) =
-                course.blocks.iter().copied().filter(|&b| fits(b)).min_by_key(|&b| (clash(b), in_block[b], b))
+            let Some(b) = staffed[c].iter().copied().filter(|&b| fits(b)).min_by_key(|&b| (clash(b), in_block[b], b))
             else {
                 break;
             };
