@@ -10,6 +10,7 @@ TEL:02-1234-5678
 TEL;TYPE=WORK,FAX:010-9787-2105
 EMAIL;TYPE=INTERNET:a.b+0x0@mail.example.co.kr
 ADR;TYPE=HOME:;;a👨‍👩‍👧– \\:é학부모😀글=가"|a:;;;;
+ADR;TYPE=WORK:;;가람시 나래로 0\; 3층;;;;
 BDAY:1943-04-20
 UID:c01462e8-e88b-8f57-89ce-0c35a76af7cc
 END:VCARD
