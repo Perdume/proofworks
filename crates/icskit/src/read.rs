@@ -25,7 +25,8 @@ pub struct Alarm {
 }
 
 /// One event (`VEVENT`), its values decoded. A value that could not be read
-/// is `None` here and reported as a finding.
+/// is `None` here and reported as a finding; a date or a `Z` time with a
+/// `TZID` it must not have is reported and read without it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Event {
     pub uid: Option<String>,
@@ -448,22 +449,30 @@ fn calendar(c: &Component, s: &mut Sink, st: &mut State) -> Calendar {
     cal
 }
 
-fn when_of(p: &Prop, s: &mut Sink, st: &mut State, tz: &[String]) -> Option<When> {
-    match parse_when(&p.value, p.param("VALUE"), p.param("TZID")) {
-        Ok(w) => {
-            if let Zone::Tzid(id) = &w.zone {
-                zone_check(id, p.line, tz, s, st);
-            }
-            if w.zone == Zone::Floating && !w.is_date() {
-                st.floating.add(p.line);
-            }
-            Some(w)
-        }
+/// Reads `v`, the value of `p` or one of its values, and reports it when it
+/// is wrong. A `TZID` that has no place there leaves a date to go on with.
+fn read_when(p: &Prop, v: &str, s: &mut Sink) -> Option<When> {
+    let value = p.param("VALUE");
+    match parse_when(v, value, p.param("TZID")) {
+        Ok(w) => Some(w),
         Err(why) => {
-            s.push(Check::BadValue, p.line, 1, format!("{} 값 '{}'을(를) 읽을 수 없어요: {why}", p.name, p.value));
-            None
+            let w = parse_when(v, value, None).ok();
+            let how = if w.is_some() { "이(가) 틀렸어요" } else { "을(를) 읽을 수 없어요" };
+            s.push(Check::BadValue, p.line, 1, format!("{} 값 '{v}'{how}: {why}", p.name));
+            w
         }
     }
+}
+
+fn when_of(p: &Prop, s: &mut Sink, st: &mut State, tz: &[String]) -> Option<When> {
+    let w = read_when(p, &p.value, s)?;
+    if let Zone::Tzid(id) = &w.zone {
+        zone_check(id, p.line, tz, s, st);
+    }
+    if w.zone == Zone::Floating && !w.is_date() {
+        st.floating.add(p.line);
+    }
+    Some(w)
 }
 
 fn zone_check(id: &str, line: u32, tz: &[String], s: &mut Sink, st: &mut State) {
@@ -634,22 +643,14 @@ fn event(c: &Component, tz: &[String], s: &mut Sink, st: &mut State) -> Event {
                 continue;
             }
             for v in p.value.split(',') {
-                match parse_when(v, p.param("VALUE"), p.param("TZID")) {
-                    Ok(w) => {
-                        if let Some(a) = &ev.start {
-                            if a.is_date() != w.is_date() {
-                                s.push(
-                                    Check::MixedDateTypes,
-                                    p.line,
-                                    1,
-                                    format!("{}의 {name} 값 '{v}'이(가) 시작과 종류(날짜/시각)가 달라요", label(&ev)),
-                                );
-                            }
-                        }
-                    }
-                    Err(why) => {
-                        s.push(Check::BadValue, p.line, 1, format!("{name} 값 '{v}'을(를) 읽을 수 없어요: {why}"));
-                    }
+                let Some(w) = read_when(p, v, s) else { continue };
+                if ev.start.as_ref().is_some_and(|a| a.is_date() != w.is_date()) {
+                    s.push(
+                        Check::MixedDateTypes,
+                        p.line,
+                        1,
+                        format!("{}의 {name} 값 '{v}'이(가) 시작과 종류(날짜/시각)가 달라요", label(&ev)),
+                    );
                 }
             }
         }

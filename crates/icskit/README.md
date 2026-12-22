@@ -95,7 +95,8 @@ it defines, `events`, and counts of `todos` and `journals`. An `Event` has
 `categories`, `status`, `url`, `alarms` and the line of `BEGIN:VEVENT`;
 `all_day()`, `effective_end()` and `last_day()` (the last day included of an
 all-day event) answer what people ask. Times are `When { date, time, zone }`
-with `Zone::{Floating, Utc, Tzid}`; recurrences are not expanded.
+with `Zone::{Floating, Utc, Tzid}`; a date or a UTC time that has a `TZID`
+all the same is reported and read without it. Recurrences are not expanded.
 
 Lines are unfolded (CRLF, bare LF or CR), parameters read with quotes and
 RFC 6868 `^n` `^^` `^'`. Bytes that are not UTF-8 are read as U+FFFD and
@@ -115,7 +116,7 @@ reported. Components nest at most 16 deep (deeper ones are read at the
 | `icskit/unbalanced` | high | BEGIN과 END의 짝이 맞지 않음 |
 | `icskit/missing-version` | high | VERSION:2.0 없음: 아웃룩 등 일부 앱이 거부 |
 | `icskit/missing-dtstart` | high | 시작(DTSTART) 없는 일정: 앱이 건너뜀 |
-| `icskit/bad-value` | high | 날짜·시각·기간·반복 값의 형식이 틀림 (`VERSION:1.0`, 옛 vCalendar 포함) |
+| `icskit/bad-value` | high | 날짜·시각·기간·반복 값의 형식이 틀림 (`VERSION:1.0`인 옛 vCalendar, 날짜나 UTC 시각에 붙은 `TZID` 포함) |
 | `icskit/end-not-after-start` | high | 끝이 시작보다 앞이거나 같음 (하루 종일 일정의 DTEND = DTSTART 포함) |
 | `icskit/mixed-date-types` | high | 하루 종일(날짜)과 시각 있는 값이 섞임 |
 | `icskit/dtend-and-duration` | high | 끝(DTEND)과 기간(DURATION)을 함께 씀 |
@@ -207,6 +208,8 @@ hygiene (no_std, forbid(unsafe_code)), no_std and wasm32 builds, and
   RRULEs) read back exactly with no finding; the same input gives the same
   bytes; UIDs stay when events are added and differ between calendars; no
   text given to the writer starts a line of its own; bad events are refused;
+* checks: single values and lines that break a rule of RFC 5545 are reported
+  on their line, and what only looks like it is not;
 * fixtures: synthetic Google, Apple, Outlook and school-site exports and 8
   broken files give exactly the reviewed findings in
   `tests/data/*/*.expected` (every check shown by some file);

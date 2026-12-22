@@ -226,21 +226,26 @@ pub fn parse_date_time(s: &str) -> Result<(Date, Time, bool), &'static str> {
 }
 
 /// Reads a DTSTART/DTEND/DUE/RECURRENCE-ID value with its `VALUE` and
-/// `TZID` parameters. A DATE never has a zone; a `Z` time ignores `TZID`.
+/// `TZID` parameters. A `TZID` stands on a local time only (RFC 5545
+/// §3.2.19): beside a DATE or a `Z` time it is an error, as some readers go
+/// by it and some do not.
 pub fn parse_when(value: &str, value_param: Option<&str>, tzid: Option<&str>) -> Result<When, &'static str> {
     let v = value.trim();
+    let tzid = tzid.filter(|t| !t.is_empty());
     let want_date = value_param.is_some_and(|p| p.eq_ignore_ascii_case("DATE"));
     if want_date || (v.len() == 8 && !v.contains(['T', 't'])) || (v.len() == 10 && v.as_bytes()[4] == b'-') {
         if want_date && v.contains(['T', 't']) {
             return Err("VALUE=DATE인데 시각이 붙어 있어요");
         }
-        return parse_date(v).map(When::date);
+        let date = parse_date(v)?;
+        return if tzid.is_none() { Ok(When::date(date)) } else { Err("날짜만 있는 값에는 시간대(TZID)를 쓸 수 없어요") };
     }
     let (date, time, utc) = parse_date_time(v)?;
     let zone = match (utc, tzid) {
-        (true, _) => Zone::Utc,
-        (false, Some(t)) if !t.is_empty() => Zone::Tzid(String::from(t)),
-        _ => Zone::Floating,
+        (true, Some(_)) => return Err("UTC 시각(Z)에 시간대(TZID)를 함께 썼어요. 앱마다 다른 시각으로 읽어요"),
+        (true, None) => Zone::Utc,
+        (false, Some(t)) => Zone::Tzid(String::from(t)),
+        (false, None) => Zone::Floating,
     };
     Ok(When::at(date, time, zone))
 }

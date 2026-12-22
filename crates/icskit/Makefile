@@ -18,6 +18,8 @@
 #               same input gives the same bytes; UIDs stay when events are added
 #               and differ between calendars; no text given to the writer starts
 #               a line of its own
+#             - checks: single values and lines that break a rule of RFC 5545
+#               are reported on their line, and what only looks like it is not
 #             - fixtures: Google, Apple, Outlook and school-site exports and 8
 #               broken files give exactly the reviewed findings in
 #               tests/data/*/*.expected (every check shown by some file)
@@ -62,7 +64,7 @@ wasm:
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p icskit -- --nocapture --test-threads 4 > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(fold|roundtrip|fixtures|oracle|robustness|linear time|cli): .*' $(LOG) | sed 's/^/icskit: /'
+	@grep -oE '(fold|roundtrip|checks|fixtures|oracle|robustness|linear time|cli): .*' $(LOG) | sed 's/^/icskit: /'
 	@grep -E '^test result' $(LOG) | awk '{p+=$$4; f+=$$6} END {print "icskit: " p " tests passed, " f " failed"}'
 
 verify-full: verify oracle deep
