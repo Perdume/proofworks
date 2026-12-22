@@ -153,6 +153,45 @@ fn make_names_the_row_of_every_unreadable_date() {
 }
 
 #[test]
+fn make_reads_the_usual_headings_and_names_the_columns_it_does_not_use() {
+    let days = "DTSTART;VALUE=DATE:20260302\r\nDTEND;VALUE=DATE:20260305\r\n";
+    for (start, end) in [
+        ("시작", "끝"),
+        ("시작", "종료"),
+        ("시작일", "종료일"),
+        ("시작 일시", "종료 일시"),
+        ("시작날짜", "끝 날짜"),
+        ("시작", "마침"),
+        ("start", "end"),
+        ("Start Date", "End Date"),
+    ] {
+        let (code, ics, err) = make(&[], &format!("{start}\t{end}\t제목\n2026-03-02\t2026-03-04\t입학식 주간\n"));
+        assert_eq!((code, err.as_str()), (0, ""), "{start}, {end}");
+        assert!(ics.contains(days), "{start}, {end}: {ics}");
+    }
+    // 비고 is a memo. What is left out is said: a heading that names nothing
+    // known, a second memo, and a column without a heading that holds something.
+    let table = "시작\t종료\t제목\t비고\t담당\t\t\t메모\n\
+                 2026-03-02\t2026-03-04\t입학식 주간\t1학년만\t\t\t\t\n\
+                 2026-03-09\t\t학부모 총회\t\t교무부\t\t강당\t실내화\t주차 안 됨\n";
+    let (code, ics, err) = make(&[], table);
+    assert_eq!(code, 0, "{err}");
+    assert!(ics.contains(days) && ics.contains("DESCRIPTION:1학년만\r\n"), "{ics}");
+    assert_eq!(
+        err,
+        "icskit: -: column '담당' is not used\n\
+         icskit: -: column 7 has no name and is not used\n\
+         icskit: -: column '메모' is not used\n\
+         icskit: -: column 9 has no name and is not used\n"
+    );
+    // A date and its time in two columns: neither is dropped in silence.
+    let table = "시작일\t시작시간\t종료일\t종료시간\t제목\n2026-03-09\t15:00\t2026-03-09\t16:00\t학부모 총회\n";
+    let (code, ics, err) = make(&[], table);
+    assert_eq!((code, ics.as_str()), (2, ""), "{err}");
+    assert!(err.contains("'시작일'") && err.contains("'시작시간'"), "{err}");
+}
+
+#[test]
 fn checks_lists_every_check() {
     let (code, out, _) = run(&["checks"], None);
     assert_eq!(code, 0);

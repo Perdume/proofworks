@@ -1,4 +1,5 @@
 //! `icskit` command line: check, show and make iCalendar (.ics) files.
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::process::ExitCode;
 
@@ -26,14 +27,16 @@ show    prints the events of FILE (- is standard input), one per line:
         after its last day).
 make    writes an .ics from a tab-separated table (FILE, or standard input
         when FILE is - or absent) to OUT (default standard output). The first
-        row names the columns: start, end, title, location, memo (or 시작, 끝,
-        제목, 장소, 메모); only start and title are required. A start like
-        2026-03-02 is an all-day event whose end is the last day included
-        (empty: one day); 2026-03-02 15:00 is a timed event whose end is a
-        time (16:00) or a date and time (empty: no length). --tz is the zone
-        of the times: Asia/Seoul (default), another fixed zone such as
-        Asia/Tokyo, utc, or floating. --stamp is the DTSTAMP of every event
-        (default: now). --alarm adds an alarm MINUTES before each event.
+        row names the columns: start, end, title, location, memo (or 시작,
+        끝 or 종료, 제목, 장소, 메모 or 비고; 시작일 or 종료 일시 will do).
+        Only start and title are required; a column that is not used is
+        named on standard error. A start like 2026-03-02 is an all-day
+        event whose end is the last day included (empty: one day);
+        2026-03-02 15:00 is a timed event whose end is a time (16:00) or a
+        date and time (empty: no length). --tz is the zone of the times:
+        Asia/Seoul (default), another fixed zone such as Asia/Tokyo, utc, or
+        floating. --stamp is the DTSTAMP of every event (default: now).
+        --alarm adds an alarm MINUTES before each event.
 checks  lists every check: severity, rule and what it means.
 
 Exit status: 0 nothing at the --fail-on level (check), read (show), written
@@ -248,6 +251,31 @@ fn parse_hm(t: &str) -> Option<Time> {
     }
 }
 
+/// What a column of the table holds.
+#[derive(Clone, Copy)]
+enum Col {
+    Start,
+    End,
+    Title,
+    Location,
+    Memo,
+}
+
+/// What a heading names; spaces and case do not matter. The start and the end
+/// may say that they are a date or a time: `시작일`, `종료 일시`, `End Date`.
+fn col_of(heading: &str) -> Option<Col> {
+    let h = heading.split_whitespace().collect::<String>().to_lowercase();
+    match h.as_str() {
+        "title" | "summary" | "제목" => return Some(Col::Title),
+        "location" | "장소" => return Some(Col::Location),
+        "memo" | "description" | "메모" | "비고" => return Some(Col::Memo),
+        _ => {}
+    }
+    let spans = [("start", Col::Start), ("시작", Col::Start), ("end", Col::End), ("끝", Col::End), ("종료", Col::End), ("마침", Col::End)];
+    let (rest, col) = spans.iter().find_map(|(word, col)| Some((h.strip_prefix(word)?, *col)))?;
+    ["", "일", "일자", "일시", "날짜", "시간", "시각", "date", "time"].contains(&rest).then_some(col)
+}
+
 fn now_stamp() -> (Date, Time) {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     let date = Date::from_days(secs.div_euclid(86_400)).unwrap_or(Date { y: 1970, m: 1, d: 1 });
@@ -307,19 +335,33 @@ fn make(args: Vec<String>) -> ExitCode {
     cal.name = name;
     let mut lines = text.lines().map(|l| l.strip_suffix('\r').unwrap_or(l)).enumerate().filter(|(_, l)| !l.trim().is_empty());
     let Some((_, head)) = lines.next() else { cli::fatal(format_args!("{path}: the table is empty")) };
-    let head: Vec<String> = head.trim_start_matches('\u{feff}').split('\t').map(|h| h.trim().to_lowercase()).collect();
-    let col = |names: &[&str]| head.iter().position(|h| names.contains(&h.as_str()));
-    let (Some(c_start), Some(c_title)) = (col(&["start", "시작"]), col(&["title", "summary", "제목"])) else {
+    let head: Vec<&str> = head.trim_start_matches('\u{feff}').split('\t').map(str::trim).collect();
+    let mut at = [None; 5]; // where each Col is
+    let mut unused = BTreeSet::new();
+    for (i, h) in head.iter().enumerate() {
+        match col_of(h) {
+            Some(c) if at[c as usize].is_none() => at[c as usize] = Some(i),
+            // Often the time of the date before it: an event must not lose it.
+            Some(c @ (Col::Start | Col::End)) => cli::fatal(format_args!(
+                "{path}: '{}' and '{h}' name the same column; write date and time in one cell, like 2026-03-02 15:00",
+                at[c as usize].map_or("", |i: usize| head[i])
+            )),
+            None if h.is_empty() => {} // reported when it holds something
+            _ => {
+                unused.insert(i);
+            }
+        }
+    }
+    let [Some(c_start), c_end, Some(c_title), c_loc, c_memo] = at else {
         cli::fatal(format_args!("{path}: the first row must name the columns start and title (시작, 제목)"))
     };
-    let c_end = col(&["end", "끝"]);
-    let c_loc = col(&["location", "장소"]);
-    let c_memo = col(&["memo", "description", "메모"]);
     let mut errors = Vec::new();
     let mut rows = Vec::new();
     for (n, l) in lines {
         let cells: Vec<&str> = l.split('\t').collect();
         let cell = |c: Option<usize>| c.and_then(|c| cells.get(c)).map_or("", |s| s.trim());
+        let nameless = |i: &usize| head.get(*i).is_none_or(|h| h.is_empty()) && !cell(Some(*i)).is_empty();
+        unused.extend((0..cells.len()).filter(nameless));
         let row = n + 1;
         let span = match parse_iso(cell(Some(c_start))) {
             Err(e) => {
@@ -362,6 +404,12 @@ fn make(args: Vec<String>) -> ExitCode {
         }
         rows.push(row);
         cal.events.push(ev);
+    }
+    for i in unused {
+        match head.get(i) {
+            Some(h) if !h.is_empty() => eprintln!("icskit: {path}: column '{h}' is not used"),
+            _ => eprintln!("icskit: {path}: column {} has no name and is not used", i + 1),
+        }
     }
     let ics = match icskit::write(&cal) {
         Ok(s) => s,

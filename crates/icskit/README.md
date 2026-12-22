@@ -158,14 +158,20 @@ $ printf '시작\t끝\t제목\t장소\n2026-03-02\t2026-03-04\t입학식, 적응
 `check` lists findings as `FILE:LINE: severity: message [rule]`; `--fail-on`
 (default `medium`) is the least severity that makes the exit status 1, and
 `never` only reports. `show` prints one event per line: start, last day
-(all-day events) or end, title, location, tab-separated. `make` reads a
-tab-separated table whose first row names the columns `start`, `end`,
-`title`, `location`, `memo` (or `시작`, `끝`, `제목`, `장소`, `메모`; only
-start and title are required): `2026-03-02` is an all-day event whose end is
-the last day included (empty: one day), `2026-03-02 15:00` a timed event
-whose end is a time or a date and time. `--tz` is `Asia/Seoul` (default),
-another fixed zone, `utc` or `floating`; `--stamp` fixes `DTSTAMP` (default:
-now); `--alarm` adds an alarm that many minutes before each event.
+(all-day events) or end, title, location, tab-separated.
+
+`make` reads a tab-separated table whose first row names the columns
+`start`, `end`, `title`, `location`, `memo`, or `시작`, `끝`·`종료`, `제목`,
+`장소`, `메모`·`비고` (`시작일`, `종료 일시` or `End Date` will do); only
+start and title are required. A column that is not used is named on standard
+error; two columns for the start or the end (`시작일` and `시작시간`) are an
+error, as an event would lose its time. `2026-03-02` is an all-day event
+whose end is the last day included (empty: one day), `2026-03-02 15:00` a
+timed event whose end is a time or a date and time. A date has a four-digit
+year; one that cannot be read is an error that names its row. `--tz` is
+`Asia/Seoul` (default), another fixed zone, `utc` or `floating`; `--stamp`
+fixes `DTSTAMP` (default: now); `--alarm` adds an alarm that many minutes
+before each event.
 
 `--json` follows the repository's JSON Lines shape ([CLI.md](../../CLI.md)):
 `check --json` writes one line per file (`input`, `ok`, `findings` with
