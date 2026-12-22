@@ -34,9 +34,10 @@
 #   oracle   research/apidata/open_outputs.py: every scenario's .xlsx read by openpyxl and
 #            shown by LibreOffice exactly as expect.tsv (codes stay text, numbers are numbers),
 #            the CSVs read by Python's csv module
-#   e2e      both editions in Chromium from file://: three pages dropped, a pasted answer, an
-#            API error explained, list and array choices, a dropped column and one kept as
-#            text, both targets: downloads = CLI bytes; 0 network requests, 0 console errors
+#   e2e      both editions in Chromium from file://: three pages dropped, a pasted answer, a
+#            copied browser view and a folder told apart, an API error explained, list and array
+#            choices, a dropped column and one kept as text, both targets, what Excel cannot
+#            hold or would run: downloads = CLI bytes; 0 network requests, 0 console errors
 
 SHELL := /bin/bash
 CARGO ?= cargo

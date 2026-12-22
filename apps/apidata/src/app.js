@@ -74,7 +74,9 @@ async function save(name, bytes, mime) {
 }
 
 // ---- state
-const files = [];            // { name, data } in name order (page 1, 2, … 10)
+const files = [];            // { name, data, pasted } in name order (page 1, 2, … 10)
+const unread = [];           // names of what the browser could not read, of the last files given
+const NO_FILES = { files: [], findings: [], columns: [], dropped: [], preview: [], records: 0, rows: 0 };
 let loadedOn = null;         // the engine instance holding the files
 let result = null;           // the last summary (a dry run: preview and diagnosis)
 let path = '';               // where the records are; '' = found by the engine
@@ -135,11 +137,17 @@ async function take(list) {
   $('out').hidden = false;
   $('drop').classList.add('compact');
   status('파일 읽는 중…');
-  for (const x of list) files.push({ name: x.name, data: x.data || new Uint8Array(await x.arrayBuffer()) });
+  unread.length = 0;
+  for (const x of list) {
+    // a folder has no bytes, and a file may be gone or locked by now: go on with the others
+    try { files.push({ name: x.name, data: x.data || new Uint8Array(await x.arrayBuffer()), pasted: !!x.data }); }
+    catch { unread.push(x.name); }
+  }
   files.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
   loadedOn = null;
   try {
-    await getEngine().then(ensureLoaded);
+    if (files.length) await getEngine().then(ensureLoaded);
+    else result = NO_FILES;
     status('');
     render();
   } catch (e) { status(`읽지 못했어요: ${e.message || e}`, true); }
@@ -148,6 +156,7 @@ async function take(list) {
 let previewTimer = null, previewSeq = 0;
 function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(preview, 150); }
 async function preview() {
+  if (!files.length) return;
   const seq = ++previewSeq;
   try {
     const { meta } = await call('convert', opts({ dry: true, preview_rows: 50 }));
@@ -199,7 +208,7 @@ function render() {
   const r = result;
   if (!r) return;
   const names = files.map((f) => f.name);
-  $('file-line').textContent = names.length === 1 ? names[0]
+  $('file-line').textContent = names.length < 2 ? names.join()
     : `파일 ${num(names.length)}개: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` 외 ${num(names.length - 4)}개` : ''}`;
   // records per list, over all files
   const per = new Map();
@@ -220,7 +229,7 @@ function renderDiagnosis(r) {
   const bad = r.files.filter((f) => !f.ok);
   let h;
   if (!r.columns.length) {
-    h = r.files.some((f) => f.api_error) ? 'API 오류 응답이라 표로 만들 내용이 없어요' : '표로 만들 내용을 찾지 못했어요';
+    h = r.files.some((f) => f.api_error) ? 'API 오류 응답이라 표로 만들 내용이 없어요' : r.files.length ? '표로 만들 내용을 찾지 못했어요' : '읽은 파일이 없어요';
     if (r.dropped.length && !bad.length) h = '모든 열을 뺐어요';
   } else {
     h = `${num(r.records)}건을 찾았어요`;
@@ -233,6 +242,11 @@ function renderDiagnosis(r) {
     const where = f.file != null && r.files.length > 1 && r.files[f.file] ? `<span class="ex">${esc(r.files[f.file].name)}</span>` : '';
     return `<li class="${SEV[f.severity] || ''}"><span>${esc(f.message)}</span>${where}</li>`;
   });
+  if (unread.length) items.unshift(`<li class="bad"><span>읽지 못해 뺐어요: ${esc(unread.join(', '))}. 폴더라면 안에 든 파일을 골라 놓아 주세요</span></li>`);
+  // a browser shows an answer rearranged, and a copy of that is no JSON or XML any more
+  if (r.findings.some((f) => f.rule === 'apidata/not-json-xml' && files[f.file]?.pasted)) {
+    items.push('<li><span>브라우저에 뜬 화면을 바로 복사했다면, 보기 좋게 꾸민 모양이라 읽지 못해요. 그 화면에서 Ctrl+U(소스 보기)를 눌러 나온 내용을 복사하거나, Ctrl+S로 저장한 파일을 넣어 주세요</span></li>');
+  }
   if (!items.length) items.push('<li class="ok"><span>문제 없이 읽었어요</span></li>');
   $('facts').innerHTML = items.join('');
 }
@@ -320,7 +334,7 @@ $('paste-go').addEventListener('click', () => {
   take([{ name: `붙여넣기 ${pasted}.${ext}`, data: new TextEncoder().encode(t) }]);
 });
 $('clear').addEventListener('click', () => {
-  files.length = 0; result = null; loadedOn = null; path = ''; hasArrays = false; prune = false;
+  files.length = 0; unread.length = 0; result = null; loadedOn = null; path = ''; hasArrays = false; prune = false;
   drops.clear(); asText.clear(); candidates.clear();
   document.querySelector('input[name=arrays][value=index]').checked = true;
   document.querySelector('input[name=target][value=xlsx]').checked = true;

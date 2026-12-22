@@ -12,7 +12,8 @@ error in plain Korean, and writes an `.xlsx` (or a CSV Excel opens without broke
 1. [apidata.html](https://github.com/Perdume/proofworks/raw/main/apps/apidata/dist/apidata.html)을 받아요
    (링크를 열고 Ctrl+S, 또는 마우스 오른쪽 단추 → "다른 이름으로 링크 저장").
 2. 받은 파일을 더블클릭하면 브라우저에서 열려요. 인터넷이 없어도 되고, 파일은 이 컴퓨터 밖으로 나가지 않아요.
-3. API에서 받은 응답 파일을 끌어다 놓거나(쪽별로 받은 여러 파일도 한 번에), 브라우저에 뜬 응답을 복사해 붙여넣어요.
+3. API에서 받은 응답 파일을 끌어다 놓거나(쪽별로 받은 여러 파일도 한 번에), 브라우저에 뜬 응답을 Ctrl+U(소스 보기)로
+   열어 복사해 붙여넣어요.
    파일마다 결과 코드, 건수, 쪽 정보가 보이고, 오류 응답이면 무엇을 하면 되는지 알려 줘요. **엑셀로 받기**를 누르면
    표가 엑셀 파일로 저장되고, 둘째 시트(정보)에 읽은 파일, 열, 알림이 남아요.
 

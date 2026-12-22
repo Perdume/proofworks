@@ -2,14 +2,16 @@
 // pages of one request and download both kinds of file, leave a column out and keep one as
 // text, lay out arrays inside a record (joined, exploded), pick another record list or the
 // whole document, save more columns than Excel has and text Excel would run, paste an answer,
-// read an EUC-KR answer and an API error; every download is compared with the CLI byte for
-// byte. Fails on any network request, console error or page error.
+// read an EUC-KR answer and an API error, paste what the browser shows, drop a folder; every
+// download is compared with the CLI byte for byte. Fails on any network request, console error
+// or page error.
 // usage: node e2e.mjs <dist dir> <apidata binary> <fixtures dir> [screenshot dir]
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
@@ -185,6 +187,33 @@ for (const edition of ['apidata.html', 'apidata.artifact.html']) {
   await settle('#file-line', '붙여넣기 1.json');
   await settle('#result-line', '6줄 × 8열');
   await download(pasted, {}, '붙여넣기 1.xlsx');
+  // Chromium shows XML rearranged under a line of English: a copy of that is told apart, and
+  // a copy of the source view, which the page asks for, is the answer itself
+  const view = await ctx.newPage();
+  const copy = async (url) => { await view.goto(url); return view.evaluate(() => { getSelection().selectAllChildren(document.documentElement); return getSelection().toString(); }); };
+  const [p1, p2] = names(apt).map((n) => path.resolve(apt, n));
+  for (const [scheme, where, said] of [['', '#facts', 'Ctrl+U(소스 보기)'], ['view-source:', '#headline', '3건을 찾았어요']]) {
+    await page.click('#clear');
+    await page.click('#paste-open');
+    if (!(await page.textContent('#paste-box')).includes('Ctrl+U')) throw new Error('the paste box should say what to copy');
+    await page.fill('#paste', await copy(scheme + pathToFileURL(p1).href));
+    await page.click('#paste-go');
+    await settle(where, said);
+  }
+  await view.close();
+
+  // 7. a folder cannot be read: named, and the files dropped with it are read
+  const cdp = await ctx.newCDPSession(page);
+  for (const [dropped, headline] of [[[p1, twoLists, p2], '파일 2개에서 6건'], [[twoLists], '읽은 파일이 없어요']]) {
+    await page.click('#clear');
+    await page.locator('#drop').scrollIntoViewIfNeeded();
+    const box = await page.locator('#drop').boundingBox();
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2, data: { items: [], files: dropped, dragOperationsMask: 1 } };
+    for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, ...at });
+    await settle('#headline', headline);
+    await settle('#facts', '읽지 못해 뺐어요: two.');
+  }
+  if (await page.isEnabled('#get')) throw new Error('nothing was read, so there is nothing to get');
 
   if (requests.length) throw new Error(`${edition}: network requests ${requests.join(', ')}`);
   if (errors.length) throw new Error(`${edition}: console errors ${errors.join(' | ')}`);
@@ -192,4 +221,4 @@ for (const edition of ['apidata.html', 'apidata.artifact.html']) {
 }
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log(`apidata e2e: both editions from file://, ${downloads} downloads = CLI bytes (pages, both targets, drop and text, joined and exploded arrays, another list, the whole document, more columns than Excel has, formulas, an API error, EUC-KR, a paste), 0 network requests, 0 console errors`);
+console.log(`apidata e2e: both editions from file://, ${downloads} downloads = CLI bytes (pages, both targets, drop and text, joined and exploded arrays, another list, the whole document, more columns than Excel has, formulas, an API error, EUC-KR, a paste; a copied browser view and a folder told apart), 0 network requests, 0 console errors`);
