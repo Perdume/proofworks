@@ -51,8 +51,10 @@ impl Finding {
 pub const CHECKS: &[(&str, Severity, &str)] = &[
     ("no-address", Severity::High, "주소 열을 찾지 못했어요(주소가 든 열을 골라 주세요)"),
     ("no-labels", Severity::High, "인쇄할 주소가 하나도 없어요"),
+    ("too-many-rows", Severity::High, "한 번에 읽는 20,000줄을 넘어 뒤의 줄이 빠졌어요"),
     ("overflow", Severity::High, "가장 작은 글자로도 칸에 다 들어가지 않아 일부가 잘려요"),
     ("missing-address", Severity::Medium, "주소가 비어 있어 라벨을 만들지 않은 줄"),
+    ("hidden-rows", Severity::Medium, "엑셀에서 숨기거나 필터로 거른 줄도 인쇄해요"),
     ("address-parts", Severity::Medium, "주소의 일부가 다른 열(시도, 건물번호, 동, 호)에 있어 인쇄하지 않아요"),
     ("old-postcode", Severity::Medium, "옛 6자리 우편번호(2015년 8월부터 5자리)"),
     ("bad-postcode", Severity::Medium, "우편번호 모양이 아니거나 없는 번호"),
@@ -118,6 +120,21 @@ pub fn check(list: &List) -> Vec<Finding> {
     if list.records.is_empty() {
         out.push(f("no-labels", 0, String::from("인쇄할 주소가 하나도 없어요")));
         return out;
+    }
+    if list.cut > 0 {
+        let message = format!("한 번에 20,000줄까지 읽어서 뒤의 {}줄이 빠졌어요. 주소록을 나눠서 인쇄해 주세요", list.cut);
+        out.push(f("too-many-rows", 0, message));
+    }
+    if !list.hidden.is_empty() {
+        const SHOWN: usize = 10;
+        let rows: Vec<String> = list.hidden.iter().take(SHOWN).map(|n| n.to_string()).collect();
+        let more = if list.hidden.len() > SHOWN { " 등" } else { "" };
+        let message = format!(
+            "엑셀에서 숨기거나 필터로 거른 {}줄도 인쇄해요({}행{more}). 빼려면 엑셀에 보이는 줄만 복사해 붙여 넣어 주세요",
+            list.hidden.len(),
+            rows.join(", ")
+        );
+        out.push(f("hidden-rows", 0, message));
     }
     if !list.parts.is_empty() {
         let names: Vec<String> = list.parts.iter().map(|h| format!("‘{h}’")).collect();

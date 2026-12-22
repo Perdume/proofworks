@@ -296,3 +296,68 @@ fn the_rest_of_the_address() {
     let v = read("이름,주소,\n김민준,서울특별시 강남구 테헤란로 123,확인함\n이서연,부산광역시 연제구 중앙대로 1001,반송됨\n".as_bytes(), "{\"name\":\"a.csv\"}");
     assert_eq!(map(&v), vec![-1, 1, -1, -1, 0, -1]);
 }
+
+#[test]
+fn rows_past_the_limit_are_told() {
+    let mut csv = String::from("이름,주소\n");
+    for i in 0..20_004 {
+        csv.push_str(&format!("사람{i},서울특별시 강남구 테헤란로 {i}\n"));
+    }
+    let v = read(csv.as_bytes(), "{\"name\":\"a.csv\"}");
+    // the heading row is one of the 20,000 rows read
+    assert_eq!(n(&v, "records"), 19_999);
+    let f = &jv::arr_of(&v, "findings")[0];
+    assert_eq!((s(f, "rule"), s(f, "severity")), ("labelprint/too-many-rows".into(), "high".into()));
+    assert!(s(f, "message").contains("5줄"), "{}", s(f, "message"));
+}
+
+/// An .xlsx whose rows numbered in `hidden` (from 1) are hidden, as a filter leaves them.
+fn filtered(rows: &[Vec<&str>], hidden: &[usize]) -> Vec<u8> {
+    let whole = xlsx(rows);
+    let ar = zipkit::read::Archive::open(&whole).unwrap();
+    let mut z = zipkit::write::Writer::new();
+    for e in &ar.entries {
+        let mut data = ar.extract(&whole, e, 1 << 24).unwrap();
+        if e.name.starts_with(b"xl/worksheets/sheet") {
+            let mut xml = String::from_utf8(data).unwrap();
+            for r in hidden {
+                let tag = format!("<row r=\"{r}\"");
+                assert!(xml.contains(&tag));
+                xml = xml.replace(&tag, &format!("{tag} hidden=\"1\""));
+            }
+            data = xml.into_bytes();
+        }
+        z.add_file(&e.name, &data, &Default::default()).unwrap();
+    }
+    z.finish(b"")
+}
+
+#[test]
+fn rows_a_filter_hides_are_told() {
+    let rows: Vec<Vec<&str>> = vec![
+        vec!["이름", "우편번호", "주소"],
+        vec!["김민준", "06234", "서울특별시 강남구 테헤란로 123"],
+        vec!["이서연", "48058", "부산광역시 해운대구 센텀중앙로 79"],
+        vec!["박도윤", "35242", "대전광역시 서구 둔산로 100"],
+    ];
+    let v = read(&filtered(&rows, &[3, 4]), "{\"name\":\"a.xlsx\"}");
+    assert_eq!(n(&v, "records"), 3);
+    assert_eq!(rules(&v), vec![("hidden-rows".to_string(), 0)]);
+    let f = &jv::arr_of(&v, "findings")[0];
+    assert_eq!(s(f, "severity"), "medium");
+    assert!(s(f, "message").contains("2줄") && s(f, "message").contains("3, 4행"), "{}", s(f, "message"));
+    let v = read(&filtered(&rows, &[]), "{\"name\":\"a.xlsx\"}");
+    assert_eq!(rules(&v), vec![]);
+    // Excel 2003 XML
+    let row = |r: &Vec<&str>, off: &str| format!("<Row{off}>{}</Row>", r.iter().map(|c| format!("<Cell><Data ss:Type=\"String\">{c}</Data></Cell>")).collect::<String>());
+    let xml = format!(
+        "<?xml version=\"1.0\"?>\n<Workbook xmlns=\"urn:schemas-microsoft-com:office:spreadsheet\" xmlns:ss=\"urn:schemas-microsoft-com:office:spreadsheet\"><Worksheet ss:Name=\"주소\"><Table>{}{}{}{}</Table></Worksheet></Workbook>",
+        row(&rows[0], ""),
+        row(&rows[1], ""),
+        row(&rows[2], " ss:Hidden=\"1\""),
+        row(&rows[3], " ss:Index=\"6\" ss:Hidden=\"1\"")
+    );
+    let v = read(xml.as_bytes(), "{\"name\":\"a.xls\"}");
+    assert_eq!(rules(&v), vec![("hidden-rows".to_string(), 0)]);
+    assert!(s(&jv::arr_of(&v, "findings")[0], "message").contains("3, 6행"));
+}

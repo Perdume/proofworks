@@ -54,8 +54,10 @@
 |---|---|---|
 | `no-address` | high | 주소 열을 찾지 못했다(주소가 든 열을 고른다) |
 | `no-labels` | high | 인쇄할 주소가 하나도 없다 |
+| `too-many-rows` | high | 한 번에 읽는 20,000줄을 넘어 뒤의 줄이 빠졌다 |
 | `overflow` | high | 가장 작은 글자로도 칸에 다 들어가지 않아 일부가 잘린다 |
 | `missing-address` | medium | 주소가 비어 라벨을 만들지 않은 줄 |
+| `hidden-rows` | medium | 엑셀에서 숨기거나 필터로 거른 줄도 인쇄한다(몇 행인지 알림) |
 | `address-parts` | medium | 주소의 일부가 다른 열(`시도`, `건물번호`, `동`, `호`)에 있고 찍는 주소에는 없다 |
 | `old-postcode` | medium | 옛 6자리 우편번호(2015년 8월부터 5자리) |
 | `bad-postcode` | medium | 우편번호 모양이 아니거나 없는 번호(앞 두 자리가 시·도에 없음) |

@@ -96,6 +96,10 @@ pub struct List {
     pub parts: Vec<String>,
     /// How many of `records` miss it.
     pub parts_missing: usize,
+    /// Rows past the most a list may have ([`crate::table::MAX_ROWS`]).
+    pub cut: usize,
+    /// The rows of `records` that Excel does not show.
+    pub hidden: Vec<usize>,
 }
 
 fn squash(s: &str) -> String {
@@ -522,5 +526,6 @@ pub fn list(table: &Table, header: Option<bool>, chosen: &[(Field, Option<usize>
     let columns = columns(table, header);
     let (records, skipped) = records(table, header, &mapping);
     let (parts, parts_missing) = if header { parts(table, &mapping, &records) } else { Default::default() };
-    List { header, header_row, columns, mapping, records, skipped, parts, parts_missing }
+    let hidden = records.iter().map(|r| r.row).filter(|n| table.hidden.binary_search(n).is_ok()).collect();
+    List { header, header_row, columns, mapping, records, skipped, parts, parts_missing, cut: table.cut, hidden }
 }

@@ -3,7 +3,8 @@
 #
 # verify (quick, no network, no LibreOffice; about 40 s cold on 4 vCPU):
 #   hygiene  unsafe code only in src/wasm.rs (the WASM exports); the bundle's
-#            zero-external-dependency rule is checked by the root Makefile
+#            zero-external-dependency rule is checked by the root Makefile; src/hidden.rs is
+#            the file crates/labelprint has
 #   test     cargo test --release:
 #            - fixtures: 7 scenarios from research/mailmerge/make_fixtures.py (an .xlsx with a
 #              hidden first sheet and a title row, a CP949 CSV, UTF-16 tab text, a UTF-8 BOM
@@ -54,6 +55,7 @@ hygiene:
 	@! grep -rln 'allow(unsafe_code)' src --include=*.rs | grep -vx 'src/wasm.rs' || { echo 'mailmerge: unsafe allowed outside src/wasm.rs'; exit 1; }
 	@! grep -rn 'unsafe' src --include=*.rs | grep -v '^src/wasm.rs' | grep -v 'deny(unsafe_code)\|forbid(unsafe_code)' || { echo 'mailmerge: unsafe outside src/wasm.rs'; exit 1; }
 	@cmp -s src/cli_std.rs $(ROOT)/scripts/cli_std.rs || { echo 'mailmerge: src/cli_std.rs differs from scripts/cli_std.rs'; exit 1; }
+	@cmp -s src/hidden.rs ../labelprint/src/hidden.rs || { echo 'mailmerge: src/hidden.rs differs from crates/labelprint/src/hidden.rs'; exit 1; }
 	@echo 'mailmerge: unsafe code only in src/wasm.rs (WASM exports)'
 
 test:

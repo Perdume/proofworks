@@ -4,7 +4,8 @@
 # verify (quick, no network; needs python3 and node; about 40 s on 4 vCPU warm):
 #   hygiene    deny(unsafe_code) in lib.rs; `unsafe` only in src/wasm.rs (the exported
 #              functions; the printout's CSP token 'unsafe-inline' is not code); bundle
-#              depends on workspace crates only (root Makefile)
+#              depends on workspace crates only (root Makefile); src/hidden.rs is the file
+#              crates/mailmerge has
 #   test       cargo test --release:
 #              - address lists: .xlsx written by openpyxl, the same saved by LibreOffice
 #                as .xls (BIFF8), CP949 CSV, UTF-16 pasted TSV, an HTML table named .xls,
@@ -54,6 +55,7 @@ verify: hygiene test wasm dist node
 hygiene:
 	@grep -qx '#!\[deny(unsafe_code)\]' src/lib.rs || { echo 'labelprint: src/lib.rs lacks #![deny(unsafe_code)]'; exit 1; }
 	@test "$$(grep -rlP '\bunsafe\b(?!-)' src --include=*.rs)" = "src/wasm.rs" || { echo 'labelprint: unsafe outside src/wasm.rs'; exit 1; }
+	@cmp -s src/hidden.rs ../mailmerge/src/hidden.rs || { echo 'labelprint: src/hidden.rs differs from crates/mailmerge/src/hidden.rs'; exit 1; }
 	@echo 'labelprint: deny(unsafe_code), unsafe only in the wasm exports'
 
 test:

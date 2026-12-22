@@ -17,6 +17,7 @@
 
 pub mod check;
 pub mod fields;
+pub mod hidden;
 pub mod html;
 pub mod jv;
 pub mod layout;

@@ -6,6 +6,8 @@
 //! The result keeps each row's number as the spreadsheet shows it, so a note can say
 //! "7행" and the person finds the row.
 
+use crate::hidden;
+
 /// The input as read, before columns are chosen.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Table {
@@ -21,6 +23,24 @@ pub struct Table {
     pub rows: Vec<(usize, Vec<String>)>,
     /// Columns with somebody else's details, by a row above the headings (`보내는 분`).
     pub others: Vec<usize>,
+    /// Rows past [`MAX_ROWS`], not read.
+    pub cut: usize,
+    /// The numbers of rows a workbook does not show (left out by a filter, or hidden).
+    pub hidden: Vec<usize>,
+}
+
+impl Table {
+    /// Take row `n`, if there is something in it.
+    fn push(&mut self, n: usize, cells: Vec<String>) {
+        if cells.iter().all(|c| c.is_empty()) {
+            return;
+        }
+        if self.rows.len() < MAX_ROWS {
+            self.rows.push((n, cells));
+        } else {
+            self.cut += 1;
+        }
+    }
 }
 
 /// Biggest input read (bytes).
@@ -71,25 +91,21 @@ pub fn decode(bytes: &[u8]) -> (String, &'static str) {
     (t.strip_prefix('\u{feff}').map(str::to_string).unwrap_or(t), name)
 }
 
-fn keep(rows: &mut Vec<(usize, Vec<String>)>, n: usize, cells: Vec<String>) {
-    if rows.len() < MAX_ROWS && cells.iter().any(|c| !c.is_empty()) {
-        rows.push((n, cells));
-    }
-}
-
 fn open_text(bytes: &[u8], lower: &str) -> Table {
     let (text, encoding) = decode(bytes);
-    let mut rows = Vec::new();
+    let mut t = Table { encoding, ..Table::default() };
     let tabbed = text.lines().any(|l| l.contains('\t'));
     if tabbed || lower.ends_with(".tsv") {
+        t.format = "tsv";
         for (i, line) in text.lines().enumerate() {
-            keep(&mut rows, i + 1, line.split('\t').map(|c| unquote(c.trim())).collect());
+            t.push(i + 1, line.split('\t').map(|c| unquote(c.trim())).collect());
         }
-        return Table { format: "tsv", encoding, rows, ..Table::default() };
+        return t;
     }
     let commas = text.lines().filter(|l| !l.trim().is_empty()).take(20).filter(|l| l.contains(',')).count();
     let lines = text.lines().filter(|l| !l.trim().is_empty()).take(20).count();
     if lower.ends_with(".csv") || (lines > 0 && commas * 2 > lines && !lower.ends_with(".txt")) {
+        t.format = "csv";
         let doc = csvguard::parse(text.as_bytes());
         // a record's row number: count the line breaks before it (a quoted field may hold
         // some), which csvguard keeps in the field bytes
@@ -97,15 +113,16 @@ fn open_text(bytes: &[u8], lower: &str) -> Table {
         for r in doc.rows() {
             let cells: Vec<String> = r.iter().map(|f| String::from_utf8_lossy(f).trim().to_string()).collect();
             let breaks: usize = r.iter().map(|f| f.iter().filter(|&&b| b == b'\n').count()).sum();
-            keep(&mut rows, n, cells);
+            t.push(n, cells);
             n += 1 + breaks;
         }
-        return Table { format: "csv", encoding, rows, ..Table::default() };
+        return t;
     }
+    t.format = "lines";
     for (i, line) in text.lines().enumerate() {
-        keep(&mut rows, i + 1, vec![line.trim().to_string()]);
+        t.push(i + 1, vec![line.trim().to_string()]);
     }
-    Table { format: "lines", encoding, rows, ..Table::default() }
+    t
 }
 
 fn unquote(s: &str) -> String {
@@ -115,11 +132,8 @@ fn unquote(s: &str) -> String {
     }
 }
 
-fn pick(
-    sheets: &[(String, bool)],
-    sheet: Option<usize>,
-    mut grid: impl FnMut(usize) -> Result<Vec<(usize, Vec<String>)>, String>,
-) -> Result<(usize, Vec<(usize, Vec<String>)>), String> {
+/// The sheet to read (`sheet`, or the first shown one with something in it) and its table.
+fn pick(sheets: &[(String, bool)], sheet: Option<usize>, mut grid: impl FnMut(usize) -> Result<Table, String>) -> Result<(usize, Table), String> {
     if sheets.is_empty() {
         return Err(String::from("엑셀 파일에 시트가 없어요"));
     }
@@ -133,14 +147,14 @@ fn pick(
         if !*shown {
             continue;
         }
-        let g = grid(i)?;
-        if !g.is_empty() {
-            return Ok((i, g));
+        let t = grid(i)?;
+        if !t.rows.is_empty() {
+            return Ok((i, t));
         }
         first_shown.get_or_insert(i);
     }
     match first_shown {
-        Some(i) => Ok((i, Vec::new())),
+        Some(i) => Ok((i, Table::default())),
         None => Err(String::from("엑셀 파일에 보이는 시트가 없어요")),
     }
 }
@@ -182,19 +196,15 @@ fn open_xlsx(bytes: &[u8], sheet: Option<usize>) -> Result<Table, String> {
     let wb = xlsxread::Workbook::open(&get).map_err(|e| bad(&e.to_string()))?;
     let infos: Vec<(String, bool)> =
         wb.sheets().iter().map(|s| (s.name.clone(), s.state == xlsxread::SheetState::Visible)).collect();
-    let (i, rows) = pick(
-        &infos,
-        sheet,
-        |i| {
-            let t = wb.read(i).map_err(|e| bad(&e.to_string()))?;
-            let mut rows = Vec::new();
-            for (r, row) in t.rows.iter().enumerate() {
-                keep(&mut rows, r + 1, cells(row.iter().map(|c| c.display.as_str())));
-            }
-            Ok(rows)
-        },
-    )?;
-    Ok(Table { format: "xlsx", sheets: infos.into_iter().map(|s| s.0).collect(), sheet: i, encoding: "", rows, ..Table::default() })
+    let (sheet, t) = pick(&infos, sheet, |i| {
+        let mut t = Table::default();
+        for (r, row) in wb.read(i).map_err(|e| bad(&e.to_string()))?.rows.iter().enumerate() {
+            t.push(r + 1, cells(row.iter().map(|c| c.display.as_str())));
+        }
+        t.hidden = wb.sheet_part(i).and_then(get).map(hidden::xlsx).unwrap_or_default().iter().map(|r| r + 1).collect();
+        Ok(t)
+    })?;
+    Ok(Table { format: "xlsx", sheets: infos.into_iter().map(|s| s.0).collect(), sheet, ..t })
 }
 
 fn open_xls(bytes: &[u8], sheet: Option<usize>) -> Result<Table, String> {
@@ -206,17 +216,13 @@ fn open_xls(bytes: &[u8], sheet: Option<usize>) -> Result<Table, String> {
     })?;
     let infos: Vec<(String, bool)> =
         wb.sheets().iter().map(|s| (s.name.clone(), s.state == xlslegacy::SheetState::Visible)).collect();
-    let (i, rows) = pick(
-        &infos,
-        sheet,
-        |i| {
-            let t = wb.read(i).map_err(|e| format!("옛 엑셀 파일(.xls)의 시트를 읽지 못했어요 ({e})"))?;
-            let mut rows = Vec::new();
-            for (r, row) in t.rows.iter().enumerate() {
-                keep(&mut rows, r + 1, cells(row.iter().map(|c| c.display.as_str())));
-            }
-            Ok(rows)
-        },
-    )?;
-    Ok(Table { format: "xls", sheets: infos.into_iter().map(|s| s.0).collect(), sheet: i, encoding: "", rows, ..Table::default() })
+    let (sheet, t) = pick(&infos, sheet, |i| {
+        let mut t = Table::default();
+        for (r, row) in wb.read(i).map_err(|e| format!("옛 엑셀 파일(.xls)의 시트를 읽지 못했어요 ({e})"))?.rows.iter().enumerate() {
+            t.push(r + 1, cells(row.iter().map(|c| c.display.as_str())));
+        }
+        t.hidden = hidden::xls(bytes, i).iter().map(|r| r + 1).collect();
+        Ok(t)
+    })?;
+    Ok(Table { format: "xls", sheets: infos.into_iter().map(|s| s.0).collect(), sheet, ..t })
 }
