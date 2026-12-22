@@ -110,14 +110,26 @@ async function ensureLoaded() {
   return eng;
 }
 
+// no result file is made while a list is being read (the sheet chosen for the old list would
+// be applied to the new one) or while another file is being made
+let busy = 0;
+function hold(by) {
+  busy += by;
+  for (const b of [$('get-xlsx'), $('get-csv')]) b.disabled = busy > 0;
+}
+
 async function readList(name, data, pasted) {
+  // without bytes the engine would describe the list it has
+  if (!data.length) { status('load-status', '빈 파일이에요.', true); return; }
   status('load-status', '명단을 읽는 중…');
-  sheet = null; headerRow = null;
+  hold(1);
   try {
     const eng = await getEngine();
     const r = await eng.call('load', data.slice(), { name, pasted });
+    // the engine keeps the list it had, so its sheet and header row stay chosen too
     if (r.meta.error) { status('load-status', r.meta.error, true); return; }
     source = { name, data, pasted };
+    sheet = null; headerRow = null;
     loadedOn = eng;
     showList(r.meta);
     status('load-status', '');
@@ -127,16 +139,19 @@ async function readList(name, data, pasted) {
     scheduleMerge(0);
   } catch (e) {
     status('load-status', '명단을 읽지 못했어요: ' + e.message, true);
+  } finally {
+    hold(-1);
   }
 }
 
 async function relist() {
-  const opts = {};
+  const opts = {}, of = source;
   if (sheet !== null) opts.sheet = sheet;
   if (headerRow !== null) opts.header_row = headerRow;
   try {
     const eng = await ensureLoaded();
     const r = await eng.call('load', EMPTY.slice(), opts);
+    if (of !== source) return; // another list was read meanwhile
     if (r.meta.error) { status('load-status', r.meta.error, true); return; }
     showList(r.meta);
     scheduleMerge(0);
@@ -239,7 +254,7 @@ function render() {
 async function download(target) {
   const o = { ...opts(), target, preview: 0 };
   $('status').dataset.opts = JSON.stringify(o);
-  for (const b of [$('get-xlsx'), $('get-csv')]) b.disabled = true;
+  hold(1);
   status('status', '파일을 만드는 중…');
   try {
     const eng = await ensureLoaded();
@@ -251,7 +266,7 @@ async function download(target) {
   } catch (e) {
     status('status', '파일을 만들지 못했어요: ' + e.message, true);
   } finally {
-    for (const b of [$('get-xlsx'), $('get-csv')]) b.disabled = false;
+    hold(-1);
   }
 }
 

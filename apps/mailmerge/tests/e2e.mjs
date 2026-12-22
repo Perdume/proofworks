@@ -2,7 +2,8 @@
 // list, build a message with the column chips and a particle chip, download it and compare
 // with the CLI byte for byte; then the offered fix (an emoji and a one-form particle), another
 // header row, an e-mail list with a subject and a CSV download, a table pasted from Excel,
-// and the copy button. Fails on any network request, console error or page error.
+// the copy button, and files that cannot be read after a sheet was chosen. Fails on any
+// network request, console error or page error.
 // usage: node e2e.mjs <dist dir> <mailmerge binary> <fixtures dir> [screenshot dir]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,6 +22,10 @@ const cliMake = (file, opts, out) => {
   catch (e) { throw new Error(String(e.stderr)); }
 };
 const check = (cond, what) => { if (!cond) throw new Error(what); };
+// a workbook as Excel 2003 XML, one sheet per entry
+const workbook = (sheets) => '<?xml version="1.0"?>\n<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
+  + Object.entries(sheets).map(([name, rows]) => `<Worksheet ss:Name="${name}"><Table>${rows.map((r) => `<Row>${r.map((c) => `<Cell><Data ss:Type="String">${c}</Data></Cell>`).join('')}</Row>`).join('')}</Table></Worksheet>`).join('')
+  + '</Workbook>';
 // a UTF-8 locale, or Chromium on Linux cannot open Korean file names and names downloads "download"
 const browser = await chromium.launch({ env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } });
 let downloads = 0, steps = 0;
@@ -46,6 +51,7 @@ for (const edition of ['mailmerge.html', 'mailmerge.artifact.html']) {
     check(dl.suggestedFilename() === want, `file name ${dl.suggestedFilename()}, want ${want}`);
     await until(() => document.querySelector('#status').textContent.startsWith('받았어요'));
     downloads++;
+    return fs.readFileSync(got);
   };
 
   // 1. a class list: hidden first sheet, title row; chips build the message
@@ -117,6 +123,29 @@ for (const edition of ['mailmerge.html', 'mailmerge.artifact.html']) {
   check((await texts())[1] === 'KT로 가요', 'KT');
   await page.click('#msgs .copy');
   await until(() => document.querySelector('#msgs .copy').textContent !== '복사');
+  steps++;
+
+  // 6. a file that cannot be read changes nothing: the result still holds the sheet on screen
+  const classes = path.join(tmp, '반별 명단.xls');
+  fs.writeFileSync(classes, workbook({
+    '1반': [['이름', '휴대폰'], ['김민수', '010-1111-2222'], ['이서연', '010-3333-4444']],
+    '3반': [['3반 명단'], ['이름', '휴대폰'], ['박지호', '010-5555-6666'], ['정다솔', '010-7777-8888']],
+  }));
+  await page.setInputFiles('#in', classes);
+  await until(() => document.querySelector('#file-line').textContent.includes('‘1반’'));
+  await page.selectOption('#sheet', '1');
+  await until(() => document.querySelector('#file-line').textContent.includes('‘3반’'));
+  await page.fill('#tpl', '3반 {이름}이/가 가요');
+  await firstText('3반 박지호가 가요');
+  for (const [name, bytes, why] of [['안내문.pdf', '%PDF-1.7\n\0\0\0\0', '표가 든 파일이 아니에요'], ['빈 명단.csv', '', '빈 파일이에요']]) {
+    await page.setInputFiles('#in', { name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
+    await until((w) => document.querySelector('#load-status').textContent.includes(w), why);
+    check((await page.textContent('#file-line')).includes('반별 명단.xls · 시트 ‘3반’') && (await texts())[0] === '3반 박지호가 가요', `${name}: the page keeps the list`);
+    const saved = await download('#get-csv', classes, '반별 명단 문구.csv');
+    check(saved.toString().includes('3반 박지호가 가요') && !saved.toString().includes('김민수'), `after ${name}: ${saved}`);
+  }
+  await page.fill('#tpl', '3반 {이름}은/는 와요');
+  await firstText('3반 박지호는 와요');
   steps++;
 
   check(requests.length === 0, `${edition}: network requests: ${requests.join(', ')}`);
