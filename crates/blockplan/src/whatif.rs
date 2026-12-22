@@ -1,14 +1,15 @@
 //! What one change of the settings would buy (바꿔 보기): one more section of a course, one
-//! more student in each of its sections, one more classroom in a block, or, where a course's
-//! teachers are listed and none of them could teach one more section where its left-out
-//! students are free, one more section for one of them or one more teacher of the course;
-//! each tried alone.
+//! more student in each of its sections, one more classroom in a block, one more of the
+//! special rooms some courses share (a lab), or, where a course's teachers are listed and
+//! none of them could teach one more section where its left-out students are free, one more
+//! section for one of them or one more teacher of the course; each tried alone.
 //!
 //! The changes are picked from the plan on screen: a course with choices left out whose
 //! sections are all open (one more section, with the room and the teacher it needs) or full
 //! (one more student each), or that may open more but has no teacher for them (one more
 //! teacher, or a teacher's section), a block whose classrooms are all in use where such a
-//! course may go (one more room). The settings as
+//! course may go (one more room), special rooms all in use in a block where such a course
+//! may go (one more of them). The settings as
 //! they are get the same search time first, from the plan on screen, and each change is
 //! solved from the best plan of the unchanged settings found so far, so a change is credited
 //! only with what it adds to searching longer: a plan that does not use its change is a plan
@@ -25,7 +26,7 @@
 
 use blockmodel::json::{self, Value};
 use blockmodel::model::{MAX_NUMBER, MAX_TEACHERS};
-use blockmodel::{Model, Plan, check};
+use blockmodel::{Model, Plan, Rule, check};
 
 use crate::explain::Load;
 use crate::solve::{SolveOptions, Status, solve};
@@ -103,6 +104,13 @@ pub enum Change {
         /// Its classrooms now.
         from: u32,
     },
+    /// One more of the special rooms a `rooms` rule's courses share (in every block).
+    Lab {
+        /// Rule index.
+        rule: usize,
+        /// Its rooms now.
+        from: u32,
+    },
 }
 
 impl Change {
@@ -118,7 +126,7 @@ impl Change {
         };
         match self {
             Change::Seat { .. } => 0,
-            Change::Room { .. } => 1,
+            Change::Room { .. } | Change::Lab { .. } => 1,
             Change::Section { room: r, staff: s, .. } => 2 + room(r) + s.map_or(0, staff),
             Change::Teacher { staff: s, room: r, .. } => 1 + staff(s) + room(r),
         }
@@ -127,12 +135,13 @@ impl Change {
     /// Short code: the kind, then what it comes with: `"seat"`, `"room"`, `"section"`,
     /// `"section_room"`, `"section_load"` (a teacher's section more), `"section_teacher"` (a
     /// new teacher), `"section_room_load"`, `"section_room_teacher"`, `"load"`, `"teacher"`,
-    /// `"load_room"` or `"teacher_room"`.
+    /// `"load_room"`, `"teacher_room"` or `"lab"`.
     pub fn code(self) -> &'static str {
         use Staff::{More, New};
         match self {
             Change::Seat { .. } => "seat",
             Change::Room { .. } => "room",
+            Change::Lab { .. } => "lab",
             Change::Section { room: None, staff: None, .. } => "section",
             Change::Section { room: Some(_), staff: None, .. } => "section_room",
             Change::Section { room: None, staff: Some(More { .. }), .. } => "section_load",
@@ -174,16 +183,25 @@ impl Change {
             Change::Room { block, from } => {
                 format!("{} 블록 교실 하나 더 ({from}개 → {}개)", m.blocks[block].id, from + 1)
             }
+            Change::Lab { rule, from } => format!("{} 하나 더 ({from}개 → {}개)", lab_name(m, rule), from + 1),
         }
     }
 }
 
-/// Fields set on one course, block or teacher of the project JSON.
+/// The name of rule `rule`'s special rooms.
+fn lab_name(m: &Model, rule: usize) -> &str {
+    match m.rules.get(rule) {
+        Some(Rule::Rooms { name, .. }) => name,
+        _ => "특별실",
+    }
+}
+
+/// Fields set on one course, block, teacher or rule of the project JSON.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Part {
-    /// `"courses"`, `"blocks"` or `"teachers"`.
+    /// `"courses"`, `"blocks"`, `"teachers"` or `"rules"`.
     pub list: &'static str,
-    /// The course's, block's or teacher's id.
+    /// The course's, block's or teacher's id, or the special rooms' name (a rule's).
     pub id: String,
     /// The fields and their new values.
     pub set: Vec<(String, Value)>,
@@ -199,7 +217,7 @@ pub struct Edit {
 
 impl Edit {
     /// As JSON: `[{"course": id, "set": {...}}, {"block": id, "set": {...}}, {"teacher":
-    /// id, "set": {...}}]`.
+    /// id, "set": {...}}, {"rule": name, "set": {...}}]`.
     pub fn to_value(&self) -> Value {
         Value::Arr(
             self.parts
@@ -208,6 +226,7 @@ impl Edit {
                     let key = match p.list {
                         "courses" => "course",
                         "blocks" => "block",
+                        "rules" => "rule",
                         _ => "teacher",
                     };
                     json::obj([(key, json::s(&p.id)), ("set", Value::Obj(p.set.clone()))])
@@ -239,10 +258,15 @@ fn set(v: &mut Value, part: &Part) {
         }
     }
     let Some((_, Value::Arr(items))) = fields.iter_mut().find(|(k, _)| k == part.list) else { return };
+    // a rule is the `rooms` rule of that name
+    let key = if part.list == "rules" { "name" } else { "id" };
     for item in items.iter_mut() {
+        if part.list == "rules" && item.get("type") != Some(&json::s("rooms")) {
+            continue;
+        }
         let id = match &*item {
             Value::Str(s) => s.clone(),
-            Value::Obj(_) => match item.get("id") {
+            Value::Obj(_) => match item.get(key) {
                 Some(Value::Str(s)) => s.clone(),
                 _ => continue,
             },
@@ -353,6 +377,12 @@ pub fn edit(project: &Value, m: &Model, ch: Change) -> Result<(Edit, Model), Str
             let changed = read(&e)?;
             Ok((e, changed))
         }
+        Change::Lab { rule, from } => {
+            let set = vec![(String::from("rooms"), json::int(from + 1))];
+            let e = Edit { parts: vec![Part { list: "rules", id: lab_name(m, rule).to_string(), set }] };
+            let changed = read(&e)?;
+            Ok((e, changed))
+        }
     }
 }
 
@@ -369,7 +399,9 @@ pub fn edit(project: &Value, m: &Model, ch: Change) -> Result<(Edit, Model), Str
 ///   its teachers could teach one more in that block (with its room, when they are full);
 /// - one more student in each section of such a course when one of its sections is full;
 /// - one more classroom in a block whose rooms are all in use, where a course with choices
-///   left out may go.
+///   left out may go;
+/// - one more of the special rooms a `rooms` rule's courses share, when they are all in use
+///   in a block where one of its courses with choices left out may go.
 pub fn candidates(m: &Model, plan: &Plan, limit: usize) -> Vec<Change> {
     let (nc, nb, nt) = (m.courses.len(), m.blocks.len(), m.teachers.len());
     let load = Load::new(m, plan);
@@ -451,6 +483,18 @@ pub fn candidates(m: &Model, plan: &Plan, limit: usize) -> Vec<Change> {
         let may: usize = (0..nc).filter(|&c| m.courses[c].blocks.contains(&b)).map(|c| left[c].len()).sum();
         if may > 0 {
             out.push((may, out.len(), Change::Room { block: b, from: rooms }));
+        }
+    }
+    for (i, r) in m.rules.iter().enumerate() {
+        let Rule::Rooms { courses, rooms, .. } = r else { continue };
+        if *rooms >= MAX_NUMBER {
+            continue;
+        }
+        let in_use = |b: usize| courses.iter().map(|&c| load.k[c][b]).sum::<u32>() >= *rooms;
+        let may: usize =
+            courses.iter().filter(|&&c| m.courses[c].blocks.iter().any(|&b| in_use(b))).map(|&c| left[c].len()).sum();
+        if may > 0 {
+            out.push((may, out.len(), Change::Lab { rule: i, from: *rooms }));
         }
     }
     out.sort_by(|x, y| y.0.cmp(&x.0).then(x.2.rank().cmp(&y.2.rank())).then(x.1.cmp(&y.1)));
@@ -855,6 +899,16 @@ pub fn effect(t: &Trial) -> String {
             format!("{}명인 {} 반 {k}개", from + 1, m.courses[course].id)
         }
         Change::Room { block, .. } => in_block(block),
+        Change::Lab { rule, from } => {
+            let Some(Rule::Rooms { courses, .. }) = m.rules.get(rule) else { return String::new() };
+            let more: Vec<&str> = (0..m.blocks.len())
+                .filter(|&b| {
+                    plan.sections.iter().filter(|s| s.block == b && courses.contains(&s.course)).count() > from as usize
+                })
+                .map(|b| m.blocks[b].id.as_str())
+                .collect();
+            format!("{} 반이 {}개인 블록: {}", lab_name(m, rule), from + 1, more.join(", "))
+        }
     }
 }
 

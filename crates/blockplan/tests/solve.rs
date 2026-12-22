@@ -250,3 +250,69 @@ fn nothing_found_in_no_time() {
     assert_eq!(s.status, Status::NotFound);
     assert!(s.plan.is_none() && seen.is_empty());
 }
+
+#[test]
+fn special_rooms_are_kept() {
+    // 240 students in 6 blocks of 10 rooms; the four sciences share 2 labs, 프로그래밍 the
+    // one computer room.
+    let p = project_for(&kids(5, 240, 5), 6, 10);
+    let free = p.model.clone();
+    let mut m = p.model.clone();
+    let idx = |names: &[&str]| -> Vec<usize> {
+        let mut v: Vec<usize> = names.iter().map(|n| m.course_index(n).unwrap()).collect();
+        v.sort_unstable();
+        v
+    };
+    let science = idx(&["물리학", "화학", "생명과학", "지구과학"]);
+    let computer = idx(&["프로그래밍"]);
+    m.rules.push(blockmodel::Rule::Rooms { name: String::from("과학실"), courses: science.clone(), rooms: 2 });
+    m.rules.push(blockmodel::Rule::Rooms { name: String::from("컴퓨터실"), courses: computer.clone(), rooms: 1 });
+    m.validate().unwrap();
+    let per_block = |plan: &blockmodel::Plan, of: &[usize]| -> Vec<usize> {
+        (0..m.blocks.len())
+            .map(|b| plan.sections.iter().filter(|s| s.block == b && of.contains(&s.course)).count())
+            .collect()
+    };
+    let (a, seen) = run(&free, polls(3000));
+    sound(&free, &a, &seen);
+    let before = per_block(a.plan.as_ref().unwrap(), &science);
+    let (s, seen) = run(&m, polls(3000));
+    sound(&m, &s, &seen);
+    let plan = s.plan.as_ref().unwrap();
+    let after = per_block(plan, &science);
+    assert!(after.iter().all(|&k| k <= 2), "{after:?}");
+    assert!(per_block(plan, &computer).iter().all(|&k| k <= 1));
+    // the sciences need more sections than 2 labs in 6 blocks hold: the bound says so
+    let b = blockmodel::bound(&m).unwrap();
+    let words = b.messages(&m);
+    assert!(words.iter().any(|w| w.starts_with("과학실 2개를 함께 쓰는 ")), "{words:?}");
+    assert!(b.drops <= s.cost.unwrap());
+    println!(
+        "special rooms: science sections per block {before:?} without labs, {after:?} with 2 labs; left out {} → {} (bound {})",
+        a.cost.unwrap(),
+        s.cost.unwrap(),
+        b.drops
+    );
+    assert!(before.iter().any(|&k| k > 2), "the free plan would not need the labs: {before:?}");
+    // the workbook's 점검 sheet names each special room and its use, block by block
+    let q = blockplan::project::Project { model: m.clone(), ..p.clone() };
+    let book = blockplan::table::xlsx_sheets(&blockplan::export::xlsx(&q, plan, &[], None)).unwrap();
+    let rows = &book.iter().find(|s| s.0 == "점검").unwrap().1;
+    let labs: Vec<&str> = rows.iter().filter(|r| r[0] == "특별실").map(|r| r[1].as_str()).collect();
+    let names = |of: &[usize]| of.iter().map(|&c| m.courses[c].id.as_str()).collect::<Vec<_>>().join(", ");
+    let used = |of: &[usize]| {
+        per_block(plan, of)
+            .iter()
+            .enumerate()
+            .map(|(b, k)| format!("{} {k}", m.blocks[b].id))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    assert_eq!(
+        labs,
+        [
+            format!("과학실 2개: {} (블록마다 쓰는 반: {})", names(&science), used(&science)),
+            format!("컴퓨터실 1개: 프로그래밍 (블록마다 쓰는 반: {})", used(&computer)),
+        ]
+    );
+}

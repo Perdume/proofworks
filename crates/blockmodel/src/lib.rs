@@ -8,8 +8,9 @@
 //! who is free in that block, and no block needs more rooms than it has.
 //!
 //! - [`Model`]: blocks (with kinds such as "3학점" and room counts), courses (section size,
-//!   number of sections, allowed blocks), teachers (courses, load), students' choices and
-//!   `apart` rules. Read from and written to JSON.
+//!   number of sections, allowed blocks), teachers (courses, load), students' choices,
+//!   `apart` rules and special rooms some courses share (`rooms` rules). Read from and
+//!   written to JSON.
 //! - [`encode()`]: the model as a weighted partial MaxSAT instance ([`Wcnf`], DIMACS WCNF)
 //!   whose cost is the number of choices left out; [`decode()`] turns solver bits into a
 //!   [`Plan`] (sections with teachers and students).

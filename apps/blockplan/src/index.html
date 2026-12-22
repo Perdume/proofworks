@@ -64,10 +64,14 @@
     <p class="hint-p">반 수를 비우면 신청 인원과 최대 인원으로 정해요. 블록 칸을 끄면 그 블록에는 두지 않아요(📌 하나만 켜면 그 블록에 고정).</p>
     <div class="scroll"><table class="form-t" id="courses-t"></table></div>
     <details class="tech" id="more">
-      <summary>규칙 더하기: 같은 블록에 두지 않을 과목, 교사</summary>
+      <summary>규칙 더하기: 같은 블록에 두지 않을 과목, 특별실, 교사</summary>
       <label class="block-l">같은 블록에 두지 않을 과목 (한 줄에 한 묶음, 과목 이름을 쉼표로)
-        <textarea id="apart" rows="3" placeholder="예: 물리학, 화학 (실험실을 같이 써요)"></textarea></label>
+        <textarea id="apart" rows="3" placeholder="예: 음악 연주, 미술 창작 (같은 강사가 가르쳐요)"></textarea></label>
       <p class="status" id="apart-status" role="status"></p>
+      <label class="block-l">특별실 (한 줄에 하나: 이름 수: 그 방에서 하는 과목들)
+        <textarea id="labs" rows="3" placeholder="예: 과학실 2: 물리학, 화학, 생명과학, 지구과학&#10;컴퓨터실 1: 프로그래밍, 인공지능 기초"></textarea></label>
+      <p class="hint-p">한 블록에서 이 과목들의 반은 모두 합쳐 특별실 수까지만 열어요. 특별실도 블록의 교실 수에 들어가요.</p>
+      <p class="status" id="labs-status" role="status"></p>
       <label class="block-l">교사 (한 줄에 한 명: 이름 [탭] 가르칠 수 있는 과목들 [탭] 최대 반 수)
         <textarea id="teachers" rows="4" placeholder="예: 김교사&#9;물리학, 화학&#9;4"></textarea></label>
       <p class="hint-p">교사를 적은 과목은 그 교사들 중 한 명이 맡고, 한 교사는 한 블록에 한 반만 맡아요. 교사를 적지 않은 과목은 교사를 따지지 않아요.</p>

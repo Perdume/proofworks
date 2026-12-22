@@ -25,6 +25,7 @@ const TOKENS: &[&str] = &[
     "false",
     "\"A\"",
     "\"apart\"",
+    "\"rooms\"",
     "\"sections\"",
     "\"per_block\"",
     "\"min\"",
@@ -289,6 +290,13 @@ fn bad_models_in_code() {
     bad.push(edit(&|m| m.rules.push(Rule::Apart(vec![0]))));
     bad.push(edit(&|m| m.rules.push(Rule::Apart(vec![0, 99]))));
     bad.push(edit(&|m| m.rules.push(Rule::Apart(vec![1, 0]))));
+    let lab = |courses: Vec<usize>, rooms: u32, name: &str| Rule::Rooms { name: String::from(name), courses, rooms };
+    bad.push(edit(&|m| m.rules.push(lab(vec![], 1, "과학실"))));
+    bad.push(edit(&|m| m.rules.push(lab(vec![0, 99], 1, "과학실"))));
+    bad.push(edit(&|m| m.rules.push(lab(vec![1, 0], 1, "과학실"))));
+    bad.push(edit(&|m| m.rules.push(lab(vec![0], 0, "과학실"))));
+    bad.push(edit(&|m| m.rules.push(lab(vec![0], 100_001, "과학실"))));
+    bad.push(edit(&|m| m.rules.push(lab(vec![0], 1, " "))));
     assert!(base.validate().is_ok());
     for (i, m) in bad.iter().enumerate() {
         assert!(m.validate().is_err(), "bad model {i} passes validate");

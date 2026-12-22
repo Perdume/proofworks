@@ -253,6 +253,18 @@ pub fn xlsx(p: &Project, plan: &Plan, notes: &[String], earlier: Option<&Earlier
     }
     row(&mut w, &[t("학생"), C::T(format!("{}명, 선택 {}개", m.students.len(), chosen.iter().sum::<u32>()))], plain());
     row(&mut w, &[t("조정 필요"), C::T(format!("{}개", plan.dropped.len()))], plain());
+    for r in &m.rules {
+        let blockmodel::Rule::Rooms { name, courses, rooms } = r else { continue };
+        let used: Vec<String> = (0..m.blocks.len())
+            .map(|b| {
+                let k = plan.sections.iter().filter(|s| s.block == b && courses.contains(&s.course)).count();
+                format!("{} {k}", m.blocks[b].id)
+            })
+            .collect();
+        let names: Vec<&str> = courses.iter().map(|&c| m.courses[c].id.as_str()).collect();
+        let words = format!("{name} {rooms}개: {} (블록마다 쓰는 반: {})", names.join(", "), used.join(", "));
+        row(&mut w, &[t("특별실"), C::T(words)], plain());
+    }
     match check(m, plan) {
         Ok(rep) => {
             let hard: Vec<&blockmodel::Violation> = rep.violations.iter().filter(|v| v.hard).collect();

@@ -7,8 +7,9 @@
 // (settings, a fixed exam, solving, a hand move onto a clash, the workbook = CLI, each
 // student's slip = CLI and printed whole, the project file); what one change would buy after cutting a course to one section, and the
 // change taken; after 수강 정정 (a registration read again), a plan that keeps the earlier
-// one, what moved = CLI, the other plan and back, the workbook = CLI. Zero network requests
-// and zero console errors throughout.
+// one, what moved = CLI, the other plan and back, the workbook = CLI; one 과학실 for the
+// science courses (bound, plan = CLI check, workbook = CLI) and one more 과학실 taken from
+// the what-if table. Zero network requests and zero console errors throughout.
 // usage: node e2e.mjs DIST_DIR CLI_BIN
 import fs from 'node:fs';
 import path from 'node:path';
@@ -666,9 +667,76 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
     }
   }
 
+  // 특별실, on a page of its own: one 과학실 for the four science courses and one 컴퓨터실
+  // (a course the school lacks is told and its line left out); the bound names the 과학실,
+  // the plan opens at most one science section a block and the CLI checks the page's project
+  // file to the same count, the workbook = CLI bytes; what one change would buy has one more
+  // 과학실, and taking it puts "과학실 2" in the box and its plan on screen (= CLI check)
+  let labWords = '';
+  {
+    const lp = await browser.newPage({ acceptDownloads: true, viewport: { width: 1300, height: 900 } });
+    if (inflater) await lp.addInitScript(() => { delete window.DecompressionStream; });
+    lp.on('request', (r) => { if (!/^(file|blob|data):/.test(r.url())) external.push(r.url()); });
+    lp.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    lp.on('pageerror', (e) => errors.push(String(e)));
+    await lp.goto('file://' + path.resolve(dist, edition));
+    await lp.click('#example');
+    await lp.waitForFunction(() => /학생 192명/.test(document.getElementById('bound-box').textContent), null, { timeout: 20000 });
+    await lp.click('#more summary');
+    const science = ['물리학', '화학', '생명과학', '지구과학'];
+    await lp.fill('#labs', `과학실 1: ${science.join(', ')}\n컴퓨터실(1개): 정보, 없는과목`);
+    await lp.dispatchEvent('#labs', 'change');
+    if (!(await lp.textContent('#labs-status')).includes('컴퓨터실: 없는 과목 없는과목')) fail(`${tag}: a 특별실 line with a course the school lacks: "${await lp.textContent('#labs-status')}"`);
+    await lp.fill('#labs', `과학실 1: ${science.join(', ')}\n컴퓨터실(1개): 정보`);
+    await lp.dispatchEvent('#labs', 'change');
+    const labStatus = await lp.textContent('#labs-status');
+    if (labStatus !== '특별실 과학실 1개(과목 4개), 컴퓨터실 1개(과목 1개)') fail(`${tag}: 특별실 status "${labStatus}"`);
+    const labRules = await lp.evaluate(() => JSON.stringify(window.__blockplan.S.project.rules));
+    if (labRules !== JSON.stringify([{ type: 'rooms', name: '과학실', rooms: 1, courses: science }, { type: 'rooms', name: '컴퓨터실', rooms: 1, courses: ['정보'] }])) fail(`${tag}: 특별실 rules ${labRules}`);
+    await lp.waitForFunction(() => /과학실 1개를 함께 쓰는/.test(document.getElementById('bound-box').textContent), null, { timeout: 20000 });
+    const labBound = (await lp.textContent('#bound-box')).match(/적어도 ([\d,]+)개 선택은 조정/)?.[1];
+    if (!labBound) fail(`${tag}: no lower bound with one 과학실: "${await lp.textContent('#bound-box')}"`);
+    await lp.selectOption('#seconds', '10');
+    await lp.click('#solve');
+    await solved(lp);
+    const labFile = async (name) => {
+      const { app: _a, version: _v, plan, exam: _e, ...project } = JSON.parse(await lp.evaluate(() => window.__blockplan.projectText()));
+      const [pf, lf] = ['project', 'plan'].map((n) => path.join(tmp, `${tag}-${name}-${n}.json`));
+      fs.writeFileSync(pf, JSON.stringify(project));
+      fs.writeFileSync(lf, JSON.stringify(plan));
+      return { pf, lf, plan, check: JSON.parse(cli('check', pf, lf, '--json')) };
+    };
+    const perBlock = (plan, n) => ['A', 'B', 'C', 'D'].map((b) => plan.sections.filter((x) => x.block === b && science.includes(x.course)).length).every((k) => k <= n);
+    const labLeft = await lp.locator('#dropped-t tbody tr').count();
+    const one = await labFile('과학실');
+    if (!perBlock(one.plan, 1)) fail(`${tag}: more than one science section in a block with one 과학실`);
+    if (one.check.report.hard || one.check.dropped.length !== labLeft || labLeft < +(labBound || '0').replace(',', '')) fail(`${tag}: with one 과학실 the page leaves out ${labLeft} (bound ${labBound}), the CLI check ${one.check.dropped.length} with ${one.check.report.hard} rules broken`);
+    const lx = await download(lp, '#get-xlsx', `${tag}-과학실.xlsx`);
+    const lxp = path.join(tmp, `${tag}-과학실-xlsxplan.json`), lcx = path.join(tmp, `${tag}-과학실-cli.xlsx`);
+    fs.writeFileSync(lxp, JSON.stringify(await lp.evaluate(() => window.__blockplan.xlsxPlan())));
+    cli('xlsx', one.pf, lxp, '-o', lcx);
+    if (!fs.readFileSync(lx.path).equals(fs.readFileSync(lcx))) fail(`${tag}: the workbook with a 과학실 differs from the CLI's`);
+    await lp.click('#wi-go');
+    await lp.waitForFunction(() => document.getElementById('wi-stop').hidden && window.__blockplan.whatIf()?.meta, null, { timeout: 90000 });
+    const lwi = await lp.evaluate(() => window.__blockplan.whatIf().meta);
+    const more = lwi.trials.find((t) => t.kind === 'lab' && t.words === '과학실 하나 더 (1개 → 2개)');
+    if (!more || !(more.gain > 0)) fail(`${tag}: one more 과학실 does not help: ${JSON.stringify(lwi.trials.map((t) => [t.kind, t.words, t.cost, t.gain]))}`);
+    else {
+      await lp.locator('#wi-t tbody tr', { hasText: more.words }).locator('button').click();
+      await lp.waitForFunction(() => /바꿔 보기에서 고른 편성/.test(document.getElementById('status-words').textContent));
+      const box = await lp.inputValue('#labs');
+      if (!box.split('\n').includes(`과학실 2: ${science.join(', ')}`) || (await lp.textContent('#labs-status')) !== '특별실 과학실 2개(과목 4개), 컴퓨터실 1개(과목 1개)') fail(`${tag}: the 특별실 box after "${more.words}": ${JSON.stringify(box)}`);
+      const now = await lp.locator('#dropped-t tbody tr').count();
+      const two = await labFile('과학실2');
+      if (now !== more.cost || two.check.report.hard || two.check.dropped.length !== more.cost || !perBlock(two.plan, 2)) fail(`${tag}: after "${more.words}" ${now} left out, its plan ${more.cost}, the CLI check ${two.check.dropped.length} with ${two.check.report.hard} rules broken`);
+      labWords = `; 특별실 (one 과학실 for four science courses: bound ${labBound}, ${labLeft} left out = CLI check, .xlsx = CLI bytes, "${more.words}" → ${more.cost} taken into the box)`;
+    }
+    await lp.close();
+  }
+
   if (external.length) fail(`${tag}: network requests: ${external.join(', ')}`);
   if (errors.length) fail(`${tag}: console errors: ${errors.join(' | ')}`);
-  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept)${groupWords}, stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip${keptWords}; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx, the proctoring workbook and the slips of ${slSaid?.[1]} students on ${slSaid?.[2]} pages = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page, every slip whole and a printed page a page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room, the proctoring workbook of the seating, its ${roomPeriods} seat charts in 5 columns and the slips with each period's room and seat on ${slSeat?.[2]} pages = CLI bytes${inflater ? '' : ', the proctoring workbook assigned by the proctor page, a printed page a chart, every slip whole and a printed page a page'}, stale on a changed setting)${schoolWords}; 0 network requests, 0 console errors`);
+  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept)${groupWords}, stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip${keptWords}; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx, the proctoring workbook and the slips of ${slSaid?.[1]} students on ${slSaid?.[2]} pages = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page, every slip whole and a printed page a page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room, the proctoring workbook of the seating, its ${roomPeriods} seat charts in 5 columns and the slips with each period's room and seat on ${slSeat?.[2]} pages = CLI bytes${inflater ? '' : ', the proctoring workbook assigned by the proctor page, a printed page a chart, every slip whole and a printed page a page'}, stale on a changed setting)${schoolWords}${labWords}; 0 network requests, 0 console errors`);
   await page.close();
 }
 await browser.close();

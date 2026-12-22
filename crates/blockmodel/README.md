@@ -66,7 +66,10 @@ for v in &report.violations {
     {"id": "20101", "courses": ["물리학", "화학", "일본어"]},
     {"id": "20102", "courses": ["화학", "경제", "일본어", "진로 탐색"]}
   ],
-  "rules": [{"type": "apart", "courses": ["물리학", "화학"]}],
+  "rules": [
+    {"type": "apart", "courses": ["물리학", "화학"]},
+    {"type": "rooms", "name": "과학실", "rooms": 2, "courses": ["물리학", "화학", "생명과학"]}
+  ],
   "allow_drop": true
 }
 ```
@@ -84,7 +87,10 @@ for v in &report.violations {
 - `teachers`: the courses each one can teach and their most sections in all (`max`). A
   course no teacher lists needs no teacher.
 - `students`: unique `id` and the chosen courses (no repeats, at most 64).
-- `rules`: `apart` keeps the listed courses out of each other's blocks.
+- `rules`: `apart` keeps the listed courses out of each other's blocks; `rooms` is a set of
+  special rooms the listed courses share (a lab, a computer room): in each block their
+  sections together are at most `rooms` (1 or more, required). `name` names them in messages
+  (default `특별실`). The block's own `rooms` still count every section.
 - `allow_drop` (default `true`): a choice may be left out at cost 1. With `false` every
   choice must fit, or there is no plan at all.
 
@@ -121,6 +127,7 @@ Plan (`decode`, `Plan::to_json`; `size` is ignored on reading):
 | `missing`, `twice`, `student_clash`, `not_chosen` | a choice in no section, in two places (sections or the drop list), two courses of one student in one block, a student in a course they did not choose |
 | `drop_not_allowed` | a choice left out under `"allow_drop": false` |
 | `apart` | courses of an `apart` rule in one block |
+| `special_rooms` | more sections of a `rooms` rule's courses in a block than its rooms (`A 블록: 과학실을 쓰는 반 3개, 과학실 2개보다 많음`) |
 | `dropped` | (soft, cost 1) a choice left out |
 
 Messages pick the Korean particle from the last syllable (`물리학을`, `지리를`, `물리학(심화)을`,
@@ -143,6 +150,8 @@ a choice left out), as every proofworks tool does ([CLI.md](../../CLI.md)).
 - `teach(t, c, b)`: as many qualified teachers as sections, at most one section per
   teacher per block, at most `max` in all.
 - `apart`: at most one of the listed courses has a section in each block.
+- `rooms` rules: in each block, at most `rooms` of the listed courses' sections (a totalizer
+  over their section ladders).
 - Soft clauses: `¬drop(s, i)`, weight 1 each. The cost of every assignment that satisfies
   the hard clauses is the number of choices its plan leaves out, which is exactly the cost
   the checker reports for that plan.
@@ -186,6 +195,13 @@ person can check by hand:
   blocks keeps them: those blocks' rooms over the courses kept within them. Sets of blocks that
   share no block hold different courses, so their losses add up; a kind counts whichever says
   more, its blocks in all or such sets);
+- `과학실 1개를 함께 쓰는 물리학, 화학은 블록 A, B에서 반을 2개까지 열 수 있는데, 신청 인원대로
+  열려면 반이 3개 필요해요. 반 1개를 줄이면 가장 적게 빠지는 경우에도 1명이 빠져요 (물리학 반
+  2→1개 1명)` (the same for a `rooms` rule: its rooms, or the block's if fewer, in each block its
+  courses may use; rules with no course in common add up, and this counts against the classroom
+  reasons whichever says more), and `프로그래밍: 5명이 골랐지만 컴퓨터실이 1개라 반은 블록마다
+  1개까지, 열 수 있는 반의 자리는 4명뿐 (1명은 조정 필요)` (a rule's rooms also cap each of its
+  courses' sections in a block, which tightens its seats);
 - `과목 3개(물리학, 화학, 경제)는 반이 하나씩인데 둘씩 모두 함께 고른 학생이 있어 서로 다른 블록이
   3개 필요하지만, 쓸 수 있는 블록은 2개(A, B)뿐 (함께 고른 학생: 물리학·화학=1, 물리학·경제=3,
   화학·경제=2)` (single-section courses pairwise chosen together; looked for only when the
@@ -194,8 +210,8 @@ person can check by hand:
 `drops` is the larger of two sums over disjoint sets of choices, each plus the choices of
 closed courses: the students' matching shortfalls, and the open courses' seat shortfalls plus
 the students the rooms leave out (or 1 for a clique). It never exceeds the true minimum (the
-random gate compares it with brute force on 2,000 models, and it is exact on 669 of the 748
-that must leave choices out, 635 before the rooms reason; on 600 small 선택군 schools, the
+random gate compares it with brute force on 2,000 models, and it is exact on 682 of the 748
+that must leave choices out, some with special rooms; on 600 small 선택군 schools, the
 kept-blocks rooms reason speaks in 244 and is exact in 241); it is often lower. With
 `"allow_drop": false` a positive bound means there is no plan, and the messages say why.
 
@@ -227,7 +243,7 @@ no_std and wasm32 builds, and `cargo test --release`:
 
 - **random vs brute force**: 2,000 random small models (1-3 blocks, 1-4 courses, 1-4
   students, kinds, rooms, block lists, sizes, section counts, per-block caps, teachers
-  with loads, `apart`, drops allowed or not): the MaxSAT optimum of the encoding (satkit,
+  with loads, `apart`, special rooms, drops allowed or not): the MaxSAT optimum of the encoding (satkit,
   dev-dependency only) equals the fewest choices left out over every plan (enumerated);
   "no plan" is exactly "hard clauses unsatisfiable"; the solver's plan passes the checker
   at that cost and reads back from its JSON; the bound never exceeds the optimum.
@@ -237,11 +253,12 @@ no_std and wasm32 builds, and `cargo test --release`:
 - **random medium**: 60 models of 3-6 blocks, 4-10 courses, 8-40 students: whatever plan
   the solver returns in 1.5 s passes the checker at the solver's cost.
 - **fixtures**: a valid plan and one fault at a time for every rule; exact violations and
-  messages; the pinned encoding agrees. The bound's four reasons word for word.
+  messages; the pinned encoding agrees. The bound's reasons word for word, special rooms
+  among them.
 - **school**: the table above (spare block: optimum 0 required; no spare block: a checked
   plan within 5 s).
 - **fuzz**: 60,000 byte-mutated and 40,000 tree-mutated model JSON documents, mutated plan
-  JSON, garbage solver bits, plans with indices out of range, 24 invalid models built in
+  JSON, garbage solver bits, plans with indices out of range, 30 invalid models built in
   code: no panic; accepted models read back from their own JSON unchanged.
 - **cli**: encode (file, `-o`, standard input), decode (bit string and literal lines),
   check (good plan, broken plan, `--json`), bound, stats, errors.

@@ -1,8 +1,9 @@
 //! Why each left-out choice is left out, worded for the talk with the student (선택 조정
 //! 상담), and what could change: a seat the plan already has, a move of another course
-//! that makes room, or courses with seats in the student's free blocks.
+//! that makes room, or courses with seats in the student's free blocks. A free block where
+//! the course could open a section but the special rooms it needs are all in use says so.
 
-use blockmodel::{Model, Plan};
+use blockmodel::{Model, Plan, Rule};
 
 /// Moving one of the student's other courses to make room.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -98,6 +99,24 @@ pub fn explain(m: &Model, plan: &Plan) -> Vec<Why> {
         let at = &load.at[s];
         let free_blocks: Vec<usize> = (0..nb).filter(|&b| at[b].is_none()).collect();
         let open: Vec<usize> = (0..nb).filter(|&b| load.k[c][b] > 0).collect();
+        // free blocks without a section of the course whose special rooms are all in use
+        let mut labs = Vec::new();
+        for r in &m.rules {
+            let Rule::Rooms { name, courses, rooms } = r else { continue };
+            if !courses.contains(&c) {
+                continue;
+            }
+            let full: Vec<&str> = free_blocks
+                .iter()
+                .copied()
+                .filter(|&b| m.courses[c].blocks.contains(&b) && load.k[c][b] == 0)
+                .filter(|&b| courses.iter().map(|&x| load.k[x][b]).sum::<u32>() >= *rooms)
+                .map(block)
+                .collect();
+            if !full.is_empty() {
+                labs.push(format!("{} 블록은 {name} {rooms}개 모두 사용 중", full.join(", ")));
+            }
+        }
         let mut fits = None;
         let mut moves = Vec::new();
         let reason = if open.is_empty() {
@@ -106,10 +125,16 @@ pub fn explain(m: &Model, plan: &Plan) -> Vec<Why> {
                 String::from("반을 열지 않게 되어 있어요 (반 수 0)")
             } else if chosen[c] < cm.min {
                 format!("반이 열리지 않았어요: 고른 학생이 {}명뿐이라 반의 최소 인원 {}명이 안 돼요", chosen[c], cm.min)
-            } else {
+            } else if labs.is_empty() {
                 format!(
                     "반이 열리지 않았어요: 고른 학생 {}명의 반을 여는 것보다 열지 않는 편성이 조정이 적었어요",
                     chosen[c]
+                )
+            } else {
+                format!(
+                    "반이 열리지 않았어요: 고른 학생 {}명의 반을 여는 것보다 열지 않는 편성이 조정이 적었어요 ({})",
+                    chosen[c],
+                    labs.join(", ")
                 )
             }
         } else {
@@ -134,6 +159,7 @@ pub fn explain(m: &Model, plan: &Plan) -> Vec<Why> {
                     }
                 }
             }
+            parts.extend(labs);
             parts.join(", ")
         };
         let mut instead: Vec<(usize, usize, Option<u32>)> = Vec::new();

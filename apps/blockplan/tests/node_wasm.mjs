@@ -6,7 +6,8 @@
 // budget), the same check of it and byte-identical workbooks; the exam week of that plan
 // drafted, merged with other grades' weeks (one from a list of students), solved, checked
 // and written the same, its exam rooms seated, checked and written the same; what one change
-// would buy on a small school the same; after 수강 정정, solving again keeping that plan,
+// would buy on a small school the same; two courses sharing one 과학실: bound, plan, check
+// and one more 과학실 the same; after 수강 정정, solving again keeping that plan,
 // comparing with it and its workbook sheet the same; WCNF, errors, and a 2 s time limit that
 // ends on time.
 // usage: node node_wasm.mjs DIST_DIR CLI_BIN
@@ -378,6 +379,48 @@ else {
     const none = call('whatif', text, {}).meta;
     if (!none.error || !/[가-힣]/.test(none.error)) fail(`whatif without a plan: ${JSON.stringify(none)}`);
     console.log(`blockplan app: what one change would buy on a small school (${wi.before} left out): ${wi.trials.map((t) => `${t.words} → ${t.cost}`).join('; ')} = CLI, word after each of ${heard.length} searches, the best change's plan checks with its edit made`);
+  }
+}
+
+// special rooms (a rooms rule): 물리학 (20 takers in sections of 10) and 화학 (10) share one
+// 과학실 in two blocks, so one of three sections cannot open; the bound, the plan (at most
+// one lab section a block), its check and one more 과학실 the same as the CLI
+{
+  const students = Array.from({ length: 30 }, (_, i) => ({ id: `2${String(i).padStart(4, '0')}`, courses: [i < 20 ? '물리학' : '화학'] }));
+  const lab = { blocks: ['A', 'B'], courses: [{ id: '물리학', max: 10 }, { id: '화학', max: 10 }], rules: [{ type: 'rooms', name: '과학실', rooms: 1, courses: ['물리학', '화학'] }], students };
+  const text = JSON.stringify(lab);
+  const lf = path.join(tmp, 'lab.json');
+  fs.writeFileSync(lf, text);
+  const lb = call('bound', text).meta;
+  if (!same(lb, strip(JSON.parse(cli('bound', lf, '--json'))))) fail('bound with a 과학실 differs from the CLI');
+  if (lb.bound.drops !== 10 || !lb.bound.messages.some((m) => /^과학실 1개를 함께 쓰는 물리학, 화학은/.test(m))) fail(`bound with a 과학실: ${JSON.stringify(lb).slice(0, 300)}`);
+  const ls = call('solve', text, { polls: 2000 }).meta;
+  const lsCli = JSON.parse(cli('solve', lf, '--polls', '2000', '--json'));
+  if (ls.error) fail(`solve with a 과학실: ${ls.error}`);
+  else {
+    if (!same(strip(ls), strip(lsCli))) fail('solve with a 과학실 differs from the CLI');
+    const plan = { sections: ls.result.plan.sections, dropped: ls.result.plan.dropped };
+    const perBlock = ['A', 'B'].map((b) => plan.sections.filter((x) => x.block === b).length);
+    if (ls.cost !== 10 || perBlock.some((n) => n > 1)) fail(`solve with a 과학실: ${ls.cost} left out, lab sections per block ${perBlock}`);
+    const lpf = path.join(tmp, 'lab-plan.json');
+    fs.writeFileSync(lpf, JSON.stringify(plan));
+    const lc = call('check', text, plan).meta;
+    if (!same(lc, strip(JSON.parse(cli('check', lf, lpf, '--json'))))) fail('check with a 과학실 differs from the CLI');
+    const over = { sections: [...plan.sections.map((x) => ({ ...x, students: [] })), { course: '화학', block: plan.sections[0].block, students: [] }], dropped: [] };
+    const bad = call('check', text, over).meta;
+    if (!bad.report.violations.some((v) => v.kind === 'special_rooms' && /과학실을 쓰는 반 2개, 과학실 1개보다 많음/.test(v.message))) fail(`two lab sections in a block not reported: ${JSON.stringify(bad.report).slice(0, 300)}`);
+    const wi = call('whatif', text, { plan, polls: 2000 }).meta;
+    if (wi.error) fail(`whatif with a 과학실: ${wi.error}`);
+    else {
+      if (!same(wi, strip(JSON.parse(cli('whatif', lf, lpf, '--polls', '2000', '--json'))))) fail('whatif with a 과학실 differs from the CLI');
+      const best = wi.trials[0];
+      if (best.kind !== 'lab' || best.words !== '과학실 하나 더 (1개 → 2개)' || best.cost !== 0) fail(`whatif with a 과학실: best ${JSON.stringify(best).slice(0, 200)}`);
+      const edited = JSON.parse(text);
+      for (const part of best.edit) Object.assign(edited.rules.find((r) => r.type === 'rooms' && r.name === part.rule), part.set);
+      const c = call('check', JSON.stringify(edited), best.plan).meta;
+      if (c.error || c.report.hard || c.dropped.length !== 0) fail(`whatif with a 과학실: the plan with two 과학실: ${c.error || JSON.stringify(c.report).slice(0, 200)}`);
+    }
+    console.log(`blockplan app: 물리학 and 화학 sharing one 과학실: bound ${lb.bound.drops}, plan ${ls.cost} left out with lab sections per block ${perBlock.join(', ')}, check (two in a block reported) and '${wi.trials?.[0]?.words}' → ${wi.trials?.[0]?.cost} = CLI`);
   }
 }
 

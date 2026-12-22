@@ -13,7 +13,8 @@
 //! there; `k` sections of a course in a block hold between `min·k` and `max·k` students
 //! (so the students split into sections of allowed size); section totals per course; rooms
 //! per block; as many teachers as sections, a teacher in at most one section per block and
-//! within their load; `apart` rules.
+//! within their load; `apart` rules; for a `rooms` rule, its courses' sections in each block
+//! within its rooms.
 //!
 //! Soft clauses: `¬drop(s, i)`, weight 1 each, so the cost of a plan is the number of
 //! choices it leaves out, the same number [`crate::check()`] reports.
@@ -468,6 +469,18 @@ pub fn encode(m: &Model) -> Result<(Wcnf, Decoder), EncodeError> {
                         }
                     }
                     e.amo(&l);
+                }
+            }
+            Rule::Rooms { courses, rooms, .. } => {
+                // the sections of these courses in each block, at most the rooms
+                for b in 0..m.blocks.len() {
+                    let mut all = Vec::new();
+                    for &c in courses {
+                        if let Some(p) = m.courses[c].blocks.iter().position(|&x| x == b) {
+                            all.extend_from_slice(&sec[c][p]);
+                        }
+                    }
+                    e.at_most(&all, *rooms as usize);
                 }
             }
         }

@@ -197,3 +197,46 @@ fn teachers_keep_their_blocks() {
     assert!(moves(&k) * 10 < blockplan::keep::moved(&other.cmp));
     assert_eq!(other.cmp, blockplan::keep::compare(m, &e, &other.plan));
 }
+
+#[test]
+fn special_rooms_named_after_the_plan() {
+    // The plan was made without the labs; then the school says the four sciences share 2
+    // labs. The earlier plan is mended to fit them (sections over the labs closed, their
+    // students to place again), and solving keeps the rest.
+    let kids0 = kids(5, 240, 5);
+    let p0 = project_for(&kids0, 6, 10);
+    let plan0 = plan_of(&p0.model, &polls(20_000));
+    let v = plan0.to_value(&p0.model);
+    let mut m = p0.model.clone();
+    let mut science: Vec<usize> =
+        ["물리학", "화학", "생명과학", "지구과학"].iter().map(|n| m.course_index(n).unwrap()).collect();
+    science.sort_unstable();
+    m.rules.push(blockmodel::Rule::Rooms { name: String::from("과학실"), courses: science.clone(), rooms: 2 });
+    m.validate().unwrap();
+    let per_block = |secs: &mut dyn Iterator<Item = (usize, usize)>| {
+        let mut n = vec![0; m.blocks.len()];
+        for (c, b) in secs {
+            n[b] += usize::from(science.contains(&c));
+        }
+        n
+    };
+    let was = per_block(&mut plan0.sections.iter().map(|s| (s.course, s.block)));
+    assert!(was.iter().any(|&k| k > 2), "the plan without labs fits them already: {was:?}");
+    let e = earlier(&m, &v);
+    let mended = per_block(&mut e.plan(&m).sections.iter().map(|s| (s.course, s.block)));
+    assert!(mended.iter().all(|&k| k <= 2), "{mended:?}");
+    let mut now = || 0.0;
+    let k = solve_keeping(&m, &e, &polls(20_000), &mut now, &mut |_, _| {}).unwrap();
+    let plan = k.solved.plan.as_ref().unwrap();
+    assert!(k.solved.report.as_ref().unwrap().feasible());
+    let now_per = per_block(&mut plan.sections.iter().map(|s| (s.course, s.block)));
+    assert!(now_per.iter().all(|&k| k <= 2), "{now_per:?}");
+    let afresh = moved(&m, &e, &plan_of(&m, &polls(20_000)));
+    let kept = moved(&m, &e, plan);
+    println!(
+        "labs named after the plan: science sections per block {was:?} → mended {mended:?} → {now_per:?}; of {} earlier choices {kept} moved (afresh {afresh}), {} left out",
+        e.placed(),
+        k.solved.report.as_ref().unwrap().cost
+    );
+    assert!(kept < afresh, "kept {kept}, afresh {afresh}");
+}

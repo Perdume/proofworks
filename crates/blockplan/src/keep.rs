@@ -24,7 +24,7 @@
 //! keeping moves 5 (see the tests).
 
 use blockmodel::json::Value;
-use blockmodel::{Decoder, Model, Plan, Report, Section, check, decode, encode};
+use blockmodel::{Decoder, Model, Plan, Report, Rule, Section, check, decode, encode};
 use satkit::encode::Totalizer;
 use satkit::maxsat::{self, Algorithm, Hooks, Options, Outcome};
 
@@ -63,9 +63,9 @@ impl Earlier {
     /// The earlier plan on the model, a start for [`solve`]: every choice it did not place
     /// left out, and mended where the settings no longer allow it. A section in a block its
     /// course may no longer use, more sections than a course may have (in all or in one
-    /// block) or a block has rooms for, and fewer students than the smallest size allows
-    /// close, the smallest first; students over the largest size are left out. The search
-    /// places them again.
+    /// block) or a block has rooms for (classrooms, or special rooms its courses share), and
+    /// fewer students than the smallest size allows close, the smallest first; students over
+    /// the largest size are left out. The search places them again.
     pub fn plan(&self, m: &Model) -> Plan {
         let n = self.sections.len();
         let sec = &self.sections;
@@ -99,6 +99,15 @@ impl Earlier {
             let at = |k: usize| sec[k].block == b;
             while count(&open, &at) > rooms as usize {
                 close(&mut open, &members, &at);
+            }
+        }
+        for r in &m.rules {
+            let Rule::Rooms { courses, rooms, .. } = r else { continue };
+            for b in 0..m.blocks.len() {
+                let at = |k: usize| sec[k].block == b && courses.contains(&sec[k].course);
+                while count(&open, &at) > *rooms as usize {
+                    close(&mut open, &members, &at);
+                }
             }
         }
         for (c, course) in m.courses.iter().enumerate() {

@@ -523,3 +523,33 @@ fn nothing_to_try_and_refusals() {
     assert_eq!(field(&a, &["words"]), &json::s("조정이 필요한 선택이 없어요"));
     assert_eq!(int(&a, &["before"]), 0);
 }
+
+#[test]
+fn special_rooms_word_for_word() {
+    // 물리학 (20 takers, sections of 10) and 화학 (10) share one 과학실 in two blocks: three
+    // sections' worth, two lab sections, 10 left out; a second 과학실 seats everyone.
+    let courses = r#"[{"id":"물리학","max":10},{"id":"화학","max":10}]"#;
+    let mut p = school(r#"["A","B"]"#, courses, "[]", &[(20, r#"["물리학"]"#), (10, r#"["화학"]"#)]);
+    let mut v = project::to_value(&p);
+    if let Value::Obj(f) = &mut v {
+        f.retain(|(k, _)| k != "rules");
+        let lab = json::parse(r#"[{"type":"rooms","name":"과학실","rooms":1,"courses":["물리학","화학"]}]"#).unwrap();
+        f.push((String::from("rules"), lab));
+    }
+    p = project::parse(&json::to_string(&v)).unwrap();
+    let plan = planned(&p.model, 4_000);
+    assert_eq!(plan.dropped.len(), 10);
+    let lab = Change::Lab { rule: 0, from: 1 };
+    assert!(candidates(&p.model, &plan, 8).contains(&lab));
+    let (w, _) = run(&p, &plan, 4_000, 8);
+    let t = w.trials.iter().find(|t| t.change == lab).unwrap();
+    assert_eq!(t.change.words(&t.model), "과학실 하나 더 (1개 → 2개)");
+    assert_eq!((t.cost, t.used), (Some(0), true));
+    assert!(effect(t).starts_with("과학실 반이 2개인 블록: "), "{}", effect(t));
+    assert_eq!(json::to_string(&t.edit.to_value()), r#"[{"rule":"과학실","set":{"rooms":2}}]"#);
+    let changed = Model::from_value(&apply(&project::to_value(&p), &t.edit)).unwrap();
+    assert_eq!(changed, t.model);
+    assert!(matches!(&changed.rules[0], blockmodel::Rule::Rooms { rooms: 2, .. }));
+    assert!(check(&t.model, t.plan.as_ref().unwrap()).unwrap().feasible());
+    println!("special rooms: {}", lines(&w).join(" | "));
+}

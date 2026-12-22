@@ -283,15 +283,30 @@ pub fn random_model(rng: &mut Rng, shape: Shape) -> Model {
         if nt > 0 || rng.chance(1, 2) {
             doc.push((String::from("teachers"), Value::Arr(teachers)));
         }
+        let mut rules = Vec::new();
         if nc >= 2 && rng.chance(1, 4) {
             let pair = rng.subset(nc, 2);
-            doc.push((
-                String::from("rules"),
-                Value::Arr(vec![json::obj([
-                    ("type", s("apart")),
-                    ("courses", Value::Arr(pair.iter().map(|&c| s(&format!("과목{c}"))).collect())),
-                ])]),
-            ));
+            rules.push(json::obj([
+                ("type", s("apart")),
+                ("courses", Value::Arr(pair.iter().map(|&c| s(&format!("과목{c}"))).collect())),
+            ]));
+        }
+        // special rooms a few courses share (a lab), sometimes without a name
+        if rng.chance(1, 4) {
+            let k = rng.range(1, 3.min(nc as u64)) as usize;
+            let cs = rng.subset(nc, k);
+            let mut o = vec![
+                (String::from("type"), s("rooms")),
+                (String::from("rooms"), int(rng.range(1, 2))),
+                (String::from("courses"), Value::Arr(cs.iter().map(|&c| s(&format!("과목{c}"))).collect())),
+            ];
+            if rng.chance(1, 2) {
+                o.push((String::from("name"), s("과학실")));
+            }
+            rules.push(Value::Obj(o));
+        }
+        if !rules.is_empty() {
+            doc.push((String::from("rules"), Value::Arr(rules)));
         }
         match rng.below(5) {
             0 => doc.push((String::from("allow_drop"), Value::Bool(false))),
@@ -417,10 +432,20 @@ fn counts_ok(m: &Model, ks: &[Vec<u32>]) -> bool {
         }
     }
     for r in &m.rules {
-        let blockmodel::Rule::Apart(cs) = r;
-        for b in 0..nb {
-            if cs.iter().filter(|&&c| ks[c][b] > 0).count() > 1 {
-                return false;
+        match r {
+            blockmodel::Rule::Apart(cs) => {
+                for b in 0..nb {
+                    if cs.iter().filter(|&&c| ks[c][b] > 0).count() > 1 {
+                        return false;
+                    }
+                }
+            }
+            blockmodel::Rule::Rooms { courses, rooms, .. } => {
+                for b in 0..nb {
+                    if courses.iter().map(|&c| ks[c][b]).sum::<u32>() > *rooms {
+                        return false;
+                    }
+                }
             }
         }
     }

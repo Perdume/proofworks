@@ -77,12 +77,19 @@ shown as most students wrote it, and the merge is reported; so are a student ans
 ## Project file
 
 The project is a `blockmodel` model (blocks with rooms, courses with section sizes, section
-counts and allowed blocks, teachers, students' choices, `apart` rules, `allow_drop`) with two
+counts and allowed blocks, teachers, students' choices, `apart` rules, special rooms some
+courses share, `allow_drop`) with two
 fields the engine ignores: a `title` and each student's `name`. `import` drafts one: as many
 blocks as the most courses one student chose (or `--blocks`), `--rooms` per block, sections
 of `--min` to `--max` students (default 1 to 30), as many sections as the takers need, every
 course allowed in every block. Edit it (or let the page edit it) before solving: a course
-offered only in some blocks, a fixed number of sections, teachers and their loads.
+offered only in some blocks, a fixed number of sections, teachers and their loads, and the
+special rooms: `{"type": "rooms", "name": "과학실", "rooms": 2, "courses": ["물리학", "화학",
+"생명과학", "지구과학"]}` lets those courses open at most two sections together in each block
+(two labs), on top of the block's classroom count. A school with two science labs and eight
+science sections over six blocks gets no more than two in a block; without the rule the
+search may put three in one (made-up school of 240: science sections per block 1, 3, 3, 2,
+2, 2 without it, 2 in each with it; left out 0 without, 14 with, and the bound sees 12).
 
 A school that sets its blocks before 수강신청 (선택군 = 블록) gets them with `--by-groups`
 (the page's 선택군대로 블록 정하기; [`group_blocks`](src/project.rs)): each 선택군 as many blocks
@@ -152,6 +159,9 @@ and what could change:
 | a course that did not open | `반이 열리지 않았어요: 고른 학생이 4명뿐이라 반의 최소 인원 5명이 안 돼요` | |
 | a seat the plan already has (a hand edit, or a search stopped early) | `C 블록에 자리가 있음` | `C 블록에 바로 넣을 수 있어요` |
 
+Where the course could not open a section in a free block because its special rooms were all
+in use there, the reason says so: `A 블록은 경제 수업, B, C 블록은 과학실 1개 모두 사용 중`.
+
 ## What one change would buy (바꿔 보기)
 
 When choices are left out, the question in the room is what to change: open one more section
@@ -168,9 +178,12 @@ screen, and says how many choices the plan with that change leaves out:
   하나 더 (4개 → 5개)`, else `화학 교사도 한 명 더 (1명 → 2명)`, a new teacher for one
   section); that teacher alone when the course may open more sections but has no teacher
   for one there; one more student each when one of its sections is full; one more classroom
-  in each block whose rooms are all in use where such a course may go. Those that may help
+  in each block whose rooms are all in use where such a course may go; one more of a
+  `rooms` rule's special rooms (`과학실 하나 더 (1개 → 2개)`) when they are all in use in a
+  block where one of its courses with choices left out may go. Those that may help
   the most left-out choices first, ties cheapest first (a seat, a room, a section or a
-  teacher's section, a new teacher; what a section comes with adds to it), each edit once
+  teacher's section or a special room, a new teacher; what a section comes with adds to
+  it), each edit once
   (a teacher of two such courses), at most 8.
 - **credited fairly**: the settings as they are get the same search time first, from the
   plan on screen, and each change is solved from the best plan of the unchanged settings
@@ -185,7 +198,8 @@ screen, and says how many choices the plan with that change leaves out:
   A change's gain is how many fewer it leaves out than the unchanged settings' best, so
   searching longer is not taken for the change's doing.
 - **the same settings the page will have**: a change is an edit of the project JSON (a
-  course's `sections` or `max`, a block's `rooms`, a teacher's `max`, or one more teacher
+  course's `sections` or `max`, a block's `rooms`, a `rooms` rule's `rooms` found by its
+  `name`, a teacher's `max`, or one more teacher
   `새 교사(화학)` of that course for one section, who joins the list); one more student each
   keeps the course's section count when the count worked out from the takers would fall.
   The plan a change found passes the checker against the project with that edit, so taking
@@ -202,7 +216,9 @@ its section in the block where its left-out are free: `X 반 하나 더 (1개 �
 더 (1명 → 2명)` 5 → 0 (`새 교사(X)는 A 블록`); when they are free in another block and 김 may
 teach one section: `X 반 하나 더 (1개 → 2개), 김 맡는 반도 하나 더 (1개 → 2개)` 5 → 0. On the
 made-up school in 6 blocks with ten teachers of two courses each, at most four sections (69
-left out after searching as long), `교사1 맡는 반 하나 더 (4개 → 5개)` gives 51.
+left out after searching as long), `교사1 맡는 반 하나 더 (4개 → 5개)` gives 51. When 물리학 (20
+takers, sections of 10) and 화학 (10) share one 과학실 in two blocks, `과학실 하나 더 (1개 →
+2개)` 10 → 0.
 
 ## After 수강 정정 (앞 편성 지키기)
 
@@ -251,7 +267,8 @@ with its size and teacher, to print), **반별 명단** (a row per student per s
 **학생별** (every student's course in each block, left-out choices in red), **조정 필요**
 (학번, 이름, 과목, 이유, 할 수 있는 일, 빈 블록), **과목별 인원** (chosen, placed, left out,
 sections and their blocks), **점검** (how the search ended, the checker's verdict, the
-reasons found before solving). 학번 cells are text, so leading zeros stay.
+reasons found before solving, and each special room with its courses and how many of their
+sections each block uses). 학번 cells are text, so leading zeros stay.
 
 ## Exam timetable (고사 시간표)
 

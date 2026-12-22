@@ -259,7 +259,7 @@ function carry(old, p) { // a new registration (after 수강신청 정정): keep
     if (k.blocks) { k.blocks = k.blocks.filter((b) => bset.has(b)); if (!k.blocks.length) delete k.blocks; }
     return k;
   });
-  p.rules = (old.rules || []).map((r) => ({ ...r, courses: r.courses.filter((c) => ids.has(c)) })).filter((r) => r.courses.length >= 2);
+  p.rules = (old.rules || []).map((r) => ({ ...r, courses: r.courses.filter((c) => ids.has(c)) })).filter((r) => r.courses.length >= (r.type === 'apart' ? 2 : 1));
   p.teachers = (old.teachers || []).map((t) => ({ ...t, courses: t.courses.filter((c) => ids.has(c)) })).filter((t) => t.courses.length);
   p.allow_drop = old.allow_drop;
   return p;
@@ -380,6 +380,7 @@ function renderSettings() {
 function renderRuleBoxes() {
   if (!S.project) return;
   $('apart').value = S.project.rules.filter((r) => r.type === 'apart').map((r) => r.courses.join(', ')).join('\n');
+  $('labs').value = S.project.rules.filter((r) => r.type === 'rooms').map((r) => `${r.name} ${r.rooms}: ${r.courses.join(', ')}`).join('\n');
   $('teachers').value = S.project.teachers.map((t) => [t.id, t.courses.join(', '), t.max ?? ''].join('\t').replace(/\t$/, '')).join('\n');
   $('more').open ||= S.project.rules.length > 0 || S.project.teachers.length > 0;
 }
@@ -399,6 +400,35 @@ function readApart() {
   const st = $('apart-status');
   st.className = bad.length ? 'status err' : 'status';
   st.textContent = bad.length ? bad.join(' · ') + ' (이 줄은 빼고 짜요)' : rules.length ? `규칙 ${rules.length}개` : '';
+  changed();
+}
+function readLabs() { // 과학실 2: 물리학, 화학 / 과학실(2개): … / 과학실 [탭] 2 [탭] 물리학, 화학
+  const known = new Set(S.project.courses.map((c) => c.id));
+  const rules = [], bad = [], seen = new Set();
+  for (const line of $('labs').value.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    let name, count, courses;
+    const tabs = line.split('\t').map((x) => x.trim());
+    if (tabs.length >= 3 && /^\d+(개|실)?$/.test(tabs[1])) [name, count, courses] = [tabs[0], tabs[1], tabs.slice(2).join(',')];
+    else {
+      const at = line.search(/[:：]/);
+      if (at < 0) { bad.push(`"이름 수: 과목" 꼴로 적어 주세요: ${line.trim()}`); continue; }
+      const head = line.slice(0, at).trim(), m = head.match(/^(.*?)\s*\(?\s*(\d+)\s*(?:개|실)?\s*\)?$/);
+      [name, count, courses] = m && m[1] ? [m[1], m[2], line.slice(at + 1)] : [head, '1', line.slice(at + 1)];
+    }
+    const cs = [...new Set(splitNames(courses))], n = parseInt(count, 10);
+    const unknown = cs.filter((x) => !known.has(x));
+    if (!name || !cs.length) { bad.push(`이름과 과목이 있어야 해요: ${line.trim()}`); continue; }
+    if (!(n >= 1 && n <= 1000)) { bad.push(`${name}: 수는 1 이상이어야 해요`); continue; }
+    if (unknown.length) { bad.push(`${name}: 없는 과목 ${unknown.join(', ')}`); continue; }
+    if (seen.has(name)) { bad.push(`같은 이름이 두 번: ${name}`); continue; }
+    seen.add(name);
+    rules.push({ type: 'rooms', name, rooms: n, courses: cs });
+  }
+  S.project.rules = [...S.project.rules.filter((r) => r.type !== 'rooms'), ...rules];
+  const st = $('labs-status');
+  st.className = bad.length ? 'status err' : 'status';
+  st.textContent = bad.length ? bad.join(' · ') + ' (이 줄은 빼고 짜요)' : rules.length ? `특별실 ${rules.map((r) => `${r.name} ${r.rooms}개(과목 ${r.courses.length}개)`).join(', ')}` : '';
   changed();
 }
 function readTeachers() {
@@ -923,6 +953,11 @@ function takeWhatIf(r) {
   if (!plan) return;
   if (r) {
     for (const part of r.edit) {
+      if (part.rule !== undefined) { // one more of the special rooms of that name
+        const lab = S.project.rules.find((x) => x.type === 'rooms' && x.name === part.rule);
+        if (lab) Object.assign(lab, part.set);
+        continue;
+      }
       if (part.teacher !== undefined) {
         const t = S.project.teachers.find((x) => x.id === part.teacher);
         if (t) Object.assign(t, part.set); else S.project.teachers.push({ id: part.teacher, ...part.set });
@@ -940,6 +975,11 @@ function takeWhatIf(r) {
     renderRuleBoxes();
     $('teachers-status').className = 'status';
     $('teachers-status').textContent = `교사 ${S.project.teachers.length}명`;
+  }
+  if (r?.edit.some((part) => part.rule !== undefined)) {
+    renderRuleBoxes();
+    $('labs-status').className = 'status';
+    $('labs-status').textContent = `특별실 ${S.project.rules.filter((x) => x.type === 'rooms').map((x) => `${x.name} ${x.rooms}개(과목 ${x.courses.length}개)`).join(', ')}`;
   }
   refresh();
 }
@@ -1885,6 +1925,7 @@ $('all-apply').addEventListener('click', () => {
   renderSettings(); changed();
 });
 $('apart').addEventListener('change', readApart);
+$('labs').addEventListener('change', readLabs);
 $('teachers').addEventListener('change', readTeachers);
 $('strict').addEventListener('change', (e) => { S.project.allow_drop = !e.target.checked; changed(); });
 $('solve').addEventListener('click', solve);

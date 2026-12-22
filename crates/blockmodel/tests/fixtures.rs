@@ -1,7 +1,7 @@
 //! Fixtures for every rule: the checker finds exactly the expected violations with the
 //! expected Korean messages, and the encoding pinned to the same plan agrees (satisfiable
 //! at the checker's cost when the plan is valid, unsatisfiable when it is not and the fault
-//! is one the encoding can see). Also the bound's four reasons, word for word.
+//! is one the encoding can see). Also the bound's reasons, word for word.
 
 mod common;
 
@@ -177,6 +177,39 @@ fn sections() {
 }
 
 #[test]
+fn special_rooms() {
+    // 물리학 and 화학 share one 과학실: the good plan has two 물리학 sections in A.
+    let lab = r#""rules": [{"type": "apart", "courses": ["경제", "지리"]},
+                          {"type": "rooms", "name": "과학실", "rooms": 1, "courses": ["물리학", "화학"]}],"#;
+    let m = model(COURSES, lab);
+    let msgs = case(&m, GOOD, &[], &[K::SpecialRooms], Seen::Yes);
+    assert_eq!(msgs, ["A 블록: 과학실을 쓰는 반 2개, 과학실 1개보다 많음"]);
+    // the second 물리학 section in C: one lab section a block
+    let rows = with(GOOD, "물리학 A 박지영: 3", "물리학 C 박지영: 3");
+    assert!(case(&m, &refs(&rows), &[], &[], Seen::Yes).is_empty());
+    // two rooms: as it was
+    let two = model(COURSES, &lab.replace("\"rooms\": 1", "\"rooms\": 2"));
+    assert!(case(&two, GOOD, &[], &[], Seen::Yes).is_empty());
+    // without a name the rooms are 특별실; the JSON keeps the rule
+    let unnamed = model(COURSES, r#""rules": [{"type": "rooms", "rooms": 1, "courses": ["물리학"]}],"#);
+    let msgs = case(&unnamed, GOOD, &[], &[K::SpecialRooms], Seen::Yes);
+    assert_eq!(msgs, ["A 블록: 특별실을 쓰는 반 2개, 특별실 1개보다 많음"]);
+    for x in [&m, &two, &unnamed] {
+        assert_eq!(&Model::from_json(&x.to_json()).unwrap(), x);
+    }
+    // the JSON's mistakes, said where they are
+    let bad = |rule: &str| {
+        let text = format!(r#"{{"courses": [{COURSES}], "rules": [{rule}], {BASE}}}"#);
+        Model::from_json(&text).unwrap_err().to_string()
+    };
+    assert!(bad(r#"{"type": "rooms", "courses": ["물리학"]}"#).contains("rules[0].rooms"));
+    assert!(bad(r#"{"type": "rooms", "rooms": 0, "courses": ["물리학"]}"#).contains("1 이상"));
+    assert!(bad(r#"{"type": "rooms", "rooms": 1, "courses": []}"#).contains("하나 이상"));
+    assert!(bad(r#"{"type": "rooms", "rooms": 1, "courses": ["천문학"]}"#).contains("없는 과목 '천문학'"));
+    assert!(bad(r#"{"type": "lab", "rooms": 1, "courses": ["물리학"]}"#).contains("apart, rooms만"));
+}
+
+#[test]
 fn teachers() {
     let m = base();
     let rows = with(GOOD, "물리학 A 박지영: 3", "물리학 A: 3");
@@ -297,6 +330,47 @@ fn bound_reasons() {
     let b = bound(&m).unwrap();
     assert_eq!(b.drops, 1);
     assert_eq!(b.messages(&m), ["물리학: 3명이 골랐지만 열 수 있는 반의 자리는 2명뿐 (1명은 조정 필요)"]);
+    // Two courses share one 과학실 in two blocks: three sections' worth of takers, two lab
+    // sections at most; giving up one leaves out one student.
+    let m = Model::from_json(
+        r#"{"blocks": ["A", "B"],
+            "courses": [{"id": "물리학", "max": 2}, {"id": "화학", "max": 2}, {"id": "경제", "max": 2}],
+            "rules": [{"type": "rooms", "name": "과학실", "rooms": 1, "courses": ["물리학", "화학"]}],
+            "students": [{"id": "1", "courses": ["물리학"]}, {"id": "2", "courses": ["물리학"]},
+                         {"id": "3", "courses": ["물리학"]}, {"id": "4", "courses": ["화학"]},
+                         {"id": "5", "courses": ["경제"]}]}"#,
+    )
+    .unwrap();
+    let b = bound(&m).unwrap();
+    assert_eq!(b.drops, 1);
+    assert_eq!(
+        b.messages(&m),
+        [
+            "과학실 1개를 함께 쓰는 물리학, 화학은 블록 A, B에서 반을 2개까지 열 수 있는데, 신청 인원대로 열려면 반이 3개 필요해요. \
+             반 1개를 줄이면 가장 적게 빠지는 경우에도 1명이 빠져요 (물리학 반 2→1개 1명)"
+        ]
+    );
+    let (w, _) = encode(&m).unwrap();
+    assert_eq!(solve(&w, &[], None).cost, Some(1));
+    // One course in the only 컴퓨터실: one section a block, so two in all for five takers.
+    let m = Model::from_json(
+        r#"{"blocks": ["A", "B"], "courses": [{"id": "프로그래밍", "max": 2}],
+            "rules": [{"type": "rooms", "name": "컴퓨터실", "rooms": 1, "courses": ["프로그래밍"]}],
+            "students": [{"id": "1", "courses": ["프로그래밍"]}, {"id": "2", "courses": ["프로그래밍"]},
+                         {"id": "3", "courses": ["프로그래밍"]}, {"id": "4", "courses": ["프로그래밍"]},
+                         {"id": "5", "courses": ["프로그래밍"]}]}"#,
+    )
+    .unwrap();
+    let b = bound(&m).unwrap();
+    assert_eq!(b.drops, 1);
+    assert_eq!(
+        b.messages(&m),
+        [
+            "프로그래밍: 5명이 골랐지만 컴퓨터실이 1개라 반은 블록마다 1개까지, 열 수 있는 반의 자리는 4명뿐 (1명은 조정 필요)"
+        ]
+    );
+    let (w, _) = encode(&m).unwrap();
+    assert_eq!(solve(&w, &[], None).cost, Some(1));
     // Three single-section courses chosen together pairwise, two blocks.
     let m = Model::from_json(
         r#"{"blocks": ["A", "B"], "courses": ["물리학", "화학", "경제"],

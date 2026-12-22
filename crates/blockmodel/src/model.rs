@@ -68,9 +68,19 @@ pub struct Student {
 /// An extra rule.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Rule {
-    /// No two of these courses in the same block (for example two courses that share a
-    /// lab, or that the same part-time teacher teaches).
+    /// No two of these courses in the same block (for example two courses that the same
+    /// part-time teacher teaches).
     Apart(Vec<usize>),
+    /// These courses share `rooms` special rooms (a lab, a computer room): in each block
+    /// their sections together are at most `rooms`. `name` names the rooms (과학실).
+    Rooms {
+        /// What the rooms are called, for messages.
+        name: String,
+        /// The courses that need them (indices, increasing).
+        courses: Vec<usize>,
+        /// How many there are (at least 1).
+        rooms: u32,
+    },
 }
 
 /// The whole problem.
@@ -374,8 +384,31 @@ impl Model {
                             }
                             rules.push(Rule::Apart(cs));
                         }
+                        "rooms" => {
+                            let list = arr(r, "courses", &format!("{p}.courses"))?;
+                            let mut cs =
+                                name_list(&Value::Arr(list.to_vec()), &format!("{p}.courses"), course_index, "과목")?;
+                            cs.sort_unstable();
+                            if cs.is_empty() {
+                                return Err(err(format!("{p}.courses"), "과목이 하나 이상 있어야 합니다"));
+                            }
+                            let rooms = match r.get("rooms") {
+                                Some(x) => as_u32(x, &format!("{p}.rooms"))?,
+                                None => return Err(err(format!("{p}.rooms"), "꼭 있어야 합니다")),
+                            };
+                            if rooms == 0 || rooms > MAX_NUMBER {
+                                return Err(err(format!("{p}.rooms"), format!("1 이상 {MAX_NUMBER} 이하여야 합니다")));
+                            }
+                            let name = opt_str(r, "name", &format!("{p}.name"))?
+                                .filter(|n| !n.trim().is_empty())
+                                .unwrap_or_else(|| String::from("특별실"));
+                            rules.push(Rule::Rooms { name, courses: cs, rooms });
+                        }
                         other => {
-                            return Err(err(format!("{p}.type"), format!("모르는 규칙 '{other}' (apart만 됩니다)")));
+                            return Err(err(
+                                format!("{p}.type"),
+                                format!("모르는 규칙 '{other}' (apart, rooms만 됩니다)"),
+                            ));
                         }
                     }
                 }
@@ -497,6 +530,18 @@ impl Model {
                         ));
                     }
                 }
+                Rule::Rooms { name, courses, rooms } => {
+                    check_id(name, &format!("rules[{i}].name"))?;
+                    if courses.is_empty() || !increasing(courses, nc) {
+                        return Err(err(
+                            format!("rules[{i}].courses"),
+                            "과목이 하나 이상, 없는 과목 없이 차례대로 있어야 합니다",
+                        ));
+                    }
+                    if *rooms == 0 || *rooms > MAX_NUMBER {
+                        return Err(err(format!("rules[{i}].rooms"), format!("1 이상 {MAX_NUMBER} 이하여야 합니다")));
+                    }
+                }
             }
         }
         Ok(())
@@ -577,6 +622,12 @@ impl Model {
                 Rule::Apart(cs) => json::obj([
                     ("type", json::s("apart")),
                     ("courses", Value::Arr(cs.iter().map(|&c| json::s(&self.courses[c].id)).collect())),
+                ]),
+                Rule::Rooms { name, courses, rooms } => json::obj([
+                    ("type", json::s("rooms")),
+                    ("name", json::s(name)),
+                    ("rooms", json::int(*rooms as u64)),
+                    ("courses", Value::Arr(courses.iter().map(|&c| json::s(&self.courses[c].id)).collect())),
                 ]),
             })
             .collect();

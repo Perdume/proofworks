@@ -51,6 +51,8 @@ pub enum ViolationKind {
     DropNotAllowed,
     /// Courses of an `apart` rule in the same block.
     Apart,
+    /// More sections of a `rooms` rule's courses in a block than its rooms.
+    SpecialRooms,
     /// A choice left out (soft, cost 1).
     Dropped,
 }
@@ -76,6 +78,7 @@ impl ViolationKind {
             ViolationKind::NotChosen => "not_chosen",
             ViolationKind::DropNotAllowed => "drop_not_allowed",
             ViolationKind::Apart => "apart",
+            ViolationKind::SpecialRooms => "special_rooms",
             ViolationKind::Dropped => "dropped",
         }
     }
@@ -414,6 +417,21 @@ pub fn check(m: &Model, plan: &Plan) -> Result<Report, ModelError> {
                                 "{}: 같은 블록({})에 열면 안 되는 과목",
                                 join(here.iter().map(|&c| m.courses[c].id.as_str())),
                                 block.id
+                            ),
+                        );
+                    }
+                }
+            }
+            Rule::Rooms { name, courses, rooms } => {
+                for (b, block) in m.blocks.iter().enumerate() {
+                    let total: u64 = courses.iter().map(|&c| per_cb[c][b]).sum();
+                    if total > *rooms as u64 {
+                        out.hard(
+                            ViolationKind::SpecialRooms,
+                            format!(
+                                "{} 블록: {name}{} 쓰는 반 {total}개, {name} {rooms}개보다 많음",
+                                block.id,
+                                josa(name, "을", "를")
                             ),
                         );
                     }
