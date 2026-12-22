@@ -577,7 +577,7 @@ recipe() {
     # minimatch, picomatch, bash, git, EditorConfig, CPython, Go, BuildKit:
     need_npm
     need_go_toolchain "$ORACLE_GO_GLOBDIFF"
-    need_net registry.npmjs.org pypi.org files.pythonhosted.org mirrors.edge.kernel.org ftp.gnu.org github.com
+    need_net registry.npmjs.org pypi.org files.pythonhosted.org mirrors.edge.kernel.org github.com
     for t in cc make patch; do
       command -v "$t" >/dev/null || unverified "$t not found (needed to build the bash and git oracles)"
     done
