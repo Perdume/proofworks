@@ -1,9 +1,26 @@
 //! `labelprint`: address labels and envelopes from an address list, from the command line
 //! (the same engine as the offline web page).
+use std::io::Write;
 use std::process::ExitCode;
 
 #[path = "cli_std.rs"]
 mod cli;
+
+/// Write to standard output. A reader that has gone away (`| head`) is no error: the exit
+/// status still says what was found.
+fn write_out(bytes: &[u8]) {
+    let mut o = std::io::stdout().lock();
+    if let Err(e) = o.write_all(bytes).and_then(|()| o.flush()) {
+        if e.kind() != std::io::ErrorKind::BrokenPipe {
+            cli::fatal(format_args!("standard output: {e}"));
+        }
+    }
+}
+
+/// `println!` through [`write_out`].
+macro_rules! out {
+    ($($a:tt)*) => { write_out(format!("{}\n", format_args!($($a)*)).as_bytes()) };
+}
 
 const USAGE: &str = "labelprint - 주소 라벨·봉투 인쇄: address labels and envelopes from an address list
 
@@ -281,7 +298,7 @@ fn check(a: &Args) -> ExitCode {
             }
         };
         let _ = ok;
-        println!("{line}");
+        out!("{line}");
     }
     if failed { ExitCode::from(1) } else { ExitCode::SUCCESS }
 }
@@ -303,7 +320,7 @@ fn layout(a: &Args, op: &str) -> ExitCode {
         Err(e) => {
             if a.json {
                 let f = cli::finding_json("labelprint/unreadable", "high", &e);
-                println!("{{\"input\":{},\"ok\":false,\"findings\":[{f}]}}", cli::json_str(path));
+                out!("{{\"input\":{},\"ok\":false,\"findings\":[{f}]}}", cli::json_str(path));
                 return ExitCode::from(1);
             }
             cli::fatal(format_args!("{path}: {e}"))
@@ -312,7 +329,7 @@ fn layout(a: &Args, op: &str) -> ExitCode {
     let overflow = severities(&v).iter().any(|(_, r, _)| r == "labelprint/overflow");
     if op == "layout" {
         // the metadata is an object: put input and ok in front of it
-        println!("{{\"input\":{},\"ok\":{},{}", cli::json_str(path), !overflow, &out.meta[1..]);
+        out!("{{\"input\":{},\"ok\":{},{}", cli::json_str(path), !overflow, &out.meta[1..]);
     } else {
         match a.get("-o") {
             Some(f) => {
@@ -324,11 +341,7 @@ fn layout(a: &Args, op: &str) -> ExitCode {
                     labelprint::jv::get(&v, "template").map(|t| labelprint::jv::str_of(t, "title")).unwrap_or_default()
                 );
             }
-            None => {
-                use std::io::Write;
-                let mut so = std::io::stdout().lock();
-                so.write_all(&out.data).and_then(|_| so.flush()).unwrap_or_else(|e| cli::fatal(format_args!("{e}")));
-            }
+            None => write_out(&out.data),
         }
         for (sev, _, msg) in severities(&v) {
             if sev == "high" {
@@ -342,19 +355,19 @@ fn layout(a: &Args, op: &str) -> ExitCode {
 fn templates(a: &Args) -> ExitCode {
     let out = labelprint::run("templates", b"", b"{}");
     if a.json {
-        println!("{}", out.meta);
+        out!("{}", out.meta);
         return ExitCode::SUCCESS;
     }
     let v = meta(&out).unwrap_or_else(|e| cli::fatal(e));
     for t in labelprint::jv::arr_of(&v, "templates") {
-        println!("{:10} {}", labelprint::jv::str_of(t, "id"), labelprint::jv::str_of(t, "title"));
+        out!("{:10} {}", labelprint::jv::str_of(t, "id"), labelprint::jv::str_of(t, "title"));
     }
     ExitCode::SUCCESS
 }
 
 fn checks() -> ExitCode {
     for (id, sev, about) in labelprint::check::CHECKS {
-        println!("labelprint/{id:18} {:6} {about}", sev.name());
+        out!("labelprint/{id:18} {:6} {about}", sev.name());
     }
     ExitCode::SUCCESS
 }

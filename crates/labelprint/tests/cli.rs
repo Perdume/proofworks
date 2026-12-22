@@ -1,6 +1,7 @@
 //! The command line: commands, exit statuses, JSON lines, the printout file.
 
-use std::process::Command;
+use std::io::Write;
+use std::process::{Command, Stdio};
 
 const BIN: &str = env!("CARGO_BIN_EXE_labelprint");
 const FIX: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../apps/labelprint/tests/fixtures/");
@@ -87,4 +88,33 @@ fn listings() {
     let (rc, _, err) = run(&["frobnicate"]);
     assert_eq!(rc, 2);
     assert!(err.contains("unknown command"));
+}
+
+#[test]
+fn a_closed_pipe_is_no_error() {
+    // the reader of the output is gone before the command can write
+    let run = |args: &[&str], stdin: &str| {
+        let mut c = Command::new(BIN);
+        c.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        let mut child = c.spawn().unwrap();
+        drop(child.stdout.take());
+        // the listings read no input
+        let _ = child.stdin.take().unwrap().write_all(stdin.as_bytes());
+        let o = child.wait_with_output().unwrap();
+        (o.status.code().unwrap_or(-1), String::from_utf8_lossy(&o.stderr).into_owned())
+    };
+    let list = "이름,우편번호,주소\n김민준,06234,서울특별시 강남구 테헤란로 123\n";
+    for args in [
+        &["check", "-"][..],
+        &["check", "--json", "-"],
+        &["layout", "--json", "-"],
+        &["print", "-"],
+        &["templates"],
+        &["templates", "--json"],
+        &["checks"],
+    ] {
+        assert_eq!(run(args, list), (0, String::new()), "{args:?}");
+    }
+    // the exit status still tells what the check found
+    assert_eq!(run(&["check", "-"], "이름,우편번호,주소\n김민준,135-080,서울특별시 강남구 테헤란로 123\n").0, 1);
 }
