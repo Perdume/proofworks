@@ -5,7 +5,8 @@
   CSP가 모든 네트워크 요청을 막습니다.
 - `dist/pwko.artifact.html`: 같은 화면에서 CSP 메타만 뺀 판(Claude 아티팩트 뷰어용).
 - `src/`: `index.html`, `style.css`, `app.js`, `glue.js`(WASM 호출). `build.py`가 이것들과
-  `crates/pwko-demo`(엔진 `crates/pwko`를 묶은 것)의 WASM을 한 파일로 묶습니다.
+  `crates/pwko-demo`(엔진 `crates/pwko`를 묶은 것)의 WASM, zxcvbn에서 온 부분의 저작권 표시와
+  MIT 라이선스 원문(`crates/pwko/LICENSE-zxcvbn`)을 한 파일로 묶습니다.
 - `tests/`: 기록값(`golden.json`, `crates/pwko-demo/tests/ops.rs`가 기록), Node 시험(`dist.test.js`),
   Playwright 시험(`e2e.js`).
 

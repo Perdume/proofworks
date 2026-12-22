@@ -116,4 +116,6 @@ th, td { text-align: left; padding: 7px 8px; border-top: 1px solid var(--line); 
 .convout { display: block; margin-top: 8px; font: 17px/1.4 ui-monospace, "D2Coding", "Consolas", "Malgun Gothic", monospace; min-height: 1.4em; }
 details.about summary { cursor: pointer; font-weight: 700; font-size: 17px; }
 details.about ul { padding-left: 22px; }
+details.about .license summary { font-size: 15px; }
+.license pre { font: 13px/1.5 ui-monospace, "D2Coding", "Consolas", monospace; white-space: pre-wrap; color: var(--muted); }
 .foot { color: var(--muted); font-size: 14px; padding-bottom: 32px; }

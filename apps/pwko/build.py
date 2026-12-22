@@ -4,7 +4,8 @@
     python3 apps/pwko/build.py            build dist/pwko.html and dist/pwko.artifact.html
     python3 apps/pwko/build.py --check    check the committed dist against the sources
 
-The pages inline everything: style.css, glue.js, app.js and the WebAssembly
+The pages inline everything: style.css, glue.js, app.js, the notices of the
+parts that come from zxcvbn (crates/pwko/LICENSE-zxcvbn) and the WebAssembly
 engine (crates/pwko-demo, which bundles crates/pwko, built for
 wasm32-unknown-unknown, custom sections stripped) as base64. dist/pwko.html
 carries a Content-Security-Policy that forbids every network request;
@@ -14,7 +15,8 @@ viewer.
 --check does not rebuild the engine bytes, because rustc versions differ in
 their output. It checks instead that
   * both committed pages are exactly what these sources produce around the
-    engine they embed (so app.js, style.css, glue.js and index.html are current),
+    engine they embed (so app.js, style.css, glue.js, index.html and the
+    notices are current),
   * the engine source digest recorded in the page matches crates/pwko-demo and
     crates/pwko (Cargo.toml, src/ and the word lists in data/) today (so the
     engine was rebuilt after its last change),
@@ -24,6 +26,7 @@ their output. It checks instead that
 """
 import base64
 import hashlib
+import html as htmllib
 import pathlib
 import re
 import subprocess
@@ -34,6 +37,7 @@ APP = ROOT / "apps" / "pwko"
 SRC = APP / "src"
 DIST = APP / "dist"
 WASM = ROOT / "target" / "wasm32-unknown-unknown" / "release" / "pwko_demo.wasm"
+NOTICES = ROOT / "crates" / "pwko" / "LICENSE-zxcvbn"
 BUDGET = 1_500_000
 
 CSP = (
@@ -105,6 +109,7 @@ def page(wasm_b64, stamp, standalone):
     html = (SRC / "index.html").read_text(encoding="utf-8")
     parts = {
         "<!--CSP-->": CSP if standalone else "",
+        "<!--NOTICES-->": htmllib.escape(NOTICES.read_text(encoding="utf-8")),
         "/*STYLE*/": (SRC / "style.css").read_text(encoding="utf-8"),
         "/*GLUE*/": (SRC / "glue.js").read_text(encoding="utf-8"),
         "/*SCRIPT*/": f'const PWKO_WASM_B64 = "{wasm_b64}";\n'

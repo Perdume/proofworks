@@ -7,6 +7,7 @@
 //     about) gives exactly the native metadata
 //   - the two pages differ only by the CSP line, the page has no network or
 //     storage code, and the CSP forbids every request
+//   - the pages carry the copyright and MIT notices of the zxcvbn parts
 //   - 3,000 random passwords (Hangul, jamo, emoji, controls, long) give a
 //     report whose sequence covers the scored characters; memory stays flat
 //   - a floor: the slowest crafted 100-character password under 100 ms, and
@@ -102,6 +103,15 @@ async function main() {
     const app = /<script>([\s\S]*?)<\/script>/.exec(a.html.replace(/<script id="glue">[\s\S]*?<\/script>/, ''))[1];
     for (const bad of ['fetch(', 'XMLHttpRequest', 'localStorage', 'sessionStorage', 'indexedDB', 'sendBeacon', 'WebSocket', 'http://', 'https://']) {
       assert.ok(!app.includes(bad) && !a.glue.includes(bad), 'page code contains ' + bad);
+    }
+  });
+
+  await test('pages: the notices of the zxcvbn parts, as crates/pwko ships them', async () => {
+    const notices = fs.readFileSync(path.join(APP, '../../crates/pwko/LICENSE-zxcvbn'), 'utf8');
+    for (const p of pages) {
+      const shown = /<pre id="license">([^<]*)<\/pre>/.exec(p.html);
+      assert.ok(shown, 'no notices in the page');
+      assert.equal(shown[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&'), notices);
     }
   });
 

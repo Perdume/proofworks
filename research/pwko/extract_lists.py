@@ -6,9 +6,9 @@
 
 Exit status 3: the raw lists could not be downloaded (no network).
 
-Sources, both MIT (Copyright (c) 2012-2016 Dan Wheeler and Dropbox, Inc.):
+Sources, both MIT (the notices are in crates/pwko/LICENSE-zxcvbn):
 
-  * the raw frequency counts in zxcvbn's repository, data/*.txt at commit
+  * the raw frequency counts in Dropbox's zxcvbn repository, data/*.txt at commit
     67c4ece9efc40c9d0a1d7d995b2b22a91be500c2 (each file pinned by SHA-256
     below; downloaded once into target/pwko-zxcvbn-data with curl):
 
@@ -18,7 +18,8 @@ Sources, both MIT (Copyright (c) 2012-2016 Dan Wheeler and Dropbox, Inc.):
       surnames.txt           /
 
   * the keyboard adjacency graphs (qwerty, dvorak, keypad, mac_keypad) from
-    the zxcvbn Python package pinned in research/pwko/requirements.txt.
+    the zxcvbn Python package (Daniel Wolf's port of Dropbox's) pinned in
+    research/pwko/requirements.txt.
 
 The lists are built with zxcvbn's own rules (data-scripts/
 build_frequency_lists.py): a word is kept only in the list where it ranks

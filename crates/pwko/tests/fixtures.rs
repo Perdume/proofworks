@@ -324,6 +324,29 @@ fn feedback_is_korean_and_points_at_the_pattern() {
     assert_eq!(pwko::crack_time_text(1e12), "100년 이상");
 }
 
+/// Both zxcvbn projects pwko takes from are named, each with the whole MIT text.
+#[test]
+fn zxcvbn_notices_are_complete() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("LICENSE-zxcvbn");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut n = 0;
+    for part in text.split("Copyright (c) ").skip(1) {
+        let (holder, license) = part.split_once(" Permission is hereby granted, free of charge, ").unwrap();
+        assert_eq!(holder, ["2016 Daniel Wolf", "2012-2016 Dan Wheeler and Dropbox, Inc."][n]);
+        for s in [
+            "to any person obtaining a copy of this software and associated documentation files",
+            "The above copyright notice and this permission notice shall be included in all copies or substantial portions",
+            "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND",
+            "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
+        ] {
+            assert!(license.contains(s), "{holder}: no {s:?}");
+        }
+        n += 1;
+    }
+    assert_eq!(n, 2);
+}
+
 #[test]
 fn word_lists_are_clean() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data");

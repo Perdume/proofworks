@@ -134,10 +134,10 @@ passwords is used, directly or to rank anything.
 
 | File | Words | Source | License |
 |---|---|---|---|
-| `data/english_wikipedia.txt` | 30,000 | zxcvbn's count of English Wikipedia (`data/english_wikipedia.txt` in [dropbox/zxcvbn](https://github.com/dropbox/zxcvbn) at commit `67c4ece9`), filtered with zxcvbn's own rules (`build_frequency_lists.py`) over the four lists below only | MIT (Dan Wheeler and Dropbox, Inc.) |
+| `data/english_wikipedia.txt` | 30,000 | zxcvbn's count of English Wikipedia (`data/english_wikipedia.txt` in [dropbox/zxcvbn](https://github.com/dropbox/zxcvbn) at commit `67c4ece9`), filtered with zxcvbn's own rules (`build_frequency_lists.py`) over the four lists below only | MIT ([LICENSE-zxcvbn](LICENSE-zxcvbn), Dan Wheeler and Dropbox, Inc.) |
 | `data/female_names.txt`, `data/male_names.txt` | 3,803, 1,010 | US Census 1990 name files as zxcvbn counted them (same commit), same rules | US government work (public domain), via zxcvbn (MIT) |
 | `data/surnames.txt` | 10,000 | US Census 1990 surnames, same commit and rules | same |
-| `src/graphs.rs` | 4 keyboards | zxcvbn 4.5.0's `adjacency_graphs.py` (QWERTY, Dvorak, keypad, Mac keypad) | MIT |
+| `src/graphs.rs` | 4 keyboards | `adjacency_graphs.py` of the Python package zxcvbn 4.5.0 (QWERTY, Dvorak, keypad, Mac keypad) | MIT (LICENSE-zxcvbn, Daniel Wolf) |
 | `data/password_words.txt` | 50 | written by hand for pwko, chosen for what the words mean: the word *password* itself, signing in, the accounts systems come with, a greeting, *I love you*; no password list was consulted for the words or their order | MIT OR Apache-2.0 |
 | `data/korean_words.txt` | 489 | written by hand for pwko: everyday words, greetings, words for a password and for signing in, family, school, food, places, numbers read as Hangul; the order is a judgement of how likely each is in a password | MIT OR Apache-2.0 |
 | `data/korean_surnames.txt` | 91 | written by hand: surnames in the order Statistics Korea's census tables give (김 이 박 최 정 ...), with the usual Latin spellings (`kim gim`, `lee yi rhee ri`, `park bak pak`) | MIT OR Apache-2.0 |
@@ -233,3 +233,13 @@ with custom sections stripped; the single-file page with it in base64 is
   one of 366 days in 20 years however old the person is.
 - Matching is on Unicode scalar values: a decomposed Hangul syllable
   (conjoining jamo, as macOS may send it) is counted character by character.
+
+## License
+
+MIT OR Apache-2.0, except for what comes from zxcvbn, which is MIT: the
+matchers, the scoring, the feedback rules and the keyboard graphs are ported
+from the Python package zxcvbn 4.5.0 (Copyright (c) 2016 Daniel Wolf), itself
+a port of Dropbox's zxcvbn (Copyright (c) 2012-2016 Dan Wheeler and Dropbox,
+Inc.), whose word counts the four English lists are made from. Both notices
+with the MIT text are in [LICENSE-zxcvbn](LICENSE-zxcvbn) and in the demo page;
+keep that file with copies of pwko.
