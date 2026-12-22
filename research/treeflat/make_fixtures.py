@@ -193,6 +193,10 @@ def main(out):
     write(a, "fields-records.json", j({"fields": fields, "records": [
         {"도서관명": "가 도서관", "시도명": "서울특별시", "휴관일": "월"}, {"도서관명": "나 도서관", "시도명": "부산광역시", "휴관일": "화"}]}))
     write(a, "fields-only.json", j({"fields": fields, "records": []}))
+    # data.go.kr's shape with a list of another name in the body, and with one record there.
+    write(a, "body-datalist.json", j({"response": {"header": OK, "body": {"dataList": [
+        {"storeCd": "0012", "storeNm": "가나약국"}, {"storeCd": "0345", "storeNm": "다라약국"}], "totalCount": 2}}}))
+    write(a, "body-one-record.xml", xml_answer("<storeCd>0012</storeCd><storeNm>가나약국</storeNm>", 1))
     # One record and no list of records: a list of plain values, and KOPIS's one performance.
     write(a, "one-record-tags.json", j({"id": "00123", "name": "가 공원", "tags": ["산책", "분수"]}))
     write(a, "one-performance.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<dbs>\n    <db>\n        <mt20id>PF000001</mt20id>\n'

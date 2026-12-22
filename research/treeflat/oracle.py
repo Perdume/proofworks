@@ -317,6 +317,12 @@ def item_rule(item, p):
     return p, "single"
 
 
+def data_beside(n, key):
+    """Does an object hold data under another key than `key`?"""
+    e = entries(n)
+    return any(k != key and (holds_data(v) if isinstance(v, list) else is_value(v) and not about_answer(e, k, v)) for k, v in e)
+
+
 def auto(root, cands):
     r = get(root, "response") if isinstance(root, Obj) else None
     base, bp = (r, ["response"]) if isinstance(r, Obj) else (root, [])
@@ -324,10 +330,10 @@ def auto(root, cands):
         body = get(base, "body")
         if has(body, "items"):
             return items_rule(get(body, "items"), bp + ["body", "items"])
-        if isinstance(body, Obj) and has(body, "item"):
+        if has(body, "item"):
             return item_rule(get(body, "item"), bp + ["body", "item"])
-        return None, "empty"
-    if has(base, "header") and len(entries(base)) <= 2 and not cands:
+        return search(root, bp + ["body"], cands)
+    if has(base, "header") and not data_beside(base, "header"):
         return None, "empty"
     if isinstance(root, Obj):
         e = entries(root)
@@ -337,12 +343,21 @@ def auto(root, cands):
                 if has(v, "row"):
                     return item_rule(get(v, "row"), [k, "row"])
                 return None, "empty"
-        if has(root, "RESULT") and len(e) <= 2 and not cands:
+        if has(root, "RESULT") and not data_beside(root, "RESULT"):
             return None, "empty"
         if is_arr(get(root, "data")) and any(has(root, k) for k in ("totalCount", "currentCount", "matchCount", "perPage")):
             return ["data"], "list"
-    if is_arr(root):
-        return [], "list"
+        if not holds_data(root) and not cands:
+            return [], "single"
+    return search(root, [], cands)
+
+
+def search(root, at, cands):
+    """Rules 5 to 7 in the node at the path `at`."""
+    n = find(root, at)
+    if is_arr(n):
+        return at, "list"
+    cands = [(p, a) for p, a in cands if p[:len(at)] == at]
     lists = []
     for p, a in cands:
         objs = sum(isinstance(x, Obj) for x in a)
@@ -355,16 +370,15 @@ def auto(root, cands):
                 return None, "empty"
     if best:
         return best[4], "list"
-    return one_record(root, cands)
+    return one_record(n, at)
 
 
-def one_record(root, cands):
-    if not holds_data(root):
-        return (None, "empty") if cands else ([], "single")
-    at, path = root, []
-    e = entries(root)
+def one_record(at, path):
+    if not holds_data(at):
+        return None, "empty"
+    e = entries(at)
     if len(e) == 1 and isinstance(e[0][1], Obj):
-        path, at = [e[0][0]], e[0][1]
+        path, at = path + [e[0][0]], e[0][1]
     for k, v in entries(at):
         if record_name(k) and isinstance(v, Obj) and holds_data(v):
             path, at = path + [k], v
@@ -861,16 +875,18 @@ def gen_xml(rng, i):
     return doc
 
 
-# Names §5.3 and §5.5 of the spec know, and names they do not.
-FREE_KEYS = ["response", "body", "content", "result", "data", "list", "dataList", "items", "item", "rows", "ns2:row", "fields",
-             "meta", "hours", "tags", "name", "baseDate", "code", "status", "message", "msg", "success", "total_count", "page",
-             "@page_no", "resultMsg"]
-FREE_VALUES = ["", " ", "가", "00123", "0", "00", "200", "5", "OK", "INFO-000", None, True, False, Num("0"), Num("200"), Num("7")]
+# Names §5 of the spec knows, and names it does not.
+FREE_KEYS = ["response", "header", "body", "content", "result", "data", "list", "dataList", "items", "item", "rows", "ns2:row",
+             "head", "row", "RESULT", "CODE", "MESSAGE", "MSG", "msgHeader", "headerCd", "headerMsg", "resultCode", "resultMsg",
+             "errorCode", "errorMessage", "err", "errMsg", "code", "status", "message", "msg", "success", "total_count", "page",
+             "@page_no", "fields", "meta", "hours", "tags", "name", "baseDate"]
+FREE_VALUES = ["", " ", "가", "00123", "0", "00", "03", "30", "200", "5", "OK", "INFO-000", "INFO-200", "ERROR-337",
+               "데이터가 없습니다", None, True, False, Num("0"), Num("200"), Num("-401")]
 
 
 def free_value(rng, depth):
     r = rng.random()
-    if depth and (depth > 4 or r < 0.5):
+    if depth and (depth > 5 or r < 0.5):
         return rng.choice(FREE_VALUES)
     if not depth or r < 0.75:
         keys = [rng.choice(FREE_KEYS) for _ in range(rng.choice([0, 1, 1, 2, 3, 4]) if depth else rng.randint(1, 4))]
@@ -880,13 +896,27 @@ def free_value(rng, depth):
     return [free_value(rng, depth + 1) for _ in range(rng.randint(0, 3))]
 
 
+def free_answer(rng):
+    r = rng.random()
+    if r < 0.5:
+        return free_value(rng, 0)
+    if r < 0.6:
+        return Obj([("response", Obj([("header", free_value(rng, 2)), ("body", free_value(rng, 2))]))])
+    if r < 0.7:
+        return Obj([("header", free_value(rng, 2)), (rng.choice(FREE_KEYS), free_value(rng, 2))])
+    if r < 0.85:
+        return Obj([(rng.choice(["schoolInfo", "data"]), [Obj([(rng.choice(["head", "row", "row"]), free_value(rng, 2))])
+                                                          for _ in range(rng.randint(1, 3))])])
+    return Obj((k, rng.choice(FREE_VALUES)) for k in rng.sample(FREE_KEYS, rng.randint(1, 3)))
+
+
 def gen_free(d, n, seed):
-    """Answers in no known shape: records, or one record, among values about the answer."""
+    """Answers in no known shape, or nearly one: records, or one record, among values about the answer."""
     rng = random.Random(seed)
     os.makedirs(d, exist_ok=True)
     for i in range(n):
         with open(os.path.join(d, "free-%04d.json" % i), "wb") as f:
-            f.write(to_json(free_value(rng, 0), rng).encode("utf-8"))
+            f.write(to_json(free_answer(rng), rng).encode("utf-8"))
 
 
 def gen(d, n, seed):

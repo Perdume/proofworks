@@ -1,1 +1,1 @@
-{"rows":[false,7],"status":"5","hours":[{"message":{}},"0",["5"]]}
+{"rows":{"item":200},"hours":{"code":{"content":{"err":[200,"가","INFO-200"],"ns2:row":["데이터가 없습니다","5"],"RESULT":"가"},"resultMsg":[{"content":[],"body":{"resultCode":"OK"},"baseDate":"OK"},{"meta":-401,"MSG":{"tags":"INFO-200","data":"가","errMsg":"30","@page_no":null},"resultCode":[200],"fields":"0"},[]],"code":[{"total_count":"200","item":["\uac00","200","30"]}]}}}

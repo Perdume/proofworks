@@ -104,17 +104,19 @@ records; anything else is one record.
      (by the item rule), else `items` itself is one record. `{}`, `null` or
      a white-space string: no records (`"items": ""` is how some services
      say "none").
-   * no `items`: `body.item` by the item rule; no `item` either: no records.
+   * no `items`: `body.item` by the item rule; no `item` either: `body`
+     itself when it is an array, else what rules 6 and 7 find in it (whole
+     paths, `response.body.dataList`); no records when it holds no data.
 
    The item rule: an array is the records; `null` or a white-space string is
    none; anything else is one record. One record where a list was expected
    (the last key is `item`, `row` or `items`) is reported as
    `single-record-object` (low): many services send one result as an object.
-2. `base` has `header`, at most 2 keys, and the document has no array
-   reachable through keys: no records (an error or an empty answer).
+2. `base` has `header`, and no other key of it holds data (§5.5): no records
+   (an error or an empty answer).
 3. **Seoul**: the root is an object with one key whose value has `row`,
    `RESULT` or `list_total_count`: its `row` by the item rule, else no
-   records. A root with `RESULT`, at most 2 keys and no array: no records.
+   records. A root with `RESULT` and no other key that holds data: no records.
 4. **odcloud**: the root's `data` is an array and the root has `totalCount`,
    `currentCount`, `matchCount` or `perPage`: `data`.
 5. The root is an array: the records.

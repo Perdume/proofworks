@@ -294,6 +294,30 @@ fn one_record_is_found_where_a_list_would_be() {
 }
 
 #[test]
+fn a_body_without_items_is_searched_too() {
+    let answer = |body: &str| {
+        let header = r#""header":{"resultCode":"00","resultMsg":"NORMAL SERVICE."}"#;
+        treeflat::read(format!(r#"{{"response":{{{header},{body}}}}}"#).as_bytes(), &Options::default())
+    };
+    let path = |body: &str| (answer(body).record_path, answer(body).table.rows.len());
+    // Another name for the list, or none.
+    let list = r#""body":{"dataList":[{"a":1},{"a":2},{"a":3}],"totalCount":3}"#;
+    assert_eq!(path(list), (Some("response.body.dataList".to_string()), 3));
+    assert!(answer(list).findings.is_empty(), "{:?}", answer(list).findings);
+    assert_eq!(path(r#""body":[{"a":1},{"a":2}]"#), (Some("response.body".to_string()), 2));
+    // One record, below another key or in the body itself; also without a body.
+    assert_eq!(path(r#""body":{"result":{"a":1,"b":2}}"#), (Some("response.body.result".to_string()), 1));
+    assert_eq!(path(r#""body":{"totalCount":1,"a":1,"b":2}"#), (Some("response.body".to_string()), 1));
+    assert_eq!(path(r#""data":{"a":1,"b":2}"#), (Some("response.data".to_string()), 1));
+    // Counts and nothing else: no results.
+    for none in [r#""body":{"totalCount":0,"pageNo":1}"#, r#""body":{"dataList":[]}"#, r#""body":"""#, r#""data":"""#] {
+        let r = answer(none);
+        assert_eq!((r.record_path, r.records), (None, 0), "{none}");
+        assert_eq!(r.findings.len(), 1, "{:?}", r.findings);
+    }
+}
+
+#[test]
 fn explain_covers_the_gateway_codes() {
     // data.go.kr's gateway table (selectErrCodePopupView.do, 2026-12-18): 23 and 29, and the
     // three names code 20 comes with.

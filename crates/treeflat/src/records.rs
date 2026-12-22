@@ -6,7 +6,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::cmp::Reverse;
 
-use crate::data::{Outside, around_records, data_values, one_record, record_name};
+use crate::data::{Outside, around_records, data_beside, data_values, one_record, record_name};
 use crate::findings::{Check, Sink};
 use crate::node::{Node, Path, Seg};
 use crate::xml::is_ws;
@@ -224,8 +224,12 @@ pub(crate) struct Located<'a> {
 }
 
 pub(crate) fn locate<'a>(root: &'a Node, want: Option<&Path>, sink: &mut Sink) -> Located<'a> {
-    let lists = Lists::of(root);
-    let candidates: Vec<(Path, usize)> = lists.all.iter().map(|l| (l.path.clone(), l.len)).collect();
+    let mut lists = Vec::new();
+    match root {
+        Node::Arr(items) => lists.push(List::new(items, Path::root(), true)),
+        _ => lists_in(root, &mut Path::root(), true, &mut lists),
+    }
+    let candidates: Vec<(Path, usize)> = lists.iter().map(|l| (l.path.clone(), l.len)).collect();
     let mut found =
         Located { path: None, records: Vec::new(), candidates: Vec::new(), header: Header::default(), api_error: None };
 
@@ -348,9 +352,8 @@ fn shape_of(n: &Node) -> Shape {
     }
 }
 
-/// The record list of an answer of a known shape, else the list most likely
-/// to be the records, else one record.
-fn auto(root: &Node, lists: &Lists) -> (Option<Path>, Shape) {
+/// The record list of an answer of a known shape, else what [`search`] finds.
+fn auto(root: &Node, lists: &[List]) -> (Option<Path>, Shape) {
     // data.go.kr: {response: {header, body: {items: {item: [...]}, totalCount, ...}}}
     let (base, bp) = match root.get("response") {
         Some(r @ Node::Obj(_)) => (r, Path::root().key("response")),
@@ -358,25 +361,18 @@ fn auto(root: &Node, lists: &Lists) -> (Option<Path>, Shape) {
     };
     if let Some(body) = base.get("body") {
         let bodyp = bp.key("body");
-        return match body.get("items") {
-            Some(items) => items_rule(items, bodyp.key("items")),
-            None => match body {
-                Node::Obj(_) => {
-                    // Some services put the item list straight in the body.
-                    match body.get("item") {
-                        Some(item) => item_rule(item, bodyp.key("item")),
-                        None => (None, Shape::Empty),
-                    }
-                }
-                _ => (None, Shape::Empty),
-            },
-        };
-    }
-    if base.get("header").is_some() && !matches!(base, Node::Arr(_)) && base.entries().len() <= 2 {
-        // A header and nothing else: an error or an empty answer.
-        if lists.all.is_empty() {
-            return (None, Shape::Empty);
+        if let Some(items) = body.get("items") {
+            return items_rule(items, bodyp.key("items"));
         }
+        // Some services put the item list straight in the body.
+        if let Some(item) = body.get("item") {
+            return item_rule(item, bodyp.key("item"));
+        }
+        return search(body, bodyp, lists);
+    }
+    if base.get("header").is_some() && !data_beside(base, "header") {
+        // An error or an empty answer.
+        return (None, Shape::Empty);
     }
     // Seoul: {ServiceName: {list_total_count, RESULT: {CODE, MESSAGE}, row: [...]}}
     if let Node::Obj(_) = root {
@@ -390,7 +386,7 @@ fn auto(root: &Node, lists: &Lists) -> (Option<Path>, Shape) {
                 };
             }
         }
-        if root.get("RESULT").is_some() && e.len() <= 2 && lists.all.is_empty() {
+        if root.get("RESULT").is_some() && !data_beside(root, "RESULT") {
             return (None, Shape::Empty);
         }
         // odcloud: {currentCount, data: [...], matchCount, page, perPage, totalCount}
@@ -400,25 +396,32 @@ fn auto(root: &Node, lists: &Lists) -> (Option<Path>, Shape) {
             }
         }
     }
-    if let Node::Arr(_) = root {
-        return (Some(Path::root()), Shape::List);
+    match search(root, Path::root(), lists) {
+        // Nothing but counts and a result: still something to show.
+        (None, _) if lists.is_empty() => (Some(Path::root()), Shape::Single),
+        found => found,
     }
+}
+
+/// The records of `n` at `at`, whose shape is not known: `n` itself when it
+/// is an array, else the list most likely to be the records, else one record.
+fn search(n: &Node, at: Path, lists: &[List]) -> (Option<Path>, Shape) {
+    if let Node::Arr(_) = n {
+        return (Some(at), Shape::List);
+    }
+    let below = || lists.iter().filter(|l| l.path.0.starts_with(&at.0));
     // Reversed, because the last of equals wins.
-    let best = lists.all.iter().rev().filter(|l| l.len > 0 && (l.objects + l.arrays) * 2 >= l.len);
+    let best = below().rev().filter(|l| l.len > 0 && (l.objects + l.arrays) * 2 >= l.len);
     let best = best.max_by_key(|l| (l.likely, l.objects * 2 >= l.len, l.len, Reverse(l.path.0.len())));
     // `"records": []` beside a list of something else: an answer without results.
-    if lists.empty && !best.is_some_and(|l| l.likely) {
+    if !best.is_some_and(|l| l.likely) && below().any(|l| l.no_results) {
         return (None, Shape::Empty);
     }
     if let Some(l) = best {
         return (Some(l.path.clone()), Shape::List);
     }
-    match one_record(root) {
-        Some(p) => {
-            let shape = p.find(root).map_or(Shape::Empty, shape_of);
-            (Some(p), shape)
-        }
-        None if lists.all.is_empty() => (Some(Path::root()), Shape::Single),
+    match one_record(n, at) {
+        Some((p, node)) => (Some(p), shape_of(node)),
         None => (None, Shape::Empty),
     }
 }
@@ -462,58 +465,49 @@ struct List {
     /// Its path is one records are likely to have: a record name at the
     /// end, names found around records on the way.
     likely: bool,
+    /// It is empty, likely to be the records, and has no data beside it.
+    no_results: bool,
 }
 
-/// The arrays of a document, in document order.
-#[derive(Default)]
-struct Lists {
-    all: Vec<List>,
-    /// One of them is empty, likely to be the records, and has no data
-    /// beside it: an answer without results.
-    empty: bool,
-}
-
-impl Lists {
-    fn of(root: &Node) -> Lists {
-        let mut l = Lists::default();
-        match root {
-            Node::Arr(items) => l.add(items, &Path::root(), true),
-            _ => l.walk(root, &mut Path::root(), true),
-        }
-        l
-    }
-
-    fn add(&mut self, items: &[Node], at: &Path, likely: bool) {
-        self.all.push(List {
-            path: at.clone(),
+impl List {
+    fn new(items: &[Node], path: Path, likely: bool) -> List {
+        List {
+            path,
             len: items.len(),
             objects: items.iter().filter(|i| matches!(i, Node::Obj(_))).count(),
             arrays: items.iter().filter(|i| matches!(i, Node::Arr(_))).count(),
             likely,
-        });
-    }
-
-    /// The arrays in the object `n`; `around`: every key on the way to it
-    /// is a name found around records.
-    fn walk(&mut self, n: &Node, at: &mut Path, around: bool) {
-        let e = n.entries();
-        // The root's only key may have any name.
-        let only = at.is_root() && e.len() == 1;
-        let mut empty = false;
-        for (k, v) in e {
-            at.0.push(Seg::Key(k.to_string()));
-            match v {
-                Node::Arr(items) => {
-                    let likely = only || (around && record_name(k));
-                    empty |= likely && items.is_empty();
-                    self.add(items, at, likely);
-                }
-                Node::Obj(_) => self.walk(v, at, only || (around && around_records(k))),
-                _ => {}
-            }
-            at.0.pop();
+            no_results: false,
         }
-        self.empty |= empty && !data_values(n);
+    }
+}
+
+/// Adds the arrays in the object `n` at `at` to `out`, in document order.
+/// `around`: every key on the way to it is a name found around records.
+fn lists_in(n: &Node, at: &mut Path, around: bool, out: &mut Vec<List>) {
+    let e = n.entries();
+    // The root's only key may have any name.
+    let only = at.is_root() && e.len() == 1;
+    let mut empty = Vec::new();
+    for (k, v) in e {
+        at.0.push(Seg::Key(k.to_string()));
+        match v {
+            Node::Arr(items) => {
+                let likely = only || (around && record_name(k));
+                if likely && items.is_empty() {
+                    empty.push(out.len());
+                }
+                out.push(List::new(items, at.clone(), likely));
+            }
+            Node::Obj(_) => lists_in(v, at, only || (around && around_records(k)), out),
+            _ => {}
+        }
+        at.0.pop();
+    }
+    if !empty.is_empty() && !data_values(n) {
+        for i in empty {
+            out[i].no_results = true;
+        }
     }
 }
 

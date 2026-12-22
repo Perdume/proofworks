@@ -129,7 +129,7 @@ impl<'a> Entries<'a> {
 
     /// Does entry `i` hold data, at any depth?
     fn holds(&self, i: usize) -> bool {
-        self.data(i, false) || first_data(self.list[i].1, &mut Vec::new())
+        self.data(i, false) || holds_data(self.list[i].1)
     }
 }
 
@@ -153,21 +153,31 @@ fn first_data(n: &Node, way: &mut Vec<usize>) -> bool {
     }
 }
 
+/// Does `n` hold data, at any depth?
+pub(crate) fn holds_data(n: &Node) -> bool {
+    first_data(n, &mut Vec::new())
+}
+
 /// Is any value of the object `n` itself data?
 pub(crate) fn data_values(n: &Node) -> bool {
     let e = Entries::of(n);
     (0..e.list.len()).any(|i| e.data(i, false))
 }
 
-/// The record of an answer without a list: the first record-like object, or
-/// the whole document, and from there down as long as a single key holds
-/// data. An array met on the way is a list after all. `None` when the
-/// document holds no data.
-pub(crate) fn one_record(root: &Node) -> Option<Path> {
-    let mut at = root;
-    let mut path = Path::root();
+/// Does the object `n` hold data under another key than `key`?
+pub(crate) fn data_beside(n: &Node, key: &str) -> bool {
+    let e = Entries::of(n);
+    (0..e.list.len()).any(|i| e.list[i].0 != key && e.holds(i))
+}
+
+/// The record in `n` (at `path`) when it has no list: the first record-like
+/// object, or `n` itself, and from there down as long as a single key holds
+/// data. An array met on the way is a list after all. `None` when `n` holds
+/// no data.
+pub(crate) fn one_record(n: &Node, mut path: Path) -> Option<(Path, &Node)> {
+    let mut at = n;
     // An XML document is {root element: ...}: look inside the root element.
-    if let [(k, v @ Node::Obj(_))] = root.entries()[..] {
+    if let [(k, v @ Node::Obj(_))] = n.entries()[..] {
         at = v;
         path = path.key(k);
     }
@@ -196,7 +206,7 @@ pub(crate) fn one_record(root: &Node) -> Option<Path> {
             break;
         }
     }
-    Some(path)
+    Some((path, at))
 }
 
 /// Data the records leave out.
@@ -214,7 +224,7 @@ impl Outside {
     /// A code that says something else than "all is well" is part of it.
     pub fn of(root: &Node, records: Option<&Path>) -> Outside {
         let mut out = Outside::default();
-        if first_data(root, &mut Vec::new()) {
+        if holds_data(root) {
             out.walk(root, &mut Path::root(), records);
         }
         out
@@ -250,7 +260,7 @@ impl Outside {
                 }
             }
             Node::Arr(items) => {
-                if first_data(n, &mut Vec::new()) {
+                if holds_data(n) {
                     self.add(|| alloc::format!("{at}({}개)", items.len()));
                 }
             }

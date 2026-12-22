@@ -1,0 +1,16 @@
+findings:
+format: xml
+encoding: utf-8
+declared: UTF-8
+record path: response.body
+records: 1
+header: resultCode=00 resultMsg=NORMAL SERVICE. totalCount=- pageNo=- numOfRows=-
+columns:
+  storeCd	text (leading-zero)
+  storeNm	text
+  numOfRows	number
+  pageNo	text (code-like)
+  totalCount	number
+rows: 1
+| storeCd	storeNm	numOfRows	pageNo	totalCount
+| 0012	가나약국	10	1	1
