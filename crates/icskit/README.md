@@ -179,12 +179,15 @@ error; two columns for the start or the end (`시작일` and `시작시간`) are
 error, as an event would lose its time. `2026-03-02` is an all-day event
 whose end is the last day included (empty: one day), `2026-03-02 15:00` a
 timed event whose end is a time or a date and time. A date has a four-digit
-year; one that cannot be read is an error that names its row, and a table in
-CP949 is refused (save it as UTF-8). `--name` is the
-calendar's name (and part of the events' UIDs, see above); `--tz` is
-`Asia/Seoul` (default), another fixed zone, `utc` or `floating`; `--stamp`
-fixes `DTSTAMP` (default: now); `--alarm` adds an alarm that many minutes
-before each event.
+year; one that cannot be read is an error that names its row. A cell that
+holds a quote, a tab or a line break is read as Excel saves it, in double
+quotes with the quotes inside doubled; a quote never closed is an error. A
+table in CP949 is refused (save it as UTF-8).
+
+`--name` is the calendar's name (and part of the events' UIDs, see above);
+`--tz` is `Asia/Seoul` (default), another fixed zone, `utc` or `floating`;
+`--stamp` fixes `DTSTAMP` (default: now); `--alarm` adds an alarm that many
+minutes before each event.
 
 `--json` follows the repository's JSON Lines shape ([CLI.md](../../CLI.md)):
 `check --json` writes one line per file (`input`, `ok`, `findings` with

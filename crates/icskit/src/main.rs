@@ -30,8 +30,9 @@ make    writes an .ics from a tab-separated table (FILE, or standard input
         row names the columns: start, end, title, location, memo (or 시작,
         끝 or 종료, 제목, 장소, 메모 or 비고; 시작일 or 종료 일시 will do).
         Only start and title are required; a column that is not used is
-        named on standard error. A start like 2026-03-02 is an all-day
-        event whose end is the last day included (empty: one day);
+        named on standard error. A cell in double quotes is read as Excel
+        writes it, a quote inside doubled. A start like 2026-03-02 is an
+        all-day event whose end is the last day included (empty: one day);
         2026-03-02 15:00 is a timed event whose end is a time (16:00) or a
         date and time (empty: no length). --name is the calendar's name; it
         keeps events of the same day and title in two calendars apart, so
@@ -278,6 +279,49 @@ fn col_of(heading: &str) -> Option<Col> {
     ["", "일", "일자", "일시", "날짜", "시간", "시각", "date", "time"].contains(&rest).then_some(col)
 }
 
+/// The rows of a tab-separated table as spreadsheets write it: a cell with a
+/// tab, a line break or a quote in it stands in double quotes, and a quote
+/// inside is doubled. `Err` is the row of a quote that is never closed.
+fn table_rows(text: &str) -> Result<Vec<Vec<String>>, usize> {
+    let mut rows = vec![Vec::new()];
+    let mut rest = text.strip_prefix('\u{feff}').unwrap_or(text);
+    loop {
+        let row = rows.len();
+        let (cell, after) = first_cell(rest).ok_or(row)?;
+        rows[row - 1].push(cell);
+        rest = match after.strip_prefix('\t') {
+            Some(r) => r,
+            None if after.is_empty() => return Ok(rows),
+            None => {
+                rows.push(Vec::new());
+                after.strip_prefix("\r\n").unwrap_or(&after[1..])
+            }
+        };
+    }
+}
+
+/// The cell `s` starts with, and what follows it; `None` when it opens with a
+/// quote that is never closed.
+fn first_cell(s: &str) -> Option<(String, &str)> {
+    let as_typed = || {
+        let end = s.find(['\t', '\r', '\n']).unwrap_or(s.len());
+        Some((s[..end].to_string(), &s[end..]))
+    };
+    let Some(mut rest) = s.strip_prefix('"') else { return as_typed() };
+    let mut cell = String::new();
+    loop {
+        let (text, after) = rest.split_once('"')?;
+        cell.push_str(text);
+        rest = match after.strip_prefix('"') {
+            Some(more) => more,
+            None if after.is_empty() || after.starts_with(['\t', '\r', '\n']) => return Some((cell, after)),
+            // `"새 출발" 개학식`: the quotes are part of the text.
+            None => return as_typed(),
+        };
+        cell.push('"');
+    }
+}
+
 fn now_stamp() -> (Date, Time) {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     let date = Date::from_days(secs.div_euclid(86_400)).unwrap_or(Date { y: 1970, m: 1, d: 1 });
@@ -338,9 +382,16 @@ fn make(args: Vec<String>) -> ExitCode {
     };
     let mut cal = NewCalendar::new(clock, stamp);
     cal.name = name;
-    let mut lines = text.lines().map(|l| l.strip_suffix('\r').unwrap_or(l)).enumerate().filter(|(_, l)| !l.trim().is_empty());
-    let Some((_, head)) = lines.next() else { cli::fatal(format_args!("{path}: the table is empty")) };
-    let head: Vec<&str> = head.trim_start_matches('\u{feff}').split('\t').map(str::trim).collect();
+    let table = match table_rows(&text) {
+        Ok(t) => t,
+        Err(row) => {
+            eprintln!("icskit: {path}: row {row}: a cell opens with a double quote that is never closed");
+            return ExitCode::from(1);
+        }
+    };
+    let mut table = table.iter().enumerate().filter(|(_, cells)| cells.iter().any(|c| !c.trim().is_empty()));
+    let Some((_, head)) = table.next() else { cli::fatal(format_args!("{path}: the table is empty")) };
+    let head: Vec<&str> = head.iter().map(|h| h.trim()).collect();
     let mut at = [None; 5]; // where each Col is
     let mut unused = BTreeSet::new();
     for (i, h) in head.iter().enumerate() {
@@ -362,8 +413,7 @@ fn make(args: Vec<String>) -> ExitCode {
     };
     let mut errors = Vec::new();
     let mut rows = Vec::new();
-    for (n, l) in lines {
-        let cells: Vec<&str> = l.split('\t').collect();
+    for (n, cells) in table {
         let cell = |c: Option<usize>| c.and_then(|c| cells.get(c)).map_or("", |s| s.trim());
         let nameless = |i: &usize| head.get(*i).is_none_or(|h| h.is_empty()) && !cell(Some(*i)).is_empty();
         unused.extend((0..cells.len()).filter(nameless));

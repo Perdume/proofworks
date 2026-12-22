@@ -192,6 +192,35 @@ fn make_reads_the_usual_headings_and_names_the_columns_it_does_not_use() {
 }
 
 #[test]
+fn make_reads_cells_as_a_spreadsheet_quotes_them() {
+    let table = "\u{feff}시작\t\"끝\"\t제목\t메모\r\n\
+                 2026-03-02\t\t\"입학식, \"\"새\"\" 출발\"\t\"첫째 줄\n둘째 줄\"\r\n\
+                 2026-03-03\t\t\"새 출발\" 개학식\t5\" 화면\r\n\
+                 \r\n\
+                 2026-03-04\t\t\"\"\"봄\"\"\"\t\"\"";
+    let (code, ics, err) = make(&[], table);
+    assert_eq!((code, err.as_str()), (0, ""), "{ics}");
+    let texts: Vec<&str> = ics.lines().filter(|l| l.starts_with("SUMMARY") || l.starts_with("DESCRIPTION")).collect();
+    assert_eq!(
+        texts,
+        [
+            "SUMMARY:입학식\\, \"새\" 출발",
+            "DESCRIPTION:첫째 줄\\n둘째 줄",
+            "SUMMARY:\"새 출발\" 개학식",
+            "DESCRIPTION:5\" 화면",
+            "SUMMARY:\"봄\"",
+        ]
+    );
+    // Rows are numbered as the spreadsheet numbers them.
+    let (code, _, err) = make(&[], "시작\t제목\n2026-03-02\t\"두\n줄\"\n\n2026-03-99\t없는 날\n");
+    assert_eq!((code, err.as_str()), (1, "icskit: -: row 4: start '2026-03-99' is not a date like 2026-03-02\n"));
+    // A quote that is never closed does not swallow the rows below it.
+    let (code, ics, err) = make(&[], "시작\t제목\n2026-03-02\t입학식\n2026-03-03\t\"개학식\n2026-03-04\t총회\n");
+    assert_eq!((code, ics.as_str()), (1, ""), "{err}");
+    assert_eq!(err, "icskit: -: row 3: a cell opens with a double quote that is never closed\n");
+}
+
+#[test]
 fn make_refuses_a_table_that_is_not_utf8() {
     // 입학식 is not UTF-8 in CP949; 홍창호 is, by chance, and reads as other letters.
     for title in [&b"\xc0\xd4\xc7\xd0\xbd\xc4"[..], b"\xc8\xab\xc3\xa2\xc8\xa3"] {
