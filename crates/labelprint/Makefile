@@ -9,8 +9,10 @@
 #   test       cargo test --release:
 #              - address lists: .xlsx written by openpyxl, the same saved by LibreOffice
 #                as .xls (BIFF8), CP949 CSV, UTF-16 pasted TSV, an HTML table named .xls,
-#                Excel 2003 XML; heading words, lists without headings, the person's own
-#                column choice, spreadsheet row numbers, refusals in words
+#                Excel 2003 XML; heading words and headings that name something else, title
+#                rows, lists without headings, the person's own column choice, pasted cells
+#                with line breaks, hidden rows, more rows than are read, spreadsheet row
+#                numbers, refusals in words
 #              - notes: every two-digit postcode start against the region table, old
 #                6-digit codes, codes that lost their leading 0, the 2023 and 2026 area
 #                changes, duplicates; a clean list of every region gives no note
@@ -34,11 +36,12 @@
 #   fixtures   research/labelprint/make_fixtures.py writes the six lists again into a
 #              scratch folder; the CLI reads them exactly as it reads the committed ones
 #   e2e        apps/labelprint/tests/e2e.js opens both pages from disk: an Excel list,
-#              the notes, a column changed by hand, a pasted list, templates and options;
-#              the printout downloaded equals the CLI's byte for byte; Chromium prints the
-#              page and the downloaded printouts to PDF and research/labelprint/pdfcheck.py
-#              finds every line of every label within 1 mm of where the engine put it,
-#              inside its cell; zero network requests, no console errors
+#              the notes, a column changed by hand, a pasted list, templates and options, a
+#              list corrected and chosen again; the printout downloaded equals the CLI's
+#              byte for byte; Chromium prints the page and the downloaded printouts to PDF
+#              and research/labelprint/pdfcheck.py finds every line of every label within
+#              1 mm of where the engine put it, inside its cell; zero network requests, no
+#              console errors
 
 SHELL := /bin/bash
 CARGO ?= cargo

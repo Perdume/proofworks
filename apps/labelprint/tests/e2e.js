@@ -2,9 +2,11 @@
 // Excel address list, check the notes and the columns found, lay the labels out on other
 // sheets with other options, change a column by hand, paste a list and print it on
 // envelopes, try a measured sheet, a CP949 CSV on the 65-cell sheet and an HTML ".xls" on
-// large envelopes, refuse a PDF. Every printout the page saves must equal, byte for byte,
-// what the CLI prints for the same list and options. The artifact edition hides the print
-// button and saves through the viewer's downloads capability (stood in for here).
+// large envelopes, correct a list with a title above its headings and choose it again, a
+// first cell the sheet does not have, refuse a PDF. Every printout the page saves must
+// equal, byte for byte, what the CLI prints for the same list and options. The artifact
+// edition hides the print button and saves through the viewer's downloads capability
+// (stood in for here).
 //
 // Then the paper: Chromium prints the stand-alone page itself and the saved printouts to
 // PDF, and research/labelprint/pdfcheck.py (pdfplumber) finds every line of every label
@@ -212,7 +214,30 @@ const SENDER = '서울특별시 중구 세종대로 110\n서울시청 총무과'
     d = await same([...envLarge, '--title', '은행-html 봉투', path.join(FX, '은행-html.xls')], '은행-html 봉투.html', 'large envelopes');
     await paper(d, [...envLarge, path.join(FX, '은행-html.xls')], 'large envelopes printed');
 
-    // 8. a file that is not a list: refused in words
+    // 8. a list with a title, corrected in the spreadsheet and chosen again: a person's second
+    // choice of the same file, which setInputFiles would turn into a new one
+    await page.selectOption('#template', 'a4-14');
+    const mine = path.join(tmp, '모임 주소록.csv');
+    const cdp = await ctx.newCDPSession(page);
+    const choose = async (address) => {
+      fs.writeFileSync(mine, `봄 모임 주소록,,\n이름,우편번호,주소\n김민준,${address}\n`);
+      const { root } = await cdp.send('DOM.getDocument');
+      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#in' });
+      await cdp.send('DOM.setFileInputFiles', { files: [mine], nodeId });
+      await page.waitForFunction((a) => document.querySelector('#preview').textContent.includes(a), address.split(',')[1], { timeout: 10000 })
+        .catch(() => { throw new Error(`the list with ${address} was not read`); });
+      await settle();
+    };
+    await choose('04524,서울특별시 중구 세종대로 110');
+    must((await text('#header-text')).startsWith('2행이 제목줄이에요') && (await page.locator('#preview .lp-box').count()) === 1, 'the title and the headings are not printed');
+    await choose('06234,서울특별시 강남구 테헤란로 123');
+    await page.fill('#start', '15');
+    await settle();
+    must((await text('#paper-status')).includes('1부터 14') && await page.isHidden('#step-print'), 'no 15th cell: ' + await text('#paper-status'));
+    await page.fill('#start', '1');
+    steps++;
+
+    // 9. a file that is not a list: refused in words
     await page.setInputFiles('#in', { name: '스캔.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%\xe2\xe3\n') });
     await page.waitForFunction(() => document.querySelector('#list-status').classList.contains('err'));
     must((await text('#list-status')).includes('주소 목록 파일이 아니에요') && await page.isHidden('#step-check'), 'a PDF refused');

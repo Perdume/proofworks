@@ -358,7 +358,8 @@ const drop = $('drop');
 drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
 drop.addEventListener('dragleave', () => drop.classList.remove('over'));
 drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
-$('in').addEventListener('change', () => { const f = $('in').files[0]; if (f) openFile(f); });
+// emptied each time: a browser says nothing when the same file is chosen again after correcting it
+$('in').addEventListener('change', () => { const f = $('in').files[0]; $('in').value = ''; if (f) openFile(f); });
 $('paste-open').addEventListener('click', () => { $('paste-box').hidden = !$('paste-box').hidden; if (!$('paste-box').hidden) $('paste').focus(); });
 $('paste-go').addEventListener('click', () => {
   const t = $('paste').value;
