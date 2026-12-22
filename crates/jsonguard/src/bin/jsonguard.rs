@@ -43,7 +43,7 @@ fn message(h: Hazard) -> &'static str {
         Hazard::NanInfinityLiteral => "a NaN or Infinity literal: Python accepts, Go and Node reject",
         Hazard::LoneSurrogate => "a lone UTF-16 surrogate in a string: Go substitutes U+FFFD, Python and Node keep it",
         Hazard::NegativeZero => "the integer -0: Go and Node keep the sign, Python gives 0",
-        Hazard::DeepNesting => "arrays and objects nested deeper than 9,998 levels: Python raises RecursionError, Go refuses past 10,000, Node reads any depth",
+        Hazard::DeepNesting => "arrays and objects nested deeper than 9,998 levels: Python 3.13 raises RecursionError (3.14 goes by the stack it has left), Go refuses past 10,000, Node reads any depth",
         Hazard::ByteOrderMark => "a UTF-8 byte order mark before the document: Python's json.loads(bytes), a TextDecoder, fetch and require() drop it (two in a row: only fetch in Node), Go and JSON.parse(buffer.toString()) refuse the document",
         Hazard::Utf16OrUtf32 => "UTF-16 or UTF-32: Python's json.loads(bytes) decodes and reads it, Go and Node take the bytes for UTF-8 and refuse the document (of a bare number Go's json.Decoder may read the first digit)",
         #[allow(unreachable_patterns)]

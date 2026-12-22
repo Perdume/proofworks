@@ -95,13 +95,16 @@ The detector itself reads any depth: it keeps the open arrays and objects in a
 list, not on the call stack, so a document of a million brackets is answered
 on a thread with 256 KiB of stack.
 
-Python's number is the most it ever reads: `json.loads` called from the top of
-a script on Linux. Other CPython builds stop earlier, and that is not in the
-detector: CPython sets its limit on C recursion to 3,000 on Windows where it is
-10,000 on Linux and macOS, CPython 3.12.3 read 9,997 levels, and CPython
-3.11.18 read 995, because up to 3.11 the limit is the interpreter's own
-recursion limit (1,000) less the depth of the calling code. To try an
-interpreter: `python3.11 -I research/round17/json/nesting_py.py /tmp/out.tsv`.
+Python's number is that of CPython 3.13, with `json.loads` called from the top
+of a script on Linux. Other builds of CPython have other limits, and those are
+not in the detector: CPython sets its limit on C recursion to 3,000 on Windows
+where it is 10,000 on Linux and macOS, CPython 3.12.3 read 9,997 levels, and
+CPython 3.11.18 read 995, because up to 3.11 the limit is the interpreter's own
+recursion limit (1,000) less the depth of the calling code. From 3.14 on
+CPython goes by the stack it has left, and can read more or less than 3.13:
+3.14.6 read about 40,000 levels with the usual 8 MiB of stack and about 4,800
+with 1 MiB. To try an interpreter:
+`python3.11 -I research/round17/json/nesting_py.py /tmp/out.tsv`.
 
 The strict parser has a limit of its own: `parse` reads at most 128 arrays and
 objects open at once (`MAX_DEPTH`) and answers `DepthLimit` at the bracket
@@ -142,12 +145,13 @@ which Python alone reads, where Python can decode the bytes. Bytes that Python
 decodes as UTF-16 or UTF-32 (a byte order mark of either, or zero bytes where
 ASCII text in either has them, as `json.detect_encoding` decides) are decoded
 as Python decodes them, lone surrogates kept: `Utf16OrUtf32` is such a
-document whose text Python reads, an integer of more than 4,300 digits and
-nesting deeper than `NESTING_ALL_READ` being what it refuses besides what is
-not JSON. The hazards of that text are not reported, as no other reader reads
-it. The other columns are not modelled yet, and `jsonguard detect` says so when
-it finds nothing: `tests/bytes.rs` lists the recorded documents the readers part
-on that the detector does not flag (GAPS.md G29).
+document whose text Python reads, an integer of more than 4,300 digits being
+what it refuses besides what is not JSON. (How deep it may nest depends on the
+version, so depth does not take a document out.) The hazards of that text are
+not reported, as no other reader reads it. The other columns are not modelled
+yet, and `jsonguard detect` says so when it finds nothing: `tests/bytes.rs`
+lists the recorded documents the readers part on that the detector does not
+flag (GAPS.md G29).
 
 ## Guarantees (`make verify`)
 

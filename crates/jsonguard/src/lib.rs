@@ -19,6 +19,9 @@
 //! | `[[[…` 9,999 levels deep   | read            | **error**       | read            |
 //! | `[[[…` 10,001 levels deep  | **error**       | **error**       | read            |
 //!
+//! (Python is CPython 3.13; how deep it reads is another matter in other
+//! versions, see [`NESTING_ALL_READ`].)
+//!
 //! `jsonguard` parses strictly (numbers kept as their exact source token, never
 //! pre-rounded to `f64`) and flags any document that would diverge across those
 //! three parsers, so a defender can reject it before two services disagree.
@@ -141,8 +144,8 @@ pub enum Hazard {
     /// the sign.)
     NegativeZero,
     /// Arrays and objects nested deeper than [`NESTING_ALL_READ`] levels:
-    /// Python raises `RecursionError`, Go reads 10,000 levels and refuses the
-    /// next, Node reads any depth.
+    /// CPython 3.13 raises `RecursionError`, Go reads 10,000 levels and
+    /// refuses the next, Node reads any depth.
     DeepNesting,
     /// A UTF-8 byte order mark (`EF BB BF`) before a document that is JSON
     /// after it. Python's `json.loads` of the bytes, a `TextDecoder`, fetch's
@@ -172,15 +175,17 @@ pub enum Hazard {
 /// 10,001 ("exceeded max depth"), Node's `JSON.parse` read every document
 /// tried, the deepest of them 1,048,576 levels.
 ///
-/// CPython's number is the most it reads: `json.loads` called from the top of
-/// a script, on Linux. Its limit on C recursion (`Py_C_RECURSION_LIMIT`) is
+/// CPython's number is that of 3.13 on Linux, with `json.loads` called from
+/// the top of a script. Its limit on C recursion (`Py_C_RECURSION_LIMIT`) is
 /// 10,000 there and on macOS and 3,000 on Windows, so on Windows it stops near
 /// 3,000; CPython 3.12.3 read 9,997 levels and CPython 3.11.18 read 995 (up to
 /// 3.11 the limit is the interpreter's recursion limit, 1,000, less the depth
-/// of the caller). A document meant for every reader should stay far below
-/// this line: [`parse`] refuses past [`MAX_DEPTH`] levels, [`validate`]
-/// says whether a deeper document is JSON, and [`nesting`] tells how deep a
-/// document goes.
+/// of the caller). From 3.14 on it goes by the stack that is left, and can
+/// read more than that and less: CPython 3.14.6 read about 40,000 levels with
+/// the usual 8 MiB of stack and about 4,800 with 1 MiB. A document meant for
+/// every reader should stay far below this line: [`parse`] refuses past
+/// [`MAX_DEPTH`] levels, [`validate`] says whether a deeper document is JSON,
+/// and [`nesting`] tells how deep a document goes.
 pub const NESTING_ALL_READ: usize = 9_998;
 
 /// Scan a document for cross-parser divergence hazards. Deduplicated and sorted.
@@ -208,7 +213,8 @@ pub fn hazards(doc: &[u8]) -> Vec<Hazard> {
         // number, and it does not look further: GAPS.md G29).
         let read_by_python = bytes::decode(doc, wide).is_some_and(|text| {
             let s = Scanner::read(&text, &mut Vec::new());
-            s.complete() && !s.python_refuses && s.deepest <= NESTING_ALL_READ
+            // At any depth: how far down Python goes is up to its version.
+            s.complete() && !s.python_refuses
         });
         if read_by_python {
             found.push(Hazard::Utf16OrUtf32);

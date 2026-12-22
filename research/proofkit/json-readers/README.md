@@ -38,7 +38,8 @@ The test in `crates/proofkit/tests/oracle.rs` replays the corpus: what `check js
 Go reads 10,000 levels of arrays and refuses 10,001 (`exceeded max depth`). CPython 3.13
 reads 9,998 and raises `RecursionError` at 9,999, whatever `sys.getrecursionlimit()` says
 (1,000 here: the bound is CPython's own limit on recursion in C code, a constant of the
-build). Node read 50,000,000 levels; no limit was
+build). CPython 3.14 goes by the stack it has left instead: 3.14.6 read about 40,000 levels
+with the usual 8 MiB and about 4,800 with 1 MiB. Node read 50,000,000 levels; no limit was
 found. proofkit's checks read a document of any depth (`jsonguard::validate`), and one
 deeper than all three read (9,998 levels) is reported as `json/deep-nesting`: valid JSON
 that some of them refuse. Until G33 they stopped at 128 levels and reported a deeper

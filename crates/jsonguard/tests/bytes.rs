@@ -223,11 +223,12 @@ fn a_document_is_flagged_exactly_when_the_readers_part() {
     );
 }
 
-/// UTF-16 is flagged where Python reads the text, and Python's limits are not
-/// those of the scanner: CPython 3.13 refuses an integer of more than 4,300
-/// digits (`sys.get_int_max_str_digits()`) and nesting past
-/// `NESTING_ALL_READ` (tests/data/nesting-record.tsv). What the text holds is
-/// not reported, as only Python reads it.
+/// UTF-16 is flagged where Python reads the text, and Python refuses more
+/// than the scanner does: an integer of more than 4,300 digits
+/// (`sys.get_int_max_str_digits()`). How deep it nests is no reason to leave
+/// it out: past `NESTING_ALL_READ` CPython 3.13 refuses the text and CPython
+/// 3.14 reads it. What the text holds is not reported, as only Python reads
+/// it.
 #[test]
 fn utf16_is_flagged_where_python_reads_it() {
     let utf16 = |text: &str| text.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
@@ -239,7 +240,7 @@ fn utf16_is_flagged_where_python_reads_it() {
     assert_eq!(hazards(&utf16(&format!("{digits}1.0"))), [Hazard::Utf16OrUtf32]);
     let nested = |depth: usize| format!("{}{}", "[".repeat(depth), "]".repeat(depth));
     assert_eq!(hazards(&utf16(&nested(jsonguard::NESTING_ALL_READ))), [Hazard::Utf16OrUtf32]);
-    assert_eq!(hazards(&utf16(&nested(jsonguard::NESTING_ALL_READ + 1))), []);
+    assert_eq!(hazards(&utf16(&nested(jsonguard::NESTING_ALL_READ + 1))), [Hazard::Utf16OrUtf32]);
     assert_eq!(jsonguard::nesting(&utf16(&nested(jsonguard::NESTING_ALL_READ + 1))), jsonguard::NESTING_ALL_READ + 1);
     assert_eq!(hazards(&utf16("[9007199254740993, NaN, \"\\ud800\"]")), [Hazard::Utf16OrUtf32]);
     // A byte order mark after the first is U+FEFF, which Python refuses.

@@ -65,3 +65,5 @@ Not pinned, run once with the distribution's interpreters (python3.x -I nesting_
 CPython 3.12.3    9998   (reads 9,997)
 CPython 3.11.18    996   (reads 995: up to 3.11 the limit is the interpreter's recursion limit, 1000, less the
                          depth of the caller; called two functions down the same probe read 993)
+CPython 3.14.6   40047, 40057, 40064 in three runs with 8 MiB of stack (`ulimit -s 8192`), 4756, 4758, 4776 with
+                         1 MiB: from 3.14 on the limit is the stack that is left (added 2026-12-22, uv's build)
