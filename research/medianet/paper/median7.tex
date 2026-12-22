@@ -16,12 +16,13 @@
 \newcommand{\AND}{\mathrm{AND}}
 \newcommand{\OR}{\mathrm{OR}}
 \newcommand{\Med}{\mathrm{Med}}
+\newcommand{\known}{\rlap{$^\dagger$}}
 
 \title{The median of seven values needs at least nineteen min/max instructions}
 \author{The proofworks project\thanks{Repository \url{https://github.com/Perdume/proofworks},
 directories \texttt{research/medianet} and \texttt{lean/Minmax}. The searches, the formal
-proofs and this text were produced with the assistance of Claude (Anthropic); every claim is
-backed by a certificate or a check described in the text.}}
+proofs and this text were produced with the assistance of Claude (Anthropic) and have not been
+peer reviewed; every claim is backed by a certificate or a check described in the text.}}
 \date{December 2026}
 
 \begin{document}
@@ -33,14 +34,15 @@ instructions. The best median networks for $3$, $5$ and $7$ values use $4$, $10$
 instructions once the unused halves of their comparators are dropped. Straight-line programs
 that may reuse any intermediate value are more general than networks; by the $0$-$1$ principle,
 the fewest instructions such a program needs for the median of $n$ values is the size of the
-smallest fan-in-two monotone circuit for the majority function $\MAJ_n$. We show that this
-number is $4$ for $n=3$, $10$ for $n=5$, and $19$ or $20$ for $n=7$; so the networks are optimal
-for $3$ and $5$ values, and the $20$-instruction network for $7$ values is at most one
-instruction from optimal. Along the way we determine the monotone circuit size of every
-threshold function of at most five variables and of $\THR^6_3$ and $\THR^6_4$ ($15$ gates). The
-lower bounds are unsatisfiability proofs, checked by \texttt{drat-trim} or \texttt{lrat-check}, of
-a SAT encoding whose soundness we prove, strengthened by a restriction argument that feeds the
-exact values for fewer variables into larger instances; the $18$-gate case of $\MAJ_7$ took $2{,}657$
+smallest fan-in-two monotone circuit for the majority function $\MAJ_n$. This number is $4$ for
+$n=3$, a known value. We show that it is $10$ for $n=5$, where a published catalogue of circuits
+has $13$, and $19$ or $20$ for $n=7$; so the networks are optimal for $3$ and $5$ values, and the
+$20$-instruction network for $7$ values is at most one instruction from optimal. Along the way we
+certify the monotone circuit size of every other threshold function of at most five variables,
+known values as well, and determine that of $\THR^6_3$ and $\THR^6_4$ ($15$ gates). The lower
+bounds are unsatisfiability proofs, checked by \texttt{drat-trim} or \texttt{lrat-check}, of a SAT
+encoding whose soundness we prove, strengthened by a restriction argument that feeds the exact
+values for fewer variables into larger instances; the $18$-gate case of $\MAJ_7$ took $2{,}657$
 checked refutations. The reduction from programs to circuits, the upper bounds and the case
 $n=3$ are verified in Lean~4.
 \end{abstract}
@@ -71,8 +73,22 @@ $\Med(n)$ is the least size of a fan-in-two $\AND$/$\OR$ circuit computing $\MAJ
 generally the least number of instructions that return the $k$-th largest of $n$ values is the
 monotone circuit size $s(k,n)$ of the threshold function
 $\THR^n_k(x)=[x_1+\dots+x_n\ge k]$. Asymptotic bounds on $s(2,n)$ and $s(3,n)$ are known
-(Sergeev~\cite{Sergeev2020}: $2n+\Theta(\sqrt n)$ and $3n+O(\log n)$); we did not find exact
-values for small $n$ in the literature (searched December 2026).
+(Sergeev~\cite{Sergeev2020}: $2n+\Theta(\sqrt n)$ and $3n+O(\log n)$).
+
+Some exact values for small $n$ were known. Knuth~\cite[Section~7.1.2, Figures~9 and~10]{Knuth4A}
+gives the least number of two-input gates of any kind for every symmetric function of four and of
+five variables: $7$ for $\THR^4_2$ and $\THR^4_3$, and $10$ for $\THR^5_4$, hence also for its dual
+$\THR^5_2$. These numbers bound $s(k,n)$ from below, and $\AND$/$\OR$ circuits of the same sizes
+exist. For $\MAJ_5$ the figure has $9$ gates, a number that $\AND$ and $\OR$ gates alone do not
+reach. For these two gates, Seidler~\cite{Seidler2022,Seidler2023} published catalogues with a
+program for every monotone function of at most five variables, up to symmetry, found by a computer
+search and presented as minimal~\cite[Section~2.3 and Table~2.5]{Seidler2023}. They have $4$ gates
+for $\THR^3_2$ and $7$ for $\THR^4_2$ and $\THR^4_3$, as here, but $11$ for $\THR^5_2$ and
+$\THR^5_4$ and $13$ for $\MAJ_5$, the largest entry of that table. The right number is $10$ in all
+three cases; Section~\ref{sec:results} prints a program for $\MAJ_5$. Seidler's dissertation itself
+notes that the pruning of its general search, of which the monotone one is a variant, may discard a
+circuit in which some gate feeds both operands of the last gate~\cite[Section~2.2.3]{Seidler2023}.
+We found no other exact value for small $n$ and $1<k<n$ in the literature (searched December 2026).
 
 \begin{theorem}\label{thm:table}
 The values of $s(k,n)$ for $n\le 7$ are as in Table~\ref{tab:thr}: exact for every $k$ when
@@ -86,17 +102,17 @@ $n\le5$, $s(3,6)=s(4,6)=15$, $12\le s(2,6)=s(5,6)\le13$ and $19\le s(4,7)\le20$.
 $n\backslash k$ & 1 & 2 & 3 & 4 & 5 & 6 & 7\\
 \midrule
 2 & 1 & 1 \\
-3 & 2 & \textbf{4} & 2 \\
-4 & 3 & \textbf{7} & \textbf{7} & 3 \\
-5 & 4 & \textbf{10} & \textbf{10} & \textbf{10} & 4 \\
+3 & 2 & 4\known & 2 \\
+4 & 3 & 7\known & 7\known & 3 \\
+5 & 4 & 10\known & \textbf{10} & 10\known & 4 \\
 6 & 5 & 12..13 & \textbf{15} & \textbf{15} & 12..13 & 5 \\
 7 & 6 & & & 19..20 & & & 6\\
 \bottomrule
 \end{tabular}
 \caption{Monotone circuit size $s(k,n)$ of $\THR^n_k$, the least number of \texttt{min}/\texttt{max}
-instructions that return the $k$-th largest of $n$ values. Bold: determined here. $a..b$: proved
-lower bound $a$, circuit with $b$ gates. The columns $k=1$ and $k=n$ are $\OR$ and $\AND$
-chains (Lemma~\ref{lem:basic}).}
+instructions that return the $k$-th largest of $n$ values. Bold: determined here. $\dagger$: known
+before (see the text), certified here again. $a..b$: proved lower bound $a$, circuit with $b$ gates.
+The columns $k=1$ and $k=n$ are $\OR$ and $\AND$ chains (Lemma~\ref{lem:basic}).}
 \label{tab:thr}
 \end{table}
 
@@ -263,11 +279,13 @@ Lemma~\ref{lem:normal} satisfies every rule, so the formula for $h$ is satisfiab
 $s(k,n)=h$; refuting it for every $h<G$ proves $s(k,n)\ge G$.
 
 \paragraph{Checking.} Each refutation is a DRAT proof of kissat~4.0.4 checked by
-\texttt{drat-trim}~\cite{DRATtrim}, or an LRAT proof of CaDiCaL~3.1.0~\cite{CaDiCaL} checked by
-\texttt{lrat-check}~\cite{LRAT} (about $0.1$ of the solve time, against $1$ to $3$ times for
-\texttt{drat-trim}). Large cases are split by cube and conquer~\cite{CnC} on the operands and types of the
-first gates: if the base formula with each cube is unsatisfiable, and so is the base formula with
-the negation of every cube (the \emph{cover}), the base formula is unsatisfiable. A cube not
+\texttt{drat-trim}~\cite{DRATtrim}, or an LRAT proof~\cite{LRAT} of CaDiCaL~3.1.0~\cite{CaDiCaL}
+checked by \texttt{lrat-check}, a program in the \texttt{drat-trim} repository (about $0.1$ of the
+solve time, against $1$ to $3$ times for \texttt{drat-trim}). Both checkers are C programs that are
+not themselves verified; the certified LRAT checkers of~\cite{LRAT} were not used. Large cases are
+split by cube and conquer~\cite{CnC} on the operands and types of the first gates: if the base
+formula with each cube is unsatisfiable, and so is the base formula with the negation of every cube
+(the \emph{cover}), the base formula is unsatisfiable. A cube not
 refuted within $120$\,s is replaced by its extensions on the next gate plus a cover for them. The
 certificate files record, for every formula, its SHA-256, the solver result, the times and the
 SHA-256 of the checked proof; a script regenerates every formula from the encoder and compares the
@@ -303,7 +321,8 @@ table for $n\le6$ (including $s(3,6)=15$ and $s(2,6)\ge12$), $h\le17$ are refute
 that survive unit propagation were refuted or re-split down to the seventh gate: $2{,}546$ cube
 leaves and $111$ covers, $2{,}657$ refutations in all, every proof checked ($121$ DRAT, $2{,}536$
 LRAT). Solving took $12.7$ CPU hours ($3.7$ of them in the $110$ attempts stopped at $120$\,s) and
-checking $2.0$, about five hours on four cores; the median leaf took $3.6$\,s. This proves
+checking $2.0$, about five hours on four cores; the median time was $4.4$\,s for a cube leaf and
+$3.6$\,s over all $2{,}657$ refutations. This proves
 $s(4,7)\ge19$, hence $\Med(7)\ge19$, and completes the proof of Theorems~\ref{thm:main}
 and~\ref{thm:table}.
 
@@ -357,14 +376,16 @@ given the circuit lower bounds $s(3,5)\ge10$ and $s(4,7)\ge19$ as hypotheses.
 The axioms are pinned in the build (\texttt{propext}, \texttt{Quot.sound},
 \texttt{Classical.choice}; no \texttt{native\_decide}). The SAT encoding and
 Lemmas~\ref{lem:slice}--\ref{lem:remove} are not formalized: the circuit lower bounds rest on
-the proofs above and on the checked refutations.
+the proofs above, on the encoder and on refutations that only \texttt{drat-trim} or
+\texttt{lrat-check} checked.
 
 \section{Reproduction}
 
 Everything is in \path{research/medianet} of the repository. \path{exact/prove_lower_bound.sh}
 and \path{exact/cube_prove.py} rebuild the certificates (kissat~4.0.4, CaDiCaL~3.1.0,
 \texttt{drat-trim} and \texttt{lrat-check} at a fixed commit); \path{exact/check_certs.py}
-regenerates every formula the certificates name from the encoder and compares the hashes (the
+regenerates every formula the certificates name from the encoder, compares the hashes and fails if
+a step, a cube or a cover that a bound needs has no refutation (the
 $2{,}767$ formulas of the $18$-gate record for $\MAJ_7$, including the $110$ that timed out, take
 about $25$\,s); \path{exact/LEMMAS.md} states the lemmas of
 Section~\ref{sec:lemmas} as the encoder uses them. The circuits are in \path{exact/circuits} and
@@ -379,7 +400,7 @@ for seven values below the network cost. A proof of $20$ could come from a lemma
 gate-elimination argument for the output gate, or from a computation much larger than the one for
 $h=18$. Also open: $s(2,6)\in\{12,13\}$, and the gap $21\le\Med(9)\le30$.
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 \bibitem{CaDiCaL} A.~Biere, T.~Faller, K.~Fazekas, M.~Fleury, N.~Froleyks and F.~Pollitt,
 CaDiCaL 2.0, in \emph{CAV 2024}, LNCS 14681, 133--152.
 \bibitem{CnC} M.~J.~H. Heule, O.~Kullmann, S.~Wieringa and A.~Biere, Cube and conquer:
@@ -397,6 +418,11 @@ P.~Schneider-Kamp, Efficient certified RAT verification, in \emph{CADE-26}, LNCS
 (2017) 220--236.
 \bibitem{Lean4} L.~de~Moura and S.~Ullrich, The Lean 4 theorem prover and programming language,
 in \emph{CADE-28}, LNCS 12699 (2021), 625--635.
+\bibitem{Seidler2022} B.~Seidler, Minimal circuits for Boolean functions of few variables (2022),
+\url{https://sites.math.rutgers.edu/~bas312/Research/slp/slp.html}, with the catalogues
+\texttt{MonoCatFileA3var.txt} to \texttt{MonoCatFileA5var.txt}.
+\bibitem{Seidler2023} B.~Seidler, \emph{Experimental mathematics techniques for Boolean functions
+and combinatorial games}, PhD dissertation, Rutgers, The State University of New Jersey, 2023.
 \bibitem{Sekanina2004} L.~Sekanina, Evolutionary design space exploration for median circuits,
 in \emph{Applications of Evolutionary Computing (EvoWorkshops 2004)}, LNCS 3005, 240--249.
 \bibitem{Sergeev2020} I.~S.~Sergeev, On the complexity of monotone circuits for threshold

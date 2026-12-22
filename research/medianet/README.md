@@ -67,8 +67,9 @@ pip install opencv-python-headless && python3 research/medianet/bench/opencv_com
 
 ## Trusted base of the lower bounds
 
-DRAT proofs certify that each CNF is unsatisfiable. That the CNF says what we claim rests
-on `maj_cnf.py` (about 510 lines) and on the rules proved in `exact/LEMMAS.md`. The original three
+DRAT and LRAT proofs certify that each CNF is unsatisfiable, as far as drat-trim and lrat-check
+(C programs of the drat-trim repository, not verified themselves) are right about them. That the
+CNF says what we claim rests on `maj_cnf.py` (about 510 lines) and on the rules proved in `exact/LEMMAS.md`. The original three
 symmetry/pruning rules, each also argued in the docstring: (1) first gate AND(x0, x1) and colex order of adjacent independent gates and
 first-use order of inputs, all satisfied together by the lexicographically smallest key
 sequence over input relabelings, topological orders and AND/OR dualization; (2) no dead

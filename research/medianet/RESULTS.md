@@ -16,8 +16,17 @@ What is already known, so that nothing below is claimed twice:
   evolutionary median circuits (EvoWorkshops 2004) use it, but give no lower bounds.
 - **Exact values.** MAJ-3-gate (majority-inverter) exact results for self-dual 7-input
   functions exist (Testa et al.); SAT-based circuit minimization papers (Kulikov et al.
-  2018, 2022) work in the full binary basis; Sergeev's monotone result is for THR2. We
-  found no published exact AND/OR (= min/max) size for MAJ_5 or MAJ_7.
+  2018, 2022) work in the full binary basis; Sergeev's monotone result is for THR2.
+  Knuth (TAOCP 4A, 2011, 7.1.2, Figs. 9 and 10) has the least number of two-input gates of any
+  kind for the symmetric functions of 4 and 5 variables: 7 for THR_2^4 and THR_3^4 and 10 for
+  THR_4^5 (dual: THR_2^5), lower bounds for AND/OR circuits that such circuits reach; for MAJ_5
+  it has 9, which AND/OR circuits do not reach. For AND/OR gates, B. Seidler lists a program for
+  every monotone function of up to 5 variables
+  ([catalogs, 2022](https://sites.math.rutgers.edu/~bas312/Research/slp/slp.html); dissertation,
+  Rutgers 2023, section 2.3 and Table 2.5), found by search and presented as minimal: 4 for
+  MAJ_3 and 7 for THR_2^4 and THR_3^4 agree with section 2.1, but 13 for MAJ_5 and 11 for THR_2^5
+  and THR_4^5 are too large; 10 is exact for all three. No published exact AND/OR size for MAJ_7
+  or for THR_k^6, 1 < k < 6, was found (searched December 2026).
 - **Separable median filters**: Smith (Xilinx Xcell 23, 1996) column sharing for FPGA;
   Adams, *Fast Median Filters using Separable Sorting Networks* (SIGGRAPH 2021), patented
   as US 11,756,175 B2 (Adobe, active); Sugy (SIGGRAPH 2025) hierarchical tiling on GPU.
@@ -29,7 +38,7 @@ What is already known, so that nothing below is claimed twice:
 |---:|---:|---:|---|---|
 | 3 | 4 | 4 | **exact** | `exact/certs/MAJ3_lb4.cert`: h = 1..3 UNSAT, DRAT VERIFIED |
 | 5 | 10 | 10 | **exact** | `exact/certs/MAJ5_lb10.cert`: h = 1..9 UNSAT, DRAT VERIFIED (h = 9: 5.6 s solve, 5.9 s check, 7.6 MB proof); 10-op program `crates/medianet/kernels/median5_exact.mm` |
-| 7 | 20 | **19** | open (19..20) | `exact/certs/THR4_7.cert`: h = 1..17 UNSAT, DRAT VERIFIED (h = 17: 1.1 s solve); h = 18 UNSAT by cube-and-conquer, `exact/certs/THR4_7_g18_r2s_d3.cert` (2,657 sub-problems, every proof checked); upper bound: Dobbelaere 13-CE network, cost 20 |
+| 7 | 20 | **19** | open (19..20) | `exact/certs/THR4_7.cert`: h = 1..17 UNSAT, DRAT VERIFIED (h = 17: 1.2 s solve); h = 18 UNSAT by cube-and-conquer, `exact/certs/THR4_7_g18_r2s_d3.cert` (2,657 sub-problems, every proof checked); upper bound: Dobbelaere 13-CE network, cost 20 |
 
 **MAJ_7 >= 19 (2026-12-09, OP-01).** No min/max program with 18 or fewer operations returns the
 median of 7. The 18-gate case was split into 2,657 sub-problems (2,546 cubes and 111 cover
@@ -54,10 +63,10 @@ median of 7 (first step, `MAJ7_lb17.cert`, used s(3,6) >= 14; the second uses s(
    cube, drat-trim per proof, one cover proof per split) where a single proof would be too large.
 
 The MAJ_7 records use s(3,6) = s(4,6) for one fixed input and s(k,5) = 10 for two. s(3,6) = 15
-is the expensive part: 13 gates refuted by 280 cubes (105 s of solving), 14 gates by 1,608 CNFs
+is the expensive part: 13 gates refuted by 185 cubes (105 s of solving), 14 gates by 1,608 CNFs
 (280 cubes, 44 of them re-split after 120 s into 1,283 sub-cubes, plus covers; 4.5 h of solving
 on 3 cores, every proof checked by drat-trim; the hardest region is the comparator prefix
-AND(0,1), OR(0,1), AND/OR(2,3)). With s(3,6) = 15, h = 17 for MAJ_7 takes 1.1 s.
+AND(0,1), OR(0,1), AND/OR(2,3)). With s(3,6) = 15, h = 17 for MAJ_7 takes 1.2 s.
 
 Still open: h = 19 for MAJ_7 (the median of 7 in 19 ops). See 2.3.
 
@@ -65,17 +74,18 @@ Still open: h = 19 for MAJ_7 (the median of 7 in 19 ops). See 2.3.
 
 | n \\ k | 1 | 2 | 3 | 4 | 5 |
 |---:|---:|---:|---:|---:|---:|
-| 3 | 2 | **4** | 2 | | |
-| 4 | 3 | **7** | **7** | 3 | |
-| 5 | 4 | **10** | **10** | **10** | 4 |
+| 3 | 2 | **4**† | 2 | | |
+| 4 | 3 | **7**† | **7**† | 3 | |
+| 5 | 4 | **10**† | **10** | **10**† | 4 |
 | 6 | 5 | 12..13 | **15** | **15** | 12..13 |
 | 7 | 6 | | | 19..20 | |
 
 Bold: exact (DRAT-checked refutations of every smaller h plus a circuit checked on all 2^n
-inputs, `exact/circuits/`). Asymptotics are known (Sergeev, Diskretnaya Matematika 32(1), 2020:
-2n + Theta(sqrt n) for k = 2, 3n + O(log n) for k = 3); these small exact values were not found
-in the literature (checked 2026-12-09). s(2,4) = 7 and s(3,4) = 7 are also refuted at 6 by
-`exact/naive_cnf.py`, an independent encoder without symmetry breaking.
+inputs, `exact/circuits/`). †: known before (Knuth, Seidler; section 1), proved again here. New are
+s(3,5) = 10, where Seidler's catalog has 13, and s(3,6) = s(4,6) = 15. Asymptotics are known
+(Sergeev, Diskretnaya Matematika 32(1), 2020: 2n + Theta(sqrt n) for k = 2, 3n + O(log n) for
+k = 3). s(2,4) = 7 and s(3,4) = 7 are also refuted at 6 by `exact/naive_cnf.py`, an independent
+encoder without symmetry breaking.
 
 Encoding improvements over the phase-0 probe (MAJ_5, same machine): separate operand
 selectors with operand-value auxiliaries cut clauses 47,527 -> 13,462 (g = 10); SAT time
@@ -105,10 +115,11 @@ cover CNF (the cube AND none of its extensions), which must also be UNSAT.
 2,546 cube leaves + 111 covers = 2,657 UNSAT CNFs, all proofs checked: the first 121 with kissat
 --unsat + drat-trim, the rest with CaDiCaL --lrat + lrat-check after switching mid-run
 (`--resume`), because drat-trim took 1-3x the solve time and lrat-check about 0.1x
-(cube c17.8: 35 s solve + 67 s drat-trim vs 34 s solve + 2.6 s lrat-check). Median leaf 3.6 s,
-slowest leaf 120 s (c68.6). CPU: 12.7 h solving (3.7 h of it on the 110 attempts that hit the
-120 s limit) + 2.0 h checking; about 5 h wall on 4 cores. The hard region is again the
-comparator prefix: c0 (AND(0,1), OR(0,1), ...) alone needed 14 re-splits down to level 4.
+(cube c17.8: 35 s solve + 67 s drat-trim vs 34 s solve + 2.6 s lrat-check). Median cube leaf
+4.4 s (3.6 s over all 2,657 CNFs), slowest leaf 120 s (c68.6). CPU: 12.7 h solving (3.7 h of it
+on the 110 attempts that hit the 120 s limit) + 2.0 h checking; about 5 h wall on 4 cores. The
+hard region is again the comparator prefix: c0 (AND(0,1), OR(0,1), ...) alone needed 18 re-splits
+down to level 4.
 `THR4_7.cert` chains h = 1..17 (monolithic, DRAT) with this record; `check_certs.py` regenerates
 all 2,767 CNFs (with the 110 timed-out ones) from the committed encoder, compares hashes (25 s) and
 fails if a cube, a cover or a step h < 19 has no refutation.
@@ -118,7 +129,7 @@ and cubing, 146 top-level cubes (base CNF sha256 `b7feca3a39d04bab`); a random s
 (`cube_prove.py 7 19 -k 4 --restrict table7_s15.txt --rdepth 2 --structural --depth 3 --sample 8
 --timeout 600 --lrat`, seed 1): c9 refuted in 143 s, c49, c57, c77, c111, c118, c125 and c139 not
 finished after 600 s each. At h = 18, 68 of the 95 top-level cubes finished within 120 s and the
-median leaf took 3.6 s, so h = 19 looks at least two orders of magnitude harder (the
+median leaf took 4.4 s, so h = 19 looks at least two orders of magnitude harder (the
 restriction counts lose one unit of slack: 19 - 15 = 4 gates may vanish under one fixed input
 instead of 3). Next ideas: a lemma that removes the comparator-prefix cubes (c0-c2, the
 hardest region at both h = 17 and 18) up front, a gate-elimination lemma for the output gate,

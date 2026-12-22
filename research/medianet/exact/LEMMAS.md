@@ -69,7 +69,7 @@ at least s(k-o, n-|F|) gates.
 So the cardinality constraint "at least s(...) of the new-indicators are true" (with
 new-indicators that imply the three "differs" conditions) removes no circuit that computes
 THR_k^n. When s(...) > h the CNF gets a unit contradiction. The table may contain only proven
-lower bounds; `certs/THR_table.txt` lists each entry with the certificate it comes from.
+lower bounds; `certs/THR_table.md` lists each entry with the certificate it comes from.
 
 **Selector-level form (`--structural`).** The same fact, stated on operand choices so that it
 fires before any value is fixed: on R(F, c) a fixed input is a constant b. Call a gate *absorbed*
