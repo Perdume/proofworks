@@ -201,7 +201,7 @@ Types: `Timestamp { secs: i64, nanos: u32 }` (POSIX time),
   table re-derived where cheap and spot-checked elsewhere (every recorded
   counterexample is wrong, range ends and samples are right), 236 constant mutants,
   and speed gates in the same process: weekday <= 1.10x the old `rem_euclid`,
-  ordinal date <= 1.10x civil date plus a table, leap year <= 1.25x
+  ordinal date <= 1.10x civil date plus a table, leap year <= 1.6x
   Neri-Schneider (equal speed here; the slack is for other CPUs).
 
 `make verify-full` adds the full database run (about 8 minutes), real Go
