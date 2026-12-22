@@ -129,7 +129,8 @@ struct Reader<'a> {
     pdf: &'a pdfpages::Doc,
     /// Forms copied so far.
     forms: usize,
-    /// No part of the page was left out: all of it decodes, its forms are within [`FORMS`].
+    /// No part of the page was left out: all of it decodes, its forms are within [`DEPTH`] and
+    /// [`FORMS`].
     whole: bool,
 }
 
@@ -177,11 +178,8 @@ impl Reader<'_> {
                 let w = num(pdf, x.get(b"Width")).unwrap_or(0.0) as u32;
                 let h = num(pdf, x.get(b"Height")).unwrap_or(0.0) as u32;
                 r.images.push((k, ImageInput { width: w, height: h }));
-            } else if x.get(b"Subtype").is_some_and(|s| pdf.resolve(s).is_name(b"Form"))
-                && chain.len() < DEPTH
-                && !chain.contains(&n)
-            {
-                if self.forms == FORMS {
+            } else if x.get(b"Subtype").is_some_and(|s| pdf.resolve(s).is_name(b"Form")) && !chain.contains(&n) {
+                if chain.len() == DEPTH || self.forms == FORMS {
                     self.whole = false;
                     continue;
                 }

@@ -38,6 +38,14 @@ fn pages_that_do_not_decode() {
     let short = pdftext::Options { max_glyphs: 200, ..pdftext::Options::default() };
     let got = copycheck::pdf::read_with(&pdf(&[a, "".into()]), &short).unwrap();
     assert_eq!((got.pages, got.cut), (2, vec![1]));
+    // forms nested deeper than pdftext follows
+    let line = |i: usize| show(60.0, 780.0 - 20.0 * i as f64, 11.0, &random_text(&mut Rng(40 + i as u64), 30));
+    let nested = |n: usize| -> Vec<u8> {
+        let form = |i: usize| line(i) + &if i + 1 < n { format!("/X{} Do\n", i + 1) } else { String::new() };
+        pdf_shared(&["/X0 Do\n".into()], &(0..n).map(form).collect::<Vec<_>>(), "/Resources 5 0 R")
+    };
+    assert_eq!(input::load(&nested(8)).unwrap().unread, None);
+    assert!(in_part("보고서.pdf", &nested(9)).contains("1쪽 가운데 1쪽"));
     println!("unread: a PDF page that does not decode or goes over a limit is said, alone it is a damaged file");
 }
 
