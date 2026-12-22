@@ -113,6 +113,22 @@ reads scalars with `parse`'s own code, so the two agree on every document
 `parse` judges, error kind and byte included; a document `parse` stops at its
 limit is read on. The `jsonguard parse` command is `validate`.
 
+## Bytes
+
+The table above hands every parser the same text. A service gets bytes, and
+how they become text is a step of its own that the readers take differently:
+Python's `json.loads` of bytes drops a byte order mark and reads UTF-16 and
+UTF-32 where Go refuses both and Node depends on how the bytes were decoded;
+Go and Node put U+FFFD where bytes in a string are not UTF-8, in different
+numbers when a sequence is cut short, and Python refuses them; one `Decode`
+call of Go's `json.Decoder` reads the first value and leaves what follows.
+What eight ways of reading JSON in the three languages did with 70 such
+documents is recorded in `tests/data/bytes-record.tsv`
+(research/round17/json/bytes; `make verify-full` runs them again and
+compares). The detector does not model this step yet: `tests/bytes.rs` lists
+the recorded documents the readers part on that it does not flag (GAPS.md
+G29).
+
 ## Guarantees (`make verify`)
 
 - zero external dependencies, `no_std` + `alloc`, `forbid(unsafe_code)`, builds for `wasm32-unknown-unknown`;
@@ -135,7 +151,10 @@ limit is read on. The `jsonguard parse` command is `validate`.
   recursive parser without a limit (150,000 generated documents, a quarter of
   them deeper than 128 levels, every kind of error among them, and 200,000
   random byte strings); 12 documents nested 1,000,000 deep are validated on
-  a thread with 256 KiB of stack.
+  a thread with 256 KiB of stack;
+- of the 70 documents in the bytes record, a document is flagged exactly when
+  the eight readers part on it, but for those `tests/bytes.rs` still lists as
+  not flagged yet.
 
 Scope: general JSON parsers abound (`serde_json`, etc.) and JSONTestSuite covers
 conformance; Bishop Fox's "JSON interoperability vulnerabilities" (2017)
