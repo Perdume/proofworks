@@ -1,0 +1,25 @@
+[package]
+name = "sqltwin"
+version = "0.1.0"
+description = "Does the rewritten SQL still return the same rows? Two queries (Oracle, PostgreSQL, MySQL) run under each database's own rules; the smallest data that tells them apart, or a bounded proof that none exists. The checker an AI calls while it converts SQL (engine: satkit)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/sqltwin"
+publish = false
+keywords = ["sql", "equivalence", "oracle", "postgresql", "sat"]
+categories = ["command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+satkit = { version = "=0.1.0", path = "../satkit", default-features = false }
+
+[[bin]]
+name = "sqltwin"
+path = "src/main.rs"
