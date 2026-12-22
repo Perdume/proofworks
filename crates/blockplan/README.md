@@ -156,6 +156,8 @@ screen, and says how many choices the plan with that change leaves out:
   for that room alone too). A plan's teachers are its own to choose: a plan whose sections
   the unchanged teachers can teach (one section a block each, within their loads: a flow,
   `restaff`) does not use a change of teachers, whatever teacher the search gave a section.
+  A change whose plan does not need the classroom or the teacher it came with (the new
+  section met in another block) is shown and taken without it.
   A change's gain is how many fewer it leaves out than the unchanged settings' best, so
   searching longer is not taken for the change's doing.
 - **the same settings the page will have**: a change is an edit of the project JSON (a

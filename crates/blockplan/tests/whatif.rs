@@ -16,7 +16,7 @@ use blockmodel::{Model, Plan, check};
 use blockplan::ops::whatif_op;
 use blockplan::project::{self, Project};
 use blockplan::solve::{SolveOptions, solve};
-use blockplan::whatif::{Change, Staff, apply, candidates, edit, effect, restaff, what_if};
+use blockplan::whatif::{Change, Staff, apply, barer, candidates, edit, effect, restaff, what_if};
 use common::*;
 
 fn loosened(m: &Model) -> Model {
@@ -323,6 +323,19 @@ fn sound(p: &Project, plan: &Plan, w: &blockplan::whatif::WhatIf) {
         assert_eq!(t.used, !(plain || again), "{}", t.change.words(m));
         if !t.used {
             assert!(t.cost.unwrap() >= w.same_cost, "a plan of the unchanged settings left out fewer than their best");
+        } else {
+            // It needs all its change: no barer change (that no other trial makes) fits it.
+            for bare in barer(t.change) {
+                let (e, bm) = edit(&pv, m, bare).unwrap();
+                let fits = check(&loosened(&bm), tp).unwrap().feasible()
+                    || restaff(&loosened(&bm), tp).is_some_and(|q| check(&loosened(&bm), &q).unwrap().feasible());
+                assert!(
+                    !fits || w.trials.iter().any(|u| u.edit == e),
+                    "{}: its plan does not need all of it ({} is enough)",
+                    t.change.words(m),
+                    bare.words(m)
+                );
+            }
         }
     }
 }

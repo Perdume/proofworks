@@ -14,7 +14,8 @@
 //! only with what it adds to searching longer: a plan that does not use its change is a plan
 //! of the unchanged settings, and becomes their best plan when it leaves out fewer. A plan's
 //! teachers are its own to choose, so a plan whose sections the unchanged teachers can teach
-//! ([`restaff`]) does not use a change of teachers.
+//! ([`restaff`]) does not use a change of teachers. A change whose plan does not need the
+//! classroom or the teacher it came with is shown without it ([`barer`]).
 //!
 //! A change is made to the project's JSON the way the page makes it when the school takes
 //! it, so a change's plan is a plan of exactly the project the page then has. Each change
@@ -725,7 +726,43 @@ pub fn what_if(
             (t.cost, t.plan) = (Some(c), Some(p));
         }
     }
+    // A change whose plan does not need all it came with (its new section met where the
+    // classrooms or the teachers were enough) is the change without it, so taking it asks
+    // nothing the plan does not use.
+    for i in 0..trials.len() {
+        let Some(plan) = trials[i].plan.clone().filter(|_| trials[i].used) else { continue };
+        for bare in barer(trials[i].change) {
+            let (e, changed) = edit(project, m, bare)?;
+            if trials.iter().any(|u| u.edit == e) {
+                continue;
+            }
+            if let Some(p) = fits(&loosened(&changed), &plan) {
+                let t = &mut trials[i];
+                (t.change, t.edit, t.model, t.plan) = (bare, e, changed, Some(p));
+                break;
+            }
+        }
+    }
     Ok(WhatIf { before: r.cost, same, same_cost, trials })
+}
+
+/// `ch` without what it came with, barest first: a section without its classroom and its
+/// teacher, without its classroom, without its teacher; a teacher without its classroom.
+pub fn barer(ch: Change) -> Vec<Change> {
+    match ch {
+        Change::Section { course, from, room, staff } => {
+            let mut v: Vec<Change> = Vec::new();
+            for (r, s) in [(None, None), (None, staff), (room, None)] {
+                let c = Change::Section { course, from, room: r, staff: s };
+                if c != ch && !v.contains(&c) {
+                    v.push(c);
+                }
+            }
+            v
+        }
+        Change::Teacher { course, staff, room: Some(_) } => vec![Change::Teacher { course, staff, room: None }],
+        _ => Vec::new(),
+    }
 }
 
 /// What the change does in the trial's plan, in a few words: how many sections the course
