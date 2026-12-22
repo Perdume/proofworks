@@ -160,23 +160,32 @@ pub fn fixed_offset(tzid: &str) -> Option<i32> {
     FIXED.iter().find(|(n, _)| *n == tzid).map(|(_, o)| *o)
 }
 
-const IANA_AREAS: &[&str] =
-    &["Africa", "America", "Antarctica", "Arctic", "Asia", "Atlantic", "Australia", "Europe", "Indian", "Pacific", "Etc"];
+const IANA_AREAS: &[&str] = &[
+    "Africa", "America", "Antarctica", "Arctic", "Asia", "Atlantic", "Australia", "Brazil", "Canada", "Chile", "Etc", "Europe",
+    "Indian", "Mexico", "Pacific", "US",
+];
 
-/// Whether `tzid` looks like an IANA time zone name (`Asia/Seoul`, `UTC`):
-/// Google and Apple calendars resolve those without a VTIMEZONE.
+/// The names without an area in the tz database (2026f), most of them old
+/// names of a zone that has one (`ROK` is `Asia/Seoul`).
+const IANA_PLAIN: &[&str] = &[
+    "CET", "CST6CDT", "Cuba", "EET", "EST", "EST5EDT", "Egypt", "Eire", "GB", "GB-Eire", "GMT", "GMT+0", "GMT-0", "GMT0",
+    "Greenwich", "HST", "Hongkong", "Iceland", "Iran", "Israel", "Jamaica", "Japan", "Kwajalein", "Libya", "MET", "MST",
+    "MST7MDT", "NZ", "NZ-CHAT", "Navajo", "PRC", "PST8PDT", "Poland", "Portugal", "ROC", "ROK", "Singapore", "Turkey", "UCT",
+    "UTC", "Universal", "W-SU", "WET", "Zulu",
+];
+
+/// Whether `tzid` looks like an IANA time zone name (`Asia/Seoul`, `UTC`,
+/// also an old one such as `Japan` or `US/Pacific`): Google and Apple
+/// calendars resolve those without a VTIMEZONE.
 pub fn iana_like(tzid: &str) -> bool {
     let t = tzid.strip_prefix('/').unwrap_or(tzid);
-    if matches!(t, "UTC" | "GMT" | "Etc/UTC") {
-        return true;
-    }
     match t.split_once('/') {
         Some((area, rest)) => {
             IANA_AREAS.contains(&area)
                 && !rest.is_empty()
                 && rest.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'+' | b'/'))
         }
-        None => false,
+        None => IANA_PLAIN.contains(&t),
     }
 }
 

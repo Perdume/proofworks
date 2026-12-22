@@ -149,3 +149,20 @@ fn by_parts_fit_the_frequency() {
         assert!(icskit::parse_rrule(fine).is_ok(), "{fine}: {:?}", icskit::parse_rrule(fine));
     }
 }
+
+#[test]
+fn zone_names_of_the_tz_database_are_known() {
+    for name in [
+        "Asia/Seoul", "America/Argentina/Buenos_Aires", "Etc/GMT+9", "UTC", "US/Pacific", "Canada/Eastern", "Brazil/East",
+        "Chile/Continental", "Mexico/General", "Japan", "ROK", "ROC", "PRC", "Hongkong", "Singapore", "GMT0", "EST5EDT", "Zulu",
+        "/Asia/Seoul",
+    ] {
+        assert!(icskit::iana_like(name), "{name}");
+    }
+    for name in ["KST", "Korea Time", "Korea Standard Time", "Korea", "Seoul", "US/", "/", "", "Asia/서울", "Factory"] {
+        assert!(!icskit::iana_like(name), "{name}");
+    }
+    let r = event("DTSTART;TZID=ROK:20260309T090000\nSUMMARY:가");
+    assert_eq!(lines(&r, Check::UnknownTzid), []);
+    assert_eq!(lines(&r, Check::MissingVtimezone), [7]);
+}

@@ -140,8 +140,9 @@ reported. Components nest at most 16 deep (deeper ones are read at the
 | `icskit/other-components` | low | 할 일(VTODO)·일지(VJOURNAL): 휴대폰 달력 대부분이 안 가져옴 |
 
 A `TZID` is `missing-vtimezone` when it looks like an IANA name
-(`Asia/Seoul`, `Europe/Paris`, `UTC`) and `unknown-tzid` when it is neither
-defined in the file nor such a name (`Korea Standard Time`, `KST`).
+(`Asia/Seoul`, `Europe/Paris`, `UTC`; the old names `ROK`, `Japan` and
+`US/Pacific` too) and `unknown-tzid` when it is neither defined in the file
+nor such a name (`Korea Standard Time`, `KST`).
 
 ## Command line
 
