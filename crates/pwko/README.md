@@ -65,7 +65,10 @@ and adds:
 
 Matches typed in the other mode are found on what the keys spell, so
 `dkssud1234` is 안녕 (typed) + 1234 (sequence), and every finding keeps the
-span of the characters the user typed. Only the first 100 characters are
+span of the characters the user typed. Hangul typed in English mode is found
+by its keys, also in capitals and with any letter after it: `Tkfkdgo` is 사랑해
+with a capital, `dkssudkim` is 안녕 + `kim`, and in `Ekfrl` 딸기 the capital is
+the Shift of ㄸ and costs nothing. Only the first 100 characters are
 scored (`LIMIT`); characters after them do not change the score and
 `pwko/truncated` says so. An empty password is 1 guess, score 0.
 
@@ -209,7 +212,8 @@ with custom sections stripped; the single-file page with it in base64 is
 - The Korean lists are short and hand-ranked: a rare Korean word typed in
   English mode is counted by its keys, not found as a word. Names are built
   from 91 surnames and 100 given-name syllables; a given name of other
-  syllables is not found.
+  syllables is not found. ㅃ ㅉ ㄸ ㄲ ㅆ ㅒ ㅖ typed without Shift (`ekfrl` for
+  딸기) spell another word (달기), so the word meant is not found.
 - Decoding follows the 2-beolsik standard (KS X 5002); a consonant typed
   after a lone consonant starts a new letter (`rt` is ㄱㅅ, as macOS shows it,
   where some Windows input methods show ㄳ). Other layouts (3-beolsik) are not

@@ -1,7 +1,7 @@
 //! Reviewed expectations for the passwords Korean users make: each case
 //! gives the score range and the findings (rule, span, words in the message)
 //! that must be there. The spans count characters, end exclusive.
-use pwko::{Pwko, Severity};
+use pwko::{Match, Pwko, Severity, Typed, beolsik};
 
 struct Case {
     password: &'static str,
@@ -32,6 +32,24 @@ const CASES: &[Case] = &[
         scores: (0, 1),
         findings: &[("pwko/name", 0, 8, "'김민수'"), ("pwko/birthday", 8, 14, "")],
     },
+    // ... with capitals, which are Shift for ㅃ ㅉ ㄸ ㄲ ㅆ ㅒ ㅖ or plain capitals
+    Case {
+        password: "Tkfkdgo1!",
+        scores: (0, 1),
+        findings: &[("pwko/korean-keyboard", 0, 7, "한글 '사랑해'를 영문 자판으로 친 것이에요")],
+    },
+    Case { password: "Qlalfqjsgh1!", scores: (0, 1), findings: &[("pwko/korean-keyboard", 0, 10, "'비밀번호'")] },
+    Case { password: "TKFKDGO1!", scores: (0, 1), findings: &[("pwko/korean-keyboard", 0, 7, "'사랑해'")] },
+    Case { password: "Ekfrl12", scores: (0, 1), findings: &[("pwko/korean-keyboard", 0, 5, "'딸기'")] },
+    Case {
+        password: "Rlaalstn950315",
+        scores: (0, 1),
+        findings: &[("pwko/name", 0, 8, "'김민수'"), ("pwko/birthday", 8, 14, "")],
+    },
+    Case { password: "RlaalsgP1!", scores: (0, 1), findings: &[("pwko/name", 0, 8, "'김민혜'")] },
+    // ... and with letters after it that would join its last syllable (비밀번홈, 안녀아)
+    Case { password: "qlalfqjsghA1!", scores: (0, 1), findings: &[("pwko/korean-keyboard", 0, 10, "'비밀번호'")] },
+    Case { password: "dkssudkim1!", scores: (0, 2), findings: &[("pwko/korean-keyboard", 0, 6, "'안녕'")] },
     // English letters typed in Hangul mode
     Case {
         password: "ㅂㅈㄷㄱ1234",
@@ -159,12 +177,85 @@ fn korean_patterns_are_not_searched_in_the_zxcvbn_profile() {
     }
 }
 
+/// Non-comment lines of a list in data/, up to the first tab.
+fn words(file: &str) -> Vec<String> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data").join(file);
+    let text = std::fs::read_to_string(path).unwrap();
+    let first = |l: &str| l.split('\t').next().unwrap().to_string();
+    text.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(first).collect()
+}
+
+/// Korean words and names of two syllables or more: (the keys that type them, word).
+fn typed_words_and_names() -> Vec<(String, String)> {
+    let mut v: Vec<String> = words("korean_words.txt").into_iter().filter(|w| w.chars().count() >= 2).collect();
+    let given = words("korean_given.txt");
+    for (k, s) in words("korean_surnames.txt").iter().enumerate() {
+        for (a, g) in given.iter().enumerate().filter(|(a, _)| a % 4 == k % 4) {
+            v.push(format!("{s}{g}{}", given[(a * 7 + k * 13 + 1) % given.len()]));
+        }
+    }
+    v.into_iter().map(|w| (beolsik::encode(&w), w)).collect()
+}
+
+/// `word` typed in English mode as `keys`, with two more characters after it:
+/// it must be found over exactly those keys, and the password must take no
+/// more guesses than the word and any two characters.
+fn found(pw: &Pwko, word: &str, keys: &str, rest: &str) -> Match {
+    let password = format!("{keys}{rest}");
+    let hit = |m: &Match| (m.typed, m.i, m.j + 1) == (Typed::HangulOnQwerty, 0, keys.len()) && m.word == word;
+    let m = pw.matches(&password).into_iter().find(hit).unwrap_or_else(|| panic!("{password} hides {word}"));
+    let r = pw.check(&password);
+    let cover = 2.0 * m.guesses * 100.0 + 10000.0;
+    assert!(r.guesses <= cover * (1.0 + 1e-9), "{password}: 10^{:.2}, {word} and {rest} {cover}", r.guesses_log10);
+    m
+}
+
+#[test]
+fn capitals_do_not_hide_hangul_typed_in_english_mode() {
+    let pw = Pwko::new();
+    let all = typed_words_and_names();
+    for (keys, word) in &all {
+        let plain = found(&pw, word, keys, "1!");
+        assert_eq!(plain.uppercase_variations, 1.0, "{word}: {keys}");
+        let mut first = keys.clone();
+        first[..1].make_ascii_uppercase();
+        for typed in [first, keys.to_ascii_uppercase()] {
+            // the word's own Shift is no variation, any other capital is
+            let m = found(&pw, word, &typed, "1!");
+            assert_eq!(m.uppercase_variations, if typed == *keys { 1.0 } else { 2.0 }, "{word}: {typed}");
+        }
+    }
+    println!(
+        "fixtures: {} Korean words and names typed in English mode are found with a capital first letter and in capitals",
+        all.len()
+    );
+}
+
+#[test]
+fn letters_after_it_do_not_hide_hangul_typed_in_english_mode() {
+    let pw = Pwko::new();
+    let all = typed_words_and_names();
+    for (keys, word) in &all {
+        let alone = found(&pw, word, keys, "7!").guesses;
+        // a vowel that takes the final consonant along, one that joins the
+        // vowel, a consonant that becomes the final one, and capitals
+        for next in ["k!", "l!", "a!", "t!", "R!", "Q!", "O!"] {
+            assert_eq!(found(&pw, word, keys, next).guesses, alone, "{word}: {keys}{next}");
+        }
+    }
+    println!("fixtures: a letter after them hides none of the {}", all.len());
+}
+
 #[test]
 fn feedback_is_korean_and_points_at_the_pattern() {
     let pw = Pwko::new();
     let r = pw.check("tkfkdgo");
     assert_eq!(r.warning, "한글 '사랑해'를 영문 자판으로 친 것이에요. 한/영 전환만으로는 어려워지지 않아요.");
     assert!(!r.suggestions.is_empty());
+    // a capital that is not the word's own Shift gets the tip about capitals
+    let tip = "첫 글자만 대문자로 써도 별로 어려워지지 않아요.";
+    assert!(pw.check("Tkfkdgo").suggestions.iter().any(|s| s == tip));
+    assert!(!pw.check("Ekfrl").suggestions.iter().any(|s| s == tip), "딸기 is typed with Shift");
     let r = pw.check("검은 고양이가 2시에 우산을 샀다");
     assert!(r.warning.is_empty() && r.suggestions.is_empty());
     assert_eq!(pwko::crack_time_text(0.5), "1초 미만");

@@ -1,10 +1,11 @@
 //! Ranked word lists and the table every substring is looked up in.
 
 use alloc::borrow::Cow;
+use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::korean;
+use crate::{beolsik, korean};
 
 /// A word list. Lists are searched in this order (zxcvbn's order for its
 /// lists), and a word in several lists matches in each.
@@ -78,6 +79,9 @@ pub(crate) struct Dicts {
     /// Longest word, in characters.
     pub max_chars: usize,
     pub sizes: Vec<(Dict, usize)>,
+    /// Korean words of two syllables or more by the keys that type them
+    /// (`tkfkdgo` 사랑해): keys, word, rank.
+    pub typed: Vec<(String, &'static str, u32)>,
 }
 
 fn hash(s: &[u8]) -> u64 {
@@ -109,10 +113,14 @@ impl Dicts {
         add_static(FEMALE, Dict::FemaleNames, &mut entries);
         add_static(SURNAMES, Dict::Surnames, &mut entries);
         add_static(MALE, Dict::MaleNames, &mut entries);
+        let mut typed = Vec::new();
         if korean {
             add_static(KOREAN_WORDS, Dict::KoreanWords, &mut entries);
             let before = entries.len();
             for (r, w) in lines(KOREAN_WORDS).enumerate() {
+                if w.chars().count() >= 2 && w.chars().all(beolsik::is_hangul) {
+                    typed.push((beolsik::encode(w), w, r as u32 + 1));
+                }
                 let rom = korean::romanize(w);
                 if rom.chars().count() >= 4 {
                     entries.push((Cow::Owned(rom), Dict::KoreanRomanized, r as u32 + 1));
@@ -157,7 +165,7 @@ impl Dicts {
             }
             slots[s] = k as u32 + 1;
         }
-        Dicts { keys, spans, hits, slots, mask, max_chars, sizes }
+        Dicts { keys, spans, hits, slots, mask, max_chars, sizes, typed }
     }
 
     /// The lists `word` is in, in list order.

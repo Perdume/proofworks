@@ -9,7 +9,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::beolsik::{self, Unit};
+use crate::beolsik;
 use crate::dict::{self, Dict};
 use crate::matching::{Ctx, dictionary_match, lower, number, spatial_match, token};
 use crate::scoring::{REFERENCE_YEAR, spatial_guesses, uppercase_variations};
@@ -144,7 +144,20 @@ pub(crate) fn romanize(word: &str) -> String {
 
 struct Part {
     hangul: &'static str,
+    /// The keys that type it.
+    keys: String,
     rank: u32,
+}
+
+/// How the names in a text are written.
+#[derive(Clone, Copy, PartialEq)]
+enum Script {
+    /// 김민수
+    Hangul,
+    /// `kimminsu`
+    Latin,
+    /// `rlaalstn`: the Hangul typed with the keyboard in English mode
+    Keys,
 }
 
 /// Korean surnames and given-name syllables, in Hangul and in Latin letters.
@@ -164,7 +177,7 @@ fn parts(text: &'static str) -> (Vec<Part>, Vec<(&'static str, usize, u32)>) {
         for (v, s) in spellings.split_whitespace().enumerate() {
             latin.push((s, k, v as u32));
         }
-        ps.push(Part { hangul: h, rank: k as u32 + 1 });
+        ps.push(Part { hangul: h, keys: beolsik::encode(h), rank: k as u32 + 1 });
     }
     latin.sort();
     (ps, latin)
@@ -209,6 +222,11 @@ impl Names {
         }
         out
     }
+
+    fn keys_at(parts: &[Part], text: &[char], at: usize) -> Vec<(usize, f64, usize)> {
+        let hits = parts.iter().enumerate().filter(|(_, p)| typed_at(&text[at..], &p.keys));
+        hits.map(|(k, p)| (k, p.rank as f64, p.keys.len())).collect()
+    }
 }
 
 /// A name found at `start..end` of the text searched: guesses and the name in Hangul.
@@ -220,12 +238,15 @@ struct NameHit {
     kind: &'static str,
 }
 
-/// Names in `text` (lower-case Latin letters or Hangul): surname + two
+/// Names in `text` (for [`Script::Latin`] in lower case): surname + two
 /// given-name syllables, two syllables + surname (Latin only), or two
 /// given-name syllables alone. Keeps the cheapest reading of each span.
-fn find_names(names: &Names, text: &[char], latin: bool) -> Vec<NameHit> {
-    let at = |list_latin: &[(&'static str, usize, u32)], ps: &[Part], p: usize| {
-        if latin { Names::latin_at(list_latin, ps, text, p) } else { Names::hangul_at(ps, text, p) }
+fn find_names(names: &Names, text: &[char], script: Script) -> Vec<NameHit> {
+    let latin = script == Script::Latin;
+    let at = |list_latin: &[(&'static str, usize, u32)], ps: &[Part], p: usize| match script {
+        Script::Hangul => Names::hangul_at(ps, text, p),
+        Script::Latin => Names::latin_at(list_latin, ps, text, p),
+        Script::Keys => Names::keys_at(ps, text, p),
     };
     let sur = |p: usize| at(&names.sur_latin, &names.surnames, p);
     let giv = |p: usize| at(&names.given_latin, &names.given, p);
@@ -278,10 +299,10 @@ fn find_names(names: &Names, text: &[char], latin: bool) -> Vec<NameHit> {
 
 pub(crate) fn korean_match(ctx: &Ctx, chars: &[char]) -> Vec<Match> {
     let mut out = Vec::new();
-    decoded_view(ctx, chars, &mut out);
+    typed_view(ctx, chars, &mut out);
     encoded_view(ctx, chars, &mut out);
     latin_names(ctx.names, chars, &mut out);
-    for h in find_names(ctx.names, chars, false) {
+    for h in find_names(ctx.names, chars, Script::Hangul) {
         out.push(Match {
             pattern: Pattern::Name,
             i: h.start,
@@ -299,42 +320,33 @@ pub(crate) fn korean_match(ctx: &Ctx, chars: &[char]) -> Vec<Match> {
     out
 }
 
-/// Case variations of Latin keys typed for Hangul: Shift on Q W E R T O P
-/// is part of the jamo (ㅃ ㅉ ㄸ ㄲ ㅆ ㅒ ㅖ), Shift on any other key is a
-/// variation the attacker has to try.
-fn typed_case_variations(t: &str) -> f64 {
-    let neutral: String = t.chars().map(|c| if "QWERTOP".contains(c) { '1' } else { c }).collect();
+/// Does `text` start with `keys`, the keys of a Korean word? On Q W E R T O P
+/// Shift types another jamo (`R` ㄲ), so a capital there is either that jamo or
+/// a small letter written as a capital, and does for both.
+fn typed_at(text: &[char], keys: &str) -> bool {
+    text.len() >= keys.len() && keys.chars().zip(text).all(|(k, &c)| c == k || c.to_ascii_lowercase() == k)
+}
+
+/// Case variations of the Latin letters `t` typed for the Hangul `word`: the
+/// Shift that types a jamo of the word (ㅃ ㅉ ㄸ ㄲ ㅆ ㅒ ㅖ) is part of it, any
+/// other capital is a variation the attacker has to try.
+fn typed_case_variations(t: &str, word: &str) -> f64 {
+    let shift = |k: char| k.is_ascii_uppercase();
+    let neutral: String =
+        t.chars().zip(beolsik::encode(word).chars()).map(|(c, k)| if shift(k) { '1' } else { c }).collect();
     uppercase_variations(&neutral)
 }
 
-/// Latin letters typed for Hangul: decode each run of letters and look for
-/// Korean words, names and Hangul sequences in what it spells.
-fn decoded_view(ctx: &Ctx, chars: &[char], out: &mut Vec<Match>) {
+/// Latin letters typed for Hangul: Korean words and names by the keys that
+/// type them, and Hangul sequences in what a run of letters spells.
+///
+/// Words are not looked up in the decoded text, because letters after a word
+/// change its last syllable there (`dkssudk` is 안녀아, 안녕 and one more key).
+fn typed_view(ctx: &Ctx, chars: &[char], out: &mut Vec<Match>) {
     let n = chars.len();
-    let mut s = 0;
-    while s < n {
-        if !chars[s].is_ascii_alphabetic() {
-            s += 1;
-            continue;
-        }
-        let e = (s..n).find(|&k| !chars[k].is_ascii_alphabetic()).unwrap_or(n);
-        let units: Vec<Unit> = beolsik::decode_units(&chars[s..e])
-            .into_iter()
-            .map(|u| Unit { ch: u.ch, start: u.start + s, end: u.end + s })
-            .collect();
-        if units.iter().any(|u| syllable(u.ch).is_some()) {
-            decoded_units(ctx, chars, &units, out);
-        }
-        s = e;
-    }
-}
-
-fn decoded_units(ctx: &Ctx, chars: &[char], units: &[Unit], out: &mut Vec<Match>) {
-    let hs: Vec<char> = units.iter().map(|u| u.ch).collect();
-    let span = |a: usize, b: usize| (units[a].start, units[b - 1].end - 1);
     let typed = |i: usize, j: usize, pattern: Pattern, word: String, kind: &'static str, g: f64| {
         let tok = token(chars, i, j);
-        let case = typed_case_variations(&tok);
+        let case = typed_case_variations(&tok, &word);
         Match {
             pattern,
             i,
@@ -348,32 +360,47 @@ fn decoded_units(ctx: &Ctx, chars: &[char], units: &[Unit], out: &mut Vec<Match>
             ..Match::default()
         }
     };
-    // words of two syllables or more
-    for a in 0..hs.len() {
-        let mut w = String::new();
-        for b in a..hs.len().min(a + ctx.dicts.max_chars) {
-            w.push(hs[b]);
-            if b == a {
-                continue;
-            }
-            for h in ctx.dicts.get(&w).iter().filter(|h| h.dict == Dict::KoreanWords) {
-                let (i, j) = span(a, b + 1);
-                let mut m = typed(i, j, Pattern::Dictionary, w.clone(), "", h.rank as f64);
-                m.dict = Some(h.dict);
-                m.rank = h.rank;
-                m.base_guesses = h.rank as f64;
+    for i in 0..n {
+        for (keys, word, rank) in &ctx.dicts.typed {
+            if typed_at(&chars[i..], keys) {
+                let g = *rank as f64;
+                let mut m = typed(i, i + keys.len() - 1, Pattern::Dictionary, String::from(*word), "", g);
+                m.dict = Some(Dict::KoreanWords);
+                m.rank = *rank;
+                m.base_guesses = g;
                 out.push(m);
             }
         }
     }
-    for h in find_names(ctx.names, &hs, false) {
-        let (i, j) = span(h.start, h.end);
-        out.push(typed(i, j, Pattern::Name, h.hangul, h.kind, h.guesses));
+    for h in find_names(ctx.names, chars, Script::Keys) {
+        out.push(typed(h.start, h.end - 1, Pattern::Name, h.hangul, h.kind, h.guesses));
     }
-    for (a, b, g, kind) in hangul_sequence_spans(&hs) {
-        let (i, j) = span(a, b + 1);
-        let word: String = hs[a..=b].iter().collect();
-        out.push(typed(i, j, Pattern::HangulSequence, word, kind, g));
+    let mut s = 0;
+    while s < n {
+        if !chars[s].is_ascii_alphabetic() {
+            s += 1;
+            continue;
+        }
+        let e = (s..n).find(|&k| !chars[k].is_ascii_alphabetic()).unwrap_or(n);
+        let run = &chars[s..e];
+        let low: Vec<char> = run.iter().map(char::to_ascii_lowercase).collect();
+        let mut seqs: Vec<Match> = Vec::new();
+        // with every capital a Shift jamo where the key has one, then with none
+        for keys in [run, &low[..]] {
+            let units = beolsik::decode_units(keys);
+            let hs: Vec<char> = units.iter().map(|u| u.ch).collect();
+            if !hs.iter().any(|&h| syllable(h).is_some()) {
+                continue;
+            }
+            for (a, b, g, kind) in hangul_sequence_spans(&hs) {
+                let (i, j) = (s + units[a].start, s + units[b].end - 1);
+                if !seqs.iter().any(|m| (m.i, m.j) == (i, j)) {
+                    seqs.push(typed(i, j, Pattern::HangulSequence, hs[a..=b].iter().collect(), kind, g));
+                }
+            }
+        }
+        out.append(&mut seqs);
+        s = e;
     }
 }
 
@@ -447,7 +474,7 @@ fn latin_names(names: &Names, chars: &[char], out: &mut Vec<Match>) {
         }
         let e = (s..n).find(|&k| !chars[k].is_ascii_alphabetic()).unwrap_or(n);
         let low: Vec<char> = chars[s..e].iter().map(|&c| lower(c)).collect();
-        for h in find_names(names, &low, true) {
+        for h in find_names(names, &low, Script::Latin) {
             let (i, j) = (s + h.start, s + h.end - 1);
             let tok = token(chars, i, j);
             let case = uppercase_variations(&tok);

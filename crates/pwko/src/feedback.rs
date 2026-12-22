@@ -356,7 +356,8 @@ fn dictionary_feedback(m: &Match, sole: bool) -> (String, Vec<String>) {
     let up = |c: &char| c.is_ascii_uppercase();
     let start_upper = cs.len() >= 2 && up(&cs[0]) && !cs[1..].iter().any(up);
     let all_upper = !cs.iter().any(char::is_ascii_lowercase) && m.token.to_lowercase() != m.token;
-    if m.typed == Typed::AsIs {
+    // a capital that is the Shift of a typed jamo is no variation
+    if m.typed == Typed::AsIs || m.uppercase_variations > 1.0 {
         if start_upper {
             sug.push("첫 글자만 대문자로 써도 별로 어려워지지 않아요.".into());
         } else if all_upper {
