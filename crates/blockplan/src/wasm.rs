@@ -8,9 +8,11 @@
 //!
 //! - `op_import(file bytes, draft options)`, `op_group_blocks(project, {"groups"})` (blocks
 //!   after the 선택군), `op_bound(project)`,
-//!   `op_check(project, plan)`, `op_xlsx(project, plan)` (binary: the workbook),
-//!   `op_wcnf(project)` (binary: DIMACS WCNF);
-//! - `op_solve(project, {"seconds", "polls"})` imports `env.now_ms() -> f64` (the clock)
+//!   `op_check(project, plan)`, `op_compare(project, {"plan", "earlier"})` (the check, and
+//!   what moved since the plan before 수강 정정), `op_xlsx(project, plan)` (binary: the
+//!   workbook), `op_wcnf(project)` (binary: DIMACS WCNF);
+//! - `op_solve(project, {"seconds", "polls", "start", "keep"})` (`keep`: the plan before
+//!   수강 정정, to keep the most of) imports `env.now_ms() -> f64` (the clock)
 //!   and `env.progress(ptr, len)`, called with `{"cost", "plan"}` of each better plan at
 //!   most every 250 ms, so a Web Worker can show the best plan so far and keep it if the
 //!   user stops the search;
@@ -36,9 +38,9 @@
 #![allow(unsafe_code)]
 
 use crate::ops::{
-    bound_op, check_op, error_json, exam_bound_op, exam_check_op, exam_draft_op, exam_merge_op, exam_proctor_op,
-    exam_rooms_check_op, exam_rooms_op, exam_roster_op, exam_seatmap_op, exam_slips_op, exam_solve_op, exam_xlsx_op,
-    group_blocks_op, import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
+    bound_op, check_op, compare_op, error_json, exam_bound_op, exam_check_op, exam_draft_op, exam_merge_op,
+    exam_proctor_op, exam_rooms_check_op, exam_rooms_op, exam_roster_op, exam_seatmap_op, exam_slips_op, exam_solve_op,
+    exam_xlsx_op, group_blocks_op, import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
 };
 
 #[cfg(target_arch = "wasm32")]
@@ -149,7 +151,7 @@ pub extern "C" fn op_bound(ip: *const u8, il: usize, _op: *const u8, _ol: usize)
     answer(bound_op(text(ip, il)))
 }
 
-/// Solve a project (input) with options `{"seconds", "polls"}`.
+/// Solve a project (input) with options `{"seconds", "polls", "start", "keep"}`.
 #[unsafe(no_mangle)]
 pub extern "C" fn op_solve(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
     let mut last = f64::NEG_INFINITY;
@@ -178,7 +180,14 @@ pub extern "C" fn op_check(ip: *const u8, il: usize, op: *const u8, ol: usize) -
     answer(check_op(text(ip, il), text(op, ol)))
 }
 
-/// The workbook of a plan (options: the plan with `"title"` and `"notes"`).
+/// Check a plan against a project (input) and set it beside the earlier plan (options
+/// `{"plan", "earlier"}`).
+#[unsafe(no_mangle)]
+pub extern "C" fn op_compare(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
+    answer(compare_op(text(ip, il), text(op, ol)))
+}
+
+/// The workbook of a plan (options: the plan with `"title"`, `"notes"` and `"earlier"`).
 #[unsafe(no_mangle)]
 pub extern "C" fn op_xlsx(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
     answer_bytes(xlsx_op(text(ip, il), text(op, ol)))

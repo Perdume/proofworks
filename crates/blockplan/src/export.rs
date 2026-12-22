@@ -1,15 +1,21 @@
 //! The plan as an Excel workbook: the block table to print, every section's roll, every
 //! student's timetable by block, the choices to talk over with reasons, the counts per
-//! course, and the checker's verdict. Same input, same bytes.
+//! course, and the checker's verdict; with an earlier plan (수강 정정 뒤), the choices that
+//! moved. Same input, same bytes.
 
 use blockmodel::{Model, Plan, check};
 use ooxml::{Fill, Look, SheetOptions, Value, WorkbookWriter};
 
 use crate::explain::{advice, explain};
+use crate::keep::{Earlier, compare};
 use crate::project::Project;
 
 /// Sheet names, in order.
 pub const SHEETS: [&str; 6] = ["블록 편성", "반별 명단", "학생별", "조정 필요", "과목별 인원", "점검"];
+
+/// The sheet after [`SHEETS`] when the workbook has an earlier plan: each choice that
+/// moved, and each section that goes on under another label.
+pub const CHANGES_SHEET: &str = "바뀐 학생";
 
 /// Each section's label, in plan order: the course name, with "1반", "2반", ... when the
 /// course has more than one section (numbered by block, then plan order).
@@ -79,8 +85,9 @@ fn name_of(p: &Project, s: usize) -> &str {
     p.names.get(s).map_or("", String::as_str)
 }
 
-/// The workbook. `notes` go on the last sheet (how the search ended, and so on).
-pub fn xlsx(p: &Project, plan: &Plan, notes: &[String]) -> Vec<u8> {
+/// The workbook. `notes` go on the verdict sheet (how the search ended, and so on);
+/// `earlier`, the plan before 수강 정정, adds [`CHANGES_SHEET`].
+pub fn xlsx(p: &Project, plan: &Plan, notes: &[String], earlier: Option<&Earlier>) -> Vec<u8> {
     let m = &p.model;
     let label = labels(m, plan);
     let teacher = |i: usize| plan.sections[i].teacher.and_then(|x| m.teachers.get(x)).map_or("", |x| x.id.as_str());
@@ -261,6 +268,45 @@ pub fn xlsx(p: &Project, plan: &Plan, notes: &[String]) -> Vec<u8> {
     if let Ok(b) = blockmodel::bound(m) {
         for msg in b.messages(m) {
             row(&mut w, &[t("미리 알 수 있는 조정"), C::T(msg)], plain());
+        }
+    }
+
+    // 7. What moved since the earlier plan.
+    if let Some(e) = earlier {
+        let c = compare(m, e, plan);
+        w.start_sheet(CHANGES_SHEET, head(2, vec![0], true));
+        let [same, section, block, left] = c.counts;
+        let line = format!(
+            "앞 편성의 선택 {}개: 그대로 {same}개, 같은 블록 다른 반 {section}개, 블록이 바뀜 {block}개, 빠짐 {left}개. 새로 넣은 선택 {}개.",
+            e.placed(),
+            c.placed
+        );
+        row(&mut w, &[C::T(line)], bold());
+        let h = ["학번", "이름", "과목", "바뀐 것", "앞 반", "앞 블록", "새 반", "새 블록"];
+        row(&mut w, &h.map(t), bold());
+        let was = |k: Option<usize>| {
+            k.map_or((C::E, C::E), |k| (t(&e.sections[k].label), t(&m.blocks[e.sections[k].block].id)))
+        };
+        let now =
+            |j: Option<usize>| j.map_or((C::E, C::E), |j| (t(&label[j]), t(&m.blocks[plan.sections[j].block].id)));
+        for x in &c.changes {
+            let ((a, ab), (b, bb)) = (was(x.from), now(x.to));
+            let cells = [
+                t(&m.students[x.student].id),
+                t(name_of(p, x.student)),
+                t(&m.courses[x.course].id),
+                t(x.fate.words()),
+                a,
+                ab,
+                b,
+                bb,
+            ];
+            row(&mut w, &cells, plain());
+        }
+        for &(k, j) in &c.renamed {
+            let ((a, ab), (b, bb)) = (was(Some(k)), now(Some(j)));
+            let cells = [C::E, C::E, t(&m.courses[plan.sections[j].course].id), t("반 이름만 바뀜"), a, ab, b, bb];
+            row(&mut w, &cells, plain());
         }
     }
     zip(&w.finish())

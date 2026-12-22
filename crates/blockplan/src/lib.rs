@@ -18,8 +18,11 @@
 //!   student per section, one more classroom, a teacher's section or one more teacher) and
 //!   says how many fewer choices each leaves out, with the plan, for the decision to open a
 //!   section, take a bigger class or find a teacher;
+//! - [`keep`] solves again after 수강 정정 keeping the most of the earlier plan: the fewest
+//!   choices left out first, then the fewest students moved to another block or section,
+//!   and a plan that moves far fewer by leaving out a few more when there is one;
 //! - [`export`] writes the workbook (block table, rolls, timetables by student, choices to
-//!   talk over, counts, the checker's verdict);
+//!   talk over, counts, the checker's verdict, and after 수강 정정 who moved);
 //! - [`exam`] is the exam timetable (고사 시간표) of the same students: the period of each
 //!   course's written exam, as weighted MaxSAT with its own checker and reasons, solved by
 //!   linear search, simulated annealing and core-guided search, and its workbook;
@@ -37,6 +40,7 @@ pub mod exam;
 pub mod explain;
 pub mod export;
 pub mod import;
+pub mod keep;
 pub mod ops;
 pub mod project;
 pub mod seating;

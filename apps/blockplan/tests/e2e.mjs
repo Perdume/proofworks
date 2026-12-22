@@ -6,7 +6,9 @@
 // them with the CLI, open the project file again; then the exam timetable of that plan
 // (settings, a fixed exam, solving, a hand move onto a clash, the workbook = CLI, each
 // student's slip = CLI and printed whole, the project file); what one change would buy after cutting a course to one section, and the
-// change taken. Zero network requests and zero console errors throughout.
+// change taken; after 수강 정정 (a registration read again), a plan that keeps the earlier
+// one, what moved = CLI, the other plan and back, the workbook = CLI. Zero network requests
+// and zero console errors throughout.
 // usage: node e2e.mjs DIST_DIR CLI_BIN
 import fs from 'node:fs';
 import path from 'node:path';
@@ -235,6 +237,82 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
   const again = await page.evaluate(() => window.__blockplan.projectText());
   if (before !== again) fail(`${tag}: project file does not reopen to the same state`);
   if ((await page.locator('#dropped-t tbody tr').count()) !== left) fail(`${tag}: reopened plan lists another number to talk over`);
+
+  let keptWords = '';
+  // 수강 정정, on a page of its own: the project file, then the registration with 6 students
+  // gone, 6 new (class 9) and 4 with a choice changed; the box to keep the earlier plan shows,
+  // ticked, and solving keeps it: what moved = the CLI's check --keep of the page's project
+  // file, the other of the two plans one click away and back, and the workbook with the sheet
+  // of the moved choices = the CLI's bytes; forgetting the earlier plan takes the box away
+  {
+    const kp = await browser.newPage({ acceptDownloads: true, viewport: { width: 1300, height: 900 } });
+    if (inflater) await kp.addInitScript(() => { delete window.DecompressionStream; });
+    kp.on('request', (r) => { if (!/^(file|blob|data):/.test(r.url())) external.push(r.url()); });
+    kp.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    kp.on('pageerror', (e) => errors.push(String(e)));
+    await kp.goto('file://' + path.resolve(dist, edition));
+    await kp.setInputFiles('#open', pr.path);
+    await kp.waitForFunction(() => !document.getElementById('result').hidden && window.__blockplan.S.result?.check, null, { timeout: 30000 });
+    if (!(await kp.isHidden('#keep-box'))) fail(`${tag}: the box to keep an earlier plan shows before the registration was read again`);
+    const [first, ...body] = lines;
+    const stay = body.slice(6);
+    for (let i = 0; i < 4; i++) {
+      const r = stay[10 + i * 30].split(',');
+      const on = r.findIndex((x, j) => j >= 4 && x === 'O'), off = r.findIndex((x, j) => j >= 4 && x === '');
+      [r[on], r[off]] = ['', 'O'];
+      stay[10 + i * 30] = r.join(',');
+    }
+    const come = body.slice(100, 106).map((l, i) => { const r = l.split(','); [r[1], r[2], r[3]] = ['9', String(i + 1), `새학생${i + 1}`]; return r.join(','); });
+    const changed = path.join(tmp, `${tag}-수강신청 정정 뒤.csv`);
+    fs.writeFileSync(changed, [first, ...stay, ...come].join('\r\n') + '\r\n');
+    await kp.setInputFiles('#reg-file', changed);
+    await kp.waitForFunction(() => /학생 192명/.test(document.getElementById('bound-box').textContent) && !document.getElementById('keep-box').hidden, null, { timeout: 20000 });
+    if (!(await kp.isChecked('#keep')) || !(await kp.textContent('#keep-hint')).includes('학생 186명')) fail(`${tag}: keep box "${await kp.textContent('#keep-hint')}"`);
+    await kp.selectOption('#seconds', '10');
+    await kp.click('#solve');
+    await solved(kp);
+    const R = await kp.evaluate(() => { const R = window.__blockplan.S.result; return { keep: R.keep, other: R.other ? R.other.cost : null, left: R.check.dropped.length }; });
+    if (!R.keep || (await kp.isHidden('#kept-box'))) fail(`${tag}: no 앞 편성 comparison after solving keeping it`);
+    else {
+      const moved = R.keep.changes.filter((c) => c.fate !== 'placed').length;
+      const title = await kp.textContent('#kept-title');
+      if (moved !== R.keep.moved || !(moved ? title.includes(`옮긴 선택 ${moved.toLocaleString('ko-KR')}개`) : title.includes('옮긴 학생이 없어요'))) fail(`${tag}: "${title}" for ${moved} moved`);
+      if ((await kp.locator('#kept-t tbody tr').count()) !== Math.min(moved, 500) || (await kp.locator('#kept-new-t tbody tr').count()) !== Math.min(R.keep.placed, 500)) fail(`${tag}: the tables of moved and new choices`);
+      // the earlier choices are those of the 186 who stay, but the 4 changed and those the
+      // earlier plan left out; each is in the same section, another or left out
+      const k = R.keep;
+      if (k.earlier > 186 * 4 - 4 || k.earlier < 186 * 4 - 4 - left || k.same + k.section + k.block + k.left !== k.earlier) fail(`${tag}: earlier choices ${JSON.stringify(k).slice(0, 200)}`);
+      const pk = await download(kp, '#get-project', `${tag}-정정.json`);
+      const { app: _a, version: _v, plan: plan2, exam: _e, earlier, ...project2 } = JSON.parse(fs.readFileSync(pk.path, 'utf8'));
+      const [pf, lf, ef] = ['project', 'plan', 'earlier'].map((n) => path.join(tmp, `${tag}-정정-${n}.json`));
+      fs.writeFileSync(pf, JSON.stringify(project2));
+      fs.writeFileSync(lf, JSON.stringify(plan2));
+      fs.writeFileSync(ef, JSON.stringify(earlier));
+      const nk = JSON.parse(cli('check', pf, lf, '--keep', ef, '--json'));
+      if (JSON.stringify(nk.keep) !== JSON.stringify(R.keep) || nk.dropped.length !== R.left) fail(`${tag}: the page's comparison is not the CLI's check --keep`);
+      if (R.other !== null) {
+        const words = await kp.textContent('#kept-other-words');
+        if (!words.includes(`조정을 ${R.other.toLocaleString('ko-KR')}개`)) fail(`${tag}: the other plan "${words}"`);
+        await kp.click('#kept-switch');
+        await kp.waitForFunction(() => window.__blockplan.S.result?.status === 'other' && window.__blockplan.S.result.check, null, { timeout: 30000 });
+        if ((await kp.locator('#dropped-t tbody tr').count()) !== R.other) fail(`${tag}: the other plan does not leave out ${R.other}`);
+        if ((await kp.textContent('#kept-switch')) !== '처음 보여 준 편성으로 돌아가기') fail(`${tag}: no way back from the other plan`);
+        await kp.click('#kept-switch');
+        await kp.waitForFunction(() => window.__blockplan.S.result?.status !== 'other', null, { timeout: 30000 });
+        if ((await kp.locator('#dropped-t tbody tr').count()) !== R.left) fail(`${tag}: back from the other plan, another number left out`);
+      } else if (!(await kp.isHidden('#kept-other'))) fail(`${tag}: words of another plan without one`);
+      if ((await kp.textContent('#get-xlsx')) !== '엑셀로 받기 (7개 시트)') fail(`${tag}: workbook button "${await kp.textContent('#get-xlsx')}"`);
+      const kx = await download(kp, '#get-xlsx', `${tag}-정정.xlsx`);
+      const kxp = path.join(tmp, `${tag}-정정-xlsxplan.json`), kcx = path.join(tmp, `${tag}-정정-cli.xlsx`);
+      fs.writeFileSync(kxp, JSON.stringify(await kp.evaluate(() => window.__blockplan.xlsxPlan())));
+      cli('xlsx', pf, kxp, '--keep', ef, '-o', kcx);
+      if (!fs.readFileSync(kx.path).equals(fs.readFileSync(kcx))) fail(`${tag}: the workbook after 수강 정정 differs from the CLI's`);
+      await kp.click('#keep-forget');
+      await kp.waitForFunction(() => document.getElementById('keep-box').hidden && document.getElementById('kept-box').hidden, null, { timeout: 20000 });
+      keptWords = `; after 수강 정정 ${k.moved} of ${k.earlier} earlier choices moved (${R.left} left out${R.other === null ? '' : `, or ${R.other} in the other plan and back`}) = CLI check --keep, .xlsx with 바뀐 학생 = CLI bytes, forgotten`;
+    }
+    await kp.close();
+  }
 
   // the exam timetable of that plan: the first exam day, two exams everyone sits, a course
   // without one, an exam fixed to a period; solved, solved again from the timetable on
@@ -590,7 +668,7 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
 
   if (external.length) fail(`${tag}: network requests: ${external.join(', ')}`);
   if (errors.length) fail(`${tag}: console errors: ${errors.join(' | ')}`);
-  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept)${groupWords}, stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx, the proctoring workbook and the slips of ${slSaid?.[1]} students on ${slSaid?.[2]} pages = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page, every slip whole and a printed page a page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room, the proctoring workbook of the seating, its ${roomPeriods} seat charts in 5 columns and the slips with each period's room and seat on ${slSeat?.[2]} pages = CLI bytes${inflater ? '' : ', the proctoring workbook assigned by the proctor page, a printed page a chart, every slip whole and a printed page a page'}, stale on a changed setting)${schoolWords}; 0 network requests, 0 console errors`);
+  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept)${groupWords}, stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip${keptWords}; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx, the proctoring workbook and the slips of ${slSaid?.[1]} students on ${slSaid?.[2]} pages = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page, every slip whole and a printed page a page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room, the proctoring workbook of the seating, its ${roomPeriods} seat charts in 5 columns and the slips with each period's room and seat on ${slSeat?.[2]} pages = CLI bytes${inflater ? '' : ', the proctoring workbook assigned by the proctor page, a printed page a chart, every slip whole and a printed page a page'}, stale on a changed setting)${schoolWords}; 0 network requests, 0 console errors`);
   await page.close();
 }
 await browser.close();

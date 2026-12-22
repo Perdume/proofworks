@@ -8,7 +8,8 @@ solves the [`blockmodel`](../blockmodel) engine's weighted MaxSAT with [`satkit`
 improves the plan by re-solving parts of it, says why each left-out choice is left out and
 what could change, tries one change of the settings at a time (one more section, one more
 student per section, one more classroom) to say how many fewer choices each would leave
-out, and writes the workbook to print. Then it makes the exam timetable
+out, after 수강 정정 solves again moving as few students as it can from the plan they were
+told, and writes the workbook to print. Then it makes the exam timetable
 (고사 시간표) of the same students: the period of each course's written exam, so that no
 student has two at once and as few as possible have a heavy day, seats the students for
 each exam out of their own classrooms with as few proctors as the rooms allow (고사실 배정),
@@ -22,6 +23,8 @@ blockplan import 수강신청.xlsx --blocks 6 --rooms 10 --max 28 --min 5 -o 2�
 blockplan import 수강신청.xlsx --by-groups --rooms 10 -o 2학년.json   # 선택군 = 블록
 blockplan solve 2학년.json --seconds 60 -o 편성.json     # the plan, each left-out choice explained
 blockplan solve 2학년.json --start 편성.json -o 편성2.json # again from that plan (after fixing a course)
+blockplan solve 정정.json --keep 편성.json -o 편성2.json   # after 수강 정정: who moves, as few as it can
+blockplan xlsx 정정.json 편성2.json --keep 편성.json       # with the sheet 바뀐 학생
 blockplan xlsx 2학년.json 편성.json                      # 선택과목 블록 편성.xlsx
 blockplan check 2학년.json 손본편성.json                  # a plan edited by hand, checked again
 blockplan whatif 2학년.json 편성.json --seconds 60        # what one more section, seat, room or teacher would buy
@@ -201,9 +204,49 @@ teach one section: `X 반 하나 더 (1개 → 2개), 김 맡는 반도 하나 �
 made-up school in 6 blocks with ten teachers of two courses each, at most four sections (69
 left out after searching as long), `교사1 맡는 반 하나 더 (4개 → 5개)` gives 51.
 
+## After 수강 정정 (앞 편성 지키기)
+
+Registration is changed after the plan is out (수강 정정): some students leave, some come, some
+change a choice. Solving afresh gives a plan as good as the first, but moves most students
+to other blocks and sections, after the timetables went out. [`keep`](src/keep.rs) solves the
+new registration from the earlier plan (`solve --keep EARLIER.json`; the page keeps the plan
+on screen when the registration file is read again) and weighs two plans:
+
+- **the plan that moves fewest**: the earlier plan mended to fit the new registration (its
+  sections whose course or block no longer fits closed, too-big ones trimmed, the choices
+  that lost their place left out), then a search in which every place of that plan stays
+  and each choice left out, each earlier place not kept (a student's course in the block of
+  the earlier plan) and each earlier section's teacher not kept in its block weighs one.
+- **the plan that leaves out fewest**: a search for the fewest left out from the mended plan
+  (about half the time), then a search under that count for the most earlier places and
+  teachers kept, trying the first plan's values first.
+
+When one plan is no worse on both counts, it alone is shown. Otherwise the plan that leaves
+out fewer is shown first unless it moves more than 5 more earlier choices for each choice
+fewer it leaves out (`STAY_WORTH`), and the other is one click away (`other` in the JSON,
+`조정을 2개로 줄이려면 앞 편성의 선택 397개를 옮겨야 해요`). A course
+whose section count the school did not set keeps as many sections as the earlier plan had
+where fewer would do (`raised`; check and xlsx of that plan need `--keep` too, the page
+writes the count in the course table). Each earlier choice is then 그대로 (same section),
+같은 블록 다른 반, 블록이 바뀜 or 빠짐 (조정), each new one 새로 넣음, and a section that only
+changed its name (물리학 3반 now 물리학 2반, the same students) is said so; sections are numbered
+in the earlier order where they pair up, by teacher first. `check --keep` gives the same
+comparison for any plan, and `xlsx --keep` adds the sheet 바뀐 학생 (the counts, then a row per
+moved or new choice: 학번, 이름, 과목, 바뀐 것, 앞 반, 앞 블록, 새 반, 새 블록).
+
+On a made-up school of 240 after 정정 (12 students fewer, 12 more, 8 with a choice changed),
+solving afresh moves 926 of the 1,132 earlier choices to another block; keeping moves 5 and
+leaves out no more. With 40 students fewer, 10 courses would need fewer sections: with the
+fewest sections 348 choices move, keeping the earlier sections none. With two teachers per
+course, all 32 earlier sections keep their teacher in their block (6 afresh); there the plan
+that keeps the most leaves out 3 and moves 5, the other leaves out none and moves 137, so
+the first is shown. On the page's example school (192, 6 leave, 6 come, 4 change a choice,
+10 seconds) the plan shown moves no student and leaves out 8, and leaving out 2 would move
+397 earlier choices.
+
 ## Workbook
 
-Six sheets, the same bytes for the same input: **블록 편성** (a row per block: each section
+Six sheets (seven after 수강 정정, with 바뀐 학생), the same bytes for the same input: **블록 편성** (a row per block: each section
 with its size and teacher, to print), **반별 명단** (a row per student per section, filters on),
 **학생별** (every student's course in each block, left-out choices in red), **조정 필요**
 (학번, 이름, 과목, 이유, 할 수 있는 일, 빈 블록), **과목별 인원** (chosen, placed, left out,
@@ -445,8 +488,11 @@ any MaxSAT solver. `solve --start PLAN.json` begins from a plan (a course fixed 
 a setting changed): its sections, blocks and left-out choices are pinned for a moment, and
 when they still fit the project the search goes on from there, so the answer leaves out no
 more choices than that plan (`started` in the JSON is its count). A plan that no longer fits
-is set aside, and the text output says so. `exam-solve --start TT.json` does the same for a
-timetable. The exam commands exit 1 when no timetable can exist (`exam-draft`, `exam-roster`,
+is set aside, and the text output says so. `solve --keep EARLIER.json` (an earlier plan, or
+a project file with one) solves after 수강 정정 keeping that plan (not with `--start`), says what
+moved, and puts the other plan in the JSON (`keep`, `raised`, `stays`, `other`); `check --keep`
+and `xlsx --keep` compare a plan with it (exit 1 when the file has no sections).
+`exam-solve --start TT.json` does the same for a timetable. The exam commands exit 1 when no timetable can exist (`exam-draft`, `exam-roster`,
 `exam-merge`, `exam-bound`, `exam-solve`; `exam-roster` also when the list has no students,
 `exam-merge` when the weeks cannot be one, and `exam-roster` exits 2 without `--common`) or a timetable breaks a hard rule (`exam-check`, one `blockplan/exam-rule`
 finding each), and `exam-solve` 3 when nothing was found in the time. `exam-proctor` exits 1
@@ -461,14 +507,16 @@ has a student sit two exams at once.
 
 ## WebAssembly
 
-`mem_alloc`, `mem_free` and `op_import`, `op_bound`, `op_solve`, `op_check`, `op_whatif`,
+`mem_alloc`, `mem_free` and `op_import`, `op_bound`, `op_solve`, `op_check`, `op_compare`, `op_whatif`,
 `op_xlsx`, `op_wcnf`, `op_exam_draft` (with `grades` and `shared`, the whole school), `op_exam_roster` (file
 bytes; `common`, `days`, `periods`), `op_exam_merge` (a list of weeks; `shared`, `title`), `op_exam_bound`, `op_exam_solve`, `op_exam_check`, `op_exam_xlsx` (with an optional `"seating"`),
 `op_exam_proctor` (with an optional `"seating"`), `op_exam_rooms`, `op_exam_rooms_check`, `op_exam_seatmap` (`"seating"`, `"columns"`; the HTML page), `op_exam_slips` (an optional `"seating"`; the HTML page) (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
 `[u32 LE JSON length][JSON][binary]`), the same protocol as the other bundles. `op_solve`
 imports `env.now_ms()` and `env.progress(ptr, len)` (`{"cost", "plan"}` of each better plan,
 at most every 250 ms); its options are `seconds`, `polls` and `start` (a plan, as `--start`;
-the page sends the plan on screen, so re-solving after fixing a course never ends worse).
+the page sends the plan on screen, so re-solving after fixing a course never ends worse) or
+`keep` (the earlier plan, as `--keep`). `op_compare` takes `{plan, earlier}` and answers as
+`op_check` with `keep` and `raised`; `op_xlsx` adds 바뀐 학생 for a plan with `earlier`.
 `op_exam_solve` reports `{"cost", "timetable"}` the same way and takes the same options
 with a timetable as `start`; `op_exam_rooms` reports `{"cost"}` of each better seating, its
 options the timetable and the rules (`timetable`, `rooms`, `seats`, `mode`, `own_room`,
@@ -489,8 +537,10 @@ course; relaxed, no plan, nothing found), every
 reason, what one change would buy (the small schools word for word; on the 180-student school
 every change's edit gives the settings it was solved with, the plan on screen fits them
 leaving out as many, every plan passes the checker, a plan that does not need its change
-counts for the unchanged settings; the JSON answer the same twice and sorted by gain), the
-workbook read back, the CLI; for exams, 600 random weeks against every timetable
+counts for the unchanged settings; the JSON answer the same twice and sorted by gain), 수강
+정정 (keeping moves under a tenth of what solving afresh moves and leaves out no more;
+sections kept where fewer would do; teachers keep their blocks; the other plan compared the
+same), the workbook read back, the CLI; for exams, 600 random weeks against every timetable
 there is (the encoding's cost is the checker's on each, the solver's answer is the optimum,
 the reasons never claim too much), the reasons word for word, a school after its block plan
 (common exams, a fixed exam, a start timetable as the floor), the spread-course school

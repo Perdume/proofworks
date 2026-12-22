@@ -5,11 +5,14 @@
 //! - [`group_blocks_op`]: a project and the registration's 선택군 → the project with its
 //!   blocks after them.
 //! - [`bound_op`]: a project → counts per course and the reasons choices must be left out.
-//! - [`solve_op`]: a project → the plan, its check, and each left-out choice explained.
+//! - [`solve_op`]: a project → the plan, its check, and each left-out choice explained;
+//!   with an earlier plan (수강 정정 뒤), the plan that keeps the most of it and what moved.
 //! - [`check_op`]: a project and a plan (edited by hand) → the same report.
+//! - [`compare_op`]: a project, a plan and an earlier plan → the report and what moved.
 //! - [`whatif_op`]: a project and its plan → what one more section, one more student per
 //!   section, one more classroom or a teacher for a section would buy, each with its plan.
-//! - [`xlsx_op`]: a project and a plan → the workbook.
+//! - [`xlsx_op`]: a project and a plan → the workbook (with an earlier plan, its sheet of
+//!   the students who moved).
 //! - [`wcnf_op`]: a project → the MaxSAT instance in DIMACS WCNF.
 //! - the exam timetable: [`exam_draft_op`], [`exam_roster_op`], [`exam_merge_op`],
 //!   [`exam_bound_op`], [`exam_solve_op`], [`exam_check_op`], [`exam_xlsx_op`],
@@ -23,6 +26,7 @@ use blockmodel::{Model, Plan, Report, check};
 use crate::explain::{advice, explain};
 use crate::export::labels;
 use crate::import::{Group, Registration, import};
+use crate::keep::{self, Comparison, Earlier};
 use crate::project::{self, DraftOptions, GroupBlocks, Project};
 use crate::solve::{SolveOptions, Solved, Status, solve};
 use crate::table::{self, Table, col_letter};
@@ -349,25 +353,131 @@ pub fn solved_json(p: &Project, s: &Solved) -> Value {
     Value::Obj(fields)
 }
 
-/// `op_solve` without the memory plumbing, options `{"seconds", "polls", "start"}` (`start`:
-/// a plan to begin from, as `op_check` takes it). `progress` gets `{"cost", "plan"}` of
-/// each better plan; the answer's `started` is the start plan's count of left-out choices
-/// when the search began from it, else null.
+/// `op_solve` without the memory plumbing, options `{"seconds", "polls", "start", "keep"}`
+/// (`start`: a plan to begin from, as `op_check` takes it). `progress` gets `{"cost",
+/// "plan"}` of each better plan; the answer's `started` is the start plan's count of
+/// left-out choices when the search began from it, else null.
+///
+/// `keep`: an earlier plan (수강 정정 뒤 다시 짜기, [`keep::solve_keeping`]): of the plan
+/// that keeps the earlier places and the one that leaves out the fewest choices (and then
+/// moves the fewest), the one to show first. The answer adds `keep` (the plan beside the
+/// earlier one, as [`compare_op`] gives it), `raised` (courses that may keep the sections
+/// they had, [`keep::make_room`]: `{"course", "sections", "needed"}`; a later check needs
+/// them in the project), `stays` (whether the plan is the one that keeps the earlier
+/// places) and `other` (the other plan when it leaves out fewer and moves more or the
+/// other way round, `{"cost", "plan", "keep"}`, or null).
 pub fn solve_op(
     project_src: &str,
     opts: &str,
     now: &mut dyn FnMut() -> f64,
     progress: &mut dyn FnMut(&str),
 ) -> Result<String, String> {
-    let p = read_project(project_src)?;
-    let o = solve_options(&json::parse(opts).unwrap_or(Value::Null), &p.model);
+    let mut p = read_project(project_src)?;
+    let j = json::parse(opts).unwrap_or(Value::Null);
+    let kept = match j.get("keep") {
+        Some(v @ Value::Obj(_)) => Some(keeping(&mut p, project_src, v)),
+        _ => None,
+    };
+    let o = solve_options(&j, &p.model);
     let m = &p.model;
-    let s = solve(m, &o, now, &mut |cost, plan| {
+    let mut report = |cost: u64, plan: &Plan| {
         // A plan with drops comes from the relaxed model, whose students are the same.
         let v = json::obj([("cost", json::int(cost)), ("plan", plan.to_value(m))]);
         progress(&json::to_string(&v));
-    })?;
-    Ok(json::to_string(&solved_json(&p, &s)))
+    };
+    let Some((e, raised)) = kept else {
+        let s = solve(m, &o, now, &mut report)?;
+        return Ok(json::to_string(&solved_json(&p, &s)));
+    };
+    let k = keep::solve_keeping(m, &e, &o, now, &mut report)?;
+    let mut v = solved_json(&p, &k.solved);
+    if let (Value::Obj(f), Some(plan)) = (&mut v, &k.solved.plan) {
+        let km = &k.solved.model;
+        for (key, x) in f.iter_mut() {
+            match key.as_str() {
+                "words" if k.stays => *x = json::s(KEPT_WORDS),
+                "started" => *x = Value::Null, // the mended earlier plan: `keep` says more
+                _ => {}
+            }
+        }
+        f.push((String::from("keep"), compared_json(&p, km, &e, plan, &k.cmp)));
+        f.push((String::from("raised"), raised_json(m, &raised)));
+        f.push((String::from("stays"), Value::Bool(k.stays)));
+        let other = match &k.other {
+            Some(s) => json::obj([
+                ("cost", json::int(s.report.cost)),
+                ("plan", s.plan.to_value(km)),
+                ("keep", compared_json(&p, km, &e, &s.plan, &s.cmp)),
+            ]),
+            None => Value::Null,
+        };
+        f.push((String::from("other"), other));
+    }
+    Ok(json::to_string(&v))
+}
+
+/// The words of a plan that keeps the earlier places (in place of the search's).
+pub const KEPT_WORDS: &str = "앞 편성의 자리를 가장 많이 지킨 편성이에요 (옮기는 학생이 가장 적어요)";
+
+/// The earlier plan `v` read onto `p`, whose courses with no number of sections set in
+/// `src` may keep as many as it had: the courses raised, with the most they had.
+fn keeping(p: &mut Project, src: &str, v: &Value) -> (Earlier, Vec<(usize, u32)>) {
+    let e = keep::earlier(&p.model, v);
+    let (free, free_block) = keep::free_sections(&json::parse(src).unwrap_or(Value::Null));
+    let raised = keep::make_room(&mut p.model, &e, &free, &free_block);
+    (e, raised)
+}
+
+/// Courses given room to keep their sections, as JSON.
+fn raised_json(m: &Model, raised: &[(usize, u32)]) -> Value {
+    arr(raised, |&(c, was)| {
+        json::obj([
+            ("course", json::s(&m.courses[c].id)),
+            ("sections", json::int(m.courses[c].max_sections)),
+            ("needed", json::int(was)),
+        ])
+    })
+}
+
+/// A plan beside the earlier one, as JSON: counts by fate, and each changed choice with its
+/// sections and blocks before and now.
+fn compared_json(p: &Project, m: &Model, e: &Earlier, plan: &Plan, c: &Comparison) -> Value {
+    let label = labels(m, plan);
+    let name = |s: usize| p.names.get(s).map_or("", String::as_str);
+    let before = |k: Option<usize>, f: &dyn Fn(usize) -> Value| k.map_or(Value::Null, f);
+    let changes = arr(&c.changes, |x| {
+        json::obj([
+            ("student", json::s(&m.students[x.student].id)),
+            ("name", json::s(name(x.student))),
+            ("course", json::s(&m.courses[x.course].id)),
+            ("fate", json::s(x.fate.code())),
+            ("words", json::s(x.fate.words())),
+            ("from", before(x.from, &|k| json::s(&e.sections[k].label))),
+            ("from_block", before(x.from, &|k| json::s(&m.blocks[e.sections[k].block].id))),
+            ("to", before(x.to, &|j| json::s(&label[j]))),
+            ("to_block", before(x.to, &|j| json::s(&m.blocks[plan.sections[j].block].id))),
+        ])
+    });
+    let renamed = arr(&c.renamed, |&(k, j)| {
+        json::obj([
+            ("course", json::s(&m.courses[plan.sections[j].course].id)),
+            ("block", json::s(&m.blocks[plan.sections[j].block].id)),
+            ("from", json::s(&e.sections[k].label)),
+            ("to", json::s(&label[j])),
+        ])
+    });
+    json::obj([
+        ("earlier", json::int(e.placed())),
+        ("same", json::int(c.counts[0])),
+        ("section", json::int(c.counts[1])),
+        ("block", json::int(c.counts[2])),
+        ("left", json::int(c.counts[3])),
+        ("placed", json::int(c.placed)),
+        ("moved", json::int(keep::moved(c))),
+        ("students", json::int(c.moved_students())),
+        ("changes", changes),
+        ("renamed", renamed),
+    ])
 }
 
 /// The model a hand-edited plan is judged by: leaving out is allowed (the page lists what
@@ -385,6 +495,31 @@ pub fn check_op(project_src: &str, plan_src: &str) -> Result<String, String> {
     let plan = Plan::from_json(&m, plan_src).map_err(|e| e.to_string())?;
     let r = check(&m, &plan).map_err(|e| e.to_string())?;
     Ok(json::to_string(&result_json(&p, &m, &plan, &r)))
+}
+
+/// `op_compare` without the memory plumbing, options `{"plan", "earlier"}`: the plan
+/// checked as `op_check` does it (the project first given room as keeping gives it,
+/// [`keep::make_room`]), with `keep` (the plan beside the earlier one: `earlier` choices
+/// it placed, of those `same` section, another `section` in the block, another `block`,
+/// `left` out; `placed` new; `moved` and the `students` they belong to; `changes`, each
+/// `{"student", "name", "course", "fate", "words", "from", "from_block", "to",
+/// "to_block"}`; `renamed` sections, `{"course", "block", "from", "to"}`) and `raised`.
+pub fn compare_op(project_src: &str, opts: &str) -> Result<String, String> {
+    let mut p = read_project(project_src)?;
+    let j = json::parse(opts).unwrap_or(Value::Null);
+    let (Some(pv @ Value::Obj(_)), Some(ev @ Value::Obj(_))) = (j.get("plan"), j.get("earlier")) else {
+        return Err(String::from("견줄 편성(plan)과 앞 편성(earlier)이 있어야 해요"));
+    };
+    let (e, raised) = keeping(&mut p, project_src, ev);
+    let m = judged(&p.model);
+    let plan = Plan::from_json(&m, &json::to_string(pv)).map_err(|e| e.to_string())?;
+    let r = check(&m, &plan).map_err(|e| e.to_string())?;
+    let mut v = result_json(&p, &m, &plan, &r);
+    if let Value::Obj(f) = &mut v {
+        f.push((String::from("keep"), compared_json(&p, &m, &e, &plan, &keep::compare(&m, &e, &plan))));
+        f.push((String::from("raised"), raised_json(&m, &raised)));
+    }
+    Ok(json::to_string(&v))
 }
 
 /// A change tried, as JSON: what it is, how the page makes it, the count of left-out choices
@@ -490,12 +625,18 @@ pub fn file_name(title: &str, ext: &str) -> String {
 }
 
 /// `op_xlsx` without the memory plumbing: (JSON meta, workbook bytes). The plan JSON may
-/// carry `"title"` and `"notes"` (lines for the last sheet).
+/// carry `"title"`, `"notes"` (lines for the last sheet) and `"earlier"` (the plan before
+/// 수강 정정: a sheet of the choices that moved, the project given room as keeping gives
+/// it).
 pub fn xlsx_op(project_src: &str, plan_src: &str) -> Result<(String, Vec<u8>), String> {
     let mut p = read_project(project_src)?;
+    let j = json::parse(plan_src).unwrap_or(Value::Null);
+    let e = match j.get("earlier") {
+        Some(v @ Value::Obj(_)) => Some(keeping(&mut p, project_src, v).0),
+        _ => None,
+    };
     p.model = judged(&p.model);
     let plan = Plan::from_json(&p.model, plan_src).map_err(|e| e.to_string())?;
-    let j = json::parse(plan_src).unwrap_or(Value::Null);
     if let Some(Value::Str(t)) = j.get("title") {
         if !t.trim().is_empty() {
             p.title = t.trim().to_string();
@@ -511,7 +652,7 @@ pub fn xlsx_op(project_src: &str, plan_src: &str) -> Result<(String, Vec<u8>), S
             .collect(),
         _ => Vec::new(),
     };
-    let bytes = crate::export::xlsx(&p, &plan, &notes);
+    let bytes = crate::export::xlsx(&p, &plan, &notes, e.as_ref());
     let filename = file_name(&p.title, "xlsx");
     Ok((json::to_string(&json::obj([("filename", json::s(&filename)), ("size", json::int(bytes.len()))])), bytes))
 }

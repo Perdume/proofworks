@@ -191,7 +191,8 @@ const S = {
   reg: null, // what op_import read: { table, registration }
   over: null, // op_bound: counts and reasons before solving
   overErr: '',
-  result: null, // { plan, check (the report op_check / op_solve give), status, solved }
+  result: null, // { plan, check (the report op_check / op_solve give), status, solved, keep, other }
+  earlier: null, // { plan }: the plan before the registration was read again (수강 정정)
 };
 const colName = (i) => { let s = ''; i += 1; while (i > 0) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; };
 const blockIds = () => S.project.blocks.map((b) => (typeof b === 'string' ? b : b.id));
@@ -226,11 +227,24 @@ async function importBytes(bytes, label, draft) {
   groupUndo = null;
   $('groups-status').textContent = '';
   S.project = old ? carry(old, normalize(r.project)) : normalize(r.project);
+  if (old && S.result?.plan) S.earlier = { plan: S.result.plan };
+  if (S.earlier && !sharesStudents(S.earlier.plan)) S.earlier = null;
   S.result = null;
   st.textContent = old ? `${label}${josa(label, '을', '를')} 읽었어요. 블록, 과목별 반 인원과 블록, 규칙, 교사는 앞의 설정을 그대로 두었어요.` : `${label}${josa(label, '을', '를')} 읽었어요.`;
   renderAll();
   await refresh();
   return true;
+}
+function sharesStudents(plan) { // does the earlier plan seat a student of this project?
+  const ids = new Set(S.project.students.map((s) => s.id));
+  return plan.sections.some((x) => x.students.some((id) => ids.has(id)));
+}
+function renderKeep() {
+  $('keep-box').hidden = !S.earlier;
+  if (!S.earlier) return;
+  const ids = new Set(S.project.students.map((s) => s.id));
+  const seated = new Set(S.earlier.plan.sections.flatMap((x) => x.students).filter((id) => ids.has(id)));
+  $('keep-hint').textContent = `수강신청 파일을 다시 넣기 전의 편성(지금 명단의 학생 ${fmt(seated.size)}명)에서 학생이 있던 블록과 반을 지키는 편성과 조정이 가장 적은 편성을 함께 찾아 견주고, 누가 옮기는지 알려 줘요.`;
 }
 function carry(old, p) { // a new registration (after 수강신청 정정): keep what was set
   const ids = new Set(p.courses.map((c) => c.id));
@@ -533,8 +547,10 @@ async function solve() {
   const seconds = +$('seconds').value;
   const text = JSON.stringify(S.project);
   // From the plan on screen, when there is one: the new plan leaves out no more choices
-  // than it (the engine drops a start plan that no longer fits the settings).
-  const opts = S.result?.plan ? { seconds, start: S.result.plan } : { seconds };
+  // than it (the engine drops a start plan that no longer fits the settings). After 수강
+  // 정정, from the plan before it, keeping the most of it.
+  const keeping = S.earlier && $('keep').checked;
+  const opts = keeping ? { seconds, keep: S.earlier.plan } : S.result?.plan ? { seconds, start: S.result.plan } : { seconds };
   best = null;
   setBusy(true);
   const t0 = performance.now();
@@ -550,7 +566,10 @@ async function solve() {
     setBusy(false);
     if (meta.error) { st.textContent = meta.error; st.className = 'status err'; return; }
     if (!meta.result) { st.textContent = meta.words || '편성을 찾지 못했어요.'; st.className = 'status err'; return; }
-    S.result = { plan: planOnly(meta.result.plan), check: meta.result, status: meta.status, solved: meta };
+    // courses the engine let keep the sections they had: written in, so later checks agree
+    for (const r of meta.raised || []) { const c = course(r.course); if (c) c.sections = { max: r.sections }; }
+    if (meta.raised?.length) renderSettings();
+    S.result = { plan: planOnly(meta.result.plan), check: meta.result, status: meta.status, solved: meta, keep: meta.keep || null, other: meta.other || null, raised: meta.raised || [] };
     renderResult();
     examChanged();
     $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -596,7 +615,8 @@ async function recheck() {
   const R = S.result;
   if (!R) return;
   let meta;
-  try { meta = (await call('check', JSON.stringify(S.project), R.plan)).meta; } catch (e) { meta = { error: String(e.message || e) }; }
+  const op = S.earlier ? ['compare', { plan: R.plan, earlier: S.earlier.plan }] : ['check', R.plan];
+  try { meta = (await call(op[0], JSON.stringify(S.project), op[1])).meta; } catch (e) { meta = { error: String(e.message || e) }; }
   if (S.result !== R) return;
   if (meta.error) {
     S.result = null;
@@ -607,6 +627,7 @@ async function recheck() {
     return;
   }
   R.check = meta;
+  R.keep = meta.keep || null;
   if (R.status !== 'searching' && R.status !== 'stopped' && R.solved && JSON.stringify(R.solved.result?.report) !== JSON.stringify(meta.report)) R.status = 'changed';
   renderResult();
   if (R.status !== 'searching') examChanged(); // the exam week of this plan
@@ -624,6 +645,7 @@ function statusWords(R) {
   if (R.status === 'loaded') return '편성 파일에서 연 편성이에요. 지금 설정으로 다시 점검했어요.';
   if (R.status === 'changed') return '짠 뒤에 설정이 바뀌어 지금 설정으로 다시 점검했어요. 다시 짜면 더 나아질 수 있어요.';
   if (R.status === 'whatif') return `바꿔 보기에서 고른 편성이에요: ${R.note}. 다시 짜면 더 나아질 수 있어요.`;
+  if (R.status === 'other') return R.check.dropped.length < R.back.check.dropped.length ? '앞 편성의 학생을 더 옮기고 조정을 줄인 편성이에요.' : '조정을 조금 더 두고 앞 편성의 학생을 덜 옮긴 편성이에요.';
   return R.solved?.words || '';
 }
 let at = null; // student id -> course -> section index
@@ -647,6 +669,9 @@ function renderResult() {
   if (sv && sv.started != null) facts.push([`앞의 편성(조정 <b>${fmt(sv.started)}</b>개)에서 출발`, true]);
   if (sv) facts.push([`<b>${(sv.elapsed_ms / 1000).toFixed(1)}</b>초 걸림`, true]);
   $('facts').replaceChildren(...facts.map(([h, good]) => { const li = el('li', { class: good ? 'good' : '' }); li.innerHTML = h; return li; }));
+  renderKept(R);
+  $('get-xlsx').textContent = S.earlier ? '엑셀로 받기 (7개 시트)' : '엑셀로 받기 (6개 시트)';
+  $('xlsx-kept').hidden = !S.earlier;
 
   // block table: a column per block, a chip per section
   const lit = litSections();
@@ -688,6 +713,46 @@ function renderResult() {
   $('tech-text').textContent = R.solved && sv ? `변수 ${fmt(sv.size.vars)}개, 꼭 지킬 절 ${fmt(sv.size.hard)}개, 가능하면 절 ${fmt(sv.size.soft)}개 · ${(sv.elapsed_ms / 1000).toFixed(1)}초 동안 ${fmt(sv.improvements)}번 나아짐, 부분 다시 짜기 ${fmt(sv.steps)}번 · 조정 ${sv.cost ?? '-'}개 (증명된 아래 한계 ${fmt(sv.lower_bound)}개)${sv.started != null ? ` · 앞의 편성(조정 ${fmt(sv.started)}개)에서 출발` : ''}` : '점검만 했어요 (풀이 정보 없음)';
   renderFind();
   renderWhatIf();
+}
+
+// what moved since the plan before 수강 정정, and the other plan of the two the search gives
+function renderKept(R) {
+  const k = R.keep;
+  $('kept-box').hidden = !k;
+  if (!k) return;
+  const moved = k.changes.filter((x) => x.fate !== 'placed'), added = k.changes.filter((x) => x.fate === 'placed');
+  $('kept-title').textContent = moved.length ? `앞 편성에서 옮긴 선택 ${fmt(moved.length)}개 (학생 ${fmt(k.students)}명)` : '앞 편성에서 옮긴 학생이 없어요';
+  const words = [`앞 편성의 선택 ${fmt(k.earlier)}개 중 ${fmt(k.same)}개는 그대로예요${moved.length ? `. 같은 블록 다른 반 ${fmt(k.section)}개, 블록이 바뀐 것 ${fmt(k.block)}개, 빠진 것 ${fmt(k.left)}개예요.` : '.'}`];
+  if (k.placed) words.push(`새로 넣은 선택은 ${fmt(k.placed)}개예요.`);
+  for (const r of k.renamed) words.push(`${r.from}${josa(r.from, '은', '는')} 이제 ${r.to}${josa(r.to, '이에요', '예요')}(${r.block} 블록, 학생 그대로).`);
+  const raised = R.raised || [];
+  if (raised.length) words.push(`${raised.map((r) => r.course).join(', ')}${josa(raised[raised.length - 1].course, '은', '는')} 반 수를 정하지 않아 앞 편성의 반 수까지 두었어요(과목 표의 반 수 칸에 적어 두었어요).`);
+  $('kept-words').textContent = words.join(' ');
+  // the other of the two plans: it leaves out fewer and moves more, or the other way round
+  const other = R.status === 'other' ? { cost: R.back.check.dropped.length, keep: R.back.keep } : R.status === 'changed' ? null : R.other;
+  $('kept-other').hidden = !other?.keep;
+  if (other?.keep) {
+    const n = R.check.dropped.length;
+    $('kept-other-words').textContent = other.cost < n
+      ? `조정을 ${fmt(other.cost)}개로 줄이려면 앞 편성의 선택 ${fmt(other.keep.moved)}개를 옮겨야 해요(이 편성은 ${fmt(k.moved)}개).`
+      : `조정을 ${fmt(other.cost)}개로 두면(이 편성보다 ${fmt(other.cost - n)}개 더) 옮길 선택이 ${fmt(k.moved)}개에서 ${fmt(other.keep.moved)}개로 줄어요.`;
+    $('kept-switch').textContent = R.status === 'other' ? '처음 보여 준 편성으로 돌아가기' : '그 편성 보기';
+  }
+  const place = (a, b) => (a ? `${a} (${b} 블록)` : '조정');
+  const rows = (list) => list.map((x) => el('tr', {}, el('td', { text: x.student }), el('td', { text: x.name }), el('td', { text: x.course }), el('td', { text: x.words }), el('td', { text: place(x.from, x.from_block) }), el('td', { text: place(x.to, x.to_block) })));
+  const head = () => el('thead', {}, el('tr', {}, ...['학번', '이름', '과목', '바뀐 것', '앞', '지금'].map((h) => el('th', { text: h }))));
+  $('kept-t').replaceChildren(...(moved.length ? [head(), el('tbody', {}, ...rows(moved.slice(0, 500)))] : []));
+  $('kept-new').hidden = !added.length;
+  $('kept-new-title').textContent = `새로 넣은 선택 ${fmt(added.length)}개 보기`;
+  $('kept-new-t').replaceChildren(...(added.length ? [head(), el('tbody', {}, ...rows(added.slice(0, 500)))] : []));
+}
+async function switchKept() {
+  const R = S.result;
+  if (!R) return;
+  if (R.status === 'other') { S.result = R.back; renderResult(); examChanged(); return; }
+  if (!R.other) return;
+  S.result = { plan: planOnly(R.other.plan), status: 'other', back: R };
+  await recheck();
 }
 
 // student search
@@ -886,11 +951,12 @@ function xlsxPlan() {
   if (R.status === 'stopped') notes.push('찾는 도중 멈춘 때의 가장 좋은 편성');
   else if (R.status === 'changed') notes.push('짠 뒤 설정이 바뀌어 지금 설정으로 점검한 편성');
   else if (R.status === 'whatif') notes.push(`바꿔 보기에서 고른 편성: ${R.note}`);
+  else if (R.status === 'other') notes.push(statusWords(R));
   else if (sv) {
     notes.push(sv.words);
     if (sv.lower_bound > 0) notes.push(`어떻게 짜도 적어도 ${sv.lower_bound}개 선택은 조정이 필요함 (증명됨)`);
   }
-  return { ...R.plan, title: S.project.title || '', notes };
+  return { ...R.plan, title: S.project.title || '', notes, ...(S.earlier ? { earlier: S.earlier.plan } : {}) };
 }
 async function getXlsx() {
   const gs = $('get-status');
@@ -904,6 +970,7 @@ async function getXlsx() {
 function projectText() {
   const j = { app: 'anollim-blockplan', version: 1, ...S.project };
   if (S.result) j.plan = S.result.plan;
+  if (S.earlier) j.earlier = S.earlier.plan;
   if (examTouched() || seatTouched()) j.exam = { ...X.set, ...(X.result ? { timetable: X.result.timetable } : {}), ...(seatTouched() ? { seat: { ...Y.set } } : {}) };
   return JSON.stringify(j, null, 1);
 }
@@ -922,12 +989,13 @@ async function openProject(text, label) {
   let j;
   try { j = JSON.parse(text); } catch (e) { fs.textContent = `${label}${josa(label, '은', '는')} 편성 파일이 아니에요 (JSON이 아님).`; fs.className = 'status err'; return; }
   if (!j || !Array.isArray(j.blocks) || !Array.isArray(j.courses) || !Array.isArray(j.students)) { fs.textContent = `${label}${josa(label, '은', '는')} 편성 파일이 아니에요.`; fs.className = 'status err'; return; }
-  const { app, version, plan, exam, ...project } = j;
+  const { app, version, plan, exam, earlier, ...project } = j;
   const r = (await call('bound', JSON.stringify(project))).meta;
   if (r.error) { fs.textContent = `${label}${josa(label, '을', '를')} 열 수 없어요: ${r.error}`; fs.className = 'status err'; return; }
   S.project = normalize(project);
   S.reg = null;
   S.result = plan && Array.isArray(plan.sections) ? { plan, status: 'loaded' } : null;
+  S.earlier = earlier && Array.isArray(earlier.sections) ? { plan: earlier } : null;
   X.set = readExamSet(exam);
   Y.set = readSeatSet(exam?.seat);
   Y.result = null;
@@ -1246,7 +1314,7 @@ async function addGrade(f, roster) {
       let j;
       try { j = JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new Error('JSON이 아니에요'); }
       if (j && Array.isArray(j.blocks) && Array.isArray(j.courses) && Array.isArray(j.students)) {
-        const { app, version, plan, exam, ...project } = j;
+        const { app, version, plan, exam, earlier: _earlier, ...project } = j;
         const p = plan && Array.isArray(plan.sections) ? plan : null;
         week = (await answer('exam_draft', JSON.stringify(project), p ? { plan: p } : {})).exam;
         kind = p ? 'plan' : 'choices';
@@ -1769,7 +1837,7 @@ function exampleCsv() {
   return rows.map((r) => r.join(',')).join('\r\n') + '\r\n';
 }
 async function example() {
-  S.project = null; S.result = null;
+  S.project = null; S.result = null; S.earlier = null;
   X.set = EXAM_SET(); X.model = null; X.result = null;
   const ok = await importBytes(new TextEncoder().encode(exampleCsv()), '예시 학교 수강신청', { rooms: 8, title: '예시 고등학교 2학년 선택과목 (지어낸 학생)' });
   if (!ok) return;
@@ -1778,7 +1846,7 @@ async function example() {
 }
 
 // ---- wiring
-function renderAll() { renderReg(); renderSettings(); renderRuleBoxes(); renderBound(); renderResult(); renderExam(); examChanged(); }
+function renderAll() { renderReg(); renderSettings(); renderRuleBoxes(); renderBound(); renderKeep(); renderResult(); renderExam(); examChanged(); }
 async function importFile(f) {
   if (!f) return;
   if (f.size > 50 * 1024 * 1024) { $('reg-status').textContent = `${f.name}: 파일이 너무 커요 (50MB까지)`; $('reg-status').className = 'status err'; return; }
@@ -1821,6 +1889,8 @@ $('teachers').addEventListener('change', readTeachers);
 $('strict').addEventListener('change', (e) => { S.project.allow_drop = !e.target.checked; changed(); });
 $('solve').addEventListener('click', solve);
 $('resolve').addEventListener('click', solve);
+$('kept-switch').addEventListener('click', switchKept);
+$('keep-forget').addEventListener('click', async () => { S.earlier = null; renderKeep(); if (S.result) await recheck(); else renderResult(); });
 $('stop').addEventListener('click', stop);
 $('wi-go').addEventListener('click', whatIf);
 $('wi-stop').addEventListener('click', stopWhatIf);

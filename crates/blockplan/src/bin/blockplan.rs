@@ -9,7 +9,7 @@ mod cli;
 
 use blockmodel::json::{self, Value};
 use blockplan::ops::{
-    bound_op, check_op, exam_bound_op, exam_check_op, exam_draft_op, exam_merge_op, exam_proctor_op,
+    bound_op, check_op, compare_op, exam_bound_op, exam_check_op, exam_draft_op, exam_merge_op, exam_proctor_op,
     exam_rooms_check_op, exam_rooms_op, exam_roster_op, exam_seatmap_op, exam_slips_op, exam_solve_op, exam_xlsx_op,
     import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
 };
@@ -31,15 +31,22 @@ usage:
   blockplan bound PROJECT.json [--json]
       Counts per course and the reasons some choices must be left out, before
       solving, each checkable by hand.
-  blockplan solve PROJECT.json [--seconds S] [--polls N] [--start PLAN.json]
-                  [-o PLAN.json] [--json]
+  blockplan solve PROJECT.json [--seconds S] [--polls N]
+                  [--start PLAN.json | --keep EARLIER.json] [-o PLAN.json] [--json]
       Make the plan: sections in blocks, students in sections, as few choices left
       out as it can find, each one explained. --seconds  time limit (default 30);
       --polls N  deterministic budget instead; --start  begin from this plan (for
       example after fixing a course to its block), so the answer leaves out no
-      more; -o  write the plan for check and xlsx.
-  blockplan check PROJECT.json PLAN.json [--json]
-      Check a plan (for example one edited by hand) against every rule.
+      more; -o  write the plan for check and xlsx. --keep  after 수강 정정, the
+      plan before it (or its 편성 파일): as few left out, then as many students
+      kept in their block and section as it can find, and what moved; a course
+      with no number of sections set may keep the sections it had. Of the plan
+      that keeps the earlier places and the one that leaves out the fewest, the
+      second when it moves at most 5 more choices for each fewer left out; the
+      other is told (--json: other).
+  blockplan check PROJECT.json PLAN.json [--keep EARLIER.json] [--json]
+      Check a plan (for example one edited by hand) against every rule; --keep
+      also says what moved since the earlier plan.
   blockplan whatif PROJECT.json PLAN.json [--seconds S] [--polls N] [--json]
       What one change would buy (바꿔 보기): for the courses and blocks behind the
       choices left out, one more section, one more student per section, one
@@ -49,8 +56,10 @@ usage:
       search's deterministic budget instead. --json has each change's edit of
       the project and its plan.
   blockplan xlsx PROJECT.json PLAN.json [-o OUT.xlsx] [--title TEXT]
+                 [--keep EARLIER.json]
       Write the workbook: block table, rolls, every student by block, the choices to
-      talk over with reasons, counts per course, the check.
+      talk over with reasons, counts per course, the check; --keep adds the sheet of
+      the choices that moved since the earlier plan (바뀐 학생).
   blockplan wcnf PROJECT.json [-o OUT.wcnf]
       Write the project as weighted MaxSAT (DIMACS WCNF) for any MaxSAT solver.
 
@@ -290,6 +299,95 @@ fn print_result(result: &Value) {
     }
 }
 
+/// The earlier plan of `--keep` (a plan, or a 편성 파일 holding one), as JSON text.
+fn earlier_json(path: &str) -> Result<String, Fail> {
+    let v = json::parse(&read(path))
+        .map_err(|_| Fail::Input(vec![path.to_string()], String::from("앞 편성 파일이 JSON이 아니에요")))?;
+    let plan = match (v.get("sections"), v.get("plan")) {
+        (None, Some(p)) => p,
+        _ => &v,
+    };
+    match plan.get("sections") {
+        Some(Value::Arr(_)) => Ok(json::to_string(&v)),
+        _ => Err(Fail::Input(vec![path.to_string()], String::from("앞 편성 파일에 편성(sections)이 없어요"))),
+    }
+}
+
+/// What moved since the earlier plan, from the `keep`, `raised` and `stay` of a solve or
+/// a check with --keep.
+fn print_kept(j: &Value) {
+    let Some(k) = get(j, &["keep"]) else { return };
+    let n = |key: &str| int_of(k, &[key]);
+    println!(
+        "앞 편성의 선택 {}개: 그대로 {}개, 같은 블록 다른 반 {}개, 블록이 바뀜 {}개, 빠짐 {}개. 새로 넣은 선택 {}개.",
+        n("earlier"),
+        n("same"),
+        n("section"),
+        n("block"),
+        n("left"),
+        n("placed")
+    );
+    let moved: Vec<&Value> = list(k, &["changes"]).iter().filter(|c| str_of(c, &["fate"]) != "placed").collect();
+    if !moved.is_empty() {
+        println!("옮긴 선택 {}개 (학생 {}명):", moved.len(), n("students"));
+    }
+    const SHOWN: usize = 40;
+    for c in moved.iter().take(SHOWN) {
+        let name = str_of(c, &["name"]);
+        let who = if name.is_empty() {
+            str_of(c, &["student"]).to_string()
+        } else {
+            format!("{} {name}", str_of(c, &["student"]))
+        };
+        let place = |a: &str, b: &str| match str_of(c, &[a]) {
+            "" => String::from("조정"),
+            x => format!("{x} ({} 블록)", str_of(c, &[b])),
+        };
+        println!(
+            "  {who} {}: {} → {}, {}",
+            str_of(c, &["course"]),
+            place("from", "from_block"),
+            place("to", "to_block"),
+            str_of(c, &["words"])
+        );
+    }
+    if moved.len() > SHOWN {
+        println!("  외 {}개 (--json, 또는 xlsx --keep의 '바뀐 학생' 시트)", moved.len() - SHOWN);
+    }
+    for r in list(k, &["renamed"]) {
+        println!(
+            "반 이름만 바뀐 반: {} → {} ({} 블록, 학생 그대로)",
+            str_of(r, &["from"]),
+            str_of(r, &["to"]),
+            str_of(r, &["block"])
+        );
+    }
+    for r in list(j, &["raised"]) {
+        let course = str_of(r, &["course"]);
+        println!(
+            "{course}{} 반 수를 정하지 않은 과목이라 앞 편성처럼 반을 {}개까지 두었어요(지금 신청 인원으로는 {}개). 이 편성을 check·xlsx 할 때도 --keep을 주세요.",
+            blockplan::josa(course, "은", "는"),
+            int_of(r, &["sections"]),
+            int_of(r, &["needed"])
+        );
+    }
+    if let Some(s @ Value::Obj(_)) = get(j, &["other"]) {
+        let (cost, now, moved) = (int_of(s, &["cost"]), int_of(j, &["cost"]), int_of(s, &["keep", "moved"]));
+        if cost < now {
+            println!(
+                "조정을 {cost}개로 줄이려면 앞 편성의 선택 {moved}개를 옮겨야 해요(이 편성은 {}개). 그 편성은 --json의 other에 있어요.",
+                n("moved")
+            );
+        } else {
+            println!(
+                "조정을 {cost}개로 두면(지금보다 {}개 더) 옮길 선택이 {}개에서 {moved}개로 줄어요. 그 편성은 --json의 other에 있어요.",
+                cost - now,
+                n("moved")
+            );
+        }
+    }
+}
+
 fn opts_json(pairs: &[(&str, Option<String>)]) -> String {
     let fields: Vec<String> =
         pairs.iter().filter_map(|(k, v)| v.as_ref().map(|v| format!("{}:{v}", cli::json_str(k)))).collect();
@@ -321,6 +419,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     .collect();
     let mut title: Option<String> = None;
     let mut start: Option<String> = None;
+    let mut keep: Option<String> = None;
     let mut days: Option<String> = None;
     let mut skip: Option<String> = None;
     let mut common: Option<String> = None;
@@ -342,6 +441,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             "-o" | "--out" => out = Some(val("-o")?),
             "--title" => title = Some(val("--title")?),
             "--start" => start = Some(val("--start")?),
+            "--keep" => keep = Some(val("--keep")?),
             "--days" => days = Some(val("--days")?),
             "--skip" => skip = Some(val("--skip")?),
             "--common" => common = Some(val("--common")?),
@@ -383,6 +483,12 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     }
     if start.is_some() && !matches!(cmd, "solve" | "exam-solve") {
         return Err(Fail::Usage(format!("--start is not an option of {cmd}")));
+    }
+    if keep.is_some() && !matches!(cmd, "solve" | "check" | "xlsx") {
+        return Err(Fail::Usage(format!("--keep is an option of solve, check and xlsx, not of {cmd}")));
+    }
+    if keep.is_some() && start.is_some() {
+        return Err(Fail::Usage(String::from("--keep starts from the earlier plan: leave out --start")));
     }
     if skip.is_some() && cmd != "exam-draft" {
         return Err(Fail::Usage(format!("--skip is an option of exam-draft, not of {cmd}")));
@@ -582,7 +688,9 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 None => None,
             };
             let had_start = start.is_some();
-            let opts = opts_json(&[("seconds", n("--seconds")), ("polls", n("--polls")), ("start", start)]);
+            let keep = keep.as_ref().map(|p| earlier_json(p)).transpose()?;
+            let opts =
+                opts_json(&[("seconds", n("--seconds")), ("polls", n("--polls")), ("start", start), ("keep", keep)]);
             let t0 = std::time::Instant::now();
             let mut now = || t0.elapsed().as_secs_f64() * 1000.0;
             let mut progress = |p: &str| {
@@ -624,6 +732,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 _ if had_start => println!("시작 편성이 지금 설정과 맞지 않아 처음부터 짰어요."),
                 _ => {}
             }
+            print_kept(&j);
             let lb = int_of(&j, &["lower_bound"]);
             if result.is_some() && status != "optimal" && lb > 0 {
                 println!("어떤 편성이든 적어도 {lb}개는 조정이 필요해요.");
@@ -637,8 +746,20 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
         }
         ("check", [project_path, plan_path]) => {
             let (ps, ls) = (read(project_path), read(plan_path));
-            let inputs = vec![project_path.to_string(), plan_path.to_string()];
-            let report = check_op(&ps, &ls).map_err(|e| Fail::Input(inputs.clone(), e))?;
+            let mut inputs = vec![project_path.to_string(), plan_path.to_string()];
+            let report = match &keep {
+                Some(k) => {
+                    let earlier = earlier_json(k)?;
+                    let plan = json::parse(&ls).map_err(|_| {
+                        Fail::Input(vec![plan_path.to_string()], String::from("편성 파일이 JSON이 아니에요"))
+                    })?;
+                    inputs.push(k.clone());
+                    let opts = opts_json(&[("plan", Some(json::to_string(&plan))), ("earlier", Some(earlier))]);
+                    compare_op(&ps, &opts)
+                }
+                None => check_op(&ps, &ls),
+            };
+            let report = report.map_err(|e| Fail::Input(inputs.clone(), e))?;
             let j = json::parse(&report).map_err(|_| "internal: report is not JSON")?;
             let ok = result_ok(&j);
             if as_json {
@@ -648,6 +769,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 if ok {
                     println!("모든 조건을 지켰어요.");
                 }
+                print_kept(&j);
             }
             Ok(if ok { ExitCode::SUCCESS } else { ExitCode::from(1) })
         }
@@ -720,12 +842,20 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
         }
         ("xlsx", [project_path, plan_path]) => {
             let (ps, mut ls) = (read(project_path), read(plan_path));
+            let mut extra = Vec::new();
             if let Some(t) = &title {
-                if let Ok(Value::Obj(mut f)) = json::parse(&ls) {
-                    f.retain(|(k, _)| k != "title");
-                    f.push((String::from("title"), json::s(t)));
-                    ls = json::to_string(&Value::Obj(f));
+                extra.push(("title", json::s(t)));
+            }
+            if let Some(k) = &keep {
+                let v = json::parse(&earlier_json(k)?).map_err(|_| "internal: earlier plan is not JSON")?;
+                extra.push(("earlier", v));
+            }
+            if let Ok(Value::Obj(mut f)) = json::parse(&ls) {
+                for (key, v) in extra {
+                    f.retain(|(k, _)| k != key);
+                    f.push((key.to_string(), v));
                 }
+                ls = json::to_string(&Value::Obj(f));
             }
             let (meta, bytes) =
                 xlsx_op(&ps, &ls).map_err(|e| Fail::Input(vec![project_path.to_string(), plan_path.to_string()], e))?;

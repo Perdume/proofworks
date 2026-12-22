@@ -130,6 +130,49 @@ fn cli() {
     assert_eq!(o.status.code(), Some(0));
     assert!(std::fs::metadata(p("p.wcnf")).unwrap().len() > 1000);
 
+    // 수강 정정: 12 leave, 12 come. Solving again keeping that plan says what moved; check
+    // --keep says the same of the plan, and the workbook has the sheet of the moved choices.
+    let mut kids2: Vec<Kid> = kids[12..].to_vec();
+    let mut more = common::kids(43, 12, 5);
+    for (i, k) in more.iter_mut().enumerate() {
+        k.class = 9;
+        k.number = i as u32 + 1;
+    }
+    kids2.extend(more);
+    std::fs::write(p("정정.csv"), cp949(&csv(&marks_rows(&kids2, "O")))).unwrap();
+    let args = ["--blocks", "6", "--rooms", "10", "--max", "28", "--min", "5", "-o", &p("p2.json")];
+    let o = run(&[&["import", &p("정정.csv")][..], &args].concat());
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let o = run(&["solve", &p("p2.json"), "--polls", "8000", "--keep", &p("plan.json"), "-o", &p("plan2.json")]);
+    assert!(matches!(o.status.code(), Some(0 | 1)), "{}{}", out(&o), String::from_utf8_lossy(&o.stderr));
+    let said = out(&o);
+    let summary = said.lines().find(|l| l.starts_with("앞 편성의 선택 ")).unwrap_or_else(|| panic!("{said}"));
+    let o = run(&["check", &p("p2.json"), &p("plan2.json"), "--keep", &p("plan.json")]);
+    assert!(out(&o).lines().any(|l| l == summary), "{}", out(&o));
+    let o = run(&["check", &p("p2.json"), &p("plan2.json"), "--keep", &p("plan.json"), "--json"]);
+    let j = line(&o);
+    let Some(Value::Arr(changes)) = j.get("keep").and_then(|k| k.get("changes")) else { panic!("{}", out(&o)) };
+    let Some(Value::Arr(renamed)) = j.get("keep").and_then(|k| k.get("renamed")) else { panic!("{}", out(&o)) };
+    let o = run(&["xlsx", &p("p2.json"), &p("plan2.json"), "--keep", &p("plan.json"), "-o", &p("정정.xlsx")]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let sheets = blockplan::table::xlsx_sheets(&std::fs::read(p("정정.xlsx")).unwrap()).unwrap();
+    assert_eq!(sheets.len(), 7);
+    let (name, rows) = &sheets[6];
+    assert_eq!((name.as_str(), rows[0][0].as_str()), ("바뀐 학생", summary));
+    assert_eq!(rows[1][..4], ["학번", "이름", "과목", "바뀐 것"]);
+    assert_eq!(rows.len(), 2 + changes.len() + renamed.len());
+    // --keep goes with solve, check and xlsx, not with --start (usage, 2); a file without
+    // sections is no earlier plan (input, 1)
+    let keep = ["--keep", &p("plan.json")];
+    assert_eq!(
+        run(&[&["solve", &p("p2.json"), "--start", &p("plan.json")][..], &keep].concat()).status.code(),
+        Some(2)
+    );
+    assert_eq!(run(&[&["bound", &p("p2.json")][..], &keep].concat()).status.code(), Some(2));
+    let o = run(&["solve", &p("p2.json"), "--polls", "100", "--keep", &p("p.json")]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("앞 편성 파일에 편성(sections)이 없어요"));
+
     // The exam week of that plan: drafted, solved, checked, written.
     let o = run(&["exam-draft", &p("p.json"), &p("plan.json"), "--days", "7", "--periods", "3", "-o", &p("exam.json")]);
     assert_eq!(o.status.code(), Some(0), "{}{}", out(&o), String::from_utf8_lossy(&o.stderr));

@@ -85,6 +85,10 @@
       <label>찾는 시간 <select id="seconds"><option value="10">10초</option><option value="30" selected>30초</option><option value="60">1분</option><option value="180">3분</option><option value="600">10분</option></select></label>
       <button type="button" class="secondary" id="stop" hidden>멈추고 지금까지 가장 좋은 것 쓰기</button>
     </div>
+    <div id="keep-box" hidden>
+      <label class="chk-l"><input type="checkbox" id="keep" checked> 앞 편성에서 가장 적게 바꾸기 (수강 정정 뒤)</label>
+      <p class="hint-p"><span id="keep-hint"></span> <button type="button" class="link" id="keep-forget">앞 편성 잊기</button></p>
+    </div>
     <div class="progress" id="progress" hidden><div class="bar"><span id="bar"></span></div><p id="progress-text" role="status"></p></div>
     <p class="status" id="solve-status" role="status"></p>
   </section>
@@ -93,6 +97,13 @@
     <h2 id="headline"></h2>
     <p class="hint-p" id="status-words"></p>
     <ul class="facts" id="facts"></ul>
+    <div id="kept-box" hidden>
+      <h3 id="kept-title"></h3>
+      <p class="hint-p" id="kept-words"></p>
+      <p class="hint-p" id="kept-other" hidden><span id="kept-other-words"></span> <button type="button" class="secondary" id="kept-switch"></button></p>
+      <div class="scroll"><table class="list-t" id="kept-t"></table></div>
+      <details class="tech" id="kept-new" hidden><summary id="kept-new-title"></summary><div class="scroll"><table class="list-t" id="kept-new-t"></table></div></details>
+    </div>
     <h3>블록 편성표</h3>
     <p class="hint-p">반을 누르면 명단을 보고 그 과목을 지금 블록에 고정할 수 있어요. 고정한 과목(📌)은 다시 짜도 그 블록에 있어요.</p>
     <div class="scroll"><table class="blocks" id="plan-t"></table></div>
@@ -126,7 +137,7 @@
         <button type="button" class="primary small-p" id="get-xlsx">엑셀로 받기 (6개 시트)</button>
         <button type="button" class="secondary" id="get-project">편성 파일 받기</button>
       </div>
-      <p class="hint-p">엑셀: 블록 편성표, 반별 명단, 학생별 블록, 조정 필요(이유와 방법), 과목별 인원, 점검. 편성 파일: 설정과 편성을 다시 열어 고쳐 쓰기.</p>
+      <p class="hint-p">엑셀: 블록 편성표, 반별 명단, 학생별 블록, 조정 필요(이유와 방법), 과목별 인원, 점검<span id="xlsx-kept" hidden>, 바뀐 학생(앞 편성에서 옮긴 선택)</span>. 편성 파일: 설정과 편성을 다시 열어 고쳐 쓰기.</p>
       <p class="status" id="get-status" role="status"></p>
     </div>
     <details class="tech">

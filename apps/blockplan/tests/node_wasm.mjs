@@ -6,7 +6,9 @@
 // budget), the same check of it and byte-identical workbooks; the exam week of that plan
 // drafted, merged with other grades' weeks (one from a list of students), solved, checked
 // and written the same, its exam rooms seated, checked and written the same; what one change
-// would buy on a small school the same; WCNF, errors, and a 2 s time limit that ends on time.
+// would buy on a small school the same; after 수강 정정, solving again keeping that plan,
+// comparing with it and its workbook sheet the same; WCNF, errors, and a 2 s time limit that
+// ends on time.
 // usage: node node_wasm.mjs DIST_DIR CLI_BIN
 import fs from 'node:fs';
 import path from 'node:path';
@@ -146,6 +148,47 @@ else {
     const fresh = call('solve', project, { polls: 1000, start: { sections: [{ course: '없는 과목', block: 'A', students: [] }] } }).meta;
     if (fresh.error || fresh.started !== null) fail(`a start plan that does not fit should be dropped: ${fresh.error || fresh.started}`);
     console.log(`blockplan app: solving again from that plan (1000 polls): began at ${again.started}, ended at ${again.cost} = CLI --start; a plan that does not fit is dropped`);
+  }
+
+  // 수강 정정: six students leave, six come, four change a choice; solving again keeping
+  // that plan, comparing a plan with it and its workbook sheet = the CLI's --keep
+  {
+    const p0 = projects[0], ids = p0.courses.map((c) => c.id);
+    const students = p0.students.slice(6).map((x) => ({ ...x, courses: [...x.courses] }));
+    for (let i = 0; i < 4; i++) {
+      const st = students[10 + i * 30];
+      st.courses[0] = ids.find((c) => !st.courses.includes(c));
+    }
+    p0.students.slice(100, 106).forEach((x, i) => students.push({ ...x, id: `209${String(i + 1).padStart(2, '0')}`, name: `새학생${i + 1}` }));
+    const changed = JSON.stringify({ ...p0, students });
+    const cf = path.join(tmp, 'changed.json');
+    fs.writeFileSync(cf, changed);
+    const k = call('solve', changed, { polls: 2000, keep: plan }).meta;
+    const kCli = JSON.parse(cli('solve', cf, '--polls', '2000', '--keep', planFile, '--json'));
+    if (k.error || !k.keep) fail(`solve keeping: ${k.error || 'no comparison'}`);
+    else {
+      if (!same(strip(k), strip(kCli))) fail(`solve keeping differs from the CLI: wasm ${k.cost}/${k.keep.moved} native ${kCli.cost}/${kCli.keep?.moved} (${Object.keys(strip(k)).filter((x) => !same(k[x], kCli[x])).join(", ")})`);
+      const kk = k.keep;
+      if (kk.same + kk.section + kk.block + kk.left !== kk.earlier || kk.moved !== kk.section + kk.block + kk.left) fail(`keeping counts ${JSON.stringify({ ...kk, changes: kk.changes.length })}`);
+      if (kk.changes.filter((x) => x.fate === 'placed').length !== kk.placed) fail('placed choices not listed');
+      if (k.started !== null) fail('a solve keeping an earlier plan tells no start');
+      const kp = { sections: k.result.plan.sections, dropped: k.result.plan.dropped };
+      const kf = path.join(tmp, 'kept.json');
+      fs.writeFileSync(kf, JSON.stringify(kp));
+      const cmp = call('compare', changed, { plan: kp, earlier: plan }).meta;
+      if (cmp.error) fail(`compare: ${cmp.error}`);
+      else {
+        if (!same(cmp, strip(JSON.parse(cli('check', cf, kf, '--keep', planFile, '--json'))))) fail('compare differs from the CLI check --keep');
+        if (!same(cmp.keep, k.keep) || !same(cmp.report, k.result.report)) fail('compare of the kept plan differs from the solve');
+      }
+      const kx = call('xlsx', changed, { ...kp, title: TITLE, earlier: plan });
+      const kxf = path.join(tmp, 'kept.xlsx');
+      cli('xlsx', cf, kf, '--title', TITLE, '--keep', planFile, '-o', kxf);
+      if (!Buffer.from(kx.data).equals(fs.readFileSync(kxf))) fail('workbook with the moved choices differs from the CLI');
+      const o = k.other;
+      const words = o ? `, or ${o.cost} left out with ${o.keep.moved} moved` : '';
+      console.log(`blockplan app: 수강 정정 (6 out, 6 in, 4 changed): ${k.cost} left out with ${kk.moved} of ${kk.earlier} earlier choices moved${words} = CLI solve --keep; check --keep and the workbook too`);
+    }
   }
 
   // the exam week of that plan, with two exams everyone sits and a course without one:
@@ -374,7 +417,7 @@ if (!wtext.startsWith('c ') || !wtext.includes(`${wc.meta.vars}`)) fail('wcnf he
 if (wtext.split('\n').filter((l) => /^(h|\d)/.test(l)).length !== wc.meta.hard + wc.meta.soft) fail('wcnf clause count');
 const noDays = JSON.stringify({ days: [], exams: [], students: [] });
 for (const [op, input, opts] of [['import', '', {}], ['import', 'PK\u0003\u0004broken', {}], ['bound', '{', {}], ['solve', '{"blocks": []}', {}], ['check', project, { sections: [{ course: '없는 과목', block: 'A' }] }], ['xlsx', 'null', {}],
-  ['exam_draft', '{', {}], ['exam_draft', project, { grades: [{ common: ['국어'] }] }], ['exam_roster', 'a,b', {}], ['exam_merge', '[]', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}], ['exam_proctor', 'null', {}], ['exam_rooms', 'null', {}], ['exam_rooms_check', 'null', {}], ['exam_seatmap', 'null', {}], ['exam_slips', 'null', {}], ['group_blocks', 'null', {}], ['group_blocks', project, {}]]) {
+  ['exam_draft', '{', {}], ['exam_draft', project, { grades: [{ common: ['국어'] }] }], ['exam_roster', 'a,b', {}], ['exam_merge', '[]', {}], ['exam_bound', noDays, {}], ['exam_solve', '[]', {}], ['exam_check', noDays, { exams: [{ exam: '없는 과목', day: '월', period: 1 }] }], ['exam_xlsx', 'null', {}], ['exam_proctor', 'null', {}], ['exam_rooms', 'null', {}], ['exam_rooms_check', 'null', {}], ['exam_seatmap', 'null', {}], ['exam_slips', 'null', {}], ['group_blocks', 'null', {}], ['group_blocks', project, {}], ['compare', project, {}], ['compare', 'null', { plan: { sections: [] }, earlier: { sections: [] } }]]) {
   const r = call(op, input, opts).meta;
   if (!r.error) fail(`${op} on bad input should answer {"error"}`);
   else if (!/[가-힣]/.test(r.error)) fail(`${op}: the error is not in Korean: ${r.error}`);
