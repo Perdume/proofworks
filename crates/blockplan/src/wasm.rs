@@ -30,13 +30,14 @@
 //!   "mode", ..., "seconds", "polls"})` (`env.progress` hears `{"cost"}` of each better
 //!   seating), `op_exam_rooms_check(exam week, seating with "timetable")`,
 //!   `op_exam_seatmap(exam week, timetable with "seating" and "columns")` (binary: the
-//!   seat charts, an HTML page to print).
+//!   seat charts, an HTML page to print), `op_exam_slips(exam week, timetable with
+//!   "seating" or none)` (binary: every student's slip, an HTML page to print).
 #![allow(unsafe_code)]
 
 use crate::ops::{
     bound_op, check_op, error_json, exam_bound_op, exam_check_op, exam_draft_op, exam_merge_op, exam_proctor_op,
-    exam_rooms_check_op, exam_rooms_op, exam_roster_op, exam_seatmap_op, exam_solve_op, exam_xlsx_op, import_op,
-    solve_op, wcnf_op, whatif_op, xlsx_op,
+    exam_rooms_check_op, exam_rooms_op, exam_roster_op, exam_seatmap_op, exam_slips_op, exam_solve_op, exam_xlsx_op,
+    import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
 };
 
 #[cfg(target_arch = "wasm32")]
@@ -244,6 +245,12 @@ pub extern "C" fn op_exam_proctor(ip: *const u8, il: usize, op: *const u8, ol: u
 #[unsafe(no_mangle)]
 pub extern "C" fn op_exam_seatmap(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
     answer_bytes(exam_seatmap_op(text(ip, il), text(op, ol)))
+}
+
+/// Every student's slip (options: the timetable, with `"seating"` or without).
+#[unsafe(no_mangle)]
+pub extern "C" fn op_exam_slips(ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
+    answer_bytes(exam_slips_op(text(ip, il), text(op, ol)))
 }
 
 /// Seat an exam week (input) in its rooms, options `{"timetable", "rooms", "mode", ...}`.

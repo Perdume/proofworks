@@ -1595,7 +1595,7 @@ function renderSeatResult() {
   $('sr-rooms-t').replaceChildren(
     el('thead', {}, el('tr', {}, ...['고사실', '좌석', '앉는 학생 (한 주)', '감독'].map((h, i) => el('th', { class: i ? 'n' : '', text: h })))),
     el('tbody', {}, ...res.rooms.map((r) => tr([[r.name], [fmt(r.seats), 'n'], [fmt(r.students), 'n'], [fmt(r.staff), 'n']]))));
-  $('sr-xlsx').disabled = stale; $('sr-json').disabled = stale; $('sr-proctor').disabled = stale; $('sr-seatmap').disabled = stale;
+  $('sr-xlsx').disabled = stale; $('sr-json').disabled = stale; $('sr-proctor').disabled = stale; $('sr-seatmap').disabled = stale; $('sr-slips').disabled = stale;
 }
 
 let srWorker = null, srBest = null, srTick = null;
@@ -1676,6 +1676,20 @@ async function getSeatMap() { // the seat charts to print and post on each room'
     await save(r.meta.filename, r.data, 'text/html');
     const what = r.meta.mode === 'move' ? `교시·고사실마다 한 장, 모두 ${fmt(r.meta.charts)}장` : `고사실 ${fmt(r.meta.rooms)}곳에 한 장씩`;
     gs.textContent = `${r.meta.filename}${josa(r.meta.filename, '을', '를')} 받았어요(${what}). 브라우저로 열어 인쇄하면 A4 가로로 나와요.`;
+    gs.className = 'status';
+  } catch (e) { gs.textContent = String(e.message || e); gs.className = 'status err'; }
+}
+async function getSlips(seated) { // every student's exam week on a slip, to print and hand out in homeroom
+  const gs = $(seated ? 'sr-get-status' : 'ex-get-status');
+  try {
+    if (seated && seatStale()) throw new Error('설정이나 고사 시간표가 바뀌었어요. 고사실을 다시 배정한 뒤 받아 주세요.');
+    const opts = { exams: X.result.timetable, title: X.model.title };
+    if (seated) opts.seating = Y.result.meta.result.seating;
+    const r = await call('exam_slips', JSON.stringify(X.model), opts);
+    if (r.meta.error) throw new Error(r.meta.error);
+    await save(r.meta.filename, r.data, 'text/html');
+    const left = r.meta.left ? ` 이번 주에 시험이 없는 학생 ${fmt(r.meta.left)}명은 뺐어요.` : '';
+    gs.textContent = `${r.meta.filename}${josa(r.meta.filename, '을', '를')} 받았어요(학생 ${fmt(r.meta.students)}명, ${fmt(r.meta.classes)}개 반, ${fmt(r.meta.pages)}장). 브라우저로 열어 인쇄하면 A4 세로 한 장에 ${r.meta.per_page}명씩, 반마다 새 장에서 시작해요.${left}`;
     gs.className = 'status';
   } catch (e) { gs.textContent = String(e.message || e); gs.className = 'status err'; }
 }
@@ -1816,6 +1830,7 @@ $('ex-find').addEventListener('input', () => {
 });
 $('ex-xlsx').addEventListener('click', getExamXlsx);
 $('ex-proctor').addEventListener('click', () => getProctorXlsx(false));
+$('ex-slips').addEventListener('click', () => getSlips(false));
 $('ex-project').addEventListener('click', () => getProject('ex-get-status'));
 // exam rooms
 $('sr-mode').addEventListener('change', (e) => { Y.set.mode = e.target.value === 'move' ? 'move' : 'fixed'; renderSeat(); });
@@ -1835,6 +1850,7 @@ $('sr-xlsx').addEventListener('click', getSeatXlsx);
 $('sr-proctor').addEventListener('click', () => getProctorXlsx(true));
 $('sr-json').addEventListener('click', getSeatJson);
 $('sr-seatmap').addEventListener('click', getSeatMap);
+$('sr-slips').addEventListener('click', () => getSlips(true));
 $('sr-columns').addEventListener('change', (e) => {
   const n = Math.round(+e.target.value);
   Y.set.columns = e.target.value === '' || !Number.isFinite(n) ? 6 : Math.max(1, Math.min(12, n));

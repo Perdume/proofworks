@@ -299,11 +299,28 @@ fn cli() {
     let (meta, bytes) = blockplan::ops::exam_seatmap_op(&exam, &json::to_string(&Value::Obj(f))).unwrap();
     assert_eq!(std::fs::read(p("자리.html")).unwrap(), bytes);
     assert_eq!(json::parse(&meta).unwrap().get("filename"), Some(&json::s("기말고사 좌석 배치도.html")));
+    // each student's slip with the room and seat, as the op makes it; and without a seating
+    let o = run(&["exam-slips", &p("exam.json"), &p("tt.json"), "--seating", &p("seat.json"), "-o", &p("안내.html")]);
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(0), "{err}");
+    assert!(err.contains("(학생 240명, 8개 반, ") && err.contains("장, 한 장에 "), "{err}");
+    let Ok(Value::Obj(mut f)) = json::parse(&std::fs::read_to_string(p("tt.json")).unwrap()) else { panic!() };
+    f.push((String::from("seating"), json::parse(&std::fs::read_to_string(p("seat.json")).unwrap()).unwrap()));
+    let (meta, bytes) = blockplan::ops::exam_slips_op(&exam, &json::to_string(&Value::Obj(f))).unwrap();
+    assert_eq!(std::fs::read(p("안내.html")).unwrap(), bytes);
+    assert_eq!(json::parse(&meta).unwrap().get("mode"), Some(&json::s("fixed")));
+    let o = bin().current_dir(&d).args(["exam-slips", "exam.json", "tt.json", "--title", "기말고사"]).output().unwrap();
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let made = std::fs::read_to_string(p("기말고사 개인별 시험 안내.html")).unwrap();
+    assert!(made.contains("<title>기말고사 개인별 시험 안내</title>") && !made.contains("class=\"at\""));
     for args in [
         &["exam-seatmap", &p("exam.json"), &p("tt.json")][..],
         &["exam-seatmap", &p("exam.json"), &p("tt.json"), "--seating", &p("seat.json"), "--columns", "0"],
         &["exam-seatmap", &p("exam.json"), &p("tt.json"), "--seating", &p("seat.json"), "--json"],
         &["exam-check", &p("exam.json"), &p("tt.json"), "--columns", "6"],
+        &["exam-slips", &p("exam.json"), &p("tt.json"), "--json"],
+        &["exam-slips", &p("exam.json"), &p("tt.json"), "--columns", "5"],
+        &["exam-slips", &p("exam.json")],
     ] {
         assert_eq!(run(args).status.code(), Some(2), "{args:?}");
     }

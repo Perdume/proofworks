@@ -43,7 +43,7 @@ pub struct SeatMap {
     pub problems: Vec<String>,
 }
 
-fn esc(s: &str) -> String {
+pub(crate) fn esc(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
         match c {
@@ -313,7 +313,7 @@ fn seat_list(seats: &[u32]) -> String {
 
 /// Lines `t` takes in a cell `per_line` Hangul wide (digits, signs and `·` about half as
 /// wide).
-fn text_lines(t: &str, per_line: f64) -> usize {
+pub(crate) fn text_lines(t: &str, per_line: f64) -> usize {
     let w: f64 = t.chars().map(|c| if c.is_ascii() || c == '·' { 0.55 } else { 1.0 }).sum();
     ((w / per_line).ceil() as usize).max(1)
 }

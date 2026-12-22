@@ -10,8 +10,8 @@ mod cli;
 use blockmodel::json::{self, Value};
 use blockplan::ops::{
     bound_op, check_op, exam_bound_op, exam_check_op, exam_draft_op, exam_merge_op, exam_proctor_op,
-    exam_rooms_check_op, exam_rooms_op, exam_roster_op, exam_seatmap_op, exam_solve_op, exam_xlsx_op, import_op,
-    solve_op, wcnf_op, whatif_op, xlsx_op,
+    exam_rooms_check_op, exam_rooms_op, exam_roster_op, exam_seatmap_op, exam_slips_op, exam_solve_op, exam_xlsx_op,
+    import_op, solve_op, wcnf_op, whatif_op, xlsx_op,
 };
 
 const USAGE: &str = "\
@@ -119,6 +119,13 @@ exam rooms (고사실 배정):
       columns (분단, default 6, at most 12), with 학번 and name. One room for the
       week: a chart a room, with the exams of each period and their seats. A
       room for each period: a chart a room and period, in period order.
+  blockplan exam-slips EXAM.json TT.json [--seating SEATING.json] [-o OUT.html]
+                       [--title TEXT]
+      Write every student's exam week on a slip (개인별 시험 안내) as one HTML
+      page to print, A4 portrait, cut along the dashed lines: class, 학번, name,
+      then the days down and the periods across with the exam of each; with
+      --seating also where (the room and seat of each period, or the room for
+      the week). Slips in 학번 order, each class from a new page.
 
 PROJECT.json is a blockmodel model (crates/blockmodel/README.md) with an optional
 \"title\" and student \"name\" fields, as import writes it and the web page saves it;
@@ -390,9 +397,9 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
     if first_day.is_some() && cmd != "exam-proctor" {
         return Err(Fail::Usage(format!("--first-day is an option of exam-proctor, not of {cmd}")));
     }
-    if seating_file.is_some() && !matches!(cmd, "exam-xlsx" | "exam-proctor" | "exam-seatmap") {
+    if seating_file.is_some() && !matches!(cmd, "exam-xlsx" | "exam-proctor" | "exam-seatmap" | "exam-slips") {
         return Err(Fail::Usage(format!(
-            "--seating is an option of exam-xlsx, exam-proctor and exam-seatmap, not of {cmd}"
+            "--seating is an option of exam-xlsx, exam-proctor, exam-seatmap and exam-slips, not of {cmd}"
         )));
     }
     if cmd == "exam-seatmap" && seating_file.is_none() {
@@ -422,6 +429,7 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 | "exam-xlsx"
                 | "exam-proctor"
                 | "exam-seatmap"
+                | "exam-slips"
         )
     {
         return Err(Fail::Usage(format!("--title is not an option of {cmd}")));
@@ -441,11 +449,12 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 | "exam-proctor"
                 | "exam-rooms"
                 | "exam-seatmap"
+                | "exam-slips"
         )
     {
         return Err(Fail::Usage(format!("-o is not an option of {cmd}")));
     }
-    if as_json && matches!(cmd, "xlsx" | "wcnf" | "exam-xlsx" | "exam-proctor" | "exam-seatmap") {
+    if as_json && matches!(cmd, "xlsx" | "wcnf" | "exam-xlsx" | "exam-proctor" | "exam-seatmap" | "exam-slips") {
         return Err(Fail::Usage(format!("--json is not an option of {cmd}")));
     }
     match (cmd, pos.as_slice()) {
@@ -1021,6 +1030,34 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 int_of(&j, &["students"]),
                 int_of(&j, &["columns"])
             );
+            for p in strs(&j, &["problems"]) {
+                eprintln!("[지키지 못한 조건] {p}");
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        ("exam-slips", [exam_path, tt_path]) => {
+            let es = read(exam_path);
+            let mut ts = with_fields(read(tt_path), &[("title", &title)]);
+            if let Some(p) = &seating_file {
+                ts = with_seating(ts, p)?;
+            }
+            let (meta, bytes) = exam_slips_op(&es, &ts)
+                .map_err(|e| Fail::Input(vec![exam_path.to_string(), tt_path.to_string()], e))?;
+            let j = json::parse(&meta).map_err(|_| "internal: meta is not JSON")?;
+            let path = out.unwrap_or_else(|| str_of(&j, &["filename"]).to_string());
+            write(&path, &bytes);
+            eprintln!(
+                "{path}: {} bytes (학생 {}명, {}개 반, {}장, 한 장에 {}명)",
+                bytes.len(),
+                int_of(&j, &["students"]),
+                int_of(&j, &["classes"]),
+                int_of(&j, &["pages"]),
+                int_of(&j, &["per_page"])
+            );
+            let left = int_of(&j, &["left"]);
+            if left > 0 {
+                eprintln!("이번 주에 시험이 없는 학생 {left}명은 뺐어요");
+            }
             for p in strs(&j, &["problems"]) {
                 eprintln!("[지키지 못한 조건] {p}");
             }

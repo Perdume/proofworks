@@ -27,6 +27,8 @@
 //!   their own classroom, one room for the week or a room for each period, with as few
 //!   proctors as the rooms allow, its checker, a bound and its reasons, and [`seatmap`]
 //!   draws its seat charts (좌석 배치도) to print and post on each room's door;
+//! - [`slips`] puts each student's exam week on a slip of their own (개인별 시험 안내), with
+//!   the room and seat of each period when there is a seating, to print and hand out;
 //! - [`ops`] is the JSON interface the page and the CLI share, and [`wasm`] exports it to
 //!   the offline web page.
 #![deny(unsafe_code)]
@@ -39,6 +41,7 @@ pub mod ops;
 pub mod project;
 pub mod seating;
 pub mod seatmap;
+pub mod slips;
 pub mod solve;
 pub mod table;
 pub mod wasm;

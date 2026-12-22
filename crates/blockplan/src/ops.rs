@@ -11,8 +11,9 @@
 //! - [`wcnf_op`]: a project → the MaxSAT instance in DIMACS WCNF.
 //! - the exam timetable: [`exam_draft_op`], [`exam_roster_op`], [`exam_merge_op`],
 //!   [`exam_bound_op`], [`exam_solve_op`], [`exam_check_op`], [`exam_xlsx_op`],
-//!   [`exam_proctor_op`]; and its rooms (고사실 배정): [`exam_rooms_op`],
-//!   [`exam_rooms_check_op`], [`exam_seatmap_op`] (the seat charts to print).
+//!   [`exam_proctor_op`], [`exam_slips_op`] (each student's slip to print); and its rooms
+//!   (고사실 배정): [`exam_rooms_op`], [`exam_rooms_check_op`], [`exam_seatmap_op`] (the
+//!   seat charts to print).
 
 use blockmodel::json::{self, Value};
 use blockmodel::{Model, Plan, Report, check};
@@ -909,6 +910,43 @@ pub fn exam_seatmap_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>)
         ("problems", arr(&map.problems, |x| json::s(x))),
     ]);
     Ok((json::to_string(&meta), map.html.into_bytes()))
+}
+
+/// `op_exam_slips`: an exam week (input) and a timetable (options, with optional `"title"`
+/// and `"seating"`, a seating as exam-rooms writes it) → every student's exam week on a slip
+/// (개인별 시험 안내, with the room and seat of each period when there is a seating) as one
+/// printable HTML page, named `<title> 개인별 시험 안내.html`, and `{"filename", "size",
+/// "students", "left", "classes", "pages", "per_page", "mode", "problems"}` (`mode`: null
+/// without a seating). Refused when a student would sit two exams at once.
+pub fn exam_slips_op(exam_src: &str, tt_src: &str) -> Result<(String, Vec<u8>), String> {
+    let mut m = read_exam(exam_src)?;
+    let t = crate::exam::Timetable::parse(&m, tt_src)?;
+    let j = json::parse(tt_src).unwrap_or(Value::Null);
+    if let Some(Value::Str(title)) = j.get("title") {
+        if !title.trim().is_empty() {
+            m.title = title.trim().to_string();
+        }
+    }
+    refuse_clash(&m, &t)?;
+    let seated = seating_in(&m, &t, &j)?;
+    let slips = crate::slips::slips_html(&m, &t, seated.as_ref().map(|(sm, x)| (sm, x)), &m.title);
+    let filename = if m.title.is_empty() {
+        String::from("개인별 시험 안내.html")
+    } else {
+        file_name(&format!("{} 개인별 시험 안내", m.title), "html")
+    };
+    let meta = json::obj([
+        ("filename", json::s(&filename)),
+        ("size", json::int(slips.html.len())),
+        ("students", json::int(slips.students)),
+        ("left", json::int(slips.left)),
+        ("classes", json::int(slips.classes)),
+        ("pages", json::int(slips.pages)),
+        ("per_page", json::int(slips.per_page)),
+        ("mode", seated.as_ref().map_or(Value::Null, |(sm, _)| json::s(sm.setup.rules.mode.code()))),
+        ("problems", arr(&slips.problems, |x| json::s(x))),
+    ]);
+    Ok((json::to_string(&meta), slips.html.into_bytes()))
 }
 
 /// The seating in options (`"seating"`, as exam-rooms writes it), for timetable `t`.

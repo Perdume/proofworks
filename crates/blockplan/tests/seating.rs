@@ -2,7 +2,8 @@
 //! bound never claims too much and says exactly when no seating exists; the search finds the
 //! fewest proctors and then the fewest pairs), the reasons word for word, a small week whose
 //! answers are worked out by hand, a made-up school of three grades whose electives leave
-//! some students without an exam in a period, and JSON round trips.
+//! some students without an exam in a period, JSON round trips, the seat charts and each
+//! student's slip (개인별 시험 안내).
 
 mod common;
 
@@ -1063,4 +1064,332 @@ fn seat_charts() {
         "seating: seat charts of a school of 3 grades x 3 classes x 12, both ways, {} students in a hall on 2 pages",
         n
     );
+}
+
+/// A slip as it reads: the week's title, the class, 학번 and name, the line of the room for
+/// the week, each day with its cells (`None`: shaded, no such period that day; `""`: nothing
+/// then; else what, and ` @ ` where with a room for each period) and the exams without a
+/// period.
+#[derive(Debug, PartialEq, Eq)]
+struct SlipView {
+    title: String,
+    class: String,
+    id: String,
+    name: String,
+    room: Option<String>,
+    days: Vec<(String, Vec<Option<String>>)>,
+    unplaced: Vec<String>,
+}
+
+fn untag(s: &str) -> String {
+    let mut out = String::new();
+    let mut inside = false;
+    for c in s.chars() {
+        match c {
+            '<' => inside = true,
+            '>' => inside = false,
+            _ if !inside => out.push(c),
+            _ => {}
+        }
+    }
+    unescape(&out)
+}
+
+/// The pages of slips, each its slips in order.
+fn slip_pages(html: &str) -> Vec<Vec<SlipView>> {
+    html.split("<div class=\"page\"")
+        .skip(1)
+        .map(|page| {
+            page.split("<div class=\"slip\">")
+                .skip(1)
+                .map(|slip| {
+                    let who = between(slip, "<p class=\"who\">", "</p>").unwrap();
+                    let class = between(who, "<span class=\"cl\">", "</span>").unwrap_or("").to_string();
+                    let rest =
+                        if who.starts_with("<span class=\"cl\">") { who.split_once("</span>").unwrap().1 } else { who };
+                    let id = unescape(rest.split("<span class=\"nm\">").next().unwrap());
+                    let name = between(who, "<span class=\"nm\">", "</span>").map_or(String::new(), unescape);
+                    let table = between(slip, "<table class=\"tt\">", "</table>").unwrap();
+                    let mut rows = table.split("<tr>").skip(1);
+                    let head: Vec<String> = rows.next().unwrap().split("<th>").skip(1).map(untag).collect();
+                    assert_eq!(head, (1..=head.len()).map(|p| format!("{p}교시")).collect::<Vec<_>>());
+                    let days = rows
+                        .map(|row| {
+                            let day = untag(between(row, "<th class=\"d\">", "</th>").unwrap());
+                            let cells = row
+                                .split("<td")
+                                .skip(1)
+                                .map(|td| {
+                                    if td.starts_with(" class=\"x\"></td>") {
+                                        return None;
+                                    }
+                                    let what = between(td, "<span class=\"ex\">", "</span>")
+                                        .or_else(|| between(td, "<span class=\"st\">", "</span>"))
+                                        .map_or(String::new(), unescape);
+                                    Some(match between(td, "<span class=\"at\">", "</span>") {
+                                        Some(at) => format!("{what} @ {}", unescape(at)),
+                                        None => what,
+                                    })
+                                })
+                                .collect();
+                            (day, cells)
+                        })
+                        .collect();
+                    SlipView {
+                        title: unescape(between(slip, "<p class=\"t\">", "</p>").unwrap()),
+                        class,
+                        id,
+                        name,
+                        room: between(slip, "<p class=\"rm\">", "</p>").map(untag),
+                        days,
+                        unplaced: between(slip, "<p class=\"un\">시간이 정해지지 않은 시험: ", "</p>")
+                            .map_or(Vec::new(), |l| l.split(", ").map(unescape).collect()),
+                    }
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// Student `s`'s slip as it should read, from the timetable (and the seating) alone.
+fn slip_of(m: &ExamModel, t: &Timetable, seated: Option<(&SeatModel, &Seating)>, title: &str, s: usize) -> SlipView {
+    let st = &m.students[s];
+    let slots = m.slots();
+    let most = m.days.iter().map(|d| d.periods).max().unwrap();
+    let sits = |slot: Slot| st.exams.iter().copied().find(|&e| t.at[e] == Some(slot));
+    let room_name = |k: usize| seated.unwrap().0.setup.rooms[k].name.clone();
+    let days = m
+        .days
+        .iter()
+        .enumerate()
+        .map(|(d, day)| {
+            let cells = (1..=most)
+                .map(|p| {
+                    if p > day.periods {
+                        return None;
+                    }
+                    let slot = Slot { day: d, period: p };
+                    let i = slots.iter().position(|&x| x == slot).unwrap();
+                    let what = |e: Option<usize>| e.map_or(String::from("자습"), |e| m.exams[e].id.clone());
+                    Some(match seated {
+                        None => sits(slot).map_or(String::new(), |e| m.exams[e].id.clone()),
+                        Some((sm, x)) => match x.at(sm, s, i) {
+                            None => {
+                                assert_eq!(sits(slot), None, "{} sits an exam without a seat", st.id);
+                                String::new()
+                            }
+                            Some((k, seat)) => {
+                                assert_eq!(sm.exam_at(s, i), sits(slot));
+                                match sm.setup.rules.mode {
+                                    Mode::Fixed => what(sits(slot)),
+                                    Mode::Move => format!("{} @ {} {seat}번", what(sits(slot)), room_name(k)),
+                                }
+                            }
+                        },
+                    })
+                })
+                .collect();
+            (day.name.clone(), cells)
+        })
+        .collect();
+    let mut unplaced: Vec<String> =
+        st.exams.iter().filter(|&&e| t.at[e].is_none()).map(|&e| m.exams[e].id.clone()).collect();
+    unplaced.sort();
+    let room = seated.filter(|(sm, _)| sm.setup.rules.mode == Mode::Fixed).and_then(|(sm, x)| {
+        x.place[s].first().map(|&(k, seat)| format!("고사실 {} · {seat}번 자리 (한 주 내내)", sm.setup.rooms[k].name))
+    });
+    SlipView {
+        title: if title.is_empty() { String::from("시험 안내") } else { title.to_string() },
+        class: blockplan::seating::student_class(&st.id).map_or(String::new(), blockplan::seating::class_name),
+        id: st.id.clone(),
+        name: st.name.clone(),
+        room,
+        days,
+        unplaced,
+    }
+}
+
+/// Every slip reads as the timetable (and seating) says, one for each student with an exam or
+/// a period in a room, class by class in 학번 order (students whose 학번 tells no class last),
+/// each class from a new page and no page over full.
+fn slips_read_right(
+    m: &ExamModel,
+    t: &Timetable,
+    seated: Option<(&SeatModel, &Seating)>,
+    title: &str,
+    x: &blockplan::slips::Slips,
+) -> Vec<Vec<SlipView>> {
+    let pages = slip_pages(&x.html);
+    assert_eq!(pages.len(), x.pages);
+    let mut who: Vec<usize> = (0..m.students.len())
+        .filter(|&s| !m.students[s].exams.is_empty() || seated.is_some_and(|(_, x)| !x.place[s].is_empty()))
+        .collect();
+    who.sort_by_cached_key(|&s| {
+        let class = blockplan::seating::student_class(&m.students[s].id);
+        (class.is_none(), class, blockplan::seating::natural(&m.students[s].id))
+    });
+    let read: Vec<&SlipView> = pages.iter().flatten().collect();
+    assert_eq!(read.len(), who.len());
+    assert_eq!((x.students, x.left), (who.len(), m.students.len() - who.len()));
+    for (v, &s) in read.iter().zip(&who) {
+        assert_eq!(*v, &slip_of(m, t, seated, title, s));
+    }
+    let mut classes = Vec::new();
+    for p in &pages {
+        assert!(!p.is_empty() && p.len() <= x.per_page);
+        assert!(p.iter().all(|v| v.class == p[0].class), "a page of one class");
+        if classes.last() != Some(&p[0].class) {
+            assert!(!classes.contains(&p[0].class), "a class on pages in a row");
+            classes.push(p[0].class.clone());
+        }
+    }
+    assert_eq!(classes.len(), x.classes);
+    for c in &classes {
+        let n = read.iter().filter(|v| &v.class == c).count();
+        assert_eq!(pages.iter().filter(|p| &p[0].class == c).count(), n.div_ceil(x.per_page), "{c}");
+    }
+    pages
+}
+
+/// 개인별 시험 안내: a small week worked out by hand (two days, the second of two periods, an
+/// exam without a period, a name to escape, a student without an exam, one whose 학번 tells
+/// no class); then the school's slips without a seating, with one room for the week and with
+/// a room for each period, each read back against the timetable and the seating; and the op.
+#[test]
+fn student_slips() {
+    use blockplan::slips::slips_html;
+    let names = ["국어", "수학", "물리학Ⅰ", "화학Ⅰ", "영어", "미술"];
+    let pos = |x: &str| names.iter().position(|y| *y == x).unwrap();
+    let slot = |d: usize, p: u32| Some(Slot { day: d, period: p });
+    let at = vec![slot(0, 1), slot(0, 2), slot(0, 3), slot(0, 3), slot(1, 1), None];
+    let taker = |id: &str, name: &str, ex: &[&str]| Taker {
+        id: id.to_string(),
+        name: name.to_string(),
+        exams: ex.iter().map(|e| pos(e)).collect(),
+    };
+    let m = ExamModel {
+        title: String::from("기말"),
+        days: vec![
+            Day { name: String::from("7/6(화)"), periods: 3 },
+            Day { name: String::from("7/7(수)"), periods: 2 },
+        ],
+        exams: names.iter().map(|x| Exam { id: x.to_string(), day: None, period: None }).collect(),
+        students: vec![
+            taker("10102", "나래", &["국어", "영어"]),
+            taker("전학생", "마루", &["국어"]),
+            taker("10110", "다솜", &["화학Ⅰ"]),
+            taker("10101", "<b>\"김&이'</b>", &["국어", "수학", "물리학Ⅰ", "미술"]),
+            taker("10202", "라온", &[]),
+            taker("10201", "", &["수학", "영어"]),
+        ],
+        max_per_day: 3,
+        easy_per_day: 3,
+    };
+    let t = Timetable { at };
+    let x = slips_html(&m, &t, None, "2027 1학기 <기말고사>");
+    assert!(x.html.contains("<title>2027 1학기 &lt;기말고사&gt; 개인별 시험 안내</title>"));
+    assert!(x.html.contains("&lt;b&gt;&quot;김&amp;이&#39;&lt;/b&gt;") && !x.html.contains("<b>"));
+    assert!(!x.html.contains("<script") && x.html.contains("default-src 'none'"));
+    assert!(x.html.contains("학생 5명, 3개 반, 3장") && x.html.contains("시험이 없는 학생 1명은 뺐어요"), "{}", x.html);
+    assert!(x.problems.is_empty());
+    let pages = slips_read_right(&m, &t, None, "2027 1학기 <기말고사>", &x);
+    let cells = |v: &[(&str, &[Option<&str>])]| -> Vec<(String, Vec<Option<String>>)> {
+        v.iter().map(|(d, c)| (d.to_string(), c.iter().map(|x| x.map(String::from)).collect())).collect()
+    };
+    assert_eq!(
+        pages[0][0],
+        SlipView {
+            title: String::from("2027 1학기 <기말고사>"),
+            class: String::from("1-1"),
+            id: String::from("10101"),
+            name: String::from("<b>\"김&이'</b>"),
+            room: None,
+            days: cells(&[
+                ("7/6(화)", &[Some("국어"), Some("수학"), Some("물리학Ⅰ")]),
+                ("7/7(수)", &[Some(""), Some(""), None]),
+            ]),
+            unplaced: vec![String::from("미술")],
+        }
+    );
+    let order: Vec<Vec<&str>> = pages.iter().map(|p| p.iter().map(|v| v.id.as_str()).collect()).collect();
+    assert_eq!(order, [vec!["10101", "10102", "10110"], vec!["10201"], vec!["전학생"]]);
+    assert_eq!((pages[1][0].name.as_str(), pages[2][0].class.as_str()), ("", ""));
+    assert_eq!(pages[1][0].days[1].1, [Some(String::from("영어")), Some(String::new()), None]);
+    assert!(x.per_page >= 6 && x.per_page % 2 == 0, "two across: {}", x.per_page);
+    let plain = slips_html(&m, &t, None, " ");
+    assert!(
+        plain.html.contains("<title>개인별 시험 안내</title>") && plain.html.contains("<p class=\"t\">시험 안내</p>")
+    );
+
+    // A school of three grades, without a seating and seated both ways.
+    let (mut m, t) = school(3, 12, 5);
+    m.students[0].name = String::from("<b>\"김&이'</b>");
+    m.students.push(Taker { id: String::from("30399"), name: String::from("전학"), exams: Vec::new() });
+    let title = "2027 1학기 <기말고사>";
+    let x = slips_html(&m, &t, None, title);
+    slips_read_right(&m, &t, None, title, &x);
+    assert_eq!((x.classes, x.left), (9, 1));
+    let exam = json::to_string(&m.to_value());
+    let tt = match json::obj([("exams", t.to_value(&m)), ("title", json::s(title))]) {
+        Value::Obj(f) => f,
+        _ => unreachable!(),
+    };
+    let (meta, bytes) = blockplan::ops::exam_slips_op(&exam, &json::to_string(&Value::Obj(tt.clone()))).unwrap();
+    assert_eq!(bytes, x.html.as_bytes());
+    let meta = json::parse(&meta).unwrap();
+    assert_eq!(meta.get("filename"), Some(&json::s("2027 1학기 _기말고사_ 개인별 시험 안내.html")));
+    assert_eq!(meta.get("mode"), Some(&Value::Null));
+    for mode in [Mode::Fixed, Mode::Move] {
+        for study in [true, false] {
+            let mut rooms = classrooms(&m, Some(14));
+            rooms.push(Room { name: String::from("시청각실"), seats: 40 });
+            let setup = Setup { rooms, rules: Rules { mode, study, ..Rules::default() } };
+            let sm = SeatModel::new(&m, &t, &setup);
+            let s = run(&m, &sm, &polls(300));
+            let seat = s.seating.as_ref().unwrap();
+            let x = slips_html(&m, &t, Some((&sm, seat)), title);
+            assert!(x.problems.is_empty(), "{:?}", x.problems);
+            let pages = slips_read_right(&m, &t, Some((&sm, seat)), title, &x);
+            let read: Vec<&SlipView> = pages.iter().flatten().collect();
+            assert_eq!(
+                read.iter().any(|v| v.days.iter().flat_map(|d| &d.1).flatten().any(|c| c.starts_with("자습"))),
+                study
+            );
+            assert_eq!(read.iter().all(|v| v.room.is_some()), mode == Mode::Fixed);
+            // the op, as the page calls it, gives the same page
+            let mut with = tt.clone();
+            with.push((String::from("seating"), seat.to_value(&m, &sm)));
+            let (meta, bytes) = blockplan::ops::exam_slips_op(&exam, &json::to_string(&Value::Obj(with))).unwrap();
+            assert_eq!(bytes, x.html.as_bytes());
+            let meta = json::parse(&meta).unwrap();
+            for (k, v) in [
+                ("size", Value::Int(bytes.len() as i64)),
+                ("students", Value::Int(x.students as i64)),
+                ("left", Value::Int(1)),
+                ("classes", Value::Int(9)),
+                ("pages", Value::Int(x.pages as i64)),
+                ("per_page", Value::Int(x.per_page as i64)),
+                ("mode", json::s(mode.code())),
+                ("problems", Value::Arr(Vec::new())),
+            ] {
+                assert_eq!(meta.get(k), Some(&v), "{k}");
+            }
+        }
+    }
+    // a timetable in which a student sits two exams at once is refused, as a seating that
+    // is no JSON object
+    let mut clash = t.clone();
+    let st = &m.students[0];
+    clash.at[st.exams[1]] = t.at[st.exams[0]];
+    let mut f = match json::obj([("exams", clash.to_value(&m))]) {
+        Value::Obj(f) => f,
+        _ => unreachable!(),
+    };
+    let e = blockplan::ops::exam_slips_op(&exam, &json::to_string(&Value::Obj(f.clone()))).unwrap_err();
+    assert!(e.starts_with("시간표에서 ") && e.ends_with("(시간표를 먼저 고쳐 주세요)"), "{e}");
+    f[0] = (String::from("exams"), t.to_value(&m));
+    f.push((String::from("seating"), json::s("고사실")));
+    let e = blockplan::ops::exam_slips_op(&exam, &json::to_string(&Value::Obj(f))).unwrap_err();
+    assert!(e.starts_with("고사실 배정(seating)은 exam-rooms가 쓴 JSON 객체여야"), "{e}");
+    println!("seating: slips of a school of 3 grades x 3 classes x 12, without a seating and seated both ways");
 }

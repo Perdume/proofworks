@@ -4,8 +4,8 @@
 // kept), stop a long search (best plan kept), solve, look a student up, fix a course to its
 // block and solve again around it, download the workbook and the project file and compare
 // them with the CLI, open the project file again; then the exam timetable of that plan
-// (settings, a fixed exam, solving, a hand move onto a clash, the workbook = CLI, the
-// project file); what one change would buy after cutting a course to one section, and the
+// (settings, a fixed exam, solving, a hand move onto a clash, the workbook = CLI, each
+// student's slip = CLI and printed whole, the project file); what one change would buy after cutting a course to one section, and the
 // change taken. Zero network requests and zero console errors throughout.
 // usage: node e2e.mjs DIST_DIR CLI_BIN
 import fs from 'node:fs';
@@ -32,6 +32,33 @@ async function download(page, clickSel, name) {
   const p = path.join(tmp, name);
   await dl.saveAs(p);
   return { path: p, suggested: dl.suggestedFilename() };
+}
+// A page of slips (개인별 시험 안내) opened in the browser: every slip whole (nothing cut
+// off), each page printed on one A4 page, no request leaving the file, and with a room for
+// each period a room and seat in every cell with an exam or 자습 (none without a seating).
+async function slipsPrint(file, seated) {
+  const sp = await browser.newPage();
+  const out = [];
+  sp.on('request', (r) => { if (!/^(file|blob|data):/.test(r.url())) out.push(r.url()); });
+  await sp.goto('file://' + file);
+  const r = await sp.evaluate(() => {
+    const slips = [...document.querySelectorAll('.slip')];
+    return {
+      pages: document.querySelectorAll('.page').length,
+      slips: slips.length,
+      cut: slips.filter((s) => s.scrollHeight > s.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1).length,
+      at: document.querySelectorAll('.slip td .at').length,
+      cells: [...document.querySelectorAll('.slip td')].filter((td) => td.querySelector('.ex, .st')).length,
+    };
+  });
+  const pdf = await sp.pdf({ preferCSSPageSize: true });
+  const printed = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+  await sp.close();
+  const name = path.basename(file);
+  if (!r.slips || r.cut) fail(`${name}: ${r.cut} of ${r.slips} slips cut off`);
+  if (printed !== r.pages) fail(`${name}: ${r.pages} pages of slips print on ${printed}`);
+  if (r.at !== (seated ? r.cells : 0)) fail(`${name}: a room and seat in ${r.at} of ${r.cells} cells (seated: ${seated})`);
+  if (out.length) fail(`${name}: requests ${out.join(', ')}`);
 }
 const solved = (page) => page.waitForFunction(() => document.getElementById('stop').hidden && !document.getElementById('result').hidden && document.querySelector('#tech-text').textContent.includes('초 동안'), null, { timeout: 60000 });
 
@@ -226,6 +253,16 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
   if (!fs.readFileSync(prX.path).equals(fs.readFileSync(cliPrX))) fail(`${tag}: proctoring workbook bytes differ from the CLI`);
   if (!/감독 배정 양식\.xlsx$/.test(prX.suggested)) fail(`${tag}: proctoring workbook named ${prX.suggested}`);
   if (!/'시험 감독 배정' 화면에 놓고/.test(await page.textContent('#ex-get-status'))) fail(`${tag}: no word on where the proctoring workbook goes`);
+  // each student's slip to print (개인별 시험 안내) = the CLI's bytes: a slip for each
+  // student with an exam, the 8 classes each from a new page, every page printed on one
+  const slH = await download(page, '#ex-slips', `${tag}-slips.html`);
+  const cliSl = path.join(tmp, `${tag}-cli-slips.html`);
+  cli('exam-slips', examFile, ttFile, '-o', cliSl);
+  if (!fs.readFileSync(slH.path).equals(fs.readFileSync(cliSl))) fail(`${tag}: the slips differ from the CLI`);
+  if (!/개인별 시험 안내\.html$/.test(slH.suggested)) fail(`${tag}: the slips are named ${slH.suggested}`);
+  const slSaid = (await page.textContent('#ex-get-status')).match(/학생 (\d+)명, 8개 반, (\d+)장\)/);
+  if (!slSaid) fail(`${tag}: the word on the slips: ${await page.textContent('#ex-get-status')}`);
+  if (!inflater) await slipsPrint(slH.path, false);
   // ... and where it goes: the proctor page reads it with a teacher list (36, eight of them
   // homeroom teachers of 2-1..2-8) and assigns; with a seating, its rooms period by period
   const ids = await X(() => window.__blockplan.X.model.exams.map((e) => e.id));
@@ -314,8 +351,16 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
     if (firstRow.length !== 5 || firstRow.some((n, c) => n !== c * rows + 1)) fail(`${tag}: the first row of desks reads ${firstRow} (${rows} rows)`);
     await sp.close();
   }
+  // the slips with the room and seat of each period = the CLI's bytes from the seating file
+  const slS = await download(page, '#sr-slips', `${tag}-seat-slips.html`);
+  const cliSlS = path.join(tmp, `${tag}-cli-seat-slips.html`);
+  cli('exam-slips', examFile, ttFile, '--seating', seatJ.path, '-o', cliSlS);
+  if (!fs.readFileSync(slS.path).equals(fs.readFileSync(cliSlS))) fail(`${tag}: the slips of the seating differ from the CLI`);
+  const slSeat = (await page.textContent('#sr-get-status')).match(/학생 (\d+)명, 8개 반, (\d+)장\)/);
+  if (!slSeat || slSeat[1] !== slSaid?.[1]) fail(`${tag}: the word on the slips of the seating: ${await page.textContent('#sr-get-status')}`);
+  if (!inflater) await slipsPrint(slS.path, true);
   await page.uncheck('#sr-study');
-  await page.waitForFunction(() => /다시 배정해 주세요/.test(document.getElementById('sr-headline').textContent) && document.getElementById('sr-xlsx').disabled && document.getElementById('sr-proctor').disabled);
+  await page.waitForFunction(() => /다시 배정해 주세요/.test(document.getElementById('sr-headline').textContent) && document.getElementById('sr-xlsx').disabled && document.getElementById('sr-proctor').disabled && document.getElementById('sr-slips').disabled);
   await page.check('#sr-study');
   await page.waitForFunction(() => !/다시 배정해 주세요/.test(document.getElementById('sr-headline').textContent));
   const exCheck = JSON.parse(cli('exam-check', examFile, ttFile, '--json'));
@@ -494,7 +539,7 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
 
   if (external.length) fail(`${tag}: network requests: ${external.join(', ')}`);
   if (errors.length) fail(`${tag}: console errors: ${errors.join(' | ')}`);
-  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx and the proctoring workbook = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room, the proctoring workbook of the seating and its ${roomPeriods} seat charts in 5 columns = CLI bytes${inflater ? '' : ', the proctoring workbook assigned by the proctor page, a printed page a chart'}, stale on a changed setting)${schoolWords}; 0 network requests, 0 console errors`);
+  console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx, the proctoring workbook and the slips of ${slSaid?.[1]} students on ${slSaid?.[2]} pages = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page, every slip whole and a printed page a page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room, the proctoring workbook of the seating, its ${roomPeriods} seat charts in 5 columns and the slips with each period's room and seat on ${slSeat?.[2]} pages = CLI bytes${inflater ? '' : ', the proctoring workbook assigned by the proctor page, a printed page a chart, every slip whole and a printed page a page'}, stale on a changed setting)${schoolWords}; 0 network requests, 0 console errors`);
   await page.close();
 }
 await browser.close();

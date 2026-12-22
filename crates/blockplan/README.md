@@ -35,6 +35,7 @@ blockplan exam-rooms-check 고사.json 시간표.json 손본고사실.json      
 blockplan exam-xlsx 고사.json 시간표.json --seating 고사실.json        # rolls and envelopes by exam room
 blockplan exam-proctor 고사.json 시간표.json --seating 고사실.json --first-day 2027-07-06  # proctors by exam room
 blockplan exam-seatmap 고사.json 시간표.json --seating 고사실.json --columns 6  # seat charts to print (좌석 배치도)
+blockplan exam-slips 고사.json 시간표.json --seating 고사실.json      # each student's slip to print (개인별 시험 안내)
 ```
 
 ## Registration files it reads
@@ -394,11 +395,27 @@ at their seat once (once a period), the seats down each column, names escaped, a
 on two pages; the made-up school of 576 students prints on 26 pages (24 rooms) one way and 272
 the other, a chart a page.
 
+`exam-slips` ([`slips`](src/slips.rs), the "개인별 시험 안내 받기" buttons of the exam card and
+the seating card) writes every student's exam week on a slip of their own, to print and hand
+out in homeroom, as one HTML page in the same plain style, A4 portrait: the week's title, the
+class, 학번 and name, then the days down and the periods across, each cell the exam sat then
+(the periods a day lacks shaded), and a line of the exams the timetable gives no period. With
+`--seating` each slip also says where: the room and seat for the week under the name when the
+room is fixed, or the room and seat in each cell when it changes by period (and 자습 with its
+room and seat for a period spent studying in a room). Slips come class by class in 학번 order,
+each class from a new page (a homeroom teacher's pile), two across when the periods fit and
+as many down as the slip's height allows (the longest exam and room names set it), with
+dashed lines to cut along; students without an exam that week get none. `tests/seating.rs`
+reads every slip back against the timetable and the seating, without one and seated both
+ways, and a small week by hand (a day of two periods, an exam without a period, a name to
+escape, a 학번 that tells no class); the CLI test and the page's e2e check the bytes against
+the op, and the e2e prints the page and checks no slip is cut off and each page prints on one.
+
 ## CLI
 
 `blockplan import | bound | solve | check | whatif | xlsx | wcnf`, `blockplan exam-draft |
 exam-roster | exam-merge | exam-bound | exam-solve | exam-check | exam-xlsx | exam-proctor` and `blockplan exam-rooms |
-exam-rooms-check | exam-seatmap` (`blockplan --help`). `--json`
+exam-rooms-check | exam-seatmap | exam-slips` (`blockplan --help`). `--json`
 prints one JSON line per CLI.md (`input`, `ok`, `findings`: one `blockplan/left-out` per
 left-out choice with its reason and advice, one per broken rule; for `whatif` one
 `blockplan/what-if` per change that helps, low), then the report the page uses (for `whatif`
@@ -417,16 +434,17 @@ when the students' 학번s name no homerooms or `--first-day` is no date. `exam-
 when no seating can exist (one `blockplan/seat-reason` finding per reason) or the timetable
 has a student sit two exams at once, and 3 when nothing was found in the time;
 `exam-rooms-check` exits 1 with one `blockplan/seat-rule` finding per broken rule, and
-`exam-xlsx --seating`, `exam-proctor --seating` and `exam-seatmap` when the seating is not JSON
-or not one of that week and timetable (`exam-seatmap` exits 2 without `--seating` or with
-`--columns` outside 1 to 12).
+`exam-xlsx --seating`, `exam-proctor --seating`, `exam-seatmap` and `exam-slips --seating` when
+the seating is not JSON or not one of that week and timetable (`exam-seatmap` exits 2 without
+`--seating` or with `--columns` outside 1 to 12); `exam-slips` also exits 1 when the timetable
+has a student sit two exams at once.
 
 ## WebAssembly
 
 `mem_alloc`, `mem_free` and `op_import`, `op_bound`, `op_solve`, `op_check`, `op_whatif`,
 `op_xlsx`, `op_wcnf`, `op_exam_draft` (with `grades` and `shared`, the whole school), `op_exam_roster` (file
 bytes; `common`, `days`, `periods`), `op_exam_merge` (a list of weeks; `shared`, `title`), `op_exam_bound`, `op_exam_solve`, `op_exam_check`, `op_exam_xlsx` (with an optional `"seating"`),
-`op_exam_proctor` (with an optional `"seating"`), `op_exam_rooms`, `op_exam_rooms_check`, `op_exam_seatmap` (`"seating"`, `"columns"`; the HTML page) (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
+`op_exam_proctor` (with an optional `"seating"`), `op_exam_rooms`, `op_exam_rooms_check`, `op_exam_seatmap` (`"seating"`, `"columns"`; the HTML page), `op_exam_slips` (an optional `"seating"`; the HTML page) (`op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64`, result
 `[u32 LE JSON length][JSON][binary]`), the same protocol as the other bundles. `op_solve`
 imports `env.now_ms()` and `env.progress(ptr, len)` (`{"cost", "plan"}` of each better plan,
 at most every 250 ms); its options are `seconds`, `polls` and `start` (a plan, as `--start`;
