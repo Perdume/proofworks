@@ -15,7 +15,10 @@ fn run(args: &[&str], stdin: Option<&[u8]>) -> (i32, String, String) {
     let mut child = c.spawn().unwrap();
     if let Some(b) = stdin {
         use std::io::Write;
-        child.stdin.take().unwrap().write_all(b).unwrap();
+        // A run that refuses its arguments ends without reading its input.
+        if let Err(e) = child.stdin.take().unwrap().write_all(b) {
+            assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "{e}");
+        }
     }
     let o = child.wait_with_output().unwrap();
     (o.status.code().unwrap_or(-1), String::from_utf8_lossy(&o.stdout).into(), String::from_utf8_lossy(&o.stderr).into())
