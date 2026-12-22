@@ -72,7 +72,7 @@ Parsers do not agree on where this URL points.
 
 - `scan`: 저장소의 Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정 파일을 git이 보는 대로 훑어, 프로그램마다 다르게 읽는 줄을 보고 (7종). 값은 보고서에 나오지 않고, CI용 출력(`--format github`, `--format sarif`)이 있다
 - `check`: URL, 호스트·IP, 도메인(IDNA), 쿼리 문자열, 쿠키, Content-Type, data: URL, base64, hex, percent, 정수, 실수, JSON, 컨테이너 이미지, 버전 문자열, 이메일 주소를 실제 파서들이 어떻게 읽는지 비교 (16종)
-- `canon`: 모두가 똑같이 읽는 정규 표기(JSON, URL, IP, CIDR, 이미지 참조)
+- `canon`: 모두가 똑같이 읽는 정규 표기(JSON, URL, IP, CIDR, 이미지 참조, 이메일 주소)
 - `encode` / `decode` / `hash` / `sh`: 레퍼런스와 바이트 단위로 같은 코덱·체크섬·셸 단어 처리
 - `mcp`: 같은 검사와 아래 devfacts 도구 전부를 MCP 서버 하나로 제공한다. `claude mcp add proofkit -- proofkit mcp` 한 줄이면 Claude Code가 파서 동작, git·GitHub·cron·npm·Kubernetes·CORS 동작을 추측하지 않고 물어본다. 파일은 프로젝트 루트 아래만 읽고, 파일을 쓰거나 네트워크에 연결하는 도구는 없다
 - `--json`, `--lines`, `--fail-on`, 종료 코드 0/1/2로 스크립트와 CI에서 바로 쓴다
