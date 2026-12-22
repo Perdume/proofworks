@@ -6,9 +6,11 @@
 //!   file read or refused.
 //! - forged archive: an entry that claims 4 GB is refused as too big, the rest is read.
 //! - speed: P25 (40 essays of about 2,200 characters) in mixed formats; 120 essays of about
-//!   4,000 characters; two theses of 400,000 characters with 20 shared passages.
+//!   4,000 characters; two theses of 400,000 characters with 20 shared passages; PDFs whose
+//!   pages and forms share one resource dictionary.
 mod common;
 
+use common::pdfw::*;
 use common::*;
 use copycheck::{Input, Options, check, input};
 use std::time::Instant;
@@ -212,5 +214,53 @@ fn speed() {
     assert!(long_ms < 30_000.0, "the theses took {long_ms:.0} ms");
     println!(
         "speed: P25 (40 essays, 4 formats, sheet left out) {p25_ms:.0} ms; 120 essays x 4,000 characters {big_ms:.0} ms; two theses of 400,000 characters, 20 shared passages {long_ms:.0} ms"
+    );
+}
+
+/// What `f` gives and its milliseconds, under ten seconds.
+fn timed<T>(what: &str, f: impl FnOnce() -> T) -> (T, f64) {
+    let t = Instant::now();
+    let got = f();
+    let ms = t.elapsed().as_secs_f64() * 1e3;
+    assert!(ms < 10_000.0, "{what} took {ms:.0} ms");
+    (got, ms)
+}
+
+/// FPDF, TCPDF and the tools that import pages with them give every page one dictionary with
+/// all fonts and forms of the file, and a form may name it as its own.
+#[test]
+fn pdfs_that_share_their_resources() {
+    let mut r = Rng(41);
+    let mut line = |y: usize| show(60.0, y as f64, 11.0, &random_text(&mut r, 40).replace('\n', " "));
+    let draw = |i: usize| format!("q /X{i} Do Q\n");
+    let read = |pdf: &[u8]| input::load(pdf).map(|l| (l.text, l.unread)).unwrap();
+    let forms: Vec<String> = (0..10).map(|i| line(780 - 20 * i)).collect();
+    let all: String = (0..10).map(draw).collect();
+    let plain = read(&pdf(&[forms.concat()]));
+
+    // ten forms on a page that name the page's dictionary
+    let shared = pdf_shared(&[all.clone()], &forms, "/Resources 5 0 R");
+    let (got, ring_ms) = timed("ten forms that share a dictionary", || read(&shared));
+    assert_eq!(got, plain);
+
+    // forms without one draw with the page's, one through another
+    let through = |i: usize| if i < 2 { draw(i + 1) } else { String::new() };
+    let nested: Vec<String> = (0..3).map(|i| forms[i].clone() + &through(i)).collect();
+    assert_eq!(read(&pdf_shared(&[draw(0)], &nested, "")), read(&pdf(&[forms[..3].concat()])));
+
+    // every form draws all of them: read as far as the limit, which is said
+    let each: Vec<String> = forms.iter().map(|f| f.clone() + &all).collect();
+    let shared = pdf_shared(&[all], &each, "/Resources 5 0 R");
+    let (got, knot_ms) = timed("ten forms that draw one another", || read(&shared));
+    assert!(got.1.is_some_and(|u| u.contains("1쪽 가운데 1쪽")), "cut without a word");
+
+    // 800 imported pages, a form each
+    let forms: Vec<String> = (0..800).map(|_| (0..40).map(|i| line(780 - 18 * i)).collect()).collect();
+    let pages: Vec<String> = (0..800).map(draw).collect();
+    let shared = pdf_shared(&pages, &forms, "/Resources << /Font << /F1 3 0 R >> >>");
+    let (got, pages_ms) = timed("800 imported pages", || read(&shared));
+    assert!(got == read(&pdf(&forms)), "the imported pages read otherwise");
+    println!(
+        "speed: PDFs: ten forms that share a dictionary {ring_ms:.0} ms, that draw one another {knot_ms:.0} ms; 800 imported pages {pages_ms:.0} ms"
     );
 }
