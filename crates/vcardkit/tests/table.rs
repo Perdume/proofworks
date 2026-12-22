@@ -45,6 +45,10 @@ fn a_name_beside_its_family_name() {
         // A space sets the family name apart, however short the name.
         ("김", "김 진", "김 진", "김", "진"),
         ("김", "김 민수", "김 민수", "김", "민수"),
+        // 이름 that only repeats 성 is not a given name.
+        ("김", "김", "김", "김", ""),
+        ("가람상사", "가람상사", "가람상사", "가람상사", ""),
+        ("Smith", "Smith", "Smith", "Smith", ""),
         // No 성 in this row: 이름 is the whole name.
         ("", "김민수", "김민수", "김", "민수"),
         // Names in Latin letters have no syllables to count.

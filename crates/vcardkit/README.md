@@ -93,9 +93,9 @@ contact, and `vcardkit make` does both for a whole table.
   addresses with no place in the heading as `HOME`.
 * 성 and 이름 in two columns: 이름 is the given name (유 and 유진 are 유유진).
   It is the whole name when it has three syllables or more and starts with 성
-  (김 and 김민수, 남궁 and 남궁민), or when a space sets 성 apart (김 and
-  `김 진`). A whole name of two syllables beside its 성 (김 and 김진) looks
-  like a given name: write 진, or leave 성 empty.
+  (김 and 김민수, 남궁 and 남궁민), when a space sets 성 apart (김 and `김 진`),
+  or when it only repeats 성. A whole name of two syllables beside its 성 (김
+  and 김진) looks like a given name: write 진, or leave 성 empty.
 
 ## Reading
 

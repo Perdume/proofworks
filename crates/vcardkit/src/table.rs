@@ -248,16 +248,16 @@ fn restore_zero(p: String) -> String {
 
 /// The given name in `name`, the 이름 cell of a row whose 성 cell is `family`,
 /// when `name` is a whole name: it sets the family name apart (`김 진`,
-/// `John Smith`), or starts with it and has `least` syllables or more
-/// (`김민수`, `남궁민`). `None`: `name` is the given name.
+/// `John Smith`), starts with it and has `least` syllables or more (`김민수`,
+/// `남궁민`), or only repeats it (then `""`). `None`: `name` is the given name.
 fn given_in<'a>(name: &'a str, family: &str, least: usize) -> Option<&'a str> {
     let apart = |c: char| c.is_whitespace() || c == ',';
     let syllables = name.chars().take_while(|c| ('\u{ac00}'..='\u{d7a3}').contains(c)).count();
     let given = match name.strip_prefix(family) {
-        Some(rest) if syllables >= least || rest.starts_with(apart) => rest,
+        Some(rest) if syllables >= least || rest.is_empty() || rest.starts_with(apart) => rest,
         _ => name.strip_suffix(family).filter(|rest| rest.ends_with(char::is_whitespace))?,
     };
-    Some(given.trim_matches(apart)).filter(|g| !g.is_empty())
+    Some(given.trim_matches(apart))
 }
 
 fn is_none_word(s: &str) -> bool {
@@ -314,7 +314,8 @@ pub fn left_out(cols: &[Option<Column>], cells: &[&str]) -> Vec<(usize, Option<u
 ///
 /// Next to a 성 cell, 이름 is the given name (유 and 유진: 유유진). It is the
 /// whole name when it has three syllables or more and starts with 성 (김 and
-/// 김민수, 남궁 and 남궁민), or when a space sets 성 apart (김 and `김 진`).
+/// 김민수, 남궁 and 남궁민), when a space sets 성 apart (김 and `김 진`), or
+/// when it only repeats 성.
 ///
 /// ```
 /// use vcardkit::{Column, PhoneKind, contact_from_row, column_of};
