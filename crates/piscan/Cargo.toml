@@ -18,18 +18,20 @@ bundle = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-kpii = { version = "0.1.0", path = "../kpii", default-features = false }
-hanenc = { version = "0.1.0", path = "../hanenc", default-features = false }
-zipkit = { version = "0.1.0", path = "../zipkit", default-features = false }
-doctext = { version = "0.1.0", path = "../doctext", default-features = false }
-hwp5read = { version = "0.1.0", path = "../hwp5read", default-features = false }
-pdfpages = { version = "0.1.0", path = "../pdfpages", default-features = false }
-pdftext = { version = "0.1.0", path = "../pdftext", default-features = false }
-xlsxread = { version = "0.1.0", path = "../xlsxread", default-features = false }
-xlslegacy = { version = "0.1.0", path = "../xlslegacy", default-features = false }
-cfbkit = { version = "0.1.0", path = "../cfbkit", default-features = false }
-lockkit = { version = "0.1.0", path = "../lockkit", default-features = false }
-ooxml = { version = "0.1.0", path = "../ooxml", default-features = false }
+# `=` pins: `ooxml` is also a name on crates.io, and a caret range would let the publish
+# dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+kpii = { version = "=0.1.0", path = "../kpii", default-features = false }
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+doctext = { version = "=0.1.0", path = "../doctext", default-features = false }
+hwp5read = { version = "=0.1.0", path = "../hwp5read", default-features = false }
+pdfpages = { version = "=0.1.0", path = "../pdfpages", default-features = false }
+pdftext = { version = "=0.1.0", path = "../pdftext", default-features = false }
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }
+xlslegacy = { version = "=0.1.0", path = "../xlslegacy", default-features = false }
+cfbkit = { version = "=0.1.0", path = "../cfbkit", default-features = false }
+lockkit = { version = "=0.1.0", path = "../lockkit", default-features = false }
+ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
 
 [[bin]]
 name = "piscan"
