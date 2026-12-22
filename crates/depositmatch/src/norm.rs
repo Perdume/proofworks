@@ -219,9 +219,11 @@ pub const GLUE: &[&str] = &[
 
 /// Whether a run of Hangul syllables can be cut into glue words and roster names.
 pub fn glue_ok(run: &[char], names: &HashSet<String>) -> bool {
-    if run.is_empty() {
-        return true;
-    }
+    made_of(run, |w| GLUE.contains(&w) || names.contains(w))
+}
+
+/// Whether a text can be cut into such words.
+fn made_of(run: &[char], word: impl Fn(&str) -> bool) -> bool {
     let n = run.len();
     let mut ok = vec![false; n + 1];
     ok[0] = true;
@@ -231,7 +233,7 @@ pub fn glue_ok(run: &[char], names: &HashSet<String>) -> bool {
         }
         for j in i + 1..=n.min(i + 12) {
             let w: String = run[i..j].iter().collect();
-            if GLUE.contains(&w.as_str()) || names.contains(&w) {
+            if word(&w) {
                 ok[j] = true;
             }
         }
@@ -252,53 +254,108 @@ pub fn won(n: i64) -> String {
     format!("{}{o}원", if n < 0 { "-" } else { "" })
 }
 
-/// Deposit texts that name no one: bank labels such as `현금입금`, `ATM`, `이자`, `타행이체`.
-const GENERIC: &[&str] = &[
+/// Words of a bank's own labels: how the money came (`타행이체`, `스마트폰뱅킹`, `CD공동`), which
+/// bank or payment service it came through (`농협`, `토스`), what it is (`결산이자`). They name no
+/// one, alone, joined, or next to a glue word.
+const LABELS: &[&str] = &[
     "현금",
-    "현금입금",
     "atm",
-    "atm입금",
     "cd",
-    "cd입금",
+    "cms",
     "이자",
-    "결산이자",
-    "예금이자",
+    "결산",
+    "예금",
     "타행",
-    "타행이체",
     "당행",
-    "당행이체",
-    "자동이체",
-    "계좌이체",
+    "자동",
+    "계좌",
+    "가상계좌",
     "인터넷",
-    "인터넷뱅킹",
     "인뱅",
     "모바일",
-    "모바일뱅킹",
-    "스마트뱅킹",
+    "스마트",
+    "스마트폰",
     "폰뱅킹",
     "텔레뱅킹",
-    "창구",
-    "창구입금",
-    "무통장",
-    "무통장입금",
-    "대체",
     "펌뱅킹",
-    "오픈뱅킹",
+    "오픈",
+    "뱅킹",
+    "뱅크",
+    "창구",
+    "무통장",
+    "대체",
+    "지로",
+    "공동",
+    "전자금융",
     "입금자",
     "미상",
     "불명",
     "급여",
-    "가상계좌",
-    "체크카드",
     "카드",
+    "체크카드",
+    "신용카드",
+    "은행",
+    "저축",
+    "농협",
+    "축협",
+    "수협",
+    "신협",
+    "우체국",
+    "새마을금고",
+    "케이뱅크",
+    "토스",
+    "카카오",
+    "네이버",
+    "페이",
+    "페이코",
+    "kb",
+    "nh",
+    "ibk",
+    "sc",
 ];
+
+/// Banks whose short names are people's or places' too: `하나은행` and `하나이체` are labels,
+/// `하나맘` is not.
+const BANKS: &[&str] = &[
+    "국민", "신한", "우리", "하나", "기업", "산업", "제일", "씨티", "외환", "대구", "부산", "경남", "광주", "전북",
+    "제주",
+];
+
+/// Whether a text without its digits is empty or made of bank labels and glue words.
+fn only_labels(t: &[char]) -> bool {
+    made_of(t, |w| GLUE.contains(&w) || LABELS.contains(&w))
+        || made_of(t, |w| BANKS.contains(&w) || LABELS.contains(&w))
+}
 
 /// Whether a deposit's text names no one (a bank label, glue words only, or fewer than two
 /// letters once digits are gone): a decision never teaches it as a depositor name.
 pub fn generic(text: &str) -> bool {
     let t: Vec<char> = norm(text).chars().filter(|c| !c.is_ascii_digit()).collect();
-    let s: String = t.iter().collect();
-    t.len() < 2 || GENERIC.contains(&s.as_str()) || glue_ok(&t, &HashSet::new())
+    t.len() < 2 || only_labels(&t)
+}
+
+/// Units after a number that make it a date, a count of payments or an amount.
+const WHEN: [&str; 10] = ["년도", "년", "개월", "월", "일", "분기", "학기", "차", "만원", "원"];
+
+/// Whether a roster's value says nothing about its person: labels and glue words, alone or with
+/// a month or an amount (`어머니`, `현금`, `3월 회비`). `101호`, `3반` and `1234` do.
+pub fn says_nothing(value: &str) -> bool {
+    let t: Vec<char> = norm(value).chars().collect();
+    let (mut rest, mut i) = (Vec::new(), 0);
+    while i < t.len() {
+        if !t[i].is_ascii_digit() {
+            rest.push(t[i]);
+            i += 1;
+            continue;
+        }
+        while i < t.len() && t[i].is_ascii_digit() {
+            i += 1;
+        }
+        let after: String = t[i..].iter().take(2).collect();
+        let Some(unit) = WHEN.iter().find(|w| after.starts_with(**w)) else { return false };
+        i += unit.chars().count();
+    }
+    (t.len() < 2 && !t.is_empty()) || only_labels(&rest)
 }
 
 #[cfg(test)]
@@ -321,5 +378,9 @@ mod tests {
         assert!(!glue_ok(&['일'], &names));
         assert!(generic("현금입금") && generic("ATM 12") && generic("3월 회비") && generic("이"));
         assert!(!generic("하은맘") && !generic("홍길동"));
+        assert!(generic("하나은행 스마트폰뱅킹") && generic("CD공동") && generic("KB국민은행"));
+        assert!(!generic("하나맘") && !generic("홍길동 카카오뱅크"));
+        assert!(["어머니", "3월 회비", "2026년 3월", "계좌이체", "30,000원", "모"].iter().all(|t| says_nothing(t)));
+        assert!(["101호", "3반", "3학년", "1234", "하은맘", "A1"].iter().all(|t| !says_nothing(t)));
     }
 }

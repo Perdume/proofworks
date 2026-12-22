@@ -74,7 +74,7 @@ for (const s of ['statement-html.xls', 'statement.xlsx']) {
   if (x.meta.name !== '입금 대조 결과.xlsx' || x.meta.bytes !== x.data.length) throw new Error('xlsx meta ' + JSON.stringify(x.meta));
   if (Buffer.compare(Buffer.from(x.data), fs.readFileSync(o1)) !== 0) throw new Error(`${s}: result workbook differs from the CLI`);
   const ro = call('roster', read(s), read('roster.xlsx'), opts);
-  if (ro.meta.added !== 4 || ro.meta.name !== '명단(입금자명 추가).xlsx') throw new Error('roster meta ' + JSON.stringify(ro.meta));
+  if (ro.meta.added !== 5 || ro.meta.name !== '명단(입금자명 추가).xlsx') throw new Error('roster meta ' + JSON.stringify(ro.meta));
   if (Buffer.compare(Buffer.from(ro.data), fs.readFileSync(o2)) !== 0) throw new Error(`${s}: roster copy differs from the CLI`);
   files += 2;
 }

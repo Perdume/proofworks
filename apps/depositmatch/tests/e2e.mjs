@@ -3,7 +3,7 @@
 //      8 확인 필요 cards;
 //   2. take the suggestion on every card, mark 이수진 as 관계없음; both downloads equal the
 //      CLI's files with the same decisions, byte for byte;
-//   3. undo 이수진, give it to 이수 with "다른 사람…": the roster copy = CLI (5 names);
+//   3. undo 이수진, give it to 이수 with "다른 사람…": the roster copy = CLI (6 names);
 //   4. reload, paste the roster as text, drop the CP949 CSV statement: the same totals;
 //   5. reload, the example: 13 people, 6 확인 필요;
 //   0 network requests, 0 console errors, 0 page errors.
@@ -72,7 +72,7 @@ for (const edition of ['depositmatch.html', 'depositmatch.artifact.html']) {
   const got2 = await download('#get-roster', 'roster.xlsx');
   if (got2.name !== '명단(입금자명 추가).xlsx') throw new Error('roster name ' + got2.name);
   if (Buffer.compare(got2.bytes, want2) !== 0) throw new Error(edition + ': roster copy differs from the CLI');
-  await page.waitForFunction(() => document.querySelector('#status').textContent.includes('입금자명 4개'));
+  await page.waitForFunction(() => document.querySelector('#status').textContent.includes('입금자명 5개'));
 
   // 3. undo 이수진 and give it to 이수 (roster row 21) by hand
   await page.click('[data-undo="22"]');
@@ -81,7 +81,7 @@ for (const edition of ['depositmatch.html', 'depositmatch.artifact.html']) {
   await totals('확인 필요 0');
   const [, want3] = cliFiles(F('statement-html.xls'), decide.replace('22=0', '22=21'), 'b');
   if (Buffer.compare((await download('#get-roster', 'roster2.xlsx')).bytes, want3) !== 0) throw new Error(edition + ': roster copy after a hand pick differs');
-  await page.waitForFunction(() => document.querySelector('#status').textContent.includes('입금자명 5개'));
+  await page.waitForFunction(() => document.querySelector('#status').textContent.includes('입금자명 6개'));
   await page.selectOption('#p-filter', 'unpaid');
   const unpaid = await page.$$eval('#people tbody tr', (r) => r.map((x) => x.children[1].firstChild.textContent.trim()));
   if (JSON.stringify(unpaid) !== JSON.stringify(['오승민', '정민재'])) throw new Error('unpaid: ' + JSON.stringify(unpaid));

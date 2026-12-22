@@ -150,11 +150,17 @@ fn decisions_and_learned_names() {
     assert_eq!((s.sure, s.check, s.none, s.skip), (17, 0, 2, 1));
     let learned: Vec<(String, String)> =
         run.matched.learned.iter().map(|(p, t)| (run.roster.people[*p].name.clone(), t.clone())).collect();
-    let want = [("이하은", "하은맘"), ("남궁민서", "남궁민"), ("윤지호", "윤지후"), ("강서아", "강도윤외1")];
+    let want = [
+        ("이하은", "하은맘"),
+        ("남궁민서", "남궁민"),
+        ("윤지호", "윤지후"),
+        ("강도윤", "강도윤외1"),
+        ("강서아", "강도윤외1"),
+    ];
     assert_eq!(learned, want.map(|(a, b)| (String::from(a), String::from(b))), "learned names");
     // 현금입금 (a bank label) and names already on the roster are not learned
     let (bytes, added) = report::roster_xlsx(&run).unwrap();
-    assert_eq!(added, 4);
+    assert_eq!(added, 5);
     // next month: the roster with the learned names makes those deposits 확실
     let next = depositmatch::run(&sb, &bytes, &Options::default()).unwrap();
     let new_roster = depositmatch::roster(&bytes, &Options::default()).unwrap();
@@ -164,6 +170,7 @@ fn decisions_and_learned_names() {
     for (k, o) in next.matched.outcomes.iter().enumerate() {
         if o.verdict == Verdict::Sure && first.matched.outcomes[k].verdict != Verdict::Sure {
             became_sure.push(next.statement.deposits[k].who.clone());
+            assert_eq!(o.to, run.matched.outcomes[k].to, "the people chosen, each with the same amount");
         }
     }
     assert_eq!(became_sure, ["하은맘", "남궁민", "윤지후", "강도윤외1"]);
@@ -173,7 +180,7 @@ fn decisions_and_learned_names() {
     let o = Options { decide: decisions_from_expected(&first), ..Options::default() };
     let run = depositmatch::run(&sb, &rc, &o).unwrap();
     let (bytes, added) = report::roster_xlsx(&run).unwrap();
-    assert_eq!(added, 4);
+    assert_eq!(added, 5);
     let back = depositmatch::roster(&bytes, &Options::default()).unwrap();
     assert_eq!(
         back.people.iter().map(|p| p.due).collect::<Vec<_>>(),
@@ -186,7 +193,7 @@ fn decisions_and_learned_names() {
     assert_eq!(depositmatch::run(&sb, &rb, &bad).unwrap_err().code, "input", "roster row 99");
     // the result workbook is the same bytes every time
     assert_eq!(report::xlsx(&run).unwrap(), report::xlsx(&run).unwrap());
-    println!("decisions: 7 choices, 4 depositor names learned, next month 4 more deposits 확실");
+    println!("decisions: 7 choices, 5 depositor names learned, next month 4 more deposits 확실");
 }
 
 #[test]

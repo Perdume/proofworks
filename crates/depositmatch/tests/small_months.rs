@@ -234,3 +234,56 @@ fn dues_that_cannot_be_read() {
     ));
     all_as_said("dues", seen);
 }
+
+/// Decide a month, save the roster with its new depositor names, and read next month with it.
+fn next_month(this: &str, ro: &str, by_hand: &[(usize, &[usize])], next: &str) -> (Run, Run) {
+    let first = go(this, ro.as_bytes(), &decide(by_hand));
+    let (saved, _) = report::roster_xlsx(&first).unwrap();
+    let second = go(next, &saved, &Options::default());
+    (first, second)
+}
+
+#[test]
+fn one_deposit_for_several_people_is_the_same_next_month() {
+    let mut seen = Vec::new();
+    let four = "이름,회비\n강도윤,30000\n강서아,30000\n이영희,30000\n";
+    for text in ["강도윤외1", "강서아 강도윤맘외", "박서연맘"] {
+        let s = st(&[(text, "", "60000")]);
+        let (a, b) = next_month(&s, four, &[(2, &[2, 3])], &s);
+        let want = format!("강도윤 30000/30000 냄, 강서아 30000/30000 냄, 이영희 0/30000 안 냄 | {text}=강도윤+강서아");
+        seen.push((format!("{text}, this month"), told(&a), want.clone()));
+        seen.push((format!("{text}, next month"), told(&b), want));
+    }
+    // a text that names them all already is not added
+    let (a, _) =
+        next_month(&st(&[("강도윤강서아", "", "50000")]), four, &[(2, &[2, 3])], &st(&[("이영희", "", "30000")]));
+    seen.push(("강도윤강서아".into(), format!("{:?}", a.matched.learned), "[]".into()));
+    // the saved cell holds several names split by / and ,: one text stays one name
+    let two = "이름,회비\n윤지호,30000\n이하은,30000\n";
+    for text in ["지후엄마/회비", "회비, 지후엄마", "지후엄마|회비·3월"] {
+        let next = st(&[(text, "", "30000"), ("회비", "", "10000"), ("이하은 회비", "", "30000")]);
+        let (_, b) = next_month(&st(&[(text, "", "30000")]), two, &[(2, &[2])], &next);
+        let want = format!("윤지호 30000/30000 냄, 이하은 30000/30000 냄 | {text}=윤지호, 회비-, 이하은 회비=이하은");
+        seen.push((format!("{text}, next month"), told(&b), want));
+    }
+    // a bank, a payment service or a channel is nobody's name
+    for text in ["모바일이체", "국민은행", "토스", "카카오페이", "하나은행 스마트폰뱅킹", "CMS 이체 0312"]
+    {
+        let (a, _) = next_month(&st(&[(text, "", "30000")]), two, &[(2, &[2])], &st(&[("이하은", "", "30000")]));
+        seen.push((text.into(), format!("{:?}", a.matched.learned), "[]".into()));
+    }
+    let (a, _) = next_month(&st(&[("하나맘", "", "30000")]), two, &[(2, &[2])], &st(&[("이하은", "", "30000")]));
+    seen.push(("하나맘".into(), format!("{:?}", a.matched.learned), "[(0, \"하나맘\")]".into()));
+    // one child's name that pays for both: the other learns it, and the sum says so the next time
+    let s = st(&[("강도윤", "", "60000")]);
+    let (a, b) = next_month(&s, four, &[(2, &[2, 3])], &s);
+    seen.push(("강도윤 for two".into(), format!("{:?}", a.matched.learned), "[(1, \"강도윤\")]".into()));
+    let want = "강도윤 0/30000 안 냄, 강서아 0/30000 안 냄, 이영희 0/30000 안 냄 | 강도윤?강도윤+강서아>강도윤+강서아";
+    seen.push(("강도윤 for two, next month".into(), told(&b), want.into()));
+    // the same words in a roster's own column (보호자: 어머니) name nobody either
+    let ro = "이름,보호자,회비\n윤지호,어머니,30000\n이하은,어머니,30000\n김민수,회비/3월,30000\n";
+    let run = go(&st(&[("윤지호 어머니 3월회비", "", "30000")]), ro.as_bytes(), &Options::default());
+    let want = "윤지호 30000/30000 냄, 이하은 0/30000 안 냄, 김민수 0/30000 안 냄 | 윤지호 어머니 3월회비=윤지호";
+    seen.push(("보호자: 어머니".into(), told(&run), want.into()));
+    all_as_said("learned names", seen);
+}

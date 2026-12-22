@@ -5,7 +5,7 @@
 //! the suggestion of every other deposit against what pass 1 left owed.
 
 use crate::norm::{self, glue_ok, is_syllable, jamo, norm, won};
-use crate::table::{Person, Roster, Statement};
+use crate::table::{Person, Roster, Statement, split_aliases};
 use crate::{Decision, Error};
 use std::collections::{HashMap, HashSet};
 
@@ -250,7 +250,7 @@ impl Index {
             }
             for a in &person.aliases {
                 let ak = norm(a);
-                if !ak.is_empty() && !own.iter().any(|(k, _)| *k == ak) {
+                if !ak.is_empty() && !norm::says_nothing(a) && !own.iter().any(|(k, _)| *k == ak) {
                     own.push((ak, true));
                 }
             }
@@ -260,6 +260,9 @@ impl Index {
                 if cs.len() >= 2 {
                     ix.all.insert(k.clone());
                     for l in 2..cs.len() {
+                        if norm::generic(&cs[..l].iter().collect::<String>()) {
+                            continue;
+                        }
                         let e = ix.prefixes.entry(cs[..l].to_vec()).or_default();
                         if !e.iter().any(|(q, _)| *q == p) {
                             e.push((p, k.clone()));
@@ -493,7 +496,8 @@ enum Pending {
 }
 
 enum CheckKind {
-    SameName(Vec<usize>),
+    /// People one text names, and whether it is one person's name and the others' depositor name.
+    SameName(Vec<usize>, bool),
     Oe(u32),
     Over(usize),
     Sum,
@@ -552,12 +556,19 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                 if to.len() > 1 {
                     why.push(format!("{}명 몫으로 나눴어요", to.len()));
                 }
-                let strong_who: HashSet<usize> = hits.iter().filter(|h| h.field == Field::Who).map(|h| h.p).collect();
-                let text = d.who.trim();
-                if !crate::norm::generic(text) {
+                // the text stands for all of them: taught to the unnamed ones alone, it would give
+                // them the whole deposit next month. The roster cell holds several names, so what
+                // splits them there is left out.
+                let text = split_aliases(&d.who).join(" ");
+                let named = |p: &usize| hits.iter().any(|h| h.p == *p && h.field == Field::Who && h.oe.is_none());
+                if !norm::generic(&text) && !to.iter().all(named) {
+                    let key = norm(&text);
+                    let has = |p: usize| {
+                        norm(&name_key(&people[p].name)) == key || people[p].aliases.iter().any(|a| norm(a) == key)
+                    };
                     for &p in to {
-                        if !strong_who.contains(&p) && !learned.iter().any(|(q, a)| *q == p && a == text) {
-                            learned.push((p, String::from(text)));
+                        if !has(p) && !learned.iter().any(|(q, a)| *q == p && norm(a) == key) {
+                            learned.push((p, text.clone()));
                         }
                     }
                 }
@@ -605,6 +616,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
         // same-name groups: a name key shared by several people
         let all_text = format!("{}{}", norm(&d.who), norm(&d.memo));
         let mut ambiguous: Vec<usize> = Vec::new();
+        let mut payer = false;
         let mut drop: HashSet<usize> = HashSet::new();
         let mut keys: Vec<&String> = hits.iter().map(|h| &h.key).collect();
         keys.sort();
@@ -644,6 +656,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                     }
                 }
             } else {
+                payer = ps.iter().filter(|&&q| group.iter().any(|h| h.p == q && !h.alias)).count() == 1;
                 for &q in &ps {
                     if !ambiguous.contains(&q) {
                         ambiguous.push(q);
@@ -678,7 +691,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                 named: named.clone(),
                 reasons: cand_reasons,
                 why,
-                kind: CheckKind::SameName(ambiguous),
+                kind: CheckKind::SameName(ambiguous, payer),
             });
             continue;
         }
@@ -757,14 +770,23 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
             Pending::Strong { named, reasons, why, kind } => {
                 let mut candidates = reasons;
                 let suggest = match kind {
-                    CheckKind::SameName(group) => {
+                    CheckKind::SameName(group, payer) => {
                         for &p in &group {
                             if !candidates.iter().any(|(q, _)| *q == p) {
                                 candidates.push((p, vec![String::from("같은 이름이에요")]));
                             }
                         }
                         let fits: Vec<usize> = group.iter().copied().filter(|&p| owed(p) == Some(d.amount)).collect();
-                        if fits.len() == 1 && named.iter().all(|p| group.contains(p)) { fits } else { Vec::new() }
+                        let sum: Option<i64> = group.iter().map(|&p| owed(p)).sum();
+                        if !named.iter().all(|p| group.contains(p)) {
+                            Vec::new()
+                        } else if fits.len() == 1 {
+                            fits
+                        } else if payer && sum == Some(d.amount) {
+                            named
+                        } else {
+                            Vec::new()
+                        }
                     }
                     CheckKind::Over(p) => vec![p],
                     CheckKind::Sum => subset_fit(&named, d.amount, &owed),

@@ -64,7 +64,7 @@ outputs:
 	$(CARGO) build -q --release -p depositmatch
 	@$(BIN) --json --decide $(DECIDE) -o $(T)/out/out.xlsx --roster-out $(T)/out/roster.xlsx \
 		tests/data/statement-html.xls tests/data/roster.xlsx > $(T)/out/report.json; test $$? -eq 1
-	@printf '이하은\t하은맘\n남궁민서\t남궁민\n윤지호\t윤지후\n강서아\t강도윤외1\n' > $(T)/out/learned.txt
+	@printf '이하은\t하은맘\n남궁민서\t남궁민\n윤지호\t윤지후\n강도윤\t강도윤외1\n강서아\t강도윤외1\n' > $(T)/out/learned.txt
 
 readers: outputs
 	@if ! command -v $(PY) >/dev/null; then echo 'depositmatch: python3 missing, reader check skipped'; exit 0; fi; \

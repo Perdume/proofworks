@@ -63,7 +63,8 @@ built from the same Rust code. No dependency outside this workspace:
     or a name (2+ letters) inside the text with only known words glued to it (`회비`, `맘`,
     `님`, `엄마`, `외`, another roster name …; digits and punctuation never glue, so `이영희3월`
     is 이영희, but `이수진` is not 이수; one-letter endings of given names are not glue words).
-    The longer of overlapping names wins.
+    The longer of overlapping names wins. A depositor name that is only a label, a glue word or
+    a month (`어머니`, `회비`, `3월`) names nobody.
   - *weak evidence* (on unless `--no-fuzzy`, and only when nobody has strong evidence): the
     given name alone (`하은맘` → 이하은, with no letter right before it; two-letter surnames
     남궁, 황보, 제갈, 선우 …), a cut name (`남궁민` → 남궁민서), a name one jamo away (3+ letters,
@@ -72,20 +73,23 @@ built from the same Rust code. No dependency outside this workspace:
 - **Verdicts.** 확실 when one person has strong evidence and the amount is up to the due, the
   due, or 2–12 times it; or several people do (two names, a depositor name two siblings share)
   and their dues add up to the amount (the deposit is split); or same-name people are told
-  apart by one of their extra values in the text (`김민수3반`); or the user decided. 확인 필요
-  with candidates, and a suggestion when exactly one choice fits: one weak candidate; the one
-  same-name person whose due equals the amount; the one subset of the named people whose dues
-  add up; `외N` (the named person plus N unpaid people with the same surname). Pass 1 makes the
-  sure pairs (so the order of the statement never matters); pass 2 looks for candidates against
-  what pass 1 left owed. A split gives each person with a due `min(due, left)` in roster order,
-  the rest to the last; people without a due share equally.
+  apart by one of their extra values in the text (`김민수3반`); or the user decided. 확인 필요 with
+  candidates, and a suggestion when exactly one choice fits: one weak candidate; the one
+  same-name person whose due equals the amount; everyone, when one person's name is the others'
+  depositor name and their dues add up; the one subset of the named people whose dues add up;
+  `외N` (the named person plus N unpaid people with the same surname). Pass 1 makes the sure
+  pairs (so the order of the statement never matters); pass 2 looks for candidates against what
+  pass 1 left owed. A split gives each person with a due `min(due, left)` in roster order, the
+  rest to the last; people without a due share equally.
 - **Per person**: paid, status (냄, 덜 냄, 더 냄, 안 냄; 모름 for someone who paid but whose due
   cannot be read), the deposits it came from, the 확인 필요 deposits that name them, a note
   (`2번에 나눠 냈어요`, `60,000원 더 냈어요`).
-- **Learned depositor names**: a decision whose who text did not name the chosen person
-  plainly teaches that text (`하은맘`, `윤지후`), except bank labels (`현금입금`, `ATM`, `이자`)
-  and glue-only texts. The roster copy (`--roster-out`) puts them in its `입금자명` column (or
-  a new one) and keeps everything else, number cells as numbers.
+- **Learned depositor names**: a decision whose who text did not name everyone chosen plainly
+  teaches that text to each of them (`하은맘`, `윤지후`; `강도윤외1` to both), so that next
+  month the same deposit is split between the same people. Bank labels (`현금입금`, `ATM`,
+  `이자`, `국민은행`, `토스`) and glue-only texts are never learned. The roster copy
+  (`--roster-out`) puts the names in its `입금자명` column (or a new one) and keeps everything
+  else, number cells as numbers.
 
 ## CLI
 
@@ -148,14 +152,14 @@ JSON as `--json` after its `input`, `ok` and `findings`. Options:
 
 ```
 designed month: 21 file pairs, 420 deposits and 462 people as expected
-decisions: 7 choices, 4 depositor names learned, next month 4 more deposits 확실
+decisions: 7 choices, 5 depositor names learned, next month 4 more deposits 확실
 options: names-only roster, --amount, --no-fuzzy, columns by hand
 errors: empty, zip, encrypted, no_columns, no_rows, sheet, input
 randomized: 150 rosters, 5651 deposits, 0 wrong 확실; named 3626/3626 확실, weak hints offered 437/437; order-independent
 depositmatch robustness: 8255 runs on mutated statements, rosters and options, no panic
 command line: help, usage errors, findings, unreadable file, inspect, files, all clear
 depositmatch timing: 20,000 deposits x 1,000 people in 0.47 s (JSON and workbook included); 40,000 in 0.94 s
-depositmatch readers: openpyxl 3.1.5 read both workbooks as the report says (22 people, 20 deposits, 4 learned names)
+depositmatch readers: openpyxl 3.1.5 read both workbooks as the report says (22 people, 20 deposits, 5 learned names)
 depositmatch app: dist is fresh: depositmatch.html 1,337,151 B, depositmatch.artifact.html 1,336,965 B (WASM 971,704 B, budget 1,500,000 B)
 app engine (dist/depositmatch.html WASM + glue in Node v22.23.5): 35 reports identical to the CLI, 4 files byte-identical; garbage refused
 ```
