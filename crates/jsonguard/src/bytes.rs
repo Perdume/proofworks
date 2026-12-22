@@ -21,6 +21,18 @@ pub(crate) fn leading_boms(doc: &[u8]) -> usize {
     boms
 }
 
+/// Whether Python's `json.loads` can decode `doc` as UTF-8. It decodes with
+/// `surrogatepass`, so the three bytes UTF-8 would give a surrogate pass too.
+pub(crate) fn python_decodes(mut doc: &[u8]) -> bool {
+    while let Err(error) = core::str::from_utf8(doc) {
+        doc = match &doc[error.valid_up_to()..] {
+            [0xED, 0xA0..=0xBF, 0x80..=0xBF, rest @ ..] => rest,
+            _ => return false,
+        };
+    }
+    true
+}
+
 /// Bytes that Python's `json.loads` decodes as UTF-16 or UTF-32, not as UTF-8:
 /// how it decodes them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

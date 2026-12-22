@@ -1,7 +1,7 @@
 === Round 17: JSON cross-parser divergence (RFC 8259 interop) ===
 Date: 2026-12-09
 Oracles: Go encoding/json (1.24, Unmarshal->interface{}) | Python json.loads (3.13, defaults) | Node JSON.parse (v22)
-20 JSON documents.
+22 JSON documents (neg_zero_frac and neg_zero_exp added 2026-12-22).
 
 === 3-way table ===
 case                Go                              Python                    Node                  DIV
@@ -20,7 +20,9 @@ plus_number         ERR:invalid character '+' look  ERR:JSONDecodeError       ER
 trailing_comma      ERR:invalid character '}' look  ERR:JSONDecodeError       ERR:SyntaxError       
 trailing_data       ERR:invalid character 'x' afte  ERR:JSONDecodeError       ERR:SyntaxError       
 bom_prefix          ERR:invalid character 'ï' look  ERR:JSONDecodeError       ERR:SyntaxError       
-neg_zero            {n:i:-0}                        {n:i:0}                   {n:i:0}                 <<<
+neg_zero            {n:i:-0}                        {n:i:0}                   {n:i:-0}                <<<
+neg_zero_frac       {n:i:-0}                        {n:i:-0}                  {n:i:-0}              
+neg_zero_exp        {n:i:-0}                        {n:i:-0}                  {n:i:-0}              
 frac_precision      {n:f:0.1}                       {n:f:0.1}                 {n:f:0.1}             
 deep_frac           {n:f:1.0000000000000002}        {n:f:1.0000000000000002}  {n:f:1.0000000000000002}
 empty_doc           ERR:unexpected end of JSON inp  ERR:JSONDecodeError       ERR:SyntaxError       
@@ -39,9 +41,11 @@ C. NaN / Infinity LITERALS (nan_literal, inf_literal) -- invalid per RFC 8259:
 D. LONE SURROGATE (lone_surrogate "\ud800"):
    Go -> replaces with U+FFFD. Python & Node -> PRESERVE \ud800 (unpaired).
    => normalization/round-trip divergence (WAF/encoder bypass).
-E. NEGATIVE ZERO (neg_zero -0): Go -> -0.0 (preserved float64); Python & Node -> 0. Low impact, real.
+E. NEGATIVE ZERO (neg_zero -0): Go & Node -> -0.0 (a float64 has the sign); Python -> the int 0. Low impact, real.
+   (Until 2026-12-22 this said "Python & Node -> 0": node_probe.js wrote String(v), and String(-0) is "0".)
+   -0.0 and -0e5 are floats to Python as well: -0.0 in all three, no divergence.
 
-Convergent (all 3 agree -> no divergence): dup_key (last-wins all), dup_key_types, surrogate_pair, leading_zero, plus_number, trailing_comma, trailing_data, bom_prefix, frac_precision, deep_frac, empty_doc, bare_value.
+Convergent (all 3 agree -> no divergence): dup_key (last-wins all), dup_key_types, surrogate_pair, leading_zero, plus_number, trailing_comma, trailing_data, bom_prefix, neg_zero_frac, neg_zero_exp, frac_precision, deep_frac, empty_doc, bare_value.
 
 === Nesting (added 2026-12-09) ===
 Probes: nesting_py.py, nesting_go.go, nesting_node.js -> n_py.tsv, n_go.tsv, n_node.tsv; compare.py puts them

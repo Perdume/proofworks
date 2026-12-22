@@ -19,7 +19,7 @@ testing (research/round17) of Go `encoding/json`, Python `json.loads` and Node
 | `1e999`                      | **error**    | `Infinity`  | `Infinity`   |
 | `NaN` / `Infinity`           | **reject**   | **accept**  | **reject**   |
 | `"\ud800"` (lone surrogate)  | `U+FFFD`     | preserved   | preserved    |
-| `-0`                         | `-0.0`       | `0`         | `0`          |
+| `-0` (`-0.0` parts nobody)   | `-0.0`       | **`0`**     | `-0.0`       |
 | `[[[…` 9,999 levels deep     | read         | **error**   | read         |
 | `[[[…` 10,001 levels deep    | **error**    | **error**   | read         |
 
@@ -126,7 +126,7 @@ is recorded in `tests/data/bytes-record.tsv` (research/round17/json/bytes;
 | reader | byte order mark | UTF-16, UTF-32 | a byte in a string that is not UTF-8 | a sequence cut short | a surrogate in UTF-8 form (`ED A0 80`) | more after the value |
 |---|---|---|---|---|---|---|
 | Go `json.Unmarshal` | refused | refused | U+FFFD | U+FFFD a byte | U+FFFD a byte | refused |
-| Go `json.Decoder`, one `Decode` | refused | refused | U+FFFD | U+FFFD a byte | U+FFFD a byte | **first value** |
+| Go `json.Decoder`, one `Decode` | refused | refused, but `31 00 32 00` (the number 12) is **1** | U+FFFD | U+FFFD a byte | U+FFFD a byte | **first value** |
 | Python `json.loads` of bytes | **dropped** | **read** | refused | refused | **the surrogate** | refused |
 | Python `json.loads(b.decode())` | refused | refused | refused | refused | refused | refused |
 | Node `JSON.parse(b.toString())` | refused | refused | U+FFFD | U+FFFD a sequence | U+FFFD a byte | refused |
@@ -135,8 +135,10 @@ is recorded in `tests/data/bytes-record.tsv` (research/round17/json/bytes;
 | Node `require()` | **dropped** | refused | U+FFFD | U+FFFD a sequence | U+FFFD a byte | refused |
 
 `hazards()` drops a byte order mark as those readers do and reads on:
-`ByteOrderMark` is a document that starts with one (or two) and is JSON after
-it, and the hazards of that JSON are reported with it. Bytes that Python
+`ByteOrderMark` is a document that starts with one (or two) and that one of
+them reads after it, and the hazards of what follows are reported with it.
+That is JSON, for Node; after a single mark it is also JSON with `NaN` in it,
+which Python alone reads, where Python can decode the bytes. Bytes that Python
 decodes as UTF-16 or UTF-32 (a byte order mark of either, or zero bytes where
 ASCII text in either has them, as `json.detect_encoding` decides) are decoded
 as Python decodes them, lone surrogates kept: `Utf16OrUtf32` is such a

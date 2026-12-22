@@ -51,6 +51,11 @@ const CASES: &[Case] = &[
         hazards: &[Hazard::ByteOrderMark], strict_ok: false },
     Case { name: "neg_zero", doc: b"{\"n\": -0}",
         hazards: &[Hazard::NegativeZero], strict_ok: true },
+    // With a fraction or an exponent it is a float to Python too, sign and all.
+    Case { name: "neg_zero_frac", doc: b"{\"n\": -0.0}",
+        hazards: &[], strict_ok: true },
+    Case { name: "neg_zero_exp", doc: b"{\"n\": -0e5}",
+        hazards: &[], strict_ok: true },
     Case { name: "frac_precision", doc: b"{\"n\": 0.1}",
         hazards: &[], strict_ok: true },
     Case { name: "deep_frac", doc: b"{\"n\": 1.0000000000000002}",

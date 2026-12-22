@@ -15,7 +15,7 @@
 //! | `1e999`                    | **error**       | `Infinity`      | `Infinity`      |
 //! | `NaN` / `Infinity`         | **reject**      | **accept**      | **reject**      |
 //! | `"\ud800"` (lone surrogate)| `U+FFFD`        | preserved       | preserved       |
-//! | `-0`                       | `-0.0`          | `0`             | `0`             |
+//! | `-0`                       | `-0.0`          | **`0`** (int)   | `-0.0`          |
 //! | `[[[…` 9,999 levels deep   | read            | **error**       | read            |
 //! | `[[[…` 10,001 levels deep  | **error**       | **error**       | read            |
 //!
@@ -52,14 +52,18 @@ pub enum NumberKind {
     /// Integer with |n| ≤ 2^53: exact in every parser.
     SafeInteger,
     /// Integer with |n| > 2^53: exact only in arbitrary-precision parsers
-    /// (Python); Go and Node round it in `f64`.
+    /// (Python, which refuses more than 4,300 digits); Go and Node round it in
+    /// `f64`, and where it is past the largest one (about 1.8e308) Go errors
+    /// and Node yields `±Infinity`.
     UnsafeInteger,
-    /// A finite non-integer (or exponent-form) value. Ordinary floats agree
-    /// across parsers; only overflow (below) and negative zero are hazards.
+    /// A finite value written with a fraction or an exponent. The parsers
+    /// read the same one, negative zero (`-0.0`, `-0e5`) with its sign.
     Float,
-    /// Magnitude overflows IEEE-754 `f64`: Go errors, Python/Node yield `±Infinity`.
+    /// A fraction or an exponent, and a magnitude that overflows IEEE-754
+    /// `f64`: Go errors, Python/Node yield `±Infinity`.
     Overflow,
-    /// Negative zero (`-0`, `-0.0`, `-0e5`): Go preserves `-0.0`, Python/Node give `0`.
+    /// The integer `-0`: Go and Node read the `f64` `-0.0`, Python the integer
+    /// `0`, which has no sign.
     NegativeZero,
 }
 
@@ -76,15 +80,12 @@ pub fn classify_number(tok: &[u8]) -> NumberKind {
     let has_frac = body.contains(&b'.');
     let has_exp = body.iter().any(|&b| b == b'e' || b == b'E');
 
-    // Negative zero: sign '-' and the numeric value is exactly zero.
-    if neg && is_zero_valued(body) {
-        return NumberKind::NegativeZero;
-    }
-
     if !has_frac && !has_exp {
         // Pure integer: compare |n| against 2^53 by decimal digits.
         let digits = strip_leading_zeros(body);
-        return if digits_gt(digits, TWO_POW_53) {
+        return if neg && digits == b"0" {
+            NumberKind::NegativeZero
+        } else if digits_gt(digits, TWO_POW_53) {
             NumberKind::UnsafeInteger
         } else {
             NumberKind::SafeInteger
@@ -103,19 +104,6 @@ pub fn classify_number(tok: &[u8]) -> NumberKind {
         }
     }
     NumberKind::Float
-}
-
-/// Is this digits/frac/exp body numerically zero (all significant digits 0)?
-fn is_zero_valued(body: &[u8]) -> bool {
-    // Up to the exponent marker, every digit must be 0.
-    for &b in body {
-        match b {
-            b'e' | b'E' => break,
-            b'0' | b'.' | b'+' | b'-' => {}
-            _ => return false,
-        }
-    }
-    true
 }
 
 fn strip_leading_zeros(d: &[u8]) -> &[u8] {
@@ -137,7 +125,10 @@ fn digits_gt(a: &[u8], b: &[u8]) -> bool {
 /// A class of cross-parser divergence found in a JSON document.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
 pub enum Hazard {
-    /// An integer beyond `f64`'s exact range: Python keeps it exact, Go/Node round it.
+    /// An integer beyond `f64`'s exact range: Python keeps it exact, Go/Node
+    /// round it. Of one beyond `f64` altogether (about 1.8e308) Go makes an
+    /// error and Node `Infinity`, and Python refuses one of more than 4,300
+    /// digits (`sys.get_int_max_str_digits()`).
     UnsafeInteger,
     /// A number whose magnitude overflows `f64`: Go errors, Python/Node → Infinity.
     Overflow,
@@ -145,7 +136,9 @@ pub enum Hazard {
     NanInfinityLiteral,
     /// A lone (unpaired) UTF-16 surrogate in a string: Go → U+FFFD, Python/Node preserve.
     LoneSurrogate,
-    /// Negative zero: Go preserves `-0.0`, Python/Node give `0`.
+    /// The integer `-0`: Go and Node read `-0.0`, Python the integer `0`.
+    /// (`-0.0` and `-0e5` are floats to Python as well, and all three keep
+    /// the sign.)
     NegativeZero,
     /// Arrays and objects nested deeper than [`NESTING_ALL_READ`] levels:
     /// Python raises `RecursionError`, Go reads 10,000 levels and refuses the
@@ -162,7 +155,9 @@ pub enum Hazard {
     /// them as UTF-16 or UTF-32 when they start with that encoding's byte
     /// order mark or, without one, have zero bytes where ASCII text in it
     /// would (`json.detect_encoding`), and reads the text; every other reader
-    /// takes the bytes for UTF-8 and refuses them. The hazards of the text
+    /// takes the bytes for UTF-8 and refuses them, but for Go's
+    /// `json.Decoder` on a bare number: of `31 00 32 00`, which is 12 to
+    /// Python, it reads the 1 and looks no further. The hazards of the text
     /// are not reported, as no other reader reads it.
     Utf16OrUtf32,
 }
@@ -221,10 +216,14 @@ pub fn hazards(doc: &[u8]) -> Vec<Hazard> {
         return found;
     }
     let boms = bytes::leading_boms(doc);
-    let s = Scanner::read(&doc[boms * bytes::BOM.len()..], &mut found);
-    // Who reads the document after its marks: after one, Python (which also
-    // takes NaN and Infinity) and Node; after two, only fetch in Node.
-    if boms > 0 && s.complete() && (boms == 1 || !found.contains(&Hazard::NanInfinityLiteral)) {
+    let rest = &doc[boms * bytes::BOM.len()..];
+    let s = Scanner::read(rest, &mut found);
+    // Who reads the document after its marks: Node, in one way or another,
+    // unless NaN or Infinity stands in it; and after a single one Python,
+    // which takes those and is particular about the bytes.
+    let node = !found.contains(&Hazard::NanInfinityLiteral);
+    let python = || boms == 1 && !s.python_refuses && bytes::python_decodes(rest);
+    if boms > 0 && s.complete() && (node || python()) {
         found.push(Hazard::ByteOrderMark);
     }
     if s.deepest > NESTING_ALL_READ {
@@ -633,8 +632,11 @@ mod tests {
         assert_eq!(classify_number(b"1e3"), NumberKind::Float);
         assert_eq!(classify_number(b"1e999"), NumberKind::Overflow);
         assert_eq!(classify_number(b"-1e999"), NumberKind::Overflow);
-        assert_eq!(classify_number(b"-0"), NumberKind::NegativeZero);
-        assert_eq!(classify_number(b"-0.0"), NumberKind::NegativeZero);
         assert_eq!(classify_number(b"0"), NumberKind::SafeInteger); // +0 is safe int
+        // Python has no integer -0; as a float it has one, like Go and Node.
+        assert_eq!(classify_number(b"-0"), NumberKind::NegativeZero);
+        for float in ["-0.0", "-0.000", "-0e5", "-0E-3", "-0.0e+7", "-1e-999"] {
+            assert_eq!(classify_number(float.as_bytes()), NumberKind::Float, "{float}");
+        }
     }
 }

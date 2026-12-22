@@ -4,6 +4,7 @@ function render(v) {
   if (v === null) return "null";
   if (typeof v === "number") {
     if (!Number.isFinite(v)) return "f:" + String(v);
+    if (Object.is(v, -0)) return "i:-0"; // String(-0) is "0"
     return (Number.isInteger(v) ? "i:" : "f:") + String(v);
   }
   if (typeof v === "string") return "s:" + JSON.stringify(v).slice(1, -1);

@@ -7,10 +7,11 @@
 #   wasm      the library builds for wasm32-unknown-unknown without std
 #   test      cargo test --release:
 #             - number classifier: the 2^53 safe/unsafe-integer boundary,
-#               f64 overflow, negative zero
+#               f64 overflow, the integer -0
 #             - corpus oracle: hazards() flags exactly the 8 documents that Go
 #               encoding/json, Python json.loads and Node JSON.parse read
-#               differently (research/round17), and none of the convergent ones
+#               differently (research/round17), and of the convergent ones only
+#               bom_prefix, which parts them as bytes and not as text
 #             - strict RFC 8259 parser accept/reject on every corpus case;
 #               a string's bytes are accepted exactly when they are UTF-8
 #               (RFC 3629), as std's from_utf8 judges 1.3 million of them

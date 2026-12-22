@@ -38,14 +38,14 @@ exit status: 0 the value parses / no hazard, 1 rejected / a hazard was found,
 
 fn message(h: Hazard) -> &'static str {
     match h {
-        Hazard::UnsafeInteger => "an integer beyond the exact range of f64: Python keeps it exact, Go and Node round it",
+        Hazard::UnsafeInteger => "an integer beyond the exact range of f64: Python keeps it exact (and refuses more than 4,300 digits), Go and Node round it (and past 1.8e308 Go errors, Node gives Infinity)",
         Hazard::Overflow => "a number that overflows f64: Go errors, Python and Node give Infinity",
         Hazard::NanInfinityLiteral => "a NaN or Infinity literal: Python accepts, Go and Node reject",
         Hazard::LoneSurrogate => "a lone UTF-16 surrogate in a string: Go substitutes U+FFFD, Python and Node keep it",
-        Hazard::NegativeZero => "negative zero: Go keeps -0.0, Python and Node give 0",
+        Hazard::NegativeZero => "the integer -0: Go and Node keep the sign, Python gives 0",
         Hazard::DeepNesting => "arrays and objects nested deeper than 9,998 levels: Python raises RecursionError, Go refuses past 10,000, Node reads any depth",
-        Hazard::ByteOrderMark => "a UTF-8 byte order mark before the document: Python's json.loads(bytes), a TextDecoder, fetch and require() drop it, Go and JSON.parse(buffer.toString()) refuse the document",
-        Hazard::Utf16OrUtf32 => "UTF-16 or UTF-32: Python's json.loads(bytes) decodes and reads it, Go and Node take the bytes for UTF-8 and refuse the document",
+        Hazard::ByteOrderMark => "a UTF-8 byte order mark before the document: Python's json.loads(bytes), a TextDecoder, fetch and require() drop it (two in a row: only fetch in Node), Go and JSON.parse(buffer.toString()) refuse the document",
+        Hazard::Utf16OrUtf32 => "UTF-16 or UTF-32: Python's json.loads(bytes) decodes and reads it, Go and Node take the bytes for UTF-8 and refuse the document (of a bare number Go's json.Decoder may read the first digit)",
         #[allow(unreachable_patterns)]
         _ => "parsers disagree",
     }

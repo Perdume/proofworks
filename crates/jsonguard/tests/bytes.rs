@@ -246,3 +246,30 @@ fn utf16_is_flagged_where_python_reads_it() {
     assert_eq!(hazards(&[b"\xff\xfe".as_slice(), &utf16("\u{feff}1")].concat()), []);
     assert_eq!(hazards(&[b"\xff\xfe".as_slice(), &utf16("1")].concat()), [Hazard::Utf16OrUtf32]);
 }
+
+/// A byte order mark parts the readers only where one of them reads what
+/// follows it: Node any JSON (a byte that is not UTF-8 is U+FFFD to it),
+/// Python, after one mark, JSON and `NaN` in bytes it can decode, with no
+/// integer of more than 4,300 digits. What none of them reads has no
+/// `ByteOrderMark`, though `NaN` in it is found as in any document.
+#[test]
+fn a_mark_is_flagged_where_somebody_reads_what_follows() {
+    let bom = |marks: usize, doc: &[u8]| [&b"\xef\xbb\xbf".repeat(marks), doc].concat();
+    let flagged = |doc: &[u8]| hazards(doc).contains(&Hazard::ByteOrderMark);
+    let long = "1".repeat(4_301);
+    // Node reads these, whatever Python does.
+    for doc in [&b"[\"\xff\"]"[..], b"[\"\xed\xa0\x80\"]", b"[\"\xe2\x82\"]", long.as_bytes()] {
+        assert!(flagged(&bom(1, doc)) && flagged(&bom(2, doc)), "{doc:.40?}");
+    }
+    // Python alone reads NaN, and in UTF-8 form it takes a surrogate too.
+    for doc in [&b"[NaN]"[..], "[NaN,\"\u{e9}\u{1f600}\"]".as_bytes(), b"[NaN,\"\xed\xa0\x80\"]", b"[NaN,\"\xed\xb0\x80\"]"] {
+        assert_eq!(hazards(&bom(1, doc)), [Hazard::NanInfinityLiteral, Hazard::ByteOrderMark], "{doc:?}");
+        // Only fetch in Node drops two marks, and it refuses NaN.
+        assert_eq!(hazards(&bom(2, doc)), [Hazard::NanInfinityLiteral], "{doc:?}");
+    }
+    // NaN with something Python refuses: nobody reads it.
+    let integer = format!("[NaN,{long}]");
+    for doc in [&b"[NaN,\"\xff\"]"[..], b"[NaN,\"\xc0\x80\"]", b"[NaN,\"\xe2\x82\"]", b"[NaN,\"\xf4\x90\x80\x80\"]", b"{\"\xe9\":NaN}", integer.as_bytes()] {
+        assert!(!flagged(&bom(1, doc)), "{doc:.40?}");
+    }
+}

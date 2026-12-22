@@ -166,6 +166,7 @@ fn accepted_numbers_are_lossless() {
         (b"[1.5e308]", "1.5e308", NumberKind::Float),
         (b"[1e309]", "1e309", NumberKind::Overflow),
         (b"[-0]", "-0", NumberKind::NegativeZero),
+        (b"[-0.0]", "-0.0", NumberKind::Float),
     ];
     for (doc, raw, kind) in samples {
         match parse(doc) {
