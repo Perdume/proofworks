@@ -162,13 +162,14 @@ fn main() {
                         .enumerate()
                         .map(|(i, t)| {
                             format!(
-                                "{{\"page\":{},\"glyphs\":{},\"removed_duplicates\":{},\"unmapped\":{},\"scanned\":{},\"images\":{},\"segments\":{},\"truncated\":{}}}",
+                                "{{\"page\":{},\"glyphs\":{},\"removed_duplicates\":{},\"unmapped\":{},\"scanned\":{},\"images\":{},\"image_cover\":{},\"segments\":{},\"truncated\":{}}}",
                                 i + 1,
                                 t.glyphs.len(),
                                 t.removed_duplicates,
                                 t.unmapped,
                                 t.scanned,
                                 t.images,
+                                f(t.image_cover),
                                 t.segments.len(),
                                 t.truncated
                             )

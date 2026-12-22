@@ -121,7 +121,10 @@ which also records what `pdftotext` reads).
   (11.5 pt glyphs 2.88 pt apart); the gate keeps all 333 of them.
 - **Unmapped**: a code with no Unicode (Identity-H without ToUnicode) is never
   made up: it is left out and counted in `unmapped`. A page with images and
-  no glyphs is `scanned`.
+  no glyphs is `scanned`. A scan that also carries a stamped line (a scanner
+  app's mark, a fax header, a typed name) is not: `image_cover`, the share of
+  the page its images cover, lets a caller tell it (a cover near 1 and few
+  glyphs).
 
 Lines: glyphs grouped by direction (0, 90, 180, 270°; others snap to the
 nearest) and baseline (within 0.4 × size), a space where the gap is over
@@ -133,7 +136,7 @@ nearest) and baseline (within 0.4 × size), a space where the gap is over
 page(&PageInput, &Options) -> PageText {
     glyphs: Vec<Glyph { ch, x, y, size, dir, adv }>,   // paint order, duplicates removed
     segments: Vec<Seg { x0, y0, x1, y1, stroke }>,      // ruling candidates
-    removed_duplicates, unmapped, scanned, images,
+    removed_duplicates, unmapped, scanned, images, image_cover,
     paint: Vec<PaintOp>,                                // empty unless Options::paint_log
     rotate, media_box, truncated }
 lines(&PageText) -> Vec<Line { text, dir, bbox, size, chars }>
@@ -226,7 +229,9 @@ $ pdftext tables lo_merged.dump | head -3
   tables; a header merged down and across comes out with its spans; two
   bordered tables on one page stay two;
 - overprint: 11 copies of a heading → 1; all 333 dot-leader dots kept;
-  unmapped codes counted, scans flagged, a `/Rotate 90` page read as shown;
+  unmapped codes counted, scans flagged, the share of a page its images cover
+  (strips, layers, clips, forms, inline images), a `/Rotate 90` page read as
+  shown;
 - speed: `page()` at least 1 M glyphs/s;
 - paint: pdftext's log judged with maskcheck's rules gives P33's verdict on all
   15 trap and clean fixtures (black, white and semi-transparent boxes, a

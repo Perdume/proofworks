@@ -333,6 +333,10 @@ pub struct PageText {
     pub scanned: bool,
     /// Images drawn (XObjects and inline).
     pub images: u32,
+    /// The share of the page its images cover, 0..=1: their boxes cut to the clip boxes, layers
+    /// and strips counted once, to about 1/32 of a side. A scan with a line of text stamped on
+    /// it is not [`PageText::scanned`]; it is a page with a cover near 1 and few glyphs.
+    pub image_cover: f32,
     /// The paint log ([`Options::paint_log`]).
     pub paint: Vec<PaintOp>,
     /// The page's `/Rotate`, for reading order.

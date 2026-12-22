@@ -59,6 +59,7 @@ fn json_reports() {
     assert_eq!(l.len(), 2);
     assert!(l[0].contains("\"rule\":\"pdftext/unmapped\"") && l[0].contains("\"count\":4"));
     assert!(l[1].contains("\"rule\":\"pdftext/scanned\"") && l[1].contains("\"pages\":[1,2]"));
+    assert_eq!(l[1].matches("\"images\":1,\"image_cover\":1,").count(), 2);
     let (_, s) = out(&["lines", "--json", &path("rotated")]);
     assert!(s.contains("\"text\":\"First line as shown\",\"dir\":90"));
     let (_, s) = out(&["tables", "--json", &path("lo_merged")]);

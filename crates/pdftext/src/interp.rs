@@ -50,6 +50,17 @@ fn bbox_pts<'a>(it: impl Iterator<Item = &'a (f64, f64)>) -> Option<[f64; 4]> {
     b
 }
 
+/// An image's unit square on the page, as a box.
+fn unit_square(c: &M) -> [f64; 4] {
+    let corners = [
+        apply(c, 0.0, 0.0),
+        apply(c, 1.0, 0.0),
+        apply(c, 0.0, 1.0),
+        apply(c, 1.0, 1.0),
+    ];
+    bbox_pts(corners.iter()).unwrap_or([0.0; 4])
+}
+
 fn to_bbox(b: [f64; 4]) -> BBox {
     BBox {
         x0: b[0] as f32,
@@ -134,6 +145,8 @@ pub(crate) struct Run<'p> {
     ops: u64,
     chars: Chars,
     form_path: Vec<Vec<u8>>,
+    /// What images cover of the page: a 32 x 32 grid, a bit per square.
+    cover: [u32; 32],
     stop: bool,
 }
 
@@ -145,6 +158,7 @@ pub(crate) fn run_page(p: &PageInput, o: &Options) -> PageText {
         ops: 0,
         chars: Chars::default(),
         form_path: Vec::new(),
+        cover: [0; 32],
         stop: false,
     };
     r.out.rotate = p.rotate.rem_euclid(360) / 90 * 90;
@@ -156,6 +170,8 @@ pub(crate) fn run_page(p: &PageInput, o: &Options) -> PageText {
     ];
     r.content(&p.content, &p.resources, G::new(ID), 0);
     r.out.scanned = r.out.glyphs.is_empty() && r.out.images > 0;
+    let covered: u32 = r.cover.iter().map(|row| row.count_ones()).sum();
+    r.out.image_cover = covered as f32 / 1024.0;
     r.out
 }
 
@@ -462,20 +478,10 @@ impl<'p> Run<'p> {
                 }
                 Tok::DictClose => continue,
                 Tok::InlineImage(iw, ih) => {
-                    self.out.images += 1;
+                    self.image(&g);
                     if self.o.paint_log {
-                        let c = g.ctm;
-                        let b = bbox_pts(
-                            [
-                                apply(&c, 0.0, 0.0),
-                                apply(&c, 1.0, 0.0),
-                                apply(&c, 0.0, 1.0),
-                                apply(&c, 1.0, 1.0),
-                            ]
-                            .iter(),
-                        );
                         self.out.paint.push(PaintOp::Image {
-                            bbox: to_bbox(b.unwrap_or([0.0; 4])),
+                            bbox: to_bbox(unit_square(&g.ctm)),
                             w: iw,
                             h: ih,
                             name: Vec::new(),
@@ -783,6 +789,26 @@ impl<'p> Run<'p> {
         }
     }
 
+    /// Counts an image and marks the squares of the page whose centre it covers (its box, cut
+    /// to the clip box).
+    fn image(&mut self, g: &G) {
+        self.out.images += 1;
+        let b = isect(unit_square(&g.ctm), g.clip);
+        let m = self.out.media_box.map(f64::from);
+        let on = |i: usize, (p, q): (f64, f64), (lo, hi): (f64, f64)| {
+            let centre = p.min(q) + (i as f64 + 0.5) * (q - p).abs() / 32.0;
+            p != q && lo <= centre && centre <= hi
+        };
+        let across = (0..32)
+            .filter(|&i| on(i, (m[0], m[2]), (b[0], b[2])))
+            .fold(0u32, |row, i| row | 1 << i);
+        for (i, row) in self.cover.iter_mut().enumerate() {
+            if on(i, (m[1], m[3]), (b[1], b[3])) {
+                *row |= across;
+            }
+        }
+    }
+
     fn draw(&mut self, name: &[u8], res: &Resources, g: &G, depth: u32) {
         if let Some((_, f)) = res.forms.iter().rev().find(|(k, _)| k == name) {
             if depth >= self.o.max_depth {
@@ -812,22 +838,11 @@ impl<'p> Run<'p> {
             return;
         }
         if let Some((_, im)) = res.images.iter().find(|(k, _)| k == name) {
-            self.out.images += 1;
+            self.image(g);
             if self.o.paint_log {
-                let c = &g.ctm;
-                let b = bbox_pts(
-                    [
-                        apply(c, 0.0, 0.0),
-                        apply(c, 1.0, 0.0),
-                        apply(c, 0.0, 1.0),
-                        apply(c, 1.0, 1.0),
-                    ]
-                    .iter(),
-                )
-                .unwrap_or([0.0; 4]);
                 let (w, h) = (im.width, im.height);
                 self.out.paint.push(PaintOp::Image {
-                    bbox: to_bbox(b),
+                    bbox: to_bbox(unit_square(&g.ctm)),
                     w,
                     h,
                     name: name.to_vec(),
