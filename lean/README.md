@@ -30,10 +30,12 @@ make lean          # elan fetches the pinned toolchain on first use
 | `Minmax` | `research/minmax-sort` | a program that sorts `n` values with `m` min/max operations gives an AND/OR circuit with `m` gates computing `THR_1..THR_n` (`circuit_of_sorts`); so if no 17-gate circuit computes `THR_1..THR_5` (the exhaustive search of OP-14), `M(5) = 18` (`minOps5`); `M(3) = 6` outright, by a kernel search (`minOps3_eq`); median programs give `MAJ_n` circuits (`circuit_of_median`): the median of 3 takes 4 operations outright, of 5 takes 10 and of 7 takes 19 or 20 given the DRAT circuit bounds (OP-01; [details](Minmax/README.md)) | ~1 min on top of `Medianet` |
 | `Checkdigit` | `research/checkdigit` | the decimal length-4 code `codes/q10_L4_TW_z9.txt` (one check digit, 1,000 codewords) detects every single error, adjacent transposition and twin error, the case Verhoeff (1969) left open (`z9_detects`); its ten slices are pairwise disjoint length-3 codes with the same properties that cover all 1,000 words (`z9_slices`); `Checkdigit/Table.lean` is generated from the code file by `Checkdigit/gen_table.py`, and `make verify` fails if it is stale ([details](../research/checkdigit/RESULTS.md)) | ~15 s |
 | `Srscert` | `crates/srscert` | 45 residue-class theorems for the Collatz map and the `S` map, from the definition of the maps ([details](../research/collatz/RESULTS.md)) | ~4 min |
+| `Checksum` | `crates/checksum` (research OP-20) | the CRC-64 Hamming distance table rows of ECMA-182, Jones, NVMe and ISO: HD reduces to minimal multiples, every witness and the order of `x` are checked by the kernel, no odd weights for ECMA-182, and ECMA-182's HD 3 to 8 are proved with no search (a BCH argument in `GF(2^15)` and its degree-17 factor); the other lower bounds take the logged exhaustive searches as hypotheses ([details](Checksum/README.md)) | ~40 s |
 
 Generated sources: `Medianet/Kernels.lean` is generated from the `.mm` files by
 `Medianet/gen_kernels.py`; `make verify` here (target `medianet-sync`) and the medianet
-crate gate fail if it is stale. `Floatproof/Hits.lean` and `Floatproof/Cert*.lean` come from
+crate gate fail if it is stale. `Checksum/{Ecma,Jones,Nvme,Iso}.lean` come from
+`research/checksum-hd/gen_lean.py` (target `checksum-sync`, also in the checksum gate). `Floatproof/Hits.lean` and `Floatproof/Cert*.lean` come from
 `crates/floatproof/tools/lean_hits.py` and `lean_certs.py` (target `floatproof-sync`).
 
 ## Layout: one `lean_lib` per crate

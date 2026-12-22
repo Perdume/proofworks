@@ -1,0 +1,6 @@
+### 2026-12-20T00:25:25Z $ hdfast 0xad93d23594c93659 64 15 167 --b2 5 --a2 5 --slots 20 --kbits 20
+hdfast w=15 N=167 lo=14 a=7 (2+5) b=7 (2+5) kbits=20 slots=2^20 |X|=6.063e11 |Y|=6.063e11 |X_t|~578168 threads=4 avx512
+tables in 118.8s: U=13695 V=988455798 P=13695 Q=988455798 (shared with V)
+HIT w=15 D=143 exps=0,4,10,11,38,39,45,47,52,68,87,131,138,139,143
+FOUND weight=15 count=9 min_degree=143
+RESULT poly=0xad93d23594c93659 width=64 w=15 N=167 L_w=143 (exact: every weight-15 multiple of degree < 167 enumerated) secs=5439.9 probes=606252889440 inserts=606252889440 candidates=172348263 kbits=20 split=2+5/2+5

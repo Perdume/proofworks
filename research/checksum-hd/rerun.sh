@@ -8,7 +8,9 @@
 #
 # For each witness file the search is repeated with the bound N it states
 # (the "found by" command, with the program path replaced) and must report
-# the same minimum degree. Exit 1 on any difference.
+# the same minimum degree. Exit 1 on any difference. An hdfast witness was
+# found by the last of a chain of runs (`--lo LO`); the re-run drops `--lo`
+# and enumerates every degree below N in one go.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 bin="$("$here/build.sh")"
@@ -24,13 +26,14 @@ for f in "$here"/witnesses/*.txt; do
   [ -n "$cmd" ] || continue
   prog="${cmd%% *}"
   case "$prog" in
-    hdsearch | crtlog | zech) ;;
+    hdsearch | crtlog | zech | hdfast) ;;
     *) continue ;; # not from a search (e.g. dlog.py): nothing to repeat
   esac
   if [ "$mode" = quick ] && [ "${secs%.*}" -gt "$quick_max" ]; then
     continue
   fi
   args="${cmd#* }"
+  args="$(printf '%s\n' "$args" | sed -e 's/ --lo [0-9]*//')"
   out="$("$bin/$prog" $args 2>/dev/null | grep '^RESULT' || true)"
   got="$(printf '%s\n' "$out" | sed -n 's/.* L_w=\([0-9]*\) .*/\1/p')"
   n=$((n + 1))

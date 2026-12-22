@@ -6,7 +6,7 @@
 name = "proofworks"
 version = "0.1.0"
 defaultTargets = ["Sortnet", "Covarr", "Medianet", "Srscert", "Floatproof", "Locarr", "Minmax",
-  "Checkdigit"]
+  "Checkdigit", "Checksum"]
 
 [leanOptions]
 autoImplicit = false
@@ -34,3 +34,6 @@ name = "Minmax"
 
 [[lean_lib]]
 name = "Checkdigit"
+
+[[lean_lib]]
+name = "Checksum"

@@ -1,0 +1,6 @@
+# jones: shortest weight-15 multiple of the CRC polynomial
+# found by: hdfast 0xad93d23594c935a9 64 15 167 --b2 5 --a2 5 --slots 20 --kbits 20  (2026-12-19T22:08:46Z, 6019.7 s)
+# exhaustive: every weight-15 multiple with lowest term x^0 and degree < 167 was enumerated;
+# the minimum degree among them is 162, so a 15-bit error is undetected from data length 99 bits
+poly=0xad93d23594c935a9 width=64 weight=15 degree=162 bound=167
+exps=0,7,17,28,30,33,63,70,87,100,111,116,118,148,162
