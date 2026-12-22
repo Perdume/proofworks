@@ -1100,6 +1100,102 @@ fn random_parent_schools_checked() {
     );
 }
 
+/// 맞바꾸기 찾기: over random schools (plain, with rooms used period by period, with parent
+/// proctors), for duties drawn from each answer, every way of moving the duty to someone
+/// else (them covering it, or taking it and handing back any one of their duties) is tried
+/// with the checker alone: the offers are exactly the moves that keep every rule and leave
+/// the holder free in that period, each with its cost change recomputed from the timetables
+/// ([`cost_of`]), the fairest first.
+#[test]
+fn swap_offers_are_every_move_that_keeps_the_rules() {
+    let n = env("PROCTOR_RANDOM", 300) / 2;
+    let mut rng = Rng(0x5EED_5A9F);
+    let t0 = Instant::now();
+    let (mut schools, mut asked, mut swaps, mut covers, mut none, mut fairer, mut parents) = (0, 0, 0, 0, 0, 0, 0);
+    let mut k = 0;
+    while k < n {
+        let teachers = 6 + rng.below(35) as usize;
+        let days = 1 + rng.below(3) as usize;
+        let periods = 1 + rng.below(3) as usize;
+        let grades = 1 + rng.below(3) as usize;
+        let seated = k % 3 == 1;
+        let text = if seated {
+            let rooms = 2 + rng.below((teachers / 4).clamp(1, 10) as u64) as usize;
+            random_seated_school(&mut rng, teachers, days, periods, grades, rooms, false)
+        } else {
+            let rpg = 1 + rng.below(((teachers / grades) / 2).clamp(1, 6) as u64) as usize;
+            random_school(&mut rng, teachers, days, periods, grades, rpg, false, false)
+        };
+        let text = if k % 3 == 2 {
+            let count = 1 + rng.below((teachers / 3) as u64) as usize;
+            add_parents(&mut rng, &text, false, teachers, count)
+        } else {
+            text
+        };
+        let Some(p) = parse(&text) else { continue };
+        k += 1;
+        let Answer::Assigned { duties: first, .. } = solve::solve(&p).0 else { continue };
+        if first.is_empty() {
+            continue;
+        }
+        schools += 1;
+        // the answer, and a less fair timetable: the least fair offer for one duty taken
+        // (asked about that duty again, moving it back is fairer)
+        let j = rng.below(first.len() as u64) as usize;
+        let mut worse = first.clone();
+        let mut asks = vec![(first.clone(), rng.below(first.len() as u64) as usize), (first.clone(), j)];
+        // a parent's duty too, when there is one
+        if let Some(e) = (0..first.len()).find(|&e| p.teachers[first[e].teacher].parent) {
+            asks.push((first.clone(), e));
+        }
+        if let Some(o) = proctor::swap::offers(&p, &first, j).last() {
+            worse[j].teacher = o.teacher;
+            if let Some(e) = o.back {
+                worse[e].teacher = first[j].teacher;
+            }
+            asks.push((worse.clone(), j));
+            asks.push((worse.clone(), rng.below(first.len() as u64) as usize));
+        }
+        for (duties, i) in asks {
+            let before = cost_of(&p, &duties) as i64;
+            let d = duties[i];
+            asked += 1;
+            let mut want = Vec::new();
+            for b in (0..p.teachers.len()).filter(|&b| b != d.teacher) {
+                let mut moves = vec![None];
+                moves.extend((0..duties.len()).filter(|&e| duties[e].teacher == b).map(Some));
+                for back in moves {
+                    let mut w = duties.clone();
+                    w[i].teacher = b;
+                    if let Some(e) = back {
+                        w[e].teacher = d.teacher;
+                    }
+                    let free = !w.iter().any(|x| x.teacher == d.teacher && x.slot == d.slot);
+                    if free && check::check(&p, &w).ok() {
+                        want.push((b, back, cost_of(&p, &w) as i64 - before));
+                    }
+                }
+            }
+            let offers = proctor::swap::offers(&p, &duties, i);
+            assert!(offers.windows(2).all(|w| w[0].delta <= w[1].delta), "school {k}, duty {i}: not the fairest first\n{text}");
+            let mut got: Vec<(usize, Option<usize>, i64)> = offers.iter().map(|o| (o.teacher, o.back, o.delta)).collect();
+            got.sort_unstable();
+            want.sort_unstable();
+            assert_eq!(got, want, "school {k}, duty {i}: the offers are not the moves that keep every rule\n{text}");
+            swaps += offers.iter().filter(|o| o.back.is_some()).count();
+            covers += offers.iter().filter(|o| o.back.is_none()).count();
+            fairer += offers.iter().filter(|o| o.delta < 0).count();
+            parents += offers.iter().filter(|o| p.teachers[o.teacher].parent || p.teachers[d.teacher].parent).count();
+            none += usize::from(offers.is_empty());
+        }
+    }
+    assert!(swaps >= 100 && covers >= 100 && fairer >= 10 && parents >= 10 && none >= 1, "only {swaps} swaps, {covers} covers, {fairer} fairer, {parents} with a parent, {none} without a way: the test no longer tests them");
+    println!(
+        "swaps: {asked} duties of {schools} random schools in {:.1} s: {swaps} swaps and {covers} covers offered ({fairer} fairer, {parents} with a parent), exactly the moves the checker passes (every move tried), {none} duties nobody could take",
+        t0.elapsed().as_secs_f64()
+    );
+}
+
 /// 지난 감독: the shares checked against what they promise, without the bisection that
 /// finds them. Over random schools with earlier duties written for some teachers: each share
 /// lies between none and what the teacher can take; they add up to the teachers' posts

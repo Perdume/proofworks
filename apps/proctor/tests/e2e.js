@@ -1,6 +1,7 @@
 // End-to-end in Chromium (Playwright): open each edition of dist/ from file://, read a school
 // from an Excel workbook, check the rules, assign, change a duty by hand (a broken rule is
-// shown at once, and goes away when changed back), lock three duties and assign again (they
+// shown at once, and goes away when changed back), find who could take a duty (맞바꾸기 찾기:
+// the offers are the CLI's; a swap and a cover taken keep every rule), lock three duties and assign again (they
 // stay), download the Excel workbook, a teacher's calendar file and the work file and compare
 // the first two byte for byte with the CLI given the same problem and duties, open the work
 // file again, show the clash of the impossible school in words and apply a suggested fix,
@@ -98,7 +99,7 @@ const cli = (args) => { try { execFileSync(CLI, args, { stdio: 'pipe' }); return
     const i = await cell.getAttribute('data-edit');
     const was = await cell.textContent();
     await cell.click();
-    const sel = await page.$('#by-room select');
+    const sel = await page.waitForSelector('#by-room select');
     const own = await sel.$$eval('option', (o) => o.filter((x) => x.textContent.includes('(자기 과목)')).map((x) => x.value));
     must(own.length > 0, 'no own-subject teacher offered');
     await runBy(() => sel.selectOption(own[0]));
@@ -107,10 +108,71 @@ const cli = (args) => { try { execFileSync(CLI, args, { stdio: 'pipe' }); return
     must((await page.$$('#by-room .cell.bad')).length >= 1, 'broken cell not marked');
     await shot('edit-flagged');
     await page.click(`#by-room [data-edit="${i}"]`);
+    await page.waitForSelector('#by-room select');
     const back = await page.$eval('#by-room select', (s, name) => [...s.options].find((o) => o.textContent.split(' (')[0] === name).value, was);
     await runBy(() => page.selectOption('#by-room select', back));
     must((await page.textContent('#violations')).includes('규칙을 모두 지켜요'), 'changed back but still flagged');
     steps++;
+
+    // 4b. 맞바꾸기 찾기: a duty's offers in the editor are the CLI's (swaps, then covers, each
+    // in the fairest order); a swap taken exchanges two duties and a cover moves one, every
+    // rule still kept
+    {
+      const run = (args) => { try { return execFileSync(CLI, args, { encoding: 'utf8' }); } catch (e) { return e.stdout || ''; } };
+      // the first duty with the offers wanted, by the CLI on the page's timetable (the work file)
+      const pick = async (want) => {
+        const [wf] = await download(() => page.click('#get-work'));
+        const w = JSON.parse(fs.readFileSync(wf, 'utf8'));
+        const pj = path.join(tmp, edition + '.swap-problem.json');
+        fs.writeFileSync(pj, JSON.stringify(w.problem));
+        for (let k = 0; k < w.duties.length; k++) {
+          const out = run(['swap', pj, wf, '--duty', String(k)]).split('\n').slice(1, 41).filter(Boolean);
+          const swaps = out.filter((l) => l.includes(' (맞바꾸기')).map((l) => l.trim().split(' (맞바꾸기')[0]);
+          const covers = out.filter((l) => l.includes(' 대신 맡기')).map((l) => l.trim().split(' 대신 맡기')[0]);
+          if (want(swaps, covers)) return { k, swaps, covers };
+        }
+        throw new Error('no duty with the offers wanted');
+      };
+      const open = async (k) => {
+        await page.click(`#by-room [data-edit="${k}"]`);
+        const sel = await page.waitForSelector('#by-room select');
+        const groups = await sel.$$eval('optgroup', (g) => g.map((x) => ({ label: x.label, opts: [...x.querySelectorAll('option')].map((o) => ({ v: o.value, t: o.textContent })) })));
+        const of = (head) => groups.find((g) => g.label.startsWith(head))?.opts || [];
+        must(groups.at(-1)?.label.startsWith('직접 고르기'), 'editor groups: ' + groups.map((g) => g.label).join(' / '));
+        return { swaps: of('맞바꾸기'), covers: of('대신 맡기') };
+      };
+      const tallies = async () => {
+        const m = new Map();
+        for (const n of await page.$$eval('#by-room [data-edit]', (b) => b.map((x) => x.textContent))) m.set(n, (m.get(n) || 0) + 1);
+        return m;
+      };
+      const a = await pick((sw, cv) => sw.length > 0 && cv.length > 0);
+      const holder = await page.textContent(`#by-room [data-edit="${a.k}"]`);
+      const before = await tallies(); // with every cell a button: before the editor opens
+      const g = await open(a.k);
+      const pageSwaps = g.swaps.map((o) => o.t.split(' · ')[0]), pageCovers = g.covers.map((o) => o.t.split(' (')[0]);
+      must(JSON.stringify(pageSwaps) === JSON.stringify(a.swaps) && JSON.stringify(pageCovers) === JSON.stringify(a.covers), `offers differ from the CLI:\n  page ${pageSwaps} | ${pageCovers}\n  cli  ${a.swaps} | ${a.covers}`);
+      must(!pageSwaps.concat(pageCovers).some((t) => t.split(' ↔ ')[0] === holder), 'the holder offered their own duty');
+      // a swap: the duty to them, one of theirs to the holder, nobody's count changed
+      const taker = g.swaps[0].t.split(' ↔ ')[0];
+      await runBy(() => page.selectOption('#by-room select', g.swaps[0].v));
+      must((await page.textContent('#violations')).includes('규칙을 모두 지켜요'), 'a swap broke a rule: ' + await page.textContent('#violations'));
+      must(await page.textContent(`#by-room [data-edit="${a.k}"]`) === taker, 'the swapped duty is not the taker\'s');
+      const after = await tallies();
+      must(after.size === before.size && [...before].every(([n, c]) => after.get(n) === c), 'a swap changed someone\'s count');
+      await shot('swap');
+      // a cover: the duty to them, one more for them and one fewer for its holder
+      const b = await pick((sw, cv) => cv.length > 0);
+      const from = await page.textContent(`#by-room [data-edit="${b.k}"]`);
+      const c = await open(b.k);
+      const coverer = c.covers[0].t.split(' (')[0];
+      must(coverer === b.covers[0], `cover ${coverer}, the CLI's ${b.covers[0]}`);
+      await runBy(() => page.selectOption('#by-room select', c.covers[0].v));
+      must((await page.textContent('#violations')).includes('규칙을 모두 지켜요'), 'a cover broke a rule');
+      const last = await tallies();
+      must(last.get(coverer) === (after.get(coverer) || 0) + 1 && (last.get(from) || 0) === after.get(from) - 1, `a cover did not move one duty from ${from} to ${coverer}`);
+      steps++;
+    }
 
     // 5. lock three duties and assign again: they stay where they were
     await page.click('[data-tab=teacher]');

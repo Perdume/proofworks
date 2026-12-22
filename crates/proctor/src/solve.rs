@@ -1,7 +1,7 @@
 //! From a problem to an answer: counting checks in plain words first, then SAT with every
 //! rule assumed, then (on failure) the smallest set of rules that cannot hold together with
 //! a DRAT proof that they cannot, or (on success) MaxSAT for the fair shares (and, where it
-//! stops short of a proof, a few teachers' places at a time solved again: [`improve`]) and
+//! stops short of a proof, a few teachers' places at a time solved again: `improve`) and
 //! the room matching of stage 2.
 
 use std::collections::BTreeMap;

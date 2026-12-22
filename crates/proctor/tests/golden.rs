@@ -147,6 +147,9 @@ fn cases() -> Vec<(&'static str, Vec<u8>, String)> {
         ("solve", year.clone().into_bytes(), String::new()),
         ("xlsx", format!("{{\"problem\":{year},\"duties\":{year_duties},\"title\":\"한 해 누적\"}}").into_bytes(), String::new()),
         ("read", "이름\t과목\t지난 감독\n김하늘\t국어\t2+1\n이바다\t수학\t\n".as_bytes().to_vec(), String::new()),
+        // 맞바꾸기 찾기: who could take a duty, on the first timetable and on the year's
+        ("offers", with(",\"duty\":5").into_bytes(), String::new()),
+        ("offers", format!("{{\"problem\":{year},\"duties\":{year_duties},\"duty\":0}}").into_bytes(), String::new()),
     ]
 }
 

@@ -13,6 +13,7 @@ usage:
   proctor solve PROBLEM.json [--seed N] [--effort N] [--polls N] [--json] [FILES]
   proctor solve PROBLEM.json --from PREVIOUS.json [--was OLD.json] [--json] [FILES]
   proctor check PROBLEM.json DUTIES.json [FILES]
+  proctor swap PROBLEM.json DUTIES.json --duty N
   proctor read FILE [--kind timetable|teachers|rooms|uses|parents]
   proctor template OUT.xlsx
 
@@ -39,6 +40,9 @@ solve prints each teacher's duties and every rule checked, or the rules that can
 together (exit 0 assigned, 1 clash, 3 out of time). DUTIES.json is solve --json output
 (or any {\"duties\": [{\"slot\": 0, \"place\": 3, \"role\": \"chief\", \"teacher\": 5}, ...]});
 check exits 0 when every rule holds.
+swap (맞바꾸기 찾기) lists who could take duty N (from 0, in DUTIES.json's order) off its
+holder's hands, leaving them free in that period, with every rule kept: someone free then
+covers it, or takes it and hands back one of their own duties (\u{2194}), the fairest first.
 --from changes the timetable PREVIOUS.json as little as possible (바뀐 곳만 고치기: after the
 rota went out, a teacher is away or leaves the list): the fewest places changed first, then
 the fairest shares; it prints the posts that changed hands. PREVIOUS.json is a work file
@@ -59,14 +63,14 @@ options:
   -V, --version  print the version
 
 exit status: solve 0 assigned, 1 the rules clash, 3 out of time; check 0 every rule
-holds, 1 not; 2 usage or input error";
+holds, 1 not; swap 0 a way found, 1 none; 2 usage or input error";
 
 /// Long options any command accepts; anything else starting with `--` is a usage error.
 /// Those in [`VALUED`] take a value.
-const KNOWN: &[&str] = &["--seed", "--effort", "--polls", "--json", "--xlsx", "--ics", "--title", "--kind", "--teacher", "--stamp", "--from", "--was"];
+const KNOWN: &[&str] = &["--seed", "--effort", "--polls", "--json", "--xlsx", "--ics", "--title", "--kind", "--teacher", "--stamp", "--from", "--was", "--duty"];
 
 /// Options that take a value: the next argument, or `--name=value`.
-const VALUED: &[&str] = &["--seed", "--effort", "--polls", "--xlsx", "--ics", "--title", "--kind", "--teacher", "--stamp", "--from", "--was"];
+const VALUED: &[&str] = &["--seed", "--effort", "--polls", "--xlsx", "--ics", "--title", "--kind", "--teacher", "--stamp", "--from", "--was", "--duty"];
 
 /// The options given (with their values) and the operands.
 fn args() -> (Vec<(String, Option<String>)>, Vec<String>) {
@@ -179,6 +183,41 @@ fn previous(path: &str, was: Option<&str>) -> Result<Json, String> {
     })
 }
 
+/// 맞바꾸기 찾기: the ways to take duty `k` off its holder's hands, a line each.
+fn offers(problem: &Json, duties: &Json, k: usize) -> Result<(String, bool), String> {
+    let p = proctor::problem::from_json(problem)?;
+    let duties = proctor::duties_from(duties, &p)?;
+    let d = *duties.get(k).ok_or_else(|| format!("--duty {k}: there are {} duties (from 0)", duties.len()))?;
+    let tally = proctor::check::check(&p, &duties).tally;
+    let name = |t: usize| if p.teachers[t].parent { format!("{}(학부모)", p.teachers[t].name) } else { p.teachers[t].name.clone() };
+    let fair = |delta: i64| match delta.signum() {
+        -1 => ", 더 고르게",
+        1 => ", 덜 고르게",
+        _ => "",
+    };
+    let list = proctor::swap::offers(&p, &duties, k);
+    let mut out = format!("{} {} {}: ", p.slot_label(d.slot), proctor::duty_cell(&p, &d), name(d.teacher));
+    if list.is_empty() {
+        out.push_str("규칙을 모두 지키며 맡길 수 있는 선생님이 없어요\n");
+        return Ok((out, false));
+    }
+    out.push_str(&format!("바꿀 수 있는 방법 {}가지 (고르게 나뉜 것부터)\n", list.len()));
+    for o in &list {
+        let b = name(o.teacher);
+        match o.back {
+            Some(e) => {
+                let e = duties[e];
+                out.push_str(&format!("  {b} \u{2194} {} {} (맞바꾸기{})\n", p.slot_label(e.slot), proctor::duty_cell(&p, &e), fair(o.delta)));
+            }
+            None => {
+                let (x, y) = (tally[o.teacher].count, tally[d.teacher].count);
+                out.push_str(&format!("  {b} 대신 맡기 ({b} {x}\u{2192}{}번, {} {y}\u{2192}{}번{})\n", x + 1, name(d.teacher), y - 1, fair(o.delta)));
+            }
+        }
+    }
+    Ok((out, true))
+}
+
 /// The posts that changed hands (바뀐 곳만 고치기), a line each.
 fn changes(problem: &Json, res: &Json) -> Result<String, String> {
     let p = proctor::problem::from_json(problem)?;
@@ -228,7 +267,7 @@ fn run() -> Result<u8, String> {
     let (flags, pos) = args();
     let flag = |k: &str| flags.iter().rev().find(|(a, _)| a == k).and_then(|(_, v)| v.clone());
     let has = |k: &str| flags.iter().any(|(a, _)| a == k);
-    let Some(cmd) = pos.first().cloned() else { cli::usage_error("a command is needed (solve, check, read, template)") };
+    let Some(cmd) = pos.first().cloned() else { cli::usage_error("a command is needed (solve, check, swap, read, template)") };
     let pos = &pos[1..];
     match cmd.as_str() {
         "solve" => {
@@ -324,6 +363,15 @@ fn run() -> Result<u8, String> {
             print!("{}", report(&res));
             write_files(&flag, &p, &json::parse(&p)?, dj.get("duties").unwrap_or(&dj))?;
             Ok(if res.get("ok").and_then(Json::as_bool) == Some(true) { 0 } else { 1 })
+        }
+        "swap" => {
+            let (Some(pp), Some(dp)) = (pos.first(), pos.get(1)) else { return Err("swap needs PROBLEM.json DUTIES.json --duty N".into()) };
+            let k: usize = flag("--duty").ok_or("swap needs --duty N (the duty, from 0)")?.parse().map_err(|_| "--duty: a number (the duty, from 0)")?;
+            let problem = json::parse(&String::from_utf8(read(pp)?).map_err(|_| format!("{pp}: not UTF-8"))?).map_err(|e| format!("{pp}: {e}"))?;
+            let dj = json::parse(&String::from_utf8(read(dp)?).map_err(|_| format!("{dp}: not UTF-8"))?).map_err(|e| format!("{dp}: {e}"))?;
+            let (text, any) = offers(&problem, dj.get("duties").unwrap_or(&dj), k)?;
+            print!("{text}");
+            Ok(if any { 0 } else { 1 })
         }
         "read" => {
             let path = pos.first().ok_or("read needs FILE")?;

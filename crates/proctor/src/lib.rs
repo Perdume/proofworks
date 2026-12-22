@@ -22,6 +22,8 @@
 //! as fairly as can be ([`model`] keeps each place by a soft clause heavier than all the fair
 //! shares together; [`rooms`] keeps each teacher in their room), and the answer lists the
 //! posts that changed hands ([`change_list`]).
+//! - [`swap`]: 맞바꾸기 찾기, who could take one duty off a teacher's hands (cover it, or
+//!   swap one of theirs) with every rule kept, the fairest first.
 //! - [`export`]: the timetables as an Excel workbook (by teacher, by room) and each
 //!   teacher's duties as a calendar file (.ics).
 //!
@@ -37,6 +39,7 @@ pub mod problem;
 pub mod read;
 pub mod rooms;
 pub mod solve;
+pub mod swap;
 pub mod text;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
@@ -79,6 +82,7 @@ pub fn frame(o: &Output) -> Vec<u8> {
 /// | `prepare` | problem JSON | the problem as read (slots, posts, fair shares) and clashes found by counting |
 /// | `solve` | problem JSON | the duties and the checks, or the clashing rules; with `from` (a timetable to change as little as possible) also what changed |
 /// | `check` | `{problem, duties}` | checks of a (hand-edited) timetable; what changed when the problem has `from` |
+/// | `offers` | `{problem, duties, duty}` | 맞바꾸기 찾기: who could take duty `duty` (an index) with every rule kept, covering it or handing one of theirs back, and the change in the shares' cost ([`swap::offers`]) |
 /// | `xlsx` | `{problem, duties, title}` | the timetables as `.xlsx` |
 /// | `ics` | `{problem, duties, teacher, stamp}` | one teacher's `.ics`, or all in a `.zip` |
 pub fn run(op: &str, input: &[u8], opts: &[u8]) -> Output {
@@ -120,6 +124,25 @@ pub fn run(op: &str, input: &[u8], opts: &[u8]) -> Output {
                 changes_json(&mut m, &p, &duties);
             }
             m.push('}');
+            Ok(Output { meta: m, data: Vec::new() })
+        }),
+        "offers" => with_json(input, |j| {
+            let p = problem::from_json(j.get("problem").ok_or("problem이 없어요")?)?;
+            let duties = duties_from(j.get("duties").ok_or("duties가 없어요")?, &p)?;
+            let k = j.get("duty").and_then(Json::as_usize).ok_or("duty(바꿀 감독의 번호)가 없어요")?;
+            if k >= duties.len() {
+                return Err(format!("duty {k}: 감독은 {}개예요", duties.len()));
+            }
+            let r = check::check(&p, &duties);
+            let mut m = format!("{{\"duty\":{k},\"ok\":{},\"cost\":{},\"offers\":[", r.ok(), swap::cost(&p, &r.tally));
+            for (i, o) in swap::offers(&p, &duties, k).iter().enumerate() {
+                if i > 0 {
+                    m.push(',');
+                }
+                let back = o.back.map_or_else(|| "null".to_string(), |e| e.to_string());
+                m.push_str(&format!("{{\"teacher\":{},\"back\":{back},\"delta\":{}}}", o.teacher, o.delta));
+            }
+            m.push_str("]}");
             Ok(Output { meta: m, data: Vec::new() })
         }),
         "xlsx" => with_json(input, |j| {

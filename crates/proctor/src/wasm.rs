@@ -1,7 +1,7 @@
 //! WebAssembly exports (the only module with unsafe code).
 //!
 //! - `mem_alloc(len) -> ptr`, `mem_free(ptr, len)`: byte buffers (align 1);
-//! - `op_read`, `op_template`, `op_prepare`, `op_solve`, `op_check`, `op_xlsx`, `op_ics`
+//! - `op_read`, `op_template`, `op_prepare`, `op_solve`, `op_check`, `op_offers`, `op_xlsx`, `op_ics`
 //!   `(in_ptr, in_len, opt_ptr, opt_len) -> u64`:
 //!   the result buffer's pointer in the high 32 bits and its length in the low
 //!   32 bits; the buffer is `[u32 LE: JSON length][JSON][bytes]` and the caller
@@ -87,6 +87,12 @@ pub extern "C" fn op_solve(ip: *const u8, il: usize, op_: *const u8, ol: usize) 
 #[unsafe(no_mangle)]
 pub extern "C" fn op_check(ip: *const u8, il: usize, op_: *const u8, ol: usize) -> u64 {
     op("check", ip, il, op_, ol)
+}
+
+/// 맞바꾸기 찾기: who could take one duty (see [`crate::swap::offers`]).
+#[unsafe(no_mangle)]
+pub extern "C" fn op_offers(ip: *const u8, il: usize, op_: *const u8, ol: usize) -> u64 {
+    op("offers", ip, il, op_, ol)
 }
 
 /// The timetables as an Excel file (see [`crate::export::xlsx`]).

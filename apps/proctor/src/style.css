@@ -202,3 +202,4 @@ table.tt tr.grade td{background:var(--ice);color:var(--soft);font-size:13px;text
   .cell.locked::after,.post .pin{display:none}
   .fairlist{border:0}
 }
+.cell.busy{opacity:.55;cursor:progress}

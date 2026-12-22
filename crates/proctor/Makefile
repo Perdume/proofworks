@@ -38,6 +38,10 @@
 #              - 300 random schools of 6 to 60 teachers (3,000 in verify-full), and a third as
 #                many with a seating's rooms and a third as many with parent proctors: every
 #                answer checked, cost recomputed, same seed same JSON
+#              - 맞바꾸기 찾기: half as many random schools (plain, seated, with parents), duties
+#                drawn from each answer and from a less fair timetable: the offers are exactly
+#                the moves (anyone covering, or swapping any of their duties) the checker passes
+#                that leave the holder free then, each cost change recomputed, fairest first
 #              - the three fixture schools: 여유 (roomy) and 빠듯 (tight) assigned, checked
 #                and proven fairest; 불가능 (impossible) refused in words
 #              - locks kept, hand edits re-checked, a previous timetable read by number
@@ -58,10 +62,12 @@
 # verify-full (needs require('playwright') with Chromium):
 #   long       the tiny and random gates at 20 and 10 times the size
 #   e2e        apps/proctor/tests/e2e.js opens both pages from disk: an Excel workbook,
-#              the rule check, an assignment, a hand edit flagged and undone, three locks
-#              kept through a re-assignment, the template, Excel and calendar downloads
-#              equal to the CLI byte for byte, the work file opened again, the impossible
-#              school explained and fixed with the suggested buttons, a pasted list, parent
+#              the rule check, an assignment, a hand edit flagged and undone, a duty's
+#              맞바꾸기 and 대신 맡기 offers equal to the CLI's swap (one of each taken: every
+#              rule kept, a swap leaves every count as it was), three locks kept through a
+#              re-assignment, the template, Excel and calendar downloads equal to the CLI
+#              byte for byte, the work file opened again, the impossible school explained
+#              and fixed with the suggested buttons, a pasted list, parent
 #              proctors pasted and given 부감독 posts only (Excel equal to the CLI), then a
 #              teacher away for a day fixed by 바뀐 곳만 고치기 (the posts that changed listed
 #              and marked, Excel with its sheet of changes equal to the CLI), then the work
@@ -88,7 +94,7 @@ hygiene:
 test:
 	@mkdir -p $(ROOT)/target
 	@$(CARGO) test -q --release -p proctor -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -E '^\.*((tiny|random|seated|parents|repair|shares|year|mutated|golden|cut short):|fixture )' $(LOG) | cut -c1-260 | sed 's/^\.*/proctor: /'
+	@grep -E '^\.*((tiny|random|seated|parents|repair|shares|year|swaps|mutated|golden|cut short):|fixture )' $(LOG) | cut -c1-260 | sed 's/^\.*/proctor: /'
 	@echo "proctor: cargo test ok ($$(grep -c '^test result: ok' $(LOG)) suites: gate, io, golden, unit)"
 
 wasm:

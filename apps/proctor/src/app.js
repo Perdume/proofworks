@@ -647,6 +647,12 @@ function changeWords() {
   const n = S.changes.length;
   return n ? `나눠 준 배정에서 감독 ${n}자리만 바꿨어요 (알릴 사람 ${changePeople()}명)` : '나눠 준 배정과 같아요 (바뀐 곳 없음)';
 }
+/** A post in words: `2-3 정`, `2-3` (one proctor), `1층 복도`. */
+function postName(slot, place, role) {
+  const p = S.info.places[place];
+  const two = p.kind !== 'hall' && (p.uses ? (p.uses[slot]?.assistant || 0) > 0 : p.assistant > 0);
+  return two ? `${p.name} ${role === 'chief' ? '정' : '부'}` : p.name;
+}
 /** The list of posts that changed hands, under the facts. */
 function renderChanges() {
   const box = $('changes');
@@ -655,9 +661,7 @@ function renderChanges() {
   const info = S.info;
   box.querySelector('summary').textContent = `바뀐 곳 ${S.changes.length}자리 · 알릴 사람 ${changePeople()}명`;
   box.querySelector('ul').innerHTML = S.changes.map((c) => {
-    const p = info.places[c.place];
-    const role = p.kind === 'hall' ? '' : (p.uses ? (p.uses[c.slot]?.assistant || 0) > 0 : p.assistant > 0) ? ` ${c.role === 'chief' ? '정' : '부'}` : '';
-    return `<li>${esc(info.slots[c.slot].label)} ${esc(p.name)}${role}: ${esc(holder(c.before, c.gone))} → <b>${esc(holder(c.after))}</b></li>`;
+    return `<li>${esc(info.slots[c.slot].label)} ${esc(postName(c.slot, c.place, c.role))}: ${esc(holder(c.before, c.gone))} → <b>${esc(holder(c.after))}</b></li>`;
   }).join('');
 }
 
@@ -669,7 +673,7 @@ function renderResult() {
   for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === S.tab));
   $('by-teacher').hidden = S.tab !== 'teacher'; $('by-room').hidden = S.tab !== 'room'; $('fair').hidden = S.tab !== 'fair';
   $('edit-hint').textContent = S.tab === 'teacher' ? '감독 칸을 누르면 📌 고정해요. 고정한 칸은 다시 배정해도 그대로예요.'
-    : S.tab === 'room' ? '이름을 누르면 다른 선생님으로 바꿀 수 있어요(그 시간에 다른 곳에 있던 분이면 서로 바꿔요). 바꾸면 바로 규칙을 다시 확인해요. 📌는 고정이에요.' : '';
+    : S.tab === 'room' ? '이름을 누르면 그 감독을 맡을 수 있는 선생님이 나와요: 맞바꾸기(그 시간은 비고 다른 감독을 맡음)와 대신 맡기, 규칙을 모두 지키는 것만 고르게 나뉜 순서로요. 직접 골라도 되고(그 시간에 다른 곳에 있던 분이면 서로 바꿔요), 바꾸면 바로 규칙을 다시 확인해요. 📌는 고정이에요.' : '';
   const title = $('title').value || S.title || '시험 감독 배정표';
   $('print-title').textContent = `${title} · ${S.tab === 'room' ? '고사실별' : S.tab === 'fair' ? '감독 횟수' : '교사별'}`;
   const bad = new Set((S.check?.violations || []).map((v) => `${v.slot}|${v.teacher}`));
@@ -796,11 +800,41 @@ async function recheck() {
   renderResult();
   bump();
 }
-function openEditor(btn) {
+// 맞바꾸기 찾기: the ways to take a duty off its holder's hands, leaving them free in its
+// period, with every rule kept (the engine runs each through the checker), fairest first
+async function offersFor(i) {
+  try {
+    const r = await Promise.race([call('offers', { problem: problem(), duties: S.duties, duty: i }), new Promise((ok) => setTimeout(() => ok(null), 4000))]);
+    return r ? r.meta.offers : null;
+  } catch { return null; }
+}
+const OFFERS_SHOWN = 40;
+async function openEditor(btn) {
   const i = +btn.dataset.edit;
-  const d = S.duties[i], info = S.info;
+  const duties = S.duties, d = duties[i], info = S.info;
   const s = info.slots[d.slot];
+  btn.disabled = true;
+  btn.classList.add('busy');
+  const offers = await offersFor(i);
+  // the timetable changed meanwhile (a search ended): this cell is gone
+  if (S.duties !== duties || !document.body.contains(btn)) return;
   const busy = new Map(S.duties.filter((x) => x.slot === d.slot).map((x) => [x.teacher, x]));
+  const names = info.teachers.map((t) => t.name + (t.parent ? '(학부모)' : ''));
+  const mark = (delta) => (delta < 0 ? ' · 더 고르게' : delta > 0 ? ' · 덜 고르게' : '');
+  const shown = (offers || []).slice(0, OFFERS_SHOWN);
+  const swaps = shown.map((o, k) => [o, k]).filter(([o]) => o.back !== null);
+  const covers = shown.map((o, k) => [o, k]).filter(([o]) => o.back === null);
+  const count = (t) => S.check?.tally?.[t]?.count ?? 0;
+  const swapGroup = swaps.length ? `<optgroup label="맞바꾸기: ${esc(names[d.teacher])}은(는) 이 시간이 비고 그 감독을 맡아요">` + swaps.map(([o, k]) => {
+    const e = S.duties[o.back];
+    return `<option value="o${k}">${esc(names[o.teacher])} ↔ ${esc(info.slots[e.slot].label)} ${esc(postName(e.slot, e.place, e.role))}${mark(o.delta)}</option>`;
+  }).join('') + '</optgroup>' : '';
+  const coverGroup = covers.length ? `<optgroup label="대신 맡기: 맡는 횟수가 하나씩 바뀌어요">` + covers.map(([o, k]) => `<option value="o${k}">${esc(names[o.teacher])} (${count(o.teacher)}→${count(o.teacher) + 1}번)${mark(o.delta)}</option>`).join('') + '</optgroup>' : '';
+  // the group with the fairest offer first (a swap when as fair)
+  const coverFirst = covers.length > 0 && (!swaps.length || covers[0][0].delta < swaps[0][0].delta);
+  const head = offers === null ? ''
+    : !offers.length ? `<optgroup label="${esc(names[d.teacher])} 대신 맡을 수 있는 선생님"><option disabled>규칙을 모두 지키며 맡을 수 있는 선생님이 없어요</option></optgroup>`
+    : coverFirst ? coverGroup + swapGroup : swapGroup + coverGroup;
   const opts = info.teachers.map((t, ti) => {
     let why = '';
     if (t.parent && t.off.includes(d.slot)) why = ' (학부모, 오지 않는 시간)';
@@ -812,7 +846,7 @@ function openEditor(btn) {
     return `<option value="${ti}"${ti === d.teacher ? ' selected' : ''}>${esc(t.name)}${why}</option>`;
   }).join('');
   const sel = document.createElement('select');
-  sel.innerHTML = opts;
+  sel.innerHTML = head ? `${head}<optgroup label="직접 고르기 (바꾸면 규칙을 다시 확인해요)">${opts}</optgroup>` : opts;
   sel.setAttribute('aria-label', `${s.label} ${info.places[d.place].name} 감독 바꾸기`);
   btn.replaceWith(sel);
   sel.focus();
@@ -820,6 +854,14 @@ function openEditor(btn) {
   const done = async () => {
     if (closed) return;
     closed = true;
+    if (sel.value.startsWith('o')) {
+      // an offer keeps every rule (locks included): the duty, and the one handed back
+      const o = shown[+sel.value.slice(1)], a = d.teacher;
+      d.teacher = o.teacher;
+      if (o.back !== null) S.duties[o.back].teacher = a;
+      await recheck();
+      return;
+    }
     const t = +sel.value;
     if (t !== d.teacher) {
       const other = S.duties.find((x) => x.slot === d.slot && x.teacher === t);
