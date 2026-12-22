@@ -15,7 +15,8 @@ many depth-3 cubes are closed (solved themselves, or their depth-2 parent is) an
 open ones per parent.
 --solve M: also re-solve the cover and the M fastest UNSAT lines with CaDiCaL (LRAT) and check the proofs
 with lrat-check ($CADICAL, $LRAT_CHECK; defaults /tmp/cadical/build/cadical,
-/tmp/drat-trim/lrat-check).
+/tmp/drat-trim/lrat-check). A record without a verified cover line fails: closed cubes prove
+nothing about the cases they may miss.
 
 --write-open FILE: write the open cubes as a cubes.txt for run_cubes.sh (to resume).
 
@@ -164,7 +165,10 @@ def main():
                 us = units_of(lists[3][i], k, N)
                 f.write(f"{j} {colstr(lists[3][i])} | " + " ".join(map(str, us)) + "\n")
         print(f"wrote the {len(open3)} open cubes to {sys.argv[sys.argv.index('--write-open') + 1]}")
-    if solve:
+    if solve and cover is None:
+        print("FAIL cover: the record has no verified proof that the cubes cover every case")
+        fail += 1
+    elif solve:
         cadical = os.environ.get("CADICAL", "/tmp/cadical/build/cadical")
         lrat = os.environ.get("LRAT_CHECK", "/tmp/drat-trim/lrat-check")
         for secs, split, i, base in sorted(work, key=lambda w: w[0])[: solve + (cover is not None)]:

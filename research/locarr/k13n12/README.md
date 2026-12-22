@@ -17,8 +17,8 @@ the Lean library `lean/Locarr` (pull request #448) derives both sizes from it: i
 
 [`results.tsv`](results.tsv) has one line per solved piece; `make verify.locarr` (targets
 `exact` and `cubes`) regenerates everything below, checks every hash in it and fails on an
-open cube, and `make -C crates/locarr verify-full` re-solves the cover and the five fastest
-cubes and re-checks their LRAT proofs.
+open cube or without a verified cover proof, and `make -C crates/locarr verify-full` re-solves
+the cover and the five fastest cubes and re-checks their LRAT proofs.
 
 - **Base formulas.** `encode_la.py 13 12` (plain: 460,308 variables, 965,203 clauses,
   SHA-256 `ce0cf35bedbb872d…`) and `encode_la.py 13 12 --minrow` (465,404 variables,

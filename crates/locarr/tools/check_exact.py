@@ -14,8 +14,9 @@ A claim whose solver column is "cubes=<record>" was proved by cube and conquer o
 --minrow formula (research/locarr/RESULTS.md section 5 gives the normal form that makes it
 equivalent): its cnf_sha256 is that of encode_la.py k N --minrow, and the record (a
 research/locarr/check_cubes.py file, path relative to the repository root) must have the
-same k, N and base hash and pass check_cubes.py with no open cube. --solve re-solves the
-cover and five cubes of the record (check_cubes.py --solve 5) instead of the whole formula.
+same k, N and base hash and pass check_cubes.py with no open cube and with an LRAT-verified
+proof that the cubes cover every case. --solve re-solves the cover and five cubes of the
+record (check_cubes.py --solve 5) instead of the whole formula.
 
 usage: check_exact.py claims.tsv encode_la.py [--solve]
 """
@@ -28,7 +29,7 @@ import time
 
 
 def check_cube_claim(k, n, result, sha, record, encoder, cnf, solve):
-    """A cube-and-conquer claim: minrow formula hash, record header, no open cube."""
+    """A cube-and-conquer claim: minrow formula hash, record header, no open cube, cover proved."""
     subprocess.run([sys.executable, encoder, str(k), str(n), "--minrow", "-o", cnf], check=True)
     got = hashlib.sha256(open(cnf, "rb").read()).hexdigest()
     os.remove(cnf)
@@ -46,11 +47,13 @@ def check_cube_claim(k, n, result, sha, record, encoder, cnf, solve):
     checker = os.path.join(os.path.dirname(os.path.abspath(encoder)), "check_cubes.py")
     out = subprocess.run([sys.executable, checker, record] + (["--solve", "5"] if solve else []),
                          capture_output=True, text=True)
-    if out.returncode != 0 or " open: 0 of " not in out.stdout:
+    # closed cubes refute only the cases they list; the cover proof says that there is no other case
+    needed = [" open: 0 of ", "cover proof: UNSAT, LRAT verified"]
+    if out.returncode != 0 or any(s not in out.stdout for s in needed):
         print(out.stdout + out.stderr)
-        print(f"FAIL k={k} N={n}: the cube record does not refute every cube")
+        print(f"FAIL k={k} N={n}: the cube record is not a proof: it needs every cube closed and the cover verified")
         return 1
-    how = "cover and 5 cubes re-solved, LRAT re-checked" if solve else "every cube closed"
+    how = "cover and 5 cubes re-solved, LRAT re-checked" if solve else "every cube closed, cover proof on record"
     print(f"ok   k={k} N={n} {result}: minrow CNF {sha[:16]} matches; cube record: {how}")
     return 0
 

@@ -9,9 +9,9 @@ CERTS := $(sort $(wildcard catalog/*/*.la))
 TMP := $(or $(TMPDIR),/tmp)/locarr-gate
 RESEARCH := ../../research/locarr
 
-.PHONY: verify verify-full build wasm no-unsafe test catalog records bounds exact cubes determinism cli-demo exact-full cubes-full
+.PHONY: verify verify-full build wasm no-unsafe test catalog records bounds exact cubes cubes-test determinism cli-demo exact-full cubes-full
 
-verify: build no-unsafe wasm test catalog records bounds exact cubes determinism cli-demo
+verify: build no-unsafe wasm test catalog records bounds exact cubes cubes-test determinism cli-demo
 	@echo "locarr: all quick gates passed"
 
 build:
@@ -48,7 +48,8 @@ bounds: build
 # Gate 6: exact claims: the CNF that the claim is about is regenerated from
 # research/locarr/encode_la.py and must hash to the recorded SHA-256 (seconds).
 # verify-full re-solves it and re-checks the DRAT proof with drat-trim. A cube-and-conquer
-# claim (k = 13, N = 12) also runs check_cubes.py on its record and needs no open cube.
+# claim (k = 13, N = 12) also runs check_cubes.py on its record and needs no open cube and
+# a verified proof that the cubes cover every case.
 exact:
 	@$(PY) tools/check_exact.py catalog/exact/claims.tsv $(RESEARCH)/encode_la.py
 
@@ -58,6 +59,11 @@ exact:
 # verify-full re-solves the cover formula and the fastest cubes and re-checks their LRAT proofs.
 cubes:
 	@$(PY) $(RESEARCH)/check_cubes.py $(RESEARCH)/k13n12/results.tsv
+
+# Gate 6c: the checkers of gates 6 and 6b refuse a record without the cover proof or with an
+# open cube (the k = 13 record without its cover line, and a small record of k = 7, N = 8).
+cubes-test:
+	@$(PY) tools/test_check_exact.py
 
 # Gate 7: same seed and budget give a byte-identical array (1 and 3 threads).
 determinism: build

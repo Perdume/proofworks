@@ -136,8 +136,10 @@ definition, 10,000 planted faults for `locate`, determinism), every
 certificate in `catalog/` through both checkers, `records.toml` (each record
 certified and strictly below its cited size), the bounds table
 (`research/locarr/bounds.tsv`) against certificates and `locarr bound`, the
-CNF hashes of the exact claims, the k = 13, N = 12 cube record (every hash, no open cube),
-byte-identical `gen` output, and a gen -> planted fault -> locate run.
+CNF hashes of the exact claims, the k = 13, N = 12 cube record (every hash, no open cube,
+a verified proof that the cubes cover every case; `tools/test_check_exact.py` tests that a
+record lacking either is refused), byte-identical `gen` output, and a gen -> planted
+fault -> locate run.
 `make verify-full` also re-solves every exact claim with kissat and checks the
 DRAT proof with drat-trim, and re-solves the cube cover and five cubes with
 CaDiCaL and checks their LRAT proofs.
