@@ -287,7 +287,9 @@ pub fn left_out(cols: &[Option<Column>], cells: &[&str]) -> Vec<(usize, Option<u
         }
         match cols.get(i).copied().flatten() {
             None => out.push((i, None)),
-            Some(Column::Phone(_) | Column::Email | Column::Address(_) | Column::Url | Column::Note | Column::Groups) => {}
+            Some(
+                Column::Phone(_) | Column::Email | Column::Address(_) | Column::Url | Column::Note | Column::Groups,
+            ) => {}
             Some(col) => match once.iter().find(|(c, _)| *c == col) {
                 None => once.push((col, i)),
                 Some((_, first)) if cells[*first].trim() != v.trim() => out.push((i, Some(*first))),

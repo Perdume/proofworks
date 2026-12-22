@@ -87,8 +87,7 @@ fn check_contact(seed: u64, cards: &NewCards, want: &NewContact, got: &vcardkit:
         .map(|(k, a)| (String::from(if *k == AddressKind::Home { "HOME" } else { "WORK" }), multi_line(a)))
         .filter(|(_, a)| !a.is_empty())
         .collect();
-    let got_addresses: Vec<(String, String)> =
-        got.adrs.iter().map(|a| (a.types.join(","), a.street.clone())).collect();
+    let got_addresses: Vec<(String, String)> = got.adrs.iter().map(|a| (a.types.join(","), a.street.clone())).collect();
     assert_eq!(got_addresses, addresses, "seed {seed}");
     let bday = want.birthday.map(|b| if cards.version == Version::V40 { b.basic() } else { b.extended() });
     assert_eq!(got.bday, bday, "seed {seed}");

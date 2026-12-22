@@ -267,7 +267,8 @@ fn cp949_that_is_valid_utf8_goes_to_the_decoder() {
         assert_eq!(findings_text(&r), "high not-utf8 3 1\n");
     }
     // Text that is UTF-8 stays as it is, whatever its accents and signs.
-    let names = ["José Núñez", "Müller", "Dương Thị Ánh", "Đỗ Phương", "홍창호", "é", "öö", "···", "25° ± 1°", "£½ · ß", "ȫ ȣ"];
+    let names =
+        ["José Núñez", "Müller", "Dương Thị Ánh", "Đỗ Phương", "홍창호", "é", "öö", "···", "25° ± 1°", "£½ · ß", "ȫ ȣ"];
     for name in names {
         let r = vcardkit::read_with(&card(name.as_bytes()), &decode);
         assert_eq!(r.contacts[0].full_name.as_deref(), Some(name));

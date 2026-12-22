@@ -127,7 +127,7 @@ fn several_columns_of_one_kind() {
     assert_eq!((c.full_name.as_deref(), c.title.as_deref()), (Some("홍길동"), Some("교사")));
     assert_eq!(c.org, ["가람초등학교"]);
     assert_eq!((c.bday.as_deref(), c.uid.as_deref()), (Some("1990-05-15"), Some("hong-1")));
-    println!("table: 2 columns each of numbers, addresses, links, notes, groups kept; the first of names, birthdays, ...");
+    println!("table: numbers, addresses, links, notes, groups of 2 columns kept; the first of names, birthdays, ...");
 }
 
 #[test]

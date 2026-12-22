@@ -366,7 +366,9 @@ fn make(args: Vec<String>) -> ExitCode {
         if c.is_none() && !h.is_empty() {
             let why = match h.as_str() {
                 "번호" => " (row numbers? name it 전화번호 if it holds phone numbers)",
-                _ if vcardkit::is_lunar_birthday(&h) => " (BDAY is a solar date; a lunar one would show on the wrong day)",
+                _ if vcardkit::is_lunar_birthday(&h) => {
+                    " (BDAY is a solar date; a lunar one would show on the wrong day)"
+                }
                 _ => "",
             };
             eprintln!("vcardkit: {path}: column '{h}' is not used{why}");
