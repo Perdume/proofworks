@@ -62,11 +62,15 @@ const DATA_GO_KR: &[(u32, &str, &str)] = &[
     (
         1,
         "APPLICATION_ERROR",
-        "제공기관 서버의 애플리케이션 오류예요. 잠시 뒤 다시 요청하고, 계속되면 제공기관에 문의해 주세요",
+        "서버에서 예상하지 못한 오류가 났어요. 잠시 뒤 다시 요청하고, 계속되면 공공데이터 활용지원센터나 제공기관에 문의해 주세요",
     ),
     (2, "DB_ERROR", "제공기관 데이터베이스 오류예요. 잠시 뒤 다시 요청해 주세요"),
     (3, "NODATA_ERROR", "조건에 맞는 데이터가 없어요"),
-    (4, "HTTP_ERROR", "제공기관 서버와 통신하지 못했어요(HTTP 오류). 잠시 뒤 다시 요청해 주세요"),
+    (
+        4,
+        "HTTP_ERROR",
+        "받지 않는 방식의 요청이거나, 제공기관의 응답을 처리하지 못했어요(HTTP 오류). 요청 방식(GET·POST)과 요청 주소를 확인하고, 맞으면 잠시 뒤 다시 요청해 주세요",
+    ),
     (5, "SERVICETIME_OUT", "제공기관 서버가 제때 응답하지 않았어요. 잠시 뒤 다시 요청해 주세요"),
     (5, "SERVICETIMEOUT_ERROR", "제공기관 서버가 제때 응답하지 않았어요. 잠시 뒤 다시 요청해 주세요"),
     (
@@ -126,14 +130,18 @@ const DATA_GO_KR: &[(u32, &str, &str)] = &[
     (99, "UNKNOWN_ERROR", "알 수 없는 오류예요. 잠시 뒤 다시 요청하고, 계속되면 제공기관에 문의해 주세요"),
 ];
 
-const SEOUL: &[(&str, &str)] = &[
+/// Codes of 서울 열린데이터광장, and of NEIS and 열린국회정보 (NEIS's message list,
+/// selectOpenApiMeta.do, 2026-12-22), where they differ from other `ERROR-` ones.
+const PORTALS: &[(&str, &str)] = &[
     ("INFO-100", "인증키가 유효하지 않아요. 서울 열린데이터광장에서 발급한 인증키를 확인해 주세요"),
     ("INFO-300", "관리자가 이 인증키의 사용을 제한했어요"),
+    ("ERROR-290", "인증키가 유효하지 않아요. API를 제공하는 포털에서 발급받은 인증키를 빠짐없이 넣었는지 확인해 주세요"),
+    ("ERROR-337", "하루 요청 한도를 넘었어요. 오늘은 더 요청할 수 없으니 내일 다시 요청해 주세요"),
 ];
 
 const OTHER: &str = "API가 데이터 대신 오류를 돌려줬어요. 아래 메시지와 활용 가이드의 오류 코드를 확인해 주세요";
 
-/// What an error code or name means: data.go.kr's table, then Seoul's.
+/// What an error code or name means: data.go.kr's table, then Seoul's and NEIS's.
 pub fn explain(code: &str, message: &str) -> &'static str {
     explain_as(code, message, true)
 }
@@ -156,7 +164,7 @@ fn explain_as(code: &str, message: &str, numbers: bool) -> &'static str {
             return why;
         }
     }
-    if let Some(e) = SEOUL.iter().find(|e| e.0 == c) {
+    if let Some(e) = PORTALS.iter().find(|e| e.0 == c) {
         return e.1;
     }
     if c.starts_with("ERROR-3") {

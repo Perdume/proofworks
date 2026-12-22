@@ -436,6 +436,16 @@ fn explain_covers_the_gateway_codes() {
     let plain = treeflat::explain("20", "SERVICE ERROR");
     assert!(plain.contains("serviceKey") && plain.contains("활용 신청"), "{plain}");
     assert_eq!(treeflat::explain("05", ""), treeflat::explain("SERVICETIMEOUT_ERROR", ""));
+    // 01 is the gateway's as well as the providers'; 04 asks for the method and the address first.
+    assert!(treeflat::explain("01", "").contains("활용지원센터"));
+    let http = treeflat::explain("04", "HTTP_ERROR");
+    assert!(http.contains("요청 방식") && http.contains("요청 주소"), "{http}");
+    // NEIS's list (selectOpenApiMeta.do, 2026-12-22): a bad key and the daily limit are no
+    // server error and no bad request value.
+    assert!(treeflat::explain("ERROR-290", "").contains("인증키"));
+    assert!(treeflat::explain("ERROR-337", "").contains("하루"));
+    assert!(treeflat::explain("ERROR-336", "").contains("요청 주소의 값"));
+    assert!(treeflat::explain("ERROR-500", "").contains("서버 오류"));
     // A name written with spaces is the same name.
     assert_eq!(treeflat::explain("7", "SERVICE KEY IS NOT REGISTERED ERROR."), treeflat::explain("30", ""));
     assert_eq!(treeflat::explain("20", "SERVICE KEY IS NULL"), treeflat::explain("SERVICE_KEY_IS_NULL", ""));

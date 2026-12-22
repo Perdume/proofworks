@@ -121,8 +121,8 @@ than the bytes have is reported (`declared-encoding`, low).
 * `Header { result_code, result_msg, total_count, page_no, num_of_rows }`
   (as written; `total()` as a number), `ApiError { code, message, explain }`,
   `explain(code, message)`: data.go.kr's error codes (01-99, e.g. 22 하루
-  요청 한도 초과, 30 등록되지 않은 인증키) and Seoul's (`INFO-100`, ...) in
-  Korean, with what to do.
+  요청 한도 초과, 30 등록되지 않은 인증키), and Seoul's and NEIS's (`INFO-100`,
+  `ERROR-290`, ...), in Korean, with what to do.
 * `Finding { check, line, count, message }` (Korean message), `rule()` =
   `treeflat/<id>`; `Check::ALL`, `Check::about()`, `severity()`.
 * `parse(bytes) -> Doc` / `parse_str`: the tree only (`Node`, numbers as

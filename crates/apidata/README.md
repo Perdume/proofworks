@@ -25,7 +25,7 @@ error in plain Korean, and writes an `.xlsx` (or a CSV Excel opens without broke
 | columns | nested objects become dotted names (`place.addr.road`); an array inside a record becomes a column per element (`tags[0]`, `tags[1]`), one cell with a separator (`--join`), or a row per element (`--explode`). Pages are joined by column name, in file order. |
 | kinds | a column is a number when every value is a plain decimal; otherwise text, and a column of numbers stays text when a value has a leading zero, more than 15 digits, or the column names a code, number or date (`sggCd`, `사업자등록번호`, `baseDate`); the reason is reported. Any column can be kept as text on request (`--text`). |
 | header | `resultCode`, `resultMsg`, `totalCount`, `pageNo`, `numOfRows` of each answer; fewer records than `totalCount` across the pages of a request is reported (`partial-page`), and so is a page given twice (`repeated-page`). |
-| errors | a gateway error (`OpenAPI_ServiceResponse`) or a result code other than success or no data, under any of the names these services use (`resultCode`, `headerCd`, `RESULT.CODE`, or `code`/`status` with a message in an answer without data), is explained in plain Korean with data.go.kr's table (1–5, 10–12, 20–23, 29–33, 99: server errors, bad or missing request values, no such service, missing key, daily or per-second quota exceeded, blocked IP, key not registered, key expired, unregistered IP, …) and Seoul's (`INFO-100`, `INFO-300`, `ERROR-…`); the service's own message stands beside it. The other pages still convert; the run exits 1. |
+| errors | a gateway error (`OpenAPI_ServiceResponse`) or a result code other than success or no data, under any of the names these services use (`resultCode`, `headerCd`, `RESULT.CODE`, or `code`/`status` with a message in an answer without data), is explained in plain Korean with data.go.kr's table (1–5, 10–12, 20–23, 29–33, 99: server errors, bad or missing request values, no such service, missing key, daily or per-second quota exceeded, blocked IP, key not registered, key expired, unregistered IP, …) and Seoul's and NEIS's (`INFO-100`, `INFO-300`, `ERROR-…`); the service's own message stands beside it. The other pages still convert; the run exits 1. |
 | write | **xlsx** (recommended, [`ooxml`](../ooxml), [`zipkit`](../zipkit)): sheet `데이터` with the header bold, frozen, with filter buttons, text columns formatted as text; numbers written as numbers when Excel holds them exactly (at most 15 significant digits after the exponent is applied: `1.50` → 1.5, `1e3` → 1000), else as their own text (`numbers-as-text`); sheet `정보` lists each file (format, encoding, result code, records), each column (kind and why) and every finding, also what Excel has no room for (`excel-limit`: past 16,384 columns or 32,767 characters in a cell values are lost, past 1,048,576 rows the table goes on in another sheet), which is told before saving too. **csv**: UTF-8 with BOM, CRLF, RFC 4180 quoting, the same cells; a note when Excel would change codes or long numbers on opening it. |
 
 ## Command line
@@ -75,11 +75,10 @@ convention `op_<name>(in_ptr, in_len, opt_ptr, opt_len) -> u64` and results
 
 ## Engines
 
-`treeflat` (R4-10) reads the answers, finds the records and flattens them, and knows the
-gateway's error codes (apidata words codes 20 and 23 more precisely); `hanenc` decodes EUC-KR
-answers; `ooxml` and `zipkit` write the `.xlsx`. All from this workspace, nothing from outside
-(`make hygiene.apidata`). `jsonguard` is a test-only dependency: it reads every JSON number of
-the tests independently.
+`treeflat` (R4-10) reads the answers, finds the records, flattens them and explains the error
+codes; `hanenc` decodes EUC-KR answers; `ooxml` and `zipkit` write the `.xlsx`. All from this
+workspace, nothing from outside (`make hygiene.apidata`). `jsonguard` is a test-only
+dependency: it reads every JSON number of the tests independently.
 
 ## Gates
 

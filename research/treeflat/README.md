@@ -194,17 +194,21 @@ Any other code is an API error (`api-error`, high). A whole answer that holds
 no data and has a result code is no record; nor is one that means "no data",
 unless the caller asked for it and it holds data.
 
-An error is explained from (a number: only where 3 counts as well)
-data.go.kr's table (01 APPLICATION_ERROR, 02 DB_ERROR, 03 NODATA_ERROR, 04
-HTTP_ERROR, 05 SERVICETIME_OUT (or SERVICETIMEOUT_ERROR), 10 INVALID_REQUEST_PARAMETER_ERROR, 11
-NO_MANDATORY_REQUEST_PARAMETERS_ERROR, 12 NO_OPENAPI_SERVICE_ERROR, 20
-SERVICE_ACCESS_DENIED_ERROR (or SERVICE_KEY_IS_NULL, PERMISSION_DENIED), 21 TEMPORARILY_DISABLE_THE_SERVICEKEY_ERROR, 22
+An error is explained from data.go.kr's table (a number only where 3 counts
+as well): 01 APPLICATION_ERROR, 02 DB_ERROR, 03 NODATA_ERROR, 04 HTTP_ERROR,
+05 SERVICETIME_OUT (or SERVICETIMEOUT_ERROR), 10
+INVALID_REQUEST_PARAMETER_ERROR, 11 NO_MANDATORY_REQUEST_PARAMETERS_ERROR, 12
+NO_OPENAPI_SERVICE_ERROR, 20 SERVICE_ACCESS_DENIED_ERROR (or
+SERVICE_KEY_IS_NULL, PERMISSION_DENIED), 21
+TEMPORARILY_DISABLE_THE_SERVICEKEY_ERROR, 22
 LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR, 23
-LIMITED_NUMBER_OF_SERVICE_REQUESTS_PER_SECOND_EXCEEDS_ERROR, 29 BLACKLIST_IP_ACCESS_ERROR, 30
-SERVICE_KEY_IS_NOT_REGISTERED_ERROR, 31 DEADLINE_HAS_EXPIRED_ERROR, 32
-UNREGISTERED_IP_ERROR, 33 UNSIGNED_CALL_ERROR, 99 UNKNOWN_ERROR; a name in
-the code or message counts too, also with spaces for `_`), then Seoul's (`INFO-100`, `INFO-300`,
-`ERROR-3xx`, other `ERROR-`).
+LIMITED_NUMBER_OF_SERVICE_REQUESTS_PER_SECOND_EXCEEDS_ERROR, 29
+BLACKLIST_IP_ACCESS_ERROR, 30 SERVICE_KEY_IS_NOT_REGISTERED_ERROR, 31
+DEADLINE_HAS_EXPIRED_ERROR, 32 UNREGISTERED_IP_ERROR, 33 UNSIGNED_CALL_ERROR,
+99 UNKNOWN_ERROR; a name in the code or message counts too, also with spaces
+for `_`. Then from Seoul's and NEIS's: `INFO-100`, `INFO-300`, `ERROR-290` (a
+bad key), `ERROR-337` (the daily limit), any other `ERROR-3xx` (a bad request
+value), any other `ERROR-` (the server).
 
 No records and no error: `no-data` (low). Some records, but fewer than
 `totalCount` (digits only, white space around allowed): `partial-page`
