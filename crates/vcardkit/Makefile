@@ -11,7 +11,8 @@
 #               offsets a fold can fall on, 1- to 4-octet characters and every
 #               Unicode scalar value, folded (3.0, 4.0) and as quoted-printable
 #               (2.1): no physical line over 75 octets, no character cut,
-#               unfold gives the line back, the reader sees no split
+#               unfold gives the line back, the reader sees no split; no soft
+#               break leaves text such as END:VCARD at the start of a line
 #             - roundtrip: 3,000 random files in vCard 2.1, 3.0 and 4.0
 #               (Hangul, NFD jamo, emoji, every escape, CRLF in notes, 남궁 and
 #               황보 names, numbers typed every which way) read back exactly;

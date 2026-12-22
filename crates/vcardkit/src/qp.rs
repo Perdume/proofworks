@@ -82,8 +82,10 @@ fn push_octet(tok: &mut String, b: u8) {
 /// Appends `head:VALUE` with `value` QUOTED-PRINTABLE encoded and soft line
 /// breaks where needed so that no physical line is over 75 octets (`=`
 /// included) and the `=XX` octets of one character are never split over two
-/// lines. A line break in `value` is written `=0D=0A`. Each physical line
-/// ends with CRLF.
+/// lines. A line after a soft line break starts with `=XX`, so text in it
+/// does not read as `END:VCARD`, or as a folded line when it starts with a
+/// space. A line break in `value` is written `=0D=0A`. Each physical line ends
+/// with CRLF.
 ///
 /// ```
 /// let mut out = String::new();
@@ -116,6 +118,10 @@ pub fn qp_line(out: &mut String, head: &str, value: &str) {
         if len + tok.len() + 1 > MAX_OCTETS {
             out.push_str("=\r\n");
             len = 0;
+            if let [b] = *tok.as_bytes() {
+                tok.clear();
+                push_octet(&mut tok, b);
+            }
         }
         out.push_str(&tok);
         len += tok.len();

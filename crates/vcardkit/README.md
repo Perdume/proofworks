@@ -57,7 +57,8 @@ two contacts share name, first number and first email.
   `없는 지역번호예요`, ...).
 * Text: every TEXT escape (`\\ \, \; \n`; 2.1 escapes only `\\` and `\;`),
   control characters dropped, CRLF line ends, the same input gives the same
-  bytes.
+  bytes. In 2.1 a line after a soft line break starts with `=XX`: a note that
+  quotes `END:VCARD` does not end the card for a reader that goes line by line.
 * `write` refuses a file with the list of every contact it cannot write and
   why (`WriteError { contact, message }`); `problems(&NewContact)` gives the
   same list for one contact, and `contact_from_row` adds birthdays it cannot

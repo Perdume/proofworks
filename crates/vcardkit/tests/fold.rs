@@ -37,6 +37,8 @@ fn check_qp(head: &str, value: &str) {
         assert!(p.len() <= MAX_OCTETS, "physical line {i} has {} octets: {value:?}", p.len());
         assert!(p.is_ascii());
         let seg = if i == 0 { &p[head.len() + 1..] } else { p };
+        // Not text that reads as a line of its own, or as a fold.
+        assert!(i == 0 || p.starts_with('='), "line {i} starts with text: {p:?}");
         let last = i + 1 == phys.len();
         let seg = if last {
             seg
@@ -124,6 +126,23 @@ fn written_soft_breaks_read_back_with_no_finding() {
         let r = vcardkit::read(card.as_bytes());
         assert!(r.findings.is_empty(), "{:?}", r.findings);
         assert_eq!(r.contacts[0].notes, vec![note]);
+    }
+}
+
+#[test]
+fn a_soft_break_does_not_end_the_card() {
+    // A note that quotes a card, broken at every offset. Readers that split a
+    // file at its END:VCARD lines must find one per contact.
+    for pad in 0..MAX_OCTETS {
+        let mut c = vcardkit::NewContact::new("홍길동");
+        c.note = format!("가{}END:VCARD BEGIN:VCARD {}END:VCARD", "x".repeat(pad), "y".repeat(pad));
+        let mut cards = vcardkit::NewCards::new(vcardkit::Version::V21);
+        cards.contacts.push(c.clone());
+        let vcf = vcardkit::write(&cards).unwrap();
+        for line in ["BEGIN:VCARD", "END:VCARD"] {
+            assert_eq!(vcf.split("\r\n").filter(|l| l.starts_with(line)).count(), 1, "{pad}: {vcf}");
+        }
+        assert_eq!(vcardkit::read(vcf.as_bytes()).contacts[0].notes, [c.note]);
     }
 }
 
