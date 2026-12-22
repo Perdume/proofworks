@@ -426,14 +426,29 @@ fn seed(a: &Args) -> Vec<u8> {
         let q = piscan::opts::parse(&format!("seed={h}")).unwrap_or_else(|_| cli::usage_error("--seed: hex digits"));
         return q.seed;
     }
-    let mut v = vec![0u8; piscan::lock::SEED_BYTES];
-    if cfg!(unix) {
-        match std::fs::File::open("/dev/urandom").and_then(|mut f| std::io::Read::read_exact(&mut f, &mut v)) {
-            Ok(()) => return v,
-            Err(e) => cli::fatal(format_args!("/dev/urandom: {e}")),
-        }
+    if !cfg!(unix) {
+        return hash_keys();
     }
-    cli::usage_error("--seed HEX is needed here (no /dev/urandom)")
+    let mut v = vec![0u8; piscan::lock::SEED_BYTES];
+    match std::fs::File::open("/dev/urandom").and_then(|mut f| std::io::Read::read_exact(&mut f, &mut v)) {
+        Ok(()) => v,
+        Err(e) => cli::fatal(format_args!("/dev/urandom: {e}")),
+    }
+}
+
+/// Random bytes where there is no /dev/urandom (Windows): std asks the system's generator
+/// for the 128-bit key of the hash maps of every new thread, and a keyed hash hands it on.
+fn hash_keys() -> Vec<u8> {
+    use std::hash::{BuildHasher, RandomState};
+    let key = || {
+        let s = RandomState::new();
+        [0u8, 1].map(|n| s.hash_one(n).to_le_bytes())
+    };
+    let threads: Vec<_> = (0..piscan::lock::SEED_BYTES / 16).map(|_| std::thread::spawn(key)).collect();
+    threads
+        .into_iter()
+        .flat_map(|t| t.join().unwrap_or_else(|_| cli::fatal("난수를 만들지 못했어요")).concat())
+        .collect()
 }
 
 /// The name of a file inside the ZIP: its path below the operand's parent
@@ -504,5 +519,19 @@ fn main() {
     match a.cmd {
         "lock" => lock(&a),
         _ => scan(&a),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn seeds_without_urandom() {
+        let runs: Vec<Vec<u8>> = (0..8).map(|_| hash_keys()).collect();
+        assert!(runs.iter().all(|r| r.len() == piscan::lock::SEED_BYTES));
+        // no part of a seed comes again, in it or in another one
+        let parts: std::collections::BTreeSet<&[u8]> = runs.iter().flat_map(|r| r.chunks(8)).collect();
+        assert_eq!(parts.len(), 8 * piscan::lock::SEED_BYTES / 8);
     }
 }

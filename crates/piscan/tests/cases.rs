@@ -231,6 +231,25 @@ fn locked_copy_round_trip() {
 }
 
 #[test]
+fn times_in_the_locked_copy() {
+    // 2026-03-02 09:15:30 in Korea, 00:15:30 UTC. A ZIP time has no zone: programs show it as
+    // it stands, so it is Korean time; the extra field holds the moment itself.
+    let t = 1_772_410_530;
+    let m = [
+        Member { name: "명단.csv", data: b"x", mtime: Some(t) },
+        Member { name: "모름.csv", data: b"x", mtime: None },
+        Member { name: "옛날.csv", data: b"x", mtime: Some(0) },
+    ];
+    let z = lock::lock(&m, "pa55word", &[7; 64]).unwrap();
+    let a = zipkit::read::Archive::open(&z[..]).unwrap();
+    let e = &a.entries[0];
+    assert_eq!((e.dos_date, e.dos_time), ((46 << 9) | (3 << 5) | 2, (9 << 11) | (15 << 5) | 15));
+    assert_eq!(e.mtime_unix(), Some(t as u32));
+    assert_eq!((a.entries[1].dos_date, a.entries[1].dos_time), (0x21, 0), "1980-01-01 when unknown");
+    assert_eq!((a.entries[2].dos_date, a.entries[2].dos_time), (0x21, 0));
+}
+
+#[test]
 fn result_workbook_holds_no_personal_data() {
     let s = settings(None);
     let mut records = String::new();

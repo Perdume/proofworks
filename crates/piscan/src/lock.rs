@@ -117,16 +117,21 @@ pub fn lock(files: &[Member], password: &str, seed: &[u8]) -> Result<Vec<u8>, Lo
         let name = unique(&mut names, safe_name(m.name));
         let z = zipkit::deflate::deflate(m.data, 6);
         let (method, payload) = if z.len() < m.data.len() { (8u16, z.as_slice()) } else { (0u16, m.data) };
-        let (raw, extra) = lockkit::zipaes::encrypt(payload, method, 3, password.as_bytes(), &mut rng)
+        let (raw, mut extra) = lockkit::zipaes::encrypt(payload, method, 3, password.as_bytes(), &mut rng)
             .map_err(|e| LockError::Lock(e.to_string()))?;
         let offset = out.len();
         if raw.len() >= u32::MAX as usize || m.data.len() >= u32::MAX as usize || offset >= u32::MAX as usize {
             return Err(LockError::TooBig);
         }
-        let (time, date) = match m.mtime {
-            Some(t) if t >= 315_532_800 => zipkit::write::dos_datetime(t),
-            _ => (0, 0x21),
-        };
+        // a ZIP time has no zone and programs show it as it stands: Korean time,
+        let (time, date) = zipkit::write::dos_datetime(m.mtime.map_or(0, |t| t.saturating_add(9 * 3600)));
+        // and the moment itself in the extended timestamp field
+        if let Some(t) = m.mtime.and_then(|t| i32::try_from(t).ok()) {
+            p16(&mut extra, zipkit::read::extra_id::TIMESTAMP);
+            p16(&mut extra, 5);
+            extra.push(1); // the modification time only
+            p32(&mut extra, t as u32);
+        }
         let flags: u16 = 0x0001 | 0x0800; // encrypted, UTF-8 name
         for (v, is_central) in [(&mut out, false), (&mut central, true)] {
             p32(v, if is_central { 0x0201_4b50 } else { 0x0403_4b50 });

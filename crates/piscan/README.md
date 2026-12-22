@@ -83,7 +83,7 @@ path, format, result, sure, check, kinds, a masked example, its place, notes);
 its exit status is `scan`'s. `lock` puts files and folders into one ZIP whose
 members are AES-256 encrypted (WinZip AE-2, the format 7-Zip, 반디집 and 알집
 open; Windows' built-in extractor may not), names relative to each operand's
-parent; `--seed HEX` fixes the salts for tests.
+parent, times as they are in Korea; `--seed HEX` fixes the salts for tests.
 Nothing is ever deleted, and nothing written over: `-o` names a new file, and
 one that is already there is an error (exit 2).
 

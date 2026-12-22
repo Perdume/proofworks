@@ -72,11 +72,22 @@ def luhn_ok(v):
     return s % 10 == 0
 
 
+def born(v):
+    """Does a 13-digit number start with a date and a sex digit, as registration numbers do?"""
+    g = int(v[6])
+    try:
+        datetime.date((1900 if g in (1, 2, 5, 6) else 2000) + int(v[:2]), int(v[2:4]), int(v[4:6]))
+    except ValueError:
+        return False
+    return 1 <= g <= 8
+
+
 def decoy():
-    """A 13-digit order number that no rule takes for personal data."""
+    """A 13-digit order number that no rule takes for personal data. The check digit alone
+    does not tell: a registration number issued since 2020-10 need not pass it."""
     while True:
         v = str(R.randint(1, 3)) + "".join(str(R.randint(0, 9)) for _ in range(12))
-        if not rrn_ok(v) and not luhn_ok(v) and v not in USED:
+        if not born(v) and not rrn_ok(v) and not luhn_ok(v) and v not in USED:
             USED.add(v)
             return v
 
