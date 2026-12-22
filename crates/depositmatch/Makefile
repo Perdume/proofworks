@@ -25,8 +25,8 @@
 #   dist     rebuild the WASM and both pages
 #   e2e      both editions in Chromium from file://: drop a bank .xls and a roster,
 #            pick the suggested person for every 확인 필요 deposit, download both
-#            workbooks = CLI bytes; paste a roster; the example; 0 network requests,
-#            0 console errors
+#            workbooks = CLI bytes; paste a roster; the example; what could not be read
+#            is named; 0 network requests, 0 console errors
 
 SHELL := /bin/bash
 CARGO ?= cargo

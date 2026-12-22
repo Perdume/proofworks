@@ -230,7 +230,9 @@ shown", must agree with the report), rebuilds the WASM and the pages, and runs
 HTML `.xls` and the roster, take the suggestion on every 확인 필요 card and mark one deposit
 unrelated, and both downloads equal the CLI's files with the same `--decide`, byte for byte;
 undo that one and give it to someone with "다른 사람…", roster copy = CLI; paste a roster as
-text with a CP949 statement; the example; 0 network requests, 0 console errors.
+text with a CP949 statement; the example; a statement and a roster with cells that are no
+amounts, each named on the page; `3만원` as everyone's due refused; 0 network requests, 0 console
+errors.
 
 ## License
 

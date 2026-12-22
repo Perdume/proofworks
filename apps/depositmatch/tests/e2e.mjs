@@ -6,6 +6,9 @@
 //   3. undo 이수진, give it to 이수 with "다른 사람…": the roster copy = CLI (6 names);
 //   4. reload, paste the roster as text, drop the CP949 CSV statement: the same totals;
 //   5. reload, the example: 13 people, 6 확인 필요;
+//   6. reload, a statement with an amount and a roster with a due that are no numbers, and a
+//      row there twice: the cards name them, the person is 모름 once the deposit is taken;
+//   7. reload, 모두가 낼 돈 as `3만원` is refused, as `50,000원` it is 50,000;
 //   0 network requests, 0 console errors, 0 page errors.
 // usage: node e2e.mjs <dist dir> <depositmatch binary> <fixtures dir> [screenshot dir]
 import fs from 'node:fs';
@@ -25,6 +28,21 @@ const cliFiles = (st, decide, tag) => {
   if (r.status !== 0 && r.status !== 1) throw new Error('CLI: ' + r.stderr);
   return [fs.readFileSync(o1), fs.readFileSync(o2)];
 };
+const ST6 = path.join(tmp, '거래내역.csv'), RO6 = path.join(tmp, '명단.csv');
+fs.writeFileSync(ST6, `거래일시,보낸분,메모,출금액,입금액,잔액
+2026-03-02 09:12:00,김철수,,0,30000,130000
+2026-03-03 10:00:00,이영희,,0,30000,160000
+2026-03-03 10:00:00,이영희,,0,30000,160000
+2026-03-04 11:00:00,박민준,,0,3만원,190000
+2026-03-05 11:00:00,홍길동,,0,30000,220000
+합계,,,0,120000,
+`);
+fs.writeFileSync(RO6, `이름,회비
+김철수,30000
+이영희,3만원
+박민준,30000
+강도윤,30000
+`);
 const browser = await chromium.launch({ env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } });
 const results = [];
 for (const edition of ['depositmatch.html', 'depositmatch.artifact.html']) {
@@ -102,9 +120,44 @@ for (const edition of ['depositmatch.html', 'depositmatch.artifact.html']) {
   await totals('명단 13명');
   await totals('확인 필요 6');
 
+  // 6. what could not be read is on the page
+  const says = async (sel, ...parts) => {
+    const t = await page.textContent(sel);
+    for (const p of parts) if (!t.includes(p)) throw new Error(`${edition} ${sel}: no '${p}' in: ${t}`);
+  };
+  const named = () => page.$$eval('#people tbody tr', (r) => r.map((x) => `${x.children[1].firstChild.textContent.trim()} ${x.children[5].textContent.trim()}`));
+  await page.reload();
+  await page.setInputFiles('#in-st', ST6);
+  await page.setInputFiles('#in-ro', RO6);
+  await totals('명단 4명');
+  await says('#st-card', '입금 3건', '5행', '박민준', "입금액('3만원')을 읽지 못했어요", '똑같은 줄 1개');
+  if ((await page.textContent('#st-card')).includes('날짜 없는 줄')) throw new Error(`${edition}: 합계 called a row without a date`);
+  await says('#ro-card', '이영희(3행)', "'3만원'", '숫자로');
+  await says('#totals', '읽지 못한 줄 1');
+  if (shots && edition === 'depositmatch.html') await page.screenshot({ path: path.join(shots, 'unread.png'), fullPage: true });
+  await page.click('.chk[data-row="3"] .primary[data-pick]');
+  await totals('모름 1');
+  await page.selectOption('#p-filter', 'unknown');
+  if (JSON.stringify(await named()) !== '["이영희 모름"]') throw new Error(`${edition}: 모름: ${JSON.stringify(await named())}`);
+
+  // 7. 모두가 낼 돈 is a number or nothing
+  await page.reload();
+  await page.setInputFiles('#in-st', F('statement.xlsx'));
+  await page.setInputFiles('#in-ro', F('roster-names.txt'));
+  await totals('명단 21명');
+  await page.fill('#amount', '3만원');
+  await page.press('#amount', 'Tab');
+  await page.waitForFunction(() => document.querySelector('#status.err')?.textContent.includes('숫자'), undefined, { timeout: 5000 })
+    .catch(async () => { throw new Error(`${edition}: 3만원 taken as ${await page.inputValue('#amount')}`); });
+  await says('#totals', '받을 돈 0원');
+  await page.fill('#amount', '50,000원');
+  await page.press('#amount', 'Tab');
+  await totals('받을 돈 1,050,000원');
+  if (await page.inputValue('#amount') !== '50,000' || await page.textContent('#status')) throw new Error(`${edition}: amount ${await page.inputValue('#amount')}, ${await page.textContent('#status')}`);
+
   if (requests.length) throw new Error(`${edition}: network requests: ${requests.join(' ')}`);
   if (errors.length) throw new Error(`${edition}: console errors: ${errors.join(' | ')}`);
-  results.push(`${edition}: bank .xls + roster, 8 choices made = CLI (both files, bytes), undo + hand pick = CLI, pasted roster + CP949 CSV, example`);
+  results.push(`${edition}: bank .xls + roster, 8 choices made = CLI (both files, bytes), undo + hand pick = CLI, pasted roster + CP949 CSV, example, unread rows and dues named`);
   await ctx.close();
 }
 await browser.close();

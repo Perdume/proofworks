@@ -99,7 +99,7 @@ const state = {
   result: null,
 };
 const won = (n) => (n == null ? '' : Number(n).toLocaleString('ko-KR') + '원');
-const STATUS = { paid: '냄', short: '덜 냄', over: '더 냄', unpaid: '안 냄' };
+const STATUS = { paid: '냄', short: '덜 냄', over: '더 냄', unpaid: '안 냄', unknown: '모름' };
 const VERDICT = { sure: '확실', check: '확인 필요', none: '모르는 입금', skip: '관계없음' };
 const KIND = { xlsx: '엑셀(.xlsx)', xls: '옛 엑셀(.xls)', html: '은행 엑셀(HTML 표)', xml2003: '엑셀 2003 XML', csv: 'CSV', tsv: '탭으로 나눈 글' };
 const ENC = { 'utf-8': 'UTF-8', cp949: 'CP949(euc-kr)', 'utf-16le': 'UTF-16', 'utf-16be': 'UTF-16' };
@@ -194,8 +194,10 @@ function renderStatement(f) {
   const c = f.columns;
   const found = S_ROLES.filter(([k]) => c[k] != null).map(([k, ko]) => `${ko} '${esc(f.names[c[k]])}'`);
   const period = f.period ? ` (${esc(f.period[0])} ~ ${esc(f.period[1])})` : '';
+  const unread = f.unread.map((u) => `<li>${u.row}행 ${esc([u.who, u.amount].filter(Boolean).join(' '))}: ${esc(u.why)}</li>`).join('');
   el.innerHTML = `<h3>통장 거래내역</h3>${fileLine(f, state.stName)}
-    <ul class="facts"><li>입금 <b>${f.deposits}</b>건${period}</li><li>출금 ${f.withdrawals}건</li>${f.skipped ? `<li>날짜 없는 줄 ${f.skipped}개 건너뜀</li>` : ''}<li>입금 합계 ${won(f.in_total)}</li></ul>
+    <ul class="facts"><li>입금 <b>${f.deposits}</b>건${period}</li><li>출금 ${f.withdrawals}건</li>${f.skipped ? `<li>거래가 아닌 줄 ${f.skipped}개 건너뜀</li>` : ''}${f.repeated.length ? `<li>똑같은 줄 ${f.repeated.length}개는 한 번만 셌어요</li>` : ''}<li>입금 합계 ${won(f.in_total)}</li></ul>
+    ${unread ? `<div class="warn-line"><b>읽지 못한 줄 ${f.unread.length}개</b>는 입금에 넣지 않았어요. 거래내역에서 직접 확인해 주세요.<ul class="unread">${unread}</ul></div>` : ''}
     <p class="found">머리글 ${f.header}번째 줄 · ${found.join(' · ')}</p>
     <details class="fix"${state.opts.statement.header || state.opts.statement.columns ? ' open' : ''}><summary>열이 틀렸으면 직접 고르기</summary>
       <div class="pick">${sheetSelect(f, 'st')}<label>머리글 줄 <input type="number" min="1" data-st-header value="${f.header}"></label>
@@ -222,9 +224,11 @@ function renderRoster(f) {
   if (c.alias.length) found.push(`입금자명 ${c.alias.map((a) => `'${esc(names[a])}'`).join(', ')}`);
   const dup = f.duplicates.map(([n, rows]) => `<li class="warn">같은 이름 ${esc(n)} ${rows.length}명 (${rows.join(', ')}행)</li>`).join('');
   const noDue = c.amount == null && f.amount == null;
+  const unread = f.unread.slice(0, 8).map((u) => `${esc(u.name)}(${u.row}행) <b>'${esc(u.due)}'</b>`).join(', ') + (f.unread.length > 8 ? ` 외 ${f.unread.length - 8}명` : '');
   el.innerHTML = `<h3>명단</h3>${fileLine(f, state.roName)}
     <ul class="facts"><li><b>${f.people}</b>명</li>${f.amount != null ? `<li>모두 ${won(f.amount)}</li>` : ''}${dup}</ul>
     ${noDue ? '<p class="warn-line">명단에 낼 돈이 없어요. 위의 <b>모두가 낼 돈</b>을 적으면 덜 냄·더 냄도 알 수 있어요.</p>' : ''}
+    ${unread ? `<p class="warn-line">낼 돈을 읽지 못한 사람이 있어요: ${unread}. 명단에 숫자로 적어 주세요(낼 돈이 없으면 0).</p>` : ''}
     <p class="found">${f.header ? `머리글 ${f.header}번째 줄` : '머리글 없음'} · ${found.join(' · ')}</p>
     <details class="fix"${state.opts.roster.header != null || state.opts.roster.columns ? ' open' : ''}><summary>열이 틀렸으면 직접 고르기</summary>
       <div class="pick">${sheetSelect(f, 'ro')}<label>머리글 줄 <input type="number" min="0" data-ro-header value="${f.header}"></label>
@@ -267,9 +271,9 @@ function renderResult(m) {
   $('result').hidden = false;
   $('totals').innerHTML = `
     <div class="tot"><span class="k">명단 ${s.people}명</span><span class="v">
-      <b class="st-paid">냄 ${s.paid}</b><b class="st-short">덜 냄 ${s.short}</b><b class="st-over">더 냄 ${s.over}</b><b class="st-unpaid">안 냄 ${s.unpaid}</b></span></div>
+      <b class="st-paid">냄 ${s.paid}</b><b class="st-short">덜 냄 ${s.short}</b><b class="st-over">더 냄 ${s.over}</b><b class="st-unpaid">안 냄 ${s.unpaid}</b>${s.unknown ? `<b class="st-unknown">모름 ${s.unknown}</b>` : ''}</span></div>
     <div class="tot"><span class="k">입금 ${s.deposits}건</span><span class="v">
-      <b class="v-sure">확실 ${s.sure}</b><b class="v-check">확인 필요 ${s.check}</b><b class="v-none">모르는 입금 ${s.none}</b>${s.skip ? `<b class="v-skip">관계없음 ${s.skip}</b>` : ''}</span></div>
+      <b class="v-sure">확실 ${s.sure}</b><b class="v-check">확인 필요 ${s.check}</b><b class="v-none">모르는 입금 ${s.none}</b>${s.skip ? `<b class="v-skip">관계없음 ${s.skip}</b>` : ''}${m.statement.unread.length ? `<b class="v-none">읽지 못한 줄 ${m.statement.unread.length}</b>` : ''}</span></div>
     <div class="tot"><span class="k">돈</span><span class="v">받을 돈 ${won(s.due_total)} · 명단에서 받은 돈 ${won(s.paid_total)} · 입금 합계 ${won(s.in_total)}</span></div>`;
   const checks = m.deposits.filter((d) => d.verdict === 'check');
   $('n-check').textContent = `${checks.length}건`;
@@ -377,11 +381,12 @@ $('ro-text-ok').addEventListener('click', () => {
   if (!t) { status('명단을 붙여 넣어 주세요.', true); return; }
   setRoster('붙여 넣은 명단', new TextEncoder().encode(t + '\n'));
 });
-$('amount').addEventListener('change', () => {
-  const n = parseInt($('amount').value.replace(/[^0-9]/g, ''), 10);
+$('amount').addEventListener('change', async () => {
+  const el = $('amount'), ok = el.validity.valid, n = ok ? Number(el.value.replace(/\D/g, '')) : 0;
   if (n > 0) state.opts.amount = n; else delete state.opts.amount;
-  $('amount').value = n > 0 ? n.toLocaleString('ko-KR') : '';
-  refresh();
+  if (ok) el.value = n > 0 ? n.toLocaleString('ko-KR') : '';
+  await refresh();
+  if (!ok) status('모두가 낼 돈은 숫자로만 적어 주세요. 예: 30,000', true);
 });
 $('fuzzy').addEventListener('change', () => { state.opts.fuzzy = $('fuzzy').checked; refresh(); });
 
