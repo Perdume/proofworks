@@ -552,6 +552,8 @@ fn identity_against_git() {
         let mut existing = std::fs::read_to_string(&cfg_path).unwrap();
         existing.push_str(&local);
         std::fs::write(&cfg_path, existing).unwrap();
+        // A name in any of the three sections, an empty one too: git then does not take the machine's.
+        let named = global.contains("name = ") || local.contains("name = ");
         let (_, res) = explain(sc.args(vec![("keys", strings(&["user.email"]))]), &sc.vars());
         let id = get(&res, "identity").unwrap();
         for (var, role) in [("GIT_AUTHOR_IDENT", "author"), ("GIT_COMMITTER_IDENT", "committer")] {
@@ -565,12 +567,12 @@ fn identity_against_git() {
                 checked += 1;
                 continue;
             }
-            if code != 0 && String::from_utf8_lossy(&err).contains("empty ident name") {
+            if code != 0 && !named && String::from_utf8_lossy(&err).contains("empty ident name") {
                 // No name is set and git took the machine's: the GECOS field of
                 // the user's passwd entry, which is empty for the GitHub runner
                 // user (and "root" in a container, where git var succeeds). The
                 // tool cannot see that field and leaves the name null.
-                assert!(guessed("name"), "seed {seed} {var}: {}", mcpserve::json::to_string(id));
+                assert_eq!(get(person, "name"), Some(&Json::Null), "seed {seed} {var}: {}", mcpserve::json::to_string(id));
                 checked += 1;
                 continue;
             }
@@ -590,6 +592,7 @@ fn identity_against_git() {
                 continue;
             }
             let line = String::from_utf8_lossy(&out).trim_end().to_string();
+            assert_ne!(person, &Json::Null, "seed {seed} {var}: git writes {line}\n{global}{local}");
             // "Name <email> 1700000000 +0000"
             let ident = line.rsplitn(3, ' ').nth(2).unwrap_or("").to_string();
             if let (Some(name), Some(email)) = (get(person, "name").and_then(text), get(person, "email").and_then(text)) {
