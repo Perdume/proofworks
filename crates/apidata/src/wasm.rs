@@ -21,7 +21,7 @@
 use std::sync::Mutex;
 
 use crate::json::{self, Json, Obj};
-use crate::{Input, Settings, Target, convert, write};
+use crate::{Input, Settings, Target, convert, plan, write};
 use treeflat::Arrays;
 
 /// Settings from a JSON object.
@@ -80,16 +80,7 @@ pub fn convert_json(files: &[(String, &[u8])], names: &[String], opts: &str) -> 
     let c = convert(&inputs, &settings(&j));
     let target = j.get("target").and_then(Json::as_str).and_then(Target::from_code).unwrap_or_default();
     let dry = j.get("dry").and_then(Json::as_bool).unwrap_or(false);
-    let out = if dry {
-        crate::Output {
-            target,
-            filename: crate::output_name(&c.pages, target),
-            mime: target.mime(),
-            ..Default::default()
-        }
-    } else {
-        write(&c, target)
-    };
+    let out = if dry { plan(&c, target) } else { write(&c, target) };
     let preview = j.get("preview_rows").and_then(Json::as_usize).unwrap_or(50).min(1000);
     Ok((crate::report::convert_json(names, &c, &out, preview, dry), out.bytes))
 }

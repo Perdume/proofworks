@@ -133,6 +133,80 @@ fn info_sheet_lists_files_columns_and_findings() {
     assert!(all.contains("전체|주의|전체 6건 중 3건만 모였어요"), "{all}");
 }
 
+/// The text of the 정보 sheet, a line per row, cells joined with `|`.
+fn info(out: &apidata::Output) -> String {
+    let sh = sheets(&out.bytes);
+    let last = sh.last().unwrap();
+    assert_eq!(last.name, "정보");
+    let cell = |c: &Cell| match c {
+        Cell::Text(t) => t.clone(),
+        _ => String::new(),
+    };
+    last.rows.iter().map(|r| r.iter().map(cell).collect::<Vec<_>>().join("|")).collect::<Vec<_>>().join("\n")
+}
+
+#[test]
+fn what_excel_cannot_hold_is_said_before_and_in_the_file() {
+    // 16,390 columns (Excel has 16,384), a text past 32,767 letters, a number past 15 digits
+    let wide: Vec<String> = (0..16_388).map(|i| format!("\"f{i}\":\"가{i}\"")).collect();
+    let doc = format!(
+        "[{{\"memo\":\"{}\",\"n\":0.1234567890123456,{}}},{{\"n\":1,\"f16387\":\"나\"}}]",
+        "글".repeat(40_000),
+        wide.join(",")
+    );
+    let c = convert(&[Input { name: "넓은 표.json", bytes: doc.as_bytes() }], &Default::default());
+    assert_eq!(c.table.columns.len(), 16_390);
+    let out = write(&c, Target::Xlsx);
+    let limit = out.findings.iter().find(|f| f.id == "excel-limit").unwrap().message.as_str();
+    assert!(limit.contains("열 6개(값 7개)") && limit.contains("칸 1개") && limit.contains("CSV"), "{limit}");
+    // the writer counts the same: six cells of each row, one text cut in the table
+    let rep = out.xlsx_report.as_ref().unwrap();
+    assert_eq!(rep.dropped_cells, [(0, 6), (1, 6), (2, 6)]);
+    assert_eq!(rep.truncated_cells.iter().filter(|(p, _)| p.sheet == 0).count(), 1);
+    // the person reads it before saving, and later in the file
+    assert_eq!(apidata::plan(&c, Target::Xlsx).findings.iter().map(|f| f.message.as_str()).collect::<Vec<_>>(), [limit]);
+    let sheet = info(&out);
+    assert!(sheet.contains(&format!("전체|주의|{limit}")), "{limit}");
+    // a CSV has every value
+    let csv = write(&c, Target::Csv);
+    assert!(csv.findings.iter().all(|f| f.id != "excel-limit"));
+    let rows = read_csv(std::str::from_utf8(&csv.bytes[3..]).unwrap());
+    assert!(rows.iter().all(|r| r.len() == 16_390) && rows[1][0].chars().count() == 40_000);
+}
+
+#[test]
+fn numbers_excel_cannot_hold_are_in_the_info_sheet() {
+    let doc = "[{\"n\":1e300},{\"n\":2}]";
+    let c = convert(&[Input { name: "a.json", bytes: doc.as_bytes() }], &Default::default());
+    let out = write(&c, Target::Xlsx);
+    assert_eq!(out.numbers_as_text, 1);
+    assert!(info(&out).contains("전체|참고|숫자 열의 값 1개는"), "{}", info(&out));
+}
+
+#[test]
+fn a_table_longer_than_a_sheet_says_how_many_sheets() {
+    let mut doc = String::with_capacity(6 << 20);
+    doc.push('[');
+    for _ in 0..1_048_576 {
+        doc.push_str("\"1\",");
+    }
+    doc.pop();
+    doc.push(']');
+    let c = convert(&[Input { name: "긴 표.json", bytes: doc.as_bytes() }], &Default::default());
+    let limit = |rows: usize| {
+        let mut t = c.clone();
+        t.table.rows.truncate(rows);
+        apidata::plan(&t, Target::Xlsx).findings.first().map(|f| f.message.clone())
+    };
+    // a sheet holds the names and 1,048,575 rows
+    assert_eq!(limit(1_048_575), None);
+    let two = limit(1_048_576).unwrap();
+    assert!(two.contains("시트 2개") && !two.contains("CSV"), "{two}");
+    let out = write(&c, Target::Xlsx);
+    assert_eq!(out.xlsx_report.as_ref().unwrap().split_sheets[0].len(), 2);
+    assert!(info(&out).contains(&format!("전체|주의|{two}")));
+}
+
 /// A JSON answer: page 1 of a list of `total`, with the records numbered `ids`.
 fn page_one(ids: std::ops::Range<u32>, total: u32) -> Vec<u8> {
     let items: Vec<String> = ids.map(|i| format!("{{\"aptSeq\":\"{i}\"}}")).collect();

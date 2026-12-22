@@ -1,8 +1,9 @@
 // End-to-end in Chromium (Playwright): open each edition of dist/ from file://, drop three
 // pages of one request and download both kinds of file, leave a column out and keep one as
 // text, lay out arrays inside a record (joined, exploded), pick another record list or the
-// whole document, paste an answer, read an EUC-KR answer and an API error; every download is
-// compared with the CLI byte for byte. Fails on any network request, console error or page error.
+// whole document, save more columns than Excel has, paste an answer, read an EUC-KR answer and
+// an API error; every download is compared with the CLI byte for byte. Fails on any network
+// request, console error or page error.
 // usage: node e2e.mjs <dist dir> <apidata binary> <fixtures dir> [screenshot dir]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,6 +41,10 @@ fs.mkdirSync(library);
 fs.writeFileSync(path.join(library, '도서관.json'), JSON.stringify({
   id: '0001', name: '가 도서관', hours: [{ day: '월', open: '0900' }, { day: '화', open: '1000' }], tel: '02-0000-0000',
 }));
+// more columns than an Excel sheet has (16,384)
+const wide = path.join(tmp, 'wide');
+fs.mkdirSync(wide);
+fs.writeFileSync(path.join(wide, '넓은 표.json'), JSON.stringify([Object.fromEntries(Array.from({ length: 16390 }, (_, i) => [`f${i}`, `가${i}`]))]));
 const pasteText = fs.readFileSync(path.join(folder('weather'), names(folder('weather'))[0]), 'utf8').replace(/\r\n?/g, '\n');
 const pasted = path.join(tmp, 'pasted');
 fs.mkdirSync(pasted);
@@ -57,7 +62,7 @@ for (const edition of ['apidata.html', 'apidata.artifact.html']) {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('file://' + path.resolve(dist, edition));
   const settle = async (sel, text) => page.waitForFunction(([s, t]) => document.querySelector(s).textContent.includes(t), [sel, text], { timeout: 20000 });
-  const download = async (dir, opts, want) => {
+  const download = async (dir, opts, want, said = '저장했어요') => {
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#get')]);
     const got = path.join(tmp, 'got');
     await dl.saveAs(got);
@@ -66,7 +71,7 @@ for (const edition of ['apidata.html', 'apidata.artifact.html']) {
     cliConvert(dir, { target: 'xlsx', ...opts }, ref);
     if (Buffer.compare(fs.readFileSync(got), fs.readFileSync(ref)) !== 0) throw new Error(`${edition} ${dir} ${JSON.stringify(opts)}: download differs from the CLI`);
     if (dl.suggestedFilename() !== want) throw new Error(`file name ${dl.suggestedFilename()}, want ${want}`);
-    await settle('#status', '저장했어요');
+    await settle('#status', said);
     downloads++;
   };
   const drop = async (dir) => {
@@ -131,6 +136,16 @@ for (const edition of ['apidata.html', 'apidata.artifact.html']) {
   if ((await page.textContent('#facts')).includes('목록(')) throw new Error('nothing is left out of the whole document');
   await download(library, { path: '$', arrays: 'explode' }, '도서관.xlsx');
 
+  // more than Excel holds: said before saving and after, and never a plain "saved"
+  await drop(wide);
+  await settle('#facts', '열 6개(값 6개)');
+  await download(wide, {}, '넓은 표.xlsx', '저장했지만');
+  await settle('#status', '열 6개(값 6개)');
+  await page.check('input[name=target][value=csv]');
+  await settle('#get-name', '.csv');
+  if ((await page.textContent('#facts')).includes('한도')) throw new Error('a CSV has no such limit');
+  await download(wide, { target: 'csv' }, '넓은 표.csv');
+
   // 4. an API error next to a good page: explained, and the good page still converts
   const err = folder('page-error');
   await drop(err);
@@ -163,4 +178,4 @@ for (const edition of ['apidata.html', 'apidata.artifact.html']) {
 }
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log(`apidata e2e: both editions from file://, ${downloads} downloads = CLI bytes (pages, both targets, drop and text, joined and exploded arrays, another list, the whole document, an API error, EUC-KR, a paste), 0 network requests, 0 console errors`);
+console.log(`apidata e2e: both editions from file://, ${downloads} downloads = CLI bytes (pages, both targets, drop and text, joined and exploded arrays, another list, the whole document, more columns than Excel has, an API error, EUC-KR, a paste), 0 network requests, 0 console errors`);

@@ -87,6 +87,8 @@ let pasted = 0;
 
 const num = (n) => { const x = Number(n); return Number.isFinite(x) ? x.toLocaleString('ko-KR') : String(n); };
 const bytesStr = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+// an Excel sheet ends at column XFD
+const fileColumns = (r) => r.target === 'xlsx' ? Math.min(r.columns.length, 16384) : r.columns.length;
 const arraysMode = () => document.querySelector('input[name=arrays]:checked').value;
 const opts = (extra) => ({
   path: path || null,
@@ -172,15 +174,18 @@ async function getOutput() {
   const btn = $('get');
   btn.disabled = true;
   status('만드는 중…');
+  const seq = previewSeq;
   try {
     const { meta, data } = await call('convert', opts({ preview_rows: 0 }));
     if (!data.length) throw new Error('표로 만들 내용이 없어요');
     await save(meta.filename, data, meta.mime);
-    const notes = [];
+    // writing finds more than the preview did: add it to the list above
+    if (seq === previewSeq) { result = { ...result, findings: meta.findings }; renderDiagnosis(result); }
+    const x = meta.excel || {};
+    const lost = x.dropped_cells || x.truncated_cells;
+    const notes = meta.findings.filter((f) => f.rule === 'apidata/excel-limit').map((f) => f.message);
     if (meta.numbers_as_text) notes.push(`엑셀이 정확히 담지 못하는 숫자 ${num(meta.numbers_as_text)}개는 글자로 적음`);
-    if (meta.excel && meta.excel.split_sheets) notes.push('줄이 많아 시트를 나눔');
-    if (meta.excel && meta.excel.truncated_cells) notes.push(`32,767자 넘는 칸 ${num(meta.excel.truncated_cells)}개 자름`);
-    status(`저장했어요: ${meta.filename} (${num(meta.rows)}줄 × ${num(meta.columns.length)}열, ${bytesStr(data.length)})${notes.length ? ' · ' + notes.join(', ') : ''}`);
+    status(`${lost ? '저장했지만 빠지거나 잘린 값이 있어요' : '저장했어요'}: ${meta.filename} (${num(meta.rows)}줄 × ${num(fileColumns(meta))}열, ${bytesStr(data.length)})${notes.length ? ' · ' + notes.join(' · ') : ''}`, lost);
   } catch (e) {
     status(e && e.code === 'declined' ? '저장을 취소했어요' : `만들지 못했어요: ${e.message || e.code || e}`, true);
   } finally { btn.disabled = !(result && result.columns.length); }
@@ -281,7 +286,7 @@ function renderResult(r) {
   const has = r.columns.length > 0;
   $('get').disabled = !has;
   $('get-name').textContent = has ? r.filename : '';
-  $('result-line').textContent = has ? `엑셀로 바꾸면 ${num(r.rows)}줄 × ${num(r.columns.length)}열이에요` : '';
+  $('result-line').textContent = has ? `엑셀로 바꾸면 ${num(r.rows)}줄 × ${num(fileColumns(r))}열이에요` : '';
   const anyText = r.columns.some((c) => c.kind === 'text');
   $('legend').textContent = has && anyText ? '‘글자’ 표시가 붙은 열은 엑셀에서 글자로 지켜요(앞의 0, 긴 번호가 그대로).' : '';
   if (!has) { $('sheet').innerHTML = ''; $('more').textContent = ''; return; }

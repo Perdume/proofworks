@@ -532,19 +532,34 @@ pub fn severity_ko(s: Severity) -> &'static str {
     }
 }
 
+/// What [`write`] will give, without the file: its name and type, and what Excel's limits
+/// will change (`excel-limit`).
+pub fn plan(c: &Converted, target: Target) -> Output {
+    Output {
+        target,
+        filename: output_name(&c.pages, target),
+        mime: target.mime(),
+        findings: if target == Target::Xlsx { excel_limits(&c.table).into_iter().collect() } else { Vec::new() },
+        ..Output::default()
+    }
+}
+
 /// Writes the table as `target`. The `.xlsx` has the table on its first sheet `데이터` and
 /// a second sheet `정보`: the files (format, where the records were, header fields, API
-/// errors), the columns (number or text, and why) and the findings.
+/// errors), the columns (number or text, and why) and every finding.
 pub fn write(c: &Converted, target: Target) -> Output {
-    let t = &c.table;
-    let mut out = Output { target, filename: output_name(&c.pages, target), mime: target.mime(), ..Output::default() };
-    if t.columns.is_empty() {
+    let mut out = plan(c, target);
+    if c.table.columns.is_empty() {
         return out;
     }
     match target {
         Target::Xlsx => write_xlsx(c, &mut out),
         Target::Csv => write_csv(c, &mut out),
     }
+    out
+}
+
+fn say_numbers_as_text(out: &mut Output) {
     if out.numbers_as_text > 0 {
         out.findings.push(Finding::own(
             "numbers-as-text",
@@ -556,7 +571,51 @@ pub fn write(c: &Converted, target: Target) -> Output {
             ),
         ));
     }
-    out
+}
+
+/// What of the table does not fit an Excel workbook, or not on one sheet. The writer keeps
+/// to the same limits; this tells before the file is there, and inside it.
+fn excel_limits(t: &Table) -> Option<Finding> {
+    if t.columns.is_empty() {
+        return None;
+    }
+    let too_long = |s: &str| s.len() > ooxml::MAX_CELL_UNITS && s.encode_utf16().count() > ooxml::MAX_CELL_UNITS;
+    let mut values = 0;
+    let mut cut = t.columns.iter().take(ooxml::MAX_COLS).filter(|c| too_long(&c.name)).count();
+    for (r, row) in t.rows.iter().enumerate() {
+        for (col, cell) in row.iter().enumerate() {
+            let Some(cell) = cell.as_ref().filter(|x| !x.text.is_empty()) else { continue };
+            if col >= ooxml::MAX_COLS {
+                values += 1;
+            } else if too_long(&cell.text) && !matches!(out_cell(t, r, col), OutCell::Number(_)) {
+                cut += 1;
+            }
+        }
+    }
+    let columns = t.columns.len().saturating_sub(ooxml::MAX_COLS);
+    // The names take a row of every sheet.
+    let sheets = t.rows.len().div_ceil(ooxml::MAX_ROWS - 1);
+    let mut said = Vec::new();
+    if columns > 0 {
+        said.push(format!(
+            "{}열까지라 뒤쪽 열 {}개(값 {}개)가 빠져요",
+            commas(ooxml::MAX_COLS),
+            commas(columns),
+            commas(values)
+        ));
+    }
+    if cut > 0 {
+        said.push(format!("한 칸에 {}자까지라 칸 {}개는 뒤가 잘려요", commas(ooxml::MAX_CELL_UNITS), commas(cut)));
+    }
+    let lost = if said.is_empty() { "" } else { ". 엑셀용 CSV로 받으면 모두 남아요" };
+    if sheets > 1 {
+        said.push(format!("한 시트에 {}행까지라 시트 {sheets}개로 나눠요", commas(ooxml::MAX_ROWS)));
+    }
+    if said.is_empty() {
+        return None;
+    }
+    let message = format!("엑셀 파일의 한도를 넘어요: {}{lost}", said.join(", "));
+    Some(Finding::own("excel-limit", Severity::Medium, None, message))
 }
 
 fn write_xlsx(c: &Converted, out: &mut Output) {
@@ -585,7 +644,8 @@ fn write_xlsx(c: &Converted, out: &mut Output) {
             .collect();
         w.push_row(&values);
     }
-    info_sheet(c, &mut w);
+    say_numbers_as_text(out);
+    info_sheet(c, &out.findings, &mut w);
     let pkg = w.finish();
     let mut z = zipkit::write::Writer::new();
     for p in &pkg.parts {
@@ -594,31 +654,11 @@ fn write_xlsx(c: &Converted, out: &mut Output) {
         z.add_file(p.name.as_bytes(), &p.data, &fo).expect("workbook parts have short names");
     }
     out.bytes = z.finish(b"");
-    let rep = &pkg.report;
-    let mut limits = Vec::new();
-    if !rep.truncated_cells.is_empty() {
-        limits.push(format!("32,767자를 넘는 칸 {}개는 잘렸어요", rep.truncated_cells.len()));
-    }
-    if !rep.dropped_cells.is_empty() {
-        limits
-            .push(format!("16,384열을 넘는 칸 {}개는 빠졌어요", rep.dropped_cells.iter().map(|d| d.1).sum::<usize>()));
-    }
-    if let Some(s) = rep.split_sheets.first() {
-        limits.push(format!("1,048,576행을 넘어 시트 {}개로 나눴어요({})", s.len(), s.join(", ")));
-    }
-    if !limits.is_empty() {
-        out.findings.push(Finding::own(
-            "excel-limit",
-            Severity::Medium,
-            None,
-            format!("엑셀 한도 때문에 바뀐 곳이 있어요: {}", limits.join("; ")),
-        ));
-    }
     out.xlsx_report = Some(pkg.report);
 }
 
-/// The second sheet: files, columns, findings.
-fn info_sheet(c: &Converted, w: &mut WorkbookWriter) {
+/// The second sheet: files, columns, findings (`writing`: those about this file).
+fn info_sheet(c: &Converted, writing: &[Finding], w: &mut WorkbookWriter) {
     let bold = Look { bold: true, text: true, ..Look::default() };
     let plain = Look { text: true, ..Look::default() };
     w.start_sheet("정보", SheetOptions { header_rows: 0, text_columns: (0..11).collect(), autofilter: false });
@@ -683,11 +723,11 @@ fn info_sheet(c: &Converted, w: &mut WorkbookWriter) {
         let list = c.dropped.join(", ");
         row(w, &["뺀 열", &list], plain);
     }
-    if !c.findings.is_empty() {
+    if !c.findings.is_empty() || !writing.is_empty() {
         w.push_row(&[]);
         title(w, "알림");
         row(w, &["파일", "정도", "내용"], bold);
-        for f in &c.findings {
+        for f in c.findings.iter().chain(writing) {
             let file = f.file.and_then(|i| c.pages.get(i)).map_or("전체", |p| p.name.as_str());
             row(w, &[file, severity_ko(f.severity), &f.message], plain);
         }
@@ -729,6 +769,7 @@ fn write_csv(c: &Converted, out: &mut Output) {
         csv_row(&mut s, &cells);
     }
     out.bytes = s.into_bytes();
+    say_numbers_as_text(out);
     let zeros: Vec<&str> = t
         .columns
         .iter()
