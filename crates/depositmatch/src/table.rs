@@ -563,7 +563,7 @@ const NAME_WORDS: [&str; 11] =
 const NAME_WORDS_ALONE: [&str; 2] = ["성명", "상호"];
 /// Headings of names that stand in other cells as well (`구분` = 원생): only as a word of their
 /// own, over a column of different values.
-const WEAK_NAME_WORDS: [&str; 15] = [
+const WEAK_NAME_WORDS: [&str; 17] = [
     "원생",
     "주문자",
     "구매자",
@@ -576,10 +576,14 @@ const WEAK_NAME_WORDS: [&str; 15] = [
     "팀명",
     "거래처",
     "업체",
-    "호수",
-    "동호수",
-    "세대",
+    "세대주",
+    "입주자",
+    "세입자",
+    "임차인",
+    "계약자",
 ];
+/// Homes: they stand for who pays only where no column of people does.
+const HOME_WORDS: [&str; 3] = ["호수", "동호수", "세대"];
 const AMOUNT_WORDS: [&str; 27] = [
     "금액",
     "회비",
@@ -639,6 +643,7 @@ const OTHER_WORDS: [&str; 17] = [
 enum RRole {
     Name,
     WeakName,
+    Home,
     Alias,
     Amount,
     /// An amount word somewhere in the heading (`회비 납부`, `회비 면제`).
@@ -682,6 +687,9 @@ fn r_role(heading: &str) -> Option<RRole> {
         }
         if WEAK_NAME_WORDS.iter().any(|w| own_word(heading, w)) {
             return Some(RRole::WeakName);
+        }
+        if HOME_WORDS.iter().any(|w| own_word(heading, w)) {
+            return Some(RRole::Home);
         }
     }
     has(&AMOUNT_WORDS).then_some(RRole::WeakAmount)
@@ -1146,7 +1154,7 @@ fn roster_header(rows: &[Vec<Cell>]) -> Option<usize> {
         for (c, x) in r.iter().enumerate() {
             match r_role(&x.text) {
                 Some(RRole::Name) => (name, plain) = (true, true),
-                Some(RRole::WeakName) => name |= heads(c),
+                Some(RRole::WeakName | RRole::Home) => name |= heads(c),
                 Some(RRole::Alias) => (alias, name) = (true, name || heads(c)),
                 Some(RRole::Amount) => {
                     let digits = |y: &Cell| y.text.contains(|c: char| c.is_ascii_digit());
@@ -1227,6 +1235,7 @@ pub fn roster(book: &Book, o: &RosterOpts, amount_opt: Option<i64>) -> Result<Ro
     cols.name = names_in(&plain)
         .or(plain.first().copied())
         .or_else(|| names_in(&of(RRole::WeakName)))
+        .or_else(|| names_in(&of(RRole::Home)))
         .or_else(|| names_in(&rest))
         .or_else(|| names_in(&cols.alias));
     cols.alias.retain(|&c| Some(c) != cols.name);
