@@ -3,8 +3,8 @@
 #
 # verify (no network, no LibreOffice; needs Node for the page engine):
 #   hygiene   deny(unsafe_code) in the library, `unsafe` only in src/wasm.rs (the
-#             WebAssembly exports); the root gate checks the bundle depends on
-#             workspace crates only
+#             WebAssembly exports); src/page.rs is the file in doccompare; the root
+#             gate checks the bundle depends on workspace crates only
 #   test      cargo test --release:
 #             - cases: 29 files written by openpyxl, reportlab, pypdf, Info-ZIP and
 #               LibreOffice (research/piscan/gen_cases.py: rosters with and without
@@ -60,6 +60,7 @@ verify: hygiene test page dist
 hygiene:
 	@grep -qx '#!\[deny(unsafe_code)\]' src/lib.rs || { echo 'piscan: src/lib.rs lacks #![deny(unsafe_code)]'; exit 1; }
 	@! grep -rnw unsafe src --include=*.rs | grep -v '^src/wasm.rs:' || { echo 'piscan: unsafe outside src/wasm.rs'; exit 1; }
+	@cmp -s src/page.rs ../doccompare/src/page.rs || { echo 'piscan: src/page.rs differs from crates/doccompare/src/page.rs'; exit 1; }
 	@echo 'piscan: deny(unsafe_code), unsafe only in the WebAssembly exports'
 
 test:

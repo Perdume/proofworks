@@ -57,7 +57,7 @@ pub enum LoadError {
     Locked(String),
     /// Old binary Word file (.doc).
     Doc,
-    /// A PDF whose pages are pictures only (a scan): no text to compare.
+    /// A PDF whose pages are pictures (a scan), at most with a stamped line: no text to compare.
     PdfScanned,
     /// A PDF with no text and no pictures.
     PdfEmpty,
@@ -117,7 +117,7 @@ impl LoadError {
                 "옛 워드 파일(.doc)은 아직 읽지 못해요. 워드에서 [파일 → 다른 이름으로 저장]을 눌러 'Word 문서(.docx)'로 저장한 뒤, 그 파일을 놓아 주세요."
             }
             LoadError::PdfScanned => {
-                "글자가 없는 PDF예요(종이를 스캔한 그림). 비교할 글자가 없어서 뺐어요. 원본 문서(한글·워드)나 글자로 저장한 PDF를 놓아 주세요."
+                "쪽이 모두 그림인 PDF예요(종이를 스캔하거나 찍은 것). 그림 속 글자는 읽지 못해서 비교하지 않았어요. 원본 문서(한글·워드)나 글자로 저장한 PDF를 놓아 주세요."
             }
             LoadError::PdfEmpty => "글자가 하나도 없는 PDF예요. 다른 파일을 놓아 주세요.",
             LoadError::PdfLocked => {
@@ -322,8 +322,14 @@ pub fn load(bytes: &[u8], pasted: bool, tracked: Tracked, line_breaks: bool) -> 
         let r = crate::pdf::read(bytes)?;
         let mut warnings = Vec::new();
         if r.scanned > 0 {
+            warnings.push(format!(
+                "{}쪽 가운데 {}쪽은 그림(스캔)이라 그림 속 글자는 비교하지 못했어요.",
+                r.pages, r.scanned
+            ));
+        }
+        if r.cut > 0 {
             warnings
-                .push(format!("{}쪽 가운데 {}쪽은 글자가 없는 그림(스캔)이라 비교에서 뺐어요.", r.pages, r.scanned));
+                .push(format!("{}쪽 가운데 {}쪽은 내용이 손상됐거나 너무 커서 끝까지 읽지 못했어요.", r.pages, r.cut));
         }
         if r.running > 0 {
             warnings.push(format!("쪽마다 되풀이되는 머리말·꼬리말·쪽 번호 {}줄은 빼고 읽었어요.", r.running));

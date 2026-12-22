@@ -27,6 +27,7 @@ pub mod json;
 pub mod lock;
 pub mod opts;
 pub mod out;
+mod page;
 mod pdf;
 mod read;
 mod sweep;

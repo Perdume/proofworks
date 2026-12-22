@@ -1,25 +1,27 @@
-//! PDF input: pdfpages reads the file (cross-reference, object streams, filters, inherited page
-//! entries), this module hands every page to pdftext as plain data (`PageInput`), and rebuilds
-//! what a PDF no longer has from pdftext's lines: paragraphs (a PDF only knows lines), tables
-//! drawn with ruling lines (as cells), and running headers, footers and page numbers (left out).
+//! PDF input: `page.rs` hands every page of the file to pdftext, and this module rebuilds what a
+//! PDF no longer has from pdftext's lines: paragraphs (a PDF only knows lines), tables drawn
+//! with ruling lines (as cells), and running headers, footers and page numbers (left out).
 //!
-//! A page with pictures and no text (a scan) has nothing to compare: it is left out and said;
-//! a file of nothing but such pages is refused. Codes with no Unicode are never made up
-//! (pdftext counts them), and the count is said.
+//! A page that is a picture (a scan) has nothing to compare but a line that a scanner program or
+//! a fax put on it: a file of nothing but such pages is refused, in any other their number is
+//! said. So is that of the pages that do not decode to their end. Codes with no Unicode are
+//! never made up (pdftext counts them), and the count is said.
 
 use crate::input::LoadError;
+use crate::page::{Reader, dict};
 use doctext::{Block, Doc, Para, Table};
-use pdfpages::{Dict, Obj};
-use pdftext::{BBox, Encoding, FontInput, FontKind, FormInput, GState, ImageInput, PageInput, Resources, WItem};
-
-/// Deepest form XObject nesting copied into a page (pdftext follows 8).
-const DEPTH: usize = 8;
+use pdfpages::Obj;
+use pdftext::BBox;
 
 /// What a PDF gave.
 pub struct Read {
     pub doc: Doc,
     pub pages: usize,
+    /// Pages that are pictures ([`picture_pages`]).
     pub scanned: usize,
+    /// Pages that were not read to their end: a stream that does not decode, a page over the
+    /// limits of `page.rs` or of pdftext.
+    pub cut: usize,
     pub unmapped: u64,
     /// Running header, footer and page number lines left out.
     pub running: usize,
@@ -37,14 +39,12 @@ pub fn read(bytes: &[u8]) -> Result<Read, LoadError> {
     }
     let opts = pdftext::Options::default();
     let mut pages = Vec::with_capacity(n);
-    let (mut scanned, mut unmapped) = (0, 0u64);
+    let (mut cut, mut unmapped) = (0, 0u64);
     for i in 0..n {
-        let input = page_input(&pdf, i);
-        let t = pdftext::page(&input, &opts);
+        let mut reader = Reader::new(&pdf);
+        let t = pdftext::page(&reader.page(i), &opts);
+        cut += usize::from(reader.damaged || reader.too_big || t.truncated);
         unmapped += u64::from(t.unmapped);
-        if t.scanned {
-            scanned += 1;
-        }
         let lines = pdftext::lines(&t);
         let tables = if t.rotate.rem_euclid(360) == 0 {
             pdftext::tables(&t, pdftext::Mode::Lattice)
@@ -54,189 +54,34 @@ pub fn read(bytes: &[u8]) -> Result<Read, LoadError> {
         } else {
             Vec::new()
         };
+        let (width, height) = (t.media_box[2] - t.media_box[0], t.media_box[3] - t.media_box[1]);
+        let ink: f32 = t.glyphs.iter().filter(|g| !g.ch.is_whitespace()).map(|g| g.size * g.adv).sum();
         pages.push(PageLines {
+            bare: t.scanned && t.unmapped == 0,
+            cover: t.image_cover,
+            letters: t.glyphs.iter().filter(|g| g.ch.is_alphanumeric()).count() + t.unmapped as usize,
+            ink: ink / (width * height).abs().max(1.0),
             glyphs: t.glyphs,
             lines,
             tables,
-            width: t.media_box[2] - t.media_box[0],
+            width,
             segments: t.segments,
         });
     }
-    if pages.iter().all(|p| p.lines.is_empty()) {
-        return Err(if scanned > 0 { LoadError::PdfScanned } else { LoadError::PdfEmpty });
+    let pictures = picture_pages(&pages);
+    let scanned = pictures.iter().filter(|&&p| p).count();
+    if pages.iter().zip(&pictures).all(|(p, &picture)| picture || p.lines.is_empty()) {
+        return Err(if scanned > 0 {
+            LoadError::PdfScanned
+        } else if cut > 0 {
+            LoadError::PdfBroken(String::from("the pages do not decode"))
+        } else {
+            LoadError::PdfEmpty
+        });
     }
     let running = drop_running_lines(&mut pages);
     let blocks = paragraphs(&pages, breaks_inside_words(&pdf));
-    Ok(Read { doc: Doc { blocks, ..Doc::default() }, pages: n, scanned, unmapped, running })
-}
-
-// ---- pdfpages objects -> pdftext's page input
-
-fn page_input(pdf: &pdfpages::Doc, i: usize) -> PageInput {
-    let info = pdf.page_info(i);
-    let d = pdf.page_dict(i);
-    PageInput {
-        media_box: info.media_box,
-        rotate: i32::from(info.rotate),
-        content: pdf.page_contents(i).unwrap_or_default(),
-        resources: d.get(b"Resources").map(|r| resources(pdf, r, 0, &[])).unwrap_or_default(),
-    }
-}
-
-fn dict(pdf: &pdfpages::Doc, o: &Obj) -> Option<Dict> {
-    match pdf.resolve(o) {
-        Obj::Dict(d) | Obj::Stream(d) => Some(d),
-        _ => None,
-    }
-}
-
-fn num(pdf: &pdfpages::Doc, o: Option<&Obj>) -> Option<f64> {
-    pdf.resolve(o?).as_f64().filter(|v| v.is_finite())
-}
-
-fn nums(pdf: &pdfpages::Doc, o: Option<&Obj>) -> Vec<f64> {
-    match o.map(|o| pdf.resolve(o)) {
-        Some(Obj::Array(a)) => a.iter().map(|x| num(pdf, Some(x)).unwrap_or(0.0)).collect(),
-        _ => Vec::new(),
-    }
-}
-
-fn name(pdf: &pdfpages::Doc, o: Option<&Obj>) -> Option<Vec<u8>> {
-    pdf.resolve(o?).as_name().map(<[u8]>::to_vec)
-}
-
-/// The decoded data of a stream given by reference.
-fn stream(pdf: &pdfpages::Doc, o: Option<&Obj>) -> Option<Vec<u8>> {
-    let (n, _) = o?.as_ref()?;
-    pdf.stream_decoded(n).ok()
-}
-
-fn resources(pdf: &pdfpages::Doc, o: &Obj, depth: usize, seen: &[u32]) -> Resources {
-    let mut r = Resources::default();
-    let Some(d) = dict(pdf, o) else { return r };
-    if let Some(fonts) = d.get(b"Font").and_then(|f| dict(pdf, f)) {
-        for (k, v) in fonts.iter() {
-            if let Some(f) = dict(pdf, v) {
-                r.fonts.push((k.to_vec(), font(pdf, &f)));
-            }
-        }
-    }
-    if let Some(xs) = d.get(b"XObject").and_then(|x| dict(pdf, x)) {
-        for (k, v) in xs.iter() {
-            let Some((n, _)) = v.as_ref() else { continue };
-            let Some(Obj::Stream(x)) = pdf.get(n) else { continue };
-            if x.get(b"Subtype").is_some_and(|s| pdf.resolve(s).is_name(b"Image")) {
-                let w = num(pdf, x.get(b"Width")).unwrap_or(0.0) as u32;
-                let h = num(pdf, x.get(b"Height")).unwrap_or(0.0) as u32;
-                r.images.push((k.to_vec(), ImageInput { width: w, height: h }));
-            } else if x.get(b"Subtype").is_some_and(|s| pdf.resolve(s).is_name(b"Form"))
-                && depth < DEPTH
-                && !seen.contains(&n)
-            {
-                let m = nums(pdf, x.get(b"Matrix"));
-                let matrix =
-                    if m.len() == 6 { [m[0], m[1], m[2], m[3], m[4], m[5]] } else { [1.0, 0.0, 0.0, 1.0, 0.0, 0.0] };
-                let b = nums(pdf, x.get(b"BBox"));
-                let bbox = (b.len() == 4).then(|| [b[0], b[1], b[2], b[3]]);
-                let mut chain = seen.to_vec();
-                chain.push(n);
-                let res = x.get(b"Resources").map(|rr| resources(pdf, rr, depth + 1, &chain));
-                let content = pdf.stream_decoded(n).unwrap_or_default();
-                r.forms.push((k.to_vec(), FormInput { matrix, bbox, content, resources: res }));
-            }
-        }
-    }
-    if let Some(gs) = d.get(b"ExtGState").and_then(|g| dict(pdf, g)) {
-        for (k, v) in gs.iter() {
-            let Some(g) = dict(pdf, v) else { continue };
-            let blend = match g.get(b"BM").map(|b| pdf.resolve(b)) {
-                Some(Obj::Name(n)) => Some(n),
-                Some(Obj::Array(a)) => a.first().and_then(|x| pdf.resolve(x).as_name().map(<[u8]>::to_vec)),
-                _ => None,
-            };
-            let smask = g.get(b"SMask").is_some_and(|s| !pdf.resolve(s).is_name(b"None"));
-            r.gstates.push((k.to_vec(), GState { ca: num(pdf, g.get(b"ca")), blend, smask }));
-        }
-    }
-    r
-}
-
-fn font(pdf: &pdfpages::Doc, d: &Dict) -> FontInput {
-    let subtype = match name(pdf, d.get(b"Subtype")).as_deref() {
-        Some(b"Type0") => FontKind::Type0,
-        Some(b"TrueType") => FontKind::TrueType,
-        Some(b"Type1") => FontKind::Type1,
-        Some(b"Type3") => FontKind::Type3,
-        Some(b"MMType1") => FontKind::MMType1,
-        _ => FontKind::Other,
-    };
-    let mut f = FontInput {
-        subtype,
-        base_font: name(pdf, d.get(b"BaseFont")).unwrap_or_default(),
-        to_unicode: stream(pdf, d.get(b"ToUnicode")),
-        ..FontInput::default()
-    };
-    let enc = d.get(b"Encoding");
-    if subtype == FontKind::Type0 {
-        f.encoding = match enc.map(|e| (e, pdf.resolve(e))) {
-            Some((_, Obj::Name(n))) => Encoding::CMapName(n),
-            Some((e, Obj::Stream(_))) => stream(pdf, Some(e)).map_or(Encoding::None, Encoding::EmbeddedCMap),
-            _ => Encoding::None,
-        };
-        let desc = match d.get(b"DescendantFonts").map(|x| pdf.resolve(x)) {
-            Some(Obj::Array(a)) => a.first().and_then(|x| dict(pdf, x)),
-            _ => None,
-        };
-        if let Some(df) = desc {
-            if let Some(Obj::Array(w)) = df.get(b"W").map(|w| pdf.resolve(w)) {
-                for item in &w {
-                    match pdf.resolve(item) {
-                        Obj::Array(l) => {
-                            f.cid_widths.push(WItem::List(l.iter().map(|x| num(pdf, Some(x)).unwrap_or(0.0)).collect()))
-                        }
-                        o => f.cid_widths.push(WItem::Num(o.as_f64().unwrap_or(0.0))),
-                    }
-                }
-            }
-            f.dw = num(pdf, df.get(b"DW"));
-            if let Some(c) = df.get(b"CIDSystemInfo").and_then(|c| dict(pdf, c)) {
-                let s =
-                    |k: &[u8]| c.get(k).and_then(|v| pdf.resolve(v).as_str().map(<[u8]>::to_vec)).unwrap_or_default();
-                let sup = num(pdf, c.get(b"Supplement")).unwrap_or(0.0) as i32;
-                f.cid_system_info = Some((s(b"Registry"), s(b"Ordering"), sup));
-            }
-        }
-    } else {
-        f.encoding = match enc.map(|e| pdf.resolve(e)) {
-            Some(Obj::Name(n)) => Encoding::Named(n),
-            Some(Obj::Dict(e)) => {
-                let mut diffs = Vec::new();
-                let mut code = 0u32;
-                if let Some(Obj::Array(a)) = e.get(b"Differences").map(|x| pdf.resolve(x)) {
-                    for x in &a {
-                        match pdf.resolve(x) {
-                            Obj::Name(n) => {
-                                diffs.push((code, n));
-                                code = code.saturating_add(1);
-                            }
-                            o => code = o.as_f64().unwrap_or(0.0).max(0.0) as u32,
-                        }
-                    }
-                }
-                Encoding::Differences { base: name(pdf, e.get(b"BaseEncoding")), diffs }
-            }
-            _ => Encoding::None,
-        };
-        f.first_char = num(pdf, d.get(b"FirstChar")).unwrap_or(0.0).max(0.0) as u32;
-        f.widths = nums(pdf, d.get(b"Widths"));
-        let m = nums(pdf, d.get(b"FontMatrix"));
-        f.font_matrix = (m.len() == 6).then(|| [m[0], m[1], m[2], m[3], m[4], m[5]]);
-        if let Some(fd) = d.get(b"FontDescriptor").and_then(|x| dict(pdf, x)) {
-            f.missing_width = num(pdf, fd.get(b"MissingWidth"));
-            f.symbolic = num(pdf, fd.get(b"Flags")).is_some_and(|v| (v as i64) & 4 != 0);
-        }
-    }
-    f
+    Ok(Read { doc: Doc { blocks, ..Doc::default() }, pages: n, scanned, cut, unmapped, running })
 }
 
 // ---- lines -> paragraphs and tables
@@ -249,6 +94,30 @@ struct PageLines {
     width: f32,
     /// Ruling lines (for the grid of a table).
     segments: Vec<pdftext::Seg>,
+    /// Pictures and not one letter.
+    bare: bool,
+    /// The share of the page under its pictures.
+    cover: f32,
+    /// Letters and digits on the page, those without Unicode too.
+    letters: usize,
+    /// The share of the page its letters take up (size x advance).
+    ink: f32,
+}
+
+/// Most letters a stamped line or a fax header leave on a scanned page.
+const STAMP: usize = 100;
+
+/// Which pages are pictures of a page with at most a stamped line on them (a scanner program's
+/// mark, a fax header): images cover two fifths of the page or more, and it has under [`STAMP`]
+/// letters on less than 3 % of it (a slide has few letters too, but large ones). The mark alone
+/// makes any two scans the same text. A picture that lies just as large behind a page full of
+/// text is a background: such pages are text. (copycheck's rule, with its tests.)
+fn picture_pages(pages: &[PageLines]) -> Vec<bool> {
+    let background: Vec<f32> = pages.iter().filter(|p| p.letters >= STAMP).map(|p| p.cover).collect();
+    let stamped = |p: &PageLines| {
+        p.cover >= 0.4 && p.letters < STAMP && p.ink < 0.03 && !background.iter().any(|c| (c - p.cover).abs() < 0.02)
+    };
+    pages.iter().map(|p| p.bare || stamped(p)).collect()
 }
 
 /// Running headers and footers: the first and last lines of a page that are page numbers

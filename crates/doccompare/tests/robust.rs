@@ -7,8 +7,10 @@
 //!   list that text against text gives, and the views and the report hold together.
 //! - refusals: .hwp 3.0, .doc, .xls, encrypted packages, scanned, locked, blank and broken
 //!   PDFs, images, spreadsheets, archives and binary junk get the right reason.
+//! - scans: a line stamped on a scanned page is not its text; what was left out is said.
 //! - damage: 6,000 mutated packages and texts: no panic.
-//! - speed: 100 pages against an edited copy, views and report included.
+//! - speed: 100 pages against an edited copy, views and report included; a PDF whose forms name
+//!   the dictionary of all of them.
 mod common;
 
 use common::*;
@@ -365,7 +367,7 @@ fn refused_files_say_why() {
     let ok = b"text".to_vec();
     let e = compare(&Input::file("a.txt", &ok), &Input::file("b.pdf", &cases[4].1), &Options::default()).unwrap_err();
     assert_eq!(e.side, 'b');
-    assert!(e.message_ko().starts_with("새 판: 글자가 없는 PDF"), "{}", e.message_ko());
+    assert!(e.message_ko().starts_with("새 판: 쪽이 모두 그림인 PDF"), "{}", e.message_ko());
     // text in other encodings and an empty file are documents
     for (bytes, enc) in [
         (hanenc::cp949::encode("계약 금액은 금 100원", hanenc::cp949::Fallback::Question).bytes, "cp949"),
@@ -475,13 +477,18 @@ fn blank_pdf() -> Vec<u8> {
 /// A PDF with these pages (content stream, resources) and extra objects (numbered from
 /// `3 + 2 * pages`).
 fn mini_pdf(pages: &[(&str, &str)], extra: &[&[u8]]) -> Vec<u8> {
+    mini_pdf_coded(&pages.iter().map(|&(content, res)| ("", content, res)).collect::<Vec<_>>(), extra)
+}
+
+/// [`mini_pdf`] with entries for the dictionary of each content stream (a `/Filter`).
+fn mini_pdf_coded(pages: &[(&str, &str, &str)], extra: &[&[u8]]) -> Vec<u8> {
     let first = 3;
     let kids: Vec<String> = (0..pages.len()).map(|i| format!("{} 0 R", first + 2 * i)).collect();
     let mut objs: Vec<Vec<u8>> = vec![
         b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
         format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), pages.len()).into_bytes(),
     ];
-    for (i, (content, res)) in pages.iter().enumerate() {
+    for (i, (coding, content, res)) in pages.iter().enumerate() {
         objs.push(
             format!(
                 "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents {} 0 R /Resources {res} >>",
@@ -489,7 +496,7 @@ fn mini_pdf(pages: &[(&str, &str)], extra: &[&[u8]]) -> Vec<u8> {
             )
             .into_bytes(),
         );
-        objs.push(format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()).into_bytes());
+        objs.push(format!("<< {coding} /Length {} >>\nstream\n{content}\nendstream", content.len()).into_bytes());
     }
     objs.extend(extra.iter().map(|x| x.to_vec()));
     let mut out = b"%PDF-1.7\n".to_vec();
@@ -530,6 +537,129 @@ fn pdf_pages_without_text_are_left_out_and_said() {
         doccompare::read_side(&Input::file("t.txt", b"Payment is due in 30 days."), &Options::default()).unwrap();
     let c = doccompare::compare_sides(text, s, &Options::default());
     assert!(c.changes.is_empty(), "{:?}", canon(&c));
+}
+
+/// A form or a picture for [`mini_pdf`].
+fn xobject(dict: &str, data: &[u8]) -> Vec<u8> {
+    let mut v = format!("<< /Type /XObject {dict} /Length {} >>\nstream\n", data.len()).into_bytes();
+    v.extend(data);
+    v.extend(b"\nendstream");
+    v
+}
+
+const HELVETICA: &[u8] = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+
+fn grey(shade: u8) -> Vec<u8> {
+    xobject("/Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8", &[shade; 64])
+}
+
+/// A line of text at `(x, y)`.
+fn typed(x: u32, y: u32, size: u32, text: &str) -> String {
+    format!("BT /F1 {size} Tf {x} {y} Td ({text}) Tj ET\n")
+}
+
+/// A picture over the whole page.
+const SCAN: &str = "q 595 0 0 842 0 0 cm /Im1 Do Q\n";
+const MARK: &str = "Scanned with CamScanner";
+
+/// A PDF of these pages, which know the font `/F1` and the picture `/Im1`.
+fn typed_pdf(pages: &[String], shade: u8) -> Vec<u8> {
+    let first = 3 + 2 * pages.len();
+    let res = format!("<< /Font << /F1 {first} 0 R >> /XObject << /Im1 {} 0 R >> >>", first + 1);
+    let pages: Vec<(&str, &str)> = pages.iter().map(|p| (p.as_str(), res.as_str())).collect();
+    mini_pdf(&pages, &[HELVETICA, &grey(shade)])
+}
+
+#[test]
+fn a_line_stamped_on_a_scan_is_not_the_contract() {
+    let load = |pdf: &[u8]| doccompare::read_side(&Input::file("a.pdf", pdf), &Options::default());
+    // two scans of different contracts: only what the scanner program or the fax put on them is text
+    let fax = "2026-12-20 14:03  FROM 02-0000-0000  TO 02-0000-0001  P. 1/1";
+    for stamp in [
+        typed(420, 12, 9, MARK),
+        typed(40, 822, 9, fax),
+        typed(40, 822, 9, fax) + &typed(420, 12, 9, MARK) + &typed(290, 24, 9, "- 1 -"),
+    ] {
+        let page = SCAN.to_string() + &stamp;
+        let (a, b) = (typed_pdf(std::slice::from_ref(&page), 0x80), typed_pdf(std::slice::from_ref(&page), 0x90));
+        assert_eq!(load(&a).unwrap_err().id(), "pdf-scanned", "{page}");
+        let e = compare(&Input::file("a.pdf", &a), &Input::file("b.pdf", &b), &Options::default()).unwrap_err();
+        assert_eq!(e.side, 'a', "{page}");
+    }
+    // behind a typed page: the picture is said, and a change in the line on it is a change
+    let body = typed(72, 700, 12, "Payment is due in 30 days.");
+    let annex = |year: &str| {
+        let title = typed(60, 800, 12, &format!("Annex 1. Site plan of {year}"));
+        typed_pdf(&[body.clone(), SCAN.to_string() + &title], 0x80)
+    };
+    let (a, b) = (annex("2025"), annex("2026"));
+    let c = compare(&Input::file("a.pdf", &a), &Input::file("b.pdf", &b), &Options::default()).unwrap();
+    assert_eq!(c.changes.len(), 1, "{:?}", canon(&c));
+    for s in [&c.a, &c.b] {
+        assert!(s.warnings.iter().any(|w| w.starts_with("2쪽 가운데 1쪽은 그림")), "{:?}", s.warnings);
+    }
+    // text over a picture is text: a background under every page, large letters on a picture, a logo
+    let words =
+        (0..20).map(|i| typed(72, 760 - 20 * i, 12, "The supplier delivers the goods in time.")).collect::<String>();
+    for (pages, last) in [
+        (vec![SCAN.to_string() + &words, SCAN.to_string() + &body], "Payment is due in 30 days."),
+        (
+            vec![SCAN.to_string() + &typed(60, 500, 40, "Payment is due") + &typed(60, 440, 40, "in 30 days.")],
+            "in 30 days.",
+        ),
+        (vec![format!("q 80 0 0 40 72 780 cm /Im1 Do Q\n{body}")], "Payment is due in 30 days."),
+    ] {
+        let s = load(&typed_pdf(&pages, 0x80)).unwrap();
+        assert!(s.warnings.is_empty(), "{:?}", s.warnings);
+        assert!(s.lin.text.contains(last), "{}", s.lin.text);
+    }
+    println!(
+        "scans: a scanner's mark or a fax header on a picture of a page is no text to compare; text over a picture is"
+    );
+}
+
+#[test]
+fn a_page_that_does_not_unpack_is_said() {
+    let load = |pdf: &[u8]| doccompare::read_side(&Input::file("a.pdf", pdf), &Options::default());
+    let body = typed(72, 700, 12, "Payment is due in 30 days.");
+    let res = "<< /Font << /F1 7 0 R >> >>";
+    let two = |coding: &str| mini_pdf_coded(&[("", &body, res), (coding, &body, res)], &[HELVETICA]);
+    assert!(load(&two("")).unwrap().warnings.is_empty());
+    let s = load(&two("/Filter /Secret")).unwrap();
+    assert!(s.warnings.iter().any(|w| w.starts_with("2쪽 가운데 1쪽은") && w.contains("끝까지")), "{:?}", s.warnings);
+    // no page unpacks: nothing was read
+    let e = load(&mini_pdf_coded(&[("/Filter /Secret", &body, res)], &[HELVETICA])).unwrap_err();
+    assert_eq!(e.id(), "pdf-broken");
+}
+
+/// Forms that name the dictionary with all fonts and forms of the file as their own, as FPDF,
+/// TCPDF and the tools that import pages with them write it.
+#[test]
+fn forms_that_share_their_resources() {
+    let lines: Vec<String> =
+        (0..10).map(|i| format!("Article {i}: the supplier delivers item {i} in {} days.", 10 + i)).collect();
+    let draw: String = (0..10).map(|i| format!("q /X{i} Do Q\n")).collect();
+    let names: String = (0..10).map(|i| format!("/X{i} {} 0 R ", 7 + i)).collect();
+    let dictionary = format!("<< /Font << /F1 5 0 R >> /XObject << {names}>> >>").into_bytes();
+    let forms: Vec<Vec<u8>> = lines
+        .iter()
+        .enumerate()
+        .map(|(i, l)| {
+            let content = typed(72, 760 - 40 * i as u32, 12, l);
+            xobject("/Subtype /Form /BBox [0 0 595 842] /Resources 6 0 R", content.as_bytes())
+        })
+        .collect();
+    let mut extra: Vec<&[u8]> = vec![HELVETICA, &dictionary];
+    extra.extend(forms.iter().map(Vec::as_slice));
+    let pdf = mini_pdf(&[(&draw, "6 0 R")], &extra);
+    let t = Instant::now();
+    let c =
+        compare(&Input::file("a.txt", lines.join("\n").as_bytes()), &Input::file("b.pdf", &pdf), &Options::default());
+    let ms = t.elapsed().as_secs_f64() * 1e3;
+    let c = c.unwrap();
+    assert!(c.changes.is_empty() && c.b.warnings.is_empty(), "{:?} {:?}", canon(&c), c.b.warnings);
+    assert!(ms < 2_000.0, "ten forms that share a dictionary took {ms:.0} ms");
+    println!("speed: a PDF of ten forms that name the dictionary of all of them {ms:.0} ms");
 }
 
 fn zipkit_extract(z: &[u8], name: &str) -> Vec<u8> {

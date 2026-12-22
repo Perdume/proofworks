@@ -104,7 +104,7 @@ for (const edition of ['doccompare.html', 'doccompare.artifact.html']) {
   await page.setInputFiles('#file-b', path.join(fixtures, 'contract-scan.pdf'));
   await page.waitForFunction(() => !document.querySelector('#error').classList.contains('hidden'));
   const err = await page.textContent('#error');
-  if (!err.includes('글자가 없는 PDF') || !(await page.$('#slot-b.bad')) || !(await page.$('#result.hidden'))) throw new Error('pdf refusal: ' + err);
+  if (!err.includes('쪽이 모두 그림인 PDF') || !(await page.$('#slot-b.bad')) || !(await page.$('#result.hidden'))) throw new Error('pdf refusal: ' + err);
   if (shots && edition === 'doccompare.html') await page.screenshot({ path: path.join(shots, 'pdf.png') });
   // the example (Word with automatic article numbers -> .hwp), from a fresh page
   await page.reload();

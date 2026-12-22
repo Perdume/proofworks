@@ -1,7 +1,5 @@
-//! PDF: pdfpages reads the file (cross-reference, object streams, filters,
-//! inherited page entries), the code below hands every page to pdftext as
-//! plain data (copied from doccompare, which keeps its own WebAssembly
-//! exports), and pdftext gives the lines and the tables of each page.
+//! PDF: pdfpages reads the file, `page.rs` hands every page to pdftext, and
+//! pdftext gives the lines and the tables of each page.
 //!
 //! A locked PDF opens when its user password is empty (files that only
 //! restrict printing or copying) or with the password the user typed
@@ -14,15 +12,15 @@
 
 use std::borrow::Cow;
 
+use crate::page::{Reader, dict, stream};
 use crate::read::{FEW_LETTERS, Reading};
 use crate::{FileReport, Settings, Why, sweep};
 use lockkit::pdf::{self as lk, EncryptDict as LkDict, Value};
 use pdfpages::filters::{self, Filter};
 use pdfpages::{Dict, Kind as HookKind, Obj};
-use pdftext::{Encoding, FontInput, FontKind, FormInput, GState, ImageInput, PageInput, PaintOp, Resources, WItem};
+use pdftext::{PageInput, PaintOp};
 
-/// Deepest form XObject nesting copied into a page (pdftext follows 8), and deepest dictionary
-/// within an object looked at.
+/// Deepest dictionary within an object looked at.
 const DEPTH: usize = 8;
 
 /// pdfpages object to lockkit value (the `/Encrypt` dictionary only).
@@ -94,14 +92,15 @@ pub(crate) fn read(bytes: &[u8], s: &Settings, depth: u8) -> FileReport {
     let (mut read, mut pictures, mut nameless, mut damaged) = (0, 0, 0, 0);
     let (mut unmapped, mut images, mut truncated) = (0, false, false);
     for i in 0..n {
-        let input = page_input(&pdf, i);
+        let mut reader = Reader::new(&pdf);
+        let input = reader.page(i);
         let t = pdftext::page(&input, &opts);
         let letters = t.glyphs.iter().filter(|g| !g.ch.is_whitespace()).count();
         let unknown = t.glyphs.iter().filter(|g| g.ch == '\u{fffd}').count();
         let (letters, unknown) = (letters - unknown, unknown + t.unmapped as usize);
         unmapped += unknown;
-        truncated |= t.truncated;
-        damaged += usize::from(streams(&pdf, i).iter().any(|&n| is_cut(&pdf, n)));
+        truncated |= t.truncated || reader.too_big;
+        damaged += usize::from(reader.damaged || streams(&pdf, i).iter().any(|&n| is_cut(&pdf, n)));
         if letters + unknown < FEW_LETTERS && is_picture(&input, letters + unknown) {
             pictures += 1;
         } else if unknown > letters {
@@ -321,184 +320,16 @@ fn label(pdf: &pdfpages::Doc, field: &Dict) -> String {
 
 /// The text of a stamp, or of a note that only has its looks.
 fn drawn(pdf: &pdfpages::Doc, looks: Obj) -> String {
+    const DRAW: &[u8] = b"/N Do";
     let (mut forms, mut r) = (Dict::new(), Dict::new());
     forms.insert(b"N", looks);
     r.insert(b"XObject", Obj::Dict(forms));
     let page = PageInput {
         media_box: [0.0, 0.0, 612.0, 792.0],
         rotate: 0,
-        content: b"/N Do".to_vec(),
-        resources: resources(pdf, &Obj::Dict(r), 0, &[]),
+        content: DRAW.to_vec(),
+        resources: Reader::new(pdf).resources(&Obj::Dict(r), DRAW, &[]),
     };
     let t = pdftext::page(&page, &pdftext::Options::default());
     pdftext::lines(&t).iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join("\n")
-}
-
-// ---- pdfpages objects -> pdftext's page input (from doccompare)
-
-fn page_input(pdf: &pdfpages::Doc, i: usize) -> PageInput {
-    let info = pdf.page_info(i);
-    let d = pdf.page_dict(i);
-    PageInput {
-        media_box: info.media_box,
-        rotate: i32::from(info.rotate),
-        content: pdf.page_contents(i).unwrap_or_default(),
-        resources: d.get(b"Resources").map(|r| resources(pdf, r, 0, &[])).unwrap_or_default(),
-    }
-}
-
-fn dict(pdf: &pdfpages::Doc, o: &Obj) -> Option<Dict> {
-    match pdf.resolve(o) {
-        Obj::Dict(d) | Obj::Stream(d) => Some(d),
-        _ => None,
-    }
-}
-
-fn num(pdf: &pdfpages::Doc, o: Option<&Obj>) -> Option<f64> {
-    pdf.resolve(o?).as_f64().filter(|v| v.is_finite())
-}
-
-fn nums(pdf: &pdfpages::Doc, o: Option<&Obj>) -> Vec<f64> {
-    match o.map(|o| pdf.resolve(o)) {
-        Some(Obj::Array(a)) => a.iter().map(|x| num(pdf, Some(x)).unwrap_or(0.0)).collect(),
-        _ => Vec::new(),
-    }
-}
-
-fn name(pdf: &pdfpages::Doc, o: Option<&Obj>) -> Option<Vec<u8>> {
-    pdf.resolve(o?).as_name().map(<[u8]>::to_vec)
-}
-
-/// The decoded data of a stream given by reference.
-fn stream(pdf: &pdfpages::Doc, o: Option<&Obj>) -> Option<Vec<u8>> {
-    let (n, _) = o?.as_ref()?;
-    pdf.stream_decoded(n).ok()
-}
-
-fn resources(pdf: &pdfpages::Doc, o: &Obj, depth: usize, seen: &[u32]) -> Resources {
-    let mut r = Resources::default();
-    let Some(d) = dict(pdf, o) else { return r };
-    if let Some(fonts) = d.get(b"Font").and_then(|f| dict(pdf, f)) {
-        for (k, v) in fonts.iter() {
-            if let Some(f) = dict(pdf, v) {
-                r.fonts.push((k.to_vec(), font(pdf, &f)));
-            }
-        }
-    }
-    if let Some(xs) = d.get(b"XObject").and_then(|x| dict(pdf, x)) {
-        for (k, v) in xs.iter() {
-            let Some((n, _)) = v.as_ref() else { continue };
-            let Some(Obj::Stream(x)) = pdf.get(n) else { continue };
-            if x.get(b"Subtype").is_some_and(|s| pdf.resolve(s).is_name(b"Image")) {
-                let w = num(pdf, x.get(b"Width")).unwrap_or(0.0) as u32;
-                let h = num(pdf, x.get(b"Height")).unwrap_or(0.0) as u32;
-                r.images.push((k.to_vec(), ImageInput { width: w, height: h }));
-            } else if x.get(b"Subtype").is_some_and(|s| pdf.resolve(s).is_name(b"Form"))
-                && depth < DEPTH
-                && !seen.contains(&n)
-            {
-                let m = nums(pdf, x.get(b"Matrix"));
-                let matrix =
-                    if m.len() == 6 { [m[0], m[1], m[2], m[3], m[4], m[5]] } else { [1.0, 0.0, 0.0, 1.0, 0.0, 0.0] };
-                let b = nums(pdf, x.get(b"BBox"));
-                let bbox = (b.len() == 4).then(|| [b[0], b[1], b[2], b[3]]);
-                let mut chain = seen.to_vec();
-                chain.push(n);
-                let res = x.get(b"Resources").map(|rr| resources(pdf, rr, depth + 1, &chain));
-                let content = pdf.stream_decoded(n).unwrap_or_default();
-                r.forms.push((k.to_vec(), FormInput { matrix, bbox, content, resources: res }));
-            }
-        }
-    }
-    if let Some(gs) = d.get(b"ExtGState").and_then(|g| dict(pdf, g)) {
-        for (k, v) in gs.iter() {
-            let Some(g) = dict(pdf, v) else { continue };
-            let blend = match g.get(b"BM").map(|b| pdf.resolve(b)) {
-                Some(Obj::Name(n)) => Some(n),
-                Some(Obj::Array(a)) => a.first().and_then(|x| pdf.resolve(x).as_name().map(<[u8]>::to_vec)),
-                _ => None,
-            };
-            let smask = g.get(b"SMask").is_some_and(|s| !pdf.resolve(s).is_name(b"None"));
-            r.gstates.push((k.to_vec(), GState { ca: num(pdf, g.get(b"ca")), blend, smask }));
-        }
-    }
-    r
-}
-
-fn font(pdf: &pdfpages::Doc, d: &Dict) -> FontInput {
-    let subtype = match name(pdf, d.get(b"Subtype")).as_deref() {
-        Some(b"Type0") => FontKind::Type0,
-        Some(b"TrueType") => FontKind::TrueType,
-        Some(b"Type1") => FontKind::Type1,
-        Some(b"Type3") => FontKind::Type3,
-        Some(b"MMType1") => FontKind::MMType1,
-        _ => FontKind::Other,
-    };
-    let mut f = FontInput {
-        subtype,
-        base_font: name(pdf, d.get(b"BaseFont")).unwrap_or_default(),
-        to_unicode: stream(pdf, d.get(b"ToUnicode")),
-        ..FontInput::default()
-    };
-    let enc = d.get(b"Encoding");
-    if subtype == FontKind::Type0 {
-        f.encoding = match enc.map(|e| (e, pdf.resolve(e))) {
-            Some((_, Obj::Name(n))) => Encoding::CMapName(n),
-            Some((e, Obj::Stream(_))) => stream(pdf, Some(e)).map_or(Encoding::None, Encoding::EmbeddedCMap),
-            _ => Encoding::None,
-        };
-        let desc = match d.get(b"DescendantFonts").map(|x| pdf.resolve(x)) {
-            Some(Obj::Array(a)) => a.first().and_then(|x| dict(pdf, x)),
-            _ => None,
-        };
-        if let Some(df) = desc {
-            if let Some(Obj::Array(w)) = df.get(b"W").map(|w| pdf.resolve(w)) {
-                for item in &w {
-                    match pdf.resolve(item) {
-                        Obj::Array(l) => {
-                            f.cid_widths.push(WItem::List(l.iter().map(|x| num(pdf, Some(x)).unwrap_or(0.0)).collect()))
-                        }
-                        o => f.cid_widths.push(WItem::Num(o.as_f64().unwrap_or(0.0))),
-                    }
-                }
-            }
-            f.dw = num(pdf, df.get(b"DW"));
-            if let Some(c) = df.get(b"CIDSystemInfo").and_then(|c| dict(pdf, c)) {
-                let s =
-                    |k: &[u8]| c.get(k).and_then(|v| pdf.resolve(v).as_str().map(<[u8]>::to_vec)).unwrap_or_default();
-                let sup = num(pdf, c.get(b"Supplement")).unwrap_or(0.0) as i32;
-                f.cid_system_info = Some((s(b"Registry"), s(b"Ordering"), sup));
-            }
-        }
-    } else {
-        f.encoding = match enc.map(|e| pdf.resolve(e)) {
-            Some(Obj::Name(n)) => Encoding::Named(n),
-            Some(Obj::Dict(e)) => {
-                let mut diffs = Vec::new();
-                let mut code = 0u32;
-                if let Some(Obj::Array(a)) = e.get(b"Differences").map(|x| pdf.resolve(x)) {
-                    for x in &a {
-                        match pdf.resolve(x) {
-                            Obj::Name(n) => {
-                                diffs.push((code, n));
-                                code = code.saturating_add(1);
-                            }
-                            o => code = o.as_f64().unwrap_or(0.0).max(0.0) as u32,
-                        }
-                    }
-                }
-                Encoding::Differences { base: name(pdf, e.get(b"BaseEncoding")), diffs }
-            }
-            _ => Encoding::None,
-        };
-        f.first_char = num(pdf, d.get(b"FirstChar")).unwrap_or(0.0).max(0.0) as u32;
-        f.widths = nums(pdf, d.get(b"Widths"));
-        let m = nums(pdf, d.get(b"FontMatrix"));
-        f.font_matrix = (m.len() == 6).then(|| [m[0], m[1], m[2], m[3], m[4], m[5]]);
-        if let Some(fd) = d.get(b"FontDescriptor").and_then(|x| dict(pdf, x)) {
-            f.missing_width = num(pdf, fd.get(b"MissingWidth"));
-            f.symbolic = num(pdf, fd.get(b"Flags")).is_some_and(|v| (v as i64) & 4 != 0);
-        }
-    }
-    f
 }

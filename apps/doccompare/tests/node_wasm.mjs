@@ -106,7 +106,7 @@ if (pasted.a.format !== 'paste' || JSON.stringify(pasted.changes) !== JSON.strin
 // refusals: a scanned PDF on the new side, a locked PDF and a broken package on the old
 // side, a broken call
 const pdf = dcCall(ex, 'compare', dcPack(file('contract-v1.docx'), file('contract-scan.pdf')), {}).meta;
-if (pdf.side !== 'b' || !pdf.error.includes('글자가 없는 PDF')) throw new Error('pdf: ' + JSON.stringify(pdf));
+if (pdf.side !== 'b' || !pdf.error.includes('쪽이 모두 그림인 PDF')) throw new Error('pdf: ' + JSON.stringify(pdf));
 const locked = dcCall(ex, 'compare', dcPack(file('contract-locked.pdf'), file('contract-v2.docx')), {}).meta;
 if (locked.side !== 'a' || !locked.error.includes('암호')) throw new Error('locked pdf: ' + JSON.stringify(locked));
 const zip = fs.readFileSync(path.join(fixtures, 'contract-v1.docx')).subarray(0, 2000);

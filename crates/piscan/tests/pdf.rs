@@ -34,8 +34,9 @@ const MORE: usize = 7;
 
 /// A page for each of `contents` (entries of the stream's dictionary, and its data). The pages
 /// know the fonts `/H` (Helvetica) and `/C` (letters by their number in the font only: no
-/// character is given for them) and the picture `/I`. `catalog` and `page` are further entries
-/// of those dictionaries, `more` the objects they refer to, from number [`MORE`] on.
+/// character is given for them), the picture `/I` and the first of `more` as `/X`. `catalog` and
+/// `page` are further entries of those dictionaries, `more` the objects they refer to, from
+/// number [`MORE`] on.
 fn file(contents: &[(&str, &[u8])], catalog: &str, page: &str, more: &[Vec<u8>]) -> Vec<u8> {
     let first = MORE + more.len();
     let kids: String = (0..contents.len()).map(|i| format!("{} 0 R ", first + 2 * i)).collect();
@@ -52,7 +53,7 @@ fn file(contents: &[(&str, &[u8])], catalog: &str, page: &str, more: &[Vec<u8>])
         let at = first + 2 * i + 1;
         o.push(
             format!(
-                "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</H 3 0 R/C 4 0 R>>/XObject<</I 6 0 R>>>>/Contents {at} 0 R{page}>>"
+                "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</H 3 0 R/C 4 0 R>>/XObject<</I 6 0 R/X {MORE} 0 R>>>>/Contents {at} 0 R{page}>>"
             )
             .into_bytes(),
         );
@@ -239,6 +240,37 @@ fn a_form_of_many_fields() {
     let start = std::time::Instant::now();
     assert_eq!(rrns(&read(&bytes)), (n, 0));
     assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
+}
+
+/// Forms that name the dictionary with all fonts and forms of the file as their own, as FPDF,
+/// TCPDF and the tools that import pages with them write it.
+#[test]
+fn forms_that_share_their_resources() {
+    let n = 10;
+    let form = |content: &str| {
+        let dict = format!("/Type/XObject/Subtype/Form/BBox[0 0 595 842]/Resources {} 0 R", MORE + 1);
+        stream(&dict, content.as_bytes())
+    };
+    let draw: String = (0..n).map(|k| format!("/X{k} Do\n")).collect();
+    let names: String = (0..n).map(|k| format!("/X{k} {} 0 R", MORE + 2 + k)).collect();
+    let mut objects = vec![form(&draw), format!("<</Font<</H 3 0 R>>/XObject<<{names}>>>>").into_bytes()];
+    objects.extend((0..n).map(|k| form(&line(780 - 30 * k as u32, &rrn(&format!("9001011{k:05}"))))));
+    // on a page, and as the looks of a stamp
+    let on_page = file(&[("", b"/X Do")], "", "", &objects);
+    objects.push(format!("<</Type/Annot/Subtype/Stamp/Rect[0 0 9 9]/AP<</N {MORE} 0 R>>>>").into_bytes());
+    let notes = format!("/Annots[{} 0 R]", MORE + 2 + n);
+    let as_stamp = file(&[("", line(700, PROSE).as_bytes())], "", &notes, &objects);
+    for bytes in [on_page, as_stamp] {
+        let start = std::time::Instant::now();
+        let r = read(&bytes);
+        assert_eq!(state(&r), ("read", "", n, false), "{r:?}");
+        assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
+    }
+    // a form that draws itself through another ends
+    let (a, b) = (form("/X0 Do"), form(&(line(700, &rrn("900101123456")) + "/X1 Do")));
+    let names = format!("<</Font<</H 3 0 R>>/XObject<</X0 {} 0 R/X1 {MORE} 0 R>>>>", MORE + 2).into_bytes();
+    let r = read(&file(&[("", b"/X Do")], "", "", &[a, names, b]));
+    assert_eq!((state(&r).0, state(&r).2), ("read", 1), "{r:?}");
 }
 
 /// `from` written over by the longer `to` in the trailer (nothing follows that an offset points to).

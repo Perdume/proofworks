@@ -4,8 +4,9 @@
 #
 # verify (quick, no network; 75 s cold with 2 build jobs on a busy 4 vCPU machine, the tests
 # themselves about 2 s):
-#   hygiene  unsafe code only in src/wasm.rs (the WASM exports); the bundle's
-#            zero-external-dependency rule is checked by the root Makefile
+#   hygiene  unsafe code only in src/wasm.rs (the WASM exports); src/page.rs is the file in
+#            doccompare; the bundle's zero-external-dependency rule is checked by the root
+#            Makefile
 #   test     cargo test --release:
 #            - fixtures: a class of 8 essays with 6 planted copies and its assignment sheet as
 #              .txt (UTF-8, CP949, UTF-16), .docx (LibreOffice, docxwrite), .odt, PDF
@@ -74,6 +75,7 @@ verify: hygiene test app
 hygiene:
 	@grep -qx '#!\[deny(unsafe_code)\]' src/lib.rs || { echo 'copycheck: src/lib.rs lacks #![deny(unsafe_code)]'; exit 1; }
 	@! grep -rnE '(^|[^_a-z])unsafe([^-_a-z]|$$)' src --include=*.rs | grep -v '^src/wasm.rs:' | grep -vE '^src/lib.rs:[0-9]+:#!\[deny\(unsafe_code\)\]$$' || { echo 'copycheck: unsafe outside src/wasm.rs'; exit 1; }
+	@cmp -s src/page.rs ../doccompare/src/page.rs || { echo 'copycheck: src/page.rs differs from crates/doccompare/src/page.rs'; exit 1; }
 	@echo 'copycheck: unsafe code only in src/wasm.rs (WASM exports)'
 
 test:
