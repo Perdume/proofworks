@@ -921,3 +921,65 @@ fn the_one_amount_left_and_a_name_nobody_has() {
     }
     all_as_said("an amount without a known name", seen);
 }
+
+/// 서진 is one person's whole name and what another is called; 김이 is a name, or the beginning of
+/// 김이수 that the bank left; 박진부 may be a name of its own.
+#[test]
+fn a_text_that_may_name_someone_else_too() {
+    let mut cases: Vec<(String, &str, String)> = Vec::new();
+    let ro = "이름,회비\n서진,30000\n김서진,20000\n이영희,30000\n";
+    let nobody = "서진 0/30000 안 냄, 김서진 0/20000 안 냄, 이영희 0/30000 안 냄";
+    for (who, memo, amount, pick) in [
+        ("서진맘", "", "30000", ">서진"),
+        ("서진 회비", "", "20000", ">김서진"),
+        ("서진엄마", "", "50000", ""),
+        ("3월 서진", "", "30000", ">서진"),
+        ("타행이체", "서진맘", "20000", ">김서진"),
+    ] {
+        let want = format!("{nobody} | {who}?서진+김서진{pick}");
+        cases.push((st(&[(who, memo, amount)]), ro, want));
+    }
+    // the name alone, or with its surname, is that person's
+    let want = "서진 30000/30000 냄, 김서진 20000/20000 냄, 이영희 0/30000 안 냄 | 서진=서진, 김서진맘=김서진";
+    cases.push((st(&[("서진", "", "30000"), ("김서진맘", "", "20000")]), ro, want.into()));
+    // so with a depositor name; and what tells two of one name apart tells these apart
+    let alias = "이름,보호자,회비\n이영희,민수,30000\n박민수,,30000\n";
+    let want = "이영희 0/30000 안 냄, 박민수 0/30000 안 냄 | 민수 회비?이영희+박민수";
+    cases.push((st(&[("민수 회비", "", "30000")]), alias, want.into()));
+    let classes = "이름,반,회비\n서진,1반,30000\n김서진,2반,30000\n박진,3반,30000\n";
+    let want = "서진 0/30000 안 냄, 김서진 30000/30000 냄, 박진 0/30000 안 냄 | 서진 2반=김서진";
+    cases.push((st(&[("서진 2반", "", "30000")]), classes, want.into()));
+    // a class in the roster does not make 박진부 박진's father
+    let want = "서진 0/30000 안 냄, 김서진 0/30000 안 냄, 박진 0/30000 안 냄 | 박진부?박진>박진";
+    cases.push((st(&[("박진부", "", "30000")]), classes, want.into()));
+    // a second name in doubt beside a clear one: whom it is for is not settled
+    let ro = "이름,회비\n이영희,30000\n김이,20000\n김이수,40000\n";
+    let nobody = "이영희 0/30000 안 냄, 김이 0/20000 안 냄, 김이수 0/40000 안 냄";
+    for (who, amount, pick) in [
+        ("이영희 회비 김이", "50000", ">이영희+김이"),
+        ("이영희 회비 김이", "70000", ">이영희+김이수"),
+        ("이영희 회비 김이", "30000", ">이영희"),
+        ("이영희 3월 김이준", "60000", ""),
+    ] {
+        let two = if who.ends_with('준') { "이영희+김이" } else { "이영희+김이+김이수" };
+        cases.push((st(&[(who, "", amount)]), ro, format!("{nobody} | {who}?{two}{pick}")));
+    }
+    // out of names that overlap, the ones that leave nothing over
+    let ro = "이름,회비\n이서,10000\n민이하,20000\n이서민,40000\n김민,30000\n김민이,50000\n";
+    let paid = |who: &str, a: i64, b: i64, c: i64| {
+        let one = |n: &str, got: i64, due: i64| format!("{n} {got}/{due} {}", if got > 0 { "냄" } else { "안 냄" });
+        let all = [one("이서", a, 10000), one("민이하", b, 20000), one("이서민", 0, 40000), one("김민", c, 30000)];
+        format!("{}, 김민이 0/50000 안 냄 | {who}", all.join(", "))
+    };
+    cases.push((st(&[("이서민이하", "", "30000")]), ro, paid("이서민이하=이서+민이하", 10000, 20000, 0)));
+    cases.push((st(&[("이서민이하", "", "20000")]), ro, paid("이서민이하?이서+민이하>민이하", 0, 0, 0)));
+    cases.push((st(&[("김민이체", "", "30000")]), ro, paid("김민이체=김민", 0, 0, 30000)));
+    let cases: Vec<(String, &str, &str)> = cases.iter().map(|(s, r, w)| (s.clone(), *r, w.as_str())).collect();
+    months("texts that may name someone else too", &cases);
+    // 서진맘 is taught to 김서진, whom it does not name plainly, and is theirs from then on
+    let ro = "이름,회비\n서진,30000\n김서진,30000\n";
+    let run = go(&st(&[("서진맘", "", "30000")]), ro.as_bytes(), &decide(&[(2, &[3])]));
+    let (saved, added) = report::roster_xlsx(&run).unwrap();
+    let next = go(&st(&[("서진맘", "", "30000")]), &saved, &Options::default());
+    assert_eq!((added, told(&next)), (1, "서진 0/30000 안 냄, 김서진 30000/30000 냄 | 서진맘=김서진".into()));
+}

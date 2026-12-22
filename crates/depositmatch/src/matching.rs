@@ -270,6 +270,9 @@ impl Field {
     fn cut(self, text: &str, name: &str) -> String {
         format!("{} 잘린 것 같아요: {text} → {name}", self.subject())
     }
+    fn part(self, without: &str, key: &str) -> String {
+        format!("{}에 {without} 뺀 이름({key})이 있어요", self.label())
+    }
     fn subject(self) -> &'static str {
         match self {
             Field::Who => "입금자명이",
@@ -341,10 +344,21 @@ struct Whose {
 struct Hit {
     p: usize,
     alias: bool,
-    stem: bool,
+    /// What the text leaves out of their name.
+    without: Option<&'static str>,
     key: String,
     exact: bool,
     field: Field,
+}
+
+const SURNAME: &str = "성을";
+const NUMBER: &str = "번호를";
+
+impl Whose {
+    fn hit(self, key: &str, exact: bool, field: Field) -> Hit {
+        let without = self.stem.then_some(NUMBER);
+        Hit { p: self.p, alias: self.alias, without, key: String::from(key), exact, field }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -378,6 +392,14 @@ const MASK: u32 = u32::MAX;
 const NAME_ENDS: [char; 4] = ['모', '부', '의', '랑'];
 /// The shortest text whose end a bank may have cut off.
 const CUT: usize = 7;
+
+/// Of names that overlap, keep the longest; `len` holds how long a name stands at each place.
+fn longest(names: &mut Vec<(usize, usize)>, len: &mut [usize]) {
+    for &(i, j) in names.iter() {
+        len[i..j].iter_mut().for_each(|l| *l = (*l).max(j - i));
+    }
+    names.retain(|&(i, j)| len[i..j].iter().all(|&l| l == j - i));
+}
 
 struct Index {
     keys: HashMap<Vec<char>, Vec<Whose>>,
@@ -584,57 +606,78 @@ impl Index {
         if let Some(ps) = self.keys.get(t) {
             let key: String = t.iter().collect();
             if !cut(&mut seen.weak, ps, 0) {
-                let hit =
-                    |&Whose { p, alias, stem }: &Whose| Hit { p, alias, stem, key: key.clone(), exact: true, field };
-                seen.hits = ps.iter().map(hit).collect();
+                seen.hits = ps.iter().map(|w| w.hit(&key, true, field)).collect();
             }
             return seen;
         }
-        // the longer of overlapping names wins
         let ends = |i: usize| self.lens.iter().map(move |l| i + l).take_while(move |&j| j <= n);
-        let mut occ: Vec<(usize, usize)> = Vec::new();
-        let mut longest = vec![0; n];
+        let mut found: Vec<(usize, usize)> = Vec::new();
         for i in 0..n {
-            for j in ends(i).filter(|&j| self.keys.contains_key(&t[i..j]) && x.whole(i, j)) {
-                occ.push((i, j));
-                longest[i..j].iter_mut().for_each(|l| *l = (*l).max(j - i));
-            }
+            found.extend(ends(i).filter(|&j| self.keys.contains_key(&t[i..j]) && x.whole(i, j)).map(|j| (i, j)));
         }
-        occ.retain(|&(i, j)| longest[i..j].iter().all(|&l| l == j - i));
-        if occ.is_empty() && !t.iter().any(|c| matches!(c, '외' | '명' | '인')) {
+        if found.is_empty() && !t.iter().any(|c| matches!(c, '외' | '명' | '인')) {
             return seen;
         }
         let cuts = self.cuts(x);
-        let mut first = None;
-        for (i, j) in occ {
-            let whose = &self.keys[&t[i..j]];
-            let ok = if is_syllable(t[i]) {
-                // 1조이수 is not 이수 for sure, nor is 이건모 이건
-                let short = j - i == 2;
-                let first_group = short && cuts.unit[i] && !x.gaps[i];
-                let longer_name = short && !x.gaps[j] && t.get(j).is_some_and(|c| NAME_ENDS.contains(c));
-                let after = || self.words_at(t, j).any(|k| k > j + 1 && cuts.after[k]);
-                let ok = cuts.before[i] && !first_group && if longer_name { after() } else { cuts.after[j] };
-                ok || whose.iter().any(|w| self.own(t, i, j, w.p))
-            } else {
-                !((i > 0 && t[i - 1].is_ascii_alphabetic()) || (j < n && t[j].is_ascii_alphabetic()))
-            };
-            if ok && j == n && cut(&mut seen.weak, whose, i) {
-                continue;
-            }
-            let key: String = t[i..j].iter().collect();
-            for &Whose { p, alias, stem } in whose {
-                if !ok && !seen.weak.iter().any(|w| w.p == p) {
+        // of names that overlap, the clear ones win (이서 and 민이하 in 이서민이하, not 이서민), then the
+        // longer one
+        let (mut names, mut rest): (Vec<_>, Vec<_>) = found.into_iter().partition(|&(i, j)| self.clear(x, i, j, &cuts));
+        let mut len = vec![0; n];
+        longest(&mut names, &mut len);
+        rest.retain(|&(i, j)| len[i..j].iter().all(|&l| l == 0));
+        longest(&mut rest, &mut len);
+        // 이민민이민 is 이민민 and 이민, or 이민 and 민이민
+        let crossed = |k: usize| k > 0 && k < names.len() && names[k].0 < names[k - 1].1;
+        let (doubtful, clear): (Vec<usize>, Vec<usize>) = (0..names.len()).partition(|&k| crossed(k) || crossed(k + 1));
+        rest.extend(doubtful.into_iter().map(|k| names[k]));
+        for (i, j) in rest {
+            for w in &self.keys[&t[i..j]] {
+                if !seen.weak.iter().any(|x| x.p == w.p) {
+                    let key: String = t[i..j].iter().collect();
                     let why = format!("이름 앞뒤에 다른 글자가 붙어 있어요: {} / {key}", x.raw);
-                    seen.weak.push(Weak { p, why });
-                } else if ok && !seen.hits.iter().any(|h| h.p == p && h.key == key) {
-                    seen.hits.push(Hit { p, alias, stem, key: key.clone(), exact: false, field });
+                    seen.weak.push(Weak { p: w.p, why });
                 }
             }
-            first = first.or(ok.then_some(j));
+        }
+        let mut first = None;
+        for (i, j) in clear.into_iter().map(|k| names[k]) {
+            let whose = &self.keys[&t[i..j]];
+            let key: String = t[i..j].iter().collect();
+            // 서진맘 may be 김서진's as well as 서진's
+            let called = self.given.get(&t[i..j]).into_iter().flatten().filter(|p| !whose.iter().any(|w| w.p == **p));
+            if j == n && cut(&mut seen.weak, whose, i) {
+                seen.weak.extend(called.map(|&p| Weak { p, why: field.part(SURNAME, &key) }));
+                continue;
+            }
+            let called = called.map(|&p| Hit {
+                without: Some(SURNAME),
+                ..Whose { p, alias: false, stem: false }.hit(&key, false, field)
+            });
+            for hit in whose.iter().map(|w| w.hit(&key, false, field)).chain(called) {
+                if !seen.hits.iter().any(|h| h.p == hit.p && h.key == key) {
+                    seen.hits.push(hit);
+                }
+            }
+            first = first.or(Some(j));
         }
         seen.others = self.others(x, first.unwrap_or(0), &cuts);
         seen
+    }
+
+    /// Whether nothing but known words, numbers and its person's own values stands beside the name
+    /// at `i..j`.
+    fn clear(&self, x: &Text, i: usize, j: usize, cuts: &Cuts) -> bool {
+        let t = &x.t[..];
+        if !is_syllable(t[i]) {
+            return !(i > 0 && t[i - 1].is_ascii_alphabetic() || t.get(j).is_some_and(char::is_ascii_alphabetic));
+        }
+        // 1조이수 is not 이수 for sure, nor is 이건모 이건
+        let short = j - i == 2;
+        if short && !x.gaps[j] && t.get(j).is_some_and(|c| NAME_ENDS.contains(c)) {
+            return cuts.before[i] && self.words_at(t, j).any(|k| k > j + 1 && cuts.after[k]);
+        }
+        let first_group = short && cuts.unit[i] && !x.gaps[i];
+        cuts.before[i] && !first_group && cuts.after[j] || self.keys[&t[i..j]].iter().any(|w| self.own(t, i, j, w.p))
     }
 
     /// Whether a name stands among glue words and this person's own values: `김민수준회원`.
@@ -765,8 +808,8 @@ fn split(amount: i64, persons: &[usize], people: &[Person], paid: &[i64]) -> Vec
 
 fn hit_reason(h: &Hit, people: &[Person]) -> String {
     let p = &people[h.p];
-    if h.stem {
-        return format!("{}에 번호를 뺀 이름({})이 있어요", h.field.label(), h.key);
+    if let Some(without) = h.without {
+        return h.field.part(without, &h.key);
     }
     let shown = if h.alias {
         p.aliases.iter().find(|a| norm(a) == h.key).cloned().unwrap_or_else(|| h.key.clone())
@@ -852,6 +895,9 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
     for (k, d) in st.deposits.iter().enumerate() {
         let (tw, tm) = (Text::new(&d.who), Text::new(&d.memo));
         let (who, memo) = (ix.strong(&tw, Field::Who), ix.strong(&tm, Field::Memo));
+        // names in doubt beside a clear one
+        let beside = [&who, &memo].into_iter().filter(|s| !s.hits.is_empty()).flat_map(|s| s.weak.clone());
+        let mut beside = dedupe_weak(beside.collect());
         let hits: Vec<Hit> = who.hits.into_iter().chain(memo.hits).collect();
         let mut weak: Vec<Weak> = who.weak.into_iter().chain(memo.weak).collect();
         if let Some(to) = decisions.get(&d.row) {
@@ -873,7 +919,8 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                 // splits them there is left out.
                 let text = split_aliases(&d.who).join(" ");
                 let plain = who.others.is_none();
-                let named = |p: &usize| plain && hits.iter().any(|h| h.p == *p && h.field == Field::Who);
+                let by_name = |h: &Hit| h.field == Field::Who && h.without != Some(SURNAME);
+                let named = |p: &usize| plain && hits.iter().any(|h| h.p == *p && by_name(h));
                 if !norm::generic(&text) && !to.iter().all(named) {
                     let key = norm(&text);
                     let has = |p: usize| {
@@ -936,6 +983,9 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
             if ps.len() < 2 || group.iter().all(|h| h.alias) {
                 continue;
             }
+            // 서진 and 김서진 in 서진맘
+            let called = group.iter().any(|h| h.without == Some(SURNAME));
+            let same = if called { "이름이 맞는" } else { "같은 이름" };
             let found: Vec<(usize, Vec<String>)> = ps
                 .iter()
                 .map(|&p| {
@@ -948,7 +998,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
             if told.len() == 1 {
                 let (p, f) = told[0];
                 reasons.entry(*p).or_default().push(format!(
-                    "같은 이름 {}명({}) 가운데 이 사람의 값이 입금자명에 있어요: {}",
+                    "{same} {}명({}) 가운데 이 사람의 값이 입금자명에 있어요: {}",
                     ps.len(),
                     rows_text(&ps.iter().map(|&q| people[q].row).collect::<Vec<_>>()),
                     f[0]
@@ -959,7 +1009,8 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                     }
                 }
             } else {
-                payer = ps.iter().filter(|&&q| group.iter().any(|h| h.p == q && !h.alias)).count() == 1;
+                let own = |q: &&usize| group.iter().any(|h| h.p == **q && !h.alias);
+                payer = !called && ps.iter().filter(own).count() == 1;
                 for &q in &ps {
                     if !ambiguous.contains(&q) {
                         ambiguous.push(q);
@@ -995,8 +1046,10 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
             }
             w
         };
-        let cand_reasons: Vec<(usize, Vec<String>)> =
+        let mut cand_reasons: Vec<(usize, Vec<String>)> =
             named.iter().map(|&p| (p, reasons.get(&p).cloned().unwrap_or_default())).collect();
+        beside.retain(|w| !order.contains(&w.p));
+        cand_reasons.extend(beside.iter().map(|w| (w.p, vec![w.why.clone()])));
         if d.doubt.is_some() {
             let why = why_of(&named);
             pending[k] = Some(Pending::Strong { named, reasons: cand_reasons, why, kind: CheckKind::Doubt });
@@ -1005,7 +1058,9 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
         if !ambiguous.is_empty() {
             let mut why = why_of(&named);
             let rows: Vec<usize> = ambiguous.iter().map(|&p| people[p].row).collect();
-            why.push(format!("같은 이름이 {}명이에요({})", ambiguous.len(), rows_text(&rows)));
+            let called = hits.iter().any(|h| h.without == Some(SURNAME));
+            let same = if called { "이름이 맞는 사람이" } else { "같은 이름이" };
+            why.push(format!("{same} {}명이에요({})", ambiguous.len(), rows_text(&rows)));
             pending[k] = Some(Pending::Strong {
                 named: named.clone(),
                 reasons: cand_reasons,
@@ -1020,6 +1075,13 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
             why.push(format!("'{said}': 다른 {whom} 몫도 함께 낸 것 같아요"));
             let kind = CheckKind::Others(more);
             pending[k] = Some(Pending::Strong { named: named.clone(), reasons: cand_reasons, why, kind });
+            continue;
+        }
+        if !beside.is_empty() {
+            let mut why = why_of(&named);
+            why.extend(beside.iter().map(|w| w.why.clone()));
+            let all = named.iter().copied().chain(beside.iter().map(|w| w.p)).collect();
+            pending[k] = Some(Pending::Strong { named: all, reasons: cand_reasons, why, kind: CheckKind::Sum });
             continue;
         }
         if named.len() == 1 {

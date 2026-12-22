@@ -77,14 +77,17 @@ built from the same Rust code. No dependency outside this workspace:
   are skipped; the same name twice is reported.
 - **Matching** (`matching::run`), on names normalized (NFC, full-width folded, lower case,
   only Hangul syllables, letters, digits and CJK kept):
-  - *strong evidence*, in the who text and in the memo: equal to a name or depositor name;
-    or a name (2+ letters) inside the text with only known words glued to it (`회비`, `맘`,
-    `님`, `엄마`, `외`, another roster name …; digits, `3월`, `1반` and punctuation never glue, so
-    `이영희3월` is 이영희, but `이수진` is not 이수; one-letter endings of given names are not glue
-    words). The longer of overlapping names wins. A number counts whole: `101호` is not in
-    `1101호`, nor `김민수1` in `김민수12` or `김민수1월`; and with 김민수1 and 김민수2 on the
-    roster, `김민수 2월` may be either. A depositor name that is only a label, a glue word or a
-    month (`어머니`, `회비`, `3월`) names nobody.
+  - *strong evidence*, in the who text and in the memo: equal to a name or depositor name; or a
+    name (2+ letters) inside the text with only known words glued to it (`회비`, `맘`, `님`,
+    `엄마`, `외`, another roster name …; digits, `3월`, `1반` and punctuation never glue, so
+    `이영희3월` is 이영희, but `이수진` is not 이수; one-letter endings of given names are not
+    glue words). Of names that overlap, those with only known words around them win (이서 and
+    민이하 in `이서민이하`, not 이서민), then the longer one. A name that is also what someone
+    else is called counts for both unless it stands alone: `서진맘` is a parent of 서진 or of
+    김서진. A number counts whole: `101호` is not in `1101호`, nor `김민수1` in `김민수12` or
+    `김민수1월`; and with 김민수1 and 김민수2 on the roster, `김민수 2월` may be either. A
+    depositor name that is only a label, a glue word or a month (`어머니`, `회비`, `3월`) names
+    nobody.
   - *weak evidence* (on unless `--no-fuzzy`, and only when nobody has strong evidence): the
     given name alone (`하은맘` → 이하은, with no letter right before it; two-letter surnames
     남궁, 황보, 제갈, 선우 …), a cut name (`남궁민` → 남궁민서; a text
@@ -96,18 +99,19 @@ built from the same Rust code. No dependency outside this workspace:
     be somebody's parent).
 - **Verdicts.** 확실 when one person has strong evidence and the amount is up to the due, the
   due, or 2–12 times it; or several people do (two names, a depositor name two siblings share)
-  and their dues add up to the amount (the deposit is split); or same-name people are told
-  apart by one of their extra values in the text (`김민수3반`; a month, an amount or a word like
-  `현금` and `회원` tells nobody apart); or the user decided. 확인 필요 with
-  candidates, and a suggestion when exactly one choice fits: one weak candidate; the one
-  same-name person whose due equals the amount; everyone, when one person's name is the others'
-  depositor name and their dues add up; the one subset of the named people whose dues add up;
-  `외N`, `N명` or `N인분` beside a name (the named person plus the unpaid people with the same
-  surname whose dues make up the rest). Pass 1 makes the sure
-  pairs (so the order of the statement never matters); pass 2 looks for candidates against what
-  pass 1 left owed. A deposit decided to be several people's gives each their due when it is all
-  the dues together, or 2–12 times that; any other amount fills what each still owes, in roster
-  order, and the rest goes to the last. People without a due share equally.
+  and their dues add up to the amount (the deposit is split); or same-name people are told apart
+  by one of their extra values in the text (`김민수3반`; a month, an amount or a word like `현금`
+  and `회원` tells nobody apart); or the user decided. 확인 필요 with candidates, and a
+  suggestion when exactly one choice fits: one weak candidate; the one same-name person whose due
+  equals the amount; everyone, when one person's name is the others' depositor name and their
+  dues add up; the one subset of the named people whose dues add up; `외N`, `N명` or `N인분`
+  beside a name (the named person plus the unpaid people with the same surname whose dues make up
+  the rest). A second name in doubt beside a clear one (`이영희 회비 김이`, which may be 김이수
+  cut short) leaves the deposit 확인 필요 too. Pass 1 makes the sure pairs (so the order of the
+  statement never matters); pass 2 looks for candidates against what pass 1 left owed. A deposit
+  decided to be several people's gives each their due when it is all the dues together, or 2–12
+  times that; any other amount fills what each still owes, in roster order, and the rest goes to
+  the last. People without a due share equally.
 - **Per person**: paid, status (냄, 덜 냄, 더 냄, 안 냄; 모름 for someone who paid but whose due
   cannot be read), the deposits it came from, the 확인 필요 deposits that name them, a note
   (`2번에 나눠 냈어요`, `60,000원 더 냈어요`).
