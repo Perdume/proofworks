@@ -92,10 +92,14 @@ pub struct List {
     pub records: Vec<Record>,
     /// Rows left out (no address), as (row, what it had).
     pub skipped: Vec<(usize, String)>,
+    /// The headings of columns with a part of the address that is not printed (`동`, `호`).
+    pub parts: Vec<String>,
+    /// How many of `records` miss it.
+    pub parts_missing: usize,
 }
 
 fn squash(s: &str) -> String {
-    s.chars().filter(|c| !c.is_whitespace() && !matches!(c, '_' | '-' | '.' | '*' | ':' | '·')).collect::<String>().to_lowercase()
+    s.chars().filter(|c| !c.is_whitespace() && !matches!(c, '_' | '-' | '.' | '*' | ':' | '·' | '/' | ',')).collect::<String>().to_lowercase()
 }
 
 /// A heading without its notes in brackets (`(필수) 이름`, `주소(우편번호 포함)`).
@@ -150,7 +154,8 @@ fn heading_field(h: &str) -> Option<Option<Field>> {
     {
         None
     } else if has(&["나머지주소", "세부주소", "주소2", "address2", "addr2", "line2"])
-        || is(&["상세", "동호수"])
+        || is(&["상세", "동호", "층호"])
+        || ends(&["호수"])
         || (has(&["상세"]) && has(&["주소", "배송지", "수령지"]) && !has(&["상세히", "상세하"]))
     {
         Some(Field::Address2)
@@ -239,6 +244,19 @@ pub fn address_like(s: &str) -> bool {
         ["로", "길", "동", "읍", "면", "리", "구", "군", "시"].iter().any(|e| w.ends_with(e) && w.chars().count() >= 2)
     });
     digit && word
+}
+
+/// The cell looks like what follows a road address: `101동 202호`, `3층 민원실` (not `1호차`).
+pub fn detail_like(s: &str) -> bool {
+    let mut digit = false;
+    let mut cs = s.chars().peekable();
+    while let Some(c) = cs.next() {
+        if digit && matches!(c, '동' | '호' | '층') && !cs.peek().is_some_and(|n| ('\u{AC00}'..='\u{D7A3}').contains(n)) {
+            return true;
+        }
+        digit = c.is_ascii_digit();
+    }
+    false
 }
 
 /// The cell looks like a Korean name (2 to 5 syllables, maybe one space).
@@ -362,8 +380,24 @@ pub fn detect(table: &Table, header: Option<bool>) -> (bool, Mapping) {
             m.set(f, Some(c));
         }
     };
+    // 주소 merged over 우편번호, 주소 and 상세주소 stands over the first of them: a column whose
+    // values are no addresses gives way to one whose values are
+    let told = m.get(Field::Address1).filter(|&c| share(body, c, address_like) < 0.5);
+    if told.is_some() {
+        m.set(Field::Address1, None);
+    }
     best(&mut m, Field::Postcode, postcode_like, 0.6);
     best(&mut m, Field::Address1, address_like, 0.5);
+    if m.get(Field::Address1).is_none() && told.is_some_and(|c| !m.cols.contains(&Some(c))) {
+        m.set(Field::Address1, told);
+    }
+    // 101동 202호 in the next column, under the same merged 주소 or a heading nobody foresaw
+    if let (None, Some(c)) = (m.get(Field::Address2), m.get(Field::Address1).map(|c| c + 1)) {
+        let other = header && matches!(named.get(c), Some(Some(Some(f))) if *f != Field::Address1);
+        if !other && !taken(&m, c) && share(body, c, detail_like) >= 0.5 {
+            m.set(Field::Address2, Some(c));
+        }
+    }
     best(&mut m, Field::Name, name_like, 0.6);
     (header, m)
 }
@@ -430,6 +464,45 @@ pub fn records(table: &Table, header: bool, m: &Mapping) -> (Vec<Record>, Vec<(u
     (out, skipped)
 }
 
+/// Whether the address of `r` lacks `value`, a part of it in a column of its own (`part`): the
+/// number of a flat, or anything as long as the address has no region or no number.
+fn lacks(r: &Record, part: &str, value: &str) -> bool {
+    const PLACE: [&str; 14] =
+        ["시도", "시군구", "시군", "구군", "시", "군", "구", "읍면동", "읍면", "도로", "건물번호", "건물본번", "지번", "번지"];
+    let flat = ["동", "호", "층"].contains(&part);
+    if !flat && !PLACE.contains(&part) {
+        return false;
+    }
+    let address = format!("{} {}", r.address1, r.address2);
+    let numbers = |s: &str| -> Vec<String> { s.split(|c: char| !c.is_ascii_digit()).filter(|n| !n.is_empty()).map(String::from).collect() };
+    let has = numbers(&address);
+    if flat {
+        return numbers(value).iter().any(|n| !has.contains(n));
+    }
+    let whole = crate::region::address_region(&address).is_some() && !has.is_empty();
+    !whole && !address.contains(value)
+}
+
+/// The headings of columns with a part of the address that is printed nowhere, and how many
+/// records miss it.
+fn parts(table: &Table, m: &Mapping, records: &[Record]) -> (Vec<String>, usize) {
+    let headings = table.rows.first().map_or(&[][..], |r| &r.1);
+    let unused: Vec<(usize, String)> = (0..headings.len())
+        .filter(|c| !m.cols.contains(&Some(*c)) && !table.others.contains(c))
+        .map(|c| (c, squash(&bare(&headings[c])).trim_end_matches('명').to_string()))
+        .collect();
+    let mut left = vec![false; headings.len()];
+    let mut missing = 0;
+    for r in records {
+        let Ok(i) = table.rows.binary_search_by_key(&r.row, |t| t.0) else { continue };
+        let row = &table.rows[i].1;
+        let gone: Vec<usize> = unused.iter().filter(|(c, part)| row.get(*c).is_some_and(|v| lacks(r, part, v))).map(|u| u.0).collect();
+        missing += usize::from(!gone.is_empty());
+        gone.into_iter().for_each(|c| left[c] = true);
+    }
+    (headings.iter().zip(left).filter(|h| h.1).map(|h| h.0.clone()).collect(), missing)
+}
+
 /// Read the list with the columns the person chose (`(field, column or none)`; fields not
 /// named are detected). A column the person gives to one field leaves any other field it
 /// was detected for, unless they named that field too.
@@ -448,5 +521,6 @@ pub fn list(table: &Table, header: Option<bool>, chosen: &[(Field, Option<usize>
     let header_row = table.rows.first().filter(|_| header).map_or(0, |r| r.0);
     let columns = columns(table, header);
     let (records, skipped) = records(table, header, &mapping);
-    List { header, header_row, columns, mapping, records, skipped }
+    let (parts, parts_missing) = if header { parts(table, &mapping, &records) } else { Default::default() };
+    List { header, header_row, columns, mapping, records, skipped, parts, parts_missing }
 }

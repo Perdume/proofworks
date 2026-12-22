@@ -53,6 +53,7 @@ pub const CHECKS: &[(&str, Severity, &str)] = &[
     ("no-labels", Severity::High, "인쇄할 주소가 하나도 없어요"),
     ("overflow", Severity::High, "가장 작은 글자로도 칸에 다 들어가지 않아 일부가 잘려요"),
     ("missing-address", Severity::Medium, "주소가 비어 있어 라벨을 만들지 않은 줄"),
+    ("address-parts", Severity::Medium, "주소의 일부가 다른 열(시도, 건물번호, 동, 호)에 있어 인쇄하지 않아요"),
     ("old-postcode", Severity::Medium, "옛 6자리 우편번호(2015년 8월부터 5자리)"),
     ("bad-postcode", Severity::Medium, "우편번호 모양이 아니거나 없는 번호"),
     ("region-mismatch", Severity::Medium, "우편번호와 주소의 시·도가 달라요"),
@@ -117,6 +118,15 @@ pub fn check(list: &List) -> Vec<Finding> {
     if list.records.is_empty() {
         out.push(f("no-labels", 0, String::from("인쇄할 주소가 하나도 없어요")));
         return out;
+    }
+    if !list.parts.is_empty() {
+        let names: Vec<String> = list.parts.iter().map(|h| format!("‘{h}’")).collect();
+        let message = format!(
+            "주소의 일부가 든 {} 열은 인쇄하지 않아요({}줄의 주소에 빠져 있어요). 엑셀에서 주소나 상세주소 열에 합쳐 주세요",
+            names.join(", "),
+            list.parts_missing
+        );
+        out.push(f("address-parts", 0, message));
     }
     let has_code_col = list.mapping.get(crate::fields::Field::Postcode).is_some()
         || list.records.iter().any(|r| !r.postcode.is_empty());

@@ -4,6 +4,7 @@
 mod common;
 use common::*;
 use labelprint::check::{eun, euro};
+use labelprint::jv;
 use labelprint::region::{self, Postcode, Region};
 
 #[test]
@@ -157,6 +158,26 @@ fn each_rule_on_its_row() {
     let mut want_sorted = want.clone();
     want_sorted.sort_by_key(|(r, n)| (std::cmp::Reverse(labelprint::check::severity(r)), *n, r.clone()));
     assert_eq!(got, want_sorted);
+}
+
+#[test]
+fn parts_of_the_address_in_other_columns() {
+    let told = |csv: &str| -> Option<String> {
+        let (v, _) = run("read", csv.as_bytes(), "{\"name\":\"a.csv\"}");
+        jv::arr_of(&v, "findings").iter().find(|f| s(f, "rule") == "labelprint/address-parts").map(|f| s(f, "message"))
+    };
+    let m = told("이름,주소,동,호\n김민준,서울특별시 강남구 테헤란로 123,3,202\n이서연,서울특별시 강남구 테헤란로 123,,\n박도윤,서울특별시 강남구 테헤란로 123,103,1502\n").unwrap();
+    assert!(m.contains("‘동’, ‘호’ 열") && m.contains("2줄"), "{m}");
+    let m = told("이름,주소,동,호\n김민준,서울특별시 강남구 테헤란로 123,3동,202호\n").unwrap();
+    assert!(m.contains(" ‘호’ 열"), "3동 is printed as the rest of the address: {m}");
+    let m = told("성명,우편번호,시/도,시군구명,도로명,건물번호,상세주소\n김민준,06234,서울특별시,강남구,테헤란로,123,101동 202호\n").unwrap();
+    assert!(m.contains("‘시/도’, ‘시군구명’, ‘건물번호’ 열") && m.contains("1줄"), "{m}");
+    let m = told("이름,시도,주소\n김민준,경기도,수원시 영통구 도청로 30\n").unwrap();
+    assert!(m.contains("‘시도’ 열"), "{m}");
+    // the address has them, or needs no more
+    assert_eq!(told("이름,시도,주소,동,호\n김민준,서울,서울특별시 강남구 테헤란로 123 101동 202호,101,202호\n"), None);
+    assert_eq!(told("이름,주소,동,호\n김민준,서울특별시 강남구 테헤란로 123 101-202,101,202\n"), None);
+    assert_eq!(told("이름,주소,읍면동\n김민준,서울특별시 강남구 테헤란로 123,역삼동\n"), None);
 }
 
 #[test]

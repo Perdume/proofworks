@@ -228,6 +228,7 @@ fn headings_that_name_something_else() {
         (&["Name", "Mailing Address", "Email Address"], &["김민준", ADDR, "kim@example.com"], [-1, 1, -1, -1, 0, -1]),
         (&["고객사", "담당자", "우편 주소"], &["한빛상사", "김민준", ADDR], [-1, 2, -1, 0, 1, -1]),
         (&["받는 곳", "받는 분"], &[ADDR, "김민준"], [-1, 0, -1, -1, 1, -1]),
+        (&["배송지(이름)", "배송지(우편번호)", "배송지(주소)", "배송지(상세주소)"], &["김민준", "04524", ADDR, "3층"], [1, 2, 3, -1, 0, -1]),
         (&["이름 (공문에 들어갈 이름을 적어 주세요)", "주소(우편번호 포함)"], &["김민준", ADDR], [-1, 1, -1, -1, 0, -1]),
     ];
     for (head, row, want) in cases {
@@ -275,4 +276,23 @@ fn title_rows_above_the_headings() {
     // told there is no heading row, every row with an address is a row of the list
     let v = read(format!("주소록,,,\n{list}").as_bytes(), "{\"name\":\"a.csv\",\"header\":false}");
     assert_eq!((n(&v, "header_row"), n(&v, "records")), (0, 3));
+}
+
+#[test]
+fn the_rest_of_the_address() {
+    const ROWS: &str = "김민준,06234,서울특별시 강남구 테헤란로 123,101동 202호\n이서연,47545,부산광역시 연제구 중앙대로 1001,3층\n";
+    // 동/호수, 호수, and the second column under a merged 주소 heading (blank in the file)
+    for head in ["이름,우편번호,주소,동/호수\n", "이름,우편번호,주소,\"동, 호수\"\n", "이름,우편번호,주소,호수\n", "이름,우편번호,주소,\n", ""] {
+        let v = read(format!("{head}{ROWS}").as_bytes(), "{\"name\":\"a.csv\"}");
+        assert_eq!(map(&v), vec![1, 2, 3, -1, 0, -1], "{head}");
+        assert_eq!((n(&v, "records"), s(&preview(&v, 0), "address2")), (2, "101동 202호".into()), "{head}");
+    }
+    // 주소 merged over the postcode, the address and the rest of it
+    let v = read(format!("이름,주소,,\n{ROWS}").as_bytes(), "{\"name\":\"a.csv\"}");
+    assert_eq!(map(&v), vec![1, 2, 3, -1, 0, -1]);
+    let v = read(format!("이름,우편번호,주소,주소\n{ROWS}").as_bytes(), "{\"name\":\"a.csv\"}");
+    assert_eq!(map(&v), vec![1, 2, 3, -1, 0, -1]);
+    // a remark next to the address is not part of it
+    let v = read("이름,주소,\n김민준,서울특별시 강남구 테헤란로 123,확인함\n이서연,부산광역시 연제구 중앙대로 1001,반송됨\n".as_bytes(), "{\"name\":\"a.csv\"}");
+    assert_eq!(map(&v), vec![-1, 1, -1, -1, 0, -1]);
 }
