@@ -211,6 +211,11 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
   await page.waitForFunction(() => /블록 편성의 반 배정대로/.test(document.getElementById('ex-source').textContent), null, { timeout: 20000 });
   await page.fill('#ex-start', '2027-07-06');
   await page.dispatchEvent('#ex-start', 'change');
+  // five days, named over the weekend: the automatic count follows the largest set of exams
+  // that share students, which the plan's left-out choices (a timed search) can make 12
+  // (four days, too few for two a day) as well as 13
+  await page.fill('#ex-days', '5');
+  await page.dispatchEvent('#ex-days', 'change');
   await page.fill('#ex-common', '문학, 영어Ⅰ');
   await page.dispatchEvent('#ex-common', 'change');
   await exSays(/시험 18과목/);
