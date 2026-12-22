@@ -57,7 +57,8 @@ pub enum LoadError {
     Locked(String),
     /// Old binary Word file (.doc).
     Doc,
-    /// A PDF whose pages are pictures only (a scan): no text to compare.
+    /// A PDF whose pages are all pictures (a scan), bare or with a stamped line on them: no
+    /// text to compare.
     PdfScanned,
     /// A PDF with no text and no pictures.
     PdfEmpty,
@@ -123,7 +124,7 @@ impl LoadError {
                 "옛 워드 파일(.doc)은 아직 읽지 못해요. 워드에서 'Word 문서(.docx)'로 다시 저장하면 비교할 수 있어요."
             }
             LoadError::PdfScanned => {
-                "글자가 없는 PDF예요(종이를 스캔한 그림). 비교할 글자가 없어서 뺐어요. 원본 파일(한글·워드)을 받아 주세요."
+                "쪽이 모두 그림인 PDF예요(종이를 스캔하거나 찍은 것). 그림 속 글자는 읽지 못해서 비교하지 않았어요. 원본 파일(한글·워드)을 받아 주세요."
             }
             LoadError::PdfEmpty => "글자가 하나도 없는 PDF예요.",
             LoadError::PdfLocked => "암호가 걸린 PDF예요. 암호를 넣어 연 뒤 암호 없이 다시 저장하면 비교할 수 있어요.",
@@ -156,7 +157,15 @@ pub struct Loaded {
     pub encoding: Option<&'static str>,
     /// What the reader left out or changed, in Korean.
     pub warnings: Vec<String>,
+    /// What of the file could not be read and so was not compared, in Korean; `None` when its
+    /// whole text was.
+    pub unread: Option<String>,
+    /// Pictures in the document (in a PDF, pages with a picture): letters in them are not read.
+    pub pictures: usize,
 }
+
+/// Under this many letters beside pictures, the essay may well be in the pictures.
+const FEW_LETTERS: usize = 100;
 
 /// Largest part unpacked from one package.
 pub const MAX_PART: usize = 256 << 20;
@@ -240,6 +249,27 @@ fn table_lines(t: &Table) -> Vec<String> {
 
 /// Reads one file.
 pub fn load(bytes: &[u8]) -> Result<Loaded, LoadError> {
+    let mut l = read(bytes)?;
+    let letters = l.text.chars().filter(|c| c.is_alphanumeric()).count();
+    if l.unread.is_none() && l.pictures > 0 && letters < FEW_LETTERS {
+        // a name line and the photo of a handwritten page, say
+        l.unread = Some(format!(
+            "글자는 {letters}자뿐이고 {}. 그림 속 글자는 읽지 못하니 파일을 열어 확인해 주세요.",
+            pictures_ko(l.format, l.pictures)
+        ));
+    }
+    Ok(l)
+}
+
+/// `그림이 3장 있어요`, for a PDF `그림이 있는 쪽이 3쪽이에요`.
+pub fn pictures_ko(format: Format, n: usize) -> String {
+    match format {
+        Format::Pdf => format!("그림이 있는 쪽이 {n}쪽이에요"),
+        _ => format!("그림이 {n}장 있어요"),
+    }
+}
+
+fn read(bytes: &[u8]) -> Result<Loaded, LoadError> {
     let head = &bytes[..bytes.len().min(16)];
     if is_zip(head) {
         return load_package(bytes);
@@ -274,11 +304,17 @@ pub fn load(bytes: &[u8]) -> Result<Loaded, LoadError> {
     }
     if contains(&bytes[..bytes.len().min(1024)], b"%PDF-") {
         let r = crate::pdf::read(bytes)?;
+        let unread = (!r.scanned.is_empty()).then(|| {
+            let list: Vec<String> = r.scanned.iter().take(5).map(|n| n.to_string()).collect();
+            let more = if r.scanned.len() > 5 { " 등" } else { "" };
+            format!(
+                "{}쪽 가운데 {}쪽은 그림(스캔한 종이나 사진)이라 글자를 읽지 못했어요({}쪽째{more}).",
+                r.pages,
+                r.scanned.len(),
+                list.join(", ")
+            )
+        });
         let mut warnings = Vec::new();
-        if r.scanned > 0 {
-            warnings
-                .push(format!("{}쪽 가운데 {}쪽은 글자가 없는 그림(스캔)이라 비교에서 뺐어요.", r.pages, r.scanned));
-        }
         if r.running > 0 {
             warnings.push(format!("쪽마다 되풀이되는 머리말·꼬리말·쪽 번호 {}줄은 빼고 읽었어요.", r.running));
         }
@@ -288,7 +324,14 @@ pub fn load(bytes: &[u8]) -> Result<Loaded, LoadError> {
                 r.unmapped
             ));
         }
-        return Ok(Loaded { format: Format::Pdf, text: text_of(&r.doc), encoding: None, warnings });
+        return Ok(Loaded {
+            format: Format::Pdf,
+            text: text_of(&r.doc),
+            encoding: None,
+            warnings,
+            unread,
+            pictures: r.pictures,
+        });
     }
     if bytes.starts_with(b"{\\rtf") {
         return Err(LoadError::Rtf);
@@ -314,7 +357,14 @@ pub fn load(bytes: &[u8]) -> Result<Loaded, LoadError> {
         return Err(LoadError::Binary);
     }
     let text = dec.text.trim_start_matches('\u{feff}').replace("\r\n", "\n").replace('\r', "\n");
-    Ok(Loaded { format: Format::Txt, text, encoding: Some(det.encoding.name()), warnings: Vec::new() })
+    Ok(Loaded {
+        format: Format::Txt,
+        text,
+        encoding: Some(det.encoding.name()),
+        warnings: Vec::new(),
+        unread: None,
+        pictures: 0,
+    })
 }
 
 /// The entry names of an archive, as text: UTF-8 when the archive says so or the bytes are
@@ -334,6 +384,16 @@ pub fn entry_names(archive: &Archive) -> Vec<String> {
             simdoc::nfc(&s.replace('\\', "/")).trim_start_matches('/').to_string()
         })
         .collect()
+}
+
+/// A picture stored in a package: Word keeps them in `word/media/`, Hangul in `BinData/`, ODT
+/// in `Pictures/`. EMF and WMF are left out: they are mostly formulas and charts.
+fn is_picture(name: &str) -> bool {
+    let l = name.to_ascii_lowercase();
+    ["word/media/", "bindata/", "pictures/"].iter().any(|d| l.starts_with(d))
+        && ["png", "jpg", "jpeg", "jfif", "gif", "bmp", "tif", "tiff", "webp", "heic", "svg"]
+            .iter()
+            .any(|e| l.rsplit_once('.').is_some_and(|(_, x)| x == *e))
 }
 
 fn load_package(bytes: &[u8]) -> Result<Loaded, LoadError> {
@@ -386,7 +446,8 @@ fn load_package(bytes: &[u8]) -> Result<Loaded, LoadError> {
         doctext::Kind::Hwpx => Format::Hwpx,
         _ => Format::Odt,
     };
-    Ok(Loaded { format, text: text_of(&doc), encoding: None, warnings })
+    let pictures = names.iter().filter(|n| is_picture(n)).count();
+    Ok(Loaded { format, text: text_of(&doc), encoding: None, warnings, unread: None, pictures })
 }
 
 fn hwp_blocks(blocks: &[hwp5read::Block], out: &mut Vec<Block>) {
@@ -423,5 +484,12 @@ fn from_hwp(d: hwp5read::Document) -> Loaded {
     let mut blocks = Vec::new();
     hwp_blocks(&d.blocks, &mut blocks);
     let warnings = d.warnings.iter().map(|w| w.message.clone()).collect();
-    Loaded { format: Format::Hwp, text: text_of(&Doc { blocks, ..Doc::default() }), encoding: None, warnings }
+    Loaded {
+        format: Format::Hwp,
+        text: text_of(&Doc { blocks, ..Doc::default() }),
+        encoding: None,
+        warnings,
+        unread: None,
+        pictures: d.stats.images,
+    }
 }

@@ -9,6 +9,7 @@ use copycheck::{Check, Input, Options, check};
 
 #[path = "../../../hwp5read/tests/common/mod.rs"]
 pub mod hwpw;
+pub mod pdfw;
 
 pub const STUDENTS: [&str; 8] = ["s01", "s02", "s03", "s04", "s05", "s06", "s07", "s08"];
 
@@ -148,6 +149,18 @@ pub fn zip(entries: &[(String, Vec<u8>)], utf8: bool) -> Vec<u8> {
     z.finish(b"")
 }
 
+/// A document package (a ZIP archive) with one more entry.
+pub fn with_entry(package: &[u8], name: &str, data: &[u8]) -> Vec<u8> {
+    let a = zipkit::read::Archive::open(package).unwrap();
+    let mut entries: Vec<(String, Vec<u8>)> = a
+        .entries
+        .iter()
+        .map(|e| (String::from_utf8(e.name.clone()).unwrap(), a.extract(package, e, 1 << 24).unwrap()))
+        .collect();
+    entries.push((name.to_string(), data.to_vec()));
+    zip(&entries, true)
+}
+
 /// The class file `name.ext`: committed fixtures, the .hwp from the writer.
 pub fn class_file(name: &str, ext: &str) -> Vec<u8> {
     match ext {
@@ -209,6 +222,21 @@ impl Rng {
     pub fn range(&mut self, lo: usize, hi: usize) -> usize {
         lo + self.below(hi - lo + 1)
     }
+}
+
+/// Random Hangul words, about `chars` characters, a line end now and then.
+pub fn random_text(r: &mut Rng, chars: usize) -> String {
+    let mut s = String::new();
+    let mut n = 0;
+    while n < chars {
+        let w = r.range(1, 4);
+        for _ in 0..w {
+            s.push(char::from_u32(0xAC00 + r.below(11172) as u32).unwrap());
+        }
+        n += w + 1;
+        s.push(if r.below(12) == 0 { '\n' } else { ' ' });
+    }
+    s
 }
 
 /// Whether `s` is one valid JSON value (RFC 8259), with nothing after it.

@@ -81,6 +81,10 @@ fn exit_codes_and_the_report() {
     let o = run(&["--exclude", &h, &s01, &s05, &scan], None);
     assert_eq!(code(&o), 1);
     assert!(out(&o).contains("읽지 못한 파일 1개"), "{}", out(&o));
+    // nothing left to compare is not "nothing shared"
+    let o = run(&[&scan, &scan.replace("scan", "s05")], None);
+    assert_eq!(code(&o), 1);
+    assert!(out(&o).contains("비교하지 못했어요") && !out(&o).contains("짝은 없어요"), "{}", out(&o));
     // the paths on standard input, one per line; and a file on standard input
     let lines = format!("{s01}\n{s03}\n");
     let o = run(&["--exclude", &h], Some(lines.as_bytes()));

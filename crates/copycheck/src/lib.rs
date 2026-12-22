@@ -81,6 +81,10 @@ pub struct Doc {
     pub format: Format,
     pub encoding: Option<&'static str>,
     pub warnings: Vec<String>,
+    /// What of the file could not be read and so was not compared ([`Loaded::unread`]).
+    pub unread: Option<String>,
+    /// Pictures in the document, whose letters are not read ([`Loaded::pictures`]).
+    pub pictures: usize,
 }
 
 /// A file that was not compared, and why.
@@ -97,6 +101,8 @@ pub struct Handout {
     pub format: Format,
     /// Its normalized characters.
     pub chars: usize,
+    /// What of the file could not be read and so was not left out ([`Loaded::unread`]).
+    pub unread: Option<String>,
 }
 
 /// The result: every assignment read, the pairs that share passages, what was left out.
@@ -242,7 +248,7 @@ pub fn check(inputs: &[Input], handouts: &[Input], opts: &Options) -> Check {
                         c.handouts_skipped.push(Skipped { name, error: LoadError::Empty });
                     } else {
                         c.corpus.exclude(&l.text);
-                        c.handouts.push(Handout { name, format: l.format, chars });
+                        c.handouts.push(Handout { name, format: l.format, chars, unread: l.unread });
                     }
                 }
                 Err(error) => c.handouts_skipped.push(Skipped { name, error }),
@@ -258,7 +264,14 @@ pub fn check(inputs: &[Input], handouts: &[Input], opts: &Options) -> Check {
                 }
                 Ok(l) => {
                     c.corpus.add(&name, &l.text);
-                    c.docs.push(Doc { name, format: l.format, encoding: l.encoding, warnings: l.warnings });
+                    c.docs.push(Doc {
+                        name,
+                        format: l.format,
+                        encoding: l.encoding,
+                        warnings: l.warnings,
+                        unread: l.unread,
+                        pictures: l.pictures,
+                    });
                 }
                 Err(error) => c.skipped.push(Skipped { name, error }),
             },
@@ -269,13 +282,22 @@ pub fn check(inputs: &[Input], handouts: &[Input], opts: &Options) -> Check {
 }
 
 impl Check {
-    /// Whether no pair shares a passage and every file was read.
+    /// Whether no pair shares a passage and every file was read to its end.
     pub fn ok(&self) -> bool {
-        self.pairs.is_empty() && self.skipped.is_empty() && self.handouts_skipped.is_empty()
+        self.pairs.is_empty()
+            && self.skipped.is_empty()
+            && self.handouts_skipped.is_empty()
+            && self.docs.iter().all(|d| d.unread.is_none())
+            && self.handouts.iter().all(|h| h.unread.is_none())
+    }
+
+    /// Whether both files of a pair were compared whole: no pictures in them, nothing unread.
+    pub fn whole(&self, p: &Pair) -> bool {
+        [p.a, p.b].iter().all(|&i| self.docs[i].pictures == 0 && self.docs[i].unread.is_none())
     }
 
     /// Whether the two texts of a pair are the same once normalized (one file handed in twice
-    /// under two names, or a whole text copied).
+    /// under two names, or a whole text copied). Pictures are not part of it ([`Check::whole`]).
     pub fn identical(&self, p: &Pair) -> bool {
         self.corpus.normalized_len(p.a) == self.corpus.normalized_len(p.b)
             && self.corpus.normalized(p.a) == self.corpus.normalized(p.b)

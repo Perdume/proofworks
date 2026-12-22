@@ -6,7 +6,7 @@ use std::process::ExitCode;
 #[path = "cli_std.rs"]
 mod cli;
 
-use copycheck::{Check, Input, Options, check, excerpt, json, xlsx};
+use copycheck::{Check, Doc, Input, Options, check, excerpt, json, xlsx};
 
 const USAGE: &str = "\
 copycheck: 과제 서로 베낀 곳 찾기. 학생 과제 파일끼리 같은 구간을 찾아요(파일은 이 컴퓨터 밖으로
@@ -30,16 +30,17 @@ copycheck: 과제 서로 베낀 곳 찾기. 학생 과제 파일끼리 같은 �
   --keep-case        A와 a를 다르게 봄
   --keep-width       전각 Ａ와 A를 다르게 봄
   --xlsx 파일        짝, 같은 구간, 과제 파일 목록을 엑셀 파일로 씀
-  --json             결과를 JSON 한 줄로 씀: input(파일), ok(짝도 읽지 못한 파일도 없음),
+  --json             결과를 JSON 한 줄로 씀: input(파일), ok(짝도, 다 읽지 못한 파일도 없음),
                      findings(짝마다 copycheck/shared-passage, 다른 글을 거친 짝은
-                     copycheck/shared-via-other, 읽지 못한 파일마다 copycheck/unreadable, 읽지
-                     못한 안내문은 copycheck/handout-unreadable), 이어서 options, docs, skipped,
-                     handouts, handouts_skipped, ignored, pairs(바이트·UTF-16·정규화 위치와 줄)
+                     copycheck/shared-via-other, 읽지 못한 파일마다 copycheck/unreadable, 일부만
+                     읽은 파일마다 copycheck/partly-read, 읽지 못한 안내문은
+                     copycheck/handout-unreadable), 이어서 options, docs, skipped, handouts,
+                     handouts_skipped, ignored, pairs(바이트·UTF-16·정규화 위치와 줄)
   -h, --help         이 도움말
   -V, --version      버전
 
-종료 코드: 0 = 같은 구간이 있는 짝이 없고 모든 파일을 읽음, 1 = 같은 구간이 있는 짝이 있거나
-읽지 못한 파일이 있음, 2 = 사용 오류, 열 수 없는 파일, 과제 파일이 둘보다 적음
+종료 코드: 0 = 같은 구간이 있는 짝이 없고 모든 파일을 끝까지 읽음, 1 = 같은 구간이 있는 짝이
+있거나 읽지 못한 파일·쪽(스캔한 그림)이 있음, 2 = 사용 오류, 열 수 없는 파일, 과제 파일이 둘보다 적음
 ";
 
 struct Args {
@@ -132,8 +133,11 @@ fn read(path: &str) -> Result<Vec<u8>, String> {
 fn text_report(c: &Check, out: &mut dyn Write) -> std::io::Result<()> {
     let excluded =
         if c.handouts.is_empty() { String::new() } else { format!("(안내문 {}개는 빼고)", c.handouts.len()) };
-    if c.pairs.is_empty() {
-        writeln!(out, "과제 {}개를 비교했어요{excluded}. 같은 구간이 있는 짝은 없어요.", c.docs.len())?;
+    if c.docs.len() < 2 {
+        writeln!(out, "읽은 과제가 {}개뿐이라 비교하지 못했어요.", c.docs.len())?;
+    } else if c.pairs.is_empty() {
+        let none = if c.ok() { "같은 구간이 있는 짝은 없어요" } else { "읽은 글에는 같은 구간이 있는 짝이 없어요" };
+        writeln!(out, "과제 {}개를 비교했어요{excluded}. {none}.", c.docs.len())?;
     } else {
         writeln!(out, "과제 {}개를 비교했어요{excluded}. 같은 구간이 있는 짝 {}쌍:", c.docs.len(), c.pairs.len())?;
     }
@@ -162,8 +166,23 @@ fn text_report(c: &Check, out: &mut dyn Write) -> std::io::Result<()> {
     for s in &c.handouts_skipped {
         writeln!(out, "\n안내문을 읽지 못했어요(이 글은 빼지 못했어요): {}: {}", s.name, s.error.message_ko())?;
     }
+    let part = c.docs.iter().filter_map(|d| d.unread.as_ref().map(|u| (&d.name, u))).collect::<Vec<_>>();
+    if !part.is_empty() {
+        writeln!(out, "\n일부만 읽은 파일 {}개:", part.len())?;
+        for (name, u) in part {
+            writeln!(out, "   {name}: {u}")?;
+        }
+    }
+    for (h, u) in c.handouts.iter().filter_map(|h| h.unread.as_ref().map(|u| (h, u))) {
+        writeln!(out, "\n안내문을 일부만 읽었어요(읽지 못한 글은 빼지 못했어요): {}: {u}", h.name)?;
+    }
     for d in c.docs.iter().filter(|d| !d.warnings.is_empty()) {
         writeln!(out, "\n{}: {}", d.name, d.warnings.join(" "))?;
+    }
+    let with: Vec<&Doc> = c.docs.iter().filter(|d| d.pictures > 0 && d.unread.is_none()).collect();
+    if !with.is_empty() {
+        let names: Vec<&str> = with.iter().map(|d| d.name.as_str()).collect();
+        writeln!(out, "\n그림이 든 파일 {}개(그림 속 글자는 비교하지 않았어요): {}", with.len(), names.join(", "))?;
     }
     let g = c.corpus.options().guarantee();
     let hidden = if c.options.min_shared > 1 {
@@ -184,6 +203,9 @@ fn run(args: Args) -> Result<bool, String> {
         return match copycheck::input::load(&read(f)?) {
             Ok(l) => {
                 writeln!(out, "{}", l.text).map_err(|e| e.to_string())?;
+                if let Some(u) = l.unread {
+                    eprintln!("copycheck: {f}: {u}");
+                }
                 Ok(true)
             }
             Err(e) => {

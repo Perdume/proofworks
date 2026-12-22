@@ -24,7 +24,8 @@ normalized characters or more is found, spaces and punctuation aside), [`doctext
 차지하는 비율, 같은 구간 수). 짝을 누르면 두 글이 나란히 나오고 같은 구간이 양쪽에 칠해지며, **다음 구간**(또는 `n`)으로
 차례로 짚는다. 세 사람이 같은 글을 나눠 가졌으면 "같은 부분이 모두 ○○에도 있어요(그 글을 거쳤을 수 있어요)"라고
 알려 준다. 읽지 못한 파일(스캔한 PDF, 암호 걸린 파일, 옛 .hwp 3.0·.doc, 사진 등)은 이유와 함께 따로 보여 주고 나머지는
-비교한다. **엑셀 파일로 받기**는 짝 목록, 같은 구간마다 두 글의 줄과 본문, 과제 파일 목록을 시트별로 준다.
+비교한다. 스캔한 쪽이 섞인 PDF나 이름만 적고 손글씨 사진을 넣은 문서는 "일부만 읽은 파일"로 알리고, 그런 파일이 있으면
+"짝이 없어요"를 초록색으로 보여 주지 않는다. **엑셀 파일로 받기**는 짝 목록, 같은 구간마다 두 글의 줄과 본문, 과제 파일 목록을 시트별로 준다.
 
 판정은 하지 않는다. "같은 문장이 있다"는 사실과 위치만 보여 주고, 인용·공동 조사·흔한 표현인지는 교사가 두 글을 보고
 판단한다. 인터넷이나 다른 학교 글과는 비교하지 않는다.
@@ -32,14 +33,14 @@ normalized characters or more is found, spaces and punctuation aside), [`doctext
 명령줄:
 
 ```sh
-copycheck --exclude 안내문.hwp 과제/                 # 폴더의 과제끼리 (종료 코드 0 없음, 1 짝이나 못 읽은 파일 있음, 2 오류)
+copycheck --exclude 안내문.hwp 과제/                 # 폴더의 과제끼리 (종료 코드 0 없음, 1 짝이나 다 못 읽은 파일 있음, 2 오류)
 copycheck --exclude 안내문.hwpx 3반.zip --xlsx 결과.xlsx  # 압축파일 그대로, 엑셀로도
 copycheck --min-shared 1 *.hwp                       # 지문 하나짜리 짧은 일치까지
 copycheck --text 01번.pdf                            # 비교하는 글(파일에서 읽어 낸 본문)
 ```
 
 `--json`(화면이 받는 것과 같은 JSON, CLI.md 형식: 짝마다 `copycheck/shared-passage`, 다른 글을 거친 짝은
-`copycheck/shared-via-other`, 못 읽은 파일은 `copycheck/unreadable`), `--keep-case`, `--keep-width`, `-k`, `-w`.
+`copycheck/shared-via-other`, 못 읽은 파일은 `copycheck/unreadable`, 일부만 읽은 파일은 `copycheck/partly-read`), `--keep-case`, `--keep-width`, `-k`, `-w`.
 
 ## What it reads
 
@@ -47,7 +48,8 @@ copycheck --text 01번.pdf                            # 비교하는 글(파일�
 |---|---|
 | `.docx`, `.hwpx`, `.odt` | unzipped with zipkit, read by doctext with tracked changes accepted (said): paragraphs with their list labels, table rows (cells joined by tabs), footnotes and endnotes after the body; headers and footers left out (the same on every student's copy of a template) |
 | `.hwp` (HWP 5.0) | hwp5read: the same block model; a password, distribution (배포용) or DRM document is refused with hwp5read's reason |
-| `.pdf` | pdfpages + pdftext, wired as in doccompare (`src/pdf.rs`): lines joined into paragraphs, running headers, footers and page numbers left out (said); a scanned PDF (no text), a locked or broken one is refused with its reason |
+| `.pdf` | pdfpages + pdftext, wired as in doccompare (`src/pdf.rs`): lines joined into paragraphs, running headers, footers and page numbers left out (said); a page that is a picture (a scan, a photo of handwriting), bare or with a stamped line on it (a scanner app's mark, a fax header, a typed name: under 100 letters on less than 3 % of a page its images cover by two fifths or more), is left out and said; a PDF of nothing but such pages, a locked or broken one is refused with its reason |
+| pictures in a document | counted and said: letters in them are not read; a document with under 100 letters beside its pictures is marked as read in part (a name line and a photo of the essay) |
 | `.txt` | hanenc: UTF-8, UTF-16, CP949 |
 | `.zip` that is not a document | every entry is one assignment (folders kept in the name); names in UTF-8 or CP949; `__MACOSX`, `._*`, `.DS_Store`, `Thumbs.db`, `desktop.ini` left out and counted; an archive inside, an encrypted entry or one over 512 MB in all is refused with its reason |
 | refused, with what to do | HWP 3.0, old .doc, encrypted OOXML, spreadsheets, presentations, RTF, pictures, binary files, empty files, broken packages |
@@ -70,7 +72,7 @@ all also in a third essay that shares more with each of them is marked as going 
 ## Gates
 
 `make verify`: hygiene, `cargo test --release` (fixtures in 10 formats, the class as an archive,
-16 refusals, P25 in random formats = simdoc, 60 random classes = their planted copies, 3,000
+16 refusals, scans with a stamped line, photos of an essay, P25 in random formats = simdoc, 60 random classes = their planted copies, 3,000
 mutated files, a forged 4 GB entry, speed, the CLI), the page fresh and under 1.5 MB, and its
 WASM in Node = the CLI (JSON and workbook bytes). `make verify-full` adds the oracle
 (LibreOffice and python-hwpx), a rebuild of the WASM and pages, and Chromium end to end (see the

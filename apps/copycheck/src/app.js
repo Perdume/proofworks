@@ -218,8 +218,11 @@ async function run() {
 const FORMAT = { hwp: '한글(.hwp)', hwpx: '한글(.hwpx)', docx: '워드(.docx)', odt: 'ODT', pdf: 'PDF', txt: '텍스트' };
 const pct = (x) => `${(x * 100).toFixed(1)}%`;
 const name = (i) => meta.docs[i].name;
+// what is said about a file's pictures (the engine reads no letters in them)
+const pictures = (d) => d.format === 'pdf' ? `그림이 있는 쪽 ${d.pictures}쪽` : `그림 ${d.pictures}장`;
+const whole = (d) => !d.pictures && !d.unread;
 function note(p) {
-  if (p.identical) return '글 전체가 같아요';
+  if (p.identical) return whole(meta.docs[p.a]) && whole(meta.docs[p.b]) ? '글 전체가 같아요' : '읽은 글자는 모두 같아요(그림 속 글자는 비교하지 않았어요)';
   if (p.via !== null) return `같은 부분이 모두 ${name(p.via)}에도 있어요(그 글을 거쳤을 수 있어요)`;
   return '';
 }
@@ -227,19 +230,26 @@ function render(m) {
   const keep = meta && cur.pair >= 0 ? [name(meta.pairs[cur.pair].a), name(meta.pairs[cur.pair].b)].join('\n') : null;
   meta = m;
   $('result').classList.remove('hidden');
-  const n = m.pairs.length;
-  $('verdict').classList.toggle('same', !n);
-  $('headline').textContent = n ? `같은 구간이 있는 짝 ${n}쌍` : '같은 구간이 있는 짝이 없어요';
+  const n = m.pairs.length, part = m.docs.filter((d) => d.unread);
+  // green only when nothing is shared and everything was read
+  $('verdict').classList.toggle('same', m.ok);
+  $('headline').textContent = n ? `같은 구간이 있는 짝 ${n}쌍` : m.docs.length < 2 ? `읽은 과제가 ${m.docs.length}개뿐이라 비교하지 못했어요`
+    : m.ok ? '같은 구간이 있는 짝이 없어요' : '읽은 글에는 같은 구간이 있는 짝이 없어요';
   const facts = [`<li>과제 ${m.docs.length}개 비교</li>`];
   if (m.handouts.length) facts.push(`<li>안내문 ${m.handouts.length}개는 빼고</li>`);
   if (m.skipped.length) facts.push(`<li class="warn">읽지 못한 파일 ${m.skipped.length}개</li>`);
+  if (part.length) facts.push(`<li class="warn">일부만 읽은 파일 ${part.length}개</li>`);
   if (m.ignored) facts.push(`<li>건너뛴 파일 ${m.ignored}개(.DS_Store 같은 숨은 파일, 폴더)</li>`);
   facts.push(`<li>${m.options.guarantee}자 이상 같은 구간은 모두 찾았어요</li>`);
   $('facts').innerHTML = facts.join('');
   const notes = [];
   for (const s of m.handouts_skipped) notes.push(`안내문 ${s.name}: ${s.message} 이 글은 빼지 못했어요.`);
+  for (const h of m.handouts) if (h.unread) notes.push(`안내문 ${h.name}: ${h.unread} 읽지 못한 글은 빼지 못했어요.`);
   for (const s of m.skipped) notes.push(`${s.name}: ${s.message}`);
+  for (const d of part) notes.push(`${d.name}: ${d.unread}`);
   for (const d of m.docs) if (d.warnings.length) notes.push(`${d.name}: ${d.warnings.join(' ')}`);
+  const pics = m.docs.filter((d) => d.pictures && !d.unread);
+  if (pics.length) notes.push(`그림이 든 파일 ${pics.length}개는 글자만 비교했어요. 그림 속 글자는 읽지 못해요: ${pics.slice(0, 5).map((d) => `${d.name}(${pictures(d)})`).join(', ')}${pics.length > 5 ? ` 외 ${pics.length - 5}개` : ''}`);
   if (n && !m.handouts.length && !lists.sheet.length) notes.push('과제 안내문을 넣지 않았어요. 모두가 받은 안내문·읽기 자료를 넣으면 그 글과 같은 부분은 빼고 찾아요.');
   $('notes').innerHTML = notes.map((t) => `<li>${esc(t)}</li>`).join('');
   $('notes').classList.toggle('hidden', !notes.length);
@@ -252,7 +262,7 @@ function render(m) {
     const mine = m.pairs.filter((p) => p.a === i || p.b === i);
     const top = mine.reduce((x, p) => Math.max(x, p.a === i ? p.score_a : p.score_b), 0);
     return `<tr><td>${esc(d.name)}</td><td>${esc((FORMAT[d.format] || d.format) + (d.encoding ? ` (${d.encoding})` : ''))}</td>` +
-      `<td class="n">${d.chars.toLocaleString()}</td><td class="n">${mine.length}</td><td class="n">${mine.length ? pct(top) : ''}</td><td>${esc(d.warnings.join(' '))}</td></tr>`;
+      `<td class="n">${d.chars.toLocaleString()}</td><td class="n">${mine.length}</td><td class="n">${mine.length ? pct(top) : ''}</td><td>${esc([d.unread, ...d.warnings, d.pictures && !d.unread && pictures(d)].filter(Boolean).join(' '))}</td></tr>`;
   });
   for (const s of m.skipped) rows.push(`<tr class="bad"><td>${esc(s.name)}</td><td colspan="4">읽지 못함</td><td>${esc(s.message)}</td></tr>`);
   $('tech').innerHTML = rows.join('');

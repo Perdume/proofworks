@@ -4,9 +4,10 @@
 //! {"input":["1반.zip","안내문.hwp"],"ok":false,
 //!  "findings":[{"rule":"copycheck/shared-passage","severity":"medium","message":"…","a":0,"b":3,"shared_chars":120}, …],
 //!  "options":{"k":12,"w":8,"guarantee":19,"min_shared":2,"fold_case":true,"fold_width":true,"unicode":"15.1.0"},
-//!  "docs":[{"name":"김민수/독후감.hwp","format":"hwp","encoding":null,"chars":2191,"own_chars":2150,"fingerprints":332,"warnings":[]}, …],
+//!  "docs":[{"name":"김민수/독후감.hwp","format":"hwp","encoding":null,"chars":2191,"own_chars":2150,"fingerprints":332,
+//!           "pictures":1,"unread":null,"warnings":[]}, …],
 //!  "skipped":[{"name":"박지아/독후감.jpg","reason":"image","message":"…"}],
-//!  "handouts":[{"name":"안내문.hwp","format":"hwp","chars":96}],"handouts_skipped":[],"ignored":2,
+//!  "handouts":[{"name":"안내문.hwp","format":"hwp","chars":96,"unread":null}],"handouts_skipped":[],"ignored":2,
 //!  "pairs":[{"a":0,"b":3,"shared_fingerprints":14,"shared_chars":120,"shared_a":120,"shared_b":120,
 //!            "len_a":2150,"len_b":2210,"score_a":0.0558,"score_b":0.0543,"via":null,"also_in":0,
 //!            "identical":false,"longest":120,
@@ -14,6 +15,8 @@
 //!                      "a_line":4,"b_line":12,"a_norm":[100,220],"b_norm":[1650,1770]}]}, …]}
 //! ```
 //!
+//! `unread` says in words what of a file could not be read, so was not compared (scanned pages,
+//! a photo of the essay); `pictures` counts the pictures in it, whose letters are never read.
 //! Offsets are UTF-8 bytes (`a`, `b`) and UTF-16 code units (`a16`, `b16`, for JavaScript
 //! strings) into the text that was compared; lines count from 1. With `texts`, a last field
 //! `"texts"` holds those texts (the page shows the passages in them).
@@ -27,6 +30,10 @@ pub fn string(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     escape(&mut out, s);
     out
+}
+
+fn optional(s: &Option<String>) -> String {
+    s.as_deref().map_or(String::from("null"), string)
 }
 
 fn pct(x: f64) -> String {
@@ -45,7 +52,11 @@ pub fn pair_message(c: &Check, p: &simdoc::Pair) -> String {
         p.shared_fingerprints
     );
     if c.identical(p) {
-        m.push_str(". 글 전체가 같아요");
+        m.push_str(if c.whole(p) {
+            ". 글 전체가 같아요"
+        } else {
+            ". 읽은 글자는 모두 같아요(그림 속 글자는 비교하지 않았어요)"
+        });
     } else if let Some(v) = p.via {
         let _ = write!(
             m,
@@ -62,8 +73,8 @@ fn skipped_message(s: &Skipped) -> String {
 
 /// One finding per pair (`copycheck/shared-passage`, or `copycheck/shared-via-other` when
 /// the shared text came through a third document), per file not read
-/// (`copycheck/unreadable`) and per excluded file not read (`copycheck/handout-unreadable`:
-/// its text was not left out).
+/// (`copycheck/unreadable`) or read in part (`copycheck/partly-read`), and per excluded file
+/// not read (`copycheck/handout-unreadable`: its text was not left out).
 pub fn findings(c: &Check) -> Vec<String> {
     let mut out = Vec::new();
     for p in &c.pairs {
@@ -86,6 +97,17 @@ pub fn findings(c: &Check) -> Vec<String> {
             &skipped_message(s),
             &format!("\"file\":{},\"reason\":{}", string(&s.name), string(s.error.id())),
         ));
+    }
+    let files = c.docs.iter().map(|d| (&d.name, &d.unread)).chain(c.handouts.iter().map(|h| (&h.name, &h.unread)));
+    for (name, unread) in files {
+        if let Some(u) = unread {
+            out.push(finding(
+                "copycheck/partly-read",
+                "low",
+                &format!("{name}: {u}"),
+                &format!("\"file\":{}", string(name)),
+            ));
+        }
     }
     for s in &c.handouts_skipped {
         out.push(finding(
@@ -140,13 +162,15 @@ pub fn report(c: &Check, texts: bool) -> String {
         }
         let _ = write!(
             s,
-            "{{\"name\":{},\"format\":\"{}\",\"encoding\":{},\"chars\":{},\"own_chars\":{},\"fingerprints\":{},\"warnings\":[",
+            "{{\"name\":{},\"format\":\"{}\",\"encoding\":{},\"chars\":{},\"own_chars\":{},\"fingerprints\":{},\"pictures\":{},\"unread\":{},\"warnings\":[",
             string(&d.name),
             d.format.id(),
             d.encoding.map_or(String::from("null"), string),
             c.corpus.normalized_len(i),
             c.corpus.own_len(i),
-            c.corpus.fingerprints(i).len()
+            c.corpus.fingerprints(i).len(),
+            d.pictures,
+            optional(&d.unread)
         );
         for (k, w) in d.warnings.iter().enumerate() {
             if k > 0 {
@@ -163,7 +187,14 @@ pub fn report(c: &Check, texts: bool) -> String {
         if i > 0 {
             s.push(',');
         }
-        let _ = write!(s, "{{\"name\":{},\"format\":\"{}\",\"chars\":{}}}", string(&h.name), h.format.id(), h.chars);
+        let _ = write!(
+            s,
+            "{{\"name\":{},\"format\":\"{}\",\"chars\":{},\"unread\":{}}}",
+            string(&h.name),
+            h.format.id(),
+            h.chars,
+            optional(&h.unread)
+        );
     }
     s.push_str("],\"handouts_skipped\":");
     skipped_list(&mut s, &c.handouts_skipped);

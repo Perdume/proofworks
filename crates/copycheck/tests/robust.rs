@@ -147,20 +147,6 @@ fn an_entry_that_claims_4_gb_is_refused() {
     );
 }
 
-fn random_text(r: &mut Rng, chars: usize) -> String {
-    let mut s = String::new();
-    let mut n = 0;
-    while n < chars {
-        let w = r.range(1, 4);
-        for _ in 0..w {
-            s.push(char::from_u32(0xAC00 + r.below(11172) as u32).unwrap());
-        }
-        n += w + 1;
-        s.push(if r.below(12) == 0 { '\n' } else { ' ' });
-    }
-    s
-}
-
 #[test]
 fn speed() {
     let o = Options::default();

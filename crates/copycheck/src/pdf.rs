@@ -4,9 +4,10 @@
 //! what a PDF no longer has from pdftext's lines: paragraphs (a PDF only knows lines), tables
 //! drawn with ruling lines (as cells), and running headers, footers and page numbers (left out).
 //!
-//! A page with pictures and no text (a scan) has nothing to compare: it is left out and said;
-//! a file of nothing but such pages is refused. Codes with no Unicode are never made up
-//! (pdftext counts them), and the count is said.
+//! A page that is a picture (a scan, a photo of handwriting), bare or with a stamped line on it,
+//! has nothing to compare: it is left out and said; a file of nothing but such pages is
+//! refused. Codes with no Unicode are never made up (pdftext counts them), and the count is
+//! said.
 
 use crate::input::LoadError;
 use doctext::{Block, Doc, Para, Table};
@@ -20,7 +21,10 @@ const DEPTH: usize = 8;
 pub struct Read {
     pub doc: Doc,
     pub pages: usize,
-    pub scanned: usize,
+    /// The pages left out because they are pictures ([`picture_pages`]), counted from 1.
+    pub scanned: Vec<usize>,
+    /// Pages read whose pictures cover a twentieth of them or more.
+    pub pictures: usize,
     pub unmapped: u64,
     /// Running header, footer and page number lines left out.
     pub running: usize,
@@ -38,14 +42,11 @@ pub fn read(bytes: &[u8]) -> Result<Read, LoadError> {
     }
     let opts = pdftext::Options::default();
     let mut pages = Vec::with_capacity(n);
-    let (mut scanned, mut unmapped) = (0, 0u64);
+    let mut unmapped = 0u64;
     for i in 0..n {
         let input = page_input(&pdf, i);
         let t = pdftext::page(&input, &opts);
         unmapped += u64::from(t.unmapped);
-        if t.scanned {
-            scanned += 1;
-        }
         let lines = pdftext::lines(&t);
         let tables = if t.rotate.rem_euclid(360) == 0 {
             pdftext::tables(&t, pdftext::Mode::Lattice)
@@ -55,20 +56,32 @@ pub fn read(bytes: &[u8]) -> Result<Read, LoadError> {
         } else {
             Vec::new()
         };
+        let (width, height) = (t.media_box[2] - t.media_box[0], t.media_box[3] - t.media_box[1]);
+        let ink: f32 = t.glyphs.iter().filter(|g| !g.ch.is_whitespace()).map(|g| g.size * g.adv).sum();
         pages.push(PageLines {
+            letters: t.glyphs.iter().filter(|g| g.ch.is_alphanumeric()).count(),
+            ink: ink / (width * height).abs().max(1.0),
+            cover: t.image_cover,
+            scanned: t.scanned,
             glyphs: t.glyphs,
             lines,
             tables,
-            width: t.media_box[2] - t.media_box[0],
+            width,
             segments: t.segments,
         });
     }
-    if pages.iter().all(|p| p.lines.is_empty()) {
-        return Err(if scanned > 0 { LoadError::PdfScanned } else { LoadError::PdfEmpty });
+    let scanned = picture_pages(&pages);
+    for &i in &scanned {
+        pages[i - 1].lines.clear();
+        pages[i - 1].tables.clear();
     }
+    if pages.iter().all(|p| p.lines.is_empty()) {
+        return Err(if scanned.is_empty() { LoadError::PdfEmpty } else { LoadError::PdfScanned });
+    }
+    let pictures = pages.iter().filter(|p| !p.lines.is_empty() && p.cover >= 0.05).count();
     let running = drop_running_lines(&mut pages);
     let blocks = paragraphs(&pages, breaks_inside_words(&pdf));
-    Ok(Read { doc: Doc { blocks, ..Doc::default() }, pages: n, scanned, unmapped, running })
+    Ok(Read { doc: Doc { blocks, ..Doc::default() }, pages: n, scanned, pictures, unmapped, running })
 }
 
 // ---- pdfpages objects -> pdftext's page input
@@ -250,6 +263,35 @@ struct PageLines {
     width: f32,
     /// Ruling lines (for the grid of a table).
     segments: Vec<pdftext::Seg>,
+    /// Letters and digits on the page.
+    letters: usize,
+    /// The share of the page its letters take up (size x advance).
+    ink: f32,
+    /// The share of the page its images cover.
+    cover: f32,
+    /// Images and no glyph at all.
+    scanned: bool,
+}
+
+/// Most letters a stamped line, a fax header or a typed name line leave on a scanned page.
+const STAMP: usize = 100;
+
+/// The pages (from 1) that are pictures of a page, with at most a stamped line on them (a
+/// scanner app's mark, a fax header, a name typed above the photo of a handwritten page):
+/// images cover two fifths of the page or more, and it has under [`STAMP`] letters on less than
+/// 3 % of it (a slide has few letters too, but large ones). Compared as text, the mark alone
+/// makes any two scans 100 % the same. A picture that lies just as large behind a page full of
+/// text is a background: such pages are text.
+fn picture_pages(pages: &[PageLines]) -> Vec<usize> {
+    let background: Vec<f32> = pages.iter().filter(|p| p.letters >= STAMP).map(|p| p.cover).collect();
+    let picture = |p: &PageLines| {
+        p.scanned
+            || (p.cover >= 0.4
+                && p.letters < STAMP
+                && p.ink < 0.03
+                && !background.iter().any(|c| (c - p.cover).abs() < 0.02))
+    };
+    (1..).zip(pages).filter(|(_, p)| picture(p)).map(|(i, _)| i).collect()
 }
 
 /// Running headers and footers: the first and last lines of a page that are page numbers

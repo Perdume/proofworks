@@ -2,7 +2,7 @@
 //! shared passages, one of the files read and not read, one of how they were compared.
 //! The same check gives the same bytes (no date, no random name).
 
-use crate::{Check, excerpt};
+use crate::{Check, excerpt, input};
 use ooxml::{Fill, Look, SheetOptions, Value, WorkbookWriter};
 
 fn t(s: &str) -> (Value<'_>, Look) {
@@ -49,7 +49,7 @@ pub fn workbook(c: &Check) -> Vec<u8> {
     );
     for (k, p) in c.pairs.iter().enumerate() {
         let note = if c.identical(p) {
-            String::from("글 전체가 같음")
+            String::from(if c.whole(p) { "글 전체가 같음" } else { "읽은 글자는 모두 같음(그림은 비교하지 않음)" })
         } else if let Some(v) = p.via {
             format!("다른 글({})을 거친 베끼기일 수 있음", name(v))
         } else {
@@ -125,8 +125,17 @@ pub fn workbook(c: &Check) -> Vec<u8> {
             .collect();
         let top = mine.iter().cloned().fold(0.0f64, f64::max);
         let (chars, count, top) = (c.corpus.own_len(i).to_string(), mine.len().to_string(), pct(top));
-        let warn = d.warnings.join(" ");
-        w.push_row_styled(&[t(&d.name), t(d.format.label_ko()), t("비교함"), n(&chars), n(&count), n(&top), t(&warn)]);
+        let mut warn: Vec<String> = d.unread.iter().chain(&d.warnings).cloned().collect();
+        if d.pictures > 0 && d.unread.is_none() {
+            warn.push(format!("{}. 그림 속 글자는 비교하지 않았어요.", input::pictures_ko(d.format, d.pictures)));
+        }
+        let state = if d.unread.is_some() {
+            (Value::Text("일부만 비교함"), Look { fill: Fill::Changed, ..Look::default() })
+        } else {
+            t("비교함")
+        };
+        let warn = warn.join(" ");
+        w.push_row_styled(&[t(&d.name), t(d.format.label_ko()), state, n(&chars), n(&count), n(&top), t(&warn)]);
     }
     for s in &c.skipped {
         let msg = s.error.message_ko();
@@ -143,6 +152,7 @@ pub fn workbook(c: &Check) -> Vec<u8> {
     let lines: Vec<(String, String)> = vec![
         (String::from("비교한 과제"), format!("{}개", c.docs.len())),
         (String::from("읽지 못한 파일"), format!("{}개", c.skipped.len())),
+        (String::from("일부만 읽은 파일"), format!("{}개", c.docs.iter().filter(|d| d.unread.is_some()).count())),
         (String::from("같은 구간이 있는 짝"), format!("{}쌍", c.pairs.len())),
         (
             String::from("찾는 기준"),
