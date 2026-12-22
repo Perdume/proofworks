@@ -110,7 +110,8 @@ slowest leaf 120 s (c68.6). CPU: 12.7 h solving (3.7 h of it on the 110 attempts
 120 s limit) + 2.0 h checking; about 5 h wall on 4 cores. The hard region is again the
 comparator prefix: c0 (AND(0,1), OR(0,1), ...) alone needed 14 re-splits down to level 4.
 `THR4_7.cert` chains h = 1..17 (monolithic, DRAT) with this record; `check_certs.py` regenerates
-all 2,767 CNFs (with the 110 timed-out ones) from the committed encoder and compares hashes (25 s).
+all 2,767 CNFs (with the 110 timed-out ones) from the committed encoder, compares hashes (25 s) and
+fails if a cube, a cover or a step h < 19 has no refutation.
 
 **h = 19** (would decide 19 vs 20) is out of reach for this encoding on 4 cores. Same encoding
 and cubing, 146 top-level cubes (base CNF sha256 `b7feca3a39d04bab`); a random sample of 8

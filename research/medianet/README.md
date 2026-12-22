@@ -11,7 +11,7 @@ Search, proof and benchmark tooling behind `crates/medianet`. Results: [RESULTS.
 | `exact/prove_lower_bound.sh` | refutes every h < G with kissat + DRAT and checks each proof with drat-trim; writes `certs/MAJ<n>_lb<G>.cert` (other instances: `ENC_ARGS`, `CERT`, `TITLE`) |
 | `exact/thr_exact.sh` | exact size of THR_k^n (k-th largest of n): refutes h = 1, 2, ... until a circuit appears; optional cube-and-conquer steps; writes `certs/THR<k>_<n>.cert` |
 | `exact/cube_prove.py` | cube-and-conquer refutation: cubes on the first gates, kissat --unsat + drat-trim per cube (`--lrat`: CaDiCaL + lrat-check, about 3x faster end to end on MAJ_7), a cover proof, automatic re-splitting of cubes that run past `--split` seconds, and `--resume` from a journal |
-| `exact/check_certs.py` | rebuilds every CNF named in `certs/MANIFEST.txt` and compares hashes, re-solves short steps and sample cubes, checks `exact/circuits/` on all inputs (`make certs`) |
+| `exact/check_certs.py` | rebuilds every CNF named in `certs/MANIFEST.txt` and compares hashes, requires every refutation a claim needs (each h < G, each cube, each cover; `--self-check` shows that a record with a row removed fails), re-solves short steps and sample cubes, checks `exact/circuits/` on all inputs (`make certs`) |
 | `exact/LEMMAS.md` | proofs of the encoding rules: slice principle, duality, normal form, restriction counting, cube cover |
 | `exact/naive_cnf.py` | independent cross-check encoder (no symmetry breaking, full truth table) |
 | `exact/restrict_profile.py` | how many gates stay "new" when 1 or 2 inputs of a program are fixed |
@@ -51,7 +51,7 @@ research/medianet/exact/prove_lower_bound.sh 5 10 /tmp/lb5   # MAJ_5 >= 10, ~15 
 python3 research/medianet/exact/sel_reduction.py              # sel3x3 >= L(median of 7 on columns 2,2,3) + 2
 ENC_ARGS="--heights 2,2,3" CERT=SEL3x3_lb12 TITLE="median of 7 on sorted columns 2,2,3 lower bound 10" \
   research/medianet/exact/prove_lower_bound.sh 7 10 /tmp/sel3   # ... >= 10, so sel3x3 >= 12, ~3.5 min
-research/medianet/exact/check_certs.py --solve 10 --cubes 3   # all records vs the encoder, ~1 min
+research/medianet/exact/check_certs.py --solve 10 --cubes 3   # all records vs the encoder, ~5 min of CPU (~1 min without the options)
 # MAJ_7 >= 17 from scratch (THR table first, then the restricted MAJ_7 chain), ~10 min on 4 cores
 # (MAJ_7 >= 18 needs s(3,6) = 15 first, ~5 h on 4 cores; MAJ_7 >= 19 another ~5 h of cubes;
 #  both: make -C crates/medianet certs-maj7):
