@@ -476,6 +476,14 @@ fn number(c: &crate::read::Cell) -> Option<String> {
     ooxml::number_shape(&s).map(|_| s)
 }
 
+/// Whether a cell shows its number plainly (`30,000`, `12.5`): a copy without the cell's format
+/// says the same. `010-1234-5678`, `00007` and `10%` do not.
+fn plainly(text: &str) -> bool {
+    let digits = text.trim_start_matches(|c: char| !c.is_ascii_digit()).as_bytes();
+    let leading_zero = digits.len() > 1 && digits[0] == b'0' && digits[1].is_ascii_digit();
+    !leading_zero && (crate::table::amount_text(text).is_some() || text.parse::<f64>().is_ok())
+}
+
 /// A CSV cell Excel would open as a number: digits without a leading zero (so `010...` and
 /// `06236` stay text).
 fn plain_int(t: &str) -> Option<String> {
@@ -488,13 +496,14 @@ fn plain_int(t: &str) -> Option<String> {
 }
 
 /// The roster as a workbook with the depositor names learned from decisions in an
-/// `입금자명` column; and how many names were added.
+/// `입금자명` column, every row where it was and every cell as it showed; and how many names were
+/// added.
 pub fn roster_xlsx(run: &Run) -> Result<(Vec<u8>, usize), Error> {
     use ooxml::{SheetOptions, Value};
     let ro = &run.roster;
     let people = &ro.people;
     let learned = &run.matched.learned;
-    let start = ro.header.unwrap_or(0);
+    let at = ro.header.unwrap_or(ro.first);
     let width = ro.names.len();
     // an existing 입금자명 column takes the names; otherwise a new one at the end
     let target =
@@ -523,15 +532,19 @@ pub fn roster_xlsx(run: &Run) -> Result<(Vec<u8>, usize), Error> {
     if target == width {
         header[target] = (String::from("입금자명"), None);
     }
-    rows.push(header);
-    let first = if ro.header.is_some() { start + 1 } else { 0 };
     let text_like = ro.kind == crate::read::Kind::Csv || ro.kind == crate::read::Kind::Tsv;
-    for (r, cells) in ro.grid.iter().enumerate().skip(first) {
+    for (r, cells) in ro.grid.iter().enumerate() {
+        if r == at {
+            rows.push(std::mem::take(&mut header));
+        }
+        if ro.header == Some(r) {
+            continue;
+        }
         let mut row: Vec<(String, Option<String>)> = cells
             .iter()
             .enumerate()
             .map(|(i, c)| {
-                let mut v = if text_like { plain_int(&c.text) } else { number(c) };
+                let mut v = if text_like { plain_int(&c.text) } else { number(c).filter(|_| plainly(&c.text)) };
                 if v.is_none() && Some(i) == ro.cols.amount && !c.text.is_empty() {
                     v = crate::table::amount_text(&c.text).map(|a| a.to_string());
                 }
@@ -558,13 +571,15 @@ pub fn roster_xlsx(run: &Run) -> Result<(Vec<u8>, usize), Error> {
         }
         rows.push(row);
     }
-    while rows.len() > 1 && rows.last().is_some_and(|r| r.iter().all(|c| c.0.is_empty())) {
+    while rows.len() > at + 1 && rows.last().is_some_and(|r| r.iter().all(|c| c.0.is_empty())) {
         rows.pop();
     }
     let mut w = ooxml::WorkbookWriter::new();
     let name = ro.sheets.get(ro.sheet).cloned().unwrap_or_else(|| String::from("명단"));
     let name = if text_like { String::from("명단") } else { name };
-    w.start_sheet(&name, SheetOptions { header_rows: 1, text_columns: Vec::new(), autofilter: false });
+    // the titles above the header stay in view with it, unless they would fill the screen
+    let header_rows = if at < 6 { at + 1 } else { 0 };
+    w.start_sheet(&name, SheetOptions { header_rows, text_columns: Vec::new(), autofilter: false });
     for r in &rows {
         let cells: Vec<Value> = r
             .iter()

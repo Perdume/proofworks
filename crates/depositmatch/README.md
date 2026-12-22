@@ -110,11 +110,12 @@ built from the same Rust code. No dependency outside this workspace:
   cannot be read), the deposits it came from, the 확인 필요 deposits that name them, a note
   (`2번에 나눠 냈어요`, `60,000원 더 냈어요`).
 - **Learned depositor names**: a decision whose who text did not name everyone chosen plainly
-  teaches that text to each of them (`하은맘`, `윤지후`; `강도윤외1` to both), so that next
-  month the same deposit is split between the same people. Bank labels (`현금입금`, `ATM`,
-  `이자`, `국민은행`, `토스`) and glue-only texts are never learned. The roster copy
-  (`--roster-out`) puts the names in its `입금자명` column (or a new one) and keeps everything
-  else, number cells as numbers.
+  teaches that text to each of them (`하은맘`, `윤지후`; `강도윤외1` to both), so that next month
+  the same deposit is split between the same people. Bank labels (`현금입금`, `ATM`, `이자`,
+  `국민은행`, `토스`) and glue-only texts are never learned. The roster copy (`--roster-out`)
+  puts the names in its `입금자명` column (or a new one) and keeps every row where it was, titles
+  and totals too, and what each cell showed: amounts stay numbers, and `010-1234-5678`, `00007`
+  or a date is written as it looked. A list without a header gets one.
 
 ## CLI
 

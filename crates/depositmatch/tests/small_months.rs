@@ -776,3 +776,130 @@ fn names_with_a_class_a_number_or_a_title() {
     let cases: Vec<(String, &str, &str)> = cases.iter().map(|(s, r, w)| (s.clone(), r.as_str(), w.as_str())).collect();
     months("a class, a number or a title with a name", &cases);
 }
+
+/// A workbook of one sheet from rows of `(value, number format)`: `""` = a text cell, `General`
+/// or any other format = a number.
+fn workbook(rows: &[Vec<(&str, &str)>], date1904: bool) -> Vec<u8> {
+    let mut formats: Vec<&str> = vec!["General"];
+    let mut data = String::new();
+    for (r, row) in rows.iter().enumerate() {
+        data += &format!("<row r=\"{}\">", r + 1);
+        for (c, (value, format)) in row.iter().enumerate().filter(|(_, x)| !x.0.is_empty()) {
+            let at = format!("{}{}", ooxml::col_name(c), r + 1);
+            if format.is_empty() {
+                data += &format!("<c r=\"{at}\" t=\"inlineStr\"><is><t>{value}</t></is></c>");
+                continue;
+            }
+            let s = formats.iter().position(|f| f == format).unwrap_or(formats.len());
+            if s == formats.len() {
+                formats.push(format);
+            }
+            data += &format!("<c r=\"{at}\" s=\"{s}\"><v>{value}</v></c>");
+        }
+        data += "</row>";
+    }
+    let (mut codes, mut xfs) = (String::new(), String::new());
+    for (i, f) in formats.iter().enumerate() {
+        let id = if i == 0 { 0 } else { 163 + i };
+        if i > 0 {
+            codes += &format!("<numFmt numFmtId=\"{id}\" formatCode=\"{}\"/>", f.replace('"', "&quot;"));
+        }
+        xfs += &format!("<xf numFmtId=\"{id}\" applyNumberFormat=\"1\"/>");
+    }
+    let main = "xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"";
+    let rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let pkg = "http://schemas.openxmlformats.org/package/2006/relationships";
+    let parts = [
+        (
+            "_rels/.rels",
+            format!(
+                "<Relationships xmlns=\"{pkg}\"><Relationship Id=\"r1\" Type=\"{rel}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+            ),
+        ),
+        (
+            "xl/_rels/workbook.xml.rels",
+            format!(
+                "<Relationships xmlns=\"{pkg}\"><Relationship Id=\"r1\" Type=\"{rel}/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"r2\" Type=\"{rel}/styles\" Target=\"styles.xml\"/></Relationships>"
+            ),
+        ),
+        (
+            "xl/workbook.xml",
+            format!(
+                "<workbook {main} xmlns:r=\"{rel}\"><workbookPr date1904=\"{}\"/><sheets><sheet name=\"명단\" sheetId=\"1\" r:id=\"r1\"/></sheets></workbook>",
+                u8::from(date1904)
+            ),
+        ),
+        (
+            "xl/styles.xml",
+            format!(
+                "<styleSheet {main}><numFmts count=\"{}\">{codes}</numFmts><cellXfs count=\"{}\">{xfs}</cellXfs></styleSheet>",
+                formats.len() - 1,
+                formats.len()
+            ),
+        ),
+        ("xl/worksheets/sheet1.xml", format!("<worksheet {main}><sheetData>{data}</sheetData></worksheet>")),
+    ];
+    let mut z = zipkit::write::Writer::new();
+    for (name, xml) in parts {
+        z.add_file(name.as_bytes(), xml.as_bytes(), &zipkit::write::FileOptions::default()).unwrap();
+    }
+    z.finish(b"")
+}
+
+#[test]
+fn the_saved_roster_shows_what_the_roster_showed() {
+    let t = |s| (s, "");
+    let head = ["번호", "이름", "연락처", "학번", "할인율", "생일", "회비"].map(t).to_vec();
+    let person = |no, name, phone, id, off, born, due| {
+        vec![
+            (no, "General"),
+            (name, ""),
+            (phone, "000-0000-0000"),
+            (id, "00000"),
+            (off, "0%"),
+            (born, "yyyy-mm-dd"),
+            (due, "#,##0"),
+        ]
+    };
+    let rows = [
+        vec![t("2026년 3월 회비 납부 명단")],
+        vec![t("담당: 총무")],
+        vec![],
+        head,
+        person("1", "이하은", "1012345678", "7", "0.1", "42130", "30000"),
+        person("2", "김민수", "1098765432", "12", "0", "42193", "45000"),
+        vec![t("합계"), t(""), t(""), t(""), t(""), t(""), ("75000", "#,##0")],
+    ];
+    let ro = workbook(&rows, false);
+    let mut seen = Vec::new();
+    let run = go(&st(&[("하은맘", "", "30000")]), &ro, &decide(&[(2, &[5])]));
+    let (saved, added) = report::roster_xlsx(&run).unwrap();
+    assert_eq!(added, 1);
+    let back = depositmatch::roster(&saved, &Options::default()).unwrap();
+    let show = |r: &depositmatch::table::Roster, cols: usize| -> Vec<String> {
+        let mut v: Vec<String> = r
+            .grid
+            .iter()
+            .map(|row| row.iter().take(cols).map(|c| c.text.as_str()).collect::<Vec<_>>().join("|"))
+            .map(|line| String::from(line.trim_end_matches('|')))
+            .collect();
+        v.push(format!("머리글 {:?}", r.header));
+        v.extend(r.people.iter().map(|p| format!("{}행 {} {:?}", p.row, p.name, p.due)));
+        v
+    };
+    let (was, is) = (show(&run.roster, 7), show(&back, 7));
+    for i in 0..was.len().max(is.len()) {
+        let line = |v: &[String]| v.get(i).cloned().unwrap_or_default();
+        // 45,000 comes back as the number 45000
+        seen.push((format!("line {}", i + 1), line(&is).replace(',', ""), line(&was).replace(',', "")));
+    }
+    let new: Vec<&str> = back.grid.iter().map(|r| r.get(7).map_or("", |c| c.text.as_str())).collect();
+    seen.push(("the new column".into(), new.join("|"), "|||입금자명|하은맘||".into()));
+    let numbers: Vec<Option<f64>> = back.grid.get(4).into_iter().flatten().map(|c| c.num).collect();
+    seen.push((
+        "numbers".into(),
+        format!("{numbers:?}"),
+        "[Some(1.0), None, None, None, None, None, Some(30000.0), None]".into(),
+    ));
+    all_as_said("the saved roster", seen);
+}

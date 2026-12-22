@@ -55,10 +55,12 @@ def check(reader, sheets):
 
 
 def check_roster(reader, rows):
-    head = [str(h) for h in rows[0]]
-    if '입금자명' not in head:
+    # the titles of the roster stand above its header
+    at = next((i for i, r in enumerate(rows) if '입금자명' in r and '이름' in r), None)
+    if at is None:
         fails.append(f'{reader}: roster copy lacks 입금자명')
         return
+    head, rows = rows[at], rows[at:]
     ci, ni = head.index('입금자명'), head.index('이름')
     for name, text in learned:
         if not any(r[ni] == name and text in str(r[ci] or '') for r in rows[1:]):
