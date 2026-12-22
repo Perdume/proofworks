@@ -72,3 +72,31 @@ fn dtstamp_and_an_absolute_trigger_are_in_utc() {
     assert_eq!(trigger("20260308T060000Z"), []);
     assert_eq!(trigger("20260308T150000"), [12]);
 }
+
+#[test]
+fn an_event_ends_after_it_starts() {
+    // RFC 5545 §3.8.2.2: DTEND MUST be later than DTSTART; §3.8.2.5: a
+    // DURATION is positive.
+    for bad in [
+        "DTSTART:20260309T000000Z\nDTEND:20260309T000000Z",
+        "DTSTART;TZID=Asia/Seoul:20260309T090000\nDTEND:20260309T000000Z",
+        "DTSTART:20260309T000000Z\nDTEND:20260308T235959Z",
+        "DTSTART;VALUE=DATE:20260309\nDTEND;VALUE=DATE:20260309",
+        "DTSTART:20260309T000000Z\nDURATION:PT0S",
+        "DTSTART:20260309T000000Z\nDURATION:-PT1H",
+        "DTSTART;VALUE=DATE:20260309\nDURATION:P0D",
+    ] {
+        let r = event(&format!("{bad}\nSUMMARY:가"));
+        assert_eq!(lines(&r, Check::EndNotAfterStart), [8], "{bad}: {:?}", r.findings);
+    }
+    for fine in [
+        "DTSTART:20260309T000000Z",
+        "DTSTART:20260309T000000Z\nDTEND:20260309T000001Z",
+        "DTSTART;TZID=Asia/Seoul:20260309T090000\nDTEND:20260309T000100Z",
+        "DTSTART:20260309T000000Z\nDURATION:PT1M",
+        "DTSTART;VALUE=DATE:20260309\nDURATION:P1D",
+    ] {
+        let r = event(&format!("{fine}\nSUMMARY:가"));
+        assert_eq!(lines(&r, Check::EndNotAfterStart), [], "{fine}: {:?}", r.findings);
+    }
+}

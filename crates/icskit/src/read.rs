@@ -591,7 +591,7 @@ fn event(c: &Component, tz: &BTreeSet<&str>, s: &mut Sink, st: &mut State) -> Ev
                 utc_secs(a).zip(utc_secs(b))
             };
             if let Some((x, y)) = order {
-                if y < x || (a.is_date() && y == x) {
+                if y <= x {
                     let msg = if a.is_date() {
                         format!(
                             "{}의 끝(DTEND {})이 시작({})보다 앞이거나 같아요. 하루 종일 일정의 DTEND는 마지막 날의 다음 날이어야 해요",
@@ -600,7 +600,12 @@ fn event(c: &Component, tz: &BTreeSet<&str>, s: &mut Sink, st: &mut State) -> Ev
                             a.iso()
                         )
                     } else {
-                        format!("{}의 끝({})이 시작({})보다 앞이에요", label(&ev), b.iso(), a.iso())
+                        format!(
+                            "{}의 끝({})이 시작({})보다 앞이거나 같아요. 길이가 없는 일정에는 DTEND를 쓰지 않아야 해요",
+                            label(&ev),
+                            b.iso(),
+                            a.iso()
+                        )
                     };
                     s.push(Check::EndNotAfterStart, line, 1, msg);
                 }
@@ -609,12 +614,12 @@ fn event(c: &Component, tz: &BTreeSet<&str>, s: &mut Sink, st: &mut State) -> Ev
     }
     if let (Some(a), Some(d)) = (&ev.start, &ev.duration) {
         let line = dur.map_or(c.line, |p| p.line);
-        if d.total_secs() < 0 || (a.is_date() && d.total_secs() == 0) {
+        if d.total_secs() <= 0 {
             s.push(
                 Check::EndNotAfterStart,
                 line,
                 1,
-                format!("{}의 기간(DURATION {})이 0보다 짧아요", label(&ev), d.ics()),
+                format!("{}의 기간(DURATION {})이 0보다 길지 않아요", label(&ev), d.ics()),
             );
         } else if a.is_date() && d.total_secs() % 86_400 != 0 {
             s.push(

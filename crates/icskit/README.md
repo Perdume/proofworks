@@ -58,8 +58,8 @@ for f in &report.findings {
 * **All-day events** take the last day included, as people write it
   (`Span::Days { first, last }`), and get the exclusive `DTEND` the standard
   wants (the day after) and `TRANSP:TRANSPARENT` (not busy). Timed events
-  (`Span::Timed { start, end }`) are `TRANSP:OPAQUE`; without `end` an event
-  is a point in time.
+  (`Span::Timed { start, end }`) are `TRANSP:OPAQUE`; without `end`, or with
+  one equal to the start, an event is a point in time and has no `DTEND`.
 * **UIDs.** Without a given `uid`, `stable_uid` of the calendar's name, the
   span, the title and its ordinal among identical ones (FNV-1a in the form of
   an RFC 9562 version 8 UUID). The same table under the same name gives the
@@ -117,7 +117,7 @@ reported. Components nest at most 16 deep (deeper ones are read at the
 | `icskit/missing-version` | high | VERSION:2.0 없음: 아웃룩 등 일부 앱이 거부 |
 | `icskit/missing-dtstart` | high | 시작(DTSTART) 없는 일정: 앱이 건너뜀 |
 | `icskit/bad-value` | high | 날짜·시각·기간·반복 값의 형식이 틀림 (`VERSION:1.0`인 옛 vCalendar, 날짜나 UTC 시각에 붙은 `TZID` 포함) |
-| `icskit/end-not-after-start` | high | 끝이 시작보다 앞이거나 같음 (하루 종일 일정의 DTEND = DTSTART 포함) |
+| `icskit/end-not-after-start` | high | 끝이 시작보다 앞이거나 같음 (DTEND = DTSTART, 길이가 0인 DURATION 포함) |
 | `icskit/mixed-date-types` | high | 하루 종일(날짜)과 시각 있는 값이 섞임 |
 | `icskit/dtend-and-duration` | high | 끝(DTEND)과 기간(DURATION)을 함께 씀 |
 | `icskit/duplicate-uid` | high | 같은 UID를 쓰는 일정: 가져올 때 하나만 남음 |

@@ -70,8 +70,9 @@ pub enum Span {
     /// `first` 2, `last` 4. Written with the exclusive DTEND the standard
     /// wants (the 5th).
     Days { first: Date, last: Date },
-    /// From `start` to `end` on the calendar's [`Clock`]; without `end` the
-    /// event has no length (a point in time).
+    /// From `start` to `end` on the calendar's [`Clock`]; without `end`, or
+    /// with one equal to `start`, the event has no length (a point in time)
+    /// and is written without a DTEND.
     Timed { start: (Date, Time), end: Option<(Date, Time)> },
 }
 
@@ -272,6 +273,9 @@ fn event_lines(cal: &NewCalendar, ev: &NewEvent, stamp: &str, seen: &mut BTreeMa
                     return Err(format!("끝({})이 시작({})보다 앞이에요", e.iso(), s.iso()));
                 }
             }
+            // DTEND must be later than DTSTART; without one the event ends as
+            // it starts (RFC 5545 §3.8.2.2, §3.6.1).
+            let e = e.filter(|e| *e != s);
             (s, e)
         }
     };

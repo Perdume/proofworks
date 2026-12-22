@@ -60,7 +60,11 @@ fn random_calendars_read_back_exactly() {
                         Clock::Floating => Zone::Floating,
                     };
                     assert_eq!(ev.start, Some(When::at(start.0, start.1, zone.clone())));
+                    // An end equal to the start is written as no end at all.
+                    let end = end.filter(|e| *e != start);
                     assert_eq!(ev.end, end.map(|(d, t)| When::at(d, t, zone.clone())));
+                    let (d, t) = end.unwrap_or(start);
+                    assert_eq!(ev.effective_end(), Some(When::at(d, t, zone)));
                 }
             }
             let rule = want.rrule.as_ref().map(|r| icskit::parse_rrule(r).unwrap().canonical());
@@ -192,6 +196,21 @@ fn an_rrule_is_written_as_it_was_checked() {
         assert!(ics.contains(&format!("\r\n{line}\r\n")), "{given:?}:\n{ics}");
         assert!(icskit::read(ics.as_bytes()).findings.is_empty(), "{given:?}");
     }
+}
+
+#[test]
+fn an_event_that_ends_as_it_starts_has_no_dtend() {
+    // DTEND MUST be later than DTSTART; without one the event ends as it
+    // starts (RFC 5545 §3.6.1, §3.8.2.2).
+    let at = (Date::new(2026, 3, 9).unwrap(), Time::new(15, 0, 0).unwrap());
+    let mut cal = NewCalendar::new(Clock::seoul(), at);
+    cal.events.push(NewEvent::new(Span::Timed { start: at, end: Some(at) }, "마감"));
+    let ics = icskit::write(&cal).unwrap();
+    assert!(!ics.contains("DTEND"), "{ics}");
+    let r = icskit::read(ics.as_bytes());
+    assert!(r.findings.is_empty(), "{:?}", r.findings);
+    let ev = r.events().next().unwrap();
+    assert_eq!(ev.effective_end(), ev.start);
 }
 
 #[test]
