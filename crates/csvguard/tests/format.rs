@@ -57,7 +57,6 @@ fn formatted_tables_read_back_everywhere() {
                         let v = &rows[*row][*field];
                         let holds = match rule {
                             Rule::C01 => v.contains('\r'),
-                            Rule::N01 => v.contains('\0'),
                             Rule::X01 => v.contains("\\\"") || v.ends_with('\\'),
                             _ => false,
                         };

@@ -58,11 +58,11 @@ the next, with no error on either side.
 
 ## What a portable CSV file must avoid
 
-`csvguard check` turns the findings into 19 rules (`csvguard explain` lists them with the
+`csvguard check` turns the findings into 18 rules (`csvguard explain` lists them with the
 readers each one trips). A file that passes is read as its RFC 4180 table by all eight
 readers. This was checked on the models for every document of up to 6 characters over
-`a , " LF CR space TAB \ ; NUL é U+FEFF` (3,257,437 documents, 230,567 of them portable) and
-on the 320,062 corpus documents, and on the **real readers** for all 230,567 portable short
+`a , " LF CR space TAB \ ; NUL é U+FEFF` (3,257,437 documents, 460,557 of them portable) and
+on the 320,062 corpus documents, and on the **real readers** for all 460,557 portable short
 documents and 15,000 formatter outputs: 0 disagreements. Each rule's examples are misread by
 exactly the readers the rule names, on the real readers too.
 
@@ -70,8 +70,8 @@ exactly the readers the rule names, on the real readers too.
 
 * 8 reader models, each reproducing its real reader on 320,062 generated documents (rows,
   fields, nulls and error kinds; 64-bit digest per 1,024 documents).
-* The models include pandas' tokenizer down to its buffer sizes and chunking (findings
-  2 to 5 come from it), papaparse's line-ending and delimiter guesses, Ruby's row-separator
+* The models include pandas' tokenizer down to its data chunks of 262,144 characters
+  (finding 5 comes from them), papaparse's line-ending and delimiter guesses, Ruby's row-separator
   detection and PHP's `fgetcsv` state machine.
 
 ## Status upstream
