@@ -56,7 +56,7 @@ wasm:
 test:
 	@rm -rf $(T) && mkdir -p $(T)
 	$(CARGO) test -q --release -p depositmatch -- --nocapture > $(T)/test.log 2>&1 || { tail -60 $(T)/test.log; exit 1; }
-	@grep -oE '(designed month|small months, [^:]*|decisions|options|errors|randomized|depositmatch robustness|command line|depositmatch timing): .*' $(T)/test.log
+	@grep -oE '(designed month|small months, [^:]*|decisions|options|errors|randomized[^:]*|depositmatch robustness|command line|depositmatch timing): .*' $(T)/test.log
 
 # the CLI's workbooks and report for the readers (exit 1 = findings, expected here)
 outputs:

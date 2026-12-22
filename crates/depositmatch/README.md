@@ -211,9 +211,13 @@ the memo, a stranger and the bank's interest.
 
 The randomized check builds rosters of 5–64 people (same names, siblings sharing a depositor
 name) and statements where every deposit's truth is known: plainly named (must be 확실 for
-exactly those people), a weak hint (never 확실; the person must be among the candidates), a
-same name without its tag (never 확실), a stranger (never 확실); then shuffles the statement
-and requires the same outcome for every deposit.
+exactly those people), a weak hint (never 확실; the person must be among the candidates), a same
+name without its tag (never 확실), a stranger (never 확실); then shuffles the statement and
+requires the same outcome for every deposit. A second one, `names in names`, does the same with
+rosters whose names stand in each other (이수, 이수진, 김이수; 김민수1, 김민수12; `101호`,
+`1101호`; some with a class, a number or a title in the cell) and texts that can be taken for
+someone else: `김민수1` and `2월회비`, `이건모`, `이수맘`, two people in one text or one in each
+column, `외1`, a text cut off after two letters of a name.
 
 `make verify-full.depositmatch` adds LibreOffice (both workbooks, every sheet exported "as
 shown", must agree with the report), rebuilds the WASM and the pages, and runs

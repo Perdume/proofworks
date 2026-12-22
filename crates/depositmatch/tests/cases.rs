@@ -480,6 +480,166 @@ fn gen_case(rng: &mut Rng, people: usize, strangers: usize) -> Case {
     Case { roster, rows, names }
 }
 
+/// What stands beside a name in [`gen_close`]: 김민수1 and `2월회비` make the same text as 김민수
+/// and `12월회비`.
+const BESIDE: &[&str] =
+    &["회비", "맘", "님", "엄마", " 회비", "(4월분)", "3월", "2월", "12월", "월회비", "2월회비", "12월회비"];
+
+/// A name of few syllables, so that one stands in another (이수, 이수진, 김이수); one with a number at
+/// its end (김민수1, 김민수12); or a home (101호, 1101호).
+fn close_name(rng: &mut Rng, names: &[String]) -> String {
+    const SYLLABLES: [&str; 8] = ["민", "수", "이", "진", "지", "건", "서", "하"];
+    match rng.below(8) {
+        0 if !names.is_empty() => {
+            let n = rng.pick(names).trim_end_matches(|c: char| c.is_ascii_digit() || c == '호');
+            format!("{n}{}", rng.pick(&["1", "2", "12"]))
+        }
+        1 => format!("{}호", rng.pick(&["1", "11", "101", "111", "112", "1101", "1112", "2101"])),
+        k => {
+            let given: String = (0..if k == 2 { 1 } else { 2 }).map(|_| *rng.pick(&SYLLABLES)).collect();
+            format!("{}{given}", rng.pick(&["김", "이", "박", "민"]))
+        }
+    }
+}
+
+/// A roster of names that stand in each other, some written with a class, a number or a title, and
+/// deposits whose text can be taken for someone else: with a word beside the name, a letter that
+/// makes it another name, a month after its number, a second person beside it or in the memo, or
+/// its end cut off.
+fn gen_close(rng: &mut Rng, people: usize) -> Case {
+    let mut names: Vec<String> = Vec::new();
+    while names.len() < people {
+        let n = close_name(rng, &names);
+        if !names.contains(&n) && n.chars().any(|c| !c.is_ascii_digit()) {
+            names.push(n);
+        }
+    }
+    let mut alias = vec![String::new(); people];
+    for p in 0..people {
+        let a = close_name(rng, &[]);
+        if rng.below(4) == 0 && a != names[p] && !alias.contains(&a) {
+            alias[p] = a;
+        }
+    }
+    let dues: Vec<i64> = (0..people).map(|_| 10_000 * (1 + rng.below(6) as i64)).collect();
+    let mut roster = String::from("이름\t보호자\t회비\n");
+    for p in 0..people {
+        let n = &names[p];
+        let cell = match rng.below(24) {
+            0 if !n.ends_with('호') => format!("{n}(1반)"),
+            1 if !n.ends_with('호') => format!("2반 {n}"),
+            2 if !n.ends_with('호') => format!("{}. {n}", p + 1),
+            3 if n.chars().count() == 3 && !n.contains(|c: char| c.is_ascii_digit()) => format!("{n}님"),
+            _ => n.clone(),
+        };
+        roster += &format!("{cell}\t{}\t{}\n", alias[p], dues[p]);
+    }
+    // whom a text names, by how such texts are made here: a name or a depositor name, then the same
+    // without its number or its surname, alone or with one word beside it
+    let short = |n: &str| {
+        let plain = String::from(n.trim_end_matches(|c: char| c.is_ascii_digit()));
+        let given: String = plain.chars().skip(1).collect();
+        [plain, given].into_iter().filter(|x| x.chars().count() >= 2 && !x.contains('호')).collect::<Vec<_>>()
+    };
+    let with =
+        |t: &str, n: &str| !n.is_empty() && t.strip_prefix(n).is_some_and(|w| w.is_empty() || BESIDE.contains(&w));
+    let truth = |t: &str| -> Truth {
+        let of = |f: &dyn Fn(usize) -> bool| (0..people).filter(|&p| f(p)).collect::<Vec<usize>>();
+        let exact = of(&|p| t == names[p] || t == alias[p]);
+        let full = of(&|p| with(t, &names[p]) || with(t, &alias[p]));
+        let part = of(&|p| short(&names[p]).iter().any(|n| with(t, n)));
+        let numbered = |&p: &usize| names[p] != t && names[p].trim_end_matches(|c: char| c.is_ascii_digit()) == t;
+        let all = match exact.len() {
+            0 => of(&|p| full.contains(&p) || part.contains(&p)),
+            _ => of(&|p| exact.contains(&p) || numbered(&p)),
+        };
+        match (all.len(), full.len()) {
+            (0, _) => Truth::Stranger,
+            (1, 0) => Truth::Weak(all[0]),
+            (1, _) => Truth::Named(all),
+            _ => Truth::Ambiguous(all),
+        }
+    };
+    let mut rows: Vec<(String, String, i64, Truth)> = Vec::new();
+    for p in 0..people {
+        let (n, q) = (names[p].as_str(), rng.below(people));
+        let letters = n.chars().all(|c| !c.is_ascii_digit());
+        let given: String = n.chars().skip(1).collect();
+        let (who, memo, amount, truth) = match rng.below(12) {
+            0 => (String::from(n), String::new(), dues[p], truth(n)),
+            1 | 2 => {
+                let t = format!("{n}{}", rng.pick(BESIDE));
+                let truth = truth(&t);
+                (t, String::new(), dues[p], truth)
+            }
+            3 if !alias[p].is_empty() => {
+                let t = format!("{}{}", alias[p], rng.pick(&["", "회비", " 회비", "3월"]));
+                let truth = truth(&t);
+                (t, String::new(), dues[p], truth)
+            }
+            4 if letters && given.chars().count() == 2 => {
+                let t = format!("{given}{}", rng.pick(&["맘", "엄마", "회비"]));
+                let truth = truth(&t);
+                (t, String::new(), dues[p], truth)
+            }
+            // someone whose name holds this one
+            5 | 6 => {
+                let t = match n.strip_suffix('호') {
+                    Some(home) => format!("{}{home}호", rng.pick(&["1", "2", "31"])),
+                    None if rng.below(3) == 0 => format!("최{n}"),
+                    None if n.chars().count() == 2 => format!("{n}{}", rng.pick(&["모", "의", "부", "랑", "우"])),
+                    None => format!("{n}{}", rng.pick(&["우", "영"])),
+                };
+                let truth = truth(&t);
+                (t, String::new(), dues[p], truth)
+            }
+            // a second person in the memo
+            7 if q != p => {
+                let memo = format!("{} 회비", names[q]);
+                let (Truth::Named(a), Truth::Named(b)) = (truth(n), truth(&memo)) else { continue };
+                if rng.below(2) == 0 {
+                    (String::from(n), memo, dues[p] + dues[q], Truth::Named(vec![a[0].min(b[0]), a[0].max(b[0])]))
+                } else {
+                    let amount = if rng.below(2) == 0 { dues[p] } else { dues[q] };
+                    (String::from(n), memo, amount, Truth::Ambiguous(vec![p, q]))
+                }
+            }
+            // two people in one text, and one who paid for someone unnamed
+            10 if q != p => {
+                let t = format!("{n}{}{}", rng.pick(&[" ", ",", "/", ""]), names[q]);
+                let both = Truth::Named(vec![p.min(q), p.max(q)]);
+                if rng.below(2) == 0 {
+                    (t, String::new(), dues[p] + dues[q], both)
+                } else {
+                    (t, String::new(), dues[p], Truth::Stranger)
+                }
+            }
+            11 if q != p => {
+                let word = rng.pick(&["", "회비", "맘", " 3월 "]);
+                let t = format!("{n}{word}{}", rng.pick(&["외1", " 외 1명", "외", "2명"]));
+                (t, String::new(), dues[p] + dues[q], Truth::Stranger)
+            }
+            // no name but the memo's
+            8 => {
+                let memo = format!("{n} 회비");
+                let truth = truth(&memo);
+                (String::from("타행이체"), memo, dues[p], truth)
+            }
+            // cut off where the bank's column ended
+            9 if letters && n.chars().count() == 3 => {
+                let cut: String = n.chars().take(2).collect();
+                let goes_on = |p: &usize| names[*p].starts_with(&cut) || alias[*p].starts_with(&cut);
+                let all: Vec<usize> = (0..people).filter(goes_on).collect();
+                let truth = if all.len() == 1 { Truth::Weak(p) } else { Truth::Ambiguous(all) };
+                (format!("3월분 회비 {cut}"), String::new(), dues[p], truth)
+            }
+            _ => continue,
+        };
+        rows.push((who, memo, amount, truth));
+    }
+    Case { roster, rows, names }
+}
+
 fn same(p: usize, names: &[String]) -> Vec<usize> {
     (0..names.len()).filter(|&q| names[q] == names[p]).collect()
 }
@@ -495,15 +655,22 @@ fn statement_text(rows: &[(String, String, i64, Truth)], order: &[usize]) -> Str
     s
 }
 
-#[test]
-fn randomized_no_wrong_sure() {
-    let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
-    let (mut cases, mut deposits, mut named, mut named_sure, mut weak, mut weak_found) = (0, 0, 0, 0, 0, 0);
-    let mut strangers_sure = 0;
-    for round in 0..150 {
-        let people = 5 + rng.below(60);
-        let strangers = 3 + rng.below(15);
-        let case = gen_case(&mut rng, people, strangers);
+/// How many rosters and deposits a randomized check saw, and how many of the named and the weak
+/// ones were found.
+#[derive(Default)]
+struct Tally {
+    cases: usize,
+    deposits: usize,
+    named: usize,
+    named_sure: usize,
+    weak: usize,
+    weak_found: usize,
+}
+
+fn rounds(n: usize, rng: &mut Rng, make: impl Fn(&mut Rng) -> Case) -> Tally {
+    let mut seen = Tally::default();
+    for round in 0..n {
+        let case = make(rng);
         let order: Vec<usize> = (0..case.rows.len()).collect();
         let st = statement_text(&case.rows, &order);
         let run = match depositmatch::run(st.as_bytes(), case.roster.as_bytes(), &Options::default()) {
@@ -513,9 +680,9 @@ fn randomized_no_wrong_sure() {
         };
         assert_eq!(run.roster.people.len(), case.names.len(), "round {round}: roster read");
         assert_eq!(run.statement.deposits.len(), case.rows.len(), "round {round}: statement read");
-        cases += 1;
+        seen.cases += 1;
         for (k, o) in run.matched.outcomes.iter().enumerate() {
-            deposits += 1;
+            seen.deposits += 1;
             let (who, memo, amount, truth) = &case.rows[k];
             let to = to_people(&run, k);
             let ctx = || {
@@ -523,17 +690,17 @@ fn randomized_no_wrong_sure() {
             };
             match truth {
                 Truth::Named(ps) => {
-                    named += 1;
+                    seen.named += 1;
                     if o.verdict == Verdict::Sure {
                         assert_eq!(&to, ps, "wrong 확실: {}", ctx());
-                        named_sure += 1;
+                        seen.named_sure += 1;
                     }
                 }
                 Truth::Weak(p) => {
-                    weak += 1;
+                    seen.weak += 1;
                     assert_ne!(o.verdict, Verdict::Sure, "weak hint taken as 확실: {}", ctx());
                     if o.candidates.iter().any(|c| c.0 == *p) {
-                        weak_found += 1;
+                        seen.weak_found += 1;
                     }
                 }
                 Truth::Ambiguous(ps) => {
@@ -545,9 +712,6 @@ fn randomized_no_wrong_sure() {
                     );
                 }
                 Truth::Stranger => {
-                    if o.verdict == Verdict::Sure {
-                        strangers_sure += 1;
-                    }
                     assert_ne!(o.verdict, Verdict::Sure, "stranger taken as 확실: {}", ctx());
                 }
             }
@@ -584,12 +748,35 @@ fn randomized_no_wrong_sure() {
         };
         assert_eq!(brief(&run), brief(&run2), "round {round}: order changed people");
     }
-    assert_eq!(strangers_sure, 0);
-    assert!(named_sure * 100 >= named * 95, "named deposits found {named_sure}/{named}");
-    assert!(weak_found * 100 >= weak * 90, "weak hints offered {weak_found}/{weak}");
+    seen
+}
+
+fn found(what: &str, t: &Tally, named: usize, weak: usize) {
+    let Tally { cases, deposits, named: n, named_sure, weak: w, weak_found } = t;
     println!(
-        "randomized: {cases} rosters, {deposits} deposits, 0 wrong 확실; named {named_sure}/{named} 확실, weak hints offered {weak_found}/{weak}; order-independent"
+        "randomized{what}: {cases} rosters, {deposits} deposits, 0 wrong 확실; named {named_sure}/{n} 확실, weak hints offered {weak_found}/{w}; order-independent"
     );
+    assert!(named_sure * 100 >= n * named, "named deposits found {named_sure}/{n}");
+    assert!(weak_found * 100 >= w * weak, "weak hints offered {weak_found}/{w}");
+}
+
+#[test]
+fn randomized_no_wrong_sure() {
+    let t = rounds(150, &mut Rng(0x9E37_79B9_7F4A_7C15), |rng| {
+        let people = 5 + rng.below(60);
+        let strangers = 3 + rng.below(15);
+        gen_case(rng, people, strangers)
+    });
+    found("", &t, 95, 90);
+}
+
+#[test]
+fn randomized_close_names() {
+    let t = rounds(600, &mut Rng(0x2545_F491_4F6C_DD1D), |rng| {
+        let people = 4 + rng.below(26);
+        gen_close(rng, people)
+    });
+    found(", names in names", &t, 90, 90);
 }
 
 // ---- robustness
