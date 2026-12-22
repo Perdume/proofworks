@@ -1,0 +1,1 @@
+{"status": "000", "message": "정상", "page_no": 1, "page_count": 2, "total_count": 3, "total_page": 2, "list": [{"corp_code": "00000001", "corp_name": "가나식품", "report_nm": "사업보고서 (2025.12)", "rcept_dt": "20260331"}, {"corp_code": "00000002", "corp_name": "다라건설", "report_nm": "분기보고서 (2026.03)", "rcept_dt": "20260515"}]}

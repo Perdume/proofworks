@@ -56,8 +56,9 @@ the answer itself (counts, page numbers, result codes) are named
 (`outside-list`, medium); `--path $` makes one row of the whole document.
 
 Header fields (`resultCode`, `resultMsg`, `totalCount`, `pageNo`,
-`numOfRows`, and their Seoul and odcloud names) are read from outside the
-record list. Fewer records than `totalCount` is `partial-page` (medium):
+`numOfRows`, and the other names services give them: `list_total_count`,
+`total_count`, `totalCnt`, `currentPage`, `headerCd`, …) are read from outside
+the record list. Fewer records than `totalCount` is `partial-page` (medium):
 give the other pages too and they merge into one table (`Merged`). Pages are
 judged list by list (the same place, the same `totalCount`), so two requests
 cut short are both reported; a page given twice, or more records than
@@ -191,18 +192,19 @@ data, or `--path` finds nothing; 2 usage or I/O error.
 hygiene (no_std, forbid(unsafe_code)), no_std and wasm32 builds, and
 `cargo test --release`:
 
-* fixtures: 67 synthetic answers (data.go.kr weather, air quality, bus and
+* fixtures: 68 synthetic answers (data.go.kr weather, air quality, bus and
   apartment-trade shapes in JSON and XML, one result as an object, no result
-  as `""`, gateway, plain-text and quota errors, result codes under other
-  names, Seoul, NEIS and odcloud shapes, values beside the list, text that
-  looks like numbers, EUC-KR, BOM and UTF-16 files, an HTML page, broken and
-  too deep files, dotted keys, namespaces) give exactly the reviewed reports
-  in `tests/data/*/*.expected` (every check about one answer shown by some
-  file); pages merge, and pages missing or given twice are reported;
+  as `""`, gateway, plain-text and quota errors, result codes and counts
+  under other names, Seoul, NEIS, DART and odcloud shapes, values beside the
+  list, text that looks like numbers, EUC-KR, BOM and UTF-16 files, an HTML
+  page, broken and too deep files, dotted keys, namespaces) give exactly the
+  reviewed reports in `tests/data/*/*.expected` (every check about one answer
+  shown by some file); pages merge, and pages missing or given twice are
+  reported;
 * oracle: the committed corpus (the answers and 200 random ones) gives the
   same tables, in all three array modes, as an independent Python reader on
   `json` + `xml.etree` (`tests/data/oracle/python.txt`); every number and
-  string of about 1,600 JSON documents is the one `jsonguard` (this
+  string of about 1,700 JSON documents is the one `jsonguard` (this
   workspace's strict JSON reader) sees;
 * roundtrip: 3,000 random record lists written as JSON and as XML read back
   cell for cell (one record as an object, none as `""`); paths, number

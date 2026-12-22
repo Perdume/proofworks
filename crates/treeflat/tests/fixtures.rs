@@ -226,6 +226,32 @@ fn pages_are_judged_list_by_list() {
     }
 }
 
+#[test]
+fn counts_and_pages_go_by_other_names_too() {
+    // The shapes of DART, 식품안전나라, 국가법령정보 and 온통청년, and one with other common names: 2 of 3 records.
+    for (doc, header) in [
+        (
+            r#"{"status":"000","message":"정상","page_no":1,"page_count":2,"total_count":3,"total_page":2,"list":[{"corp_name":"가"},{"corp_name":"나"}]}"#,
+            "3 1 ",
+        ),
+        (
+            r#"{"I0000":{"total_count":"3","row":[{"업소명":"가"},{"업소명":"나"}],"RESULT":{"MSG":"정상처리되었습니다.","CODE":"INFO-000"}}}"#,
+            "3  ",
+        ),
+        ("<Search><totalCnt>3</totalCnt><page>1</page><law><이름>가</이름></law><law><이름>나</이름></law></Search>", "3  "),
+        (
+            r#"{"result":{"pagging":{"totCount":3,"pageNum":1,"pageSize":2},"policyList":[{"plcyNo":"0001"},{"plcyNo":"0002"}]}}"#,
+            "3 1 2",
+        ),
+        (r#"{"common":{"totalCount":"3","currentPage":"1","countPerPage":"2"},"data":[{"zip":"03187"},{"zip":"03188"}]}"#, "3 1 2"),
+    ] {
+        let r = treeflat::read(doc.as_bytes(), &Options::default());
+        let h = [&r.header.total_count, &r.header.page_no, &r.header.num_of_rows].map(|x| x.clone().unwrap_or_default());
+        assert_eq!((h.join(" ").as_str(), r.records), (header, 2), "{doc}");
+        assert!(r.findings.iter().any(|f| f.check.id() == "partial-page"), "{doc}");
+    }
+}
+
 /// Path, column names, and the message about values left out of the table.
 fn found(doc: &str) -> (Option<String>, Vec<String>, Option<String>) {
     let r = treeflat::read(doc.as_bytes(), &Options::default());

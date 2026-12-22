@@ -176,7 +176,7 @@ kinds
 format	json
 path	result.policyList
 records	2
-header	200	성공적으로 데이터를 가지고 왔습니다.	~	~	~
+header	200	성공적으로 데이터를 가지고 왔습니다.	2	1	10
 error	-
 rules	-
 mode	index
@@ -232,6 +232,28 @@ mode	explode
 columns	a	b
 kinds	text	text
 row	s:x\ny	s:  
+=== dart-list.json
+format	json
+path	list
+records	2
+header	~	~	3	1	~
+error	-
+rules	partial-page
+mode	index
+columns	corp_code	corp_name	report_nm	rcept_dt
+kinds	text:leading-zero	text	text	text:code-like
+row	s:00000001	s:가나식품	s:사업보고서 (2025.12)	s:20260331
+row	s:00000002	s:다라건설	s:분기보고서 (2026.03)	s:20260515
+mode	join
+columns	corp_code	corp_name	report_nm	rcept_dt
+kinds	text:leading-zero	text	text	text:code-like
+row	s:00000001	s:가나식품	s:사업보고서 (2025.12)	s:20260331
+row	s:00000002	s:다라건설	s:분기보고서 (2026.03)	s:20260515
+mode	explode
+columns	corp_code	corp_name	report_nm	rcept_dt
+kinds	text:leading-zero	text	text	text:code-like
+row	s:00000001	s:가나식품	s:사업보고서 (2025.12)	s:20260331
+row	s:00000002	s:다라건설	s:분기보고서 (2026.03)	s:20260515
 === dart-nodata.json
 format	json
 path	-
@@ -1609,7 +1631,7 @@ row	s:200	s:No database	s:200
 format	json
 path	item.fields
 records	1
-header	~	~	~	~	~
+header	~	~	OK	 	~
 error	-
 rules	outside-list
 mode	index
@@ -1707,7 +1729,7 @@ row	s:9401	s:-150	s:0.030
 format	json
 path	-
 records	0
-header	~	~	~	~	~
+header	~	~	30	~	~
 error	-
 rules	no-data,outside-list
 mode	index

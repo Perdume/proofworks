@@ -167,8 +167,11 @@ keys are compared without a namespace prefix (`ns2:resultCode`):
   `errMsg`;
 * its message: `resultMsg`, `resultMessage`, `headerMsg`, `MESSAGE` or `MSG`
   inside a `RESULT` object, and that `errorMessage` or `errMsg`;
-* `totalCount` or `list_total_count`, `pageNo`, `numOfRows`, and at the root
-  only `page` (as pageNo) and `perPage` (as numOfRows).
+* totalCount: `totalcount`, `listtotalcount`, `totcount`, `totalcnt` or
+  `totcnt`; pageNo: `pageno`, `pagenum`, `pageindex` or `currentpage`;
+  numOfRows: `numofrows`, `pagesize` or `countperpage`, all compared as in
+  §5.5 (`total_count`, `@totalCount`); and at the root only `page` (as pageNo)
+  and `perPage` (as numOfRows).
 
 Values are kept as written. When this finds no result code, a whole answer
 (§5.3's rule 7) is searched in the same way for the code and its message. When

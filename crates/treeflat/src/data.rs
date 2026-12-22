@@ -56,7 +56,7 @@ const RESULTS: &[&str] =
 
 /// A name as the lists here spell it: without a namespace prefix, `@` and
 /// `_`, ASCII letters in lower case.
-fn plain(k: &str) -> String {
+pub(crate) fn plain(k: &str) -> String {
     let k = k.rsplit(':').next().unwrap_or(k);
     k.chars().filter(|c| !matches!(c, '@' | '_')).map(|c| c.to_ascii_lowercase()).collect()
 }

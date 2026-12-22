@@ -155,6 +155,10 @@ def main(out):
     write(a, "flat-error.json", j({"resultCode": "30", "resultMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR"}))
     write(a, "odcloud-error.json", j({"code": -401, "msg": "유효하지 않은 인증키 입니다."}))
     write(a, "dart-nodata.json", j({"status": "013", "message": "조회된 데이타가 없습니다."}))
+    # page 1 of 2: the counts go by other names
+    write(a, "dart-list.json", j({"status": "000", "message": "정상", "page_no": 1, "page_count": 2, "total_count": 3, "total_page": 2,
+                                  "list": [{"corp_code": "00000001", "corp_name": "가나식품", "report_nm": "사업보고서 (2025.12)", "rcept_dt": "20260331"},
+                                           {"corp_code": "00000002", "corp_name": "다라건설", "report_nm": "분기보고서 (2026.03)", "rcept_dt": "20260515"}]}))
     write(a, "citybus-nodata.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><ServiceResult><comMsgHeader/><msgHeader>'
           "<headerCd>4</headerCd><headerMsg>결과가 없습니다.</headerMsg><itemCount>0</itemCount></msgHeader><msgBody/></ServiceResult>")
     write(a, "code-200.json", j({"resultCode": 200, "resultMessage": "성공적으로 데이터를 가지고 왔습니다.", "result": {

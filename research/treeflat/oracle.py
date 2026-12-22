@@ -417,14 +417,20 @@ def objects(root, skip=None):
         level = [(v, k.split(":")[-1], depth + 1) for n, _, depth in level for k, v in entries(n) if isinstance(v, Obj)]
 
 
+COUNT_FIELDS = {"totalcount": "totalCount", "listtotalcount": "totalCount", "totcount": "totalCount",
+                "totalcnt": "totalCount", "totcnt": "totalCount", "pageno": "pageNo", "pagenum": "pageNo",
+                "pageindex": "pageNo", "currentpage": "pageNo", "numofrows": "numOfRows", "pagesize": "numOfRows",
+                "countperpage": "numOfRows"}
+
+
 def header(root, skip):
     """The fields of §5.4, and `numbers`: the code's numbers are data.go.kr's."""
     h = {}
     for n, parent, depth in objects(root, skip):
         e = [(k.split(":")[-1], v) for k, v in entries(n)]
         names = {"resultCode": "resultCode", "headerCd": "resultCode", "resultMsg": "resultMsg", "resultMessage": "resultMsg",
-                 "headerMsg": "resultMsg", "totalCount": "totalCount", "list_total_count": "totalCount", "pageNo": "pageNo",
-                 "numOfRows": "numOfRows"}
+                 "headerMsg": "resultMsg"}
+        names.update({k: COUNT_FIELDS[bare_name(k)] for k, _ in e if bare_name(k) in COUNT_FIELDS})
         if parent == "RESULT":
             names.update({"CODE": "resultCode", "MESSAGE": "resultMsg", "MSG": "resultMsg"})
         if depth == 0:

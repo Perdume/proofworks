@@ -7,7 +7,8 @@ use alloc::vec::Vec;
 use core::cmp::Reverse;
 
 use crate::data::{
-    Outside, around_records, code_and_message, data_beside, data_values, holds_data, one_record, record_name, value, well,
+    Outside, around_records, code_and_message, data_beside, data_values, holds_data, one_record, plain, record_name,
+    value, well,
 };
 use crate::findings::{Check, Sink};
 use crate::node::{Node, Path, Seg};
@@ -16,9 +17,10 @@ use crate::xml::is_ws;
 /// The header fields of a data.go.kr-style answer, as written. Found
 /// outside the record list: `response.header` and `response.body` in
 /// data.go.kr answers, `list_total_count` and `RESULT.CODE`/`MESSAGE` in
-/// Seoul ones, `totalCount`, `page` and `perPage` in odcloud ones. A result
-/// code and its message may have other names too (`headerCd`, `err`); in an
-/// answer without data they may be a `code` or `status` and a `message`.
+/// Seoul ones, `totalCount`, `page` and `perPage` in odcloud ones. They may
+/// have other names too (`total_count`, `currentPage`, `headerCd`, `err`);
+/// in an answer without data the result code and its message may be a `code`
+/// or `status` and a `message`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Header {
     pub result_code: Option<String>,
@@ -631,14 +633,16 @@ fn header(root: &Node, skip: Option<&Node>) -> Said {
                     "resultMsg" | "resultMessage" | "headerMsg" => &mut h.result_msg,
                     "errorMessage" if error => &mut h.result_msg,
                     "errMsg" if err => &mut h.result_msg,
-                    "totalCount" | "list_total_count" => &mut h.total_count,
-                    "pageNo" => &mut h.page_no,
-                    "numOfRows" => &mut h.num_of_rows,
                     "CODE" if parent == Some("RESULT") => &mut h.result_code,
                     "MESSAGE" | "MSG" if parent == Some("RESULT") => &mut h.result_msg,
                     "page" if depth == 0 => &mut h.page_no,
                     "perPage" if depth == 0 => &mut h.num_of_rows,
-                    _ => continue,
+                    _ => match plain(k).as_str() {
+                        "totalcount" | "listtotalcount" | "totcount" | "totalcnt" | "totcnt" => &mut h.total_count,
+                        "pageno" | "pagenum" | "pageindex" | "currentpage" => &mut h.page_no,
+                        "numofrows" | "pagesize" | "countperpage" => &mut h.num_of_rows,
+                        _ => continue,
+                    },
                 };
                 if slot.is_none() {
                     *slot = Some(t.to_string());
