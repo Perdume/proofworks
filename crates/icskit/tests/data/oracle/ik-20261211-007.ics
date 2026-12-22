@@ -1,0 +1,137 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//proofworks//icskit 0.1.0//KO
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:–~👨‍👩‍👧
+X-WR-TIMEZONE:Asia/Seoul
+BEGIN:VTIMEZONE
+TZID:Asia/Seoul
+X-LIC-LOCATION:Asia/Seoul
+BEGIN:STANDARD
+TZOFFSETFROM:+0900
+TZOFFSETTO:+0900
+TZNAME:KST
+DTSTART:19700101T000000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:bd39e869-dc32-8574-b540-726f9add9931
+DTSTAMP:20261201T000000Z
+DTSTART;TZID=Asia/Seoul:20260724T140000
+DTEND;TZID=Asia/Seoul:20260724T153000
+SUMMARY:∑👨‍👩‍👧\nZ한글
+LOCATION:글😀\;:🎄학부모 총회·가학부모 총회학부모 총
+ 회똠😀한한"·
+DESCRIPTION:\;글\,학부모 총회한가\,\, ·학부모 총회회의)👨
+ ‍👩‍👧\n똠\n👨‍👩‍👧)·본관 3층):
+TRANSP:OPAQUE
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:∑👨‍👩‍👧\nZ한글
+TRIGGER:-P2DT1H30M
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:∑👨‍👩‍👧\nZ한글
+TRIGGER:-P2DT1H30M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:edf6a7b7-393f-80a4-a14d-337026aeb5dd
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20270420
+DTEND;VALUE=DATE:20270424
+SUMMARY:Z
+LOCATION:a글한가:\n회의–
+DESCRIPTION:글––~학부모 총회😀\;·Z학부모 총회글뷁Z\n회
+ 의본관 3층é:한∑한회의가:똠👨‍👩‍👧본관 3층
+ 한학부모 총회회의\n0😀\;\n본관 3층~👨‍👩‍👧~a
+ 🎄\n\n\,가aa본관 3층 😀😀a)a)🎄\,0😀é:–회의a:––학
+ 부모 총회학부모 총회🎄학부모 총회"–👨‍👩‍👧~
+ 회의🎄\n ~한한 😀🎄똠é∑(:""한\n\,글(한🎄뷁\,학
+ 부모 총회👨‍👩‍👧0– )\,본관 3층\,🎄:학부모 총회
+ 똠·:"
+RRULE:FREQ=YEARLY;COUNT=8
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Z
+TRIGGER:-PT30M
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Z
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:87b42d13-0302-8dc9-aa74-0b2420e01f9a
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20270521
+DTEND;VALUE=DATE:20270524
+SUMMARY:😀  학부모 총회:"똠é"∑é∑가회의본관 3층👨‍
+ 👩‍👧뷁\;·한a😀똠😀뷁∑"한–∑:–뷁
+LOCATION:글(가👨‍👩‍👧\n똠\n한\;학부모 총회–회
+ 의
+DESCRIPTION:–한👨‍👩‍👧é~\n본관 3층👨‍👩‍
+ 👧👨‍👩‍👧똠\\)똠뷁Z~\\😀글–똠똠본관 3층·회의
+ 똠본관 3층😀가\n)·–회의가:\,∑~\n😀–회의)\n가~🎄\n"
+ 똠\n0회의한 한한–😀·가회의똠🎄:글한
+ 글·회의\n🎄글é뷁~\;한é 가한\,😀0\n🎄Z회의ZZ
+ é:\;\,"\\):\\본관 3층–·학부모 총회뷁)한뷁:학부모 총회0
+ ·🎄
+RRULE:FREQ=MONTHLY;INTERVAL=3;UNTIL=20280119
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:😀  학부모 총회:"똠é"∑é∑가회의본관 3층👨
+ ‍👩‍👧뷁\;·한a😀똠😀뷁∑"한–∑:–뷁
+TRIGGER:-PT30M
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:😀  학부모 총회:"똠é"∑é∑가회의본관 3층👨
+ ‍👩‍👧뷁\;·한a😀똠😀뷁∑"한–∑:–뷁
+TRIGGER:-P2DT1H30M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:8b3de770-dc8c-8f59-9ff4-4e2ebf731334
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20261016
+DTEND;VALUE=DATE:20261018
+SUMMARY:∑
+LOCATION:·😀)∑)a("\n\n\;👨‍👩‍👧a\;éa한a\\
+DESCRIPTION:😀글뷁😀학부모 총회\\Z)글a학부모 총회글하
+ ᆫ한\,\n\\Z\n한"(0글한회의😀
+CATEGORIES:\,–0,éé,뷁학부모 총회·본관 3층
+RRULE:FREQ=WEEKLY;COUNT=10
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:3f82bc71-b007-8297-9ea7-6235256f8590
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20260920
+DTEND;VALUE=DATE:20260924
+SUMMARY:뷁😀 a학부모 총회가é"한🎄
+LOCATION:\,éa–\\∑글–똠똠😀\,한본관 3층:·∑똠\,–\
+ ;회의Z–:회의회의(\\
+DESCRIPTION:뷁·한∑👨‍👩‍👧(a"–가똠"\n가😀👨
+ ‍👩‍👧학부모 총회(회의한🎄\,\\∑글가글0가한🎄한
+ \,🎄😀"회의한"😀(똠 \\한Z·글\;\;·😀~ZZ\\글가0(é
+ 😀∑\, \,똠\n ·aZ~ a글가글∑:·\\\\\n글0가글a가)\;(👨‍
+ 👩‍👧👨‍👩‍👧회의똠\\)\\aZ
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:뷁😀 a학부모 총회가é"한🎄
+TRIGGER:-PT1H
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:뷁😀 a학부모 총회가é"한🎄
+TRIGGER:-P1D
+END:VALARM
+END:VEVENT
+END:VCALENDAR

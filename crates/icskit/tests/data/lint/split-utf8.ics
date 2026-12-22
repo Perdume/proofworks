@@ -1,0 +1,15 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//macro//1//KO
+BEGIN:VEVENT
+UID:a1
+DTSTAMP:20260201T000000Z
+DTSTART;VALUE=DATE:20260302
+SUMMARY:학부모 상담 주간 안내 (1학년 담임 선생님과 개별 
+ 상담 일정을 잡아 주세요)
+DESCRIPTION:2026학년도 1학기 학부모 총회를 아래와 같이 안�
+ ��합니다. 학교 교육과정 설명, 담임 상담 신청 접수, 방�
+ ��후학교 수강 신청 안내가 있으니 많은 참석 바랍니다. 
+ 주차 공간이 좁으니 대중교통을 이용해 주세요.
+END:VEVENT
+END:VCALENDAR

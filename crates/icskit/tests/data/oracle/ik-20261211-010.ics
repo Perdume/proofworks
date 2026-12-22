@@ -1,0 +1,26 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//proofworks//icskit 0.1.0//KO
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:\\ 똠\n\n한"한
+BEGIN:VEVENT
+UID:7e4d44ae-9eed-85e5-92a2-45a1276fb66e
+DTSTAMP:20261201T000000Z
+DTSTART:20261203T194500
+DTEND:20261204T204500
+SUMMARY:∑∑0뷁(· a\,·\n\;\n\;a학부모 총회:가a"한하
+ ᆫ\n글\\·Z(∑🎄∑·∑학부모 총회é)본관 3층👨‍👩‍
+ 👧\,∑)한본관 3층–한  \,😀~뷁한é(\\::·
+DESCRIPTION:똠:\,–본관 3층)\;::a똠\n(똠🎄"
+CATEGORIES:똠👨‍👩‍👧
+TRANSP:OPAQUE
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:∑∑0뷁(· a\,·\n\;\n\;a학부모 총회:가a"한ᄒ
+ ᅡᆫ\n글\\·Z(∑🎄∑·∑학부모 총회é)본관 3층👨‍👩
+ ‍👧\,∑)한본관 3층–한  \,😀~뷁한é(\\::·
+TRIGGER:-P1D
+END:VALARM
+END:VEVENT
+END:VCALENDAR
