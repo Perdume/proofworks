@@ -47,7 +47,7 @@ fn formatted_tables_read_back_everywhere() {
                     .map(|_| {
                         let v = if r.chance(70) { value(&mut r) } else { String::from("v") };
                         // Values no portable document holds, in a quarter of the tables only.
-                        if i % 4 == 0 { v } else { v.replace(['\r', '\0'], "").replace("\\\"", "\"") }
+                        if i % 4 == 0 { v } else { v.replace('\r', "").replace("\\\"", "\"") }
                     })
                     .collect()
             })

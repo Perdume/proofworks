@@ -92,7 +92,7 @@ a file ending in a lone CR) and 10 that break only X01 (such as `"\\"`).
    line breaks where a chunk starts (2,048 in `make verify-full`). The ones that pass are
    read alike too, and the ones that break S02 alone are misread by pandas alone.
 3. **Check on the real readers.** `make verify-full` runs the real readers on all
-   portable documents of step 2 (460,557 default, 110,998 strict), 15,000 outputs of
+   portable documents of step 2 (460,557 default, 110,998 strict), 10,000 outputs of
    `csvguard fmt` and 64 tables with a chunk boundary, and on each rule's examples:
    0 disagreements, and each rule's examples are misread by exactly the readers it names.
 

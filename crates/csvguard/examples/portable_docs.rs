@@ -68,7 +68,7 @@ fn main() {
     while n < 10_000 {
         let width = 1 + r.below(4);
         let rows: Vec<Vec<String>> = (0..1 + r.below(14))
-            .map(|_| (0..width).map(|_| corpus::value(&mut r).replace(['\r', '\0'], "")).collect())
+            .map(|_| (0..width).map(|_| corpus::value(&mut r).replace('\r', "")).collect())
             .collect();
         let opts = FormatOptions { strict: n % 2 == 1, crlf: n % 3 == 0, pad: false };
         if let Ok(bytes) = format(&rows, opts) {

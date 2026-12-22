@@ -65,7 +65,7 @@ readers each one trips). A file that passes is read as its RFC 4180 table by all
 readers. This was checked on the models for every document of up to 6 characters over
 `a , " LF CR space TAB \ ; NUL é U+FEFF` (3,257,437 documents, 460,557 of them portable) and
 on the 320,066 corpus documents and 128 random tables with a chunk boundary of pandas, and
-on the **real readers** for all 460,557 portable short documents, 15,000 formatter outputs
+on the **real readers** for all 460,557 portable short documents, 10,000 formatter outputs
 and 64 such tables: 0 disagreements. Each rule's examples are misread by exactly the readers
 the rule names, on the real readers too.
 

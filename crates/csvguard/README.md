@@ -84,7 +84,7 @@ dependencies and builds for `wasm32-unknown-unknown`; the binary needs `std`.
   table by all eight: checked on the models for every document of up to 6 characters over
   12 symbols (3,257,437 documents), all corpus documents and 128 random tables with blanks
   and U+FEFF where pandas starts on its next 262,144 bytes, and on the real readers for the
-  460,557 portable short documents, 15,000 `fmt` outputs and 64 such tables.
+  460,557 portable short documents, 10,000 `fmt` outputs and 64 such tables.
   [SPEC.md](SPEC.md) states the profile and the argument.
 * **fmt is safe.** Its output passes `check` (it is checked before it is returned), is read
   back as the input table by all eight models, and is canonical.
@@ -100,9 +100,9 @@ dependencies and builds for `wasm32-unknown-unknown`; the binary needs `std`.
 
 [conformance/cases.jsonl](conformance/cases.jsonl): 43 named inputs (RFC 4180 section 2,
 each finding and rule that a short input shows) with what each real reader returned, the
-RFC 4180 table and the rules `check` reports. `research/csvguard/conformance.py` regenerates it from the real
-readers; `tests/conformance.rs` holds the models to it. Another CSV implementation can use
-it to see which reader it behaves like.
+RFC 4180 table and the rules `check` reports. `research/csvguard/conformance.py`
+regenerates it from the real readers; `tests/conformance.rs` holds the models to it.
+Another CSV implementation can use it to see which reader it behaves like.
 
 ## Gate
 

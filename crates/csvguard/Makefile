@@ -34,7 +34,7 @@
 #                require the digests in tests/data/oracle-record.tsv (oracle drift)
 #   conformance  the real readers still return what conformance/cases.jsonl records
 #   portable     the real readers (not the models) read every portable document of up
-#                to 6 characters over 12 symbols, 15,000 formatter outputs and 64 tables
+#                to 6 characters over 12 symbols, 10,000 formatter outputs and 64 tables
 #                with a pandas chunk boundary as their RFC 4180 tables (default and strict
 #                profiles), and misread each rule's examples exactly as the rule says
 #   deep         the exhaustive tests one symbol deeper (7 characters, 9 bytes), and 2,048
