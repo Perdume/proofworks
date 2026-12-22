@@ -1,4 +1,4 @@
-//! The result workbook: one row per file (and per member of an archive), with
+//! The result workbook: one row per file (and per file inside it), with
 //! the values masked, so the result can be kept or handed on without
 //! becoming a personal-data file itself.
 
@@ -44,7 +44,7 @@ fn row(path: &str, j: &Json, out: &mut Vec<Vec<String>>) {
     memo.extend(arr(j, "notes").iter().filter_map(Json::as_str).map(str::to_string));
     let entries = arr(j, "entries");
     if !entries.is_empty() {
-        memo.push(format!("압축 파일 안의 파일 {}개", entries.len()));
+        memo.push(format!("안에 든 파일 {}개", entries.len()));
     }
     let more = hits.len() + n(j, "more");
     let ex = if more > examples.len() { format!("{} 외", examples.join(", ")) } else { examples.join(", ") };

@@ -29,12 +29,14 @@ pub mod opts;
 pub mod out;
 mod pdf;
 mod read;
+mod sweep;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 pub mod xlsx;
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 pub use kpii::Kind;
 use kpii::{Confidence, Finding, KindSet, Reason};
@@ -141,7 +143,7 @@ pub enum Why {
     Locked,
     /// The password given does not open it.
     WrongPassword,
-    /// A PDF whose pages are pictures (a scan): there is no text to read.
+    /// Pictures and next to no text (a scan): what is in them was not read.
     Scanned,
     /// Damaged or cut short.
     Damaged,
@@ -151,12 +153,14 @@ pub enum Why {
     OldPowerPoint,
     /// Hangul 97 or older (HWP 3.0).
     OldHwp,
-    /// A Hangul file for distribution only, or under DRM.
+    /// A Hangul file for distribution only, or a file under DRM.
     Protected,
     /// A document format this tool does not read.
     Unsupported,
-    /// An archive other than ZIP (7z, rar, alz, egg, gz).
+    /// An archive other than ZIP (7z, rar, alz, egg, tar, gz, a disk image).
     Archive,
+    /// Neither text nor a format this tool knows: it may be a document.
+    Unknown,
     /// Larger than the tool reads.
     TooBig,
     /// A picture: text in pictures is not read.
@@ -179,6 +183,7 @@ impl Why {
             Why::Protected => "protected",
             Why::Unsupported => "unsupported",
             Why::Archive => "archive",
+            Why::Unknown => "unknown",
             Why::TooBig => "too-big",
             Why::Image => "image",
             Why::NotDocument => "not-document",
@@ -190,14 +195,17 @@ impl Why {
         match self {
             Why::Locked => "암호가 걸려 있어 열지 않았어요. 암호를 알면 넣고 다시 살펴볼 수 있어요",
             Why::WrongPassword => "넣은 암호로 열리지 않았어요",
-            Why::Scanned => "글자가 없는 그림(스캔) PDF라 읽지 못했어요. 그림 속 번호는 찾지 못해요",
+            Why::Scanned => "글자가 거의 없는 그림(스캔) 문서라 읽지 못했어요. 그림 속 번호는 찾지 못해요",
             Why::Damaged => "파일이 손상되었거나 잘려 있어 읽지 못했어요",
             Why::OldWord => "옛 워드(.doc) 파일은 읽지 못해요. 워드에서 .docx로 저장한 뒤 다시 살펴보세요",
             Why::OldPowerPoint => "옛 파워포인트(.ppt) 파일은 읽지 못해요. .pptx로 저장한 뒤 다시 살펴보세요",
             Why::OldHwp => "한글 97 이전(HWP 3.0) 파일은 읽지 못해요. 한글에서 .hwpx로 저장한 뒤 다시 살펴보세요",
-            Why::Protected => "배포용이나 DRM으로 보호된 한글 문서라 읽지 못했어요",
+            Why::Protected => "배포용이거나 DRM으로 보호된 문서라 읽지 못했어요",
             Why::Unsupported => "이 도구가 읽지 못하는 문서 형식이에요",
-            Why::Archive => "ZIP이 아닌 압축 파일(7z·rar·alz·egg·gz)은 안을 열지 못해요. 압축을 풀고 다시 살펴보세요",
+            Why::Archive => {
+                "ZIP이 아닌 압축 파일(7z·rar·alz·egg·tar·gz 등)은 안을 열지 못해요. 압축을 풀고 다시 살펴보세요"
+            }
+            Why::Unknown => "무슨 파일인지 알 수 없어 읽지 못했어요. 문서라면 열어서 눈으로 확인하세요",
             Why::TooBig => "너무 커서 읽지 않았어요",
             Why::Image => "사진·그림이라 글자를 읽지 않았어요(신분증 사진 속 번호는 찾지 못해요)",
             Why::NotDocument => "문서가 아니라 건너뛰었어요",
@@ -217,7 +225,7 @@ impl Why {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileReport {
     /// Format id: `xlsx`, `xls`, `csv`, `txt`, `docx`, `hwpx`, `odt`, `hwp`,
-    /// `pdf`, `pptx`, `zip`, `doc`, `ppt`, `image`, `other`.
+    /// `pdf`, `pptx`, `zip`, `doc`, `ppt`, `archive`, `image`, `other`.
     pub format: &'static str,
     /// Read, unread or skipped.
     pub status: Status,
@@ -233,7 +241,8 @@ pub struct FileReport {
     pub partial: bool,
     /// Characters of text read.
     pub chars: usize,
-    /// Members of a ZIP archive, by their path inside it.
+    /// Members of a ZIP archive by their path inside it, and files put into a document
+    /// (attachments of a PDF, a workbook in a Word file).
     pub entries: Vec<(String, FileReport)>,
 }
 
@@ -304,26 +313,38 @@ impl FileReport {
 pub const SKIP_IMAGE: [&str; 11] = ["jpg", "jpeg", "png", "gif", "bmp", "webp", "heic", "heif", "tif", "tiff", "avif"];
 
 /// Extensions of files that are never documents (video, music, programs,
-/// disk images, fonts): not read.
-pub const SKIP_OTHER: [&str; 33] = [
+/// fonts): not read.
+pub const SKIP_OTHER: [&str; 30] = [
     "mp4", "mov", "avi", "mkv", "wmv", "m4v", "flv", "webm", "mpg", "mpeg", "mp3", "wav", "flac", "m4a", "aac", "ogg",
-    "wma", "exe", "dll", "msi", "sys", "iso", "dmg", "vmdk", "ttf", "otf", "woff", "woff2", "class", "jar", "so",
-    "dylib", "psd",
+    "wma", "exe", "dll", "msi", "sys", "ttf", "otf", "woff", "woff2", "class", "jar", "so", "dylib", "psd",
 ];
+
+/// Extensions of disk images: files may be in them, and none is read.
+const DISK_IMAGES: [&str; 6] = ["iso", "dmg", "vmdk", "vhd", "vhdx", "img"];
 
 /// Largest file read, in bytes.
 pub const MAX_FILE: u64 = read::MAX_FILE as u64;
 
+/// A file that programs leave beside documents: who has one open (`~$명단.xlsx`), small
+/// pictures of a folder (`Thumbs.db`), how a folder is shown.
+fn is_leftover(base: &str) -> bool {
+    base.starts_with("~$")
+        || base.starts_with(".~lock.")
+        || ["thumbs.db", "desktop.ini", ".ds_store"].contains(&base.to_ascii_lowercase().as_str())
+}
+
 /// A file that is not read at all, judged by its name and size alone:
-/// pictures and other non-documents by extension, and files over [`MAX_FILE`].
-/// `None`: read it with [`scan_file`].
+/// pictures and other non-documents by extension, disk images, what programs
+/// leave behind, and files over [`MAX_FILE`]. `None`: read it with [`scan_file`].
 pub fn skip_by_name(name: &str, size: u64) -> Option<FileReport> {
     let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
     let ext = base.rfind('.').filter(|&i| i > 0).map(|i| base[i + 1..].to_ascii_lowercase()).unwrap_or_default();
     if SKIP_IMAGE.contains(&ext.as_str()) {
         Some(FileReport::unread("image", Why::Image, ""))
-    } else if SKIP_OTHER.contains(&ext.as_str()) {
+    } else if SKIP_OTHER.contains(&ext.as_str()) || is_leftover(base) {
         Some(FileReport::unread("other", Why::NotDocument, ""))
+    } else if DISK_IMAGES.contains(&ext.as_str()) {
+        Some(FileReport::unread("archive", Why::Archive, &ext))
     } else if size > MAX_FILE {
         Some(FileReport::unread("other", Why::TooBig, ""))
     } else {
@@ -347,6 +368,21 @@ pub(crate) struct Collector {
     /// Where in `hits` each value is.
     known: BTreeMap<(Kind, String), usize>,
     pub(crate) chars: usize,
+    /// Remember the lines given, for [`Collector::beside`].
+    pub(crate) track: bool,
+    /// The [`trace`] of each of them.
+    seen: BTreeSet<u64>,
+}
+
+/// What a line is known by when it comes again, whatever spaces are in it. `None` for a line
+/// that holds no number and no address.
+fn trace(line: &str) -> Option<u64> {
+    if line.chars().filter(|c| c.is_numeric()).take(6).count() < 6 && !line.contains('@') {
+        return None;
+    }
+    let mut h = DefaultHasher::new();
+    line.chars().filter(|c| !c.is_whitespace()).for_each(|c| c.hash(&mut h));
+    Some(h.finish())
 }
 
 /// A mark that takes no room: zero-width spaces, direction marks, byte order mark.
@@ -373,7 +409,13 @@ fn key(kind: Kind, value: &str) -> String {
 impl Collector {
     pub(crate) fn new(s: &Settings) -> Collector {
         let opts = kpii::Options { kinds: s.kinds, min_confidence: Confidence::Medium, latest_birth_year: s.year };
-        Collector { opts, hits: Vec::new(), known: BTreeMap::new(), chars: 0 }
+        Collector { opts, hits: Vec::new(), known: BTreeMap::new(), chars: 0, track: false, seen: BTreeSet::new() }
+    }
+
+    fn see(&mut self, text: &str) {
+        if self.track {
+            self.seen.extend(text.split(['\n', '\t']).filter_map(trace));
+        }
     }
 
     fn add(&mut self, f: &Finding, value: &str, header: Option<Kind>, place: &dyn Fn() -> String) {
@@ -419,9 +461,37 @@ impl Collector {
     /// Free text: paragraphs, pages, lines. `place` names the position of a byte offset.
     pub(crate) fn text(&mut self, text: &str, place: &dyn Fn(usize) -> String) {
         self.chars += text.chars().count();
+        self.see(text);
         for f in kpii::scan(text, &self.opts) {
             let v = &text[f.start..f.end];
             self.add(&f, v, None, &|| place(f.start));
+        }
+    }
+
+    /// Text from beside the body of a document, or the whole of it in a second reading: only
+    /// the lines not given before are new. What they repeat is not counted again.
+    pub(crate) fn beside(&mut self, text: &str, place: &str) {
+        let mut fresh = Vec::new();
+        let mut at = 0;
+        for line in text.split_inclusive(['\n', '\t']) {
+            if trace(line).is_some_and(|t| self.seen.insert(t)) {
+                fresh.push(at..at + line.len());
+            }
+            at += line.len();
+        }
+        if fresh.is_empty() {
+            return;
+        }
+        for f in kpii::scan(text, &self.opts) {
+            if fresh.get(fresh.partition_point(|l| l.end <= f.start)).is_none_or(|l| f.start < l.start) {
+                continue;
+            }
+            let v = &text[f.start..f.end];
+            let known = self.known.get(&(f.kind, key(f.kind, v))).map(|&i| (i, self.hits[i].count));
+            self.add(&f, v, None, &|| place.to_string());
+            if let Some((i, count)) = known {
+                self.hits[i].count = count;
+            }
         }
     }
 
@@ -438,6 +508,7 @@ impl Collector {
                     continue;
                 }
                 self.chars += cell.chars().count();
+                self.see(cell);
                 let before = std::mem::replace(&mut left, cell);
                 let beside = Label::beside(cell, before);
                 let column = if named { &none } else { heads.names.get(ci).unwrap_or(&none) };
