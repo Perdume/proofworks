@@ -20,7 +20,7 @@ the next, with no error on either side.
 | 2 | pandas | `",\n\r a"` (5 bytes) | **262,145 rows** of `["", ""]`, no error | 3 rows (Python); the eight readers give eight different results |
 | 3 | pandas | 64 columns, a 65-field row at line 8,193 | the extra field is dropped silently; the same row at line 101 raises "Expected 64 fields in line 101, saw 65" | error or ragged row |
 | 4 | pandas | 64 columns, a 60-field row at line 8,193 | raises "Expected 60 fields in line 8194, saw 64", blaming the good rows; the same row at line 101 is padded silently | |
-| 5 | pandas | `"x" * 262144 + "\ufeffy\n"` | the U+FEFF in the middle of the value is deleted (it sits where pandas' second 256 Ki-character chunk starts); at character 1,000 it is kept | value kept |
+| 5 | pandas | `"x" * 262144 + "\ufeffy\n"` | the U+FEFF in the middle of the value is deleted (it sits where pandas' second 262,144-byte chunk starts); at character 1,000 it is kept | value kept |
 | 6 | pandas | `"a,b\0c\n"` | the value is cut at the NUL: `b` | `b\0c` |
 | 7 | pandas | `"a\n \nc\n"` | a line of spaces is skipped: the row `[" "]` is lost | `[" "]` |
 | 8 | papaparse | `"a;b;c,d\ne;f;g,h\n"` | the delimiter guess picks `;`: rows `["a","b","c,d"]`, no error | `["a;b;c","d"]` |
@@ -62,15 +62,15 @@ the next, with no error on either side.
 readers each one trips). A file that passes is read as its RFC 4180 table by all eight
 readers. This was checked on the models for every document of up to 6 characters over
 `a , " LF CR space TAB \ ; NUL é U+FEFF` (3,257,437 documents, 460,557 of them portable) and
-on the 320,062 corpus documents, and on the **real readers** for all 460,557 portable short
+on the 320,064 corpus documents, and on the **real readers** for all 460,557 portable short
 documents and 15,000 formatter outputs: 0 disagreements. Each rule's examples are misread by
 exactly the readers the rule names, on the real readers too.
 
 ## Numbers
 
-* 8 reader models, each reproducing its real reader on 320,062 generated documents (rows,
+* 8 reader models, each reproducing its real reader on 320,064 generated documents (rows,
   fields, nulls and error kinds; 64-bit digest per 1,024 documents).
-* The models include pandas' tokenizer down to its data chunks of 262,144 characters
+* The models include pandas' tokenizer down to its data chunks of 262,144 bytes
   (finding 5 comes from them), papaparse's line-ending and delimiter guesses, Ruby's row-separator
   detection and PHP's `fgetcsv` state machine.
 

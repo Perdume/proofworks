@@ -3,7 +3,7 @@
 //! (`tokenize_bytes`, `end_line`, `parser_handle_eof`) with the defaults `read_csv` passes
 //! (delimiter `,`, line terminator `\n` with `\r` as a carriage return, quote `"`,
 //! doublequote, no escape, no comment, `skip_blank_lines=True`), over data chunks of
-//! 262,144 characters (`TextReader` reads its source 256 Ki characters at a time).
+//! 262,144 bytes ([`CHUNK`]).
 //!
 //! The quirks that matter:
 //! * a BOM is dropped where a data chunk starts while no line has gone by yet: at the start
@@ -91,27 +91,16 @@ impl T {
     }
 }
 
-/// Where a 262,144-character data chunk ends.
-fn chunk_ends(text: &str) -> Vec<usize> {
-    const CHUNK: usize = 256 * 1024;
-    let mut ends = Vec::new();
-    let mut n = 0;
-    for (i, _) in text.char_indices() {
-        if n == CHUNK {
-            ends.push(i);
-            n = 0;
-        }
-        n += 1;
-    }
-    ends.push(text.len());
-    ends
-}
+/// The bytes of a data chunk: `TextReader` asks its source for 256 KiB at a time. A UTF-8
+/// file is opened as bytes, and a `StringIO` is encoded and cut at the same bytes
+/// (`_BytesIOWrapper`), so a chunk can also end inside a character.
+const CHUNK: usize = 256 * 1024;
 
-fn tokenize(data: &[u8], chunk_ends: &[usize], t: &mut T) -> Result<(), Fail> {
+fn tokenize(data: &[u8], t: &mut T) -> Result<(), Fail> {
     let mut state = St::StartRecord;
-    let mut start = 0;
-    for &end in chunk_ends {
+    for start in (0..data.len()).step_by(CHUNK) {
         // `tokenize_bytes` over the chunk; `datapos` is where it starts.
+        let end = data.len().min(start + CHUNK);
         let mut datapos = start;
         if t.file_lines == 0 && data[start..end].starts_with(b"\xEF\xBB\xBF") {
             datapos += 3;
@@ -235,7 +224,6 @@ fn tokenize(data: &[u8], chunk_ends: &[usize], t: &mut T) -> Result<(), Fail> {
             }
             i = next;
         }
-        start = end;
     }
     // parser_handle_eof
     match state {
@@ -249,7 +237,7 @@ fn tokenize(data: &[u8], chunk_ends: &[usize], t: &mut T) -> Result<(), Fail> {
 
 pub(crate) fn read(text: &str) -> Reading {
     let mut t = T { rows: Vec::new(), line: Vec::new(), field: Vec::new(), file_lines: 0 };
-    if let Err(f) = tokenize(text.as_bytes(), &chunk_ends(text), &mut t) {
+    if let Err(f) = tokenize(text.as_bytes(), &mut t) {
         let e = match f {
             Fail::Fields => "fields",
             Fail::EofInString => "eof-in-string",
@@ -305,6 +293,21 @@ mod tests {
         // Once a line has gone by, it stays.
         let x = "x".repeat(256 * 1024 - 2);
         assert!(rows(&format!("a\n{x}\u{feff}y\n")) == [vec!["a".into()], vec![format!("{x}\u{feff}y")]]);
+    }
+
+    #[test]
+    fn a_chunk_is_counted_in_bytes() {
+        // Byte 262,144 is an earlier character once the text is not all ASCII: here too the
+        // chunk ends after the third of the four blanks.
+        let text = format!("é\n{}\n    c\n", "b".repeat(256 * 1024 - 7));
+        assert_eq!(rows(&text)[2], [" c"]);
+        let x = format!("é{}", "x".repeat(256 * 1024 - 2));
+        assert!(rows(&format!("{x}\u{feff}y\n")) == [[format!("{x}y")]]);
+        // One byte later the U+FEFF is no longer where the chunk starts.
+        assert!(rows(&format!("{x}x\u{feff}y\n")) == [[format!("{x}x\u{feff}y")]]);
+        // A chunk may end inside a character.
+        let x = "한".repeat(90_000);
+        assert!(rows(&format!("{x},b\n")) == [[x, "b".into()]]);
     }
 
     #[test]

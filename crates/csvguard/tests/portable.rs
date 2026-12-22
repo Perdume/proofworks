@@ -3,7 +3,7 @@
 //! Soundness: every document that [`csvguard::check`] passes is read by every model as the
 //! RFC 4180 table ([`csvguard::parse`]), with no error (up to the two allowances of the
 //! default profile). Checked on every document of up to 6 characters over an alphabet of
-//! the characters that matter, and on the 320,062 documents of the oracle corpus.
+//! the characters that matter, and on the 320,064 documents of the oracle corpus.
 //!
 //! Each rule is also shown to be needed: its example breaks only that rule, and every
 //! reader the rule names reads the example differently.

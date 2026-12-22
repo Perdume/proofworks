@@ -77,9 +77,9 @@ a file ending in a lone CR) and 10 that break only X01 (such as `"\\"`).
 ## 4. How the guarantee is established
 
 1. **Models.** Each reader is modelled in Rust from its source code (`src/dialect/`), down
-   to pandas' data chunks of 262,144 characters, papaparse's line-ending and delimiter
+   to pandas' data chunks of 262,144 bytes, papaparse's line-ending and delimiter
    guesses, Ruby's row-separator detection and PHP's `fgetcsv` loop. Every model reproduces
-   its real reader on 320,062 generated documents (every document of up to 6 characters
+   its real reader on 320,064 generated documents (every document of up to 6 characters
    over two alphabets, random and mutated tables, long tables, and documents at the size
    limits); `tests/corpus.rs` replays the recorded digests on every `make verify`.
 2. **Exhaustive check on the models.** Every document of up to 6 characters over

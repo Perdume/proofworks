@@ -7,7 +7,7 @@
 #   wasm         the library builds for wasm32-unknown-unknown without std
 #   test         cargo test --release:
 #                - corpus: the eight reader models reproduce the recorded behaviour of
-#                  the real readers on 320,062 generated documents (digest per 1,024)
+#                  the real readers on 320,064 generated documents (digest per 1,024)
 #                - verbatim: every input of up to 8 bytes over a , " CR LF 0xFF parses
 #                  and prints back to itself; written tables read back exactly
 #                - rfc4180: the clear cases of RFC 4180 section 2
@@ -29,7 +29,7 @@
 # verify-full (needs go, node v22 + npm, python 3.13 + pip, ruby, php, cargo, and network
 # for the first oracle build, which installs the pinned pandas):
 #   oracles      build the pinned real readers (research/csvguard/oracles)
-#   record       re-run the eight real readers on the 320,062 corpus documents and
+#   record       re-run the eight real readers on the 320,064 corpus documents and
 #                require the digests in tests/data/oracle-record.tsv (oracle drift)
 #   conformance  the real readers still return what conformance/cases.jsonl records
 #   portable     the real readers (not the models) read every portable document of up

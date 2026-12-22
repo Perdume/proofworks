@@ -9,7 +9,7 @@
 //! * `mutant`: `table` documents with one to three random edits.
 //! * `long`: tables of 11 to 40 rows (past papaparse's 10-row delimiter preview).
 //! * `big`: a few large documents at the readers' size limits (Python's 131,072-character
-//!   field limit, pandas' 262,144-character data chunks and its row chunks).
+//!   field limit, pandas' 262,144-byte data chunks and its row chunks).
 //!
 //! Everything is deterministic (a fixed-seed splitmix64).
 #![allow(dead_code)]
@@ -183,8 +183,12 @@ pub fn big_docs() -> Vec<String> {
         format!("a,\"{}\"\nb,c\n", x(131_073)),
         // A BOM where pandas' second data chunk starts, inside the first line.
         format!("{}\u{feff}y\n", x(262_144)),
+        // The same with a character of two bytes before it: the chunks are counted in bytes.
+        format!("é{}\u{feff}y\n", x(262_142)),
+        // Rows of three-byte characters: byte 262,144 is the second one of a character.
+        "이름,전화\n".repeat(20_000),
     ];
-    // Many rows with awkward content across pandas' 262,144-character chunk boundary: a
+    // Many rows with awkward content across pandas' 262,144-byte chunk boundary: a
     // quoted line break, a lone-CR line followed by a whitespace line, blank lines.
     let mut r = Rng::new(0xB16);
     for variant in 0..3 {

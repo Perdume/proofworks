@@ -78,7 +78,7 @@ dependencies and builds for `wasm32-unknown-unknown`; the binary needs `std`.
   `a , " CR LF 0xFF` prints back to itself, and the writer's output for random tables reads
   back exactly.
 * **Faithful models.** Each model returns the same rows, fields, nulls and error kind as
-  its real reader on 320,062 generated documents (`tests/corpus.rs`, digests recorded from
+  its real reader on 320,064 generated documents (`tests/corpus.rs`, digests recorded from
   the real readers by `research/csvguard/record.py`).
 * **Portable means portable.** A document that passes `check` is read as its RFC 4180
   table by all eight: checked on the models for every document of up to 6 characters over
