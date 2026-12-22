@@ -4,6 +4,8 @@
 use crate::norm::{self, norm};
 use crate::read::{Book, Cell, Kind};
 use crate::{Error, Options};
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 /// Rows looked at when finding the header row.
 const HEADER_LOOK: usize = 40;
@@ -130,6 +132,9 @@ pub struct Statement {
     pub skipped: usize,
     /// Rows whose money is not counted, for a person to look at.
     pub unread: Vec<Unread>,
+    /// Rows that say the same as an earlier one, down to the time and the balance, and that row:
+    /// two downloads that overlap. They count once.
+    pub repeated: Vec<(usize, usize)>,
     /// First and last date of the rows with a date.
     pub period: Option<(String, String)>,
     /// Sum of the deposits.
@@ -293,32 +298,34 @@ fn civil(serial: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-fn time_of(groups: &[String]) -> Option<String> {
-    let num = |s: &String| s.parse::<u32>().ok();
-    match groups {
-        [hms] if hms.len() == 6 => {
-            let (h, m, s) = (num(&hms[..2].into())?, num(&hms[2..4].into())?, num(&hms[4..].into())?);
-            (h < 24 && m < 60 && s < 60).then(|| format!("{h:02}:{m:02}:{s:02}"))
-        }
-        [hm] if hm.len() == 4 => {
-            let (h, m) = (num(&hm[..2].into())?, num(&hm[2..].into())?);
-            (h < 24 && m < 60).then(|| format!("{h:02}:{m:02}"))
-        }
-        [h, m] => {
-            let (h, m) = (num(h)?, num(m)?);
-            (h < 24 && m < 60 && m < 100).then(|| format!("{h:02}:{m:02}"))
-        }
-        [h, m, s, ..] => {
-            let (h, m, s) = (num(h)?, num(m)?, num(s)?);
-            (h < 24 && m < 60 && s < 60).then(|| format!("{h:02}:{m:02}:{s:02}"))
-        }
-        _ => None,
+/// The time in the digits after a date (`142210`, `14:22`, `2시 22분 10초`), with the 오전, 오후, AM
+/// or PM that `text` says.
+fn time_of(groups: &[String], text: &str) -> Option<String> {
+    let num = |s: &str| s.parse::<u32>().ok();
+    let (h, m, s) = match groups {
+        [x] if x.len() == 6 => (num(&x[..2])?, num(&x[2..4])?, Some(num(&x[4..])?)),
+        [x] if x.len() == 4 => (num(&x[..2])?, num(&x[2..])?, None),
+        [h, m] => (num(h)?, num(m)?, None),
+        [h, m, s, ..] => (num(h)?, num(m)?, Some(num(s)?)),
+        _ => return None,
+    };
+    let text = text.to_lowercase();
+    let says = |words: [&str; 3]| words.iter().any(|w| text.contains(w));
+    let h = match h {
+        12 if says(["오전", "am", "a.m"]) => 0,
+        1..=11 if says(["오후", "pm", "p.m"]) => h + 12,
+        _ => h,
+    };
+    if h > 23 || m > 59 || s.is_some_and(|s| s > 59) {
+        return None;
     }
+    Some(format!("{h:02}:{m:02}") + &s.map_or(String::new(), |s| format!(":{s:02}")))
 }
 
-/// A date (and time) from a cell: a date cell, `2026.03.05 14:22:10`, `2026-03-05`,
-/// `2026/03/05`, `20260305`, `2026년 3월 5일`, `26.03.05`, or an Excel serial number.
-pub fn date(cell: &Cell) -> Option<String> {
+/// A date (and time) from a cell: a date cell, `2026.03.05 14:22:10`, `2026-03-05 오후 2:22`,
+/// `2026/03/05`, `20260305`, `2026년 3월 5일`, `26.03.05`, `03/05/2026`, `03-05-26`, or an Excel
+/// day number (`date1904`: from 1904).
+pub fn date(cell: &Cell, date1904: bool) -> Option<String> {
     if let Some(iso) = &cell.date {
         let (d, t) = match iso.split_once('T') {
             Some((d, t)) => (d, Some(t)),
@@ -342,25 +349,33 @@ pub fn date(cell: &Cell) -> Option<String> {
         if !ymd_ok(y, m, d) {
             return None;
         }
-        let t = if first.len() == 14 { time_of(&[first[8..].into()]) } else { time_of(&g[1..]) };
+        let t = if first.len() == 14 { time_of(&[first[8..].into()], "") } else { time_of(&g[1..], &cell.text) };
         return Some(match t {
             Some(t) => format!("{y:04}-{m:02}-{d:02} {t}"),
             None => format!("{y:04}-{m:02}-{d:02}"),
         });
     }
-    if g.len() >= 3 && (g[0].len() == 4 || g[0].len() == 2) && g[1].len() <= 2 && g[2].len() <= 2 {
-        let y = num(&g[0])? + if g[0].len() == 2 { 2000 } else { 0 };
-        let (m, d) = (num(&g[1])?, num(&g[2])?);
+    if g.len() >= 3 && g[1].len() <= 2 {
+        // 03/05/2026 and 3-5-26: the year is last where it cannot be first
+        let joined = |s: &&str| fold_digits(&cell.text).trim().starts_with(&g[..3].join(s));
+        let last = ["/", "-", "."].iter().any(joined)
+            && num(&g[0])? <= 12
+            && (g[2].len() == 4 || g[2].len() == 2 && num(&g[2])? > 12);
+        let [y, m, d] = if last { [2, 0, 1] } else { [0, 1, 2] }.map(|i| &g[i]);
+        if !matches!(y.len(), 2 | 4) || m.len() > 2 || d.len() > 2 {
+            return None;
+        }
+        let (y, m, d) = (num(y)? + if y.len() == 2 { 2000 } else { 0 }, num(m)?, num(d)?);
         if !ymd_ok(y, m, d) {
             return None;
         }
-        return Some(match time_of(&g[3..]) {
+        return Some(match time_of(&g[3..], &cell.text) {
             Some(t) => format!("{y:04}-{m:02}-{d:02} {t}"),
             None => format!("{y:04}-{m:02}-{d:02}"),
         });
     }
-    // a bare serial number in a date column
-    if let Some(n) = cell.num
+    // a bare day number in a date column
+    if let Some(n) = cell.num.map(|n| if date1904 { n + 1462.0 } else { n })
         && g.len() <= 2
         && (30000.0..80000.0).contains(&n)
     {
@@ -387,7 +402,7 @@ fn time_cell(cell: &Cell) -> Option<String> {
         let secs = (n * 86400.0).round() as u32;
         return Some(format!("{:02}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60));
     }
-    time_of(&digit_groups(&cell.text))
+    time_of(&digit_groups(&cell.text), &cell.text)
 }
 
 // ---------- header words ----------
@@ -761,6 +776,17 @@ fn headings(rows: &[Vec<Cell>], header: usize) -> (Vec<String>, usize) {
     (names, header + 2)
 }
 
+/// Whether a roster's name cell is a line under the list: `합계 (2명)`, `총 인원 2`, `2명`, `평균`.
+fn under_the_list(s: &str) -> bool {
+    let t = squash(s);
+    let count = |x: &str| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit());
+    total_word(s)
+        || ["합계", "총계", "총액", "총금액", "총인원", "이하여백"].iter().any(|w| t.contains(w))
+        || t == "평균"
+        || t.starts_with("인원") && has_digit(s)
+        || t.strip_suffix('명').is_some_and(count)
+}
+
 fn has_digit(s: &str) -> bool {
     s.contains(|c: char| c.is_numeric())
 }
@@ -782,10 +808,13 @@ const TOTAL_WORDS: [&str; 14] = [
     "grandtotal",
 ];
 
-/// Whether a text is what a total row says: `합계`, `소 계`, `총 3건`, `Total (2)`.
+/// Whether a text is what a total row says: `합계`, `소 계`, `총 3건`, `Total (2)`; but not 계원 or
+/// 계명, which are names.
 fn total_word(s: &str) -> bool {
-    let t: String = norm(s).chars().filter(|c| !c.is_ascii_digit()).collect();
-    TOTAL_WORDS.contains(&t.strip_suffix(['건', '명', '원']).unwrap_or(&t))
+    let (t, counted) = (norm(s), has_digit(s));
+    let t: String = t.chars().filter(|c| !c.is_ascii_digit()).collect();
+    let word = t.strip_suffix(['건', '명', '원']).filter(|_| counted).unwrap_or(&t);
+    TOTAL_WORDS.contains(&word)
 }
 
 /// Which way each row's kind says the money went. A lone `-` says so only beside a `+`.
@@ -819,6 +848,7 @@ fn taken_from(text: &str) -> String {
 pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
     let (sheet, found) = pick_sheet(book, o.sheet, |rows| statement_header(rows))?;
     let rows = &book.sheets[sheet].rows;
+    let date = |x: &Cell| date(x, book.date1904);
     let header = match o.header {
         Some(h) if h >= 1 && h <= rows.len() => h - 1,
         Some(_) => return Err(no_columns(book, sheet, "고른 머리글 줄이 표에 없어요.")),
@@ -886,6 +916,12 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
     let mut said: Vec<usize> = cols.kind.into_iter().chain(cols.who).chain(cols.memo).collect();
     said.extend(&who_cands);
     let undone = |r: usize| said.iter().map(|&c| at(r, Some(c))).find(|t| norm::undone(t));
+    // what two rows of one deposit have in common, in two downloads that overlap
+    let balance = f(SRole::Balance);
+    let same: Vec<usize> =
+        [cols.inc, cols.out, cols.amount, balance].into_iter().flatten().chain(said.iter().copied()).collect();
+    let mut seen: HashMap<(String, Vec<&str>), usize> = HashMap::new();
+    let mut repeated: Vec<(usize, usize)> = Vec::new();
     let mut deposits: Vec<Deposit> = Vec::new();
     let mut unread: Vec<(usize, String)> = Vec::new();
     let mut backs: Vec<(usize, String, i64, bool)> = Vec::new();
@@ -899,6 +935,18 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
             && let Some(t) = cell(rows, r, cols.time).and_then(time_cell)
         {
             *d = format!("{d} {t}");
+        }
+        // the balance moves with every deposit: with the same one at the same time it is the same deposit
+        if let Some(d) = day.as_ref().filter(|d| d.contains(' '))
+            && sum(r, balance).is_some_and(|b| b != 0)
+        {
+            match seen.entry((d.clone(), same.iter().map(|&c| at(r, Some(c))).collect())) {
+                Entry::Occupied(first) => {
+                    repeated.push((r + 1, *first.get()));
+                    continue;
+                }
+                Entry::Vacant(e) => e.insert(r + 1),
+            };
         }
         let (kind, written) = (at(r, cols.kind), at(r, paid));
         let out = if cols.inc.is_some() { sum(r, cols.out).unwrap_or(0) } else { 0 };
@@ -1029,6 +1077,7 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
         withdrawals,
         skipped,
         unread,
+        repeated,
         period,
         in_total,
     })
@@ -1210,7 +1259,7 @@ pub fn roster(book: &Book, o: &RosterOpts, amount_opt: Option<i64>) -> Result<Ro
     for &r in &data {
         let name = rows[r].get(name_col).map(|c| c.text.trim().to_string()).unwrap_or_default();
         let key = norm(&name);
-        if key.is_empty() || ["합계", "총계", "소계", "계", "합", "total", "sum"].contains(&key.as_str()) {
+        if key.is_empty() || under_the_list(&name) {
             continue;
         }
         // the header row again, as on every printed page

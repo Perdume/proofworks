@@ -80,6 +80,12 @@ pub fn statement(s: &Statement) -> Json {
                     .collect(),
             ),
         ),
+        (
+            "repeated",
+            Json::Arr(
+                s.repeated.iter().map(|&(row, same)| json::obj(vec![("row", n(row)), ("same", n(same))])).collect(),
+            ),
+        ),
         ("period", s.period.as_ref().map_or(Json::Null, |(a, b)| json::strs(&[a, b]))),
         ("in_total", money(s.in_total)),
     ])
@@ -255,6 +261,13 @@ pub fn findings(run: &Run) -> Vec<(&'static str, &'static str, String)> {
         let what = what.join(" ");
         out.push(("depositmatch/unread", "medium", format!("거래내역 {}행 {what}: {}. 세지 않았어요", u.row, u.why)));
     }
+    if let [(row, same), more @ ..] = &st.repeated[..] {
+        let what = match more.len() {
+            0 => format!("{row}행: {same}행과 똑같은 줄이라 한 번만 셌어요"),
+            k => format!("{row}행 외 {k}줄: 앞에 있는 줄과 똑같아서 한 번만 셌어요"),
+        };
+        out.push(("depositmatch/repeated", "low", format!("거래내역 {what}")));
+    }
     for p in people {
         if let Some(t) = &p.due_text {
             let what = "숫자로 적어 주세요(낼 돈이 없으면 0)";
@@ -370,6 +383,10 @@ pub fn xlsx(run: &Run) -> Result<Vec<u8>, Error> {
     if !st.unread.is_empty() {
         let rows: Vec<String> = st.unread.iter().map(|u| u.row.to_string()).collect();
         lines.push(("읽지 못한 거래 행", rows.join(", "), false));
+    }
+    if !st.repeated.is_empty() {
+        let rows: Vec<String> = st.repeated.iter().map(|r| r.0.to_string()).collect();
+        lines.push(("두 번 나온 거래 행(한 번만 셈)", rows.join(", "), false));
     }
     for (k, v, is_num) in &lines {
         w.push_row(&[Value::Text(k), if *is_num { Value::Number(v) } else { Value::Text(v) }]);

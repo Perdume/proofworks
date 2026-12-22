@@ -11,14 +11,15 @@ built from the same Rust code. No dependency outside this workspace:
 
 ## 사용법
 
-인터넷뱅킹에서 받은 **거래내역** 파일(.xls, .xlsx, .csv 무엇이든)을 1번 칸에, 누가 얼마를
-내야 하는지 적힌 **명단**을 2번 칸에 놓으세요. 명단은 엑셀이나 CSV 파일이어도 되고, 엑셀에서
-복사해 붙여 넣거나 이름만 한 줄에 하나씩 적어도 됩니다(그때는 "모두가 낼 돈"을 적어 주세요).
-낼 돈은 숫자로 적어 주세요. `3만원`이나 `면제`처럼 숫자가 아닌 칸은 짐작하지 않고 누구 것인지
-알려 줍니다. 위쪽의 제목 줄, 아래쪽의 합계 줄은 알아서 건너뛰고, 날짜·입금액·보낸 사람·메모 열을
-열 이름으로 찾습니다. 못 찾으면 첫 줄들을 보여 주고 머리글 줄과 열을 고르게 합니다. 나간 돈은 세지
+인터넷뱅킹에서 받은 **거래내역** 파일(.xls, .xlsx, .csv 무엇이든)을 1번 칸에, 누가 얼마를 내야
+하는지 적힌 **명단**을 2번 칸에 놓으세요. 명단은 엑셀이나 CSV 파일이어도 되고, 엑셀에서 복사해
+붙여 넣거나 이름만 한 줄에 하나씩 적어도 됩니다(그때는 "모두가 낼 돈"을 적어 주세요). 낼 돈은
+숫자로 적어 주세요. `3만원`이나 `면제`처럼 숫자가 아닌 칸은 짐작하지 않고 누구 것인지 알려
+줍니다. 위쪽의 제목 줄, 아래쪽의 합계 줄은 알아서 건너뛰고, 날짜·입금액·보낸 사람·메모 열을 열
+이름으로 찾습니다. 못 찾으면 첫 줄들을 보여 주고 머리글 줄과 열을 고르게 합니다. 나간 돈은 세지
 않고, 금액이나 날짜를 읽지 못한 입금은 몇 행인지 알려 줍니다. 은행이 되돌린 입금(`입금취소`)과
-`환불`이라고 적힌 입금은 확인 필요로 둡니다.
+`환불`이라고 적힌 입금은 확인 필요로 둡니다. 두 번 받은 파일을 이어 붙여 시각과 잔액까지 똑같은
+줄이 있으면 한 번만 세고 알려 줍니다.
 
 결과는 세 가지로 나뉩니다. **확실**: 입금자명이 이름이나 명단의 입금자명(보호자 이름 등)과
 같거나, 이름 옆에 `회비`, `맘`, `3월`처럼 흔한 말만 붙어 있고 금액이 맞을 때만입니다.
@@ -50,16 +51,20 @@ built from the same Rust code. No dependency outside this workspace:
   one of a few names loses to one of many), memo (`메모`, `송금메모`, `비고`), balance. A bank,
   an account or a number (`입금은행`, `보낸분계좌번호`) has no role, nor has money that is left
   or did not move (`거래후금액`, `수수료금액`, `출금가능액`). Of several headings for one role,
-  the one over dates or amounts is taken.
+  the one over dates or amounts is taken. Dates are read as `2026.03.05 14:22:10`, `26.03.05`,
+  `20260305`, `2026년 3월 5일 오후 2:22`, with the month first where the year can only be last
+  (`03/05/2026`, `03-05-26`), and as Excel's bare day numbers, from 1900 or 1904 as the workbook
+  says.
 - **What a row did.** A deposit is a row with a date and a deposit above zero. In a file with one
-  amount column the kind says which way the money went (입금, 받음, `+`; 출금, 보냄, 결제, `-`), in
-  whatever column such words stand; else the sign does. Where neither tells, as for `이체` among
-  `입금` and `출금`, the row is not counted but listed, and so is one whose amount (`3만원`,
-  `30,000 30,000`) or date cannot be read. A deposit taken back (`입금취소`, one below zero, a
-  withdrawal that says 입금취소 or 환불) puts the last deposit before it with the same name and
-  amount in doubt, and the words 취소, 환불, 착오 in a deposit's own text do the same: 확인 필요,
-  with nobody suggested. Withdrawals are counted; totals, a balance carried over and rows without
-  money are skipped and counted.
+  amount column the kind says which way the money went (입금, 받음, `+`; 출금, 보냄, 결제, `-`),
+  in whatever column such words stand; else the sign does. Where neither tells, as for `이체`
+  among `입금` and `출금`, the row is not counted but listed, and so is one whose amount
+  (`3만원`, `30,000 30,000`) or date cannot be read. A deposit taken back (`입금취소`, one below
+  zero, a withdrawal that says 입금취소 or 환불) puts the last deposit before it with the same
+  name and amount in doubt, and the words 취소, 환불, 착오 in a deposit's own text do the same:
+  확인 필요, with nobody suggested. Withdrawals are counted; totals, a balance carried over and
+  rows without money are skipped and counted. A row that says the same as an earlier one, down to
+  the time and the balance after it (two downloads that overlap), counts once and is listed.
 - **The roster** (`table::roster`): name (`이름`, `성명`, `회원명`, `학생명`, `원생`, `주문자`,
   `고객명`, `참가자`, `거래처명`, `상호` …), depositor names (any number of columns: `입금자명`,
   `보호자`, `학부모`, `예금주`, `별칭`, `통장표시` …; a cell may hold several split by
@@ -73,8 +78,8 @@ built from the same Rust code. No dependency outside this workspace:
   empty; one that holds no amount (`3만원`, `면제`, `-`) is not guessed: it is listed with its
   person, and their deposits are 확인 필요. What stands beside a name is no part of it: a class
   or a home (`1반 김철수`, `김철수(3반)`, `101호 김철수`) tells people of one name apart, a
-  running number or a title (`3. 김철수`, `김철수님`) is left out. Rows named 합계/총계/소계/계
-  are skipped; the same name twice is reported.
+  running number or a title (`3. 김철수`, `김철수님`) is left out. Lines under the list (`합계`,
+  `계 (2명)`, `총 인원 2명`, `평균`, `이하 여백`) are skipped; the same name twice is reported.
 - **Matching** (`matching::run`), on names normalized (NFC, full-width folded, lower case,
   only Hangul syllables, letters, digits and CJK kept):
   - *strong evidence*, in the who text and in the memo: equal to a name or depositor name; or a
@@ -143,8 +148,8 @@ choice, 1 findings or a file that cannot be read, 2 usage error or missing file
 An unreadable file (empty, encrypted, not a table, no deposit column) exits 1 with the error in
 the `--json` line, as [CLI.md](../../CLI.md) says for a rejected input; the design draft had 2
 there. Findings: `depositmatch/unread` (a row of the statement whose money is not counted), `due`
-(a due that is no amount), `unpaid`, `short`, `over`, `check` (medium), and `unknown` and
-`no-dues` (the roster has no dues; both low, they do not make `ok` false).
+(a due that is no amount), `unpaid`, `short`, `over`, `check` (medium), and `unknown`, `repeated`
+(rows counted once) and `no-dues` (the roster has no dues; all low, they do not make `ok` false).
 
 ```console
 $ depositmatch --decide 13=11,14=12 -o 결과.xlsx --roster-out 명단2.xlsx 거래내역.xls 명단.xlsx

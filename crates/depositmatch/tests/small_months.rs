@@ -983,3 +983,117 @@ fn a_text_that_may_name_someone_else_too() {
     let next = go(&st(&[("서진맘", "", "30000")]), &saved, &Options::default());
     assert_eq!((added, told(&next)), (1, "서진 0/30000 안 냄, 김서진 30000/30000 냄 | 서진맘=김서진".into()));
 }
+
+#[test]
+fn dates_and_times_as_banks_write_them() {
+    let mut seen = Vec::new();
+    let mut is = |what: &str, s: &[u8], want: &str| {
+        let r = depositmatch::statement(s, &Options::default());
+        let got = r.map(|r| r.deposits.iter().map(|d| d.date.clone()).collect::<Vec<_>>().join(", "));
+        seen.push((what.into(), got.unwrap_or_else(|e| e.message), want.into()));
+    };
+    for (date, want) in [
+        ("2026-03-04 14:22:10", "2026-03-04 14:22:10"),
+        ("2026-03-04 오후 2:22:10", "2026-03-04 14:22:10"),
+        ("2026-03-04 2:22:10 PM", "2026-03-04 14:22:10"),
+        ("2026-03-04 오전 9:05", "2026-03-04 09:05"),
+        ("2026-03-04 오전 12:05", "2026-03-04 00:05"),
+        ("2026-03-04 오후 12:05", "2026-03-04 12:05"),
+        ("2026-03-04 오후 14:22", "2026-03-04 14:22"),
+        ("26.03.04", "2026-03-04"),
+        ("2026년 3월 4일 오후 2시 22분", "2026-03-04 14:22"),
+        ("20260304 142210", "2026-03-04 14:22:10"),
+        ("26-03-04 14:22", "2026-03-04 14:22"),
+        ("03-04-26", "2026-03-04"),
+        ("3/4/26", "2026-03-04"),
+        ("03/04/2026 14:22", "2026-03-04 14:22"),
+        ("12-31-25", "2025-12-31"),
+    ] {
+        is(date, format!("거래일시,내용,입금액\n{date},김민수,30000\n").as_bytes(), want);
+    }
+    for (time, want) in
+        [("오후 2:22:10", "14:22:10"), ("2:22 pm", "14:22"), ("14:22", "14:22"), ("오전 12:00:30", "00:00:30")]
+    {
+        let s = format!("거래일자,거래시간,내용,입금액\n2026-03-04,{time},김민수,30000\n");
+        is(time, s.as_bytes(), &format!("2026-03-04 {want}"));
+    }
+    // a day number without a date format, in the 1900 and in the 1904 calendar
+    let day = |n| {
+        [
+            vec![("거래일시", ""), ("내용", ""), ("입금액", "")],
+            vec![(n, "General"), ("김민수", ""), ("30000", "General")],
+        ]
+    };
+    is("day 46085.5 from 1900", &workbook(&day("46085.5"), false), "2026-03-04 12:00:00");
+    is("day 44623.5 from 1904", &workbook(&day("44623.5"), true), "2026-03-04 12:00:00");
+    all_as_said("dates and times", seen);
+}
+
+#[test]
+fn total_rows_are_not_people() {
+    let mut seen = Vec::new();
+    for total in [
+        "합계",
+        "합계 (1명)",
+        "합계: 2명",
+        "총 2명",
+        "총계",
+        "총합계",
+        "소 계",
+        "계 (2명)",
+        "인원 2명",
+        "Total",
+        "TOTAL (2)",
+        "누계",
+        "평균",
+        "총 인원",
+        "회비 합계",
+        "2명",
+        "- 이하 여백 -",
+    ] {
+        let (_, people) = read_roster(&format!("이름\t회비\n김민수\t30000\n이영희\t30000\n{total}\t60000\n"));
+        seen.push((total.into(), people, "김민수 30000, 이영희 30000".into()));
+    }
+    // names that begin or end like one
+    let (_, people) = read_roster("이름\t회비\n계민수\t30000\n계원\t30000\n계명\t30000\n박인원\t30000\n");
+    let want = "계민수 30000, 계원 30000, 계명 30000, 박인원 30000";
+    seen.push(("계민수, 계원, 계명, 박인원".into(), people, want.into()));
+    let run = go(
+        &st(&[("계원", "", "30000"), ("계 1건", "", "30000")]),
+        "이름,회비\n계원,30000\n".as_bytes(),
+        &Options::default(),
+    );
+    seen.push(("계원 pays".into(), told(&run), "계원 30000/30000 냄 | 계원=계원".into()));
+    all_as_said("total rows", seen);
+}
+
+/// Two downloads that overlap, one after the other in one sheet.
+#[test]
+fn the_same_row_twice_is_one_deposit() {
+    let head = "거래일시,보낸분,입금액,출금액,잔액\n";
+    let ro = "이름,회비\n김민수,30000\n";
+    let row = "2026-03-02 10:00:00,김민수,15000,,115000\n";
+    let mut seen = Vec::new();
+    for (rows, want) in [
+        (format!("{row}{row}"), "김민수 15000/30000 덜 냄 | 김민수=김민수"),
+        // the balance moved on: paid twice in one second
+        (
+            format!("{row}2026-03-02 10:00:00,김민수,15000,,130000\n"),
+            "김민수 30000/30000 냄 | 김민수=김민수, 김민수=김민수",
+        ),
+        // no balance, or no time of day: nothing says it is the same one
+        (row.replace("115000", "").repeat(2), "김민수 30000/30000 냄 | 김민수=김민수, 김민수=김민수"),
+        (row.replace(" 10:00:00", "").repeat(2), "김민수 30000/30000 냄 | 김민수=김민수, 김민수=김민수"),
+    ] {
+        let run = go(&format!("{head}{rows}"), ro.as_bytes(), &Options::default());
+        seen.push((rows, told(&run), want.into()));
+    }
+    let run = go(&format!("{head}{row}{row}"), ro.as_bytes(), &Options::default());
+    let said = report::findings(&run).into_iter().find(|f| f.0 == "depositmatch/repeated").map(|f| f.2);
+    seen.push((
+        "what is said".into(),
+        said.unwrap_or_default(),
+        "거래내역 3행: 2행과 똑같은 줄이라 한 번만 셌어요".into(),
+    ));
+    all_as_said("a row that is there twice", seen);
+}

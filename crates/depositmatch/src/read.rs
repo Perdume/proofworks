@@ -76,6 +76,8 @@ pub struct Book {
     pub kind: Kind,
     /// Text encoding found, for text and HTML files (`utf-8`, `cp949`, `utf-16le`, ...).
     pub encoding: Option<&'static str>,
+    /// Day numbers count from 1904 (Excel for Mac of old), not from 1900.
+    pub date1904: bool,
     /// Sheets in tab order.
     pub sheets: Vec<Sheet>,
 }
@@ -189,7 +191,7 @@ fn open_xlsx(bytes: &[u8]) -> Result<Book, Error> {
     if sheets.is_empty() {
         return Err(err("sheet", "엑셀 파일에 시트가 없어요."));
     }
-    Ok(Book { kind: Kind::Xlsx, encoding: None, sheets })
+    Ok(Book { kind: Kind::Xlsx, encoding: None, date1904: wb.date1904, sheets })
 }
 
 fn open_legacy(bytes: &[u8], kind: xlslegacy::Kind) -> Result<Book, Error> {
@@ -240,7 +242,7 @@ fn open_legacy(bytes: &[u8], kind: xlslegacy::Kind) -> Result<Book, Error> {
     if sheets.is_empty() {
         return Err(err("sheet", "파일에 표가 없어요."));
     }
-    Ok(Book { kind: k, encoding, sheets })
+    Ok(Book { kind: k, encoding, date1904: wb.date1904, sheets })
 }
 
 fn open_text(bytes: &[u8]) -> Result<Book, Error> {
@@ -283,7 +285,8 @@ fn open_text(bytes: &[u8]) -> Result<Book, Error> {
     if rows.iter().map(Vec::len).sum::<usize>() > MAX_CELLS {
         return Err(err("too_big", "칸이 너무 많아요(400만 칸 넘음)."));
     }
-    Ok(Book { kind, encoding: Some(enc), sheets: vec![Sheet { name: String::from("Sheet1"), hidden: false, rows }] })
+    let sheets = vec![Sheet { name: String::from("Sheet1"), hidden: false, rows }];
+    Ok(Book { kind, encoding: Some(enc), date1904: false, sheets })
 }
 
 fn unquote(f: &str) -> String {
