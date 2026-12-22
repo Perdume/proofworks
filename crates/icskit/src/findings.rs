@@ -104,7 +104,7 @@ impl Check {
             Check::DtendAndDuration => "끝(DTEND)과 기간(DURATION)을 함께 씀",
             Check::DuplicateUid => "같은 UID를 쓰는 일정: 가져올 때 하나만 남음",
             Check::UnknownTzid => "알 수 없는 시간대 이름: 앱마다 시각을 다르게 읽음",
-            Check::BadLine => "형식이 틀린 줄: 읽지 않고 건너뜀",
+            Check::BadLine => "형식이 틀렸거나 한 번만 쓰는 속성을 또 쓴 줄: 읽지 않고 건너뜀",
             Check::StrayLine => "달력 밖의 줄: 읽지 않고 건너뜀",
             Check::MissingUid => "UID 없는 일정: 다시 가져오면 두 번 생김",
             Check::MissingProdid => "PRODID 없음: 규격상 필수",

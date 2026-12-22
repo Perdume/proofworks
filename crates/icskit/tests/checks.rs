@@ -100,3 +100,16 @@ fn an_event_ends_after_it_starts() {
         assert_eq!(lines(&r, Check::EndNotAfterStart), [], "{fine}: {:?}", r.findings);
     }
 }
+
+#[test]
+fn a_second_line_of_what_stands_once_is_reported() {
+    let r = event(
+        "DTSTART;VALUE=DATE:20260309\nSUMMARY:개학식\nSUMMARY:입학식\nDTSTART;VALUE=DATE:20260310\nUID:2\nSUMMARY:총회\n\
+         CATEGORIES:가\nCATEGORIES:나\nCOMMENT:다\nCOMMENT:라\nEXDATE;VALUE=DATE:20260401\nEXDATE;VALUE=DATE:20260402",
+    );
+    assert_eq!(lines(&r, Check::BadLine), [9, 10, 11, 12], "{:?}", r.findings);
+    // The first line of each counts.
+    let ev = r.events().next().unwrap();
+    assert_eq!((ev.uid.as_deref(), ev.summary.as_deref()), (Some("1"), Some("개학식")));
+    assert_eq!(ev.start, Some(When::date(Date::new(2026, 3, 9).unwrap())));
+}

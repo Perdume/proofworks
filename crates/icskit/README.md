@@ -122,7 +122,7 @@ reported. Components nest at most 16 deep (deeper ones are read at the
 | `icskit/dtend-and-duration` | high | 끝(DTEND)과 기간(DURATION)을 함께 씀 |
 | `icskit/duplicate-uid` | high | 같은 UID를 쓰는 일정: 가져올 때 하나만 남음 |
 | `icskit/unknown-tzid` | high | 알 수 없는 시간대 이름: 앱마다 시각을 다르게 읽음 |
-| `icskit/bad-line` | medium | 형식이 틀린 줄: 읽지 않고 건너뜀 |
+| `icskit/bad-line` | medium | 형식이 틀렸거나 한 번만 쓰는 속성을 또 쓴 줄: 읽지 않고 건너뜀 (`SUMMARY`나 `DTSTART`가 두 번이면 첫 줄을 읽음) |
 | `icskit/stray-line` | medium | 달력 밖의 줄: 읽지 않고 건너뜀 |
 | `icskit/missing-uid` | medium | UID 없는 일정: 다시 가져오면 두 번 생김 |
 | `icskit/missing-prodid` | medium | PRODID 없음: 규격상 필수 |

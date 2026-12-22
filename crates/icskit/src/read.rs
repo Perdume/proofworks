@@ -381,7 +381,33 @@ fn text_of(p: &Prop, s: &mut Sink) -> String {
     t
 }
 
+/// What a calendar, an event and an alarm have at most once (RFC 5545 §3.6,
+/// §3.6.1, §3.6.6).
+const CALENDAR_ONCE: &[&str] = &["CALSCALE", "METHOD", "PRODID", "VERSION"];
+const EVENT_ONCE: &[&str] = &[
+    "CLASS", "CREATED", "DESCRIPTION", "DTEND", "DTSTAMP", "DTSTART", "DURATION", "GEO", "LAST-MODIFIED", "LOCATION", "ORGANIZER",
+    "PRIORITY", "RECURRENCE-ID", "SEQUENCE", "STATUS", "SUMMARY", "TRANSP", "UID", "URL",
+];
+const ALARM_ONCE: &[&str] = &["ACTION", "DURATION", "REPEAT", "TRIGGER"];
+
+/// Reports every line after the first of a property in `names`: icskit goes
+/// by the first one.
+fn once(c: &Component, names: &[&str], what: &str, s: &mut Sink) {
+    let mut seen = BTreeSet::new();
+    for p in &c.props {
+        if names.contains(&p.name.as_str()) && !seen.insert(p.name.as_str()) {
+            s.push(
+                Check::BadLine,
+                p.line,
+                1,
+                format!("한 {what}에 {}이(가) 여러 번 있어요. 규격상 한 번만 써야 하고 앱마다 다른 줄을 따라요", p.name),
+            );
+        }
+    }
+}
+
 fn calendar(c: &Component, s: &mut Sink, st: &mut State) -> Calendar {
+    once(c, CALENDAR_ONCE, "달력", s);
     let mut cal = Calendar { line: c.line, ..Calendar::default() };
     cal.version = c.prop("VERSION").map(|p| p.value.trim().to_string());
     cal.prodid = c.prop("PRODID").map(|p| unescape_text(&p.value).0);
@@ -522,6 +548,7 @@ fn utc_secs(w: &When) -> Option<i64> {
 }
 
 fn event(c: &Component, tz: &BTreeSet<&str>, s: &mut Sink, st: &mut State) -> Event {
+    once(c, EVENT_ONCE, "일정", s);
     let mut ev = Event { line: c.line, ..Event::default() };
     for p in &c.props {
         match p.name.as_str() {
@@ -676,6 +703,7 @@ fn event(c: &Component, tz: &BTreeSet<&str>, s: &mut Sink, st: &mut State) -> Ev
         if a.name != "VALARM" {
             continue;
         }
+        once(a, ALARM_ONCE, "알림", s);
         let trigger = a.prop("TRIGGER");
         if let Some(p) = trigger {
             let ok = if p.param("VALUE").is_some_and(|v| v.eq_ignore_ascii_case("DATE-TIME")) {
