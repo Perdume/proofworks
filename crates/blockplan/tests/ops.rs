@@ -144,7 +144,8 @@ fn errors_are_plain_korean() {
 }
 
 /// `op_exam_merge`: grades' weeks in, one week out with the renames counted from 1, as a
-/// list or under "weeks", a title of its own; refusals in words.
+/// list or under "weeks", titled after the grades or with a title of its own; refusals in
+/// words.
 #[test]
 fn exam_weeks_merge_through_json() {
     let days = r#"[{"name":"1일","periods":2},{"name":"2일","periods":2}]"#;
@@ -156,7 +157,10 @@ fn exam_weeks_merge_through_json() {
     );
     let j = parse(&exam_merge_op(&format!("[{two},{three}]"), "{}").unwrap());
     assert_eq!(int(&j, &["students"]), 2);
-    assert_eq!(text(&j, &["exam", "title"]), "2학년");
+    assert_eq!(text(&j, &["exam", "title"]), "2·3학년 고사", "a school's week is titled after its grades");
+    // weeks of one title keep it
+    let same = three.replace(r#""title":"3학년""#, r#""title":"2학년""#);
+    assert_eq!(text(&parse(&exam_merge_op(&format!("[{two},{same}]"), "{}").unwrap()), &["exam", "title"]), "2학년");
     let ids: Vec<&str> = arr(&j, &["exam", "exams"]).iter().map(|e| text(e, &["id"])).collect();
     assert_eq!(ids, ["문학", "기하(2학년)", "기하(3학년)"]);
     let renamed: Vec<(i64, &str, &str)> =
@@ -246,6 +250,16 @@ fn a_grade_from_its_roster_and_the_school_in_one_draft() {
         .unwrap(),
     );
     assert_eq!(json::to_string(&school), json::to_string(&merged));
+    // titled after its grades unless named; a name given is kept
+    assert_eq!(text(&school, &["exam", "title"]), "1·2학년 고사");
+    let named = parse(
+        &exam_draft_op(
+            &project,
+            &format!(r#"{{"days":3,"common":["문학"],"grades":[{grade1}],"title":"2027학년도 1학기 기말고사"}}"#),
+        )
+        .unwrap(),
+    );
+    assert_eq!(text(&named, &["exam", "title"]), "2027학년도 1학기 기말고사");
     assert_eq!(int(&school, &["students"]), 66);
     let lit = arr(&school, &["exams"]).iter().find(|e| text(e, &["id"]) == "문학").unwrap();
     assert_eq!(int(lit, &["takers"]), 66, "one 문학 paper for both grades");

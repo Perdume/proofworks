@@ -539,8 +539,9 @@ fn exam_overview(m: &crate::exam::ExamModel) -> Value {
 /// exam-roster made them) the week is the whole school's: each grade's week made again with
 /// these days, periods and limits and its own `common` and `skip`
 /// ([`crate::exam::reshape`]), then all merged after this one ([`crate::exam::merge`], with
-/// `"shared"`), and the answer has `renamed` and `notes` as op_exam_merge's (weeks counted
-/// from 1, this one first).
+/// `"shared"`), titled `"title"` or after the grades ([`crate::exam::school_title`]:
+/// `1·2·3학년 고사`), and the answer has `renamed` and `notes` as op_exam_merge's (weeks
+/// counted from 1, this one first).
 pub fn exam_draft_op(project_src: &str, opts: &str) -> Result<String, String> {
     let p = read_project(project_src)?;
     let j = json::parse(opts).unwrap_or(Value::Null);
@@ -576,7 +577,12 @@ pub fn exam_draft_op(project_src: &str, opts: &str) -> Result<String, String> {
         };
         weeks.push(crate::exam::reshape(&week, &go).map_err(at)?);
     }
-    merged_json(crate::exam::merge(&weeks, &strings(j.get("shared")))?)
+    let mut mg = crate::exam::merge(&weeks, &strings(j.get("shared")))?;
+    // named on the page: the school's week too (the grades added keep their own titles)
+    if let Some(t) = &o.title {
+        mg.model.title = t.clone();
+    }
+    merged_json(mg)
 }
 
 /// `op_exam_roster`: a list of students (bytes of .xlsx, .xls, CSV or pasted text with

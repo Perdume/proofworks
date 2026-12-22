@@ -70,7 +70,8 @@ exam timetable (고사 시간표):
       One exam week of several (each grade's, drafted on its own), sat in the
       same days and periods: every student with their exams. Exams of one name
       in two grades are two, named after the grade (확률과 통계(2학년)), unless
-      --shared lists the name (one paper, for a course taught to both).
+      --shared lists the name (one paper, for a course taught to both); titled
+      after the grades (1·2·3학년 고사) unless --title.
   blockplan exam-bound EXAM.json [--json]
       Exams with their takers, and the reasons before solving.
   blockplan exam-solve EXAM.json [--seconds S] [--polls N] [--start TT.json]

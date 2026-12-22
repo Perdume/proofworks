@@ -247,8 +247,10 @@ may hold 1학년 and 3학년 at once, and a teacher proctors for every grade. `e
   `수학(2번째)` after its week); an exam in `--shared` stays one paper, sat by both grades in
   one period. Weeks of one grade share their papers. A day or period fixed in a week holds;
   fixed differently in two, it says so.
-- Students are matched by 학번: one in two weeks sits the exams of both. The title (or
-  `--title`) and the day limits are the first week's, and it notes limits that differ.
+- Students are matched by 학번: one in two weeks sits the exams of both. The day limits are
+  the first week's, and it notes limits that differ. The title is `--title`, else the
+  weeks' own when they share one, else after the grades (`1·2·3학년 고사`, `전교 고사` when
+  a week's 학번s do not tell its grade): a school's week is no one grade's.
 
 A grade whose students all sit the same exams (1학년's 공통과목) has no registration:
 `exam-roster` ([`roster_week`](src/exam.rs)) makes its week from a list of students (.xlsx,

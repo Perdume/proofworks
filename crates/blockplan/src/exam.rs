@@ -1657,6 +1657,26 @@ enum Paper {
     Week(usize),
 }
 
+/// The title of a week merged from `weeks` ([`merge`]): theirs when they share one, else
+/// after their grades from the 학번s (`1·2·3학년 고사`: a school's week is no one grade's),
+/// or `전교 고사` when a week's grade does not show (no five-digit 학번s, or two grades in
+/// one week).
+pub fn school_title(weeks: &[ExamModel]) -> String {
+    if let Some(w) = weeks.first().filter(|f| weeks.iter().all(|w| w.title == f.title)) {
+        return w.title.clone();
+    }
+    let mut grades = Vec::new();
+    for w in weeks {
+        match students_grade(w.students.iter().map(|s| s.id.as_str())) {
+            Some(g) if !grades.contains(&g) => grades.push(g),
+            Some(_) => {}
+            None => return String::from("전교 고사"),
+        }
+    }
+    grades.sort_unstable();
+    format!("{}학년 고사", grades.iter().map(u32::to_string).collect::<Vec<_>>().join("·"))
+}
+
 /// One exam week of `weeks`, each a grade's (or any part of a school) drafted on its own:
 /// they sit their exams in the same days and periods and share the rooms and the proctors.
 /// Every student sits the exams they sit in any of the weeks (a 학번 in two weeks sits both
@@ -1665,9 +1685,9 @@ enum Paper {
 /// the name is in `shared` (a course taught to two grades together), else one for each
 /// grade, named after it, `확률과 통계(2학년)` (`(3번째)` for a week whose 학번s do not tell
 /// its grade). The days are the longest week's, the others' must begin them (the same
-/// names and periods, as weeks drafted with fewer days do); the title and the daily limits
-/// are the first week's. A fixed day or period stays, and one paper fixed in two weeks
-/// must agree.
+/// names and periods, as weeks drafted with fewer days do); the daily limits are the first
+/// week's, the title [`school_title`]'s. A fixed day or period stays, and one paper fixed
+/// in two weeks must agree.
 pub fn merge(weeks: &[ExamModel], shared: &[String]) -> Result<Merged, String> {
     let Some(first) = weeks.first() else {
         return Err(String::from("합칠 고사 주간이 없어요"));
@@ -1815,7 +1835,7 @@ pub fn merge(weeks: &[ExamModel], shared: &[String]) -> Result<Merged, String> {
         notes.push(format!("두 고사 주간에 모두 있는 학생 {twice}명은 두 주간의 시험을 모두 봐요"));
     }
     let em = ExamModel {
-        title: first.title.clone(),
+        title: school_title(weeks),
         days,
         exams,
         students,

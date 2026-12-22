@@ -360,6 +360,8 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
     await exSolve('#ex-solve');
     if (/꼭 지킬/.test(await page.textContent('#ex-headline'))) fail(`${tag}: the school's timetable breaks a rule: ${await page.textContent('#ex-headline')}`);
     const sm = await X(() => window.__blockplan.X.model);
+    // the school's week is titled after its grades, not after 2학년's project
+    if (sm.title !== '1·2·3학년 고사' || (await page.getAttribute('#ex-title', 'placeholder')) !== '1·2·3학년 고사') fail(`${tag}: the school's week is titled "${sm.title}"`);
     const sits = (id) => sm.students.find((x) => x.id === id).exams;
     if (sits('10101').join() !== COMMON1.join()) fail(`${tag}: 10101 sits ${sits('10101')}`);
     if (!sits('20305').includes('문학(2학년)') || !sits('30305').includes('문학(3학년)') || sits('30305').some((e) => /정보|2학년/.test(e))) fail(`${tag}: 20305 sits ${sits('20305')}, 30305 sits ${sits('30305')}`);
