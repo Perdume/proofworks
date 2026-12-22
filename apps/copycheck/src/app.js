@@ -227,7 +227,7 @@ async function run() {
   }
 }
 
-const FORMAT = { hwp: '한글(.hwp)', hwpx: '한글(.hwpx)', docx: '워드(.docx)', odt: 'ODT', pdf: 'PDF', txt: '텍스트' };
+const FORMAT = { hwp: '한글(.hwp)', hwpx: '한글(.hwpx)', hml: '한글(.hml)', docx: '워드(.docx)', odt: 'ODT', pdf: 'PDF', txt: '텍스트', html: '웹 문서(.html)', ipynb: '주피터 노트북(.ipynb)' };
 const pct = (x) => `${(x * 100).toFixed(1)}%`;
 const name = (i) => meta.docs[i].name;
 // what is said about a file's pictures (the engine reads no letters in them)

@@ -7,6 +7,7 @@ essays with planted copies):
   NAME.docx        LibreOffice's Word export of the text
   NAME.odt         LibreOffice's ODT export
   NAME.pdf         LibreOffice's PDF export (A4, fonts embedded)
+  NAME.html        LibreOffice's web page of the text
   NAME.hwpx        python-hwpx: one paragraph per line
   scan.pdf         a one-page PDF holding only a picture, as a scanner makes (no text)
 
@@ -77,11 +78,11 @@ def main():
             write_hwpx([l for l in lines if l.strip()], os.path.join(out, name + '.hwpx'))
             src = os.path.join(tmp, name + '.txt')
             shutil.copy(os.path.join(out, name + '.txt'), src)
-            for fmt in ('docx', 'odt', 'pdf'):
+            for fmt in ('docx', 'odt', 'pdf', 'html'):
                 soffice(src, fmt, tmp, infilter='Text (encoded):UTF8,LF,,,')
                 shutil.copy(os.path.join(tmp, f'{name}.{fmt}'), os.path.join(out, f'{name}.{fmt}'))
     write_scan_pdf(os.path.join(out, 'scan.pdf'))
-    print(f'make_fixtures: {len(NAMES)} texts written as .cp949.txt, .docx, .odt, .pdf, .hwpx in {out}')
+    print(f'make_fixtures: {len(NAMES)} texts written as .cp949.txt, .docx, .odt, .pdf, .html, .hwpx in {out}')
 
 
 if __name__ == '__main__':

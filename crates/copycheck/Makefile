@@ -9,14 +9,16 @@
 #   test     cargo test --release:
 #            - fixtures: a class of 8 essays with 6 planted copies and its assignment sheet as
 #              .txt (UTF-8, CP949, UTF-16), .docx (LibreOffice, docxwrite), .odt, PDF
-#              (LibreOffice), .hwpx (python-hwpx, hwpxwrite) and .hwp (hwp5read's writer):
-#              the same 6 pairs every time (tests/data/class/expected.tsv), 15 without the
+#              (LibreOffice), .html (LibreOffice), .hwpx (python-hwpx, hwpxwrite) and .hwp
+#              (hwp5read's writer): the same 6 pairs every time (tests/data/class/expected.tsv), 15 without the
 #              sheet; the class as one archive with a folder per student (UTF-8 and CP949
 #              names, macOS and Windows leftovers); 16 kinds of file refused with their reason
 #              while the rest is compared; the JSON line and the workbook agree
 #            - scans and pictures: pages that are pictures with a scanner's mark, a fax header
 #              or a name line on them are never compared as text; a name line and a photo is
 #              read in part, in every format
+#            - markup: essays in Moodle's and Word's web pages, .hml and .ipynb share only what
+#              was copied, never a tag; links and .mht files are refused
 #            - same files: one file from two students (two archives, two folders, two scans) is
 #              kept, named apart and said
 #            - handout: a form's page header and footer (docx, hwpx, odt, hwp, PDF) are left out
@@ -26,7 +28,7 @@
 #            - properties: simdoc's P25 corpus in random formats and archives = simdoc on the
 #              raw texts, passage for passage; 60 random classes give exactly their planted
 #              copies (as written, spaces removed, other punctuation), whatever the order
-#            - damage (3,000 mutated files, no panic), an archive entry that claims 4 GB,
+#            - damage (3,900 mutated files, no panic), an archive entry that claims 4 GB,
 #              speed (P25, 120 essays, two theses of 400,000 characters)
 #            - the command line: help, exit codes, folders, standard input, --json, --xlsx,
 #              --text, options
@@ -38,7 +40,7 @@
 # verify-full (needs LibreOffice, python-hwpx, Playwright + Chromium):
 #   oracle   the text copycheck reads from every class fixture against LibreOffice's text
 #            export (.docx, .odt), python-hwpx's TextExtractor (.hwpx) and the source texts
-#            (.hwp, CP949, PDF); 24 random essays made by LibreOffice and python-hwpx give the
+#            (.hwp, CP949, .html, PDF); 24 random essays made by LibreOffice and python-hwpx give the
 #            same pairs in every format and mixed
 #   dist     rebuild the WASM and both pages
 #   e2e      both editions in Chromium from file://: the class and the sheet, pairs, passages
@@ -69,7 +71,7 @@ hygiene:
 test:
 	@rm -rf $(T) && mkdir -p $(T)
 	$(CARGO) test -q --release -p copycheck -- --nocapture --test-threads 4 > $(T)/test.log 2>&1 || { tail -60 $(T)/test.log; exit 1; }
-	@grep -oE '\b(fixtures|handout|archive|refusals|outputs|scans|pictures|same files|common|properties|damage|forged|speed|cli): .*' $(T)/test.log
+	@grep -oE '\b(fixtures|handout|archive|refusals|outputs|scans|pictures|markup|same files|common|properties|damage|forged|speed|cli): .*' $(T)/test.log
 	@grep -E '^test result' $(T)/test.log | awk '{p+=$$4; f+=$$6} END {print "copycheck: " p " tests passed, " f " failed"}'
 
 app:

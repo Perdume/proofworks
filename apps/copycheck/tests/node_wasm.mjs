@@ -6,7 +6,8 @@
 //   - op_check on the class in every format (the assignment sheet in another format each
 //     time), in mixed formats, in a ZIP archive with folders, and in one archive per student
 //     with one essay handed in twice: the same JSON line as `copycheck --json --exclude`, 6
-//     pairs; options (--min-shared 1, --keep-case, -k/-w) too
+//     pairs; options (--min-shared 1, --keep-case, -k/-w) too; without the sheet its text in
+//     5 of the 8 essays is one common passage with common 5, 15 pairs without
 //   - op_xlsx: byte-identical to `copycheck --xlsx`
 //   - the passages' UTF-16 offsets cut the same letters out of both texts the page shows
 //   - a scanned PDF among the essays and as the assignment sheet: refused with its reason, the
@@ -35,7 +36,7 @@ const ex = (await WebAssembly.instantiate(wasm, {})).instance.exports;
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'copycheck-node-'));
 const STUDENTS = ['s01', 's02', 's03', 's04', 's05', 's06', 's07', 's08'];
-const FORMATS = ['txt', 'cp949.txt', 'docx', 'odt', 'pdf', 'hwpx', 'hwp'];
+const FORMATS = ['txt', 'cp949.txt', 'docx', 'odt', 'pdf', 'hwpx', 'hwp', 'html'];
 const bytes = (f) => new Uint8Array(fs.readFileSync(path.join(fixtures, f)));
 // a file the CLI reads from the scratch folder under the same name the engine gets
 const put = (name, data) => {
@@ -48,7 +49,7 @@ const run = (args) => {
   catch (e) { if (e.status === 1) return e.stdout; throw new Error(`${args.join(' ')}: exit ${e.status}: ${e.stderr}`); }
 };
 const flagsOf = (o) => [
-  ...(o.min_shared ? ['--min-shared', String(o.min_shared)] : []), ...(o.k ? ['-k', String(o.k)] : []),
+  ...(o.min_shared ? ['--min-shared', String(o.min_shared)] : []), ...(o.common !== undefined ? ['--common', String(o.common)] : []), ...(o.k ? ['-k', String(o.k)] : []),
   ...(o.w ? ['-w', String(o.w)] : []), ...(o.keep_case ? ['--keep-case'] : []), ...(o.keep_width ? ['--keep-width'] : []),
 ];
 function same(docs, sheets, o, what) {
@@ -73,7 +74,7 @@ let lines = 0;
 // every format, the sheet in the next format along
 FORMATS.forEach((ext, i) => {
   const docs = STUDENTS.map((s) => put(`${s}.${ext}`, bytes(`${s}.${ext}`)));
-  const hx = ['txt', 'docx', 'pdf', 'hwp', 'hwpx', 'odt', 'txt'][i];
+  const hx = ['txt', 'docx', 'pdf', 'hwp', 'hwpx', 'odt', 'html', 'txt'][i];
   const sheet = put(`안내문.${hx}`, bytes(`handout.${hx}`));
   const m = same(docs, [sheet], {}, ext);
   if (canon(m) !== WANT) throw new Error(`${ext}: ${canon(m)}`);
@@ -122,6 +123,10 @@ for (const o of [{ min_shared: 1 }, { keep_case: true, keep_width: true }, { k: 
   lines++;
 }
 if (seen.size < 2) throw new Error('options change nothing');
+// what many files share, said once or in every pair
+const once = same(docsTxt, [], { common: 5 }, 'common 5'), each = same(docsTxt, [], { common: 0 }, 'common 0');
+if (each.pairs.length !== 15 || each.common.length || once.pairs.length !== 6 || once.common.length !== 1 || once.common[0].files.join() !== '0,2,4,6,7') throw new Error('common: ' + JSON.stringify(once.common));
+lines += 2;
 // the Excel file = the CLI's
 let books = 0;
 for (const [docs, sheets, o] of [[mixed, [sheet], {}], [[zipped], [sheet], { min_shared: 1 }], [docsTxt, [], {}]]) {
@@ -162,5 +167,5 @@ if (exGot !== exWant || exm.handouts.length !== 1 || exm.docs.length !== 8) thro
 const formats = new Set(exm.docs.map((d) => d.format));
 fs.rmSync(tmp, { recursive: true });
 console.log(`app engine (dist/copycheck.html WASM + glue in Node ${process.version}; ${zbytes.length.toLocaleString('en')} B compressed, ` +
-  `the page's inflater = zlib): ${lines} JSON lines = CLI (7 formats, mixed, archive, an archive per student, 4 option sets), ${books} workbooks byte-identical, ` +
+  `the page's inflater = zlib): ${lines} JSON lines = CLI (8 formats, mixed, archive, an archive per student, 6 option sets), ${books} workbooks byte-identical, ` +
   `${spans} passages cut at the UTF-16 offsets match, scanned PDF refused as essay and as sheet, example in ${formats.size} formats = the 6 pairs`);

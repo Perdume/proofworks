@@ -1,12 +1,14 @@
 //! Reading one assignment file into the text that is compared: what kind of file it is (by its
-//! bytes, not its name), unpacking the package with zipkit, text files through hanenc, the body
-//! through doctext, Hangul's binary format through hwp5read and PDF through pdfpages + pdftext.
+//! bytes, not its name), unpacking the package with zipkit, text files through hanenc (and
+//! [`markup`] when they are a web page, Hangul's XML file or a notebook), the body through
+//! doctext, Hangul's binary format through hwp5read and PDF through pdfpages + pdftext.
 //!
 //! Adapted from doccompare's `input.rs` (this bundle cannot depend on doccompare: both export
 //! the same WASM symbols). The differences: tracked changes are always accepted (the text as
 //! submitted), page headers and footers are kept apart (they are a page's margin, not the
 //! student's writing), and footnotes and endnotes come after the body.
 
+use crate::markup;
 use doctext::{Block, Doc, NoteKind, Para, Table};
 use zipkit::read::Archive;
 
@@ -19,6 +21,12 @@ pub enum Format {
     Hwp,
     Odt,
     Txt,
+    /// A web page: the text it shows.
+    Html,
+    /// Hangul's XML format (HWPML).
+    Hml,
+    /// A Jupyter notebook: what was typed into its cells, not the outputs.
+    Ipynb,
     /// A PDF file, read by pdftext (paragraphs rebuilt from its lines).
     Pdf,
 }
@@ -31,6 +39,9 @@ impl Format {
             Format::Hwp => "hwp",
             Format::Odt => "odt",
             Format::Txt => "txt",
+            Format::Html => "html",
+            Format::Hml => "hml",
+            Format::Ipynb => "ipynb",
             Format::Pdf => "pdf",
         }
     }
@@ -42,6 +53,9 @@ impl Format {
             Format::Hwp => "한글 문서(HWP)",
             Format::Odt => "ODT 문서",
             Format::Txt => "텍스트 파일",
+            Format::Html => "웹 문서(HTML)",
+            Format::Hml => "한글 문서(HML)",
+            Format::Ipynb => "주피터 노트북(IPYNB)",
             Format::Pdf => "PDF",
         }
     }
@@ -71,6 +85,11 @@ pub enum LoadError {
     Spreadsheet,
     Presentation,
     Rtf,
+    /// A document in one XML file (Word 2003, flat ODT), or a page or letter packed as mail
+    /// (`.mht`, `.eml`).
+    Packed,
+    /// A link to a document kept elsewhere (`.gdoc`, `.url`, `.webloc`).
+    Link,
     Image,
     /// A ZIP archive inside a ZIP archive (only one level is unpacked).
     NestedZip,
@@ -100,6 +119,8 @@ impl LoadError {
             LoadError::Spreadsheet => "spreadsheet",
             LoadError::Presentation => "presentation",
             LoadError::Rtf => "rtf",
+            LoadError::Packed => "packed",
+            LoadError::Link => "link",
             LoadError::Image => "image",
             LoadError::NestedZip => "nested-zip",
             LoadError::ZipEncrypted => "zip-encrypted",
@@ -133,6 +154,12 @@ impl LoadError {
             LoadError::Spreadsheet => "엑셀 같은 표 계산 파일이에요. 과제 문서(한글·워드·PDF·텍스트)만 비교해요.",
             LoadError::Presentation => "발표 자료 파일이에요. 과제 문서(한글·워드·PDF·텍스트)만 비교해요.",
             LoadError::Rtf => "RTF 문서예요. 워드에서 'Word 문서(.docx)'로 저장하면 비교할 수 있어요.",
+            LoadError::Packed => {
+                "XML이나 웹 보관 파일(.mht), 메일로 저장한 문서예요. 열어서 한글 문서(.hwpx)나 Word 문서(.docx)로 다시 저장하면 비교할 수 있어요."
+            }
+            LoadError::Link => {
+                "글이 들어 있지 않은 바로가기 파일이에요. 바로가기가 여는 문서를 Word 문서(.docx)나 PDF로 내려받아 넣어 주세요."
+            }
             LoadError::Image => "사진이나 그림 파일이에요. 글자가 담긴 과제 문서만 비교해요.",
             LoadError::NestedZip => "압축파일 안의 압축파일이에요. 풀어서 따로 놓아 주세요.",
             LoadError::ZipEncrypted => "암호가 걸린 압축파일 속 파일이에요. 압축을 풀어 따로 놓아 주세요.",
@@ -381,16 +408,38 @@ fn read(bytes: &[u8]) -> Result<Loaded, LoadError> {
         return Err(LoadError::Binary);
     }
     let text = dec.text.trim_start_matches('\u{feff}').replace("\r\n", "\n").replace('\r', "\n");
-    Ok(Loaded {
+    let mut l = Loaded {
         format: Format::Txt,
-        text,
+        text: String::new(),
         headers: Vec::new(),
         footers: Vec::new(),
         encoding: Some(det.encoding.name()),
         warnings: Vec::new(),
         unread: None,
         pictures: 0,
-    })
+    };
+    match markup::kind(&text) {
+        None => l.text = text,
+        Some(markup::Kind::Html) => {
+            l.format = Format::Html;
+            (l.text, l.pictures) = markup::html(&text);
+        }
+        Some(markup::Kind::Hml) => {
+            let (blocks, pictures) = markup::hml(&text).map_err(|e| LoadError::Broken(String::from(e.msg)))?;
+            l.format = Format::Hml;
+            l.headers = margins(&blocks, NoteKind::Header);
+            l.footers = margins(&blocks, NoteKind::Footer);
+            l.text = text_of(&Doc { blocks, ..Doc::default() });
+            l.pictures = pictures;
+        }
+        Some(markup::Kind::Notebook) => {
+            l.format = Format::Ipynb;
+            (l.text, l.pictures) = markup::notebook(&text).ok_or_else(|| LoadError::Broken(String::from("JSON")))?;
+        }
+        Some(markup::Kind::Packed) => return Err(LoadError::Packed),
+        Some(markup::Kind::Link) => return Err(LoadError::Link),
+    }
+    Ok(l)
 }
 
 /// The entry names of an archive, as text: UTF-8 when the archive says so or the bytes are

@@ -1,9 +1,9 @@
 # copycheck
 
 The passages students copied from one another: a class of essays or reports in Hangul (.hwp,
-.hwpx), Word (.docx), OpenDocument (.odt), PDF or text, given one by one, as a folder, or as the
-archive a learning platform hands out, compared every one with every other after every k-gram of
-the assignment sheet is left out. A CLI and an offline single-file web app (안올림 · 과제 서로
+.hwpx), Word (.docx), OpenDocument (.odt), PDF, text or a web page, given one by one, as a folder,
+or as the archive a learning platform hands out, compared every one with every other after every
+k-gram of the assignment sheet is left out. A CLI and an offline single-file web app (안올림 · 과제 서로
 베낀 곳 찾기) built from the same Rust code. A product bundle of workspace crates only:
 [`simdoc`](../simdoc) (winnowing fingerprints, k = 12, w = 8: every shared passage of 19
 normalized characters or more is found, spaces and punctuation aside), [`doctext`](../doctext)
@@ -59,8 +59,9 @@ copycheck --text 01번.pdf                            # 비교하는 글(파일�
 | `.pdf` | pdfpages + pdftext, wired as in doccompare (`src/pdf.rs`): lines joined into paragraphs, running headers, footers and page numbers left out (said); a page that is a picture (a scan, a photo of handwriting), bare or with a stamped line on it (a scanner app's mark, a fax header, a typed name: under 100 letters on less than 3 % of a page its images cover by two fifths or more), is left out and said; a PDF of nothing but such pages, a locked or broken one is refused with its reason |
 | pictures in a document | counted and said: letters in them are not read; a document with under 100 letters beside its pictures is marked as read in part (a name line and a photo of the essay) |
 | `.txt` | hanenc: UTF-8, UTF-16, CP949 |
+| `.html`, `.hml`, `.ipynb` | the text without its markup, which every student's file has alike (`src/markup.rs`): what a web page shows (the answers a learning platform exports, a page a word processor saved; not its title), the paragraphs, tables and notes of Hangul's XML file, and what was typed into the cells of a notebook, not its outputs |
 | `.zip` that is not a document | every entry is one assignment, named by the archive, its folders and its file name (`김하나.zip/독후감.hwp`); names in UTF-8 or CP949; `__MACOSX`, `._*`, `.DS_Store`, `Thumbs.db`, `desktop.ini` left out and counted; an archive inside, an encrypted entry or one over 512 MB in all is refused with its reason |
-| refused, with what to do | HWP 3.0, old .doc, encrypted OOXML, spreadsheets, presentations, RTF, pictures, binary files, empty files, broken packages |
+| refused, with what to do | HWP 3.0, old .doc, encrypted OOXML, spreadsheets, presentations, RTF, Word 2003 XML and flat ODT, .mht and .eml, links to a document kept elsewhere (.gdoc, .url), pictures, binary files, empty files, broken packages |
 
 The format is found from the bytes, not the name. Files are taken in name order (the result does
 not depend on the order they were given in), and files with the same name are told apart (`이름
@@ -90,12 +91,13 @@ same 24 pairs as with the prompt excluded.
 
 ## Gates
 
-`make verify`: hygiene, `cargo test --release` (fixtures in 10 formats, the class as an archive,
-16 refusals, scans with a stamped line, photos of an essay, one file from two students, a form nobody gave, P25 in random formats = simdoc, 60 random classes = their planted copies, 3,000
-mutated files, a forged 4 GB entry, speed, the CLI), the page fresh and under 1.5 MB, and its
-WASM in Node = the CLI (JSON and workbook bytes). `make verify-full` adds the oracle
-(LibreOffice and python-hwpx), a rebuild of the WASM and pages, and Chromium end to end (see the
-Makefile).
+`make verify`: hygiene, `cargo test --release` (fixtures in 11 formats, the class as an archive,
+16 refusals, scans with a stamped line, photos of an essay, web pages, HML and notebooks without
+their markup, one file from two students, a form nobody gave, P25 in random formats = simdoc, 60
+random classes = their planted copies, 3,900 mutated files, a forged 4 GB entry, speed, the CLI),
+the page fresh and under 1.5 MB, and its WASM in Node = the CLI (JSON and workbook bytes). `make
+verify-full` adds the oracle (LibreOffice and python-hwpx), a rebuild of the WASM and pages, and
+Chromium end to end (see the Makefile).
 
 ## Limits
 

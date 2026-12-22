@@ -14,7 +14,7 @@ pub mod pdfw;
 pub const STUDENTS: [&str; 8] = ["s01", "s02", "s03", "s04", "s05", "s06", "s07", "s08"];
 
 /// Every format the test class is in: the file extension and how it is made.
-pub const FORMATS: [&str; 7] = ["txt", "cp949.txt", "docx", "odt", "pdf", "hwpx", "hwp"];
+pub const FORMATS: [&str; 8] = ["txt", "cp949.txt", "docx", "odt", "pdf", "hwpx", "hwp", "html"];
 
 pub fn data(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data").join(name)
@@ -123,6 +123,39 @@ pub fn hwpx_from_text(src: &str) -> Vec<u8> {
         })
         .collect();
     hwpxwrite::write_hwpx(&hwpxwrite::Doc { title: String::new(), blocks }, &hwpxwrite::Options::default())
+}
+
+/// Hangul's XML file (`.hml`), with the form's page header, the student's page number, a table
+/// and a footnote.
+pub fn hml_from_text(src: &str) -> Vec<u8> {
+    let p = |t: &str| format!("<P ParaShape=\"0\" Style=\"0\"><TEXT CharShape=\"0\"><CHAR>{t}</CHAR></TEXT></P>");
+    let list = |t: &str| format!("<PARALIST LineWrap=\"Break\" VertAlign=\"Top\">{}</PARALIST>", p(t));
+    let cell = |t: &str| format!("<CELL ColSpan=\"1\" RowSpan=\"1\"><CELLMARGIN Left=\"141\"/>{}</CELL>", list(t));
+    let first = format!(
+        "<P ParaShape=\"0\"><TEXT CharShape=\"0\"><SECDEF><PAGEDEF Height=\"84188\" Width=\"59528\"/></SECDEF><COLDEF Count=\"1\"/><HEADER ApplyPageType=\"Both\">{}</HEADER><FOOTER ApplyPageType=\"Both\">{}</FOOTER></TEXT><TEXT CharShape=\"0\"><TABLE ColCount=\"2\" RowCount=\"1\"><SHAPEOBJECT InstId=\"1\"><SIZE Height=\"1\"/></SHAPEOBJECT><ROW>{}{}</ROW></TABLE><CHAR/></TEXT></P>",
+        list("2026학년도 1학기 국어과 수행평가 답안지 (서울한빛고등학교)"),
+        list("이 답안지는 채점이 끝난 뒤 돌려드립니다. 잘 보관하세요."),
+        cell("학번과 이름을 바르게 적으세요"),
+        cell("선생님이 확인하는 칸입니다")
+    );
+    let body: String = src.lines().map(&p).collect();
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\" ?><HWPML Style=\"embed\" SubVersion=\"10.0.0.0\" Version=\"2.91\"><HEAD SecCnt=\"1\"><DOCSUMMARY><TITLE>수행평가 답안지 양식 파일입니다</TITLE><AUTHOR>국어과 교과협의회 공동 제작</AUTHOR></DOCSUMMARY><MAPPINGTABLE><FACENAMELIST><FONTFACE Count=\"1\" Lang=\"Hangul\"><FONT Id=\"0\" Name=\"함초롬바탕\" Type=\"ttf\"/></FONTFACE></FACENAMELIST></MAPPINGTABLE></HEAD><BODY><SECTION Id=\"0\">{first}{body}</SECTION></BODY><TAIL><BINDATASTORAGE><BINDATA Encoding=\"Base64\" Id=\"1\" Size=\"30\">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk</BINDATA></BINDATASTORAGE></TAIL></HWPML>"
+    )
+    .into_bytes()
+}
+
+/// A notebook as Jupyter saves it: a line per string, the program's output, a pasted picture.
+pub fn ipynb_from_text(src: &str) -> Vec<u8> {
+    let mut lines = String::new();
+    for l in src.lines() {
+        lines.push_str(if lines.is_empty() { "" } else { ", " });
+        simdoc::json::escape(&mut lines, &format!("{l}\n"));
+    }
+    format!(
+        "{{\n \"cells\": [\n  {{\"cell_type\": \"markdown\", \"id\": \"a1\", \"metadata\": {{\"source\": \"수업용으로 나눠 준 공책 파일입니다\"}},\n   \"source\": [{lines}]}},\n  {{\"cell_type\": \"code\", \"execution_count\": 1, \"metadata\": {{}},\n   \"outputs\": [{{\"name\": \"stdout\", \"output_type\": \"stream\", \"text\": [\"파이썬 3.12 준비가 끝났습니다. 다음 칸으로 가세요.\\n\"]}}],\n   \"source\": []}}\n ],\n \"metadata\": {{\"kernelspec\": {{\"display_name\": \"Python 3 (ipykernel)\", \"language\": \"python\", \"name\": \"python3\"}}, \"language_info\": {{\"codemirror_mode\": {{\"name\": \"ipython\", \"version\": 3}}, \"file_extension\": \".py\"}}}},\n \"nbformat\": 4,\n \"nbformat_minor\": 5\n}}\n"
+    )
+    .into_bytes()
 }
 
 /// The text in CP949 with CRLF line ends.

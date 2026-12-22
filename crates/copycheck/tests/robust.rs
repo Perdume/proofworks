@@ -1,8 +1,9 @@
 //! Damaged files, forged archives and speed.
 //!
-//! - damage: 3,000 mutated copies of the class files (text, CP949, Word, ODT, PDF, scanned
-//!   PDF, .hwpx, .hwp and a ZIP archive of the class), each read alone, compared with a good
-//!   essay and given as the assignment sheet: no panic, every file read or refused.
+//! - damage: 3,900 mutated copies of the class files (text, CP949, Word, ODT, PDF, scanned
+//!   PDF, .hwpx, .hwp, .html, .hml, .ipynb and a ZIP archive of the class), each read alone,
+//!   compared with a good essay and given as the assignment sheet: no panic, every file read or
+//!   refused.
 //! - forged archive: an entry that claims 4 GB is refused as too big, the rest is read.
 //! - speed: P25 (40 essays of about 2,200 characters) in mixed formats; 120 essays of about
 //!   4,000 characters; two theses of 400,000 characters with 20 shared passages.
@@ -71,6 +72,9 @@ fn damaged_files_never_panic() {
         ("pdf", read("class/scan.pdf")),
         ("hwpx", class_file("s01", "hwpx")),
         ("hwp", class_file("s01", "hwp")),
+        ("html", class_file("s01", "html")),
+        ("hml", hml_from_text(&text("class/s01.txt"))),
+        ("ipynb", ipynb_from_text(&text("class/s01.txt"))),
         ("zip", class_zip),
         ("hwp", class_file("handout", "hwp")),
     ];
@@ -101,7 +105,8 @@ fn damaged_files_never_panic() {
         }
     }
     println!(
-        "damage: {n} mutated files (10 kinds) read alone, compared and used as the assignment sheet: no panic ({read_ok} read, {refused} refused)"
+        "damage: {n} mutated files ({} bases) read alone, compared and used as the assignment sheet: no panic ({read_ok} read, {refused} refused)",
+        bases.len()
     );
 }
 

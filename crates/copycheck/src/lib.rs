@@ -38,6 +38,7 @@
 pub mod common;
 pub mod input;
 pub mod json;
+pub mod markup;
 pub mod pdf;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
