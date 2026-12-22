@@ -235,3 +235,44 @@ fn headings_that_name_something_else() {
         assert_eq!(map(&v), want.to_vec(), "{head:?}");
     }
 }
+
+#[test]
+fn title_rows_above_the_headings() {
+    let list = "번호,이름,우편번호,주소\n1,김민준,04524,서울특별시 중구 세종대로 110\n2,이서연,47545,부산광역시 연제구 중앙대로 1001\n";
+    for (title, row) in [
+        ("3학년 2반 학부모 주소록,,,\n", 3),
+        ("3학년 2반 학부모 주소록,,2026년 3월,담당: 김선생\n작성일,2026-03-05,학년도,2026\n\n", 5),
+        ("서울특별시 중구 한빛초등학교 3학년 2반 주소록,,,\n", 3),
+        ("주소록,,,담당자: 김선생\n", 3),
+    ] {
+        let v = read(format!("{title}{list}").as_bytes(), "{\"name\":\"a.csv\"}");
+        assert_eq!(map(&v), vec![2, 3, -1, -1, 1, -1], "{title}");
+        assert_eq!(n(&v, "records"), 2, "{title}: neither the title nor the headings are printed");
+        assert_eq!((n(&preview(&v, 0), "row"), s(&preview(&v, 0), "address")), (row, "서울특별시 중구 세종대로 110".into()), "{title}");
+        assert_eq!(n(&v, "header_row"), row - 1, "{title}");
+        assert_eq!(rules(&v), vec![], "{title}");
+    }
+    // a person without an address right under the headings is still a person
+    let v = read("학부모 주소록,,\n성함,사시는 곳 주소,비고\n김민준,,전학생\n이서연,부산광역시 연제구 중앙대로 1001,\n".as_bytes(), "{\"name\":\"a.csv\"}");
+    assert_eq!((n(&v, "header_row"), n(&v, "records"), n(&v, "skipped")), (2, 1, 1));
+    // a title over a list without headings
+    let v = read("3학년 2반 학부모 주소록,,\n김민준,04524,서울특별시 중구 세종대로 110\n이서연,47545,부산광역시 연제구 중앙대로 1001\n".as_bytes(), "{\"name\":\"a.csv\"}");
+    assert_eq!(map(&v), vec![1, 2, -1, -1, 0, -1]);
+    assert_eq!((jv::bool_of(&v, "header", true), n(&v, "header_row"), n(&v, "records")), (false, 0, 2));
+    // years among the headings are no postcodes
+    let v = read("이름,주소,2025,2026\n김민준,서울특별시 중구 세종대로 110,O,X\n".as_bytes(), "{\"name\":\"a.csv\"}");
+    assert_eq!((n(&v, "header_row"), n(&v, "records")), (1, 1));
+    // a row above the headings that says whose the columns are
+    let two = "이름,우편번호,주소,상세주소,이름,우편번호,주소\n이서연,47545,부산광역시 연제구 중앙대로 1001,3층,김민준,04524,서울특별시 중구 세종대로 110\n";
+    for whose in ["보내는 분,,,,받는 분,,\n", "2026 택배,,,,,,\n보내는 사람,,,,받는 사람 정보,,\n", "주문자 정보,,,,배송지 정보,,\n", "주문자,,,,수령인,,\n"] {
+        let v = read(format!("{whose}{two}").as_bytes(), "{\"name\":\"a.csv\"}");
+        assert_eq!(map(&v), vec![5, 6, -1, -1, 4, -1], "{whose}");
+        assert_eq!(n(&v, "records"), 1, "{whose}");
+    }
+    // which a title over the list does not
+    let v = read("받는 분 주소록,,,2026년 3월\n이름,우편번호,주소,상세주소\n김민준,04524,서울특별시 중구 세종대로 110,3층\n".as_bytes(), "{\"name\":\"a.csv\"}");
+    assert_eq!(map(&v), vec![1, 2, 3, -1, 0, -1]);
+    // told there is no heading row, every row with an address is a row of the list
+    let v = read(format!("주소록,,,\n{list}").as_bytes(), "{\"name\":\"a.csv\",\"header\":false}");
+    assert_eq!((n(&v, "header_row"), n(&v, "records")), (0, 3));
+}

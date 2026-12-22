@@ -62,10 +62,11 @@ pub fn frame(o: &Output) -> Vec<u8> {
 /// | `layout` | pages and labels, notes; bytes: the printout's markup (with its style) |
 /// | `document` | the same; bytes: a whole HTML file to print |
 ///
-/// Options: `name` (file name), `sheet`, `header` (true/false), `map` (`{"postcode": 0,
-/// "address": 1, "address2": 2, "org": -1, "name": 3, "title": -1}`; absent: found from
-/// the headings and values), `template` (`a4-8` … `a4-65`, `env-small`, `env-large`,
-/// `custom` with `custom: {cols, rows, cell_w, cell_h, top, left, pitch_x, pitch_y}`),
+/// Options: `name` (file name), `sheet`, `header` (true/false: whether there is a heading
+/// row; title rows above it are left out), `map` (`{"postcode": 0, "address": 1,
+/// "address2": 2, "org": -1, "name": 3, "title": -1}`; absent: found from the headings and
+/// values), `template` (`a4-8` … `a4-65`, `env-small`, `env-large`, `custom` with
+/// `custom: {cols, rows, cell_w, cell_h, top, left, pitch_x, pitch_y}`),
 /// `start`, `copies`, `honorific`, `postcode` (`top`, `bottom`, `none`), `sort` (`list`,
 /// `postcode`), `skip_duplicates`, `offset_x`, `offset_y` (mm), `max_pt`, `guides`,
 /// `sender`, `title`, `boxes` (layout: also every box and line in the metadata).
@@ -138,11 +139,14 @@ fn chosen(o: &Value) -> Vec<(Field, Option<usize>)> {
 pub fn read(input: &[u8], o: &Value) -> Result<(table::Table, List, Vec<Finding>), String> {
     let name = jv::str_of(o, "name");
     let sheet = jv::u32_of(o, "sheet").map(|n| n as usize);
-    let t = table::open(input, &name, sheet)?;
+    let mut t = table::open(input, &name, sheet)?;
     let header = match jv::get(o, "header") {
         Some(Value::Bool(b)) => Some(*b),
         _ => None,
     };
+    if header != Some(false) {
+        fields::skip_titles(&mut t);
+    }
     let list = fields::list(&t, header, &chosen(o));
     let mut fs = check::check(&list);
     check::sort(&mut fs);
@@ -226,12 +230,13 @@ fn map_json(m: &Mapping) -> String {
 
 fn read_json(t: &table::Table, list: &List, fs: &[Finding]) -> String {
     let mut o = format!(
-        "{{\"format\":\"{}\",\"encoding\":\"{}\",\"sheets\":{},\"sheet\":{},\"header\":{},\"columns\":[",
+        "{{\"format\":\"{}\",\"encoding\":\"{}\",\"sheets\":{},\"sheet\":{},\"header\":{},\"header_row\":{},\"columns\":[",
         t.format,
         t.encoding,
         jv::strings(&t.sheets),
         t.sheet,
-        list.header
+        list.header,
+        list.header_row
     );
     for (i, c) in list.columns.iter().enumerate() {
         if i > 0 {

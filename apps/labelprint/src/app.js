@@ -97,6 +97,7 @@ const FORMAT = { xlsx: '엑셀 파일(.xlsx)', xls: '엑셀 파일(.xls)', csv: 
 const ENCODING = { cp949: '한글 완성형(CP949)', 'utf-16le': 'UTF-16', 'utf-16be': 'UTF-16' };
 const TAG = { high: '꼭', medium: '확인', low: '참고' };
 const PRINT_RULES = new Set(['labelprint/overflow', 'labelprint/small-text']);
+const HEADER_TEXT = $('header-text').textContent;
 // made-up names at the addresses of public offices; 윤지우's code lost its leading 0 in Excel
 const SAMPLE = [
   '받는 분\t직함\t소속\t우편번호\t주소\t상세주소',
@@ -181,6 +182,7 @@ function showList() {
   $('sheet').replaceChildren(...m.sheets.map((n, i) => new Option(n, String(i))));
   $('sheet').value = String(m.sheet);
   $('header').checked = m.header;
+  $('header-text').textContent = m.header_row > 1 ? `${m.header_row}행이 제목줄이에요 (받는 분, 주소 같은 열 이름). 그 위 줄은 인쇄하지 않아요` : HEADER_TEXT;
   for (const f of FIELDS) {
     const opts = [new Option('(없음)', '-1')];
     for (const col of m.columns) {

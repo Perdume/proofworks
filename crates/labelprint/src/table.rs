@@ -19,6 +19,8 @@ pub struct Table {
     /// Rows with something in them: (row number as the spreadsheet shows it, from 1; the
     /// text each cell shows, trimmed).
     pub rows: Vec<(usize, Vec<String>)>,
+    /// Columns with somebody else's details, by a row above the headings (`보내는 분`).
+    pub others: Vec<usize>,
 }
 
 /// Biggest input read (bytes).
@@ -192,7 +194,7 @@ fn open_xlsx(bytes: &[u8], sheet: Option<usize>) -> Result<Table, String> {
             Ok(rows)
         },
     )?;
-    Ok(Table { format: "xlsx", sheets: infos.into_iter().map(|s| s.0).collect(), sheet: i, encoding: "", rows })
+    Ok(Table { format: "xlsx", sheets: infos.into_iter().map(|s| s.0).collect(), sheet: i, encoding: "", rows, ..Table::default() })
 }
 
 fn open_xls(bytes: &[u8], sheet: Option<usize>) -> Result<Table, String> {
@@ -216,5 +218,5 @@ fn open_xls(bytes: &[u8], sheet: Option<usize>) -> Result<Table, String> {
             Ok(rows)
         },
     )?;
-    Ok(Table { format: "xls", sheets: infos.into_iter().map(|s| s.0).collect(), sheet: i, encoding: "", rows })
+    Ok(Table { format: "xls", sheets: infos.into_iter().map(|s| s.0).collect(), sheet: i, encoding: "", rows, ..Table::default() })
 }

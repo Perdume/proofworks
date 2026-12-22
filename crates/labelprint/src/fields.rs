@@ -85,6 +85,8 @@ pub struct Column {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct List {
     pub header: bool,
+    /// The row number of the heading row, 0 without one.
+    pub header_row: usize,
     pub columns: Vec<Column>,
     pub mapping: Mapping,
     pub records: Vec<Record>,
@@ -254,13 +256,78 @@ fn share(rows: &[(usize, Vec<String>)], col: usize, test: fn(&str) -> bool) -> f
     vals.iter().filter(|v| test(v)).count() as f32 / vals.len() as f32
 }
 
+fn filled(row: &[String]) -> usize {
+    row.iter().filter(|c| !c.is_empty()).count()
+}
+
+/// What a row names as the heading row: whether the address or the postcode is among it, and
+/// how many columns. (false, 0): it is none, since it holds an address or a postcode, or is
+/// one title over a list of several columns (`wide`).
+fn headings(row: &[String], wide: bool) -> (bool, usize) {
+    let named: Vec<Option<Field>> = row.iter().filter_map(|c| heading_field(c)).collect();
+    let place = named.iter().any(|f| matches!(f, Some(Field::Address1 | Field::Postcode)));
+    // four digits are a year as often as a postcode
+    let listed = row.iter().any(|c| address_like(&bare(c)) || (postcode_like(c) && c.len() > 4));
+    if listed || (wide && filled(row) < 2 && !place) { (false, 0) } else { (place, named.len()) }
+}
+
+/// Whether the list has several columns.
+fn wide(table: &Table) -> bool {
+    table.rows.iter().any(|(_, r)| filled(r) > 1)
+}
+
+/// The columns of somebody else, when the row above the headings says whose they are:
+/// `보내는 분` over 이름 and 주소, then `받는 분` over 이름 and 주소 once more.
+fn others(above: &[String], headings: &[String]) -> Vec<usize> {
+    let theirs = |w: &str| {
+        let w = squash(&bare(w));
+        let w = w.strip_suffix("정보").unwrap_or(&w);
+        ["배송", "배송지"].contains(&w) || (addressee(w) && person(w))
+    };
+    // a cell stands over its column and those after it up to the next one
+    let mut over = "";
+    let whose: Vec<&str> = (0..headings.len())
+        .map(|c| {
+            over = above.get(c).filter(|w| !w.is_empty()).map_or(over, |w| w);
+            over
+        })
+        .collect();
+    let found = (0..headings.len()).any(|c| theirs(whose[c]) && heading_field(&headings[c]) == Some(Some(Field::Address1)));
+    (0..headings.len()).filter(|&c| found && !whose[c].is_empty() && !theirs(whose[c])).collect()
+}
+
+/// Drop what stands above the headings: a title, a date, whose list it is. The heading row
+/// is the one of the top rows that names the address or the postcode, then the most columns,
+/// with no row of the list above it.
+pub fn skip_titles(table: &mut Table) {
+    const TOP: usize = 20;
+    let wide = wide(table);
+    let top = &table.rows[..table.rows.len().min(TOP)];
+    let mut best = (0, (false, 0));
+    for (i, (_, row)) in top.iter().enumerate() {
+        let names = headings(row, wide);
+        // a title may start with a region (서울특별시 중구 한빛초등학교), the list has it in its column
+        let address = row.iter().position(|c| heading_field(c) == Some(Some(Field::Address1)));
+        let listed = |r: &[String]| match address {
+            Some(c) => r.get(c).is_some_and(|a| address_like(a)),
+            None => filled(r) > 1 && r.iter().any(|a| address_like(a)),
+        };
+        if names > best.1 && !top[..i].iter().any(|(_, r)| listed(r)) {
+            best = (i, names);
+        }
+    }
+    if best.0 > 0 {
+        table.others = others(&table.rows[best.0 - 1].1, &table.rows[best.0].1);
+    }
+    table.rows.drain(..best.0);
+}
+
 /// Find the heading row and the mapping. `header`: forced on or off (`None`: decide).
 pub fn detect(table: &Table, header: Option<bool>) -> (bool, Mapping) {
     let first = table.rows.first().map(|(_, r)| r.as_slice()).unwrap_or(&[]);
-    let named: Vec<Option<Option<Field>>> = first.iter().map(|c| heading_field(c)).collect();
-    let looks_heading = named.iter().filter(|f| f.is_some()).count() >= 1
-        && !first.iter().any(|c| postcode_like(c) || address_like(c));
-    let header = header.unwrap_or(looks_heading);
+    let field = |(i, c): (usize, &String)| if table.others.contains(&i) { Some(None) } else { heading_field(c) };
+    let named: Vec<Option<Option<Field>>> = first.iter().enumerate().map(field).collect();
+    let header = header.unwrap_or_else(|| headings(first, wide(table)).1 > 0);
     let mut m = Mapping::default();
     if header {
         // the addressee's: 받는 분 before 보호자 before 학생, 수령인 주소 before 주문자 주소
@@ -378,7 +445,8 @@ pub fn list(table: &Table, header: Option<bool>, chosen: &[(Field, Option<usize>
         }
         mapping.set(f, c);
     }
+    let header_row = table.rows.first().filter(|_| header).map_or(0, |r| r.0);
     let columns = columns(table, header);
     let (records, skipped) = records(table, header, &mapping);
-    List { header, columns, mapping, records, skipped }
+    List { header, header_row, columns, mapping, records, skipped }
 }

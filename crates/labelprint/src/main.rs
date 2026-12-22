@@ -24,7 +24,8 @@ to OUT.html or standard output. layout --json prints where every label and line 
 
 list options:
   --sheet N              read the N-th sheet (from 1)
-  --header yes|no        the first row is, or is not, a heading row
+  --header yes|no        the list has, or has not, a heading row (title rows above it are
+                         left out; default: found)
   --map FIELD=COL,...    columns by number from 1, 0 for none (FIELD: postcode, address,
                          address2, org, name, title); unnamed fields are found
 layout options:
