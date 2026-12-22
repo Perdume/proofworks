@@ -810,7 +810,46 @@ pub(crate) fn json_deep_message(doc: &[u8]) -> String {
     format!("nested {} levels deep, past the {} that Go, Python and JavaScript all read", thousands(jsonguard::nesting(doc)), thousands(jsonguard::NESTING_ALL_READ))
 }
 
+/// The document behind the byte order marks at its start, if it has any.
+pub(crate) fn json_behind_marks(mut doc: &[u8]) -> &[u8] {
+    while let Some(rest) = doc.strip_prefix(b"\xef\xbb\xbf") {
+        doc = rest;
+    }
+    doc
+}
+
+/// The rule's own words, in the form of the other findings: no capital to
+/// start with and no full stop.
+fn json_message(rule: &str) -> String {
+    let sentence = rules::sentence(rule);
+    let mut letters = sentence.trim_end_matches('.').chars();
+    match (letters.next(), letters.clone().next()) {
+        (Some(first), Some(second)) if second.is_lowercase() => first.to_lowercase().chain(letters).collect(),
+        (first, _) => first.into_iter().chain(letters).collect(),
+    }
+}
+
 fn json_file(content: &[u8], show_values: bool) -> Vec<Finding> {
+    use jsonguard::Hazard;
+    // Some readers make text of the bytes in a step of their own, and the
+    // others refuse the file for what that step takes away. What is read
+    // behind a byte order mark is a file like any other.
+    let hazards = jsonguard::hazards(content);
+    let of_the_file = |hazard: Hazard| {
+        let rule = format!("json/{}", rules::name_of(&format!("{hazard:?}")));
+        let (severity, message) = (rules::describe(&rule).0, json_message(&rule));
+        finding(rule, severity, message, Some(1))
+    };
+    if hazards.contains(&Hazard::Utf16OrUtf32) {
+        return vec![of_the_file(Hazard::Utf16OrUtf32)];
+    }
+    if hazards.contains(&Hazard::ByteOrderMark) {
+        let mut findings = json_file(json_behind_marks(content), show_values);
+        findings.push(of_the_file(Hazard::ByteOrderMark));
+        return findings;
+    }
+    // JSONC readers drop a mark too.
+    let content = content.strip_prefix(b"\xef\xbb\xbf").unwrap_or(content);
     let (text, not_utf8) = decoded("json", content);
     let content = text.as_bytes();
     let mut findings = Vec::new();
@@ -842,15 +881,7 @@ fn json_file(content: &[u8], show_values: bool) -> Vec<Finding> {
         let name = format!("{hazard:?}");
         let rule = format!("json/{}", rules::name_of(&name));
         let (severity, _) = rules::describe(&rule);
-        // The rule's own words, in the form of the other findings: no
-        // capital to start with and no full stop.
-        let sentence = rules::sentence(&rule);
-        let mut letters = sentence.trim_end_matches('.').chars();
-        let mut message: String = match (letters.next(), letters.clone().next()) {
-            _ if hazard == jsonguard::Hazard::DeepNesting => json_deep_message(&document),
-            (Some(first), Some(second)) if second.is_lowercase() => first.to_lowercase().chain(letters).collect(),
-            (first, _) => first.into_iter().chain(letters).collect(),
-        };
+        let mut message = if hazard == Hazard::DeepNesting { json_deep_message(&document) } else { json_message(&rule) };
         let place = places.iter().find(|p| p.hazard == name);
         if let Some(place) = place {
             if show_values && !place.token.is_empty() {
@@ -1562,8 +1593,29 @@ mod tests {
         let message = &scan("json", b"[\"\xff\"]", false).unwrap()[0].message;
         assert_eq!(message, "not checked: the file is not UTF-8 text");
         // Bytes that no reader takes as the format stay a note: nothing reads them.
-        assert_eq!(rules_of_bytes("json", b"\xff\xfe{\0}\0"), [("json/invalid".to_string(), Some(1), Severity::Low)]);
+        assert_eq!(rules_of_bytes("json", b"\xff\xfe{\0"), [("json/invalid".to_string(), Some(1), Severity::Low)]);
         assert_eq!(rules_of_bytes("toml", b"\x00\x01\xff = \n"), [("toml/invalid".to_string(), Some(1), Severity::Low)]);
+    }
+
+    #[test]
+    fn json_that_some_readers_decode_first_is_compared() {
+        let mark = |text: &[u8]| [b"\xef\xbb\xbf", text].concat();
+        let found = |rule: &str, line: usize, severity: Severity| (format!("json/{rule}"), Some(line), severity);
+        // Saved by an editor that writes the mark: Python (given the bytes),
+        // fetch and require read the file, and round its numbers or do not.
+        assert_eq!(rules_of_bytes("json", &mark(b"{\n \"id\": 9007199254740993}")), [found("byte-order-mark", 1, Severity::Medium), found("unsafe-integer", 2, Severity::High)]);
+        assert_eq!(rules_of_bytes("json", &mark(b"{\"a\": 1}")), [found("byte-order-mark", 1, Severity::Medium)]);
+        assert_eq!(rules_of_bytes("json", &mark(b"[1,\n\"caf\xe9\"]")), [found("byte-order-mark", 1, Severity::Medium), found("not-checked", 2, Severity::Medium)]);
+        // A JSONC reader drops the mark as well: the values are compared as
+        // without it, and strict parsers refuse the file for its comments.
+        assert_eq!(rules_of_bytes("json", &mark(b"{ // c\n \"id\": 9007199254740993,\n}")), [found("not-strict", 1, Severity::Low), found("unsafe-integer", 2, Severity::High)]);
+        assert_eq!(rules_of_bytes("json", &mark(b"{oops}")), [found("invalid", 1, Severity::Low)]);
+        // Python alone reads UTF-16 and UTF-32.
+        assert_eq!(rules_of_bytes("json", b"\xff\xfe{\0}\0"), [found("utf16-or-utf32", 1, Severity::Medium)]);
+        assert_eq!(rules_of_bytes("json", b"[\x001\0]\0"), [found("utf16-or-utf32", 1, Severity::Medium)]);
+        for rule in ["json/byte-order-mark", "json/utf16-or-utf32"] {
+            assert!(explain(rule).is_some_and(|e| e.severity == Some(Severity::Medium)), "{rule}");
+        }
     }
 
     #[test]

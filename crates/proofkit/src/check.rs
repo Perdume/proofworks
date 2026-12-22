@@ -375,7 +375,8 @@ fn percent(input: &[u8]) -> Result<Report, String> {
 // ---- json --------------------------------------------------------------------
 
 fn json(input: &[u8]) -> Result<Report, String> {
-    use crate::scan::{json_deep_message, json_reading, JsonReading};
+    use crate::scan::{json_behind_marks, json_deep_message, json_reading, JsonReading};
+    use jsonguard::Hazard;
     // Text that is not UTF-8 is read as the readers that decode it anyway
     // read it, with U+FFFD where a byte is wrong.
     let text = String::from_utf8_lossy(input);
@@ -393,8 +394,24 @@ fn json(input: &[u8]) -> Result<Report, String> {
     // is a hazard of the engine's (json/deep-nesting).
     match json_reading(text.as_bytes()) {
         JsonReading::Invalid(_) => {
-            report.verdict = Verdict::Rejected;
-            report.summary = "Not valid JSON (RFC 8259).".to_string();
+            // Not JSON as it stands. Some readers may decode it first.
+            let hazards = jsonguard::hazards(input);
+            if hazards.contains(&Hazard::ByteOrderMark) {
+                // What they read then is a document like any other.
+                for behind in json(json_behind_marks(input))?.findings {
+                    report.push(behind);
+                }
+                report.push(finding("json", "ByteOrderMark", None));
+                report.verdict = Verdict::Divergent;
+                report.summary = "Some readers drop the byte order mark at its start and read what follows, others refuse the document.".to_string();
+            } else if hazards.contains(&Hazard::Utf16OrUtf32) {
+                report.push(finding("json", "Utf16OrUtf32", None));
+                report.verdict = Verdict::Divergent;
+                report.summary = "Python's json module decodes these bytes as UTF-16 or UTF-32 and reads JSON from them; Go and JavaScript do not.".to_string();
+            } else {
+                report.verdict = Verdict::Rejected;
+                report.summary = "Not valid JSON (RFC 8259).".to_string();
+            }
         }
         JsonReading::Strict | JsonReading::PythonOnly if !utf8 => not_checked(
             &mut report,
@@ -403,7 +420,7 @@ fn json(input: &[u8]) -> Result<Report, String> {
         ),
         JsonReading::Strict => {
             for hazard in jsonguard::hazards(input) {
-                let message = (hazard == jsonguard::Hazard::DeepNesting).then(|| json_deep_message(input));
+                let message = (hazard == Hazard::DeepNesting).then(|| json_deep_message(input));
                 report.push(finding("json", &format!("{hazard:?}"), message));
             }
             if disagrees(&report) {
@@ -981,6 +998,42 @@ mod tests {
         // A wrong byte outside a string: nobody reads that.
         assert_eq!(check("json", b"[1,\xff2]").unwrap().verdict, Verdict::Rejected);
         assert_eq!(check("json", b"\xff").unwrap().verdict, Verdict::Rejected);
+    }
+
+    #[test]
+    fn json_that_some_readers_decode_first_is_divergent() {
+        let mark = |document: &[u8]| [b"\xef\xbb\xbf", document].concat();
+        let utf16 = |text: &str| text.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
+        for (document, rules) in [
+            // Python's json (given the bytes), fetch and require drop the
+            // mark; Go and JSON.parse of the decoded text refuse the document.
+            (mark(b"{\"id\": 9007199254740993}"), &["json/unsafe-integer", "json/byte-order-mark"][..]),
+            (mark(b"{\"a\": 1}"), &["json/byte-order-mark"]),
+            (mark(b"[NaN]"), &["json/nan-infinity-literal", "json/byte-order-mark"]),
+            // Two marks: fetch in Node still reads what follows.
+            (mark(&mark(b"1")), &["json/byte-order-mark"]),
+            // And a wrong byte in a string, which Node reads as U+FFFD.
+            (mark(b"[\"caf\xe9\"]"), &["json/not-checked", "json/byte-order-mark"]),
+            // Python's json decodes UTF-16 and UTF-32, with a mark of theirs or without.
+            (utf16("{\"id\": 9007199254740993}"), &["json/utf16-or-utf32"]),
+            (utf16("\u{feff}{\"a\": \"caf\u{e9}\"}"), &["json/utf16-or-utf32"]),
+            ("[1]".chars().flat_map(|c| (c as u32).to_be_bytes()).collect(), &["json/utf16-or-utf32"]),
+        ] {
+            let report = check("json", &document).unwrap();
+            assert_eq!((report.verdict, rules_of(&report)), (Verdict::Divergent, rules.to_vec()), "{document:x?}");
+            assert!(report.canonical.is_none());
+            assert!(report.fails(Severity::Medium));
+            for finding in &report.findings {
+                assert!(rules::find(&finding.rule).is_some(), "{} has no entry in rules.rs", finding.rule);
+            }
+        }
+        // What nobody reads stays rejected: no JSON behind the mark, three
+        // marks, NaN behind two (fetch refuses it), or bytes that Python,
+        // the one that takes NaN, cannot decode.
+        for document in [mark(b"{oops}"), mark(b""), mark(&mark(&mark(b"1"))), mark(&mark(b"[NaN]")), mark(b"[NaN,\"\xe9\"]"), utf16("{oops}"), b"\xff\xfe1".to_vec()] {
+            let report = check("json", &document).unwrap();
+            assert_eq!((report.verdict, rules_of(&report)), (Verdict::Rejected, vec![]), "{document:x?}");
+        }
     }
 
     #[test]

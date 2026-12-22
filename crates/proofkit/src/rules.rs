@@ -517,7 +517,7 @@ pub const RULES: &[Rule] = &[
         id: "json/unsafe-integer",
         severity: High,
         title: "An integer beyond the exact range of a 64-bit float",
-        detail: "Python keeps every digit; JavaScript and Go (when decoding into float64 or interface{}) round to the nearest representable number. Identifiers and amounts above 2^53 change value between services.",
+        detail: "Python keeps every digit; JavaScript and Go (when decoding into float64 or interface{}) round to the nearest representable number. Identifiers and amounts above 2^53 change value between services. Beyond about 1.8e308 there is no such number: Go returns an error and JavaScript reads Infinity, and Python in turn refuses an integer of more than 4,300 digits.",
     },
     Rule {
         id: "json/overflow",
@@ -540,14 +540,26 @@ pub const RULES: &[Rule] = &[
     Rule {
         id: "json/negative-zero",
         severity: Low,
-        title: "Negative zero",
-        detail: "Go's float64 keeps the sign (-0); Python reads the integer 0 for \"-0\", and JavaScript prints it as 0. Re-serialized documents and signatures over them differ.",
+        title: "Negative zero written as an integer",
+        detail: "Go and JavaScript read \"-0\" as negative zero, Python as the integer 0, which has no sign. Written out again it is -0 from Go and 0 from Python and JavaScript, so re-serialized documents and signatures over them differ. (\"-0.0\" is a float to Python as well, and all three read negative zero.)",
     },
     Rule {
         id: "json/deep-nesting",
         severity: Medium,
         title: "Nested deeper than Go, Python and JavaScript all read",
         detail: "JSON sets no limit on nesting and lets every parser set its own (RFC 8259, section 9), and they differ. Measured for this rule: CPython 3.13 on Linux reads 9,998 levels of arrays and objects and raises RecursionError at the next, Go 1.24 reads 10,000 and refuses the next (\"exceeded max depth\"), and Node 22 read 50,000,000. Past 9,998 levels a document is valid JSON that one service reads and the next one refuses. Another Python stops elsewhere: near 3,000 levels on Windows, at 995 in CPython 3.11, and from 3.14 on where the stack runs out (3.14.6 read about 40,000 levels with 8 MiB of it and about 4,800 with 1 MiB). So a document meant for every reader should stay far below that line, and code that reads JSON from outside should refuse a document deeper than it needs before parsing it.",
+    },
+    Rule {
+        id: "json/byte-order-mark",
+        severity: Medium,
+        title: "A byte order mark before the document",
+        detail: "Python's json (given the bytes), Response.json and Node's require drop it and read the document; Go and JSON.parse refuse it. RFC 8259 (section 8.1) allows a parser either and tells writers not to put a mark there. In detail: json.loads of the bytes, Response.json in fetch, JSON.parse after a TextDecoder and require of a .json file read the document, and encoding/json, JSON.parse of buffer.toString() and json.loads of a str do not. Of two marks Response.json drops both, and it is the only one to read such a document. Editors and exports on Windows write the mark: save the file as UTF-8 without it.",
+    },
+    Rule {
+        id: "json/utf16-or-utf32",
+        severity: Medium,
+        title: "JSON in UTF-16 or UTF-32",
+        detail: "Python's json, given the bytes, recognises the encoding and reads the document; Go and JavaScript take the bytes for UTF-8, where they are not JSON. Python goes by the byte order mark of UTF-16 or UTF-32, or by which of the first four bytes are zero. (Of a bare number, Go's json.Decoder reads the first digit and looks no further.) The values were not compared, as nobody else reads them. JSON that leaves one system for another is UTF-8 (RFC 8259, section 8.1): convert the file.",
     },
     // ---- query -------------------------------------------------------------
     Rule {

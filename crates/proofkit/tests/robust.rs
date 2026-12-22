@@ -8,7 +8,7 @@
 
 use proofkit::check::{check, KINDS};
 use proofkit::json;
-use proofkit::report::{Severity, Verdict};
+use proofkit::report::{Finding, Severity, Verdict};
 
 struct Rng(u64);
 
@@ -371,6 +371,43 @@ fn any_file_gives_printable_findings_and_valid_reports() {
     println!("robustness: {total} hostile files across {} kinds: no panic, every finding explained, printable text, valid JSON and SARIF", FILE_KINDS.len());
 }
 
+/// Some readers drop a byte order mark and read what follows, so what they
+/// part on there is reported behind a mark as without one, and the mark on top
+/// of it. A document that nobody reads gains nothing by a mark.
+#[test]
+fn a_byte_order_mark_adds_a_finding_and_hides_none() {
+    let example = KINDS.iter().find(|k| k.name == "json").expect("the json kind").example;
+    // The findings without the mark's own, and the lines that one names.
+    let split = |findings: &[Finding]| -> (Vec<(Option<usize>, String, String)>, Vec<Option<usize>>) {
+        let (marks, others): (Vec<&Finding>, Vec<&Finding>) = findings.iter().partition(|f| f.rule == "json/byte-order-mark");
+        let mut others: Vec<_> = others.iter().map(|f| (f.line, f.rule.clone(), f.message.clone())).collect();
+        others.sort();
+        (others, marks.iter().map(|f| f.line).collect())
+    };
+    let (mut read, mut unread) = (0, 0);
+    for plain in inputs("json", example, 24000).into_iter().chain(files("json", 3000)) {
+        // A mark of UTF-8 belongs to text in UTF-8, not to UTF-16.
+        if core::str::from_utf8(&plain).is_err() || plain.contains(&0) {
+            continue;
+        }
+        let marked = [b"\xef\xbb\xbf", plain.as_slice()].concat();
+        let shown = String::from_utf8_lossy(&plain);
+        let (value, value_marked) = (check("json", &plain).unwrap(), check("json", &marked).unwrap());
+        let somebody_reads_it = value.verdict != Verdict::Rejected;
+        assert_eq!(split(&value_marked.findings), (split(&value.findings).0, vec![None; usize::from(somebody_reads_it)]), "check json {shown:?}");
+        assert_eq!(value_marked.verdict, if somebody_reads_it { Verdict::Divergent } else { Verdict::Rejected }, "check json {shown:?}");
+        let (file, file_marked) = (scan::scan("json", &plain, true).unwrap(), scan::scan("json", &marked, true).unwrap());
+        assert_eq!(split(&file_marked), (split(&file).0, vec![Some(1); usize::from(somebody_reads_it)]), "scan {shown:?}");
+        if somebody_reads_it {
+            read += 1;
+        } else {
+            unread += 1;
+        }
+    }
+    assert!(read > 1000 && unread > 1000, "too few documents exercised: {read} read, {unread} not");
+    println!("robustness: {} JSON documents behind a byte order mark: the findings are those without it, and the mark for the {read} that somebody reads", read + unread);
+}
+
 #[test]
 fn a_file_finding_is_the_engines_finding() {
     let (mut total, mut compared, mut inside) = (0, 0, 0);
@@ -480,7 +517,7 @@ fn values_do_not_reach_a_report_unless_asked_for() {
             csv.push_str(&format!("{row},{cell}\r\n"));
         }
         let number = format!("9007199254740993{}", 1000 + rng.below(9000));
-        let json = format!("{{\"id\": {number}, \"text\": \"{MARK}\\ud83d\", \"zero\": -0.0{}}}", if rng.below(2) == 0 { ", \"n\": NaN" } else { "" });
+        let json = format!("{{\"id\": {number}, \"text\": \"{MARK}\\ud83d\", \"zero\": -0{}}}", if rng.below(2) == 0 { ", \"n\": NaN" } else { "" });
         let git = format!("[remote \"o\"]\n\turl = https://user:{MARK}@example.com/x.git\n[credential]\n\thelper = store --file {MARK}\n[user]\n\ttoken = {MARK} ; c\n");
         for (kind, file, secret) in [("env", env.as_str(), MARK), ("csv", csv.as_str(), MARK), ("json", json.as_str(), MARK), ("json", json.as_str(), &number[10..]), ("gitconfig", git.as_str(), MARK)] {
             let found = scan::scan(kind, file.as_bytes(), false).expect("a known kind");

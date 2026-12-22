@@ -103,9 +103,14 @@ fn json_is_accepted_by_whom_the_reports_say() {
         // that Python and Node read as infinity: the engine's overflow rule.
         let report = check("json", &doc).expect("json takes any bytes");
         let has = |rule: &str| report.findings.iter().any(|f| f.rule == rule);
+        // The corpus gave Python and Node the text, where a byte order mark
+        // is one more character and nobody reads the document. These rules
+        // are about the readers that are given the bytes.
+        let decoded_first = |rule: &str| rule == "json/byte-order-mark" || rule == "json/utf16-or-utf32";
         let says = match report.verdict {
             Verdict::Rejected => (false, false, false),
             Verdict::Consistent => (true, true, true),
+            Verdict::Divergent if report.findings.iter().any(|f| decoded_first(&f.rule)) => (false, false, false),
             Verdict::Divergent if has("json/nan-infinity-literal") => (true, false, false),
             Verdict::Divergent => (true, !has("json/overflow"), true),
             Verdict::NotChecked => panic!("{shown:?}: not checked, and the corpus has nothing the engine cannot read"),
@@ -118,7 +123,7 @@ fn json_is_accepted_by_whom_the_reports_say() {
         let findings = scan::scan("json", &doc, false).expect("a known kind");
         let found = |rule: &str| findings.iter().any(|f| f.rule == rule);
         assert!(!found("json/not-checked"), "scan {shown:?}: not checked");
-        let says = if found("json/invalid") || found("json/not-strict") {
+        let says = if found("json/invalid") || found("json/not-strict") || findings.iter().any(|f| decoded_first(&f.rule)) {
             (false, false, false)
         } else if found("json/nan-infinity-literal") {
             (true, false, false)

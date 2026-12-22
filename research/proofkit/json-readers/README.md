@@ -55,6 +55,7 @@ that read it do not read the same string. Outside a string all refuse.
 **A byte order mark.** Refused by Go, by `JSON.parse` of a string that still has it, and by
 Python's `json.loads` of a `str`. Read by Python's `json.loads` of the bytes, by
 `Response.json`, by `require` of a `.json` file and by a `TextDecoder`, which all drop the
-mark while decoding. The engine has no rule for this yet: `scan` reports such a file as
-`json/invalid` (not strict JSON), which is true of the parsers and says nothing about the
-readers that decode first.
+mark while decoding. `check json` and `scan` report such a document as
+`json/byte-order-mark`, with whatever the readers part on in the JSON after the mark, and
+one in UTF-16 or UTF-32, which Python's `json.loads` of the bytes alone reads, as
+`json/utf16-or-utf32` (measured in [`research/round17/json/bytes`](../../round17/json/bytes)).
