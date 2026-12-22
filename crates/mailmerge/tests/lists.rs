@@ -1,5 +1,7 @@
 //! Lists as people keep them: two columns of phone numbers, attendance dates in the header
-//! row, people without a number.
+//! row, people without a number, rows hidden by a filter.
+
+use std::collections::BTreeSet;
 
 use mailmerge::json::{self, Json};
 use mailmerge::{read, wasm};
@@ -115,4 +117,80 @@ fn people_without_a_number_are_not_the_heading() {
     let l = j.get("list").unwrap();
     assert_eq!(l.get("header_row").and_then(Json::as_usize), Some(1));
     assert_eq!(l.get("header_sure").and_then(Json::as_bool), Some(false));
+}
+
+/// An `.xlsx` with one sheet; `rows` are the sheet's rows, `hidden` the ones Excel hides.
+fn workbook(rows: &[&[&str]], hidden: &[usize]) -> Vec<u8> {
+    const NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const REL: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
+    let mut data = String::new();
+    for (i, r) in rows.iter().enumerate() {
+        let n = i + 1;
+        let off = if hidden.contains(&n) { " hidden=\"1\"" } else { "" };
+        data.push_str(&format!("<row r=\"{n}\"{off}>"));
+        for (c, v) in r.iter().enumerate() {
+            let col = read::col_letters(c);
+            data.push_str(&format!("<c r=\"{col}{n}\" t=\"inlineStr\"><is><t>{v}</t></is></c>"));
+        }
+        data.push_str("</row>");
+    }
+    let parts = [
+        (
+            "_rels/.rels",
+            format!(
+                "<Relationships xmlns=\"{REL}\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+            ),
+        ),
+        (
+            "xl/workbook.xml",
+            format!(
+                "<workbook xmlns=\"{NS}\" xmlns:r=\"{R}\"><sheets><sheet name=\"명단\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+            ),
+        ),
+        (
+            "xl/_rels/workbook.xml.rels",
+            format!(
+                "<Relationships xmlns=\"{REL}\"><Relationship Id=\"rId1\" Type=\"{R}/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"
+            ),
+        ),
+        (
+            "xl/worksheets/sheet1.xml",
+            format!(
+                "<worksheet xmlns=\"{NS}\"><sheetData>{data}</sheetData><autoFilter ref=\"A1:C{}\"/></worksheet>",
+                rows.len()
+            ),
+        ),
+    ];
+    let mut z = zipkit::write::Writer::new();
+    for (name, xml) in &parts {
+        z.add_file(name.as_bytes(), xml.as_bytes(), &Default::default()).unwrap();
+    }
+    z.finish(b"")
+}
+
+const CLASS: &[&[&str]] = &[
+    &["이름", "휴대폰", "반"],
+    &["김민수", "010-1111-2222", "1반"],
+    &["이서연", "010-3333-4444", "2반"],
+    &["박지호", "010-5555-6666", "1반"],
+    &["정다솔", "010-7777-8888", "2반"],
+];
+
+fn lines_with(j: &Json, rule: &str) -> BTreeSet<usize> {
+    let rule = format!("mailmerge/{rule}");
+    let has = |m: &Json| arr(m, "notes").iter().any(|n| get(n, "rule") == rule);
+    arr(j, "messages").iter().filter(|m| has(m)).filter_map(|m| m.get("line").and_then(Json::as_usize)).collect()
+}
+
+#[test]
+fn rows_a_filter_hides_are_pointed_out() {
+    let (j, _) = report("명단.xlsx", &workbook(CLASS, &[3, 5]), r#"{"template":"{이름}님"}"#);
+    assert_eq!(arr(&j, "messages").len(), 4);
+    let (severity, message) = finding(&j, "hidden-row").expect("hidden rows are not pointed out");
+    assert_eq!(severity, "high");
+    assert!(message.contains("2명") && message.contains("3, 5행"), "{message}");
+    assert_eq!(lines_with(&j, "hidden-row"), BTreeSet::from([3, 5]));
+    let (j, _) = report("명단.xlsx", &workbook(CLASS, &[]), r#"{"template":"{이름}님"}"#);
+    assert_eq!(findings(&j), []);
 }

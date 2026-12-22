@@ -6,7 +6,7 @@
 //! number formatted `000-0000-0000`): that is the text the message should carry.
 
 use crate::recipient::{Phone, check_email, check_phone};
-use crate::{csv, template};
+use crate::{csv, hidden, template};
 
 /// Largest list file accepted.
 pub const MAX_INPUT: usize = 100 << 20;
@@ -22,6 +22,8 @@ pub struct Sheet {
     /// Hidden in Excel's tab bar.
     pub hidden: bool,
     pub grid: Vec<Vec<String>>,
+    /// The rows of `grid` Excel does not show: left out by a filter, or hidden by hand.
+    pub hidden_rows: Vec<usize>,
 }
 
 /// A list file as read.
@@ -107,7 +109,7 @@ pub fn read_pasted(text: &str) -> Book {
         name: String::from("붙여 넣은 표"),
         kind: "text",
         encoding: Some("utf-8"),
-        sheets: vec![Sheet { name: String::from("붙여 넣은 표"), hidden: false, grid }],
+        sheets: vec![Sheet { name: String::from("붙여 넣은 표"), grid, ..Sheet::default() }],
     }
 }
 
@@ -126,7 +128,7 @@ fn read_text(name: &str, bytes: &[u8]) -> Book {
             hanenc::Encoding::Ascii => "utf-8",
             e => e.name(),
         }),
-        sheets: vec![Sheet { name: String::from(stem(name)), hidden: false, grid }],
+        sheets: vec![Sheet { name: String::from(stem(name)), grid, ..Sheet::default() }],
     }
 }
 
@@ -152,6 +154,7 @@ fn read_xls(name: &str, bytes: &[u8]) -> Result<Book, Problem> {
             name: info.name.clone(),
             hidden: info.state != xlslegacy::SheetState::Visible,
             grid: grid_of(&rows),
+            hidden_rows: hidden::xls(bytes, info.index),
         });
     }
     if sheets.is_empty() {
@@ -200,6 +203,7 @@ fn read_xlsx(name: &str, bytes: &[u8]) -> Result<Book, Problem> {
             name: info.name.clone(),
             hidden: info.state != xlsxread::SheetState::Visible,
             grid: grid_of(&rows),
+            hidden_rows: wb.sheet_part(info.index).and_then(get).map(hidden::xlsx).unwrap_or_default(),
         });
     }
     if sheets.is_empty() {
@@ -340,6 +344,8 @@ pub struct List {
     /// Rows below the header that have any value: (1-based sheet row, cells padded to the
     /// columns).
     pub rows: Vec<(usize, Vec<String>)>,
+    /// The sheet rows (1-based) of `rows` that Excel does not show, in order.
+    pub hidden: Vec<usize>,
 }
 
 /// The first visible sheet, or the first.
@@ -374,7 +380,7 @@ pub fn list(book: &Book, sheet: Option<usize>, header_row: Option<usize>) -> Lis
         }
         columns.push(name);
     }
-    let rows = sh
+    let rows: Vec<(usize, Vec<String>)> = sh
         .grid
         .iter()
         .enumerate()
@@ -386,7 +392,9 @@ pub fn list(book: &Book, sheet: Option<usize>, header_row: Option<usize>) -> Lis
             (i + 1, cells)
         })
         .collect();
-    List { sheet: si, header_row: hr, header_sure: sure, columns, rows }
+    let listed = |line: &usize| rows.binary_search_by_key(line, |r| r.0).is_ok();
+    let hidden = sh.hidden_rows.iter().map(|r| r + 1).filter(listed).collect();
+    List { sheet: si, header_row: hr, header_sure: sure, columns, rows, hidden }
 }
 
 #[cfg(test)]
@@ -450,13 +458,15 @@ mod tests {
             encoding: Some("utf-8"),
             sheets: vec![Sheet {
                 name: String::from("a"),
-                hidden: false,
                 grid: g(&[&["이름", "", "이름", "x"], &["가", "1"], &[], &["나", "", "", "", "끝"]]),
+                hidden_rows: vec![2, 3, 7],
+                ..Sheet::default()
             }],
         };
         let l = list(&book, None, None);
         assert_eq!(l.columns, ["이름", "B열", "이름 (2)", "x", "E열"]);
         assert_eq!(l.rows.iter().map(|r| r.0).collect::<Vec<_>>(), [2, 4]);
+        assert_eq!(l.hidden, [4]);
         assert_eq!(l.rows[0].1.len(), 5);
         assert_eq!(col_letters(27), "AB");
         assert_eq!(stem("C:\\자료\\명단.xlsx"), "명단");

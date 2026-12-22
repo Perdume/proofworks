@@ -28,6 +28,7 @@
 #![deny(unsafe_code)]
 
 pub mod csv;
+pub mod hidden;
 pub mod json;
 pub mod measure;
 pub mod particle;
@@ -188,6 +189,7 @@ checks! {
     ManyRecipientColumns "many-recipient-columns" High "받는 사람으로 쓸 수 있는 열이 여러 개라 하나를 골라야 해요";
     NoRecipientColumn "no-recipient-column" Medium "받는 사람 번호(주소)가 든 열을 찾지 못해 확인하지 않았어요";
     NoField "no-field" Low "문구에 {열 이름}이 없어 모두 같은 문구를 받아요";
+    HiddenRow "hidden-row" High "엑셀에서 숨기거나 필터로 거른 줄인데 명단에 들어 있어요. 빼려면 보이는 줄만 복사해 붙여 넣어 주세요";
     EmptyValue "empty-value" High "칸이 비어 있어 문구에 빈자리가 생겨요";
     Emoji "emoji" High "이모지가 있어 문자가 가지 않아요";
     Unencodable "unencodable" High "문자로 보낼 수 없는 글자가 있어요";
@@ -520,6 +522,9 @@ pub fn merge(list: &List, opts: &Options) -> Merged {
     let mut messages = Vec::with_capacity(list.rows.len());
     for (index, (line, row)) in list.rows.iter().enumerate() {
         let mut notes = Vec::new();
+        if list.hidden.binary_search(line).is_ok() {
+            notes.push(Note::new(Check::HiddenRow, "엑셀에 안 보이는 줄이에요"));
+        }
         let text = render(&tpl, &tcols, row, opts.fix_josa, &mut notes);
         let subject = render(&subj, &scols, row, opts.fix_josa, &mut notes);
         let (mut to, mut to_ok, mut key) = (String::new(), false, None);
