@@ -7,12 +7,12 @@ the page [`apps/mailmerge`](../../apps/mailmerge).
 
 | file | what |
 |---|---|
-| [`make_fixtures.py`](make_fixtures.py) | writes `crates/mailmerge/tests/data`: seven lists (an `.xlsx` with a hidden first sheet, a title and a blank row above the header, amounts and dates formatted; a CP949 CSV; UTF-16LE tab text with BOM; a UTF-8 BOM CSV for e-mail; an HTML table in CP949 saved as `.xls`; long notices; particles after numbers, Latin words, Hanja, brackets and quotes), each with `opts.json`, and the expected messages (`expect.tsv`) and findings (`expect.json`) computed by its own implementation of the rules. `make verify-full.mailmerge` checks that it reproduces the committed bundle byte for byte (openpyxl 3.1.5; fixed timestamps). |
+| [`make_fixtures.py`](make_fixtures.py) | writes `crates/mailmerge/tests/data`: seven lists (an `.xlsx` with a hidden first sheet, a title and a blank row above the header, amounts and dates formatted; a CP949 CSV; UTF-16LE tab text with BOM; a UTF-8 BOM CSV for e-mail; an HTML table in CP949 saved as `.xls`; long notices; particles after numbers, dates, times, Latin words, Hanja, brackets and quotes), each with `opts.json`, and the expected messages (`expect.tsv`) and findings (`expect.json`) computed by its own implementation of the rules. `make verify-full.mailmerge` checks that it reproduces the committed bundle byte for byte (openpyxl 3.1.5; fixed timestamps). |
 | [`open_outputs.py`](open_outputs.py) | the verify-full oracle: the CLI writes every scenario's `.xlsx` and CSV; openpyxl, LibreOffice (headless, the sheet as shown) and Python's `csv` read them back and must give `expect.tsv`; byte counts are compared with Python's `cp949` codec. |
 
 The expected values do not come from running mailmerge. The generator reads numbers in
-Sino-Korean by four-digit groups (만 억 조 경) to find the last sound, takes a syllable's final
-consonant from its code point, counts bytes and tells CP949 from KS X 1001 with Python's
+Sino-Korean by four-digit groups (만 억 조 경) to find the last sound, tells dates and times by
+patterns, takes a syllable's final consonant from its code point, counts bytes and tells CP949 from KS X 1001 with Python's
 `cp949` and `euc_kr` codecs (`똠` is 2 bytes in the first and an 8-byte jamo sequence in the
 second), and checks addresses with the WHATWG pattern. The Rust unit tests separately compare
 every Hangul syllable with all 14 particle pairs against `hangulkit::josa_pick`, and the

@@ -14,9 +14,12 @@ running mailmerge:
 
   particles  the last sound of the value: a Hangul syllable's final consonant; a number
              read in Sino-Korean words (groups of four digits: 만 억 조 경; decimals and
-             numbers after "digit-" or with a leading zero read digit by digit); an
-             upper-case Latin word by its last letter's name; anything else is unknown and
-             gets both forms, 이(가), with a josa-guess note
+             numbers after "digit-" or with a leading zero read digit by digit); a date by
+             일, a time by 분, 시 or 초; upper-case Latin letters by the last one's name;
+             the word before a remark in brackets, or the word brackets hold when none
+             stands before them or a space sets [ ] off. Anything else (a year and month,
+             eight digits that make a date, a unit after a number, capitals that can be
+             spoken as words) is unknown and gets both forms, 이(가), with a josa-guess note
   bytes      Python's cp949 codec (each non-ASCII character 2 bytes), checked against the
              plain rule "ASCII 1, anything else 2" that is used for characters CP949 lacks
   KS X 1001  a syllable the cp949 codec holds in 2 bytes but the euc_kr codec only as an
@@ -87,21 +90,36 @@ def integer_tail(digits):
     return 'C'
 
 
+BRACKETED = re.compile(r'(?P<word>[^\n]*?)(?P<gap>\s*)(?:[(（](?P<round>[^()（）]*)[)）]|[\[【〔](?P<other>[^\[\]【】〔〕]*)[\]】〕])')
+MONTH, DAY = r'(?:0?[1-9]|1[0-2])', r'(?:0?[1-9]|[12][0-9]|3[01])'
+DATE = re.compile(rf'(?<![0-9])(?:(?:19|20)[0-9][0-9]([-/]){MONTH}\1{DAY}|(?:19|20)[0-9][0-9]\. ?{MONTH}\. ?{DAY}\.?'
+                  rf'|[0-9][0-9]([-/.])(?:0[1-9]|1[0-2])\2(?:0[1-9]|[12][0-9]|3[01])|{MONTH}\. ?{DAY}\.)$'
+                  rf'|(?<![0-9/]){MONTH}/{DAY}$')
+MAYBE_DATE = re.compile(rf'(?<![0-9])(?:19|20)[0-9][0-9](?:[-/.]{MONTH}|(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01]))$')
+TIME = re.compile(r'(?<![0-9:])(?:[01]?[0-9]|2[0-4]):([0-5][0-9])(?::([0-5][0-9]))?$')
+
+
 def tail(text):
     s = text.rstrip()
     while s and s[-1] in QUOTES:
         s = s[:-1].rstrip()
-    if s and s[-1] in CLOSE:
-        i = s.rfind(CLOSE[s[-1]])
-        if i > 0 and s[:i].strip():
-            s = s[:i].rstrip()
-        elif i >= 0:
-            s = s[i + 1:-1].rstrip()
+    m = BRACKETED.fullmatch(s.rsplit('\n', 1)[-1])
+    if m:
+        named = m['word'] and m['word'][-1] not in ':,-–—·'
+        remark = m['round'] is not None or not m['gap']
+        s = m['word'] if named and remark else (m['round'] or m['other'] or '').rstrip()
     if not s:
         return None
     t = syllable_tail(s[-1])
     if t:
         return t
+    if DATE.search(s):
+        return 'R'  # 일
+    m = TIME.search(s)
+    if m:
+        return 'V' if (m[2] or '00') != '00' or m[1] == '00' else 'C'  # 초, 시, 분
+    if MAYBE_DATE.search(s):
+        return None
     m = re.search(r'[0-9][0-9,.]*$', s)
     if m and s[-1].isdigit():
         run, before = m.group(0), s[:m.start()]
@@ -111,19 +129,22 @@ def tail(text):
         if (before.endswith('-') and before[:-1][-1:].isdigit()) or (len(plain) > 1 and plain[0] == '0'):
             return DIGIT_TAIL[run[-1]]
         return integer_tail(plain)
-    m = re.search(r'[A-Za-z]+$', s)
-    if m and m.group(0).isupper():
-        last = m.group(0)[-1]
-        return 'R' if last in 'LR' else 'C' if last in 'MN' else 'V'
+    m = re.search(r'(?<![A-Za-z0-9])[A-Z]+$', s)
+    if m:
+        words = re.search(r'(?:(?<![A-Za-z0-9])[A-Z]+ )*[A-Z]+$', s).group(0).split()
+        spoken = [bool(re.search('[AEIOUY]', w)) for w in words]
+        if any(v and len(w) > 3 for v, w in zip(spoken, words)) or len(words) > 1 and all(spoken):
+            return None
+        return 'R' if s[-1] in 'LR' else 'C' if s[-1] in 'MN' else 'V'
     return None
 
 
 # written notation -> (after a consonant, after a vowel, both)
 NOTATIONS = {
-    '이/가': ('이', '가', '이(가)'), '가/이': ('이', '가', '이(가)'),
-    '을/를': ('을', '를', '을(를)'), '를/을': ('을', '를', '을(를)'),
-    '은/는': ('은', '는', '은(는)'), '는/은': ('은', '는', '은(는)'),
-    '과/와': ('과', '와', '과(와)'), '와/과': ('과', '와', '과(와)'),
+    '이/가': ('이', '가', '이(가)'), '가/이': ('이', '가', '이(가)'), '(이)가': ('이', '가', '이(가)'),
+    '을/를': ('을', '를', '을(를)'), '를/을': ('을', '를', '을(를)'), '(을)를': ('을', '를', '을(를)'),
+    '은/는': ('은', '는', '은(는)'), '는/은': ('은', '는', '은(는)'), '(은)는': ('은', '는', '은(는)'),
+    '과/와': ('과', '와', '과(와)'), '와/과': ('과', '와', '과(와)'), '(와)과': ('과', '와', '과(와)'),
     '(으)로': ('으로', '로', '(으)로'), '으로/로': ('으로', '로', '(으)로'),
     '(이)나': ('이나', '나', '(이)나'), '아/야': ('아', '야', '아(야)'),
 }
@@ -491,13 +512,18 @@ def notice():
 
 
 def numbers():
-    """Particles after numbers, Latin letters, Hanja, brackets and quotes."""
+    """Particles after numbers, dates, times, Latin letters, Hanja, brackets and quotes; the
+    four commonest pairs in the bracket notation too."""
     vals = ['3', '2', '10', '1', '3.5', '100000000', '1000000000000', '50,000', '1,234', '0',
             '010-1234-5670', 'Smith', 'KT', 'URL', 'iPhone', '金', '김민수(3반)', '(주)한빛',
-            '‘사과’', '한별', '한솔', '민수']
+            '‘사과’', '한별', '한솔', '민수',
+            '2026-03-05', '2026. 3. 5.(목)', '26-12-20', '3/5', '15/20', '2026-13-05', '2026-12', '20260305',
+            '14:05', '14:00', '14:05:30', '3/5 14:30', 'NAVER', 'SAMSUNG', 'KIM MIN SUK', 'LG CNS', 'HTML', '10KG',
+            '[요가]', '김민수[3반]', '김민수 (3반)', '1기: (수영)']
     recs = [['값', '번호']] + [[v, f'010-2000-{1000 + i}'] for i, v in enumerate(vals)]
     rows = [(i + 2, r) for i, r in enumerate(recs[1:])]
-    opts = {'template': '{값}이/가 {값}을/를 {값}은/는 {값}과/와 {값}(으)로 {값}(이)나 {값}아/야',
+    opts = {'template': '{값}이/가 {값}을/를 {값}은/는 {값}과/와 {값}(으)로 {값}(이)나 {값}아/야\n'
+                        '{값}(이)가 {값}(을)를 {값}(은)는 {값}(와)과',
             'channel': 'sms', '_to': '번호'}
     write_scenario('numbers', '숫자.csv', csv_bytes(recs, 'utf-8'), recs[0], 1, rows, opts)
 

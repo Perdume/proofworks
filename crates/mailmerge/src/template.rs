@@ -3,7 +3,7 @@
 //! - `{이름}` is the value of the column `이름` (spaces and case aside); `{이름|고객}` uses
 //!   `고객` when the cell is empty. `{{` and `}}` are literal braces.
 //! - A particle written with both forms right after a field, or after text attached to a
-//!   field (`{이름}님이/가`), is chosen for each row: `이/가`, `가/이`, `이(가)`, `(이)가`… for
+//!   field (`{이름}님이/가`), is chosen for each row: `이/가`, `가/이`, `이(가)`, `(이)가` for
 //!   the fourteen pairs es-hangul knows (`을/를`, `은/는`, `와/과`, `(으)로`, `(이)나`, `(이)랑`,
 //!   `이에요/예요`, `(으)로서`, `(으)로부터`, ...).
 //! - A particle written in one form only right after a field (`{이름}이 왔어요`) is found
@@ -48,6 +48,8 @@ fn notations() -> Vec<(String, Josa)> {
         add(format!("{w}/{c}"));
         add(format!("{c}({w})"));
         add(format!("{w}({c})"));
+        add(format!("({c}){w}"));
+        add(format!("({w}){c}"));
         for lead in ["이", "으"] {
             if c.strip_prefix(lead) == Some(w) {
                 add(format!("({lead}){w}"));
@@ -291,6 +293,15 @@ mod tests {
                 Josa::INaNa,
                 Josa::EurobuteoRobuteo
             ]
+        );
+        assert!(josas(&t).iter().all(|x| !x.2));
+        let t = parse(
+            "{이름}(이)가 {이름}(가)이 {이름}(을)를 {이름}(은)는 {이름}(와)과 {이름}(과)와 {이름}(아)야 {이름}(으)로",
+        );
+        let j: Vec<Josa> = josas(&t).iter().map(|x| x.0).collect();
+        assert_eq!(
+            j,
+            [Josa::IGa, Josa::IGa, Josa::EulReul, Josa::EunNeun, Josa::WaGwa, Josa::WaGwa, Josa::AYa, Josa::EuroRo]
         );
         assert!(josas(&t).iter().all(|x| !x.2));
     }

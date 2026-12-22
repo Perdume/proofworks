@@ -8,7 +8,7 @@
 #            - fixtures: 7 scenarios from research/mailmerge/make_fixtures.py (an .xlsx with a
 #              hidden first sheet and a title row, a CP949 CSV, UTF-16 tab text, a UTF-8 BOM
 #              CSV for e-mail, an HTML table saved as .xls, long notices, particles after
-#              numbers and Latin words) give the sheet, header row, columns, recipient column,
+#              numbers, dates and Latin words) give the sheet, header row, columns, recipient column,
 #              general findings and, per person, the line, recipient, SMS/LMS, bytes, rule ids
 #              and text the generator computed with its own rules; both output files read
 #              back to the same messages; the page operation gives the same bytes
