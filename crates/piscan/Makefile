@@ -18,6 +18,12 @@
 #               Hangul 5.0 files built here; the locked copy reopens with its password
 #               only; the result workbook holds no value piscan can find; 1,664 cut or
 #               bit-flipped files without a panic; the command line = the library
+#             - built here, found or listed as not read: numbers stored as floats, with
+#               every dash and space, split over cells, under titles above the header
+#               row; memos, text boxes, form fields, files inside documents; pages of
+#               pictures or of letters without a character; formats without a reader,
+#               locks that no password opens here; links and files already there; time
+#               linear in the size of a file
 #   page      build the page from src with a freshly compiled engine, and require
 #             its engine to give the command line's report for every case, the same
 #             result workbook bytes and the same locked copy bytes for one seed (Node)
