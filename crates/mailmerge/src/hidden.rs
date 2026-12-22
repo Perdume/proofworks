@@ -2,7 +2,7 @@
 //! The readers (`xlsxread`, `xlslegacy`) give those rows like any other, so this goes over
 //! the file once more to say which they are. All rows are counted from 0, in order.
 
-use xlslegacy::{Kind, cfb};
+use xlslegacy::{Kind, MAX_ROWS, cfb};
 
 /// The hidden rows of a sheet part of an `.xlsx` (`xl/worksheets/sheet1.xml`).
 pub fn xlsx(part: &[u8]) -> Vec<usize> {
@@ -59,21 +59,28 @@ fn xml2003(bytes: &[u8], index: usize) -> Vec<usize> {
     let text = decode(bytes);
     let mut p = Parser::new(&text);
     let (mut sheets, mut next) = (0, 0);
-    let mut out = Vec::new();
+    let mut hidden = Vec::new();
     while let Ok(Some(ev)) = p.next() {
         match ev {
             Ev::Start { name: "Worksheet", .. } => sheets += 1,
             Ev::Start { name: "Row", .. } if sheets == index + 1 => {
-                let at = number(p.attr("Index")).map_or(next, |n| n - 1);
+                let at = number(p.attr("Index")).map_or(next, |n| n - 1).min(MAX_ROWS);
                 // the same row this many times more
-                let span = number(p.attr("Span")).unwrap_or(0).min(1 << 20);
-                next = at + span + 1;
+                let span = number(p.attr("Span")).unwrap_or(0).min(MAX_ROWS);
+                next = (at + span + 1).min(MAX_ROWS);
                 if p.attr("Hidden") == Some("1") {
-                    out.extend(at..next);
+                    hidden.push((at, next));
                 }
             }
             _ => {}
         }
+    }
+    // each row once, however many `Row`s stand for it
+    hidden.sort_unstable();
+    let (mut out, mut end) = (Vec::new(), 0);
+    for (from, to) in hidden {
+        out.extend(from.max(end)..to);
+        end = end.max(to);
     }
     out
 }
@@ -190,6 +197,17 @@ mod tests {
                    <Row/><Row ss:Hidden=\"1\"/></Table></Worksheet></Workbook>";
         assert_eq!(xls(xml.as_bytes(), 0), [0]);
         assert_eq!(xls(xml.as_bytes(), 1), [1, 4, 5, 7]);
+        // 40,000 of these stand for 40 billion rows
+        for row in [
+            "<Row ss:Span=\"1048575\" ss:Hidden=\"1\"/>",
+            "<Row ss:Index=\"1\" ss:Span=\"4294967295\" ss:Hidden=\"1\"/>",
+        ] {
+            let many = xml.replace(
+                "<Row ss:Hidden=\"1\"/></Table></Worksheet><",
+                &format!("{}</Table></Worksheet><", row.repeat(40_000)),
+            );
+            assert!(xls(many.as_bytes(), 0).into_iter().eq(0..MAX_ROWS));
+        }
     }
 
     #[test]
