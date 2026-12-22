@@ -1,0 +1,393 @@
+%% sqltwin-cases 1
+
+%% case null-label-concat
+%% title 이름 뒤에 별명을 괄호로 붙이기
+%% schema hr
+%% order list
+%% from oracle
+SELECT empno, ename || '(' || nick || ')' AS label
+  FROM emp
+ ORDER BY empno
+%% to pg same
+SELECT empno, concat(ename, '(', nick, ')') AS label
+  FROM emp
+ ORDER BY empno
+%% to pg same
+SELECT empno, coalesce(ename, '') || '(' || coalesce(nick, '') || ')' AS label
+  FROM emp
+ ORDER BY empno
+%% to pg differs null-concat
+SELECT empno, ename || '(' || nick || ')' AS label
+  FROM emp
+ ORDER BY empno
+%% note 별명이 NULL이면 PostgreSQL은 이름까지 통째로 NULL이 된다
+%% how rows
+%% witness
+INSERT INTO emp (empno, ename, nick) VALUES (1001, '이영희', NULL);
+
+%% case null-full-address
+%% title 주소와 전화번호를 한 줄로 붙이고, 둘 다 없으면 '-'
+%% schema civil
+%% from oracle
+SELECT pet_no, NVL(addr || phone, '-') AS contact FROM petition
+%% to pg same
+SELECT pet_no, COALESCE(NULLIF(concat(addr, phone), ''), '-') AS contact FROM petition
+%% to pg differs null-concat
+SELECT pet_no, COALESCE(addr || phone, '-') AS contact FROM petition
+%% note 전화번호만 없어도 PostgreSQL은 '-'가 된다
+%% how rows
+%% witness
+INSERT INTO petition (pet_no, phone, addr) VALUES ('P20261201-002', NULL, '부산광역시 연제구 중앙대로 1001');
+%% to pg differs null-empty
+SELECT pet_no, COALESCE(concat(addr, phone), '-') AS contact FROM petition
+%% note concat은 둘 다 NULL이면 빈 글자를 내므로 '-'로 바뀌지 않는다
+%% how rows
+%% witness
+INSERT INTO petition (pet_no, phone, addr) VALUES ('P1', NULL, NULL);
+
+%% case null-nick-blank
+%% title 별명이 비어 있는 사원 찾기
+%% schema hr
+%% from oracle
+SELECT empno, ename FROM emp WHERE nick = ''
+%% to pg same
+SELECT empno, ename FROM emp WHERE NULL::boolean
+%% note 오라클에서 nick = ''는 nick = NULL이라 한 행도 나오지 않는다. 원래 SQL의 잘못까지 그대로 옮긴 것
+%% to pg same
+SELECT empno, ename FROM emp WHERE nick = ''
+%% note 오라클에서 옮긴 데이터에는 ''가 없어서 똑같이 한 행도 나오지 않는다
+
+%% case null-nvl-empty
+%% title 별명이 없으면 빈 글자로 보이기
+%% schema hr
+%% from oracle
+SELECT empno, NVL(nick, '') AS nick FROM emp
+%% to pg same
+SELECT empno, nick FROM emp
+%% to pg differs null-empty
+SELECT empno, COALESCE(nick, '') AS nick FROM emp
+%% note 오라클의 NVL(nick, '')는 그대로 NULL이다. 화면에는 같게 보여도 뒤에서 NULL 검사를 하면 달라진다
+%% how empty
+%% witness
+INSERT INTO emp (empno, nick) VALUES (1001, NULL);
+
+%% case null-length-zero
+%% title 별명의 길이가 0인 사원 세기
+%% schema hr
+%% from oracle
+SELECT COUNT(*) AS cnt FROM emp WHERE LENGTH(TRIM(nick)) IS NULL
+%% to pg same
+SELECT COUNT(*) AS cnt FROM emp WHERE COALESCE(LENGTH(TRIM(nick)), 0) = 0
+%% to pg differs null-empty
+SELECT COUNT(*) AS cnt FROM emp WHERE LENGTH(TRIM(nick)) IS NULL
+%% note 별명이 공백 한 칸이면 오라클의 TRIM은 NULL, PostgreSQL의 TRIM은 길이 0인 글자다
+%% how rows
+%% witness
+INSERT INTO emp (empno, nick) VALUES (6, ' ');
+
+%% case null-search-keyword
+%% title 검색어가 없으면 모두, 있으면 이름으로 찾기
+%% schema hr
+%% param q '김' | '' | NULL | 'smith'
+%% from oracle
+SELECT empno, ename
+  FROM emp
+ WHERE (:q IS NULL OR ename LIKE '%' || :q || '%')
+%% to pg same
+SELECT empno, ename
+  FROM emp
+ WHERE (NULLIF(:q, '') IS NULL OR ename LIKE '%' || :q || '%')
+%% to pg differs null-empty
+SELECT empno, ename
+  FROM emp
+ WHERE (:q IS NULL OR ename LIKE '%' || :q || '%')
+%% note 화면이 빈 검색어 ''를 보내면 오라클은 모두, PostgreSQL은 이름이 NULL이 아닌 행만 낸다
+%% how rows
+%% witness
+INSERT INTO emp (empno, ename) VALUES (1001, NULL);
+%% bind q ''
+
+%% case null-like-keyword
+%% title 검색어로 상품 찾기(검색어가 늘 붙는 화면)
+%% schema shop
+%% param q '마' | '' | NULL | '%'
+%% from oracle
+SELECT prod_cd, prod_nm FROM product WHERE prod_nm LIKE '%' || :q || '%'
+%% to pg same
+SELECT prod_cd, prod_nm FROM product WHERE prod_nm LIKE concat('%', :q, '%')
+%% to pg differs null-concat
+SELECT prod_cd, prod_nm FROM product WHERE prod_nm LIKE '%' || :q || '%'
+%% note 검색어가 NULL이면 오라클은 '%%'라 모두, PostgreSQL은 NULL이라 한 행도 나오지 않는다
+%% how rows
+%% witness
+INSERT INTO product (prod_cd, prod_nm) VALUES ('P001', '무선 마우스');
+%% bind q NULL
+
+%% case null-equal-param
+%% title 등급 조건이 비어 있으면 전체 고객
+%% schema shop
+%% param grade 'VI' | '' | NULL
+%% from oracle
+SELECT cust_id, cust_nm FROM customer WHERE grade_cd = NVL(:grade, grade_cd)
+%% to pg same
+SELECT cust_id, cust_nm FROM customer WHERE grade_cd = COALESCE(NULLIF(:grade, ''), grade_cd)
+%% to pg differs null-empty
+SELECT cust_id, cust_nm FROM customer WHERE grade_cd = COALESCE(:grade, grade_cd)
+%% note 빈 글자가 오면 오라클은 전체(등급이 있는 고객), PostgreSQL은 등급이 ''인 고객이라 0명이다
+%% how rows
+%% witness
+INSERT INTO customer (cust_id, cust_nm, grade_cd) VALUES (1, '김민준', 'VI');
+%% bind grade ''
+%% to pg differs null-logic
+SELECT cust_id, cust_nm FROM customer WHERE (COALESCE(:grade, '') = '' OR grade_cd = :grade)
+%% note 뜻은 자연스럽지만 등급이 NULL인 고객까지 나온다. 원래 SQL은 그 고객을 빼고 있었다
+%% how rows
+%% witness
+INSERT INTO customer (cust_id, cust_nm, grade_cd) VALUES (3, '박지훈', NULL);
+%% bind grade ''
+
+%% case null-not-equal
+%% title 주문 상태가 취소(90)가 아닌 주문
+%% schema shop
+%% from oracle
+SELECT order_no, status_cd FROM orders WHERE status_cd <> '90'
+%% to pg same
+SELECT order_no, status_cd FROM orders WHERE status_cd <> '90'
+%% to pg differs null-logic
+SELECT order_no, status_cd FROM orders WHERE status_cd IS DISTINCT FROM '90'
+%% note 상태가 NULL인 주문까지 나온다. 오라클의 <>는 NULL을 빼놓는다
+%% how rows
+%% witness
+INSERT INTO orders (order_no, status_cd) VALUES (3, NULL);
+
+%% case null-decode-match
+%% title 등급이 없는 고객을 '미지정'으로 보이기
+%% schema shop
+%% from oracle
+SELECT cust_id, DECODE(grade_cd, NULL, '미지정', 'VI', '우수', '일반') AS grade_nm FROM customer
+%% to pg same
+SELECT cust_id,
+       CASE WHEN grade_cd IS NULL THEN '미지정' WHEN grade_cd = 'VI' THEN '우수' ELSE '일반' END AS grade_nm
+  FROM customer
+%% to pg differs null-logic
+SELECT cust_id, CASE grade_cd WHEN NULL THEN '미지정' WHEN 'VI' THEN '우수' ELSE '일반' END AS grade_nm FROM customer
+%% note DECODE는 NULL끼리 같다고 보지만 CASE x WHEN NULL은 맞는 일이 없다. '미지정'이 '일반'이 된다
+%% how rows
+%% witness
+INSERT INTO customer (cust_id, grade_cd) VALUES (3, NULL);
+
+%% case null-decode-changed
+%% title 부서가 바뀐 발령만 고르기
+%% schema hr
+%% from oracle
+SELECT m.empno, m.seq
+  FROM emp_move m JOIN emp e ON e.empno = m.empno
+ WHERE DECODE(m.deptno, e.deptno, 0, 1) = 1
+%% to pg same
+SELECT m.empno, m.seq
+  FROM emp_move m JOIN emp e ON e.empno = m.empno
+ WHERE m.deptno IS DISTINCT FROM e.deptno
+%% to pg differs null-logic
+SELECT m.empno, m.seq
+  FROM emp_move m JOIN emp e ON e.empno = m.empno
+ WHERE m.deptno <> e.deptno
+%% note 한쪽 부서만 NULL인 발령이 빠진다
+%% how rows
+%% witness
+INSERT INTO emp (empno, deptno) VALUES (1, 40);
+INSERT INTO emp_move (empno, seq, deptno) VALUES (1, 3, NULL);
+%% to pg differs null-logic
+SELECT m.empno, m.seq
+  FROM emp_move m JOIN emp e ON e.empno = m.empno
+ WHERE CASE m.deptno WHEN e.deptno THEN 0 ELSE 1 END = 1
+%% note 두 부서가 모두 NULL이면 DECODE는 같다고 보지만 CASE는 다르다고 본다
+%% how rows
+%% witness
+INSERT INTO emp (empno, deptno) VALUES (3, NULL);
+INSERT INTO emp_move (empno, seq, deptno) VALUES (3, 3, NULL);
+
+%% case null-not-in
+%% title 아랫사람이 없는 사원
+%% schema hr
+%% from oracle
+SELECT empno, ename FROM emp WHERE empno NOT IN (SELECT mgr FROM emp WHERE mgr IS NOT NULL)
+%% to pg same
+SELECT e.empno, e.ename FROM emp e WHERE NOT EXISTS (SELECT 1 FROM emp m WHERE m.mgr = e.empno)
+%% to pg same
+SELECT e.empno, e.ename FROM emp e LEFT JOIN emp m ON m.mgr = e.empno WHERE m.empno IS NULL
+%% to pg differs null-logic
+SELECT empno, ename FROM emp WHERE empno NOT IN (SELECT mgr FROM emp)
+%% note 하위 질의의 NULL 조건을 빠뜨리면 상사가 없는 사원 한 명 때문에 결과가 통째로 사라진다
+%% how rows
+%% witness
+INSERT INTO emp (empno, ename, mgr) VALUES (1000, '김철수', NULL);
+
+%% case null-not-in-keep
+%% title 발령 기록의 부서에 없는 부서 (하위 질의에 NULL이 섞임)
+%% schema hr
+%% from oracle
+SELECT deptno, dname FROM dept WHERE deptno NOT IN (SELECT deptno FROM emp_move)
+%% to pg same
+SELECT deptno, dname FROM dept WHERE deptno NOT IN (SELECT deptno FROM emp_move)
+%% to pg differs null-logic
+SELECT d.deptno, d.dname FROM dept d WHERE NOT EXISTS (SELECT 1 FROM emp_move m WHERE m.deptno = d.deptno)
+%% note 발령 기록에 부서가 NULL인 행이 있으면 원래 SQL은 0행, NOT EXISTS는 행이 나온다
+%% how rows
+%% witness
+INSERT INTO dept (deptno, dname) VALUES (20, NULL);
+INSERT INTO emp_move (empno, seq, deptno) VALUES (2, 857, NULL);
+
+%% case null-greatest
+%% title 급여와 수당 중 큰 쪽
+%% schema hr
+%% from oracle
+SELECT empno, GREATEST(sal, comm) AS top FROM emp
+%% to pg same
+SELECT empno, CASE WHEN sal IS NOT NULL AND comm IS NOT NULL THEN GREATEST(sal, comm) END AS top FROM emp
+%% to pg differs null-logic
+SELECT empno, GREATEST(sal, comm) AS top FROM emp
+%% note 수당이 NULL이면 오라클은 NULL, PostgreSQL은 NULL을 빼고 급여를 낸다
+%% how rows
+%% witness
+INSERT INTO emp (empno, sal, comm) VALUES (1000, 9000, NULL);
+
+%% case null-least-date
+%% title 처리일과 기한 중 이른 날
+%% schema civil
+%% from oracle
+SELECT pet_no, LEAST(NVL(done_dt, due_dt), due_dt) AS base_dt FROM petition
+%% to pg same
+SELECT pet_no, CASE WHEN due_dt IS NOT NULL THEN LEAST(COALESCE(done_dt, due_dt), due_dt) END AS base_dt FROM petition
+%% to pg differs null-logic
+SELECT pet_no, LEAST(done_dt, due_dt) AS base_dt FROM petition
+%% note 기한이 NULL이고 처리일만 있으면 오라클은 NULL, PostgreSQL은 처리일이다
+%% how rows
+%% witness
+INSERT INTO petition (pet_no, due_dt, done_dt) VALUES ('P20261201-010', NULL, TIMESTAMP '2026-12-08 09:00:00');
+
+%% case null-replace-empty
+%% title 전화번호에서 '-'를 지우고 비었으면 '없음'
+%% schema shop
+%% from oracle
+SELECT cust_id, NVL(REPLACE(tel_no, '-', ''), '없음') AS tel FROM customer
+%% to pg same
+SELECT cust_id, COALESCE(NULLIF(REPLACE(tel_no, '-', ''), ''), '없음') AS tel FROM customer
+%% to pg differs null-empty
+SELECT cust_id, COALESCE(REPLACE(tel_no, '-', ''), '없음') AS tel FROM customer
+%% note 전화번호 자리에 '-'만 적어 둔 고객이 PostgreSQL에서는 빈칸으로 나온다
+%% how rows
+%% witness
+INSERT INTO customer (cust_id, tel_no) VALUES (4, '-');
+
+%% case null-replace-arg
+%% title 바꿀 글자를 화면에서 받기
+%% schema shop
+%% param s '-' | '0' | '' | NULL
+%% from oracle
+SELECT cust_id, REPLACE(tel_no, :s) AS tel FROM customer
+%% to pg same
+SELECT cust_id, NULLIF(CASE WHEN COALESCE(:s, '') = '' THEN tel_no ELSE REPLACE(tel_no, :s, '') END, '') AS tel FROM customer
+%% to pg differs null-logic
+SELECT cust_id, REPLACE(tel_no, :s, '') AS tel FROM customer
+%% note 찾을 글자가 NULL이면 오라클은 원래 글자를, PostgreSQL은 NULL을 낸다
+%% how rows
+%% witness
+INSERT INTO customer (cust_id, tel_no) VALUES (1, '010-1234-5678');
+%% bind s NULL
+
+%% case null-nvl2
+%% title 수당이 있으면 합계, 없으면 급여
+%% schema hr
+%% from oracle
+SELECT empno, NVL2(comm, sal + comm, sal) AS pay FROM emp
+%% to pg same
+SELECT empno, CASE WHEN comm IS NOT NULL THEN sal + comm ELSE sal END AS pay FROM emp
+%% to pg same
+SELECT empno, sal + COALESCE(comm, 0) AS pay FROM emp
+%% to pg differs null-logic
+SELECT empno, COALESCE(sal + comm, sal, comm) AS pay FROM emp
+%% note 급여가 NULL이고 수당만 있으면 수당이 나온다. 원래는 NULL이다
+%% how rows
+%% witness
+INSERT INTO emp (empno, sal, comm) VALUES (1007, NULL, 50);
+
+%% case null-sum-row
+%% title 사원의 실수령액(급여+수당)이 3000을 넘는 사원 수
+%% schema hr
+%% from oracle
+SELECT COUNT(*) AS cnt FROM emp WHERE sal + NVL(comm, 0) > 3000
+%% to pg same
+SELECT COUNT(*) AS cnt FROM emp WHERE sal + COALESCE(comm, 0) > 3000
+%% to pg differs null-logic
+SELECT COUNT(*) AS cnt FROM emp WHERE sal + comm > 3000
+%% note NVL을 빠뜨리면 수당이 없는 사원이 모두 빠진다
+%% how rows
+%% witness
+INSERT INTO emp (empno, sal, comm) VALUES (1000, 9000, NULL);
+
+%% case null-case-empty-then
+%% title 삭제된 글의 제목을 비우고, 비었으면 안내문을 보이기
+%% schema bbs
+%% from oracle
+SELECT post_id, NVL(CASE WHEN del_yn = 'Y' THEN '' ELSE title END, '(제목 없음)') AS title FROM post
+%% to pg same
+SELECT post_id, COALESCE(CASE WHEN del_yn = 'Y' THEN NULL ELSE title END, '(제목 없음)') AS title FROM post
+%% to pg differs null-empty
+SELECT post_id, COALESCE(CASE WHEN del_yn = 'Y' THEN '' ELSE title END, '(제목 없음)') AS title FROM post
+%% note 삭제된 글이 PostgreSQL에서는 빈 제목으로 보인다
+%% how rows
+%% witness
+INSERT INTO post (post_id, title, del_yn) VALUES (4, 'RE: RE: 첫 글입니다', 'Y');
+
+%% case null-in-list-empty
+%% title 상태가 비었거나 정상인 회원
+%% schema bbs
+%% from oracle
+SELECT member_id FROM member WHERE NVL(status_cd, 'A') IN ('A', '')
+%% to pg same
+SELECT member_id FROM member WHERE COALESCE(status_cd, 'A') = 'A'
+%% to pg same
+SELECT member_id FROM member WHERE COALESCE(status_cd, 'A') IN ('A', '')
+
+%% case null-not-in-empty
+%% title 상태가 비었거나 정상인 회원을 뺀 나머지
+%% schema bbs
+%% from oracle
+SELECT member_id FROM member WHERE status_cd NOT IN ('A', '')
+%% to pg same
+SELECT member_id FROM member WHERE FALSE
+%% note 오라클에서 목록의 ''는 NULL이라 NOT IN이 참이 되는 일이 없다
+%% to pg differs null-empty
+SELECT member_id FROM member WHERE status_cd NOT IN ('A', '')
+%% note PostgreSQL에서는 정지 회원이 나온다. 뜻으로는 이쪽이 맞지만 원래 결과와 다르다
+%% how rows
+%% witness
+INSERT INTO member (member_id, status_cd) VALUES ('Kim', 'S');
+
+%% case null-count-column
+%% title 별명을 적은 사원 수와 전체 사원 수
+%% schema hr
+%% from oracle
+SELECT COUNT(TRIM(nick)) AS with_nick, COUNT(*) AS total FROM emp
+%% to pg same
+SELECT COUNT(NULLIF(TRIM(nick), '')) AS with_nick, COUNT(*) AS total FROM emp
+%% to pg differs null-empty
+SELECT COUNT(TRIM(nick)) AS with_nick, COUNT(*) AS total FROM emp
+%% note 공백만 적은 별명을 오라클은 세지 않고 PostgreSQL은 센다
+%% how rows
+%% witness
+INSERT INTO emp (empno, nick) VALUES (6, ' ');
+
+%% case null-lnnvl
+%% title 공지가 아닌 글(표시가 없으면 공지가 아님)
+%% schema bbs
+%% from oracle
+SELECT post_id FROM post WHERE LNNVL(notice_yn = 'Y')
+%% to pg same
+SELECT post_id FROM post WHERE (notice_yn = 'Y') IS NOT TRUE
+%% to pg differs null-logic
+SELECT post_id FROM post WHERE NOT (notice_yn = 'Y')
+%% note 표시가 NULL인 글이 빠진다
+%% how rows
+%% witness
+INSERT INTO post (post_id, notice_yn) VALUES (5, NULL);

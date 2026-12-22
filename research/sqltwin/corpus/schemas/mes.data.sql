@@ -1,0 +1,12 @@
+INSERT INTO lot (lot_no, item_cd, in_qty, good_qty, weight, start_dt, end_dt) VALUES ('L2612-0001', 'I100', 1000, 987, 12.345, TIMESTAMP '2026-12-21 22:00:00', TIMESTAMP '2026-12-22 06:30:00');
+INSERT INTO lot (lot_no, item_cd, in_qty, good_qty, weight, start_dt, end_dt) VALUES ('L2612-0002', 'I100', 3, 1, 0.5, TIMESTAMP '2026-12-22 06:30:00', TIMESTAMP '2026-12-22 07:00:15');
+INSERT INTO lot (lot_no, item_cd, in_qty, good_qty, weight, start_dt, end_dt) VALUES ('L2612-0003', 'I200', 0, 0, NULL, TIMESTAMP '2026-12-22 07:10:00', NULL);
+INSERT INTO lot (lot_no, item_cd, in_qty, good_qty, weight, start_dt, end_dt) VALUES ('L2611-0999', 'I200', 7, 7, 99.999, DATE '2026-11-30', DATE '2026-12-01');
+INSERT INTO measure (lot_no, seq, val, lim_lo, lim_hi, temp) VALUES ('L2612-0001', 1, 1.005, 0.9, 1.1, 21.5);
+INSERT INTO measure (lot_no, seq, val, lim_lo, lim_hi, temp) VALUES ('L2612-0001', 2, 2.675, 0.9, 1.1, 22.25);
+INSERT INTO measure (lot_no, seq, val, lim_lo, lim_hi, temp) VALUES ('L2612-0001', 3, 0.125, 0.9, NULL, NULL);
+INSERT INTO measure (lot_no, seq, val, lim_lo, lim_hi, temp) VALUES ('L2612-0002', 1, -2.5, NULL, 1.1, 2.5);
+INSERT INTO measure (lot_no, seq, val, lim_lo, lim_hi, temp) VALUES ('L2612-0002', 2, NULL, 0.9, 1.1, 3.5);
+INSERT INTO run_log (equip_cd, start_ts, end_ts, stop_cd) VALUES ('EQ01', TIMESTAMP '2026-12-22 00:00:00', TIMESTAMP '2026-12-22 03:10:20.500000', 'T01');
+INSERT INTO run_log (equip_cd, start_ts, end_ts, stop_cd) VALUES ('EQ01', TIMESTAMP '2026-12-22 03:30:00', NULL, NULL);
+INSERT INTO run_log (equip_cd, start_ts, end_ts, stop_cd) VALUES ('EQ02', TIMESTAMP '2026-12-20 08:00:00.250000', TIMESTAMP '2026-12-22 08:00:00', 'T02');

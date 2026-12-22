@@ -1,0 +1,4 @@
+# The servers behind the corpus, pinned by digest (docker images --digests, 2026-12-22).
+# engine     image@digest                                                                                  version
+postgres     postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9               PostgreSQL 17.12, UTF8
+oracle       gvenzl/oracle-free:23-slim@sha256:48a3d9db7fa7c2a2fdbdf5fff7502c93e807349a2d625718fe61668cc3daa844 Oracle AI Database 26ai Free 23.26.4, AL32UTF8 / AL16UTF16

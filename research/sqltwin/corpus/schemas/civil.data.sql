@@ -1,0 +1,16 @@
+INSERT INTO petition (pet_no, appl_nm, phone, kind_cd, dept_cd, recv_dt, due_dt, done_dt, status_cd, score, addr) VALUES ('P20261201-001', '홍길동', '010-1111-2222', 'ROAD', 'A110', TIMESTAMP '2026-12-01 09:10:00', DATE '2026-12-08', TIMESTAMP '2026-12-07 17:59:59', '9', 95, '서울특별시 중구 세종대로 110');
+INSERT INTO petition (pet_no, appl_nm, phone, kind_cd, dept_cd, recv_dt, due_dt, done_dt, status_cd, score, addr) VALUES ('P20261201-002', '김영희', NULL, 'TAX', 'A120', TIMESTAMP '2026-12-01 23:30:00', DATE '2026-12-11', NULL, '1', NULL, '부산광역시 연제구 중앙대로 1001');
+INSERT INTO petition (pet_no, appl_nm, phone, kind_cd, dept_cd, recv_dt, due_dt, done_dt, status_cd, score, addr) VALUES ('P20261215-001', '이몽룡', '02-120', 'ROAD', 'A110', DATE '2026-12-15', DATE '2026-12-22', TIMESTAMP '2026-12-22 00:00:01', '9', 70, NULL);
+INSERT INTO petition (pet_no, appl_nm, phone, kind_cd, dept_cd, recv_dt, due_dt, done_dt, status_cd, score, addr) VALUES ('P20261222-001', '성춘향', '01033334444', NULL, 'B200', TIMESTAMP '2026-12-22 08:00:00', NULL, NULL, '0', NULL, '전라북도 남원시');
+INSERT INTO petition (pet_no, appl_nm, phone, kind_cd, dept_cd, recv_dt, due_dt, done_dt, status_cd, score, addr) VALUES ('P20251231-009', NULL, NULL, 'ETC', NULL, TIMESTAMP '2025-12-31 23:59:59', DATE '2026-01-31', DATE '2026-01-31', '9', 100, '  서울  ');
+INSERT INTO org (dept_cd, up_dept_cd, dept_nm, sort_ord) VALUES ('A100', NULL, '본청', 1);
+INSERT INTO org (dept_cd, up_dept_cd, dept_nm, sort_ord) VALUES ('A110', 'A100', '도로과', 2);
+INSERT INTO org (dept_cd, up_dept_cd, dept_nm, sort_ord) VALUES ('A120', 'A100', '세무과', 1);
+INSERT INTO org (dept_cd, up_dept_cd, dept_nm, sort_ord) VALUES ('A111', 'A110', '도로보수팀', 1);
+INSERT INTO org (dept_cd, up_dept_cd, dept_nm, sort_ord) VALUES ('B200', NULL, '사업소', NULL);
+INSERT INTO holiday (hol_dt, hol_nm) VALUES (DATE '2026-12-25', '성탄절');
+INSERT INTO holiday (hol_dt, hol_nm) VALUES (DATE '2026-01-01', '신정');
+INSERT INTO access_log (log_id, user_id, log_ts, ip, result_cd) VALUES (1, 'hong', TIMESTAMP '2026-12-22 09:59:59.500000', '10.0.0.1', 'S');
+INSERT INTO access_log (log_id, user_id, log_ts, ip, result_cd) VALUES (2, 'hong', TIMESTAMP '2026-12-22 09:58:00', '10.0.0.1', 'F');
+INSERT INTO access_log (log_id, user_id, log_ts, ip, result_cd) VALUES (3, 'kim', TIMESTAMP '2026-12-21 23:59:59.999999', '192.168.0.10', 'S');
+INSERT INTO access_log (log_id, user_id, log_ts, ip, result_cd) VALUES (4, NULL, TIMESTAMP '2026-12-22 00:00:00', NULL, 'F');
