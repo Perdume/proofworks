@@ -23,6 +23,19 @@ fn cnf_shapes() {
     assert_eq!((c.len(), h.clauses), (1, Some(10)));
     assert_eq!(c.num_vars(), 5);
     assert_eq!(c.vars_used(), 1);
+    // Truncating drops the clauses added last and keeps the variables.
+    let mut c = parse_cnf(b"p cnf 4 3\n1 -2 0\n2 3 0\n-4 0\n").unwrap();
+    let all = c.clone();
+    c.truncate(1);
+    assert_eq!((c.len(), c.num_lits(), c.num_vars()), (1, 2, 4));
+    assert_eq!(c.clause(0), &lits(&[1, -2])[..]);
+    c.push(&lits(&[2, 3]));
+    c.push(&lits(&[-4]));
+    assert_eq!(c, all);
+    c.truncate(9);
+    assert_eq!(c, all);
+    c.truncate(0);
+    assert!(c.is_empty() && c.num_lits() == 0 && c.num_vars() == 4);
     for bad in [
         &b"1 2 0\n"[..],           // no header
         b"p cnf 2 1\n1 3 0\n",     // literal past the declared variables
