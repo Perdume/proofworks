@@ -1,0 +1,32 @@
+[package]
+name = "depositmatch"
+version = "0.1.0"
+description = "Match a bank statement's deposits to a roster of who owes what (dues, fees, orders), with a reason for every pair; reads old bank .xls (BIFF8, HTML, Excel 2003 XML), .xlsx, CSV in UTF-8, CP949 or UTF-16; CLI and an offline single-file web app"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/depositmatch"
+publish = false
+keywords = ["bank", "reconciliation", "xls", "korean", "spreadsheet"]
+categories = ["command-line-utilities", "text-processing"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` is also a name on crates.io, and a caret range would let the publish
+# dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+csvguard = { version = "=0.1.0", path = "../csvguard" }
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
+xlslegacy = { version = "=0.1.0", path = "../xlslegacy", default-features = false }
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+
+[[bin]]
+name = "depositmatch"
+path = "src/main.rs"

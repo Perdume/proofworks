@@ -314,6 +314,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [xlslegacy](crates/xlslegacy) | 옛 엑셀(.xls) 판독 엔진: 은행·학교·관공서가 주는 세 종류(엑셀 97-2003·5.0/95 BIFF, HTML 위장 .xls, 엑셀 2003 XML)를 [xlsxread](crates/xlsxread)와 같은 표로 읽음. 수식과 캐시 값, 날짜 서식, 병합 칸, euc-kr. 암호 걸린 파일은 알아보고 알림. `no_std`·wasm |
 | [mdparse](crates/mdparse) | AI 답변 마크다운을 Word·HWP용 문서 모델(문단, 굵게·기울임 런, 목록, 표, 각주, 수식)로 읽는 CommonMark 0.31.2 + GFM 파서. 공식 예제 652/652·672/672 바이트 일치, `**"인용"**을` 같은 한국어 강조는 CJK 개정안 레퍼런스와 4,028건 일치, 병적 입력 선형 시간 |
 | [csvfix](crates/csvfix) | **CSV 엑셀 깨짐 고치기**: CSV를 엑셀에서 열면 깨지는 한글, 사라지는 0, 15자리 넘는 번호, 날짜로 바뀌는 값을 칸마다 미리 보여 주고, 값이 그대로 남는 .xlsx나 엑셀용·옛 프로그램용(CP949)·웹용 CSV로 바꾸는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/csvfix/dist/csvfix.html)) + CLI |
+| [depositmatch](crates/depositmatch) | **입금 대조**: 통장 거래내역(은행에서 받은 .xls·.xlsx·CSV)과 명단을 맞춰 입금마다 누구 몫인지 이유와 함께 짝 짓고(보호자 이름, 형제가 한 번에 낸 돈, 나눠 낸 돈, 두세 달 치), 같은 이름·`하은맘`·`외1`처럼 애매한 입금은 후보와 추천을 보여 주고 버튼으로 정하게 하며, 안 낸 사람·결과 엑셀·입금자명을 기억한 명단을 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/depositmatch/dist/depositmatch.html)) + CLI |
 | [docxwrite](crates/docxwrite) | 워드(.docx) 작성기: 제목은 Word 내장 "제목 1~6"(탐색 창·목차), 9단계 목록은 `numbering.xml`(1. 가. 1)), 표·인용·코드·링크, 한글 글꼴(맑은 고딕, eastAsia) 기본, 보고서·공문 양식. 무작위 문서 2,000개를 LibreOffice가 같은 구조로 읽고 ECMA-376 스키마 통과. `hwpxwrite`와 같은 문서 모델·JSON |
 | [hwpxwrite](crates/hwpxwrite) | 한글(.hwpx) 작성기: 제목은 한글 "개요 1~6"(개요 보기·차례), 10단계 문단 번호(1. 가. 1) 가) (1) (가) ① ㉮), 표(머리 행 반복)·인용·코드·링크, 함초롬바탕·함초롬돋움 기본, 보고서·공문(휴먼명조, 공문 여백) 양식. 무작위 문서 1,000개를 python-hwpx 7.3.1이 OWPML 스키마·열기 안전 검사 통과로 같게 읽음. `docxwrite`와 같은 문서 모델·JSON |
 | [aidoc](crates/aidoc) | **AI 답변을 한글·워드 문서로**: ChatGPT·Claude·Gemini 답변(마크다운이나 웹 화면 복사)을 붙여넣으면 `**`·`#`·`|---|` 없이 제목·목록·표·코드가 살아 있는 .hwpx와 .docx로. 기본·보고서(1. 가. 1) 제목 번호)·공문(항목 기호, 붙임, 끝., 날짜·금액 표기) 양식, 기호 없는 깨끗한 글 복사. 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/aidoc/dist/aidoc.html)) + CLI. `mdparse`·`docxwrite`·`hwpxwrite`·`gongmun`·`zipkit` 묶음 |
@@ -387,6 +388,10 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 #### CSV를 엑셀에서 깨지지 않게
 
 받은 CSV를 엑셀에서 열기 전에 [`apps/csvfix/dist/csvfix.html`](apps/csvfix/dist/csvfix.html)을 내려받아 더블클릭하고 CSV 파일을 끌어다 놓는다(여러 개, 붙여넣기도 된다). 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 "엑셀에서 바로 열면 한글이 깨지고, 14칸의 값이 바뀌어요"처럼 무엇이 몇 칸 바뀌는지와 예(`01012345678 → 1012345678`, `1234567812345678 → 1.23457E+15`, `1-2 → 날짜`)를 보여 주고, 표 미리보기에서 바뀌는 칸을 빨갛게 표시한다. **바꿔서 받기**를 누르면 번호 열은 글자로 지키고 계산할 숫자는 숫자로 남긴 엑셀 파일이 저장된다. 관공서·은행에 올릴 옛 방식(CP949) CSV, 웹용 CSV로도 받을 수 있다. 명령줄에서는 `csvfix check 고객.csv`, `csvfix convert 고객.csv`.
+
+#### 통장 입금을 명단과 맞추기
+
+학원비·회비·모임비를 받은 뒤 [`apps/depositmatch/dist/depositmatch.html`](apps/depositmatch/dist/depositmatch.html)을 내려받아 더블클릭하고, 인터넷뱅킹에서 받은 거래내역(.xls·.xlsx·CSV)과 명단(엑셀, CSV, 엑셀에서 복사해 붙여 넣은 표, 이름만 적은 줄)을 끌어다 놓는다. 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 입금자명이 이름이나 보호자 이름과 같거나 `이영희3월`, `김철수 회비`처럼 이름 옆에 흔한 말만 붙어 있으면 입금마다 누구 몫인지 이유와 함께 맞추고, 형제가 한 번에 낸 돈은 나누고 두 번에 나눠 낸 돈은 합친다. 같은 이름이 둘이거나 `하은맘`처럼 성이 빠졌거나 한 글자가 다르거나 `외1`처럼 여러 명 몫이면 틀리게 맞추지 않고 **확인 필요**로 후보와 추천을 보여 주며, 버튼 하나로 정한다. 사람마다 냄·덜 냄·더 냄·안 냄, 결과 엑셀(요약, 명단별, 입금별), 정한 입금자명을 기억한 명단을 받고, 다음 달에 그 명단을 쓰면 같은 입금이 바로 맞춰진다. 명령줄에서는 `depositmatch 거래내역.xls 명단.xlsx`.
 
 #### 다음 달 근무표 짜기
 
