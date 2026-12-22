@@ -208,7 +208,16 @@ fn split_flags(args: Vec<String>, known: &[&str]) -> (Vec<String>, Vec<String>) 
     (flags, ops)
 }
 
-/// `2026-03-02`, `2026-03-02 15:00`, `2026-03-02T15:00:30`.
+/// `x` as a number of at most `max` digits (ASCII digits and nothing else).
+fn num<T: std::str::FromStr>(x: &str, max: usize) -> Option<T> {
+    if x.is_empty() || x.len() > max || !x.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    x.parse().ok()
+}
+
+/// `2026-03-02`, `2026-03-02 15:00`, `2026-03-02T15:00:30`. The year has four
+/// digits: `26-03-02` is refused, not read as the year 26.
 fn parse_iso(s: &str) -> Result<(Date, Option<Time>), String> {
     let s = s.trim();
     let (d, t) = match s.split_once(['T', ' ']) {
@@ -216,9 +225,10 @@ fn parse_iso(s: &str) -> Result<(Date, Option<Time>), String> {
         None => (s, None),
     };
     let p: Vec<&str> = d.split('-').collect();
-    let num = |x: &str| x.parse::<u32>().ok().filter(|_| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit()));
     let date = match p.as_slice() {
-        [y, m, dd] => num(y).zip(num(m)).zip(num(dd)).and_then(|((y, m), dd)| Date::new(y as u16, m as u8, dd as u8)),
+        [y, m, dd] if y.len() == 4 => {
+            num(y, 4).zip(num(m, 2)).zip(num(dd, 2)).and_then(|((y, m), dd)| Date::new(y, m, dd))
+        }
         _ => None,
     }
     .ok_or_else(|| format!("'{d}' is not a date like 2026-03-02"))?;
@@ -231,10 +241,9 @@ fn parse_iso(s: &str) -> Result<(Date, Option<Time>), String> {
 
 fn parse_hm(t: &str) -> Option<Time> {
     let p: Vec<&str> = t.split(':').collect();
-    let num = |x: &str| x.parse::<u8>().ok().filter(|_| !x.is_empty() && x.len() <= 2 && x.bytes().all(|b| b.is_ascii_digit()));
     match p.as_slice() {
-        [h, m] => Time::new(num(h)?, num(m)?, 0),
-        [h, m, s] => Time::new(num(h)?, num(m)?, num(s)?),
+        [h, m] => Time::new(num(h, 2)?, num(m, 2)?, 0),
+        [h, m, s] => Time::new(num(h, 2)?, num(m, 2)?, num(s, 2)?),
         _ => None,
     }
 }

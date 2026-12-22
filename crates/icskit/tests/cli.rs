@@ -119,6 +119,39 @@ fn make_writes_what_check_passes() {
     assert!(ics.contains("DTSTART:20260309T150000\r\n"));
 }
 
+/// `icskit make` on a table given as text: exit status, calendar, messages.
+fn make(args: &[&str], table: &str) -> (i32, String, String) {
+    let mut a = vec!["make", "--stamp", "20261201T000000Z"];
+    a.extend_from_slice(args);
+    run(&a, Some(table.as_bytes()))
+}
+
+#[test]
+fn make_names_the_row_of_every_unreadable_date() {
+    // A year is four digits, a month and a day one or two: anything else is
+    // not cut down to a date that exists.
+    let bad = [
+        "26-03-02", "026-03-02", "02026-03-02", "65538-03-02", "2026-03-260", "2026-03-258", "2026-259-02", "2026-003-02",
+        "2026-03-002", "2026-13-01", "2026-02-30", "2026-3-0", "2026-03-", "2026--02", "-2026-03-02", "+2026-03-02",
+        "2026-03-+2", "２０２６-03-02", "4294969322-03-02", "2026-03-4294967298",
+    ];
+    let mut table = String::from("시작\t끝\t제목\n2026-3-9\t2026-12-31\t괜찮은 날\n");
+    for d in bad {
+        table.push_str(&format!("{d}\t\t시작\n2026-01-05\t{d}\t끝\n{d} 15:00\t16:00\t시각\n2026-01-05 15:00\t{d} 16:00\t끝 시각\n"));
+    }
+    let (code, ics, err) = make(&[], &table);
+    assert_eq!((code, ics.as_str()), (1, ""), "{err}");
+    let lines: Vec<&str> = err.lines().collect();
+    assert_eq!(lines.len(), 4 * bad.len(), "{err}");
+    for (i, l) in lines.iter().enumerate() {
+        let (d, side) = (bad[i / 4], ["start", "end"][i % 2]);
+        assert_eq!(*l, format!("icskit: -: row {}: {side} '{d}' is not a date like 2026-03-02", i + 3));
+    }
+    let (code, ics, err) = make(&[], "시작\t끝\t제목\n2026-3-9\t2026-12-31\t괜찮은 날\n");
+    assert_eq!((code, err.as_str()), (0, ""));
+    assert!(ics.contains("DTSTART;VALUE=DATE:20260309\r\nDTEND;VALUE=DATE:20270101\r\n"), "{ics}");
+}
+
 #[test]
 fn checks_lists_every_check() {
     let (code, out, _) = run(&["checks"], None);
