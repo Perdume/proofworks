@@ -23,6 +23,10 @@
 #               reads 128 levels and answers DepthLimit at the next bracket;
 #               the detector answers documents nested 1,000,000 deep on a
 #               256 KiB stack
+#             - validate: parse's answer (error kind and byte) on every
+#               generated document parse judges, and a recursive parser's
+#               without a depth limit on those deeper than 128 levels; a
+#               million levels validated on a 256 KiB stack
 #
 # verify-full also runs oracle-drift (scripts/oracle-drift.sh jsonguard): the pinned
 # oracle re-derives the committed corpus in a scratch directory and any byte
