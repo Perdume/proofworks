@@ -134,9 +134,16 @@ is recorded in `tests/data/bytes-record.tsv` (research/round17/json/bytes;
 
 `hazards()` drops a byte order mark as those readers do and reads on:
 `ByteOrderMark` is a document that starts with one (or two) and is JSON after
-it, and the hazards of that JSON are reported with it. The other columns are
-not modelled yet: `tests/bytes.rs` lists the recorded documents the readers
-part on that the detector does not flag (GAPS.md G29).
+it, and the hazards of that JSON are reported with it. Bytes that Python
+decodes as UTF-16 or UTF-32 (a byte order mark of either, or zero bytes where
+ASCII text in either has them, as `json.detect_encoding` decides) are decoded
+as Python decodes them, lone surrogates kept: `Utf16OrUtf32` is such a
+document whose text Python reads, an integer of more than 4,300 digits and
+nesting deeper than `NESTING_ALL_READ` being what it refuses besides what is
+not JSON. The hazards of that text are not reported, as no other reader reads
+it. The other columns are not modelled yet: `tests/bytes.rs` lists the
+recorded documents the readers part on that the detector does not flag
+(GAPS.md G29).
 
 ## Guarantees (`make verify`)
 
