@@ -95,8 +95,9 @@ built from the same Rust code. No dependency outside this workspace:
   depositor name and their dues add up; the one subset of the named people whose dues add up;
   `외N` (the named person plus N unpaid people with the same surname). Pass 1 makes the sure
   pairs (so the order of the statement never matters); pass 2 looks for candidates against what
-  pass 1 left owed. A split gives each person with a due `min(due, left)` in roster order, the
-  rest to the last; people without a due share equally.
+  pass 1 left owed. A deposit decided to be several people's gives each their due when it is all
+  the dues together, or 2–12 times that; any other amount fills what each still owes, in roster
+  order, and the rest goes to the last. People without a due share equally.
 - **Per person**: paid, status (냄, 덜 냄, 더 냄, 안 냄; 모름 for someone who paid but whose due
   cannot be read), the deposits it came from, the 확인 필요 deposits that name them, a note
   (`2번에 나눠 냈어요`, `60,000원 더 냈어요`).

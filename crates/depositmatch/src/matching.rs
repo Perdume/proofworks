@@ -1,8 +1,9 @@
 //! Pairing deposits with people, with a reason for every pair.
 //!
 //! Pass 1 makes every `sure` (and decided) pairing; it looks only at the deposit and the dues,
-//! never at other deposits, so it does not depend on order. Pass 2 lists the candidates and
-//! the suggestion of every other deposit against what pass 1 left owed.
+//! never at other deposits, so it does not depend on order. What it leaves owed then says how a
+//! deposit decided to be several people's is shared. Pass 2 lists the candidates and the
+//! suggestion of every other deposit against what is still owed.
 
 use crate::norm::{self, is_syllable, jamo, norm, won};
 use crate::table::{Person, Roster, Statement, split_aliases};
@@ -512,14 +513,20 @@ fn tags(p: &Person) -> Vec<String> {
     v
 }
 
-fn split(amount: i64, persons: &[usize], people: &[Person]) -> Vec<(usize, i64)> {
+/// Each one's share of a deposit for several people: their due, when it is all the dues together
+/// or 2 to 12 times that; else what each still owes, one after the other, and the rest to the
+/// last. People without a due share what is left equally.
+fn split(amount: i64, persons: &[usize], people: &[Person], paid: &[i64]) -> Vec<(usize, i64)> {
+    let dues: Option<i64> = persons.iter().map(|&p| people[p].due).sum();
+    if let Some(sum) = dues.filter(|&s| s > 0 && amount % s == 0 && amount / s <= 12) {
+        return persons.iter().map(|&p| (p, people[p].due.unwrap_or(0) * (amount / sum))).collect();
+    }
     let mut out: Vec<(usize, i64)> = persons.iter().map(|&p| (p, 0)).collect();
     let mut left = amount;
     for (p, got) in out.iter_mut() {
         if let Some(due) = people[*p].due {
-            let g = due.min(left).max(0);
-            *got = g;
-            left -= g;
+            *got = (due - paid[*p]).clamp(0, left);
+            left -= *got;
         }
     }
     let nodue: Vec<usize> = (0..out.len()).filter(|&i| people[out[i].0].due.is_none()).collect();
@@ -619,6 +626,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
     let mut outcomes: Vec<Option<Outcome>> = vec![None; n];
     let mut pending: Vec<Option<Pending>> = (0..n).map(|_| None).collect();
     let mut learned: Vec<(usize, String)> = Vec::new();
+    let mut shared: Vec<(usize, &[usize])> = Vec::new();
     // ---- pass 1
     for (k, d) in st.deposits.iter().enumerate() {
         let (tw, tm) = (Text::new(&d.who), Text::new(&d.memo));
@@ -656,9 +664,12 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                         }
                     }
                 }
+                if to.len() > 1 {
+                    shared.push((k, to));
+                }
                 outcomes[k] = Some(Outcome {
                     verdict: Verdict::Sure,
-                    to: split(d.amount, to, people),
+                    to: if to.len() > 1 { Vec::new() } else { vec![(to[0], d.amount)] },
                     why,
                     candidates: Vec::new(),
                     suggest: Vec::new(),
@@ -818,7 +829,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                 why.push(format!("{}명 몫을 합친 금액({})과 같아요", named.len(), won(s)));
                 outcomes[k] = Some(Outcome {
                     verdict: Verdict::Sure,
-                    to: split(d.amount, &named, people),
+                    to: named.iter().map(|&p| (p, people[p].due.unwrap_or(0))).collect(),
                     why,
                     candidates: Vec::new(),
                     suggest: Vec::new(),
@@ -836,11 +847,18 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
             }
         }
     }
-    // what pass 1 left owed
+    // what pass 1 left owed, and out of that the shares of the deposits decided for several people
     let mut paid1 = vec![0i64; people.len()];
-    for o in outcomes.iter().flatten() {
-        for &(p, a) in &o.to {
+    for &(p, a) in outcomes.iter().flatten().flat_map(|o| &o.to) {
+        paid1[p] += a;
+    }
+    for (k, to) in shared {
+        let shares = split(st.deposits[k].amount, to, people, &paid1);
+        for &(p, a) in &shares {
             paid1[p] += a;
+        }
+        if let Some(o) = &mut outcomes[k] {
+            o.to = shares;
         }
     }
     let owed = |p: usize| people[p].due.map(|d| d - paid1[p]);
@@ -961,7 +979,7 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
         })
         .collect();
     for (k, o) in outcomes.iter().enumerate() {
-        for &(p, a) in &o.to {
+        for &(p, a) in o.to.iter().filter(|x| x.1 > 0) {
             res[p].paid += a;
             res[p].deposits.push((k, a));
         }
@@ -1093,9 +1111,13 @@ mod tests {
             Person { row: 3, name: "나".into(), aliases: vec![], extra: vec![], due: Some(20000), due_text: None },
             Person { row: 4, name: "다".into(), aliases: vec![], extra: vec![], due: None, due_text: None },
         ];
-        assert_eq!(split(60000, &[0, 1], &people), vec![(0, 30000), (1, 30000)]);
-        assert_eq!(split(40000, &[0, 1], &people), vec![(0, 30000), (1, 10000)]);
-        assert_eq!(split(60001, &[0, 2], &people), vec![(0, 30000), (2, 30001)]);
+        let none = [0; 3];
+        assert_eq!(split(60000, &[0, 1], &people, &none), vec![(0, 30000), (1, 30000)]);
+        assert_eq!(split(40000, &[0, 1], &people, &none), vec![(0, 30000), (1, 10000)]);
+        assert_eq!(split(60001, &[0, 2], &people, &none), vec![(0, 30000), (2, 30001)]);
+        assert_eq!(split(100000, &[0, 1], &people, &none), vec![(0, 60000), (1, 40000)]);
+        assert_eq!(split(30000, &[0, 1], &people, &[10000, 0, 0]), vec![(0, 20000), (1, 10000)]);
+        assert_eq!(split(20000, &[0, 1], &people, &[40000, 0, 0]), vec![(0, 0), (1, 20000)]);
         let owed = |p: usize| [Some(30000), Some(20000), Some(10000)][p];
         assert_eq!(subset_fit(&[0, 1, 2], 30000, &owed), Vec::<usize>::new());
         assert_eq!(subset_fit(&[0, 1, 2], 50000, &owed), vec![0, 1]);

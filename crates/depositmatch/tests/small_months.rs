@@ -472,6 +472,45 @@ fn the_sender_and_the_memo_both_name_people() {
     months("the sender and the memo", &cases);
 }
 
+#[test]
+fn a_shared_deposit_is_split_by_what_each_owes() {
+    let ro = "이름,보호자,회비\n박서연,박지영,30000\n박서준,박지영,30000\n";
+    let mut seen = Vec::new();
+    let mut is = |rows: &[(&str, &str)], ro: &str, by_hand: &[(usize, &[usize])], want: &str| {
+        let s = st(&rows.iter().map(|&(who, amount)| (who, "", amount)).collect::<Vec<_>>());
+        seen.push((format!("{s}{ro}"), told(&go(&s, ro.as_bytes(), &decide(by_hand))), want.into()));
+    };
+    let paid = "박서연 30000/30000 냄, 박서준 30000/30000 냄";
+    // after a part payment, whichever came first
+    let want = format!("{paid} | 박서연=박서연, 박지영=박서연+박서준");
+    is(&[("박서연", "20000"), ("박지영", "40000")], ro, &[(3, &[2, 3])], &want);
+    let want = format!("{paid} | 박지영=박서연+박서준, 박서연=박서연");
+    is(&[("박지영", "40000"), ("박서연", "20000")], ro, &[(2, &[2, 3])], &want);
+    // two decided ones: the second fills what the first left
+    let want = format!("{paid} | 하은맘=박서연+박서준, 하은맘=박서연+박서준");
+    is(&[("하은맘", "40000"), ("하은맘", "20000")], ro, &[(2, &[2, 3]), (3, &[2, 3])], &want);
+    // two months at once for both: both paid double, not one of them three times
+    let want = "박서연 60000/30000 더 냄, 박서준 60000/30000 더 냄 | 박지영=박서연+박서준";
+    is(&[("박지영", "120000")], ro, &[(2, &[2, 3])], want);
+    let uneven = "이름,회비\n박서연,30000\n박서준,20000\n";
+    let want = "박서연 60000/30000 더 냄, 박서준 40000/20000 더 냄 | 하은맘=박서연+박서준";
+    is(&[("하은맘", "100000")], uneven, &[(2, &[2, 3])], want);
+    // too little for both: in roster order
+    let want = "박서연 30000/30000 냄, 박서준 10000/30000 덜 냄 | 박지영=박서연+박서준";
+    is(&[("박지영", "40000")], ro, &[(2, &[2, 3])], want);
+    let four = "이름,회비\n강도윤,30000\n강서아,30000\n";
+    let want = "강도윤 30000/30000 냄, 강서아 30000/30000 냄 | 강도윤=강도윤, 강도윤외1=강도윤+강서아";
+    is(&[("강도윤", "10000"), ("강도윤외1", "50000")], four, &[(3, &[2, 3])], want);
+    // one of them has already paid: nothing of it is theirs, and they did not pay in two parts
+    let want = format!("{paid} | 박서연=박서연, 박지영=박서연+박서준");
+    is(&[("박서연", "30000"), ("박지영", "30000")], ro, &[(3, &[2, 3])], &want);
+    let s = st(&[("박서연", "", "30000"), ("박지영", "", "30000")]);
+    let run = go(&s, ro.as_bytes(), &decide(&[(3, &[2, 3])]));
+    let notes: Vec<&str> = run.matched.people.iter().map(|p| p.note.as_str()).collect();
+    seen.push((format!("{s}{ro}notes"), notes.join("|"), "|".into()));
+    all_as_said("a shared deposit", seen);
+}
+
 /// `입금 N, 출금 N, 건너뜀 N`, the rows whose money was not counted, and whether all is clear.
 fn counted(run: &Run) -> String {
     let j = report::statement(&run.statement);
