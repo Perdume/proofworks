@@ -79,11 +79,14 @@ node: wasm
 	@node $(APP)/tests/dist.test.js --dump $(T)/dump --cli $(BIN)
 	@node $(APP)/tests/dist.test.js --dump $(T)/dump --cli $(BIN) --wasm $(WASM)
 
-has_ff = command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null
+# One command for `!`: written as `a && b`, `! $(has_ff)` negated only the first
+# test, so without ffmpeg (the GitHub runner) the oracle ran anyway, died looking for
+# ffprobe, and `| tail -1` hid that (pipefail now keeps the oracle's exit status).
+has_ff = { command -v ffmpeg && command -v ffprobe; } >/dev/null
 
 oracle:
 	@if ! $(has_ff); then echo 'vidshrink: ffmpeg / ffprobe not found, live oracle skipped'; exit 0; fi; \
-	$(PY) -I $(R)/oracle.py --identity $(T)/dump $(APP)/tests/fixtures | tail -1
+	set -o pipefail; $(PY) -I $(R)/oracle.py --identity $(T)/dump $(APP)/tests/fixtures | tail -1
 
 verify-full: verify e2e
 
