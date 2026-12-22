@@ -20,11 +20,11 @@ function ccCall(ex, op, bytes, opts) {
   ex.mem_free(ptr, len);
   return { meta, data };
 }
-// The files: [u32 count], then per file [u8 role: 0 assignment, 1 handout][u32 name length]
-// [name][u32 data length][data].
+// The files: [u32 count], then per file [u8 role: 0 assignment, 1 handout, 2 more when it could
+// not be opened][u32 name length][name][u32 data length][data].
 function ccPack(files) {
   const te = new TextEncoder();
-  const parts = files.map((f) => ({ r: f.role ? 1 : 0, n: te.encode(f.name || ''), d: f.data || new Uint8Array(0) }));
+  const parts = files.map((f) => ({ r: (f.role ? 1 : 0) + (f.lost ? 2 : 0), n: te.encode(f.name || ''), d: f.data || new Uint8Array(0) }));
   const out = new Uint8Array(parts.reduce((s, x) => s + 9 + x.n.length + x.d.length, 4)), dv = new DataView(out.buffer);
   dv.setUint32(0, parts.length, true);
   let o = 4;

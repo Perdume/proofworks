@@ -93,6 +93,7 @@ function sameBytes(a, b) {
 // the same bytes as a file before it in the list (empty files say nothing)
 const isCopy = (f, i, list) => f.data.length > 0 && list.slice(0, i).some((x) => sameBytes(x.data, f.data));
 function add(which, files) {
+  if (!files.length) { showError('파일이 하나도 없어요. 폴더라면 안에 파일이 들어 있는지 확인해 주세요.'); return; }
   const list = lists[which];
   for (const f of files) {
     // an assignment that comes twice stays, since two students may have handed in one file
@@ -106,7 +107,7 @@ function showList(which) {
   const list = lists[which];
   const copies = list.map(isCopy);
   $(which + '-list').innerHTML = list.map((f, i) =>
-    `<li><span class="fname" title="${esc(f.name)}">${esc(f.name)}</span>${copies[i] ? '<small class="twin">앞 파일과 똑같음</small>' : ''}<small>${sizeStr(f.data.length)}</small>` +
+    `<li><span class="fname" title="${esc(f.name)}">${esc(f.name)}</span>${copies[i] ? '<small class="twin">앞 파일과 똑같음</small>' : ''}${f.lost ? '<small class="lost">열지 못함</small>' : `<small>${sizeStr(f.data.length)}</small>`}` +
     `<button type="button" class="x" data-which="${which}" data-i="${i}" aria-label="${esc(f.name)} 빼기">×</button></li>`).join('');
   const total = list.reduce((s, f) => s + f.data.length, 0);
   $(which + '-count').textContent = list.length ? `${list.length}개 · ${sizeStr(total)}` : '';
@@ -124,31 +125,49 @@ document.addEventListener('click', (e) => {
 });
 $('clear-docs').addEventListener('click', () => { lists.docs = []; showList('docs'); hideResult(); });
 $('one-each').addEventListener('click', () => { lists.docs = lists.docs.filter((f, i, l) => !isCopy(f, i, l)); showList('docs'); schedule(250); });
-const readFiles = (fs) => Promise.all([...fs].map(async (f) => ({ name: f.webkitRelativePath || f.name, data: new Uint8Array(await f.arrayBuffer()) })));
-async function walk(entry, out, depth) {
-  if (entry.isFile) {
-    const f = await new Promise((ok, bad) => entry.file(ok, bad));
-    out.push({ name: entry.fullPath.replace(/^\//, ''), data: new Uint8Array(await f.arrayBuffer()) });
-  } else if (entry.isDirectory && depth < 32) {
-    const r = entry.createReader();
-    for (;;) {
-      const batch = await new Promise((ok, bad) => r.readEntries(ok, bad));
-      if (!batch.length) break;
-      for (const c of batch) await walk(c, out, depth + 1);
-    }
-  }
+// what the browser cannot open stays in the list, and the engine says it with the files it cannot read
+const lost = (name) => ({ name, data: new Uint8Array(0), lost: true });
+const read = async (name, file) => {
+  try { return { name, data: new Uint8Array(await (await file).arrayBuffer()) }; } catch { return lost(name); }
+};
+const readFiles = (fs) => Promise.all([...fs].map((f) => read(f.webkitRelativePath || f.name, f)));
+// a dropped entry with the methods of a file system handle
+function asHandle(entry) {
+  const ask = (o, what) => new Promise((ok, bad) => o[what](ok, bad));
+  return {
+    kind: entry.isDirectory ? 'directory' : 'file',
+    name: entry.name,
+    getFile: () => ask(entry, 'file'),
+    async *values() {
+      const r = entry.createReader();
+      for (let batch; (batch = await ask(r, 'readEntries')).length;) yield* batch.map(asHandle);
+    },
+  };
 }
-// what was dropped: files, or folders walked to their files (the entries are taken before
-// the first await, while the drop event still holds them)
+async function walk(h, name, out, depth) {
+  if (h.kind === 'file') { out.push(await read(name, h.getFile())); return; }
+  try {
+    if (depth > 32) throw new Error('folders nested too deep');
+    for await (const x of h.values()) await walk(x, `${name}/${x.name}`, out, depth + 1);
+  } catch { out.push(lost(name + '/')); }
+}
+// what was dropped: files, and folders walked to their files. Chrome and Edge give a page opened
+// from a file handles only (their entries fail), Firefox and Safari have only entries. The drop
+// event holds all of them until the first await.
 async function dropped(dt) {
-  const files = [...dt.files];
-  const entries = [...(dt.items || [])].filter((i) => i.kind === 'file' && i.webkitGetAsEntry).map((i) => i.webkitGetAsEntry()).filter(Boolean);
-  if (entries.some((e) => e.isDirectory)) {
-    const out = [];
-    for (const e of entries) await walk(e, out, 0);
-    return out;
+  const items = [...(dt.items || [])].filter((i) => i.kind === 'file').map((i) => ({
+    file: i.getAsFile(),
+    entry: i.webkitGetAsEntry && i.webkitGetAsEntry(),
+    handle: i.getAsFileSystemHandle ? i.getAsFileSystemHandle().catch(() => null) : null,
+  }));
+  if (!items.length) return readFiles(dt.files);
+  const out = [];
+  for (const { file, entry, handle } of items) {
+    const h = (await handle) || (entry && asHandle(entry));
+    if (h) await walk(h, h.name, out, 0);
+    else if (file) out.push(await read(file.name, file)); // from another program, not on the disk
   }
-  return readFiles(files);
+  return out;
 }
 for (const [which, input, slot, drop] of [['docs', 'file-docs', 'slot-docs', 'drop-docs'], ['sheet', 'file-sheet', 'slot-sheet', 'drop-sheet']]) {
   $(input).addEventListener('change', async () => { add(which, await readFiles($(input).files)); $(input).value = ''; });
@@ -221,6 +240,9 @@ async function run() {
     $('error').classList.add('hidden');
     render(m);
   } catch (e) {
+    if (my !== seq) return;
+    // what is shown is not about these files
+    hideResult();
     showError('찾지 못했어요: ' + (e && e.message ? e.message : e));
   } finally {
     if (my === seq) { $('busy').textContent = ''; $('go').disabled = false; }

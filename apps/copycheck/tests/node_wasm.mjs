@@ -11,7 +11,8 @@
 //   - op_xlsx: byte-identical to `copycheck --xlsx`
 //   - the passages' UTF-16 offsets cut the same letters out of both texts the page shows
 //   - a scanned PDF among the essays and as the assignment sheet: refused with its reason, the
-//     rest compared; a broken call is a JSON error, not a trap
+//     rest compared; an essay and a sheet that the page could not open: said; a broken call is a
+//     JSON error, not a trap
 //   - the example inside the page: 8 essays in 6 formats and the sheet give the 6 pairs
 // usage: node node_wasm.mjs <dist dir> <copycheck binary> <class fixtures dir>
 import fs from 'node:fs';
@@ -155,6 +156,9 @@ const r1 = same([...docsTxt, scan], [sheetTxt], {}, 'scanned essay');
 if (r1.skipped.length !== 1 || r1.skipped[0].reason !== 'pdf-scanned' || canon(r1) !== WANT) throw new Error('scanned essay: ' + JSON.stringify(r1.skipped));
 const r2 = same(docsTxt, [scan], {}, 'scanned sheet');
 if (r2.handouts_skipped.length !== 1 || r2.pairs.length !== 15) throw new Error('scanned sheet: ' + r2.pairs.length);
+const gone = [{ role: 0, name: '2반/', lost: true }, { role: 1, name: '안내문.hwp', lost: true }];
+const r3 = ccCall(ex, 'check', ccPack([...docsTxt.map((f) => ({ role: 0, ...f })), ...gone]), {}).meta;
+if (r3.docs.length !== 8 || r3.ok || [r3.skipped, r3.handouts_skipped].some((l) => l.length !== 1 || l[0].reason !== 'unopened')) throw new Error('files that did not open: ' + JSON.stringify([r3.skipped, r3.handouts_skipped]));
 const bad = ccCall(ex, 'check', new Uint8Array([9, 0, 0, 0, 1]), {}).meta;
 if (bad.error !== 'bad input') throw new Error('garbage accepted: ' + JSON.stringify(bad));
 // the example inside the page
@@ -168,4 +172,4 @@ const formats = new Set(exm.docs.map((d) => d.format));
 fs.rmSync(tmp, { recursive: true });
 console.log(`app engine (dist/copycheck.html WASM + glue in Node ${process.version}; ${zbytes.length.toLocaleString('en')} B compressed, ` +
   `the page's inflater = zlib): ${lines} JSON lines = CLI (8 formats, mixed, archive, an archive per student, 6 option sets), ${books} workbooks byte-identical, ` +
-  `${spans} passages cut at the UTF-16 offsets match, scanned PDF refused as essay and as sheet, example in ${formats.size} formats = the 6 pairs`);
+  `${spans} passages cut at the UTF-16 offsets match, scanned PDF refused as essay and as sheet, files that did not open said, example in ${formats.size} formats = the 6 pairs`);

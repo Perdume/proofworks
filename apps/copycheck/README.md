@@ -22,7 +22,9 @@ the CLI, and `ccInflate` equals zlib); `make verify-full.copycheck` also runs `t
 Chromium.
 
 Input: many files, a folder (dropped, or chosen with the folder button), or a .zip; the
-assignment sheet and other texts everyone was given in the second box. Output: the pairs in
+assignment sheet and other texts everyone was given in the second box. A file or folder that the
+browser cannot open stays in the list and is said among the files not read (the engine gets its
+name with the role byte 2 or 3). Output: the pairs in
 order of shared characters, both texts of a pair side by side with the shared passages marked
 (UTF-16 offsets from the engine), the files that are the same byte for byte (a file added twice by
 mistake is one of them: one button leaves one of each), the passages many files share (said once,

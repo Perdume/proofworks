@@ -2,10 +2,12 @@
 // class in mixed formats and the assignment sheet, read the verdict and the pairs, step through
 // the passages of a pair (marked on both sides), take the sheet out and put it back, add a
 // scanned PDF, add one essay and one scan twice (kept and said, one button leaves one of each),
-// choose a folder of the class, give it 12 essays on a form nobody gave (said once, as pairs
-// when asked), download the Excel file and compare it with the CLI byte for byte, and run the
-// example, also in a browser without DecompressionStream (the page's own inflater). Fails on
-// any network request, console error or page error.
+// choose a folder of the class and drop it as the desktop does, drop a folder in which a file and
+// a subfolder do not open (said, never green), give it 12 essays on a form nobody gave (said
+// once, as pairs when asked), download the Excel file and compare it with the CLI byte for byte,
+// let the engine fail (the old result goes), and run the example, also in a browser without
+// DecompressionStream (the page's own inflater). Fails on any network request, console error or
+// page error.
 // usage: node e2e.mjs <dist dir> <copycheck binary> <class fixtures dir> [screenshot dir]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,6 +43,37 @@ async function open(edition, init) {
 }
 const headline = (page, want) => page.waitForFunction((w) => !document.querySelector('#result').classList.contains('hidden') &&
   document.querySelector('#headline').textContent === w && !document.querySelector('#busy').textContent, want, { timeout: 30000 });
+
+// Files and folders dropped as the desktop does it: the page gets what the browser gives it.
+async function drop(page, files) {
+  const box = await page.locator('#drop-docs').boundingBox();
+  const at = { x: box.x + 40, y: box.y + 20, data: { items: [], files, dragOperationsMask: 1 } };
+  const cdp = await page.context().newCDPSession(page);
+  for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, ...at });
+}
+// A dropped folder with two essays, a file and a subfolder that do not open, and a file that is on
+// no disk (a mail's attachment); as handles (Chrome, Edge) or entries (Firefox, Safari). Runs in
+// the page.
+function dropUnreadable(handles) {
+  const no = () => new DOMException('', 'NotReadableError');
+  const file = (name, text) => ({
+    kind: 'file', name, isDirectory: false,
+    getFile: async () => { if (text) return new File([text], name); throw no(); },
+    file: (ok, bad) => (text ? ok(new File([text], name)) : bad(no())),
+  });
+  const folder = (name, list) => ({
+    kind: 'directory', name, isDirectory: true,
+    async *values() { if (!list) throw no(); yield* list; },
+    createReader: () => ({ readEntries: (ok, bad) => (list ? ok(list.splice(0)) : bad(no())) }),
+  });
+  const top = folder('1반', [file('김하나.txt', '나는 바다에 가서 조개를 주웠다'), file('이두리.hwp'), folder('늦은 과제'), file('박세찬.txt', '우리 집 고양이는 낮잠을 오래 잔다')]);
+  const item = { kind: 'file', getAsFile: () => null, webkitGetAsEntry: () => top };
+  if (handles) item.getAsFileSystemHandle = async () => top;
+  const loose = { kind: 'file', getAsFile: () => new File(['도서관은 언덕 위에 있다'], '첨부.txt'), webkitGetAsEntry: () => null };
+  const e = new Event('drop', { cancelable: true });
+  Object.defineProperty(e, 'dataTransfer', { value: { items: [item, loose], files: [] } });
+  document.querySelector('#slot-docs').dispatchEvent(e);
+}
 
 for (const edition of ['copycheck.html', 'copycheck.artifact.html']) {
   const { page, done } = await open(edition);
@@ -129,6 +162,25 @@ for (const edition of ['copycheck.html', 'copycheck.artifact.html']) {
   const first = await page.textContent('#pairs tr[data-p="0"] td:nth-child(2)');
   if (first !== '2학년 3반/04번/s04.pdf') throw new Error('folder names: ' + first);
   if (!(await page.textContent('#facts')).includes('건너뛴 파일 1개')) throw new Error('the .DS_Store was not skipped');
+  // the same folder dropped
+  await page.click('#clear-docs');
+  await drop(page, [dir]);
+  await headline(page, '같은 구간이 있는 짝 6쌍');
+  if (await page.textContent('#pairs tr[data-p="0"] td:nth-child(2)') !== first) throw new Error('dropped folder: ' + await page.textContent('#pairs'));
+  // what does not open is said
+  for (const handles of [true, false]) {
+    await page.click('#clear-docs');
+    await page.evaluate(dropUnreadable, handles);
+    await headline(page, '읽은 글에는 같은 구간이 있는 짝이 없어요');
+    const said = await page.textContent('#facts') + await page.textContent('#notes');
+    if (!['과제 3개 비교', '읽지 못한 파일 2개', '1반/늦은 과제/: 파일이나 폴더를 열지 못했어요', '1반/이두리.hwp: '].every((w) => said.includes(w))) throw new Error('files that do not open: ' + said);
+    if (await page.$eval('#verdict', (v) => v.classList.contains('same')) || await page.$$eval('#docs-list small.lost', (l) => l.length) !== 2) throw new Error('files that do not open shown as read');
+  }
+  // a folder with nothing in it
+  const none = path.join(tmp, '빈 폴더');
+  fs.mkdirSync(none, { recursive: true });
+  await drop(page, [none]);
+  await page.waitForFunction(() => document.querySelector('#error').textContent.includes('파일이 하나도 없어요'));
 
   // 12 essays on a form nobody gave: its line is said once, not as 66 pairs, unless asked
   await page.click('#clear-docs');
@@ -148,6 +200,12 @@ for (const edition of ['copycheck.html', 'copycheck.artifact.html']) {
   await headline(page, '같은 구간이 있는 짝 66쌍');
   if (await page.isVisible('#common-box')) throw new Error('common text shown twice');
   await page.uncheck('#o-common');
+  await headline(page, '여러 파일에 함께 있는 글 1곳');
+  // the engine fails: the result of the files before does not stay for these
+  await page.evaluate(() => { Worker.prototype.postMessage = () => { throw new Error('시험'); }; });
+  await page.setInputFiles('#file-docs', at('s02.hwpx'));
+  await page.waitForFunction(() => document.querySelector('#error').textContent.includes('찾지 못했어요: 시험'));
+  if (await page.isVisible('#result')) throw new Error('an old result stays when the engine fails');
 
   // the example, from a fresh page
   await page.reload();
@@ -168,4 +226,4 @@ for (const edition of ['copycheck.html', 'copycheck.artifact.html']) {
 }
 await browser.close();
 fs.rmSync(tmp, { recursive: true });
-console.log(`app e2e (Chromium, file://): ${results.join('; ')}; sheet out and back, scanned PDF, one file twice, options, folder, a form in 12 files, example ok; 0 network requests, 0 console errors`);
+console.log(`app e2e (Chromium, file://): ${results.join('; ')}; sheet out and back, scanned PDF, one file twice, options, folder chosen and dropped, files that do not open, a form in 12 files, example ok; 0 network requests, 0 console errors`);
