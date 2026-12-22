@@ -91,7 +91,9 @@ built from the same Rust code. No dependency outside this workspace:
     of 7 letters or more may have been cut anywhere, so `3월회비 김민` → 김민수, and 김민 too if
     there is one), a name one jamo away (3+ letters, `윤지후` → 윤지호); a name with unknown letters glued to it
     is a weak candidate too, as 이건 is in `이건모`.
-  - *amount only*: no name at all, and exactly one person still owes exactly this amount.
+  - *amount only*: nobody on the roster is named, and exactly one person still owes exactly this
+    amount. The reason says whether there is no name (`현금입금`) or an unknown one (`홍길동`, who may
+    be somebody's parent).
 - **Verdicts.** 확실 when one person has strong evidence and the amount is up to the due, the
   due, or 2–12 times it; or several people do (two names, a depositor name two siblings share)
   and their dues add up to the amount (the deposit is split); or same-name people are told

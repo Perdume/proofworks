@@ -903,3 +903,21 @@ fn the_saved_roster_shows_what_the_roster_showed() {
     ));
     all_as_said("the saved roster", seen);
 }
+
+#[test]
+fn the_one_amount_left_and_a_name_nobody_has() {
+    let ro = "이름,회비\n김민수,30000\n이영희,40000\n";
+    let mut seen = Vec::new();
+    for (who, memo, why) in [
+        ("현금입금", "", "이름은 없지만 남은 돈(40,000원)이 입금액과 같은 사람이 한 명뿐이에요"),
+        ("", "3월 회비", "이름은 없지만 남은 돈(40,000원)이 입금액과 같은 사람이 한 명뿐이에요"),
+        ("홍길동", "", "명단에 없는 이름이지만 남은 돈(40,000원)이 입금액과 같은 사람이 한 명뿐이에요"),
+        ("현금입금", "홍길동", "명단에 없는 이름이지만 남은 돈(40,000원)이 입금액과 같은 사람이 한 명뿐이에요"),
+    ] {
+        let run = go(&st(&[(who, memo, "40000")]), ro.as_bytes(), &Options::default());
+        let want = format!("김민수 0/30000 안 냄, 이영희 0/40000 안 냄 | {who}?이영희>이영희");
+        seen.push((format!("{who}/{memo}"), told(&run), want));
+        seen.push((format!("{who}/{memo} why"), run.matched.outcomes[0].why.join(" / "), why.into()));
+    }
+    all_as_said("an amount without a known name", seen);
+}

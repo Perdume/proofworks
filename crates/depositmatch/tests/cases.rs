@@ -220,7 +220,7 @@ fn options_and_names_only_roster() {
             assert!(out.verdict == Verdict::Check && out.why[0].contains("붙어 있어요"), "{:?}", out.why);
         }
         if d.who == "하은맘" {
-            assert!(out.verdict == Verdict::Check && out.why[0].starts_with("이름은 없지만"), "{:?}", out.why);
+            assert!(out.verdict == Verdict::Check && out.why[0].starts_with("명단에 없는 이름이지만"), "{:?}", out.why);
         }
     }
     // columns and header chosen by hand (JSON as the page sends it)

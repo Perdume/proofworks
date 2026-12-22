@@ -1158,10 +1158,10 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                     let fits: Vec<usize> =
                         (0..people.len()).filter(|&p| owed(p).is_some_and(|o| o > 0 && o == d.amount)).collect();
                     if fits.len() == 1 && d.doubt.is_none() {
-                        let why = vec![format!(
-                            "이름은 없지만 남은 돈({})이 입금액과 같은 사람이 한 명뿐이에요",
-                            won(d.amount)
-                        )];
+                        let nameless = norm::generic(&d.who) && norm::generic(&d.memo);
+                        let who = if nameless { "이름은 없지만" } else { "명단에 없는 이름이지만" };
+                        let why =
+                            vec![format!("{who} 남은 돈({})이 입금액과 같은 사람이 한 명뿐이에요", won(d.amount))];
                         Outcome {
                             verdict: Verdict::Check,
                             to: Vec::new(),
