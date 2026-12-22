@@ -63,6 +63,26 @@ fn cli() {
     let j = line(&o);
     assert_eq!(j.get("ok"), Some(&Value::Bool(true)));
     assert_eq!(j.get("registration").and_then(|r| r.get("students")), Some(&Value::Int(240)));
+    // 선택군 labels over the course names (학번 and 이름 merged down): the rows of the header,
+    // each group, and who picked other than it says
+    std::fs::write(
+        p("선택군.csv"),
+        "학번,이름,1군(택1),,,2군(택2),,\n,,물리학Ⅰ,화학Ⅰ,생명과학Ⅰ,한국지리,세계사,경제\n20101,김가람,O,,,O,O,\n20102,이나래,,O,O,O,,O\n",
+    )
+    .unwrap();
+    let o = run(&["import", &p("선택군.csv"), "-o", &p("g.json")]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    for line in [
+        "csv 형식, 과목마다 한 열, 고른 과목에 표시 (1~2번째 줄이 머리글)",
+        "선택군 1군(택1): 물리학Ⅰ, 화학Ⅰ, 생명과학Ⅰ",
+        "선택군 2군(택2): 한국지리, 세계사, 경제",
+        "참고: 선택군 '1군(택1)'에서 1과목이 아닌 학생 1명: 20102(2과목)",
+    ] {
+        assert!(out(&o).lines().any(|l| l == line), "{line}\n{}", out(&o));
+    }
+    let o = run(&["import", &p("선택군.csv"), "--json"]);
+    let j = line(&o);
+    assert_eq!(j.get("findings").map(|f| json::to_string(f).matches("blockplan/import-note").count()), Some(1));
 
     let o = run(&["bound", &p("p.json"), "--json"]);
     assert_eq!(o.status.code(), Some(0), "{}", out(&o));

@@ -98,15 +98,22 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
   if (!(p.rules.length === 1 && p.rules[0].courses.join() === '물리학,화학')) fail(`${tag}: rules ${JSON.stringify(p.rules)}`);
   if (JSON.stringify(p.teachers) !== JSON.stringify([{ id: '김교사', courses: ['일본어', '중국어'], max: 3 }, { id: '박교사', courses: ['기하'], max: 2 }])) fail(`${tag}: teachers ${JSON.stringify(p.teachers)}`);
 
-  // a registration file over it: the students change, the settings stay
+  // a registration file over it, its courses under 선택군 labels in a row of their own
+  // (과학 택1~2 over 물리학..지구과학): the students change, the settings stay, the groups
+  // and who picked other than 택1~2 are told
   const csv = await page.evaluate(() => window.__blockplan.exampleCsv());
   const lines = csv.trim().split('\r\n');
   const fewer = path.join(tmp, '수강신청 정정.csv');
-  fs.writeFileSync(fewer, lines.slice(0, 181).join('\r\n'));
+  const over = ',,,,과학 (택1~2),,,,사회,,,,,,수학·정보,,,,외국어,';
+  fs.writeFileSync(fewer, [over, ...lines.slice(0, 181)].join('\r\n'));
   await page.setInputFiles('#reg-file', fewer);
   await boundSays(/학생 180명/);
   p = await S();
   if (!(p.blocks.every((b) => b.rooms === 8) && p.rules.length === 1 && p.teachers.length === 2 && p.title.startsWith('예시'))) fail(`${tag}: settings not kept over a new registration`);
+  const regNotes = await page.textContent('#reg-notes');
+  const cliReg = cli('import', fewer);
+  const offWords = cliReg.split('\n').find((l) => l.startsWith("참고: 선택군 '과학 (택1~2)'"))?.slice(4);
+  if (!regNotes.includes('머리글 1~2번째 줄') || !regNotes.includes('선택군 4개: 과학 (택1~2) 물리학·화학·생명과학·지구과학 / 사회 ') || !offWords || !regNotes.includes(offWords)) fail(`${tag}: the 선택군 of the registration file: ${regNotes} (CLI: ${offWords})`);
   // a pasted range: the whole school again
   await page.click('#paste-open');
   await page.fill('#paste', lines.map((l) => l.replaceAll(',', '\t')).join('\n'));

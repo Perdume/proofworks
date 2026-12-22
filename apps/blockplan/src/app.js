@@ -269,13 +269,15 @@ function renderReg() {
     ...[[`학생 <b>${fmt(g.students)}</b>명`], [`선택 <b>${fmt(g.choices)}</b>개`], [`과목 <b>${fmt(g.courses.length)}</b>개`], [`한 학생이 많아야 <b>${g.most_choices}</b>개`]]
       .map(([h]) => { const li = el('li'); li.innerHTML = h; return li; }));
   const what = [FORMATS[t.format] || t.format, t.sheet ? `'${t.sheet}' 시트` : '', t.encoding && !['', 'utf-8'].includes(t.encoding.toLowerCase()) ? `${t.encoding} 글자` : ''].filter(Boolean).join(', ');
+  const first = g.group_row ? Math.min(g.header_row, g.group_row) : g.header_row, last = Math.max(g.header_row, g.course_row ?? g.header_row);
   const notes = [
-    `${what}, ${fmt(t.rows)}줄: ${g.layout_words} (머리글 ${g.header_row}번째 줄)`,
+    `${what}, ${fmt(t.rows)}줄: ${g.layout_words} (머리글 ${first === last ? first : `${first}~${last}`}번째 줄)`,
     `학생: ${g.id_columns.length ? `${ranges(g.id_columns)} 열로 학번` : ''}${g.name_column ? `${g.id_columns.length ? ', ' : ''}${g.name_column} 열이 이름` : ''}`,
     g.layout === 'marks' ? `과목: ${ranges(g.data_columns)} 열` : `과목 이름: ${ranges(g.data_columns)} 열`,
   ];
   const merged = g.courses.filter((c) => c.variants.length);
   if (merged.length) notes.push('다른 표기를 합친 과목: ' + merged.map((c) => `${c.name} (${c.variants.join(', ')})`).join('; '));
+  if (g.groups?.length) notes.push(`선택군 ${g.groups.length}개: ` + g.groups.map((x) => `${x.name} ${x.courses.join('·')}`).join(' / '));
   $('reg-notes').replaceChildren(...notes.map((x) => el('li', { text: x })), ...[...t.warnings, ...g.warnings].map((w) => el('li', { class: 'bad', text: '⚠ ' + w })));
   $('reg-preview').replaceChildren(...t.preview.map((row, i) => el('tr', {}, ...row.map((c) => el(i ? 'td' : 'th', { text: c })))));
 }

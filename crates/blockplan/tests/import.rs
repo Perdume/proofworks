@@ -2,7 +2,7 @@
 
 mod common;
 
-use blockplan::import::{Layout, Registration, import};
+use blockplan::import::{Group, Layout, Registration, import, pick_of};
 use blockplan::project::{self, DraftOptions};
 use blockplan::table;
 use common::*;
@@ -194,4 +194,171 @@ fn draft_and_round_trip() {
     let p = project::draft(&reg, &o).unwrap();
     assert!(p.model.blocks.iter().all(|b| b.rooms == Some(9)));
     assert!(p.model.courses.iter().all(|c| c.max.is_none() && c.min == 5 && c.max_sections == 1));
+}
+
+/// 선택군 labels over the course names, the three ways school sheets lay them out (the
+/// labels in the header row with the names under it, 학번 and 이름 merged down over both;
+/// the header row written again under the labels; the labels in a row over the header row),
+/// in every file kind: the same students and choices, the 합계 column left out, the groups
+/// and how many each says to pick, and the students who picked otherwise word for word.
+/// Tables that only look like it read as before.
+#[test]
+fn groups_over_course_names() {
+    for (label, want) in [
+        ("1군(택1)", Some((1, 1))),
+        ("B군 택 2", Some((2, 2))),
+        ("탐구 택1~2", Some((1, 2))),
+        ("다음 중 2과목 선택", Some((2, 2))),
+        ("과학 1-2과목", Some((1, 2))),
+        ("택일", Some((1, 1))),
+        ("3학년 2과목", Some((2, 2))),
+        ("선택1", None),
+        ("선택군 A", None),
+        ("A군", None),
+        ("택0", None),
+        ("2학기", None),
+    ] {
+        assert_eq!(pick_of(label), want, "{label}");
+    }
+
+    let kids = kids(3, 90, 5);
+    let cs = chosen(&kids);
+    assert!(cs.len() >= 14, "{}", cs.len());
+    let spans = [
+        ("1군(택1)", 0..4, Some((1, 1))),
+        ("2군 택2", 4..9, Some((2, 2))),
+        ("과학 1~2과목", 9..13, Some((1, 2))),
+        ("교양", 13..cs.len(), None),
+    ];
+    let labels: Vec<String> = (0..cs.len())
+        .map(|i| spans.iter().find(|x| x.1.start == i).map_or(String::new(), |x| x.0.to_string()))
+        .collect();
+    let names: Vec<String> = cs.iter().map(|c| c.to_string()).collect();
+    let row = |who: &[&str], mid: &[String], tail: &str| -> Vec<String> {
+        who.iter().map(|x| x.to_string()).chain(mid.iter().cloned()).chain([tail.to_string()]).collect()
+    };
+    let with_kids = |mut rows: Vec<Vec<String>>| {
+        for k in &kids {
+            let marks: Vec<String> =
+                cs.iter().map(|c| if k.courses.contains(c) { String::from("O") } else { String::new() }).collect();
+            rows.push(row(&[&k.id(), &k.name], &marks, &k.courses.len().to_string()));
+        }
+        rows
+    };
+    let groups: Vec<Group> = spans
+        .iter()
+        .map(|(name, r, pick)| Group {
+            name: name.to_string(),
+            pick: *pick,
+            courses: cs[r.clone()].iter().map(|c| c.to_string()).collect(),
+        })
+        .collect();
+    // who picked other than a group says, worked out from the made-up students
+    let mut off_words = Vec::new();
+    for g in &groups {
+        let Some((lo, hi)) = g.pick else { continue };
+        let off: Vec<(String, usize)> = kids
+            .iter()
+            .map(|k| (k.id(), k.courses.iter().filter(|c| g.courses.iter().any(|x| x == *c)).count()))
+            .filter(|&(_, n)| n < lo as usize || n > hi as usize)
+            .collect();
+        assert!(off.len() > 5, "{} off in {}", off.len(), g.name);
+        let want = if lo == hi { format!("{lo}과목") } else { format!("{lo}~{hi}과목") };
+        let list: Vec<String> = off.iter().take(5).map(|(id, n)| format!("{id}({n}과목)")).collect();
+        off_words.push(format!(
+            "선택군 '{}'에서 {want}이 아닌 학생 {}명: {} 외 {}명",
+            g.name,
+            off.len(),
+            list.join(", "),
+            off.len() - 5
+        ));
+    }
+    assert_eq!(off_words.len(), 3);
+    let title = vec![String::from("2027학년도 2학년 수강신청 결과")];
+    let shapes = [
+        // the labels in the header row, the names under it (학번, 이름 and 합계 merged down)
+        (
+            "below",
+            with_kids(vec![title.clone(), row(&["학번", "이름"], &labels, "합계"), row(&["", ""], &names, "")]),
+            (1, 2, 1),
+        ),
+        // the header row written again under the labels
+        (
+            "again",
+            with_kids(vec![row(&["학번", "이름"], &labels, "합계"), row(&["학번", "이름"], &names, "합계")]),
+            (0, 1, 0),
+        ),
+        // the labels over the header row
+        (
+            "over",
+            with_kids(vec![title.clone(), row(&["", ""], &labels, ""), row(&["학번", "이름"], &names, "합계")]),
+            (2, 2, 1),
+        ),
+    ];
+    for (shape, rows, (header, course_row, group_row)) in &shapes {
+        for (kind, bytes) in [
+            ("csv", csv(rows).into_bytes()),
+            ("cp949", cp949(&csv(rows))),
+            ("xlsx", xlsx(rows)),
+            ("biff8", biff_xls(rows)),
+            ("html", html_xls(rows)),
+            ("xml2003", xml2003_xls(rows)),
+        ] {
+            let (_, reg) = read(&bytes);
+            let at = format!("{shape} {kind}");
+            assert_eq!(reg.layout, Layout::Marks, "{at}");
+            assert_eq!((reg.header, reg.course_row, reg.group_row), (*header, *course_row, Some(*group_row)), "{at}");
+            assert_eq!(reg.data_cols, (2..2 + cs.len()).collect::<Vec<_>>(), "{at}: 합계 is no course");
+            same(&reg, &kids, true);
+            assert_eq!(reg.groups, groups, "{at}");
+            assert_eq!(reg.warnings, off_words, "{at}");
+        }
+    }
+    // the JSON the page reads: rows counted from 1, each group's count to pick
+    let j = blockmodel::json::parse(&blockplan::ops::import_op(csv(&shapes[0].1).as_bytes(), "{}").unwrap()).unwrap();
+    let r = j.get("registration").unwrap();
+    assert_eq!(blockmodel::json::to_string(r.get("header_row").unwrap()), "2");
+    assert_eq!(blockmodel::json::to_string(r.get("course_row").unwrap()), "3");
+    assert_eq!(blockmodel::json::to_string(r.get("group_row").unwrap()), "2");
+    assert_eq!(
+        blockmodel::json::to_string(r.get("groups").unwrap()).matches("\"pick\":[1,1]").count(),
+        1,
+        "{}",
+        blockmodel::json::to_string(r.get("groups").unwrap())
+    );
+    assert!(blockmodel::json::to_string(r.get("groups").unwrap()).contains("\"name\":\"교양\",\"pick\":null"));
+    // one label over every course that says how many: kept; everyone picked five
+    let all = vec![
+        row(
+            &["학번", "이름"],
+            &[vec![String::from("선택 과목 (택5)")], vec![String::new(); cs.len() - 1]].concat(),
+            "",
+        ),
+        row(&["", ""], &names, ""),
+    ];
+    let (_, reg) = read(csv(&with_kids(all)).as_bytes());
+    assert_eq!(reg.groups.len(), 1);
+    assert_eq!((reg.groups[0].pick, reg.groups[0].courses.len(), reg.course_row), (Some((5, 5)), cs.len(), 1));
+    assert!(reg.warnings.is_empty(), "{:?}", reg.warnings);
+    same(&reg, &kids, true);
+
+    // Look-alikes. Course names in the cells, a row without 학번 under the header: names.
+    let mut rows = names_rows(&kids[..20]);
+    rows.insert(1, row(&["", ""], &names[..5], ""));
+    let (_, reg) = read(csv(&rows).as_bytes());
+    assert_eq!((reg.layout, reg.course_row, reg.group_row), (Layout::Names, 0, None));
+    same(&reg, &kids[..20], true);
+    // a row of course codes under the course names: a row without a student
+    let codes: Vec<String> = (0..cs.len()).map(|i| format!("{}", 1101 + i)).collect();
+    let rows = with_kids(vec![row(&["학번", "이름"], &names, ""), row(&["", ""], &codes, "")]);
+    let (_, reg) = read(csv(&rows).as_bytes());
+    assert_eq!((reg.layout, reg.course_row, reg.group_row), (Layout::Marks, 0, None));
+    assert!(reg.groups.is_empty());
+    same(&reg, &kids, true);
+    // one title over the courses that says no count: no groups
+    let rows = with_kids(vec![row(&["", "", "2학년 선택과목"], &[], ""), row(&["학번", "이름"], &names, "")]);
+    let (_, reg) = read(csv(&rows).as_bytes());
+    assert_eq!((reg.header, reg.course_row, reg.group_row), (1, 1, None));
+    assert!(reg.groups.is_empty() && reg.warnings.is_empty(), "{:?}", reg.warnings);
+    same(&reg, &kids, true);
 }

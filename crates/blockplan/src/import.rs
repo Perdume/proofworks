@@ -10,6 +10,12 @@
 //! The student is named by a `학번` column, or 학년·반·번호 columns put together
 //! (`2`, `3`, `7` → `20307`), or else the name. Course names that differ only in spaces
 //! (`사회와 문화`, `사회와문화`) are one course, shown as most students wrote it.
+//!
+//! A marks table often has its courses under 선택군 labels (`1군(택1)` over 물리학Ⅰ, 화학Ⅰ,
+//! ...): the labels in the header row with the course names in the row under it (학번 and
+//! 이름 merged down over both), or in a row over the header row. Either way the courses are
+//! read from their own row, the labels become [`Group`]s, and a student who did not pick as
+//! many of a group as its label says (`택1`, `택1~2`, `2과목`) is reported.
 
 use crate::table::{key, norm};
 
@@ -66,6 +72,19 @@ pub struct Course {
     pub variants: Vec<String>,
 }
 
+/// A 선택군: the courses under one label of the row over the course names, and how many of
+/// them a student picks when the label says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Group {
+    /// The label, as written.
+    pub name: String,
+    /// How many of its courses a student picks, at least and at most, when the label says
+    /// ([`pick_of`]).
+    pub pick: Option<(u32, u32)>,
+    /// Its courses that someone chose, as shown in [`Registration::courses`], in table order.
+    pub courses: Vec<String>,
+}
+
 /// What [`import`] found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Registration {
@@ -73,12 +92,21 @@ pub struct Registration {
     pub layout: Layout,
     /// Header row (index into the table's rows).
     pub header: usize,
+    /// Row of the course names: the header row, or the row under it when the header row holds
+    /// 선택군 labels over them.
+    pub course_row: usize,
+    /// Row of the 선택군 labels over the course names, if any: the header row, or the row
+    /// over it.
+    pub group_row: Option<usize>,
     /// Columns that name the student: 학번, or 학년·반·번호, or the name.
     pub id_cols: Vec<usize>,
     /// Name column.
     pub name_col: Option<usize>,
     /// Columns read for choices.
     pub data_cols: Vec<usize>,
+    /// 선택군 from the row of labels over the course names, in table order (none without
+    /// one, or when the table is not a marks table).
+    pub groups: Vec<Group>,
     /// Students with at least one choice, in table order.
     pub students: Vec<Student>,
     /// Courses, most chosen first (then by name).
@@ -116,7 +144,7 @@ fn number_header(h: &str) -> bool {
     is_one_of(h, &["번호", "번", "출석번호", "no", "no."])
 }
 
-/// Columns a form adds that are not choices.
+/// Columns a form adds that are not choices (and a table's totals).
 fn ignored_header(h: &str) -> bool {
     let k = key(h);
     [
@@ -134,9 +162,68 @@ fn ignored_header(h: &str) -> bool {
         "성별",
         "순번",
         "연번",
+        "합계",
+        "총계",
+        "소계",
+        "신청수",
+        "선택수",
+        "과목수",
+        "학점수",
+        "총학점",
     ]
     .iter()
     .any(|w| k.contains(w))
+        || k == "계"
+}
+
+/// How many courses a 선택군 label says a student picks, at least and at most: `택1`,
+/// `택 2`, `택일`, `택1~2`, `2과목`, `1-2과목`; none when it does not say (`A군`, `선택1`).
+pub fn pick_of(label: &str) -> Option<(u32, u32)> {
+    let k: Vec<char> = key(label).chars().collect();
+    let dash = |c: char| matches!(c, '~' | '-' | '–' | '∼' | '〜');
+    // a number at `i`: its value and where it ends
+    let num = |i: usize| -> Option<(u32, usize)> {
+        let e = (i..k.len()).find(|&j| !k[j].is_ascii_digit()).unwrap_or(k.len());
+        if e == i || e - i > 2 {
+            return None;
+        }
+        Some((k[i..e].iter().collect::<String>().parse().ok()?, e))
+    };
+    // a number or a range of two at `i`, and where it ends
+    let range = |i: usize| -> Option<(u32, u32, usize)> {
+        let (a, j) = num(i)?;
+        match k.get(j) {
+            Some(&c) if dash(c) => num(j + 1).map_or(Some((a, a, j)), |(b, e)| Some((a, b, e))),
+            _ => Some((a, a, j)),
+        }
+    };
+    let fits = |(a, b): (u32, u32)| (1 <= a && a <= b && b <= 20).then_some((a, b));
+    for i in 0..k.len() {
+        // 택 of 선택 is no count
+        if k[i] == '택' && (i == 0 || k[i - 1] != '선') {
+            if k.get(i + 1) == Some(&'일') {
+                return Some((1, 1));
+            }
+            if let Some((a, b, _)) = range(i + 1) {
+                return fits((a, b));
+            }
+        }
+    }
+    for i in 0..k.len() {
+        if k[i].is_ascii_digit() && (i == 0 || !(k[i - 1].is_ascii_digit() || dash(k[i - 1]))) {
+            if let Some((a, b, e)) = range(i) {
+                if k.get(e) == Some(&'과') && k.get(e + 1) == Some(&'목') {
+                    return fits((a, b));
+                }
+            }
+        }
+    }
+    None
+}
+
+/// A label of a row over course names that reads as a 선택군 (`1군`, `택2`, `2과목`).
+fn group_like(label: &str) -> bool {
+    key(label).contains('군') || pick_of(label).is_some()
 }
 
 fn course_header(h: &str) -> bool {
@@ -166,6 +253,24 @@ fn mark(cell: &str) -> Option<bool> {
         return Some(k.bytes().any(|b| b != b'0'));
     }
     None
+}
+
+/// Are 90% of the filled cells of `cols` in `rows` marks (and some filled, in two columns
+/// or more)?
+fn mostly_marks(rows: &[Vec<String>], cols: &[usize]) -> bool {
+    let (mut marks, mut filled) = (0usize, 0usize);
+    for r in rows {
+        for &c in cols {
+            let v = cell(r, c);
+            if !v.trim().is_empty() {
+                filled += 1;
+                if mark(v).is_some() {
+                    marks += 1;
+                }
+            }
+        }
+    }
+    cols.len() >= 2 && filled > 0 && marks * 10 >= filled * 9
 }
 
 fn find_header(rows: &[Vec<String>]) -> Option<usize> {
@@ -211,6 +316,20 @@ fn who(rows: &[Vec<String>]) -> Result<Who, String> {
 }
 
 impl Who {
+    /// Is every cell of `row` that names a student blank, or a header word (the header row
+    /// written again under a merged one)?
+    fn blank(&self, row: &[String]) -> bool {
+        self.used.iter().all(|&c| {
+            let v = cell(row, c);
+            v.trim().is_empty()
+                || id_header(v)
+                || name_header(v)
+                || grade_header(v)
+                || class_header(v)
+                || number_header(v)
+        })
+    }
+
     /// The student's id: 학번, or 학년·반·번호 put together, or the name.
     fn id_of(&self, r: &[String]) -> String {
         match self.id_cols.len() {
@@ -237,15 +356,60 @@ impl Who {
     }
 }
 
+/// The row of the course names, and the row of 선택군 labels over them if any: the row
+/// under the header row when the header row holds labels over names (a merged label over
+/// several, or one that reads as a 선택군) and marks follow; else the header row, with the
+/// row over it when it holds labels over the courses only (two or more, or one that says how
+/// many to pick).
+fn course_rows(rows: &[Vec<String>], w: &Who, width: usize) -> (usize, Option<usize>) {
+    let header = w.header;
+    let free: Vec<usize> = (0..width).filter(|c| !w.used.contains(c)).collect();
+    if let Some(next) = rows.get(header + 1) {
+        let filled: Vec<usize> = free.iter().copied().filter(|&c| !cell(next, c).trim().is_empty()).collect();
+        let names = filled
+            .iter()
+            .filter(|&&c| mark(cell(next, c)).is_none() && cell(next, c).chars().any(char::is_alphabetic))
+            .count();
+        let labels = filled.iter().any(|&c| {
+            let l = cell(&rows[header], c);
+            l.trim().is_empty() || group_like(l)
+        });
+        if w.blank(next) && names >= 2 && names * 10 >= filled.len() * 9 && labels {
+            let head = |c: usize| if cell(next, c).trim().is_empty() { cell(&rows[header], c) } else { cell(next, c) };
+            let cols: Vec<usize> = free.iter().copied().filter(|&c| !ignored_header(head(c))).collect();
+            if mostly_marks(rows.get(header + 2..).unwrap_or(&[]), &cols) {
+                return (header + 1, Some(header));
+            }
+        }
+    }
+    if header > 0 {
+        let over = &rows[header - 1];
+        let labels: Vec<&str> = free.iter().map(|&c| cell(over, c)).filter(|l| !l.trim().is_empty()).collect();
+        if w.used.iter().all(|&c| cell(over, c).trim().is_empty())
+            && (labels.len() >= 2 || labels.iter().any(|l| pick_of(l).is_some()))
+        {
+            return (header, Some(header - 1));
+        }
+    }
+    (header, None)
+}
+
 /// Read the registration from table rows.
 pub fn import(rows: &[Vec<String>]) -> Result<Registration, String> {
     let w = who(rows)?;
     let header = w.header;
-    let head = &rows[header];
     let width = rows.iter().map(Vec::len).max().unwrap_or(0);
-    let h = |c: usize| cell(head, c);
+    let (course_row, group_row) = course_rows(rows, &w, width);
+    // each column's header: its course name, from the row of the names when it has one
+    let head: Vec<String> = (0..width)
+        .map(|c| {
+            let v = cell(&rows[course_row], c);
+            if v.trim().is_empty() { cell(&rows[header], c).to_string() } else { v.to_string() }
+        })
+        .collect();
+    let h = |c: usize| cell(&head, c);
     let data_all: Vec<usize> = (0..width).filter(|c| !w.used.contains(c) && !ignored_header(h(*c))).collect();
-    let body = &rows[header + 1..];
+    let body = &rows[course_row + 1..];
     let mut warnings = Vec::new();
     let ids: Vec<String> = body.iter().map(|r| w.id_of(r)).collect();
     let nonempty = ids.iter().filter(|s| !s.is_empty()).count();
@@ -255,21 +419,7 @@ pub fn import(rows: &[Vec<String>]) -> Result<Registration, String> {
     let repeated = nonempty - distinct.len();
 
     // Shape.
-    let marks_ok = {
-        let (mut marks, mut filled) = (0usize, 0usize);
-        for r in body {
-            for &c in &data_all {
-                let v = cell(r, c);
-                if !v.trim().is_empty() {
-                    filled += 1;
-                    if mark(v).is_some() {
-                        marks += 1;
-                    }
-                }
-            }
-        }
-        data_all.len() >= 2 && filled > 0 && marks * 10 >= filled * 9
-    };
+    let marks_ok = mostly_marks(body, &data_all);
     let layout = if repeated * 10 > nonempty * 3 && !marks_ok {
         Layout::Rows
     } else if marks_ok {
@@ -282,7 +432,9 @@ pub fn import(rows: &[Vec<String>]) -> Result<Registration, String> {
             let c = data_all.iter().copied().find(|&c| course_header(h(c))).or_else(|| data_all.first().copied());
             c.into_iter().collect()
         }
-        _ => data_all.clone(),
+        // a column of marks names its course in its header: one without is none (a count)
+        Layout::Marks => data_all.iter().copied().filter(|&c| !h(c).trim().is_empty()).collect(),
+        Layout::Names => data_all.clone(),
     };
     if data_cols.is_empty() {
         return Err("과목이 적힌 칸을 찾지 못했어요".into());
@@ -418,12 +570,65 @@ pub fn import(rows: &[Vec<String>]) -> Result<Registration, String> {
     if !merged.is_empty() {
         warnings.push(format!("띄어쓰기만 다른 과목 이름을 합쳤어요: {}", merged.join("; ")));
     }
+
+    // 선택군: each label over the course columns up to the next (a column that is no course,
+    // or whose name is not in the row of names, ends it), and who picked other than it says.
+    let mut groups: Vec<Group> = Vec::new();
+    let group_row = group_row.filter(|_| layout == Layout::Marks);
+    if let Some(g) = group_row {
+        let mut current: Option<usize> = None;
+        for c in 0..width {
+            let named = course_row == header || !cell(&rows[course_row], c).trim().is_empty();
+            if !data_cols.contains(&c) || !named {
+                current = None;
+                continue;
+            }
+            let label = norm(cell(&rows[g], c));
+            if !label.is_empty() {
+                current = Some(groups.iter().position(|x| x.name == label).unwrap_or_else(|| {
+                    groups.push(Group { pick: pick_of(&label), name: label, courses: Vec::new() });
+                    groups.len() - 1
+                }));
+            }
+            let Some(i) = current else { continue };
+            let Some(&k) = by_key.get(&key(&norm(h(c)))) else { continue };
+            if counts[k] > 0 && !groups[i].courses.contains(&shown[k]) {
+                groups[i].courses.push(shown[k].clone());
+            }
+        }
+        groups.retain(|x| !x.courses.is_empty());
+        if groups.len() == 1 && groups[0].pick.is_none() {
+            groups.clear();
+        }
+    }
+    for g in &groups {
+        let Some((lo, hi)) = g.pick else { continue };
+        let off: Vec<(&str, usize)> = students
+            .iter()
+            .map(|s| (s.id.as_str(), s.courses.iter().filter(|c| g.courses.contains(c)).count()))
+            .filter(|&(_, n)| n < lo as usize || n > hi as usize)
+            .collect();
+        if !off.is_empty() {
+            let want = if lo == hi { format!("{lo}과목") } else { format!("{lo}~{hi}과목") };
+            let list: Vec<String> = off.iter().take(5).map(|(id, n)| format!("{id}({n}과목)")).collect();
+            let more = if off.len() > 5 { format!(" 외 {}명", off.len() - 5) } else { String::new() };
+            warnings.push(format!(
+                "선택군 '{}'에서 {want}이 아닌 학생 {}명: {}{more}",
+                g.name,
+                off.len(),
+                list.join(", ")
+            ));
+        }
+    }
     Ok(Registration {
         layout,
         header,
+        course_row,
+        group_row: group_row.filter(|_| !groups.is_empty()),
         id_cols: w.id_cols,
         name_col: w.name_col,
         data_cols,
+        groups,
         students,
         courses,
         warnings,

@@ -85,6 +85,8 @@ fn registration_json(r: &Registration) -> Value {
         ("layout", json::s(r.layout.code())),
         ("layout_words", json::s(r.layout.words())),
         ("header_row", json::int(r.header + 1)),
+        ("course_row", json::int(r.course_row + 1)),
+        ("group_row", r.group_row.map_or(Value::Null, |g| json::int(g + 1))),
         ("id_columns", arr(&r.id_cols, |&c| json::s(&col_letter(c)))),
         ("name_column", r.name_col.map_or(Value::Null, |c| json::s(&col_letter(c)))),
         ("data_columns", arr(&r.data_cols, |&c| json::s(&col_letter(c)))),
@@ -101,8 +103,24 @@ fn registration_json(r: &Registration) -> Value {
                 ])
             }),
         ),
+        (
+            "groups",
+            arr(&r.groups, |g| {
+                json::obj([
+                    ("name", json::s(&g.name)),
+                    ("pick", g.pick.map_or(Value::Null, |(lo, hi)| arr([lo, hi], json::int))),
+                    ("courses", arr(&g.courses, |c| json::s(c))),
+                ])
+            }),
+        ),
         ("warnings", arr(&r.warnings, |w| json::s(w))),
     ])
+}
+
+/// The first row of a registration's header: its header row, or the row of 선택군 labels
+/// over it.
+fn head_from(r: &Registration) -> usize {
+    r.group_row.map_or(r.header, |g| g.min(r.header))
 }
 
 /// `op_import`: read a registration file (bytes of .xlsx, .xls, CSV or pasted text) and
@@ -116,7 +134,7 @@ pub fn import_op(bytes: &[u8], opts: &str) -> Result<String, String> {
     let o = draft_options(&json::parse(opts).unwrap_or(Value::Null));
     let p = project::draft(&reg, &o)?;
     Ok(json::to_string(&json::obj([
-        ("table", table_json(&t, Some(reg.header))),
+        ("table", table_json(&t, Some(head_from(&reg)))),
         ("registration", registration_json(&reg)),
         ("project", project::to_value(&p)),
     ])))

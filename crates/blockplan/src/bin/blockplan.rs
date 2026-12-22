@@ -483,11 +483,15 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
                 println!("{}", cli::json_line(path, true, &warnings, &report));
                 return Ok(ExitCode::SUCCESS);
             }
+            // the header's rows: the 선택군 labels' row over the course names, if any
+            let row = |k: &str| int_of(&j, &["registration", k]);
+            let first = if row("group_row") > 0 { row("header_row").min(row("group_row")) } else { row("header_row") };
+            let last = row("header_row").max(row("course_row"));
+            let head = if first == last { format!("{first}") } else { format!("{first}~{last}") };
             println!(
-                "{} 형식, {} ({}번째 줄이 머리글)",
+                "{} 형식, {} ({head}번째 줄이 머리글)",
                 str_of(&j, &["table", "format"]),
-                str_of(&j, &["registration", "layout_words"]),
-                int_of(&j, &["registration", "header_row"])
+                str_of(&j, &["registration", "layout_words"])
             );
             println!(
                 "학생 {}명, 선택 {}개, 과목 {}개 (한 학생이 가장 많이 고른 수 {})",
@@ -498,6 +502,13 @@ fn run(args: &[String]) -> Result<ExitCode, Fail> {
             );
             for c in list(&j, &["registration", "courses"]) {
                 println!("  {} {}명", str_of(c, &["name"]), int_of(c, &["count"]));
+            }
+            for g in list(&j, &["registration", "groups"]) {
+                let courses: Vec<&str> = list(g, &["courses"])
+                    .iter()
+                    .filter_map(|c| if let Value::Str(s) = c { Some(s.as_str()) } else { None })
+                    .collect();
+                println!("선택군 {}: {}", str_of(g, &["name"]), courses.join(", "));
             }
             for w in list(&j, &["table", "warnings"]).iter().chain(list(&j, &["registration", "warnings"])) {
                 if let Value::Str(s) = w {

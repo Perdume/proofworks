@@ -52,7 +52,16 @@ systems hand out (binary Excel 97-2003, an HTML table or Excel 2003 XML saved wi
 a range pasted from a spreadsheet. The first visible sheet with content is read.
 
 The header row is the first of the top 15 rows with a `학번` or `이름` cell (titles above it
-are skipped). A student is named by `학번`, or `학년`·`반`·`번호` put together (2, 3, 7 →
+are skipped). A marks table may have its courses under 선택군 labels (`1군(택1)` over
+물리학Ⅰ, 화학Ⅰ, ...): in the header row with the course names in the row under it (학번 and
+이름 merged down over both, or written again), or in a row over the header row. The course
+names are then read from their own row, each label becomes a group over the courses up to the
+next ([`Group`](src/import.rs)), and the students who did not pick as many of a group as its
+label says (`택1`, `택 2`, `택일`, `택1~2`, `2과목`) are reported by 학번 with their count.
+A row only looks like that when its labels sit over the courses alone (two or more, or one
+that says how many) or the names under them are words over marks: course codes, a title, or
+course names in the cells (the names shape) read as before. A column of totals (합계, 신청 수)
+or one without a header is no course. A student is named by `학번`, or `학년`·`반`·`번호` put together (2, 3, 7 →
 `20307`), or else the name. Columns a form adds (타임스탬프, 이메일, 비고, 연락처 ...) are not
 choices. Course names that differ only in spaces (`사회와 문화`, `사회와문화`) are one course,
 shown as most students wrote it, and the merge is reported; so are a student answering twice
