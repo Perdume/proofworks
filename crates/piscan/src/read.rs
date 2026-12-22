@@ -140,7 +140,7 @@ pub(crate) fn file(name: &str, bytes: &[u8], s: &Settings, depth: u8) -> FileRep
         return cfb(name, bytes, s, depth);
     }
     if contains(&bytes[..bytes.len().min(1024)], b"%PDF-") {
-        return crate::pdf::read(bytes, s);
+        return crate::pdf::read(bytes, s, depth);
     }
     if bytes.starts_with(b"HWP Document File") {
         return FileReport::unread("hwp", Why::OldHwp, "HWP 3.0");

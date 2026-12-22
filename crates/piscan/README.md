@@ -5,14 +5,16 @@ personal data (주민등록번호 first), offline: for the monthly PC check of
 schools and offices, where files with registration numbers must be deleted or
 encrypted. Every file gets one of three answers: personal data found (with a
 masked example and its place), nothing found, or **not read, and why** (a
-scanned PDF, a locked file, a damaged file, an old format), so that "0건" is
-never read as "safe" when a document was not opened.
+scan, a locked file, a damaged file, an old format, a file of no known kind),
+so that "0건" is never read as "safe" when a document was not opened.
 
 A product crate (`bundle = true`): it bundles engines of this workspace and
 nothing else.
 
-- [kpii](../kpii) finds the values; table cells are read with their column
-  header as context.
+- [kpii](../kpii) finds the values; table cells are read with the name of their
+  column, or the label to their left, as context. The row that names the columns
+  may stand below titles, and further tables below the first. A number split
+  over cells (`900101 | 1234568`, a box for each digit) is put together.
 - [xlsxread](../xlsxread) and [xlslegacy](../xlslegacy) read workbooks (`.xlsx`,
   `.xls` BIFF, Excel 2003 XML, HTML saved as `.xls`), hidden sheets included. A
   whole number is read by its digits, however it is stored (`9.001011234568E12`)
@@ -20,7 +22,13 @@ nothing else.
 - [doctext](../doctext) reads `.docx`, `.hwpx` and `.odt` (tracked deletions
   included, they are still in the file); [hwp5read](../hwp5read) reads `.hwp`;
   [pdfpages](../pdfpages) and [pdftext](../pdftext) read PDF text, lines and
-  tables, and tell scanned pages.
+  tables, and tell the pages that are pictures and the letters without a
+  character.
+- What stands beside the text is read too: comments and memos, text boxes,
+  charts, page headers, picture descriptions, file properties, the source a
+  pivot table keeps, notes and form fields of a PDF, hidden comments of Hangul,
+  and the files put into a document (a workbook in a Word file, the attachments
+  of a PDF), each with its own result.
 - [lockkit](../lockkit) opens locked Office files, PDFs and ZIP members with a
   password the user typed (never guessed; a PDF with an empty user password
   opens by itself), and writes the AES-256 ZIP copy.
@@ -34,8 +42,8 @@ runs this crate as WebAssembly, offline.
 
 | tier | when |
 |---|---|
-| 확실 (sure) | a registration number with a separator (`900101-1234568`), or under a column header that names it (`주민등록번호`, `주민번호`), or a number stored as a number that lost its leading zero under such a header |
-| 확인 필요 (check) | 13 bare digits that pass the date and check-digit test without such a header: it may be an order number |
+| 확실 (sure) | a registration number with a hyphen or another dash (`900101-1234568`), or in a table under a title or beside a label that names it (`주민등록번호`, `주민번호`), also as a number that lost its leading zeros; with a space in the middle when the check digit or a word before it agrees |
+| 확인 필요 (check) | 13 bare digits elsewhere that begin with a date and pass the check digit (or follow such a word), and with a space in the middle when neither agrees: it may be an order number |
 
 Other kinds (passport, driver's licence, card, account; phone and e-mail when
 asked) are sure when kpii is highly confident (a context word, a check digit).
@@ -48,7 +56,7 @@ $ piscan 2024
 [개인정보] 2024/명단.xlsx: 확실 6건, 확인 필요 0건
     확실	주민등록번호	650617-2******	명단 B2
     ...
-[읽지 못함] 2024/스캔.pdf: 글자가 없는 그림(스캔) PDF라 읽지 못했어요. 그림 속 번호는 찾지 못해요 (1쪽 모두 그림)
+[읽지 못함] 2024/스캔.pdf: 글자가 거의 없는 그림(스캔) 문서라 읽지 못했어요. 그림 속 번호는 찾지 못해요 (1쪽 모두 그림)
 [읽지 못함] 2024/잠긴.pdf: 암호가 걸려 있어 열지 않았어요. 암호를 알면 넣고 다시 살펴볼 수 있어요
 파일 30개를 살펴봤어요. 개인정보가 있는 파일 17개(확실 56건, 확인 필요 1건), 읽지 못한 문서 7개, 건너뛴 파일 2개. 읽지 못한 문서는 직접 열어 확인하세요.
 
@@ -56,27 +64,27 @@ $ piscan report 2024 -o 결과.xlsx --password-file 암호.txt
 $ piscan lock 2024/명단.xlsx 2024/잠긴.pdf -o 보관.zip --password-file 새암호.txt
 ```
 
-`scan` (the default) reads files and folders (subfolders too; links to folders
-are not followed; `-` or no operand reads standard input). It exits 0 when
-nothing was found and every document was read, 1 when something was found or
-a document could not be read, 2 on usage or I/O errors; `--fail-on sure`
-ignores to-check finds and `--fail-on never` always exits 0. `--json` writes
-one line per file (CLI.md): `input`, `ok`, `findings` (`piscan/rrn`,
+`scan` (the default) reads files and folders (subfolders too; `-` or no operand
+reads standard input). It exits 0 when nothing was found and
+every document was read, 1 when something was found or a file could not be
+opened or read, 2 on usage or I/O errors; `--fail-on sure` ignores to-check
+finds, and `--fail-on never` leaves 1 for what could not be opened. `--json`
+writes one line per file (CLI.md): `input`, `ok`, `findings` (`piscan/rrn`,
 `piscan/locked`, `piscan/partial`, …; a sure registration number is `high`),
 then the report the page gets (`format`, `status`, `why`, `message`, `sure`,
 `check`, `kinds`, `hits` with masked values, `notes`, `incomplete`, `entries`
-for ZIP members). `--kinds` picks the kinds (`default`: rrn, frn, passport,
+for the files inside). `--kinds` picks the kinds (`default`: rrn, frn, passport,
 license, card, account; `all` adds phone and email). `--year` is the year
 after which no one is born yet (default: this year).
 
-`report` writes the result workbook (one row per file and ZIP member: path,
-format, result, sure, check, kinds, a masked example, its place, notes); its
-exit status is `scan`'s. `lock` puts files and folders into one ZIP whose
+`report` writes the result workbook (one row per file and per file inside it:
+path, format, result, sure, check, kinds, a masked example, its place, notes);
+its exit status is `scan`'s. `lock` puts files and folders into one ZIP whose
 members are AES-256 encrypted (WinZip AE-2, the format 7-Zip, 반디집 and 알집
 open; Windows' built-in extractor may not), names relative to each operand's
-parent; `--seed HEX` fixes the salts for tests. Nothing is ever deleted, and
-nothing written over: `-o` names a new file, and one that is already there is an
-error (exit 2).
+parent; `--seed HEX` fixes the salts for tests.
+Nothing is ever deleted, and nothing written over: `-o` names a new file, and
+one that is already there is an error (exit 2).
 
 ## Library
 
@@ -104,25 +112,38 @@ of a file not read by its name and size, or `{"ok":true,"need":true}`),
 `make verify.piscan`: 29 cases written by other programs (openpyxl, reportlab,
 pypdf, Info-ZIP, LibreOffice; [research/piscan](../../research/piscan)) match
 a manifest of what was planted, value by value and tier by tier, with the
-reason for every file not read; locked files open with their password only;
-Hangul 5.0 files and encrypted workbooks are built in the tests; the locked
-copy reopens with its password only; the result workbook holds no value piscan
-can find; 1,664 cut or bit-flipped files read without a panic; the page's
+reason for every file not read; locked files open with their password only; the
+locked copy reopens with its password only; the result workbook holds no value
+piscan can find; 1,664 cut or bit-flipped files read without a panic; the page's
 engine gives the command line's reports, workbook bytes and locked-copy bytes.
+What those programs do not write is built in the tests and must be found, or
+listed as not read: numbers with every kind of dash and space, titles above the
+header row, memos, form fields, files inside documents, pages of pictures or of
+letters without a character, files of other formats, Hangul 5.0 files, encrypted
+workbooks. The time grows with the size of a file, not with its square.
 `make verify-full.piscan` regenerates the cases, runs probe P28's 600-file
 folder through the real engine (every planted value found, 0 sure false
 alarms) and drives the pages in Chromium.
 
 ## Limits
 
-- Text in pictures is not read: scanned PDFs and photos of documents are
-  listed (PDFs as not read, pictures as skipped), not searched.
-- Old binary Word and PowerPoint (`.doc`, `.ppt`), HWP 3.0 and archives other
-  than ZIP (7z, rar, alz, egg, gz) are listed as not read. Encrypted `.xls`
-  (RC4) cannot be opened.
-- ZIP files are opened two levels deep; members of a locked ZIP need the
-  password.
-- A 13-digit number without a separator and without a header is only "to
-  check": an order number can pass the check digit by chance (1 in 10).
-  Registration numbers issued since October 2020 have no check digit, so bare
-  13 digits of those birth dates are not reported unless a header names them.
+- Text in pictures is not read. A picture file is listed as skipped. A document
+  that holds pictures and fewer than 40 letters, and a PDF page that is a scan
+  or whose letters were turned into shapes, are listed as not read; pictures
+  beside more text are only mentioned in a note.
+- Listed as not read, too: old binary Word and PowerPoint (`.doc`, `.ppt`), HWP
+  3.0, `.xlsb`, OpenDocument sheets and slides, Numbers, Pages and Keynote,
+  databases (SQLite, Access, dBASE, Outlook `.pst`), archives other than ZIP
+  (7z, rar, alz, egg, tar, gz, bz2, xz, cab, lzh, disk images) and files of no
+  known kind. Encrypted `.xls` (RC4) cannot be opened.
+- RTF, mail with packed parts (base64, quoted-printable), the earlier versions
+  in a Hangul file and the tables of a workbook's data model (Power Pivot) are
+  read in part or not, and the file is listed as read in part.
+- ZIP files, and files inside documents, are opened two levels deep; members of
+  a locked ZIP need the password.
+- 13 bare digits outside a table that names them are only "to check": an order
+  number can pass the check digit by chance (1 in 10). Registration numbers
+  issued since October 2020 have no check digit, so bare 13 digits of those birth
+  dates are not reported unless a title, a label or a word before them names them.
+- Only a dash or a space is read between the two halves of a number: one written
+  with a dot or a slash (`900101.1234568`) is not found.

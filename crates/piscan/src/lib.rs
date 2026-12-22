@@ -145,6 +145,8 @@ pub enum Why {
     WrongPassword,
     /// Pictures and next to no text (a scan): what is in them was not read.
     Scanned,
+    /// A PDF whose letters have no characters behind them, only shapes.
+    NoText,
     /// Damaged or cut short.
     Damaged,
     /// Old Word (`.doc`, 97-2003).
@@ -176,6 +178,7 @@ impl Why {
             Why::Locked => "locked",
             Why::WrongPassword => "wrong-password",
             Why::Scanned => "scanned",
+            Why::NoText => "no-text",
             Why::Damaged => "damaged",
             Why::OldWord => "old-word",
             Why::OldPowerPoint => "old-powerpoint",
@@ -196,6 +199,7 @@ impl Why {
             Why::Locked => "암호가 걸려 있어 열지 않았어요. 암호를 알면 넣고 다시 살펴볼 수 있어요",
             Why::WrongPassword => "넣은 암호로 열리지 않았어요",
             Why::Scanned => "글자가 거의 없는 그림(스캔) 문서라 읽지 못했어요. 그림 속 번호는 찾지 못해요",
+            Why::NoText => "글꼴에 글자 정보가 없는 PDF라 읽지 못했어요. 열어서 눈으로 확인하세요",
             Why::Damaged => "파일이 손상되었거나 잘려 있어 읽지 못했어요",
             Why::OldWord => "옛 워드(.doc) 파일은 읽지 못해요. 워드에서 .docx로 저장한 뒤 다시 살펴보세요",
             Why::OldPowerPoint => "옛 파워포인트(.ppt) 파일은 읽지 못해요. .pptx로 저장한 뒤 다시 살펴보세요",
