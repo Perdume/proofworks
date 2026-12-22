@@ -52,7 +52,7 @@ const COUNTS: &[&str] = &[
 
 /// Result codes and their messages.
 const RESULTS: &[&str] =
-    &["resultcode", "resultmsg", "resultmessage", "headercd", "headermsg", "errorcode", "errormessage", "errmsg"];
+    &["resultcode", "resultmsg", "resultmessage", "headercd", "headermsg", "errorcode", "errormessage", "err", "errmsg"];
 
 /// A name as the lists here spell it: without a namespace prefix, `@` and
 /// `_`, ASCII letters in lower case.
@@ -73,7 +73,7 @@ pub(crate) fn around_records(k: &str) -> bool {
 }
 
 /// Does a code or status say that all is well?
-fn well(code: &str) -> bool {
+pub(crate) fn well(code: &str) -> bool {
     let c = trim_ws(code);
     c.bytes().all(|b| b == b'0')
         || matches!(c, "INFO-000" | "200")
@@ -81,8 +81,16 @@ fn well(code: &str) -> bool {
 }
 
 /// The text of a value: a scalar that is not null and not only white space.
-fn value(n: &Node) -> Option<&str> {
+pub(crate) fn value(n: &Node) -> Option<&str> {
     n.scalar_text().filter(|t| !is_ws(t))
+}
+
+/// The `code`, else the `status`, of the object `n`, with the `message` or
+/// `msg` beside it: how an API with no header says what went wrong.
+pub(crate) fn code_and_message(n: &Node) -> Option<(&str, &str)> {
+    let e = n.entries();
+    let get = |name: &str| e.iter().find_map(|(k, v)| value(v).filter(|_| plain(k) == name));
+    Some((get("code").or_else(|| get("status"))?, get("message").or_else(|| get("msg"))?))
 }
 
 /// An object's entries, and what tells those about the answer from data.

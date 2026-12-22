@@ -349,6 +349,80 @@ fn head_and_row_in_an_array_are_a_header_and_records() {
 }
 
 #[test]
+fn a_result_code_is_read_wherever_it_stands() {
+    let read = |doc: &str| treeflat::read(doc.as_bytes(), &Options::default());
+    let error = |doc: &str| {
+        let r = read(doc);
+        assert_eq!((r.records, r.record_path), (0, None), "{doc}");
+        assert_eq!(r.findings.iter().map(|f| f.check).collect::<Vec<_>>(), [Check::ApiError], "{doc}");
+        let e = r.api_error.unwrap();
+        (e.code, e.message, e.explain)
+    };
+    // Without response and header around it.
+    let (code, message, why) = error(r#"{"resultCode":"30","resultMsg":"SERVICE_KEY_IS_NOT_REGISTERED_ERROR"}"#);
+    assert_eq!((code.as_str(), message.as_str()), ("30", "SERVICE_KEY_IS_NOT_REGISTERED_ERROR"));
+    assert!(why.contains("등록되지 않은 인증키"), "{why}");
+    // Under other names: odcloud, the subway in Seoul, city buses.
+    let (code, message, _) = error(r#"{"code":-401,"msg":"유효하지 않은 인증키 입니다."}"#);
+    assert_eq!((code.as_str(), message.as_str()), ("-401", "유효하지 않은 인증키 입니다."));
+    let subway = r#"{"status":500,"code":"ERROR-337","message":"일별 트래픽 제한을 넘은 호출입니다.","link":"","total":0}"#;
+    assert_eq!(error(subway).0, "ERROR-337");
+    let bus = |code: &str, msg: &str, body: &str| {
+        format!("<ServiceResult><comMsgHeader/><msgHeader><headerCd>{code}</headerCd><headerMsg>{msg}</headerMsg><itemCount>0</itemCount></msgHeader><msgBody>{body}</msgBody></ServiceResult>")
+    };
+    let (code, _, why) = error(&bus("7", "Key인증실패: SERVICE KEY IS NOT REGISTERED ERROR.[인증모듈 에러코드(30)]", ""));
+    assert!(code == "7" && why.contains("등록되지 않은 인증키"), "{why}");
+    // 020 is the daily limit in DART: the numbers of data.go.kr mean nothing there.
+    let (code, _, why) = error(r#"{"status":"020","message":"요청 제한을 초과하였습니다."}"#);
+    assert!(code == "020" && !why.contains("인증키"), "{why}");
+
+    // No data, said in words: DART, KOSIS, buses in 경기 and Seoul.
+    let gbis = r#"{"response":{"comMsgHeader":"","msgHeader":{"queryTime":"2025-01-15 10:00:00.000","resultCode":4,"resultMessage":"결과가 존재하지 않습니다."}}}"#;
+    let none = [
+        (r#"{"status":"013","message":"조회된 데이타가 없습니다."}"#, "013"),
+        (r#"{"err":"30","errMsg":"데이터가 존재하지 않습니다."}"#, "30"),
+        (gbis, "4"),
+        (&bus("4", "결과가 없습니다.", ""), "4"),
+        (r#"{"resultCode":"99","resultMsg":"No data found"}"#, "99"),
+    ];
+    for (doc, code) in none {
+        let r = read(doc);
+        assert_eq!((r.records, r.record_path, r.api_error), (0, None, None), "{doc}");
+        let said: Vec<_> = r.findings.iter().map(|f| (f.check, f.message.as_str())).collect();
+        assert!(matches!(said[..], [(Check::NoData, m)] if m.contains(&format!("결과 코드 {code}: "))), "{said:?}");
+    }
+
+    // 200 is no error, and a code that is data stays data.
+    let r = read(r#"{"resultCode":200,"resultMessage":"성공적으로 데이터를 가지고 왔습니다.","result":{"totCount":2,"youthPolicyList":[{"plcyNm":"가"},{"plcyNm":"나"}]}}"#);
+    assert_eq!((r.table.rows.len(), r.api_error, r.findings.len()), (2, None, 0));
+    let r = read(&bus("0", "정상적으로 처리되었습니다.", "<itemList><rtNm>753</rtNm></itemList>"));
+    assert_eq!((r.record_path.as_deref(), r.api_error, r.findings.len()), (Some("ServiceResult.msgBody.itemList"), None, 0));
+    let r = read(r#"{"code":"00123","name":"가 병원","status":"영업"}"#);
+    assert_eq!((r.table.columns.len(), r.table.rows.len(), r.findings.len()), (3, 1, 0));
+    // A code nobody knows does not cost the record its values.
+    let r = read(r#"{"resultCode":"S","resultMsg":"정상","name":"가 병원"}"#);
+    assert_eq!((r.table.columns.len(), r.table.rows.len(), r.api_error.unwrap().code.as_str()), (3, 1, "S"));
+
+    // An error that has the word data in it is one.
+    let r = read(r#"{"resultCode":"99","resultMsg":"NO DATABASE CONNECTION"}"#);
+    assert!(r.api_error.is_some());
+    // No results, and the values beside that are named; asked for, they are there.
+    let nothing = r#"{"resultCode":"99","resultMsg":"검색 결과가 없습니다.","query":"가"}"#;
+    let r = read(nothing);
+    assert_eq!((r.records, r.record_path), (0, None));
+    assert_eq!(r.findings.iter().map(|f| f.check).collect::<Vec<_>>(), [Check::OutsideList, Check::NoData]);
+    let r = treeflat::read(nothing.as_bytes(), &Options { path: Some("$".into()), ..Options::default() });
+    assert_eq!((r.table.rows.len(), r.table.columns.len(), r.findings.len()), (1, 3, 0));
+
+    // An error among the pages of a request is not a record of it.
+    let mut m = Merged::new();
+    m.add(read(r#"{"page":1,"perPage":2,"totalCount":2,"data":[{"n":1},{"n":2}]}"#));
+    m.add(read(r#"{"code":-401,"msg":"유효하지 않은 인증키 입니다."}"#));
+    let (table, _, _) = m.finish();
+    assert_eq!((table.rows.len(), table.columns.len()), (2, 1));
+}
+
+#[test]
 fn explain_covers_the_gateway_codes() {
     // data.go.kr's gateway table (selectErrCodePopupView.do, 2026-12-18): 23 and 29, and the
     // three names code 20 comes with.
@@ -362,4 +436,7 @@ fn explain_covers_the_gateway_codes() {
     let plain = treeflat::explain("20", "SERVICE ERROR");
     assert!(plain.contains("serviceKey") && plain.contains("활용 신청"), "{plain}");
     assert_eq!(treeflat::explain("05", ""), treeflat::explain("SERVICETIMEOUT_ERROR", ""));
+    // A name written with spaces is the same name.
+    assert_eq!(treeflat::explain("7", "SERVICE KEY IS NOT REGISTERED ERROR."), treeflat::explain("30", ""));
+    assert_eq!(treeflat::explain("20", "SERVICE KEY IS NULL"), treeflat::explain("SERVICE_KEY_IS_NULL", ""));
 }

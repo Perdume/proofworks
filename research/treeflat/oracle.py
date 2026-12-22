@@ -209,7 +209,7 @@ WRAPPERS = set("response body msgbody content contents payload output".split())
 COUNTS = set("""totalcount listtotalcount totcount totalcnt totcnt total count currentcount matchcount itemcount
     pageablecount page pageno pagenum pageindex currentpage pagecount totalpage totalpages startpage perpage pagesize
     numofrows countperpage display start isend datatype apiversion querytime lastbuilddate""".split())
-RESULTS = set("resultcode resultmsg resultmessage headercd headermsg errorcode errormessage errmsg".split())
+RESULTS = set("resultcode resultmsg resultmessage headercd headermsg errorcode errormessage err errmsg".split())
 
 
 def bare_name(k):
@@ -353,7 +353,7 @@ def auto(root, cands):
         if is_arr(get(root, "data")) and any(has(root, k) for k in ("totalCount", "currentCount", "matchCount", "perPage")):
             return ["data"], "list"
         if not holds_data(root) and not cands:
-            return [], "single"
+            return [], "whole"
     return search(root, [], cands)
 
 
@@ -405,45 +405,65 @@ def one_record(at, path):
         if len(full) != 1 or not isinstance(full[0][1], list):
             break
         path, at = path + [full[0][0]], full[0][1]
-    return path, "list" if is_arr(at) else "single"
+    return path, "list" if is_arr(at) else "whole"
+
+
+def objects(root, skip=None):
+    """The objects outside arrays, breadth first (those in `head` arrays after the root): (object, its key, depth)."""
+    level = [(root, None, 0)] + [(x, None, 1) for name, a in head_and_row(root) if name == "head" for x in a]
+    while level:
+        level = [x for x in level if x[0] is not skip]
+        yield from level
+        level = [(v, k.split(":")[-1], depth + 1) for n, _, depth in level for k, v in entries(n) if isinstance(v, Obj)]
 
 
 def header(root, skip):
+    """The fields of §5.4, and `numbers`: the code's numbers are data.go.kr's."""
     h = {}
-    level = [(root, None, 0)] + [(x, None, 1) for name, a in head_and_row(root) if name == "head" for x in a]
-    while level:
-        nxt = []
-        for n, parent, depth in level:
-            if n is skip:
-                continue
-            for k, v in entries(n):
-                k = k.split(":")[-1]
-                if isinstance(v, Obj):
-                    nxt.append((v, k, depth + 1))
-                    continue
-                t = scalar_text(v)
-                if t is None:
-                    continue
-                slot = {"resultCode": "resultCode", "resultMsg": "resultMsg", "totalCount": "totalCount",
-                        "list_total_count": "totalCount", "pageNo": "pageNo", "numOfRows": "numOfRows"}.get(k)
-                if slot is None and parent == "RESULT":
-                    slot = {"CODE": "resultCode", "MESSAGE": "resultMsg"}.get(k)
-                if slot is None and depth == 0:
-                    slot = {"page": "pageNo", "perPage": "numOfRows"}.get(k)
-                if slot and slot not in h:
-                    h[slot] = t
-        level = nxt
+    for n, parent, depth in objects(root, skip):
+        e = [(k.split(":")[-1], v) for k, v in entries(n)]
+        names = {"resultCode": "resultCode", "headerCd": "resultCode", "resultMsg": "resultMsg", "resultMessage": "resultMsg",
+                 "headerMsg": "resultMsg", "totalCount": "totalCount", "list_total_count": "totalCount", "pageNo": "pageNo",
+                 "numOfRows": "numOfRows"}
+        if parent == "RESULT":
+            names.update({"CODE": "resultCode", "MESSAGE": "resultMsg", "MSG": "resultMsg"})
+        if depth == 0:
+            names.update({"page": "pageNo", "perPage": "numOfRows"})
+        for code, message in (("errorCode", "errorMessage"), ("err", "errMsg")):
+            if {code, message} <= {k for k, v in e if is_value(v)}:
+                names.update({code: "resultCode", message: "resultMsg"})
+        for k, v in e:
+            t = scalar_text(v)
+            if t is not None and k in names and names[k] not in h:
+                h[names[k]] = t
+                if names[k] == "resultCode":
+                    h["numbers"] = k in ("resultCode", "CODE") and parent != "msgHeader"
     return h
 
 
-def code_ok(c):
-    c = c.strip(WS)
-    return c == "" or c == "INFO-000" or (c.isascii() and c.isdigit() and set(c) == {"0"})
+def result_without_header(root):
+    """The code and message of an answer that holds no data and has no result code of a known name."""
+    for n, _, _ in objects(root):
+        e = {}
+        for k, v in entries(n):
+            if is_value(v):
+                e.setdefault(bare_name(k), scalar_text(v))
+        code, message = e.get("code", e.get("status")), e.get("message", e.get("msg"))
+        if code is not None and message is not None:
+            return {"resultCode": code, "resultMsg": message}
+    return {}
 
 
-def code_no_data(c):
-    c = c.strip(WS)
-    return c == "INFO-200" or (c.isascii() and c.isdigit() and int(c) == 3)
+def code_no_data(hd):
+    c = hd["resultCode"].strip(WS)
+    return c == "INFO-200" or (hd.get("numbers", False) and c.isascii() and c.isdigit() and int(c) == 3)
+
+
+def says_no_data(message):
+    if re.search("(?<![A-Z])NO[ _]*DATA(?![A-Z])", message, re.I | re.A):
+        return True
+    m = "".join(c for c in message if c not in WS)
+    return re.search("(데이터|데이타|자료|결과)[가이는은]?(없|존재하지않)", m) is not None
 
 
 def locate(root, want):
@@ -474,28 +494,38 @@ def locate(root, want):
         shape = "list" if is_arr(node) else ("empty" if node is None or is_ws(node) else "single")
     else:
         path, shape = auto(root, cands)
-    records = []
+    if want == [] and isinstance(root, Obj):
+        shape = "whole"
     node = find(root, path) if path is not None else None
-    if path is not None:
-        if shape == "list":
-            records = list(node)
-        elif shape == "single":
-            records = [node]
-            if want is None and isinstance(node, Obj) and [s for s in path if not isinstance(s, int)][-1:] in (["item"], ["row"], ["items"]):
-                rules.add("single-record-object")
+    records = [] if path is None or shape == "empty" else list(node) if shape == "list" else [node]
     hd = header(root, node if path is not None else None)
+    if "resultCode" not in hd and shape == "whole":
+        own = header(node, None)
+        if "resultCode" in own:
+            hd.pop("resultMsg", None)
+            hd.update((k, own[k]) for k in ("resultCode", "resultMsg", "numbers") if k in own)
+    if "resultCode" not in hd and not holds_data(root):
+        hd.update(result_without_header(root))
     err = None
+    none = False
     code = hd.get("resultCode")
-    if code is not None and not code_no_data(code) and not code_ok(code):
-        err = code.strip(WS)
-        rules.add("api-error")
+    if code is not None and code.strip(WS) != "" and not well(code):
+        none = code_no_data(hd) or ((not records or shape == "whole") and says_no_data(hd.get("resultMsg", "")))
+        if not none:
+            err = code.strip(WS)
+            rules.add("api-error")
+    if shape == "whole" and (none and want is None if holds_data(root) else code is not None):
+        path, records = None, []
+    if records and shape != "list" and want is None and isinstance(node, Obj):
+        if [s for s in path if not isinstance(s, int)][-1:] in (["item"], ["row"], ["items"]):
+            rules.add("single-record-object")
     if err is None and not records:
         rules.add("no-data")
     if err is None and records and "totalCount" in hd:
         t = hd["totalCount"].strip(WS)
         if t.isascii() and t.isdigit() and len(records) < int(t):
             rules.add("partial-page")
-    if want is None and err is None and holds_data(root):
+    if want is None and (err is None or records) and holds_data(root):
         out = []
         outside(root, [], path, out)
         if out:
@@ -897,7 +927,7 @@ FREE_KEYS = ["response", "header", "body", "content", "result", "data", "list", 
              "errorCode", "errorMessage", "err", "errMsg", "code", "status", "message", "msg", "success", "total_count", "page",
              "@page_no", "fields", "meta", "hours", "tags", "name", "baseDate"]
 FREE_VALUES = ["", " ", "가", "00123", "0", "00", "03", "30", "200", "5", "OK", "INFO-000", "INFO-200", "ERROR-337",
-               "데이터가 없습니다", None, True, False, Num("0"), Num("200"), Num("-401")]
+               "데이터가 없습니다", "NO_DATA", "No database", None, True, False, Num("0"), Num("200"), Num("-401")]
 
 
 def free_value(rng, depth):

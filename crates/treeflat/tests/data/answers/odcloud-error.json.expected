@@ -1,0 +1,12 @@
+findings:
+  high api-error line 0 x1: API 오류 -401: API가 데이터 대신 오류를 돌려줬어요. 아래 메시지와 활용 가이드의 오류 코드를 확인해 주세요 [유효하지 않은 인증키 입니다.]
+format: json
+encoding: utf-8
+declared: -
+record path: -
+records: 0
+header: resultCode=-401 resultMsg=유효하지 않은 인증키 입니다. totalCount=- pageNo=- numOfRows=-
+api error: -401 | 유효하지 않은 인증키 입니다. | API가 데이터 대신 오류를 돌려줬어요. 아래 메시지와 활용 가이드의 오류 코드를 확인해 주세요
+columns:
+rows: 0
+| 

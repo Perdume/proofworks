@@ -1,1 +1,1 @@
-{"message":[false,[[["OK",["INFO-200"," "],[false,"00"]],"INFO-200",[0,"00123","INFO-200"]],{"row":" "},false]],"row":"0","errMsg":[],"resultCode":false}
+{"meta":null,"resultMsg":[[["OK",["INFO-200"," "],[null,"00"]],"INFO-200",[200,{"dataList":"INFO-200"},{"row":" "}]],null,"0"]}

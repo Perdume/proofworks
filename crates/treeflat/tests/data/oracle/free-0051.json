@@ -1,1 +1,1 @@
-{"ns2:row":"30","head":[],"item":{},"dataList":{"code":{"headerMsg":"200","headerMsg":"가","rows":{"headerMsg":{"@page_no":"\uac00"},"msgHeader":[["데이터가 없습니다",200]],"headerCd":[[-401,"03"],{"result":"가","status":"INFO-000","page":true}]}},"content":"00123","resultCode":{"err":[[["00123","ERROR-337"],[],{}],{"message":"OK"}],"ns2:row":"OK","response":"00123"},"header":{"errMsg":""}}}
+{"response":{"header":[],"body":"데이터가 없습니다"}}

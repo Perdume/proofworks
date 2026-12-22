@@ -150,6 +150,16 @@ def main(out):
     write(a, "service-key-error.json", j({"response": {"header": {"resultCode": "30", "resultMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR"}}}))
     write(a, "limit-exceeded.json", j({"response": {"header": {"resultCode": "22", "resultMsg": "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR"},
                                                     "body": {"items": "", "totalCount": 0}}}))
+    # Result codes under other names: no header around them, odcloud, DART (its 013 is no data),
+    # city buses (their 4 is no data), and 200 for a list that is fine.
+    write(a, "flat-error.json", j({"resultCode": "30", "resultMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR"}))
+    write(a, "odcloud-error.json", j({"code": -401, "msg": "유효하지 않은 인증키 입니다."}))
+    write(a, "dart-nodata.json", j({"status": "013", "message": "조회된 데이타가 없습니다."}))
+    write(a, "citybus-nodata.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><ServiceResult><comMsgHeader/><msgHeader>'
+          "<headerCd>4</headerCd><headerMsg>결과가 없습니다.</headerMsg><itemCount>0</itemCount></msgHeader><msgBody/></ServiceResult>")
+    write(a, "code-200.json", j({"resultCode": 200, "resultMessage": "성공적으로 데이터를 가지고 왔습니다.", "result": {
+        "pagging": {"totCount": 2, "pageNum": 1, "pageSize": 10},
+        "policyList": [{"plcyNo": "0001", "plcyNm": "가 정책"}, {"plcyNo": "0002", "plcyNm": "나 정책"}]}}))
     write(a, "plain-error.txt", "SERVICE_KEY_IS_NOT_REGISTERED_ERROR")
     write(a, "not-json.txt", "Internal Server Error\n")
     write(a, "html-page.html", '<!DOCTYPE html>\n<html lang="ko"><head><meta charset="utf-8"><title>오류</title></head>'

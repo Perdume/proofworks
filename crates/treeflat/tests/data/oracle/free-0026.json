@@ -1,1 +1,1 @@
-{"resultMsg":"INFO-200","msgHeader":"","message":["0",{"errMsg":["03","00",{"total_count":"00123","header":"0","msgHeader":["200",true,"INFO-200"],"result":"ERROR-337"}],"err":["INFO-000","30","00123"],"status":-401},"0"]}
+{"message":"200","RESULT":"INFO-200","result":"ERROR-337"}

@@ -6,7 +6,9 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::cmp::Reverse;
 
-use crate::data::{Outside, around_records, data_beside, data_values, one_record, record_name};
+use crate::data::{
+    Outside, around_records, code_and_message, data_beside, data_values, holds_data, one_record, record_name, value, well,
+};
 use crate::findings::{Check, Sink};
 use crate::node::{Node, Path, Seg};
 use crate::xml::is_ws;
@@ -14,7 +16,9 @@ use crate::xml::is_ws;
 /// The header fields of a data.go.kr-style answer, as written. Found
 /// outside the record list: `response.header` and `response.body` in
 /// data.go.kr answers, `list_total_count` and `RESULT.CODE`/`MESSAGE` in
-/// Seoul ones, `totalCount`, `page` and `perPage` in odcloud ones.
+/// Seoul ones, `totalCount`, `page` and `perPage` in odcloud ones. A result
+/// code and its message may have other names too (`headerCd`, `err`); in an
+/// answer without data they may be a `code` or `status` and a `message`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Header {
     pub result_code: Option<String>,
@@ -131,12 +135,16 @@ const OTHER: &str = "API가 데이터 대신 오류를 돌려줬어요. 아래 �
 
 /// What an error code or name means: data.go.kr's table, then Seoul's.
 pub fn explain(code: &str, message: &str) -> &'static str {
+    explain_as(code, message, true)
+}
+
+/// [`explain`]; `numbers`: a number is data.go.kr's, not another API's own.
+fn explain_as(code: &str, message: &str, numbers: bool) -> &'static str {
     let c = trim_ws(code);
-    if let Ok(n) = c
-        .parse::<u32>()
-        .map_err(|_| ())
-        .and_then(|n| if c.bytes().all(|b| b.is_ascii_digit()) { Ok(n) } else { Err(()) })
-    {
+    // A name is the same name with spaces: "SERVICE KEY IS NOT REGISTERED ERROR."
+    let message = message.replace(' ', "_");
+    let number: Option<u32> = c.parse().ok().filter(|_| numbers && c.bytes().all(|b| b.is_ascii_digit()));
+    if let Some(n) = number {
         // Code 20 comes with three names; prefer the one the answer carries.
         let mut same = DATA_GO_KR.iter().filter(|e| e.0 == n).peekable();
         if let Some(first) = same.peek().copied() {
@@ -165,16 +173,29 @@ pub(crate) fn trim_ws(s: &str) -> &str {
     s.trim_matches(|c| matches!(c, ' ' | '\t' | '\n' | '\r'))
 }
 
-/// Is `code` a "no error" code (`00`, `0`, `INFO-000`)?
-fn code_ok(code: &str) -> bool {
+/// Is `code` the "no data" code (`03`, `INFO-200`)?
+fn code_no_data(code: &str, numbers: bool) -> bool {
     let c = trim_ws(code);
-    c.is_empty() || c == "INFO-000" || (c.bytes().all(|b| b.is_ascii_digit()) && c.bytes().all(|b| b == b'0'))
+    c == "INFO-200"
+        || (numbers && !c.is_empty() && c.bytes().all(|b| b.is_ascii_digit()) && c.trim_start_matches('0') == "3")
 }
 
-/// Is `code` the "no data" code (`03`, `INFO-200`)?
-fn code_no_data(code: &str) -> bool {
-    let c = trim_ws(code);
-    c == "INFO-200" || (!c.is_empty() && c.bytes().all(|b| b.is_ascii_digit()) && c.trim_start_matches('0') == "3")
+/// Does a message say that there is no data (`조회된 데이타가 없습니다`,
+/// `결과가 존재하지 않습니다`, `NODATA_ERROR`)?
+fn says_no_data(message: &str) -> bool {
+    let up = message.to_ascii_uppercase();
+    let letter = |c: char| c.is_ascii_alphabetic();
+    let no = |before: &str| before.trim_end_matches([' ', '_']).strip_suffix("NO").is_some_and(|b| !b.ends_with(letter));
+    if up.match_indices("DATA").any(|(i, w)| no(&up[..i]) && !up[i + w.len()..].starts_with(letter)) {
+        return true;
+    }
+    let m: String = message.chars().filter(|c| !matches!(c, ' ' | '\t' | '\n' | '\r')).collect();
+    let none = |rest: &str| {
+        let rest = ["가", "이", "는", "은"].iter().find_map(|p| rest.strip_prefix(p)).unwrap_or(rest);
+        rest.starts_with("없") || rest.starts_with("존재하지않")
+    };
+    let nouns = ["데이터", "데이타", "자료", "결과"];
+    nouns.iter().any(|noun| m.match_indices(noun).any(|(i, _)| none(&m[i + noun.len()..])))
 }
 
 /// The data.go.kr error names that may come as the whole answer, in plain
@@ -211,6 +232,9 @@ pub(crate) enum Shape {
     List,
     /// One record.
     Single,
+    /// One record that no list was expected for: the whole document or an
+    /// object in it, which may be an error answer instead.
+    Whole,
     /// The list is there but holds nothing (`"items": ""`, `<items/>`).
     Empty,
 }
@@ -253,8 +277,9 @@ pub(crate) fn locate<'a>(root: &'a Node, want: Option<&Path>, sink: &mut Sink) -
         return found;
     }
 
-    let (path, shape) = match want {
+    let (mut path, shape) = match want {
         Some(p) => match p.find(root) {
+            Some(Node::Obj(_)) if p.is_root() => (Some(p.clone()), Shape::Whole),
             Some(n) => (Some(p.clone()), shape_of(n)),
             None => {
                 let list: Vec<String> = candidates.iter().take(5).map(|(p, n)| format!("{p} ({n}개)")).collect();
@@ -269,49 +294,64 @@ pub(crate) fn locate<'a>(root: &'a Node, want: Option<&Path>, sink: &mut Sink) -
         },
         None => auto(root, &lists),
     };
-    if let Some(p) = &path {
-        if let Some(n) = p.find(root) {
-            match shape {
-                Shape::List => {
-                    if let Node::Arr(items) = n {
-                        found.records = items.iter().collect();
-                    }
-                }
-                Shape::Single => {
-                    found.records.push(n);
-                    if want.is_none() && n.is_obj() && known_list(p) {
-                        sink.add(
-                            Check::SingleRecordObject,
-                            0,
-                            format!("결과가 1건이라 목록({p}) 대신 객체 하나로 왔어요: 1행으로 읽었어요"),
-                        );
-                    }
-                }
-                Shape::Empty => {}
-            }
+    let node = path.as_ref().and_then(|p| p.find(root));
+    match (shape, node) {
+        (Shape::List, Some(Node::Arr(items))) => found.records = items.iter().collect(),
+        (Shape::Single | Shape::Whole, Some(n)) => found.records.push(n),
+        _ => {}
+    }
+
+    let data = holds_data(root);
+    let mut said = header(root, node);
+    if said.header.result_code.is_none() {
+        // The record may be the answer about an error.
+        if let (Shape::Whole, Some(n)) = (shape, node) {
+            said.take_result(header(n, None));
         }
     }
-    let skip = path.as_ref().and_then(|p| p.find(root));
-    found.header = header(root, skip);
-    if let Some(code) = &found.header.result_code {
-        if code_no_data(code) {
-            // Reported below as no data.
-        } else if !code_ok(code) {
-            let message = found.header.result_msg.clone().unwrap_or_default();
-            found.api_error =
-                Some(ApiError { code: trim_ws(code).to_string(), explain: explain(code, &message), message });
+    if said.header.result_code.is_none() && !data {
+        if let Some((code, message)) = result_without_header(root) {
+            said.header.result_code = Some(code.to_string());
+            said.header.result_msg = Some(message.to_string());
+        }
+    }
+    found.header = said.header;
+    let code = found.header.result_code.as_deref();
+    let message = found.header.result_msg.as_deref().unwrap_or_default();
+    let bad = code.filter(|c| !well(c));
+    // Beside a list the words may be about a part of it.
+    let none = shape == Shape::Whole || found.records.is_empty();
+    let no_data = bad.filter(|c| code_no_data(c, said.numbers) || (none && says_no_data(message)));
+    if let Some(c) = bad.filter(|_| no_data.is_none()) {
+        let explain = explain_as(c, message, said.numbers);
+        found.api_error = Some(ApiError { code: trim_ws(c).to_string(), explain, message: message.to_string() });
+    }
+    // An answer that says nothing but how it went is no record, nor is one that says there is none.
+    let nothing = if data { want.is_none() && no_data.is_some() } else { code.is_some() };
+    if shape == Shape::Whole && nothing {
+        found.records.clear();
+        path = None;
+    }
+    if want.is_none() && matches!(shape, Shape::Single | Shape::Whole) {
+        if let (Some(p), Some(Node::Obj(_))) = (path.as_ref().filter(|p| known_list(p)), node) {
+            sink.add(
+                Check::SingleRecordObject,
+                0,
+                format!("결과가 1건이라 목록({p}) 대신 객체 하나로 왔어요: 1행으로 읽었어요"),
+            );
         }
     }
     if found.api_error.is_none() && found.records.is_empty() && !sink.has(Check::PathNotFound) {
-        let total = found.header.total();
-        let why = match (&found.header.result_code, total) {
-            (Some(c), _) if code_no_data(c) => format!("(결과 코드 {})", trim_ws(c)),
+        let why = match (no_data, found.header.total()) {
+            (Some(c), _) if code_no_data(c, said.numbers) => format!("(결과 코드 {})", trim_ws(c)),
+            (Some(c), _) => format!("(결과 코드 {}: {})", trim_ws(c), short(trim_ws(message))),
             (_, Some(t)) => format!("(totalCount {t})"),
             _ => String::new(),
         };
         sink.add(Check::NoData, 0, format!("결과가 0건이에요{why}"));
     }
-    if want.is_none() && found.api_error.is_none() {
+    // The values of an answer that is an error and nothing else are in the finding about it.
+    if want.is_none() && (found.api_error.is_none() || !found.records.is_empty()) {
         let left = Outside::of(root, path.as_ref());
         if left.count > 0 {
             sink.add(Check::OutsideList, 0, outside_message(path.as_ref(), &left));
@@ -320,12 +360,6 @@ pub(crate) fn locate<'a>(root: &'a Node, want: Option<&Path>, sink: &mut Sink) -
     found.path = path;
     found.candidates = candidates;
     found
-}
-
-impl Node {
-    fn is_obj(&self) -> bool {
-        matches!(self, Node::Obj(_))
-    }
 }
 
 fn outside_message(path: Option<&Path>, left: &Outside) -> String {
@@ -408,7 +442,7 @@ fn auto(root: &Node, lists: &[List]) -> (Option<Path>, Shape) {
     }
     match search(root, Path::root(), lists) {
         // Nothing but counts and a result: still something to show.
-        (None, _) if lists.is_empty() => (Some(Path::root()), Shape::Single),
+        (None, _) if lists.is_empty() => (Some(Path::root()), Shape::Whole),
         found => found,
     }
 }
@@ -440,7 +474,8 @@ fn search(n: &Node, at: Path, lists: &[List]) -> (Option<Path>, Shape) {
         return (Some(l.path.clone()), Shape::List);
     }
     match one_record(n, at) {
-        Some((p, node)) => (Some(p), shape_of(node)),
+        Some((p, Node::Arr(_))) => (Some(p), Shape::List),
+        Some((p, _)) => (Some(p), Shape::Whole),
         None => (None, Shape::Empty),
     }
 }
@@ -530,49 +565,103 @@ fn lists_in(n: &Node, at: &mut Path, around: bool, out: &mut Vec<List>) {
     }
 }
 
+/// The objects in the `head` of [`head_and_row`].
+fn heads(root: &Node) -> impl Iterator<Item = &Node> {
+    let heads = head_and_row(root).unwrap_or_default().iter().filter_map(|p| p.get("head"));
+    heads.filter_map(|h| if let Node::Arr(items) = h { Some(items) } else { None }).flatten()
+}
+
+/// What [`header`] reads.
+#[derive(Default)]
+struct Said {
+    header: Header,
+    /// The numbers of the result code are data.go.kr's: `30` is an
+    /// unregistered key and `03` no data. Other APIs number their own.
+    numbers: bool,
+}
+
+impl Said {
+    fn take_result(&mut self, from: Said) {
+        if from.header.result_code.is_some() {
+            self.header.result_code = from.header.result_code;
+            self.header.result_msg = from.header.result_msg;
+            self.numbers = from.numbers;
+        }
+    }
+}
+
 /// Header fields, breadth first over objects outside `skip` (the records)
 /// and outside arrays, but for the `head` of [`head_and_row`]; the first
 /// found wins. Keys are compared without a namespace prefix.
-fn header(root: &Node, skip: Option<&Node>) -> Header {
-    let mut h = Header::default();
+fn header(root: &Node, skip: Option<&Node>) -> Said {
+    let mut said = Said::default();
+    let h = &mut said.header;
     let mut level: Vec<(&Node, Option<&str>, usize)> = alloc::vec![(root, None, 0)];
-    for head in head_and_row(root).unwrap_or_default().iter().filter_map(|p| p.get("head")) {
-        if let Node::Arr(items) = head {
-            level.extend(items.iter().map(|n| (n, None, 1)));
-        }
-    }
+    level.extend(heads(root).map(|n| (n, None, 1)));
     while !level.is_empty() {
         let mut next = Vec::new();
         for (n, parent, depth) in level {
             if skip.is_some_and(|s| core::ptr::eq(s, n)) {
                 continue;
             }
-            for (k, v) in n.entries() {
-                // A namespace prefix does not change the field (`ns2:resultCode`).
-                let k = k.rsplit(':').next().unwrap_or(k);
+            let entries = n.entries();
+            // An error code is one when it comes with its message.
+            let has = |name: &str| entries.iter().any(|(k, v)| local(k) == name && value(v).is_some());
+            let error = has("errorCode") && has("errorMessage");
+            let err = has("err") && has("errMsg");
+            for &(k, v) in &entries {
+                let k = local(k);
                 if let Node::Obj(_) = v {
                     next.push((v, Some(k), depth + 1));
                     continue;
                 }
                 let Some(t) = v.scalar_text() else { continue };
                 let slot = match k {
-                    "resultCode" => &mut h.result_code,
-                    "resultMsg" => &mut h.result_msg,
+                    "resultCode" | "headerCd" => &mut h.result_code,
+                    "errorCode" if error => &mut h.result_code,
+                    "err" if err => &mut h.result_code,
+                    "resultMsg" | "resultMessage" | "headerMsg" => &mut h.result_msg,
+                    "errorMessage" if error => &mut h.result_msg,
+                    "errMsg" if err => &mut h.result_msg,
                     "totalCount" | "list_total_count" => &mut h.total_count,
                     "pageNo" => &mut h.page_no,
                     "numOfRows" => &mut h.num_of_rows,
                     "CODE" if parent == Some("RESULT") => &mut h.result_code,
-                    "MESSAGE" if parent == Some("RESULT") => &mut h.result_msg,
+                    "MESSAGE" | "MSG" if parent == Some("RESULT") => &mut h.result_msg,
                     "page" if depth == 0 => &mut h.page_no,
                     "perPage" if depth == 0 => &mut h.num_of_rows,
                     _ => continue,
                 };
                 if slot.is_none() {
                     *slot = Some(t.to_string());
+                    if matches!(k, "resultCode" | "CODE") {
+                        said.numbers = parent != Some("msgHeader");
+                    }
                 }
             }
         }
         level = next;
     }
-    h
+    said
+}
+
+/// A key without its namespace prefix (`ns2:resultCode`).
+fn local(k: &str) -> &str {
+    k.rsplit(':').next().unwrap_or(k)
+}
+
+/// The first `code` or `status` with a message, breadth first: the answer
+/// of an API that holds no data and has no header fields.
+fn result_without_header(root: &Node) -> Option<(&str, &str)> {
+    let mut objects: Vec<&Node> = alloc::vec![root];
+    objects.extend(heads(root));
+    let mut i = 0;
+    while let Some(&n) = objects.get(i) {
+        if let Some(found) = code_and_message(n) {
+            return Some(found);
+        }
+        objects.extend(n.entries().into_iter().map(|e| e.1).filter(|v| matches!(v, Node::Obj(_))));
+        i += 1;
+    }
+    None
 }

@@ -156,6 +156,44 @@ kinds	number	number	text	text	text	text:mixed	text	text
 row	s:3	s:235	s:DJB8001793	s:북대전IC	s:DJB30300002	s:5	s:간선버스	s:저상버스
 row	s:7	s:611	s:DJB8001793	s:북대전IC	s:DJB30300128	s:급행2	s:급행버스	s:일반차량
 row	s:12	s:1048	s:DJB8001793	s:북대전IC	s:DJB30300019	s:102	s:지선버스	s:일반차량
+=== citybus-nodata.xml
+format	xml
+path	-
+records	0
+header	4	결과가 없습니다.	~	~	~
+error	-
+rules	no-data
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== code-200.json
+format	json
+path	result.policyList
+records	2
+header	200	성공적으로 데이터를 가지고 왔습니다.	~	~	~
+error	-
+rules	-
+mode	index
+columns	plcyNo	plcyNm
+kinds	text:leading-zero	text
+row	s:0001	s:가 정책
+row	s:0002	s:나 정책
+mode	join
+columns	plcyNo	plcyNm
+kinds	text:leading-zero	text
+row	s:0001	s:가 정책
+row	s:0002	s:나 정책
+mode	explode
+columns	plcyNo	plcyNm
+kinds	text:leading-zero	text
+row	s:0001	s:가 정책
+row	s:0002	s:나 정책
 === control-char.json
 format	json
 path	$
@@ -194,6 +232,22 @@ mode	explode
 columns	a	b
 kinds	text	text
 row	s:x\ny	s:  
+=== dart-nodata.json
+format	json
+path	-
+records	0
+header	013	조회된 데이타가 없습니다.	~	~	~
+error	-
+rules	no-data
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
 === dotted-keys.json
 format	json
 path	$
@@ -463,6 +517,22 @@ columns	도서관명	시도명	휴관일
 kinds	text	text	text
 row	s:가 도서관	s:서울특별시	s:월
 row	s:나 도서관	s:부산광역시	s:화
+=== flat-error.json
+format	json
+path	-
+records	0
+header	30	SERVICE_KEY_IS_NOT_REGISTERED_ERROR	~	~	~
+error	30
+rules	api-error
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
 === html-page.html
 !error
 === join-capped.json
@@ -864,6 +934,22 @@ columns	big	huge	tenths	negzero	code	small	int	flag	none	amount	pct
 kinds	text:long-number	text:long-number	number	number	text:leading-zero	number	number	text	text	number	text
 row	n:12345678901234567890	n:1e999	n:0.1000	n:-0	s:00123	n:-3.5E-7	n:42	b:true	z:	s:1,234,567	s:12%
 row	n:1	n:2.5	n:0.25	n:0	s:00456	n:1	n:7	b:false	z:	s:89	s:3%
+=== odcloud-error.json
+format	json
+path	-
+records	0
+header	-401	유효하지 않은 인증키 입니다.	~	~	~
+error	-401
+rules	api-error
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
 === odcloud.json
 format	json
 path	data
@@ -1348,7 +1434,7 @@ row	s:20250115	s:0500	s:SNO	s:20250115	s:0600	s:적설없음	s:60	s:127
 format	json
 path	msg.errorMessage
 records	1
-header	~	~	~	가	~
+header	~	~	~	0	~
 error	-
 rules	outside-list
 mode	index
@@ -1371,74 +1457,78 @@ header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	content	result[0]	result[1]	meta.items.status	meta.items.fields	meta.items.item	meta.hours.headerMsg	meta.hours.items	meta.hours.content	meta.hours.dataList.response	meta.hours.dataList.meta	meta.hours.dataList.msg[0]	meta.hours.dataList.msg[1]
-kinds	text	text	text:leading-zero	number	text:leading-zero	text	text	text	number	number	text:leading-zero	text	text
-row	s:데이터가 없습니다	b:true	s:03	n:-401	s:03	s:가	z:	s:	n:0	n:0	s:00123	s:ERROR-337	s:데이터가 없습니다
+columns	headerMsg
+kinds	text
+row	s: 
 mode	join
-columns	content	result	meta.items.status	meta.items.fields	meta.items.item	meta.hours.headerMsg	meta.hours.items	meta.hours.content	meta.hours.dataList.response	meta.hours.dataList.meta	meta.hours.dataList.msg
-kinds	text	text	number	text:leading-zero	text	text	text	number	number	text:leading-zero	text
-row	s:데이터가 없습니다	s:true;03	n:-401	s:03	s:가	z:	s:	n:0	n:0	s:00123	s:ERROR-337;데이터가 없습니다
+columns	headerMsg
+kinds	text
+row	s: 
 mode	explode
-columns	content	result	meta.items.status	meta.items.fields	meta.items.item	meta.hours.headerMsg	meta.hours.items	meta.hours.content	meta.hours.dataList.response	meta.hours.dataList.meta	meta.hours.dataList.msg
-kinds	text	text:mixed	number	text:leading-zero	text	text	text	number	number	text:leading-zero	text
-row	s:데이터가 없습니다	b:true	n:-401	s:03	s:가	z:	s:	n:0	n:0	s:00123	s:ERROR-337
-row	s:데이터가 없습니다	b:true	n:-401	s:03	s:가	z:	s:	n:0	n:0	s:00123	s:데이터가 없습니다
-row	s:데이터가 없습니다	s:03	n:-401	s:03	s:가	z:	s:	n:0	n:0	s:00123	s:ERROR-337
-row	s:데이터가 없습니다	s:03	n:-401	s:03	s:가	z:	s:	n:0	n:0	s:00123	s:데이터가 없습니다
+columns	headerMsg
+kinds	text
+row	s: 
 === free-0002.json
 format	json
-path	-
-records	0
+path	$
+records	1
 header	~	~	~	~	~
 error	-
-rules	no-data,outside-list
+rules	-
 mode	index
-columns
-kinds
+columns	ns2:row	head.items.status	head.items.fields	head.items.item	head.hours.headerMsg	head.hours.items	head.hours.content	head.hours.dataList.response	head.hours.dataList.meta	head.hours.dataList.msg[0]	head.hours.dataList.msg[1]
+kinds	text:leading-zero	number	text:leading-zero	text	text	text	text	text	text:leading-zero	text	text
+row	s:03	n:0	s:03	s:가	s:NO_DATA	s:	b:true	b:true	s:00123	s:ERROR-337	s:데이터가 없습니다
 mode	join
-columns
-kinds
+columns	ns2:row	head.items.status	head.items.fields	head.items.item	head.hours.headerMsg	head.hours.items	head.hours.content	head.hours.dataList.response	head.hours.dataList.meta	head.hours.dataList.msg
+kinds	text:leading-zero	number	text:leading-zero	text	text	text	text	text	text:leading-zero	text
+row	s:03	n:0	s:03	s:가	s:NO_DATA	s:	b:true	b:true	s:00123	s:ERROR-337;데이터가 없습니다
 mode	explode
-columns
-kinds
+columns	ns2:row	head.items.status	head.items.fields	head.items.item	head.hours.headerMsg	head.hours.items	head.hours.content	head.hours.dataList.response	head.hours.dataList.meta	head.hours.dataList.msg
+kinds	text:leading-zero	number	text:leading-zero	text	text	text	text	text	text:leading-zero	text
+row	s:03	n:0	s:03	s:가	s:NO_DATA	s:	b:true	b:true	s:00123	s:ERROR-337
+row	s:03	n:0	s:03	s:가	s:NO_DATA	s:	b:true	b:true	s:00123	s:데이터가 없습니다
 === free-0003.json
 format	json
-path	-
-records	0
+path	code
+records	2
 header	~	~	~	~	~
 error	-
-rules	no-data
+rules	outside-list
 mode	index
-columns
-kinds
+columns	code	data[0]
+kinds	text	number
+row	b:true	~
+row	~	n:0
 mode	join
-columns
-kinds
+columns	code	data
+kinds	text	number
+row	b:true	~
+row	~	n:0
 mode	explode
-columns
-kinds
+columns	code	data
+kinds	text	number
+row	b:true	~
+row	~	n:0
 === free-0004.json
 format	json
-path	header.CODE.@page_no
-records	2
-header	false	~	~	~	~
-error	false
-rules	api-error
+path	item.success
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
 mode	index
-columns	@page_no	data[0]
-kinds	text:code-like	number
-row	n:0	~
-row	~	n:-401
+columns	message	msgHeader.item	msgHeader.MSG	rows	headerMsg
+kinds	text:leading-zero	number	number	text	text
+row	s:03	s:200	s:5	s:No database	s:No database
 mode	join
-columns	@page_no	data
-kinds	text:code-like	number
-row	n:0	~
-row	~	n:-401
+columns	message	msgHeader.item	msgHeader.MSG	rows	headerMsg
+kinds	text:leading-zero	number	number	text	text
+row	s:03	s:200	s:5	s:No database	s:No database
 mode	explode
-columns	@page_no	data
-kinds	text:code-like	number
-row	n:0	~
-row	~	n:-401
+columns	message	msgHeader.item	msgHeader.MSG	rows	headerMsg
+kinds	text:leading-zero	number	number	text	text
+row	s:03	s:200	s:5	s:No database	s:No database
 === free-0005.json
 format	json
 path	$
@@ -1447,17 +1537,17 @@ header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	RESULT	@page_no	row	head
-kinds	number	text:code-like	number	text
-row	s:5	s:30	n:-401	s:
+columns	hours
+kinds	number
+row	s:0
 mode	join
-columns	RESULT	@page_no	row	head
-kinds	number	text:code-like	number	text
-row	s:5	s:30	n:-401	s:
+columns	hours
+kinds	number
+row	s:0
 mode	explode
-columns	RESULT	@page_no	row	head
-kinds	number	text:code-like	number	text
-row	s:5	s:30	n:-401	s:
+columns	hours
+kinds	number
+row	s:0
 === free-0006.json
 format	json
 path	-
@@ -1482,39 +1572,36 @@ header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	headerCd
-kinds	text
-row	b:true
+columns	items	data	errMsg
+kinds	number	text	number
+row	s:200	s:No database	s:200
 mode	join
-columns	headerCd
-kinds	text
-row	b:true
+columns	items	data	errMsg
+kinds	number	text	number
+row	s:200	s:No database	s:200
 mode	explode
-columns	headerCd
-kinds	text
-row	b:true
+columns	items	data	errMsg
+kinds	number	text	number
+row	s:200	s:No database	s:200
 === free-0008.json
 format	json
-path	name
-records	2
+path	item.fields
+records	1
 header	~	~	~	~	~
 error	-
 rules	outside-list
 mode	index
-columns	name	item	tags
-kinds	text	text	text:leading-zero
-row	s:	~	~
-row	~	s: 	s:00123
+columns
+kinds
+row
 mode	join
-columns	name	item	tags
-kinds	text	text	text:leading-zero
-row	s:	~	~
-row	~	s: 	s:00123
+columns
+kinds
+row
 mode	explode
-columns	name	item	tags
-kinds	text	text	text:leading-zero
-row	s:	~	~
-row	~	s: 	s:00123
+columns
+kinds
+row
 === free-0009.json
 format	json
 path	$
@@ -1523,18 +1610,43 @@ header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	code
-kinds	text:code-like
-row	s:0
+columns	errorMessage
+kinds	number
+row	s:200
 mode	join
-columns	code
-kinds	text:code-like
-row	s:0
+columns	errorMessage
+kinds	number
+row	s:200
 mode	explode
-columns	code
-kinds	text:code-like
-row	s:0
+columns	errorMessage
+kinds	number
+row	s:200
 === free-0010.json
+format	json
+path	data
+records	3
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	head.head	row
+kinds	number	number
+row	~	~
+row	n:200	~
+row	~	n:200
+mode	join
+columns	head.head	row
+kinds	number	number
+row	~	~
+row	n:200	~
+row	~	n:200
+mode	explode
+columns	head.head	row
+kinds	number	number
+row	~	~
+row	n:200	~
+row	~	n:200
+=== free-0011.json
 format	json
 path	-
 records	0
@@ -1550,156 +1662,93 @@ kinds
 mode	explode
 columns
 kinds
-=== free-0011.json
-format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	baseDate[0]	baseDate[1]	hours	items	data
-kinds	text	text	text:leading-zero	text	number
-row	s:데이터가 없습니다	z:	s:00123	z:	s:0
-mode	join
-columns	baseDate	hours	items	data
-kinds	text	text:leading-zero	text	number
-row	s:데이터가 없습니다;	s:00123	z:	s:0
-mode	explode
-columns	baseDate	hours	items	data
-kinds	text	text:leading-zero	text	number
-row	s:데이터가 없습니다	s:00123	z:	s:0
-row	z:	s:00123	z:	s:0
 === free-0012.json
 format	json
 path	$
 records	1
-header	~	~	~	~	~
+header	0	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	ns2:row
-kinds	text:leading-zero
-row	s:00123
+columns	resultCode	page	rows
+kinds	text:code-like	number	number
+row	n:0	s:30	s:0
 mode	join
-columns	ns2:row
-kinds	text:leading-zero
-row	s:00123
+columns	resultCode	page	rows
+kinds	text:code-like	number	number
+row	n:0	s:30	s:0
 mode	explode
-columns	ns2:row
-kinds	text:leading-zero
-row	s:00123
+columns	resultCode	page	rows
+kinds	text:code-like	number	number
+row	n:0	s:30	s:0
 === free-0013.json
 format	json
-path	data
-records	1
+path	-
+records	0
 header	~	~	~	~	~
 error	-
-rules	-
+rules	no-data,outside-list
 mode	index
-columns	row
-kinds	text
-row	s:데이터가 없습니다
+columns
+kinds
 mode	join
-columns	row
-kinds	text
-row	s:데이터가 없습니다
+columns
+kinds
 mode	explode
-columns	row
-kinds	text
-row	s:데이터가 없습니다
+columns
+kinds
 === free-0014.json
 format	json
 path	$
 records	1
-header	~	~	~	~	~
-error	-
-rules	-
+header	NO_DATA	-401	~	~	~
+error	NO_DATA
+rules	api-error
 mode	index
-columns	@page_no	item	total_count[0]	total_count[1]
-kinds	text	number	text	text
-row	s:	n:0	s:	s:INFO-000
+columns	MSG	errorMessage	errorCode	success
+kinds	text	number	text	number
+row	z:	n:-401	s:NO_DATA	s:5
 mode	join
-columns	@page_no	item	total_count
-kinds	text	number	text
-row	s:	n:0	s:;INFO-000
+columns	MSG	errorMessage	errorCode	success
+kinds	text	number	text	number
+row	z:	n:-401	s:NO_DATA	s:5
 mode	explode
-columns	@page_no	item	total_count
-kinds	text	number	text
-row	s:	n:0	s:
-row	s:	n:0	s:INFO-000
+columns	MSG	errorMessage	errorCode	success
+kinds	text	number	text	number
+row	z:	n:-401	s:NO_DATA	s:5
 === free-0015.json
 format	json
-path	data
-records	3
+path	-
+records	0
 header	~	~	~	~	~
 error	-
-rules	-
+rules	no-data,outside-list
 mode	index
-columns	head	head.page
-kinds	text:mixed	text
-row	n:0	~
-row	s:OK	~
-row	~	s:가
+columns
+kinds
 mode	join
-columns	head	head.page
-kinds	text:mixed	text
-row	n:0	~
-row	s:OK	~
-row	~	s:가
+columns
+kinds
 mode	explode
-columns	head	head.page
-kinds	text:mixed	text
-row	n:0	~
-row	s:OK	~
-row	~	s:가
+columns
+kinds
 === free-0016.json
 format	json
-path	$
-records	1
+path	-
+records	0
 header	~	~	~	~	~
 error	-
-rules	-
+rules	no-data,outside-list
 mode	index
-columns	tags	hours
-kinds	number	number
-row	s:5	n:0
+columns
+kinds
 mode	join
-columns	tags	hours
-kinds	number	number
-row	s:5	n:0
+columns
+kinds
 mode	explode
-columns	tags	hours
-kinds	number	number
-row	s:5	n:0
+columns
+kinds
 === free-0017.json
-format	json
-path	data
-records	3
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	row.baseDate	head.MSG	head.ns2:row.MSG	head.resultMsg[0]	head.resultCode.resultMsg[0]	head.resultCode.resultMsg[1].head	head.resultCode.resultMsg[2].resultMsg	head.resultCode.resultMsg[2].response	head.resultCode.resultMsg[2].content	head.resultCode.resultMsg[2].resultCode	row
-kinds	text	text	number	number	text	number	number	text	text	text:leading-zero	number
-row	z:	~	~	~	~	~	~	~	~	~	~
-row	~	s:	s:5	s:30	s:데이터가 없습니다	s:30	s:200	z:	b:false	s:00	~
-row	~	~	~	~	~	~	~	~	~	~	s:5
-mode	join
-columns	row.baseDate	head.MSG	head.ns2:row.MSG	head.resultMsg	head.resultCode.resultMsg	head.resultCode.resultMsg.head	head.resultCode.resultMsg.resultMsg	head.resultCode.resultMsg.response	head.resultCode.resultMsg.content	head.resultCode.resultMsg.resultCode	row
-kinds	text	text	number	number	text	text	text	text	text	text	number
-row	z:	~	~	~	~	~	~	~	~	~	~
-row	~	s:	s:5	s:30	s:데이터가 없습니다;;	s:;30;	s:;;200	s:;;	s:;;false	s:;;00	~
-row	~	~	~	~	~	~	~	~	~	~	s:5
-mode	explode
-columns	row.baseDate	head.MSG	head.ns2:row.MSG	head.resultMsg	head.resultCode.resultMsg	head.resultCode.resultMsg.head	head.resultCode.resultMsg.resultMsg	head.resultCode.resultMsg.response	head.resultCode.resultMsg.content	head.resultCode.resultMsg.resultCode	row
-kinds	text	text	number	number	text	number	number	text	text	text:leading-zero	number
-row	z:	~	~	~	~	~	~	~	~	~	~
-row	~	s:	s:5	s:30	s:데이터가 없습니다	~	~	~	~	~	~
-row	~	s:	s:5	s:30	~	s:30	~	~	~	~	~
-row	~	s:	s:5	s:30	~	~	s:200	z:	b:false	s:00	~
-row	~	~	~	~	~	~	~	~	~	~	s:5
-=== free-0018.json
 format	json
 path	MESSAGE
 records	2
@@ -1722,7 +1771,7 @@ kinds	text
 row	s:OK
 row	s:
 row	~
-=== free-0019.json
+=== free-0018.json
 format	json
 path	$
 records	1
@@ -1741,7 +1790,7 @@ mode	explode
 columns	response
 kinds	number
 row	s:5
-=== free-0020.json
+=== free-0019.json
 format	json
 path	response.body
 records	1
@@ -1760,7 +1809,7 @@ mode	explode
 columns	response
 kinds	text
 row	s:OK
-=== free-0021.json
+=== free-0020.json
 format	json
 path	body
 records	1
@@ -1779,6 +1828,25 @@ mode	explode
 columns
 kinds
 row
+=== free-0021.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	err	dataList	code
+kinds	number	text	text
+row	n:0	z:	s:NO_DATA
+mode	join
+columns	err	dataList	code
+kinds	number	text	text
+row	n:0	z:	s:NO_DATA
+mode	explode
+columns	err	dataList	code
+kinds	number	text	text
+row	n:0	z:	s:NO_DATA
 === free-0022.json
 format	json
 path	$
@@ -1787,18 +1855,40 @@ header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	err	dataList	code
-kinds	number	text	text
-row	n:-401	b:false	z:
+columns	item	dataList
+kinds	number	text:leading-zero
+row	s:5	s:00123
 mode	join
-columns	err	dataList	code
-kinds	number	text	text
-row	n:-401	b:false	z:
+columns	item	dataList
+kinds	number	text:leading-zero
+row	s:5	s:00123
 mode	explode
-columns	err	dataList	code
-kinds	number	text	text
-row	n:-401	b:false	z:
+columns	item	dataList
+kinds	number	text:leading-zero
+row	s:5	s:00123
 === free-0023.json
+format	json
+path	data
+records	2
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	head.errorCode	head
+kinds	text	text
+row	b:false	~
+row	~	s:NO_DATA
+mode	join
+columns	head.errorCode	head
+kinds	text	text
+row	b:false	~
+row	~	s:NO_DATA
+mode	explode
+columns	head.errorCode	head
+kinds	text	text
+row	b:false	~
+row	~	s:NO_DATA
+=== free-0024.json
 format	json
 path	-
 records	0
@@ -1814,105 +1904,42 @@ kinds
 mode	explode
 columns
 kinds
-=== free-0024.json
-format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	success	result	total_count
-kinds	text	number	number
-row	s:INFO-000	n:200	s:200
-mode	join
-columns	success	result	total_count
-kinds	text	number	number
-row	s:INFO-000	n:200	s:200
-mode	explode
-columns	success	result	total_count
-kinds	text	number	number
-row	s:INFO-000	n:200	s:200
 === free-0025.json
 format	json
-path	$
-records	1
+path	response.body
+records	0
 header	~	~	~	~	~
 error	-
-rules	-
+rules	no-data,outside-list
 mode	index
-columns	header	message[0]	message[1]	message[2]
-kinds	text	number	number	text
-row	s:INFO-200	s:200	s:30	s:
+columns
+kinds
 mode	join
-columns	header	message
-kinds	text	text
-row	s:INFO-200	s:200;30;
+columns
+kinds
 mode	explode
-columns	header	message
-kinds	text	number
-row	s:INFO-200	s:200
-row	s:INFO-200	s:30
-row	s:INFO-200	s:
+columns
+kinds
 === free-0026.json
 format	json
-path	message
-records	3
-header	~	INFO-200	~	~	~
-error	-
-rules	-
-mode	index
-columns	message	errMsg[0]	errMsg[1]	errMsg[2].total_count	errMsg[2].header	errMsg[2].msgHeader[0]	errMsg[2].msgHeader[1]	errMsg[2].msgHeader[2]	errMsg[2].result	err[0]	err[1]	err[2]	status
-kinds	number	text:leading-zero	text:leading-zero	text:leading-zero	number	number	text	text	text	text	number	text:leading-zero	number
-row	s:0	~	~	~	~	~	~	~	~	~	~	~	~
-row	~	s:03	s:00	s:00123	s:0	s:200	b:true	s:INFO-200	s:ERROR-337	s:INFO-000	s:30	s:00123	n:-401
-row	s:0	~	~	~	~	~	~	~	~	~	~	~	~
-mode	join
-columns	message	errMsg	errMsg.total_count	errMsg.header	errMsg.msgHeader	errMsg.result	err	status
-kinds	number	text	text	text	text	text	text	number
-row	s:0	~	~	~	~	~	~	~
-row	~	s:03;00;	s:;;00123	s:;;0	s:;;200;true;INFO-200	s:;;ERROR-337	s:INFO-000;30;00123	n:-401
-row	s:0	~	~	~	~	~	~	~
-mode	explode
-columns	message	errMsg	err	status	errMsg.total_count	errMsg.header	errMsg.msgHeader	errMsg.result
-kinds	number	text:leading-zero	text:mixed	number	text:leading-zero	number	text:mixed	text
-row	s:0	~	~	~	~	~	~	~
-row	~	s:03	s:INFO-000	n:-401	~	~	~	~
-row	~	s:03	s:30	n:-401	~	~	~	~
-row	~	s:03	s:00123	n:-401	~	~	~	~
-row	~	s:00	s:INFO-000	n:-401	~	~	~	~
-row	~	s:00	s:30	n:-401	~	~	~	~
-row	~	s:00	s:00123	n:-401	~	~	~	~
-row	~	~	s:INFO-000	n:-401	s:00123	s:0	s:200	s:ERROR-337
-row	~	~	s:30	n:-401	s:00123	s:0	s:200	s:ERROR-337
-row	~	~	s:00123	n:-401	s:00123	s:0	s:200	s:ERROR-337
-row	~	~	s:INFO-000	n:-401	s:00123	s:0	b:true	s:ERROR-337
-row	~	~	s:30	n:-401	s:00123	s:0	b:true	s:ERROR-337
-row	~	~	s:00123	n:-401	s:00123	s:0	b:true	s:ERROR-337
-row	~	~	s:INFO-000	n:-401	s:00123	s:0	s:INFO-200	s:ERROR-337
-row	~	~	s:30	n:-401	s:00123	s:0	s:INFO-200	s:ERROR-337
-row	~	~	s:00123	n:-401	s:00123	s:0	s:INFO-200	s:ERROR-337
-row	s:0	~	~	~	~	~	~	~
-=== free-0027.json
-format	json
-path	rows
+path	$
 records	1
 header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	rows
-kinds	number
-row	s:30
+columns	message	RESULT	result
+kinds	number	text	text
+row	s:200	s:INFO-200	s:ERROR-337
 mode	join
-columns	rows
-kinds	number
-row	s:30
+columns	message	RESULT	result
+kinds	number	text	text
+row	s:200	s:INFO-200	s:ERROR-337
 mode	explode
-columns	rows
-kinds	number
-row	s:30
-=== free-0028.json
+columns	message	RESULT	result
+kinds	number	text	text
+row	s:200	s:INFO-200	s:ERROR-337
+=== free-0027.json
 format	json
 path	$
 records	1
@@ -1920,467 +1947,149 @@ header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	CODE
-kinds	text:leading-zero
-row	s:03
+columns	errorMessage	ns2:row	page
+kinds	text	text	text:leading-zero
+row	s:No database	s:가	s:00123
 mode	join
-columns	CODE
-kinds	text:leading-zero
-row	s:03
+columns	errorMessage	ns2:row	page
+kinds	text	text	text:leading-zero
+row	s:No database	s:가	s:00123
 mode	explode
-columns	CODE
-kinds	text:leading-zero
-row	s:03
+columns	errorMessage	ns2:row	page
+kinds	text	text	text:leading-zero
+row	s:No database	s:가	s:00123
+=== free-0028.json
+format	json
+path	-
+records	0
+header	00123	~	~	~	~
+error	00123
+rules	api-error
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
 === free-0029.json
 format	json
-path	data[0].row
+path	$
 records	1
 header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	row
-kinds	text
-row	b:false
+columns	CODE	head	row
+kinds	text:code-like	text	number
+row	s:30	z:	s:0
 mode	join
-columns	row
-kinds	text
-row	b:false
+columns	CODE	head	row
+kinds	text:code-like	text	number
+row	s:30	z:	s:0
 mode	explode
-columns	row
-kinds	text
-row	b:false
+columns	CODE	head	row
+kinds	text:code-like	text	number
+row	s:30	z:	s:0
 === free-0030.json
 format	json
 path	$
 records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	message.total_count.RESULT[0]	message.total_count.RESULT[1]	message.total_count.MESSAGE[0]	message.total_count.MESSAGE[1]	message.total_count.page	message.name	data[0]	errMsg.success	errMsg.response	errMsg.item
-kinds	text	number	text	number	text	text:leading-zero	text:leading-zero	text:leading-zero	text	number
-row	s:ERROR-337	s:30	s: 	s:200	s:데이터가 없습니다	s:00123	s:00123	s:00	s:INFO-000	n:0
-mode	join
-columns	message.total_count.RESULT	message.total_count.MESSAGE	message.total_count.page	message.name	data	errMsg.success	errMsg.response	errMsg.item
-kinds	text	text	text	text:leading-zero	text:leading-zero	text:leading-zero	text	number
-row	s:ERROR-337;30	s: ;200	s:데이터가 없습니다	s:00123	s:00123	s:00	s:INFO-000	n:0
-mode	explode
-columns	message.total_count.RESULT	message.total_count.MESSAGE	message.total_count.page	message.name	data	errMsg.success	errMsg.response	errMsg.item
-kinds	text:mixed	number	text	text:leading-zero	text:leading-zero	text:leading-zero	text	number
-row	s:ERROR-337	s: 	s:데이터가 없습니다	s:00123	s:00123	s:00	s:INFO-000	n:0
-row	s:ERROR-337	s:200	s:데이터가 없습니다	s:00123	s:00123	s:00	s:INFO-000	n:0
-row	s:30	s: 	s:데이터가 없습니다	s:00123	s:00123	s:00	s:INFO-000	n:0
-row	s:30	s:200	s:데이터가 없습니다	s:00123	s:00123	s:00	s:INFO-000	n:0
-=== free-0031.json
-format	json
-path	-
-records	0
-header	~	가	~	~	~
-error	-
-rules	no-data,outside-list
-mode	index
-columns
-kinds
-mode	join
-columns
-kinds
-mode	explode
-columns
-kinds
-=== free-0032.json
-format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	content	meta
-kinds	text:leading-zero	text
-row	s:00123	b:false
-mode	join
-columns	content	meta
-kinds	text:leading-zero	text
-row	s:00123	b:false
-mode	explode
-columns	content	meta
-kinds	text:leading-zero	text
-row	s:00123	b:false
-=== free-0033.json
-format	json
-path	message
-records	2
-header	false	~	~	~	~
-error	false
+header	데이터가 없습니다	~	~	~	~
+error	데이터가 없습니다
 rules	api-error
 mode	index
-columns	message	[0][0][0]	[0][0][1][0]	[0][0][1][1]	[0][0][2][0]	[0][0][2][1]	[0][1]	[0][2][0]	[0][2][1]	[0][2][2]	[1].row	[2]
-kinds	text	text	text	text	text	text:leading-zero	text	number	text:leading-zero	text	text	text
-row	b:false	~	~	~	~	~	~	~	~	~	~	~
-row	~	s:OK	s:INFO-200	s: 	b:false	s:00	s:INFO-200	n:0	s:00123	s:INFO-200	s: 	b:false
+columns	tags	ns2:row	headerCd
+kinds	number	text	text
+row	s:30	s:	s:데이터가 없습니다
 mode	join
-columns	message	row
-kinds	text	text
-row	b:false	~
-row	s:OK;INFO-200; ;false;00;INFO-200;0;00123;INFO-200;;false	s:; ;
+columns	tags	ns2:row	headerCd
+kinds	number	text	text
+row	s:30	s:	s:데이터가 없습니다
 mode	explode
-columns	message	row
-kinds	text:mixed	text
-row	b:false	~
-row	s:OK	~
-row	s:INFO-200	~
-row	s: 	~
-row	b:false	~
-row	s:00	~
-row	s:INFO-200	~
-row	n:0	~
-row	s:00123	~
-row	s:INFO-200	~
-row	~	s: 
-row	b:false	~
+columns	tags	ns2:row	headerCd
+kinds	number	text	text
+row	s:30	s:	s:데이터가 없습니다
+=== free-0031.json
+format	json
+path	response
+records	2
+header	~	~	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	data.total_count.RESULT[0]	data.total_count.RESULT[1]	data.total_count.MESSAGE	data.total_count.page	data.name	errMsg	total_count
+kinds	number	number	text	number	text	text	text:leading-zero
+row	n:200	s:200	s: 	s:200	s:INFO-000	s:OK	~
+row	~	~	~	~	~	~	s:00123
+mode	join
+columns	data.total_count.RESULT	data.total_count.MESSAGE	data.total_count.page	data.name	errMsg	total_count
+kinds	text	text	number	text	text	text:leading-zero
+row	s:200;200	s: 	s:200	s:INFO-000	s:OK	~
+row	~	~	~	~	~	s:00123
+mode	explode
+columns	data.total_count.RESULT	data.total_count.MESSAGE	data.total_count.page	data.name	errMsg	total_count
+kinds	number	text	number	text	text	text:leading-zero
+row	n:200	s: 	s:200	s:INFO-000	s:OK	~
+row	s:200	s: 	s:200	s:INFO-000	s:OK	~
+row	~	~	~	~	~	s:00123
+=== free-0032.json
+format	json
+path	data
+records	1
+header	~	~	~	~	~
+error	-
+rules	duplicate-key
+mode	index
+columns	result
+kinds	text
+row	s:가
+mode	join
+columns	result
+kinds	text
+row	s:가
+mode	explode
+columns	result
+kinds	text
+row	s:가
+=== free-0033.json
+format	json
+path	resultMsg
+records	3
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	[0][0]	[0][1][0]	[0][1][1]	[0][2][0]	[0][2][1]	[1]	[2][0]	[2][1].dataList	[2][2].row	resultMsg
+kinds	text	text	text	text	text:leading-zero	text	number	text	text	number
+row	s:OK	s:INFO-200	s: 	z:	s:00	s:INFO-200	n:200	s:INFO-200	s: 	~
+row	~	~	~	~	~	~	~	~	~	z:
+row	~	~	~	~	~	~	~	~	~	s:0
+mode	join
+columns	resultMsg	dataList	row
+kinds	text:mixed	text	text
+row	s:OK;INFO-200; ;;00;INFO-200;200;;	s:;;;INFO-200;	s:;;;; 
+row	z:	~	~
+row	s:0	~	~
+mode	explode
+columns	resultMsg	dataList	row
+kinds	text:mixed	text	text
+row	s:OK	~	~
+row	s:INFO-200	~	~
+row	s: 	~	~
+row	z:	~	~
+row	s:00	~	~
+row	s:INFO-200	~	~
+row	n:200	~	~
+row	~	s:INFO-200	~
+row	~	~	s: 
+row	z:	~	~
+row	s:0	~	~
 === free-0034.json
 format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	result
-kinds	text
-row	s:OK
-mode	join
-columns	result
-kinds	text
-row	s:OK
-mode	explode
-columns	result
-kinds	text
-row	s:OK
-=== free-0035.json
-format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	name	dataList
-kinds	text	text:leading-zero
-row	s:가	s:00123
-mode	join
-columns	name	dataList
-kinds	text	text:leading-zero
-row	s:가	s:00123
-mode	explode
-columns	name	dataList
-kinds	text	text:leading-zero
-row	s:가	s:00123
-=== free-0036.json
-format	json
-path	schoolInfo
-records	2
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	row	row[0]
-kinds	text:leading-zero	number
-row	s:03	~
-row	~	s:5
-mode	join
-columns	row
-kinds	text:leading-zero
-row	s:03
-row	s:5
-mode	explode
-columns	row
-kinds	text:leading-zero
-row	s:03
-row	s:5
-=== free-0037.json
-format	json
-path	@page_no
-records	2
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	@page_no
-kinds	text:leading-zero
-row	s:0
-row	s:00123
-mode	join
-columns	@page_no
-kinds	text:leading-zero
-row	s:0
-row	s:00123
-mode	explode
-columns	@page_no
-kinds	text:leading-zero
-row	s:0
-row	s:00123
-=== free-0038.json
-format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	MSG	tags
-kinds	text:leading-zero	number
-row	s:00123	s:30
-mode	join
-columns	MSG	tags
-kinds	text:leading-zero	number
-row	s:00123	s:30
-mode	explode
-columns	MSG	tags
-kinds	text:leading-zero	number
-row	s:00123	s:30
-=== free-0039.json
-format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	headerCd	row	ns2:row
-kinds	text	number	text
-row	s:	s:200	b:true
-mode	join
-columns	headerCd	row	ns2:row
-kinds	text	number	text
-row	s:	s:200	b:true
-mode	explode
-columns	headerCd	row	ns2:row
-kinds	text	number	text
-row	s:	s:200	b:true
-=== free-0040.json
-format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	@page_no	code	fields
-kinds	text	text:code-like	number
-row	s:ERROR-337	n:0	n:200
-mode	join
-columns	@page_no	code	fields
-kinds	text	text:code-like	number
-row	s:ERROR-337	n:0	n:200
-mode	explode
-columns	@page_no	code	fields
-kinds	text	text:code-like	number
-row	s:ERROR-337	n:0	n:200
-=== free-0041.json
-format	json
-path	-
-records	0
-header	~	~	~	~	~
-error	-
-rules	duplicate-key,no-data
-mode	index
-columns
-kinds
-mode	join
-columns
-kinds
-mode	explode
-columns
-kinds
-=== free-0042.json
-format	json
-path	-
-records	0
-header	~	~	~	~	~
-error	-
-rules	no-data,outside-list
-mode	index
-columns
-kinds
-mode	join
-columns
-kinds
-mode	explode
-columns
-kinds
-=== free-0043.json
-format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	headerMsg
-kinds	text
-row	s:데이터가 없습니다
-mode	join
-columns	headerMsg
-kinds	text
-row	s:데이터가 없습니다
-mode	explode
-columns	headerMsg
-kinds	text
-row	s:데이터가 없습니다
-=== free-0044.json
-format	json
-path	-
-records	0
-header	~	~	~	~	~
-error	-
-rules	no-data,outside-list
-mode	index
-columns
-kinds
-mode	join
-columns
-kinds
-mode	explode
-columns
-kinds
-=== free-0045.json
-format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	data	resultMsg
-kinds	text	text
-row	s:데이터가 없습니다	s:INFO-200
-mode	join
-columns	data	resultMsg
-kinds	text	text
-row	s:데이터가 없습니다	s:INFO-200
-mode	explode
-columns	data	resultMsg
-kinds	text	text
-row	s:데이터가 없습니다	s:INFO-200
-=== free-0046.json
-format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	resultCode	tags
-kinds	text:code-like	text
-row	n:-401	s:INFO-200
-mode	join
-columns	resultCode	tags
-kinds	text:code-like	text
-row	n:-401	s:INFO-200
-mode	explode
-columns	resultCode	tags
-kinds	text:code-like	text
-row	n:-401	s:INFO-200
-=== free-0047.json
-format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	response	msg	@page_no
-kinds	text	number	text:code-like
-row	s:가	s:0	n:0
-mode	join
-columns	response	msg	@page_no
-kinds	text	number	text:code-like
-row	s:가	s:0	n:0
-mode	explode
-columns	response	msg	@page_no
-kinds	text	number	text:code-like
-row	s:가	s:0	n:0
-=== free-0048.json
-format	json
-path	data[0].row
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	row
-kinds	text
-row	b:false
-mode	join
-columns	row
-kinds	text
-row	b:false
-mode	explode
-columns	row
-kinds	text
-row	b:false
-=== free-0049.json
-format	json
-path	-
-records	0
-header	~	~	~	~	~
-error	-
-rules	no-data,outside-list
-mode	index
-columns
-kinds
-mode	join
-columns
-kinds
-mode	explode
-columns
-kinds
-=== free-0050.json
-format	json
-path	-
-records	0
-header	~	~	~	~	~
-error	-
-rules	duplicate-key,no-data,outside-list
-mode	index
-columns
-kinds
-mode	join
-columns
-kinds
-mode	explode
-columns
-kinds
-=== free-0051.json
-format	json
-path	dataList.resultCode.err
-records	2
-header	~	~	~	~	~
-error	-
-rules	duplicate-key,outside-list
-mode	index
-columns	[0][0]	[0][1]	message
-kinds	text:leading-zero	text	text
-row	s:00123	s:ERROR-337	~
-row	~	~	s:OK
-mode	join
-columns	err	message
-kinds	text	text
-row	s:00123;ERROR-337;;	~
-row	~	s:OK
-mode	explode
-columns	err	message
-kinds	text:mixed	text
-row	s:00123	~
-row	s:ERROR-337	~
-row	~	~
-row	~	~
-row	~	s:OK
-=== free-0052.json
-format	json
-path	-
+path	schoolInfo[0].row
 records	0
 header	~	~	~	~	~
 error	-
@@ -2394,26 +2103,42 @@ kinds
 mode	explode
 columns
 kinds
-=== free-0053.json
+=== free-0035.json
 format	json
-path	msg
-records	1
+path	-
+records	0
 header	~	~	~	~	~
 error	-
-rules	-
+rules	no-data,outside-list
 mode	index
 columns
 kinds
-row
 mode	join
 columns
 kinds
-row
 mode	explode
 columns
 kinds
-row
-=== free-0054.json
+=== free-0036.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	duplicate-key
+mode	index
+columns	content.page	meta	errorCode
+kinds	text	text:leading-zero	text:leading-zero
+row	s:INFO-000	s:03	s:03
+mode	join
+columns	content.page	meta	errorCode
+kinds	text	text:leading-zero	text:leading-zero
+row	s:INFO-000	s:03	s:03
+mode	explode
+columns	content.page	meta	errorCode
+kinds	text	text:leading-zero	text:leading-zero
+row	s:INFO-000	s:03	s:03
+=== free-0037.json
 format	json
 path	schoolInfo
 records	3
@@ -2421,24 +2146,107 @@ header	~	~	~	~	~
 error	-
 rules	-
 mode	index
+columns	row.response.list.items	row.response.list.meta	head
+kinds	text	text	text:mixed
+row	s:NO_DATA	b:false	~
+row	~	~	s:가
+row	~	~	n:0
+mode	join
+columns	row.response.list.items	row.response.list.meta	head
+kinds	text	text	text:mixed
+row	s:NO_DATA	b:false	~
+row	~	~	s:가
+row	~	~	n:0
+mode	explode
+columns	row.response.list.items	row.response.list.meta	head
+kinds	text	text	text:mixed
+row	s:NO_DATA	b:false	~
+row	~	~	s:가
+row	~	~	n:0
+=== free-0038.json
+format	json
+path	-
+records	0
+header	INFO-200	~	~	~	~
+error	-
+rules	no-data
+mode	index
 columns
 kinds
-row
-row
-row
 mode	join
 columns
 kinds
-row
-row
-row
 mode	explode
 columns
 kinds
-row
-row
-row
-=== free-0055.json
+=== free-0039.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0040.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0041.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0042.json
+format	json
+path	response.body
+records	1
+header	~	~	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	message	errorMessage	data
+kinds	text	text	text
+row	s:No database	s:OK	s:ERROR-337
+mode	join
+columns	message	errorMessage	data
+kinds	text	text	text
+row	s:No database	s:OK	s:ERROR-337
+mode	explode
+columns	message	errorMessage	data
+kinds	text	text	text
+row	s:No database	s:OK	s:ERROR-337
+=== free-0043.json
 format	json
 path	$
 records	1
@@ -2446,17 +2254,254 @@ header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	items
-kinds	text:leading-zero
-row	s:00
+columns	baseDate	err
+kinds	text	text
+row	s:INFO-200	s:OK
 mode	join
-columns	items
-kinds	text:leading-zero
-row	s:00
+columns	baseDate	err
+kinds	text	text
+row	s:INFO-200	s:OK
 mode	explode
-columns	items
+columns	baseDate	err
+kinds	text	text
+row	s:INFO-200	s:OK
+=== free-0044.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	header	meta
+kinds	number	text:leading-zero
+row	s:0	s:00123
+mode	join
+columns	header	meta
+kinds	number	text:leading-zero
+row	s:0	s:00123
+mode	explode
+columns	header	meta
+kinds	number	text:leading-zero
+row	s:0	s:00123
+=== free-0045.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0046.json
+format	json
+path	success.MSG
+records	2
+header	~	~	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	[0]	[1]	MSG
+kinds	text	number	text
+row	s: 	n:0	~
+row	~	~	s:가
+mode	join
+columns	MSG
+kinds	text
+row	s: ;0
+row	s:가
+mode	explode
+columns	MSG
+kinds	text:mixed
+row	s: 
+row	n:0
+row	s:가
+=== free-0047.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	meta	msg
+kinds	text	text
+row	s:ERROR-337	s:
+mode	join
+columns	meta	msg
+kinds	text	text
+row	s:ERROR-337	s:
+mode	explode
+columns	meta	msg
+kinds	text	text
+row	s:ERROR-337	s:
+=== free-0048.json
+format	json
+path	response.body
+records	2
+header	~	~	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	body	message	ns2:row[0]	ns2:row[1]	ns2:row[2]
+kinds	text	text	text	text	text:leading-zero
+row	s:가	~	~	~	~
+row	~	s:	s:OK	s:NO_DATA	s:00
+mode	join
+columns	body	message	ns2:row
+kinds	text	text	text
+row	s:가	~	~
+row	~	s:	s:OK;NO_DATA;00
+mode	explode
+columns	body	message	ns2:row
+kinds	text	text	text:mixed
+row	s:가	~	~
+row	~	s:	s:OK
+row	~	s:	s:NO_DATA
+row	~	s:	s:00
+=== free-0049.json
+format	json
+path	name.content
+records	2
+header	 	~	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	headerMsg.@page_no	msgHeader[0][0]	msgHeader[0][1]	headerCd[0][0]	headerCd[0][1]	headerCd[1].result	headerCd[1].status	headerCd[1].page
+kinds	text	text	text	text:code-like	text:leading-zero	number	number	text
+row	~	~	~	~	~	~	~	~
+row	s:가	s:데이터가 없습니다	b:false	n:0	s:03	n:-401	s:5	s:INFO-000
+mode	join
+columns	headerMsg.@page_no	msgHeader	headerCd	headerCd.result	headerCd.status	headerCd.page
+kinds	text	text	text	text	text	text
+row	~	~	~	~	~	~
+row	s:가	s:데이터가 없습니다;false	s:0;03;	s:;-401	s:;5	s:;INFO-000
+mode	explode
+columns	headerMsg.@page_no	msgHeader	headerCd	headerCd.result	headerCd.status	headerCd.page
+kinds	text	text	text:leading-zero	number	number	text
+row	~	~	~	~	~	~
+row	s:가	s:데이터가 없습니다	n:0	~	~	~
+row	s:가	s:데이터가 없습니다	s:03	~	~	~
+row	s:가	s:데이터가 없습니다	~	n:-401	s:5	s:INFO-000
+row	s:가	b:false	n:0	~	~	~
+row	s:가	b:false	s:03	~	~	~
+row	s:가	b:false	~	n:-401	s:5	s:INFO-000
+=== free-0050.json
+format	json
+path	data
+records	2
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	head[0]	head[1]	head
+kinds	number	text	number
+row	n:200	s: 	~
+row	~	~	s:5
+mode	join
+columns	head
+kinds	text:mixed
+row	s:200; 
+row	s:5
+mode	explode
+columns	head
+kinds	number
+row	n:200
+row	s: 
+row	s:5
+=== free-0051.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0052.json
+format	json
+path	$
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	errMsg
 kinds	text:leading-zero
-row	s:00
+row	s:03
+mode	join
+columns	errMsg
+kinds	text:leading-zero
+row	s:03
+mode	explode
+columns	errMsg
+kinds	text:leading-zero
+row	s:03
+=== free-0053.json
+format	json
+path	-
+records	0
+header	~	true	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0054.json
+format	json
+path	$
+records	1
+header	 	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	row	headerCd	MSG
+kinds	text	text	number
+row	b:false	s: 	n:200
+mode	join
+columns	row	headerCd	MSG
+kinds	text	text	number
+row	b:false	s: 	n:200
+mode	explode
+columns	row	headerCd	MSG
+kinds	text	text	number
+row	b:false	s: 	n:200
+=== free-0055.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
 === free-0056.json
 format	json
 path	data
@@ -2466,19 +2511,19 @@ error	-
 rules	-
 mode	index
 columns	head	row
-kinds	number	number
-row	n:-401	~
-row	~	n:200
+kinds	number	text
+row	n:0	~
+row	~	b:false
 mode	join
 columns	head	row
-kinds	number	number
-row	n:-401	~
-row	~	n:200
+kinds	number	text
+row	n:0	~
+row	~	b:false
 mode	explode
 columns	head	row
-kinds	number	number
-row	n:-401	~
-row	~	n:200
+kinds	number	text
+row	n:0	~
+row	~	b:false
 === free-0057.json
 format	json
 path	schoolInfo
@@ -2488,16 +2533,16 @@ error	-
 rules	-
 mode	index
 columns	row
-kinds	number
-row	n:200
+kinds	text
+row	b:false
 mode	join
 columns	row
-kinds	number
-row	n:200
+kinds	text
+row	b:false
 mode	explode
 columns	row
-kinds	number
-row	n:200
+kinds	text
+row	b:false
 === free-0058.json
 format	json
 path	-
@@ -2522,26 +2567,64 @@ header	~	~	~	~	~
 error	-
 rules	outside-list
 mode	index
-columns	data[0]	data[1]	data[2]	code.content	code.resultMsg	code.MSG	MSG
-kinds	number	text	text	text:leading-zero	text	text	number
-row	~	~	~	~	~	~	~
-row	s:30	s:INFO-200	s:데이터가 없습니다	s:00123	s: 	s:가	~
-row	~	~	~	~	~	~	n:0
+columns	data[0]	data[1]	data[2]	code.content	code.resultMsg	MSG
+kinds	number	text	text	text:leading-zero	number	text
+row	~	~	~	~	~	~
+row	s:30	s:INFO-200	s:데이터가 없습니다	s:00123	n:200	~
+row	~	~	~	~	~	b:true
 mode	join
-columns	data	code.content	code.resultMsg	code.MSG	MSG
-kinds	text	text:leading-zero	text	text	number
-row	~	~	~	~	~
-row	s:30;INFO-200;데이터가 없습니다	s:00123	s: 	s:가	~
-row	~	~	~	~	n:0
+columns	data	code.content	code.resultMsg	MSG
+kinds	text	text:leading-zero	number	text
+row	~	~	~	~
+row	s:30;INFO-200;데이터가 없습니다	s:00123	n:200	~
+row	~	~	~	b:true
 mode	explode
-columns	data	code.content	code.resultMsg	code.MSG	MSG
-kinds	text:mixed	text:leading-zero	text	text	number
-row	~	~	~	~	~
-row	s:30	s:00123	s: 	s:가	~
-row	s:INFO-200	s:00123	s: 	s:가	~
-row	s:데이터가 없습니다	s:00123	s: 	s:가	~
-row	~	~	~	~	n:0
+columns	data	code.content	code.resultMsg	MSG
+kinds	text:mixed	text:leading-zero	number	text
+row	~	~	~	~
+row	s:30	s:00123	n:200	~
+row	s:INFO-200	s:00123	n:200	~
+row	s:데이터가 없습니다	s:00123	n:200	~
+row	~	~	~	b:true
 === free-0060.json
+format	json
+path	data
+records	2
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	row	row.hours
+kinds	text	text:leading-zero
+row	s:ERROR-337	~
+row	~	s:00
+mode	join
+columns	row	row.hours
+kinds	text	text:leading-zero
+row	s:ERROR-337	~
+row	~	s:00
+mode	explode
+columns	row	row.hours
+kinds	text	text:leading-zero
+row	s:ERROR-337	~
+row	~	s:00
+=== free-0061.json
+format	json
+path	-
+records	0
+header	~	~	~	~	~
+error	-
+rules	no-data,outside-list
+mode	index
+columns
+kinds
+mode	join
+columns
+kinds
+mode	explode
+columns
+kinds
+=== free-0062.json
 format	json
 path	data
 records	1
@@ -2549,78 +2632,42 @@ header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	row
-kinds	text:leading-zero
-row	s:00
+columns	row.RESULT[0][0][0]	row.RESULT[0][0][1]	row.RESULT[0][1]	row.RESULT[1]	row.RESULT[2].CODE	row.RESULT[2].ns2:row	row.RESULT[2].msg.result	row.RESULT[2].msg.page	row.RESULT[2].msg.data	row.RESULT[2].fields[0]	row.RESULT[2].fields[1]	row.RESULT[2].fields[2]	row.content
+kinds	number	text	text	text	text	number	text	text	number	text	text	text	number
+row	s:200	s:OK	z:	s:INFO-000	s:	s:30	s:No database	s:NO_DATA	n:200	s:OK	s:NO_DATA	s:INFO-200	n:-401
 mode	join
-columns	row
-kinds	text:leading-zero
-row	s:00
+columns	row.RESULT	row.RESULT.CODE	row.RESULT.ns2:row	row.RESULT.msg.result	row.RESULT.msg.page	row.RESULT.msg.data	row.RESULT.fields	row.content
+kinds	text	text	text	text	text	text	text	number
+row	s:200;OK;;INFO-000;	s:;;	s:;;30	s:;;No database	s:;;NO_DATA	s:;;200	s:;;OK;NO_DATA;INFO-200	n:-401
 mode	explode
-columns	row
-kinds	text:leading-zero
-row	s:00
-=== free-0061.json
-format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	MSG[0]	list
-kinds	text	text
-row	s: 	b:true
-mode	join
-columns	MSG	list
-kinds	text	text
-row	s: 	b:true
-mode	explode
-columns	MSG	list
-kinds	text	text
-row	s: 	b:true
-=== free-0062.json
-format	json
-path	status.ns2:row.RESULT.MESSAGE
-records	2
-header	~	~	~	~	~
-error	-
-rules	outside-list
-mode	index
-columns	MESSAGE	headerMsg	items	msgHeader	fields
-kinds	number	text	number	text	text
-row	s:200	~	~	~	~
-row	~	s:INFO-000	s:30	z:	s:INFO-000
-mode	join
-columns	MESSAGE	headerMsg	items	msgHeader	fields
-kinds	number	text	number	text	text
-row	s:200	~	~	~	~
-row	~	s:INFO-000	s:30	z:	s:INFO-000
-mode	explode
-columns	MESSAGE	headerMsg	items	msgHeader	fields
-kinds	number	text	number	text	text
-row	s:200	~	~	~	~
-row	~	s:INFO-000	s:30	z:	s:INFO-000
+columns	row.RESULT	row.content	row.RESULT.CODE	row.RESULT.ns2:row	row.RESULT.msg.result	row.RESULT.msg.page	row.RESULT.msg.data	row.RESULT.fields
+kinds	text:mixed	number	text	number	text	text	number	text
+row	s:200	n:-401	~	~	~	~	~	~
+row	s:OK	n:-401	~	~	~	~	~	~
+row	z:	n:-401	~	~	~	~	~	~
+row	s:INFO-000	n:-401	~	~	~	~	~	~
+row	~	n:-401	s:	s:30	s:No database	s:NO_DATA	n:200	s:OK
+row	~	n:-401	s:	s:30	s:No database	s:NO_DATA	n:200	s:NO_DATA
+row	~	n:-401	s:	s:30	s:No database	s:NO_DATA	n:200	s:INFO-200
 === free-0063.json
 format	json
-path	$
+path	headerCd
 records	1
 header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	header[0]	header[1]	msg
-kinds	text	text	text
-row	s:데이터가 없습니다	b:false	s:INFO-200
+columns	content	errorCode[0]
+kinds	number	text:code-like
+row	s:0	s:30
 mode	join
-columns	header	msg
-kinds	text	text
-row	s:데이터가 없습니다;false	s:INFO-200
+columns	content	errorCode
+kinds	number	text:code-like
+row	s:0	s:30
 mode	explode
-columns	header	msg
-kinds	text	text
-row	s:데이터가 없습니다	s:INFO-200
-row	b:false	s:INFO-200
+columns	content	errorCode
+kinds	number	text:code-like
+row	s:0	s:30
 === free-0064.json
 format	json
 path	$
@@ -2629,123 +2676,68 @@ header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	headerCd[0]	headerCd[1]	hours
-kinds	text	text	number
-row	s:INFO-200	b:false	s:30
+columns	total_count	content	header.err
+kinds	text	text	text
+row	s:OK	s:NO_DATA	b:false
 mode	join
-columns	headerCd	hours
-kinds	text	number
-row	s:INFO-200;false	s:30
+columns	total_count	content	header.err
+kinds	text	text	text
+row	s:OK	s:NO_DATA	b:false
 mode	explode
-columns	headerCd	hours
-kinds	text	number
-row	s:INFO-200	s:30
-row	b:false	s:30
+columns	total_count	content	header.err
+kinds	text	text	text
+row	s:OK	s:NO_DATA	b:false
 === free-0065.json
 format	json
-path	$
+path	data
 records	1
 header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	page.content	code[0]	header.header
-kinds	text	text	text:leading-zero
-row	s:데이터가 없습니다	s:INFO-200	s:00
+columns	row
+kinds	text
+row	s:NO_DATA
 mode	join
-columns	page.content	code	header.header
-kinds	text	text	text:leading-zero
-row	s:데이터가 없습니다	s:INFO-200	s:00
+columns	row
+kinds	text
+row	s:NO_DATA
 mode	explode
-columns	page.content	code	header.header
-kinds	text	text	text:leading-zero
-row	s:데이터가 없습니다	s:INFO-200	s:00
+columns	row
+kinds	text
+row	s:NO_DATA
 === free-0066.json
 format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	data	headerMsg	msg
-kinds	text	text	text
-row	z:	s:OK	s: 
-mode	join
-columns	data	headerMsg	msg
-kinds	text	text	text
-row	z:	s:OK	s: 
-mode	explode
-columns	data	headerMsg	msg
-kinds	text	text	text
-row	z:	s:OK	s: 
-=== free-0067.json
-format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	name	rows	hours
-kinds	text:leading-zero	text	number
-row	s:03	s:가	s:0
-mode	join
-columns	name	rows	hours
-kinds	text:leading-zero	text	number
-row	s:03	s:가	s:0
-mode	explode
-columns	name	rows	hours
-kinds	text:leading-zero	text	number
-row	s:03	s:가	s:0
-=== free-0068.json
-format	json
-path	$
-records	1
-header	~	~	~	~	~
-error	-
-rules	-
-mode	index
-columns	name
-kinds	text
-row	s:데이터가 없습니다
-mode	join
-columns	name
-kinds	text
-row	s:데이터가 없습니다
-mode	explode
-columns	name
-kinds	text
-row	s:데이터가 없습니다
-=== free-0069.json
-format	json
 path	data
-records	2
+records	3
 header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	row	head
-kinds	text	text
-row	b:true	~
-row	~	z:
+columns	row	row.hours	head
+kinds	text	number	text
+row	s:INFO-200	~	~
+row	~	n:200	~
+row	~	~	s:가
 mode	join
-columns	row	head
-kinds	text	text
-row	b:true	~
-row	~	z:
+columns	row	row.hours	head
+kinds	text	number	text
+row	s:INFO-200	~	~
+row	~	n:200	~
+row	~	~	s:가
 mode	explode
-columns	row	head
-kinds	text	text
-row	b:true	~
-row	~	z:
-=== free-0070.json
+columns	row	row.hours	head
+kinds	text	number	text
+row	s:INFO-200	~	~
+row	~	n:200	~
+row	~	~	s:가
+=== free-0067.json
 format	json
 path	-
 records	0
 header	~	~	~	~	~
 error	-
-rules	no-data
+rules	no-data,outside-list
 mode	index
 columns
 kinds
@@ -2755,31 +2747,91 @@ kinds
 mode	explode
 columns
 kinds
-=== free-0071.json
+=== free-0068.json
 format	json
-path	hours.code.resultMsg
+path	status
 records	3
 header	~	~	~	~	~
 error	-
 rules	outside-list
 mode	index
-columns	body.resultCode	baseDate	meta	MSG.tags	MSG.data	MSG.errMsg	MSG.@page_no	resultCode[0]	fields
-kinds	text	text	number	text	text	number	text	text:code-like	number
-row	s:OK	s:OK	~	~	~	~	~	~	~
-row	~	~	n:-401	s:INFO-200	s:가	s:30	z:	n:200	s:0
-row	~	~	~	~	~	~	~	~	~
+columns	body.resultCode[0]	baseDate.fields	tags	data	errMsg[0]	@page_no[0]	status
+kinds	text:code-like	number	text	text	text	text	number
+row	n:200	n:0	~	~	~	~	~
+row	~	~	s:INFO-200	s:가	s:NO_DATA	b:false	~
+row	~	~	~	~	~	~	s:0
 mode	join
-columns	body.resultCode	baseDate	meta	MSG.tags	MSG.data	MSG.errMsg	MSG.@page_no	resultCode	fields
-kinds	text	text	number	text	text	number	text	text:code-like	number
-row	s:OK	s:OK	~	~	~	~	~	~	~
-row	~	~	n:-401	s:INFO-200	s:가	s:30	z:	n:200	s:0
-row	~	~	~	~	~	~	~	~	~
+columns	body.resultCode	baseDate.fields	tags	data	errMsg	@page_no	status
+kinds	text:code-like	number	text	text	text	text	number
+row	n:200	n:0	~	~	~	~	~
+row	~	~	s:INFO-200	s:가	s:NO_DATA	b:false	~
+row	~	~	~	~	~	~	s:0
 mode	explode
-columns	body.resultCode	baseDate	meta	MSG.tags	MSG.data	MSG.errMsg	MSG.@page_no	resultCode	fields
-kinds	text	text	number	text	text	number	text	text:code-like	number
-row	s:OK	s:OK	~	~	~	~	~	~	~
-row	~	~	n:-401	s:INFO-200	s:가	s:30	z:	n:200	s:0
-row	~	~	~	~	~	~	~	~	~
+columns	body.resultCode	baseDate.fields	tags	data	errMsg	@page_no	status
+kinds	text:code-like	number	text	text	text	text	number
+row	n:200	n:0	~	~	~	~	~
+row	~	~	s:INFO-200	s:가	s:NO_DATA	b:false	~
+row	~	~	~	~	~	~	s:0
+=== free-0069.json
+format	json
+path	schoolInfo
+records	1
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	row
+kinds	text
+row	s:ERROR-337
+mode	join
+columns	row
+kinds	text
+row	s:ERROR-337
+mode	explode
+columns	row
+kinds	text
+row	s:ERROR-337
+=== free-0070.json
+format	json
+path	schoolInfo
+records	2
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	row
+kinds	number
+row	~
+row	s:5
+mode	join
+columns	row
+kinds	number
+row	~
+row	s:5
+mode	explode
+columns	row
+kinds	number
+row	~
+row	s:5
+=== free-0071.json
+format	json
+path	body
+records	1
+header	~	~	~	~	~
+error	-
+rules	outside-list
+mode	index
+columns	name[0]
+kinds	text:leading-zero
+row	s:00123
+mode	join
+columns	name
+kinds	text:leading-zero
+row	s:00123
+mode	explode
+columns	name
+kinds	text:leading-zero
+row	s:00123
 === free-0072.json
 format	json
 path	$
@@ -2788,175 +2840,165 @@ header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	header	dataList
-kinds	number	text
-row	n:0	s:INFO-000
+columns	msg	headerMsg	row
+kinds	text	text	text
+row	s:	b:true	z:
 mode	join
-columns	header	dataList
-kinds	number	text
-row	n:0	s:INFO-000
+columns	msg	headerMsg	row
+kinds	text	text	text
+row	s:	b:true	z:
 mode	explode
-columns	header	dataList
-kinds	number	text
-row	n:0	s:INFO-000
+columns	msg	headerMsg	row
+kinds	text	text	text
+row	s:	b:true	z:
 === free-0073.json
 format	json
-path	$
-records	1
+path	schoolInfo
+records	2
 header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	header	response.name[0]	response.name[1]	response.msgHeader[0]	response.msgHeader[1]	response.msgHeader[2]	response.hours
-kinds	text:leading-zero	number	text	number	text	number	text
-row	s:03	n:200	s:데이터가 없습니다	n:200	s: 	s:0	s:
+columns	row	row[0]
+kinds	number	text
+row	n:200	~
+row	~	s: 
 mode	join
-columns	header	response.name	response.msgHeader	response.hours
-kinds	text:leading-zero	text	text	text
-row	s:03	s:200;데이터가 없습니다	s:200; ;0	s:
+columns	row
+kinds	number
+row	n:200
+row	s: 
 mode	explode
-columns	header	response.name	response.msgHeader	response.hours
-kinds	text:leading-zero	text:mixed	number	text
-row	s:03	n:200	n:200	s:
-row	s:03	n:200	s: 	s:
-row	s:03	n:200	s:0	s:
-row	s:03	s:데이터가 없습니다	n:200	s:
-row	s:03	s:데이터가 없습니다	s: 	s:
-row	s:03	s:데이터가 없습니다	s:0	s:
+columns	row
+kinds	number
+row	n:200
+row	s: 
 === free-0074.json
 format	json
-path	$
+path	data
 records	1
 header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	row	hours
-kinds	text	number
-row	s:가	s:30
+columns	row
+kinds	number
+row	s:5
 mode	join
-columns	row	hours
-kinds	text	number
-row	s:가	s:30
+columns	row
+kinds	number
+row	s:5
 mode	explode
-columns	row	hours
-kinds	text	number
-row	s:가	s:30
+columns	row
+kinds	number
+row	s:5
 === free-0075.json
 format	json
-path	meta
+path	result
 records	2
 header	~	~	~	~	~
 error	-
 rules	outside-list
 mode	index
-columns	meta	resultCode[0][0]	resultCode[0][1]	resultCode[0][2]	resultCode[1][0]	resultCode[1][1].data	resultCode[1][2]
-kinds	text	text	text:code-like	text	text	text	text:leading-zero
-row	z:	~	~	~	~	~	~
-row	~	s:	n:200	b:true	b:false	b:false	s:00
+columns	body	result
+kinds	text	text
+row	b:false	~
+row	~	b:true
 mode	join
-columns	meta	resultCode	resultCode.data
-kinds	text	text	text
-row	z:	~	~
-row	~	s:;200;true;false;;00	s:;;false;
+columns	body	result
+kinds	text	text
+row	b:false	~
+row	~	b:true
 mode	explode
-columns	meta	resultCode	resultCode.data
-kinds	text	text:mixed	text
-row	z:	~	~
-row	~	s:	~
-row	~	n:200	~
-row	~	b:true	~
-row	~	b:false	~
-row	~	~	b:false
-row	~	s:00	~
+columns	body	result
+kinds	text	text
+row	b:false	~
+row	~	b:true
 === free-0076.json
 format	json
-path	schoolInfo
-records	3
+path	response.body
+records	2
 header	~	~	~	~	~
 error	-
-rules	-
+rules	outside-list
 mode	index
-columns	head[0]	row
-kinds	text:leading-zero	text:leading-zero
-row	s:00123	~
-row	~	~
-row	~	s:00123
+columns	[0]	[1]	[2]	[1].data[0]	[1].data[1]	[2][0]	[2][1]
+kinds	text	text	text	text	text	number	text
+row	s:	b:false	s:No database	~	~	~	~
+row	z:	~	~	s:데이터가 없습니다	s:INFO-200	n:200	z:
 mode	join
-columns	head	row
-kinds	text:leading-zero	text:leading-zero
-row	s:00123	~
-row	~	~
-row	~	s:00123
+columns	body	data
+kinds	text	text
+row	s:;false;No database	~
+row	s:;;200;	s:;데이터가 없습니다;INFO-200;
 mode	explode
-columns	head	row
-kinds	text:leading-zero	text:leading-zero
-row	s:00123	~
-row	~	~
-row	~	s:00123
+columns	body	data
+kinds	text:mixed	text
+row	s:	~
+row	b:false	~
+row	s:No database	~
+row	z:	~
+row	~	s:데이터가 없습니다
+row	~	s:INFO-200
+row	n:200	~
+row	z:	~
 === free-0077.json
 format	json
-path	schoolInfo
-records	3
-header	~	~	~	~	~
+path	-
+records	0
+header	~	~	~	0	~
 error	-
-rules	-
+rules	duplicate-key,no-data
 mode	index
-columns	row	row.msg
-kinds	text	text:leading-zero
-row	~	~
-row	b:true	~
-row	~	s:03
+columns
+kinds
 mode	join
-columns	row	row.msg
-kinds	text	text:leading-zero
-row	~	~
-row	b:true	~
-row	~	s:03
+columns
+kinds
 mode	explode
-columns	row	row.msg
-kinds	text	text:leading-zero
-row	~	~
-row	b:true	~
-row	~	s:03
+columns
+kinds
 === free-0078.json
 format	json
-path	row
-records	1
-header	~	~	~	~	~
-error	-
-rules	outside-list,single-record-object
-mode	index
-columns	fields	errMsg	rows
-kinds	text	text	number
-row	s: 	s:ERROR-337	s:5
-mode	join
-columns	fields	errMsg	rows
-kinds	text	text	number
-row	s: 	s:ERROR-337	s:5
-mode	explode
-columns	fields	errMsg	rows
-kinds	text	text	number
-row	s: 	s:ERROR-337	s:5
-=== free-0079.json
-format	json
-path	$
+path	schoolInfo
 records	1
 header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	message
-kinds	text
-row	s:
+columns	head
+kinds	text:leading-zero
+row	s:03
 mode	join
-columns	message
-kinds	text
-row	s:
+columns	head
+kinds	text:leading-zero
+row	s:03
 mode	explode
-columns	message
-kinds	text
-row	s:
+columns	head
+kinds	text:leading-zero
+row	s:03
+=== free-0079.json
+format	json
+path	data
+records	2
+header	~	~	~	~	~
+error	-
+rules	-
+mode	index
+columns	row	head.headerCd.errorMessage	head.headerCd.hours[0]
+kinds	text	text	number
+row	s:OK	~	~
+row	~	z:	n:-401
+mode	join
+columns	row	head.headerCd.errorMessage	head.headerCd.hours
+kinds	text	text	number
+row	s:OK	~	~
+row	~	z:	n:-401
+mode	explode
+columns	row	head.headerCd.errorMessage	head.headerCd.hours
+kinds	text	text	number
+row	s:OK	~	~
+row	~	z:	n:-401
 === py-0000.json
 format	json
 path	response.body.items

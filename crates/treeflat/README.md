@@ -42,7 +42,7 @@ the first rule that applies:
 | `items` an array, or `body.item` without `items` | that list |
 | a `body` with neither | the list or the one record in it, found as below (`response.body.dataList`) |
 | the gateway's own error `<OpenAPI_ServiceResponse><cmmMsgHeader>` | none: an API error explained |
-| a `resultCode` other than zeros (`00`) or `INFO-000` | none: an API error explained (`03` and `INFO-200` are no data) |
+| a result code (`resultCode`, `headerCd`, `RESULT.CODE`, ...) other than zeros (`00`), `INFO-000`, `200` or `OK`; in an answer without data also `code` or `status` beside a message | an API error explained; none when it means no data (`03`, `INFO-200`, or no records and a message that says so: `조회된 데이타가 없습니다`) |
 | Seoul `{ServiceName: {list_total_count, RESULT, row: [...]}}` | `ServiceName.row` |
 | NEIS, 경기데이터드림 `{ServiceName: [{head: [...]}, {row: [...]}]}` | `ServiceName[1].row`; the header fields are in `head` |
 | odcloud `{currentCount, data: [...], totalCount, ...}` | `data` |
@@ -187,14 +187,14 @@ data, or `--path` finds nothing; 2 usage or I/O error.
 hygiene (no_std, forbid(unsafe_code)), no_std and wasm32 builds, and
 `cargo test --release`:
 
-* fixtures: 61 synthetic answers (data.go.kr weather, air quality, bus and
+* fixtures: 66 synthetic answers (data.go.kr weather, air quality, bus and
   apartment-trade shapes in JSON and XML, one result as an object, no result
-  as `""`, gateway, plain-text and quota errors, Seoul, NEIS and odcloud shapes,
-  values beside the list, EUC-KR, BOM and UTF-16 files, an HTML page, broken
-  and too deep files, dotted keys, namespaces) give exactly the reviewed
-  reports in
-  `tests/data/*/*.expected` (every check about one answer shown by some
-  file); pages merge, and pages missing or given twice are reported;
+  as `""`, gateway, plain-text and quota errors, result codes under other
+  names, Seoul, NEIS and odcloud shapes, values beside the list, EUC-KR, BOM
+  and UTF-16 files, an HTML page, broken and too deep files, dotted keys,
+  namespaces) give exactly the reviewed reports in `tests/data/*/*.expected`
+  (every check about one answer shown by some file); pages merge, and pages
+  missing or given twice are reported;
 * oracle: the committed corpus (the answers and 200 random ones) gives the
   same tables, in all three array modes, as an independent Python reader on
   `json` + `xml.etree` (`tests/data/oracle/python.txt`); every number and

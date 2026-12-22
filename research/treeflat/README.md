@@ -148,7 +148,9 @@ records; anything else is one record.
    From there, as long as exactly one key holds data, go into its value; an
    array reached this way is the list of records (plain values: a row each).
    The object where this ends is the record. A document that holds no data is
-   the record itself, or no records when it has an array.
+   the record itself, or no records when it has an array. Such a record, or
+   the whole document when the caller asks for `$`, is a *whole answer*: it
+   may be an error and no record at all (§5.4).
 
 A record that is not an object (`["a", "b"]`) gives one cell, named by the
 list's last key, else `value`.
@@ -159,14 +161,40 @@ Header fields are looked for breadth first over the objects of the document,
 not inside arrays (but in the `head` arrays of §5.3's rule 3, whose objects
 come after the root) and not inside the record list; the first one found wins;
 keys are compared without a namespace prefix (`ns2:resultCode`):
-`resultCode`, `resultMsg`, `totalCount` or `list_total_count`, `pageNo`,
-`numOfRows`, `CODE` and `MESSAGE` inside a `RESULT` object, and at the root
-only `page` (as pageNo) and `perPage` (as numOfRows). Values are kept as
-written.
 
-A result code (white space trimmed) is fine when it is empty, all zeros or
-`INFO-000`; it means "no data" when it is `INFO-200` or digits whose value is
-3 (`03`). Any other code is an API error (`api-error`, high), explained from
+* the result code: `resultCode`, `headerCd`, `CODE` inside a `RESULT` object,
+  and `errorCode` or `err` when the same object has a value `errorMessage` or
+  `errMsg`;
+* its message: `resultMsg`, `resultMessage`, `headerMsg`, `MESSAGE` or `MSG`
+  inside a `RESULT` object, and that `errorMessage` or `errMsg`;
+* `totalCount` or `list_total_count`, `pageNo`, `numOfRows`, and at the root
+  only `page` (as pageNo) and `perPage` (as numOfRows).
+
+Values are kept as written. When this finds no result code, a whole answer
+(§5.3's rule 7) is searched in the same way for the code and its message. When
+there is still none and the document holds no data (§5.5), the first object,
+in the same order, that has a value named `code`, else `status`, and one named
+`message`, else `msg`, gives both.
+
+A result code (white space trimmed) is fine when it is empty, all zeros,
+`INFO-000`, `200`, or `ok`, `success` or `true` in any case. It means "no
+data" when
+
+* it is `INFO-200`;
+* it is digits whose value is 3 (`03`), in a `resultCode` outside a
+  `msgHeader` or in `RESULT.CODE`: under other names services number their
+  codes in their own way;
+* there are no records, or one that is a whole answer, and the message says
+  so: it has the words `no data` (in any case, the space perhaps `_` or left
+  out, no ASCII letter before or after), or, white space aside, `데이터`,
+  `데이타`, `자료` or `결과`, then perhaps `가`, `이`, `는` or `은`, then `없`
+  or `존재하지않`.
+
+Any other code is an API error (`api-error`, high). A whole answer that holds
+no data and has a result code is no record; nor is one that means "no data",
+unless the caller asked for it and it holds data.
+
+An error is explained from (a number: only where 3 counts as well)
 data.go.kr's table (01 APPLICATION_ERROR, 02 DB_ERROR, 03 NODATA_ERROR, 04
 HTTP_ERROR, 05 SERVICETIME_OUT (or SERVICETIMEOUT_ERROR), 10 INVALID_REQUEST_PARAMETER_ERROR, 11
 NO_MANDATORY_REQUEST_PARAMETERS_ERROR, 12 NO_OPENAPI_SERVICE_ERROR, 20
@@ -175,7 +203,7 @@ LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR, 23
 LIMITED_NUMBER_OF_SERVICE_REQUESTS_PER_SECOND_EXCEEDS_ERROR, 29 BLACKLIST_IP_ACCESS_ERROR, 30
 SERVICE_KEY_IS_NOT_REGISTERED_ERROR, 31 DEADLINE_HAS_EXPIRED_ERROR, 32
 UNREGISTERED_IP_ERROR, 33 UNSIGNED_CALL_ERROR, 99 UNKNOWN_ERROR; a name in
-the code or message counts too), then Seoul's (`INFO-100`, `INFO-300`,
+the code or message counts too, also with spaces for `_`), then Seoul's (`INFO-100`, `INFO-300`,
 `ERROR-3xx`, other `ERROR-`).
 
 No records and no error: `no-data` (low). Some records, but fewer than
@@ -194,7 +222,7 @@ compared without a namespace prefix, `@` and `_`, ASCII letters in lower case
   totalpage totalpages startpage perpage pagesize numofrows countperpage
   display start isend datatype apiversion querytime lastbuilddate`;
 * its name is a result's: `resultcode resultmsg resultmessage headercd
-  headermsg errorcode errormessage errmsg`;
+  headermsg errorcode errormessage err errmsg`;
 * it is a `code` or `status` with a `message` or `msg` value beside it (in
   the same object), or that `message` or `msg`;
 * it is a `code`, `status` or `success` that says all is well: all zeros,
@@ -208,7 +236,8 @@ Data that §5.3 leaves outside the records is `outside-list` (medium): the
 paths of the values, and an array that holds data once, with its length. There
 a `code` or `status` with a message is data after all, with its message,
 unless it says all is well. Nothing is reported when the document holds no
-data, when the caller gave the path, or when the answer is an API error.
+data, when the caller gave the path, or when the answer is an API error
+without records.
 
 ## 6. Records to rows
 

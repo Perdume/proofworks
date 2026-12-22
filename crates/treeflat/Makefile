@@ -7,7 +7,7 @@
 #   nostd     the library builds without std
 #   wasm      the library builds for wasm32-unknown-unknown without std
 #   test      cargo test --release:
-#             - fixtures: 61 answers in the shapes public data APIs send
+#             - fixtures: 66 answers in the shapes public data APIs send
 #               (data.go.kr JSON and XML, one result as an object, no result
 #               as "", gateway and plain-text errors, Seoul and odcloud
 #               shapes, values beside the list, EUC-KR, BOM and UTF-16

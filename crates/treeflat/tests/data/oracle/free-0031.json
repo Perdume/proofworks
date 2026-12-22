@@ -1,1 +1,1 @@
-{"resultMsg":"가","RESULT":true,"MSG":" "}
+{"row":"00","response":[{"data":{"total_count":{"RESULT":[200,"200"],"MESSAGE":" ","page":"200"},"name":"INFO-000"},"errMsg":"OK"},{"total_count":"00123"}],"name":"No database","@page_no":["00"]}

@@ -1,1 +1,1 @@
-{"RESULT":{"MSG":{"MSG":[[{"@page_no":"ERROR-337","dataList":0},true,"00"]],"RESULT":"200"},"total_count":[" ",-401],"success":"가","meta":"00123"},"ns2:row":[[]],"header":""}
+{"name":{"code":-401,"content":[{"header":[]},{"headerMsg":{"@page_no":"가"},"msgHeader":[["\ub370\uc774\ud130\uac00 \uc5c6\uc2b5\ub2c8\ub2e4",false]],"headerCd":[[0,"03"],{"result":-401,"status":"5","page":"INFO-000"}]}],"resultCode":" "}}
