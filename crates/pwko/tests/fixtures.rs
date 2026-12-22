@@ -1,0 +1,213 @@
+//! Reviewed expectations for the passwords Korean users make: each case
+//! gives the score range and the findings (rule, span, words in the message)
+//! that must be there. The spans count characters, end exclusive.
+use pwko::{Pwko, Severity};
+
+struct Case {
+    password: &'static str,
+    scores: (u8, u8),
+    /// (rule, start, end, text the message must contain)
+    findings: &'static [(&'static str, usize, usize, &'static str)],
+}
+
+const CASES: &[Case] = &[
+    // Hangul typed with the keyboard in English mode
+    Case {
+        password: "dkssud1234",
+        scores: (0, 1),
+        findings: &[
+            ("pwko/korean-keyboard", 0, 6, "한글 '안녕'을 영문 자판으로 친 것이에요"),
+            ("pwko/sequence", 6, 10, ""),
+        ],
+    },
+    Case {
+        password: "tkfkdgo",
+        scores: (0, 0),
+        findings: &[("pwko/korean-keyboard", 0, 7, "한글 '사랑해'를 영문 자판으로 친 것이에요")],
+    },
+    Case { password: "qlalfqjsgh", scores: (0, 0), findings: &[("pwko/korean-keyboard", 0, 10, "'비밀번호'")] },
+    Case { password: "gkswlsdk", scores: (0, 1), findings: &[("pwko/name", 0, 8, "")] },
+    Case {
+        password: "rlaalstn950315",
+        scores: (0, 1),
+        findings: &[("pwko/name", 0, 8, "'김민수'"), ("pwko/birthday", 8, 14, "")],
+    },
+    // English letters typed in Hangul mode
+    Case {
+        password: "ㅂㅈㄷㄱ1234",
+        scores: (0, 1),
+        findings: &[("pwko/korean-keyboard", 0, 8, "'qwer1234'를 한글 자판으로 친 것이에요")],
+    },
+    Case { password: "ㅁㄴㅇㄹ", scores: (0, 1), findings: &[("pwko/korean-keyboard", 0, 4, "")] },
+    // Korean words and names, in Hangul and romanized
+    Case {
+        password: "사랑해1004",
+        scores: (0, 1),
+        findings: &[("pwko/korean-word", 0, 3, "'사랑해'"), ("pwko/birthday", 3, 7, "")],
+    },
+    Case { password: "saranghae", scores: (0, 0), findings: &[("pwko/korean-word", 0, 9, "'사랑해'")] },
+    Case {
+        password: "대한민국만세",
+        scores: (0, 1),
+        findings: &[("pwko/korean-word", 0, 4, "'대한민국'"), ("pwko/korean-word", 4, 6, "'만세'")],
+    },
+    Case {
+        password: "kimminsu0315",
+        scores: (0, 1),
+        findings: &[("pwko/name", 0, 8, "'김민수'"), ("pwko/birthday", 8, 12, "")],
+    },
+    Case { password: "minsukim", scores: (0, 0), findings: &[("pwko/name", 0, 8, "'김민수'")] },
+    Case { password: "leeminho", scores: (0, 0), findings: &[("pwko/name", 0, 8, "'이민호'")] },
+    Case { password: "parkjisung7", scores: (0, 1), findings: &[("pwko/name", 0, 10, "'박지성'")] },
+    // Birthdays and dates as Koreans write them
+    Case { password: "881225", scores: (0, 1), findings: &[("pwko/birthday", 0, 6, "")] },
+    Case { password: "19881225", scores: (0, 1), findings: &[("pwko/birthday", 0, 8, "")] },
+    Case { password: "1988.12.25", scores: (0, 1), findings: &[("pwko/birthday", 0, 10, "")] },
+    Case { password: "88년12월25일", scores: (0, 1), findings: &[("pwko/birthday", 0, 9, "")] },
+    Case {
+        password: "생일0315",
+        scores: (0, 1),
+        findings: &[("pwko/korean-word", 0, 2, "'생일'"), ("pwko/birthday", 2, 6, "")],
+    },
+    // Phone and resident registration numbers
+    Case { password: "01012345678", scores: (0, 1), findings: &[("pwko/phone", 0, 11, "전화번호")] },
+    Case { password: "010-1234-5678", scores: (0, 1), findings: &[("pwko/phone", 0, 13, "")] },
+    Case { password: "02-123-4567", scores: (0, 1), findings: &[("pwko/phone", 0, 11, "")] },
+    Case { password: "9503151234567", scores: (0, 1), findings: &[("pwko/rrn", 0, 13, "주민등록번호")] },
+    // Keyboard walks Korean users type
+    Case { password: "1q2w3e4r", scores: (0, 1), findings: &[("pwko/keyboard", 0, 8, "")] },
+    Case { password: "qwer1234", scores: (0, 1), findings: &[("pwko/keyboard", 0, 8, "")] },
+    Case { password: "1qaz2wsx", scores: (0, 1), findings: &[("pwko/keyboard", 0, 8, "")] },
+    Case { password: "qwerasdfzxcv", scores: (0, 1), findings: &[("pwko/keyboard", 0, 12, "")] },
+    Case { password: "!@#$qwer", scores: (0, 1), findings: &[("pwko/keyboard", 0, 8, "")] },
+    // Hangul orders and repeats
+    Case { password: "가나다라마바사", scores: (0, 0), findings: &[("pwko/sequence", 0, 7, "")] },
+    Case { password: "ㅋㅋㅋㅋ", scores: (0, 0), findings: &[("pwko/repeat", 0, 4, "")] },
+    Case { password: "gkgkgk", scores: (0, 0), findings: &[("pwko/repeat", 0, 6, "'gk'를 3번")] },
+    // zxcvbn's own patterns
+    Case { password: "P@ssw0rd", scores: (0, 1), findings: &[("pwko/word", 0, 8, "'password'")] },
+    Case {
+        password: "abcd1234",
+        scores: (0, 1),
+        findings: &[("pwko/sequence", 0, 4, ""), ("pwko/sequence", 4, 8, "")],
+    },
+    Case { password: "hong1988", scores: (0, 1), findings: &[("pwko/year", 4, 8, "")] },
+    // Strong: a long Hangul sentence, a passphrase, a mix that is long enough
+    Case {
+        password: "검은 고양이가 2시에 우산을 샀다",
+        scores: (4, 4),
+        findings: &[("pwko/korean-word", 3, 6, "'고양이'")],
+    },
+    Case { password: "correct horse battery staple", scores: (4, 4), findings: &[] },
+    Case { password: "Wkdakcl#2024gksmf", scores: (3, 4), findings: &[("pwko/korean-keyboard", 12, 17, "'하늘'")] },
+];
+
+#[test]
+fn reviewed_korean_cases() {
+    let pw = Pwko::new();
+    let mut n = 0;
+    for c in CASES {
+        let r = pw.check(c.password);
+        assert!(
+            (c.scores.0..=c.scores.1).contains(&r.score),
+            "{}: score {} not in {:?}\n{}",
+            c.password,
+            r.score,
+            c.scores,
+            r.json()
+        );
+        let fs = r.findings(3);
+        for &(rule, a, b, text) in c.findings {
+            assert!(
+                fs.iter().any(|f| f.rule == rule && f.span == Some((a, b)) && f.message.contains(text)),
+                "{}: no {rule} at {a}..{b} saying {text:?}; got {:?}",
+                c.password,
+                fs.iter().map(|f| (f.rule, f.span, f.message.as_str())).collect::<Vec<_>>()
+            );
+        }
+        // Below the bar, the first finding says so; phone and resident numbers are always high.
+        assert_eq!(fs.first().map(|f| f.rule) == Some("pwko/weak"), r.score < 3, "{}", c.password);
+        for f in &fs {
+            if f.rule == "pwko/phone" || f.rule == "pwko/rrn" {
+                assert_eq!(f.severity, Severity::High);
+            }
+        }
+        n += 1;
+    }
+    println!("fixtures: {n} reviewed Korean passwords give their score range and findings");
+}
+
+#[test]
+fn korean_patterns_are_not_searched_in_the_zxcvbn_profile() {
+    let pw = Pwko::zxcvbn();
+    for p in ["dkssud1234", "ㅂㅈㄷㄱ1234", "01012345678", "rlaalstn950315"] {
+        let r = pw.check(p);
+        assert!(r.sequence.iter().all(|m| m.typed == pwko::Typed::AsIs), "{p}");
+        assert!(
+            r.findings(0).iter().all(|f| !matches!(
+                f.rule,
+                "pwko/korean-keyboard" | "pwko/phone" | "pwko/rrn" | "pwko/name" | "pwko/korean-word"
+            )),
+            "{p}"
+        );
+    }
+    // ... and on ASCII, where both profiles count unmatched characters the
+    // same, the Korean patterns can only make a password cheaper to guess.
+    let k = Pwko::new();
+    for p in CASES.iter().map(|c| c.password).filter(|p| p.is_ascii()) {
+        assert!(k.check(p).guesses <= pw.check(p).guesses * (1.0 + 1e-9), "{p}");
+    }
+}
+
+#[test]
+fn feedback_is_korean_and_points_at_the_pattern() {
+    let pw = Pwko::new();
+    let r = pw.check("tkfkdgo");
+    assert_eq!(r.warning, "한글 '사랑해'를 영문 자판으로 친 것이에요. 한/영 전환만으로는 어려워지지 않아요.");
+    assert!(!r.suggestions.is_empty());
+    let r = pw.check("검은 고양이가 2시에 우산을 샀다");
+    assert!(r.warning.is_empty() && r.suggestions.is_empty());
+    assert_eq!(pwko::crack_time_text(0.5), "1초 미만");
+    assert_eq!(pwko::crack_time_text(3.0 * 3600.0), "3시간");
+    assert_eq!(pwko::crack_time_text(1e12), "100년 이상");
+}
+
+#[test]
+fn word_lists_are_clean() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
+    let read = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap();
+    let words = |f: &str| -> Vec<String> {
+        read(f).lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect()
+    };
+    for f in ["english_wikipedia.txt", "female_names.txt", "male_names.txt", "surnames.txt"] {
+        let w = words(f);
+        assert!(w.iter().all(|x| !x.is_empty() && x.chars().all(|c| !c.is_whitespace() && !c.is_uppercase())), "{f}");
+        let mut u = w.clone();
+        u.sort();
+        u.dedup();
+        assert_eq!(u.len(), w.len(), "{f}: duplicates");
+    }
+    let korean = words("korean_words.txt");
+    assert!(
+        korean.iter().all(|w| w.chars().all(pwko::beolsik::is_hangul) || w.chars().all(|c| c.is_ascii_digit())),
+        "korean_words.txt"
+    );
+    let mut u = korean.clone();
+    u.sort();
+    u.dedup();
+    assert_eq!(u.len(), korean.len(), "korean_words.txt: duplicates");
+    for f in ["korean_surnames.txt", "korean_given.txt"] {
+        let mut seen = std::collections::HashSet::new();
+        for l in words(f) {
+            let mut it = l.split_whitespace();
+            let hangul = it.next().unwrap();
+            assert!(hangul.chars().all(pwko::beolsik::is_hangul), "{f}: {l}");
+            assert!(seen.insert(hangul.to_string()), "{f}: {hangul} twice");
+            let latin: Vec<&str> = it.collect();
+            assert!(!latin.is_empty() && latin.iter().all(|s| s.chars().all(|c| c.is_ascii_lowercase())), "{f}: {l}");
+        }
+    }
+    let lists = Pwko::new().lists();
+    let shown: Vec<String> = lists.iter().map(|(d, n)| format!("{} {n}", d.name())).collect();
+    println!("fixtures: word lists {}; no password list", shown.join(", "));
+}

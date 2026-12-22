@@ -251,6 +251,8 @@ JSON_CASES = [
     ("panelassign", ["slots", "--json", "{f:이름,가능한 시간\n" + NASTY.replace("\t", " ") + ",\"9시, 10시\"\nb,9시\n}", "{f:시간,정원\n9시,1\n10시,1\n}"]),
     ("secretmask", ["--json", "{f:key=AKIA" + "Z" * 16 + " " + NASTY + "\n}"]),
     ("secretmask", ["--check", "--json", "{f:token=ghp_" + "a" * 36 + "\n" + NASTY + "}"]),
+    ("pwko", ["check", "--json", "dkssud950315", "검은 고양이가 2시에 우산을 샀다", NASTY]),
+    ("pwko", ["check", "--json", "--zxcvbn", "--min-score", "0", NASTY, "01012345678"]),
     ("sendcheck", ["check", "--json", "{r:research/sendcheck/cases/applicants-hidden-columns.xlsx}"]),
     ("sheetmerge", ["plan", "--json", "{r:crates/sheetmerge/tests/data/many/in/지점01.xlsx}", "{f:a,b\n1," + NASTY + "\n}"]),
     ("tablediff", ["diff", "--json", "{f:id,v\n1," + NASTY + "\n}", "{f:id,v\n1,x\n2,y\n}", "--key", "id"]),

@@ -1,0 +1,24 @@
+[package]
+name = "pwko"
+version = "0.1.0"
+description = "Zero-dependency no_std password strength estimator for Korean users: zxcvbn's pattern search and guess counts, plus Hangul typed on a QWERTY keyboard (dkssud = 안녕), romanized and Hangul Korean names, birthdays, phone and resident numbers, 1q2w3e4r keyboard walks, with Korean feedback"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/pwko"
+publish = false
+keywords = ["password", "zxcvbn", "strength", "korean", "no_std"]
+categories = ["authentication", "text-processing", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# `std` adds the command line tool.
+std = []
+
+[[bin]]
+name = "pwko"
+path = "src/main.rs"
+required-features = ["std"]
