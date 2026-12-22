@@ -36,7 +36,9 @@ make    writes a .vcf from a table (TABLE, or standard input when TABLE is
         (title), 주소 (address), 메모 (note), 생일 (birthday), 그룹 (groups),
         홈페이지 (url); a cell may hold several numbers or groups separated by
         commas. A Korean name is split into family and given names (남궁민수:
-        남궁 + 민수); numbers are written 010-1234-5678 (--intl:
+        남궁 + 민수); next to a 성 column, 이름 is the given name, or the
+        whole name when it has three syllables or more and starts with 성 (김
+        and 김민수). Numbers are written 010-1234-5678 (--intl:
         +82-10-1234-5678). --vcard is the vCard version: 3.0 (the default,
         which every phone reads), 2.1 (old phones and Outlook; Korean as
         quoted-printable) or 4.0. Each contact gets a UID made from its name

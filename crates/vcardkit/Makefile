@@ -33,6 +33,8 @@
 #               END, parameters)
 #             - korean: numbers, names, spreadsheet headings and birthdays as
 #               people write them
+#             - table: a row into a contact and back out of the written card:
+#               성 and 이름 in two columns
 #             - cli: check, show, make (TSV, CSV and UTF-16 tables), checks,
 #               exit codes, JSON lines
 #
@@ -69,7 +71,7 @@ wasm:
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p vcardkit -- --nocapture --test-threads 4 > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(fold|roundtrip|fixtures|oracle|robustness|linear time|korean|cli): .*' $(LOG) | sed 's/^/vcardkit: /'
+	@grep -oE '(fold|roundtrip|fixtures|oracle|robustness|linear time|korean|table|cli): .*' $(LOG) | sed 's/^/vcardkit: /'
 	@grep -E '^test result' $(LOG) | awk '{p+=$$4; f+=$$6} END {print "vcardkit: " p " tests passed, " f " failed"}'
 
 verify-full: verify oracle deep

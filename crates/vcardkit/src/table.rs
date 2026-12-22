@@ -11,7 +11,8 @@ use crate::write::{NewContact, PhoneKind};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Column {
     /// The whole name (이름, 성명). With a [`Column::Family`] column and no
-    /// [`Column::Given`] one, the given name.
+    /// [`Column::Given`] one, the given name, except in rows where it repeats
+    /// the family name (see [`contact_from_row`]).
     Name,
     /// 성.
     Family,
@@ -194,6 +195,20 @@ fn excel_serial(v: &str) -> Option<Birthday> {
     Birthday::new(Some(u16::try_from(y).ok()?), u8::try_from(m).ok()?, u8::try_from(d).ok()?)
 }
 
+/// The given name in `name`, the 이름 cell of a row whose 성 cell is `family`,
+/// when `name` is a whole name: it sets the family name apart (`김 진`,
+/// `John Smith`), or starts with it and has `least` syllables or more
+/// (`김민수`, `남궁민`). `None`: `name` is the given name.
+fn given_in<'a>(name: &'a str, family: &str, least: usize) -> Option<&'a str> {
+    let apart = |c: char| c.is_whitespace() || c == ',';
+    let syllables = name.chars().take_while(|c| ('\u{ac00}'..='\u{d7a3}').contains(c)).count();
+    let given = match name.strip_prefix(family) {
+        Some(rest) if syllables >= least || rest.starts_with(apart) => rest,
+        _ => name.strip_suffix(family).filter(|rest| rest.ends_with(char::is_whitespace))?,
+    };
+    Some(given.trim_matches(apart)).filter(|g| !g.is_empty())
+}
+
 fn is_none_word(s: &str) -> bool {
     matches!(s, "" | "-" | "--" | "없음" | "x" | "X" | "N/A" | "n/a")
 }
@@ -207,6 +222,10 @@ fn is_none_word(s: &str) -> bool {
 /// [`crate::problems`] finds (no name, a number or an email address that is
 /// not one), so a row that gives `Ok` is one [`crate::write`] writes.
 ///
+/// Next to a 성 cell, 이름 is the given name (유 and 유진: 유유진). It is the
+/// whole name when it has three syllables or more and starts with 성 (김 and
+/// 김민수, 남궁 and 남궁민), or when a space sets 성 apart (김 and `김 진`).
+///
 /// ```
 /// use vcardkit::{Column, PhoneKind, contact_from_row, column_of};
 /// let head = ["이름", "휴대폰", "그룹", "생일"];
@@ -216,6 +235,10 @@ fn is_none_word(s: &str) -> bool {
 /// assert_eq!(c.groups, vec!["학부모", "1반"]);
 /// let errs = contact_from_row(&cols, &["홍길동", "010-123", "", "5월 32일"]).unwrap_err();
 /// assert_eq!(errs.len(), 2);
+///
+/// let cols = [Some(Column::Family), Some(Column::Name)];
+/// let c = contact_from_row(&cols, &["유", "유진"]).unwrap();
+/// assert_eq!((c.family.as_deref(), c.given.as_deref()), (Some("유"), Some("유진")));
 /// ```
 pub fn contact_from_row(cols: &[Option<Column>], cells: &[&str]) -> Result<NewContact, Vec<String>> {
     let mut c = NewContact::default();
@@ -276,15 +299,21 @@ pub fn contact_from_row(cols: &[Option<Column>], cells: &[&str]) -> Result<NewCo
         }
     }
     c.note = notes.join("\n");
-    let has_given_col = cols.contains(&Some(Column::Given));
-    match (name, &c.family) {
-        // 성 and 이름 columns: 이름 is the given name, unless it already
-        // starts with the family name (a whole name).
-        (Some(n), Some(f)) if !has_given_col && c.given.is_none() && !n.starts_with(f.as_str()) => {
-            c.given = Some(n);
-        }
-        (Some(n), _) => c.name = n,
-        (None, _) => {}
+    // Next to a given-name column, 이름 is the whole name, 김진 too. Without
+    // one, 유 and 유진 are 유유진: given names of two syllables are far more
+    // common than those of one.
+    let whole = cols.contains(&Some(Column::Given));
+    match (name, &c.family, &c.given) {
+        (Some(n), Some(f), None) => match given_in(&n, f, if whole { 2 } else { 3 }) {
+            Some(g) => {
+                c.given = Some(g.to_string());
+                c.name = n;
+            }
+            None if whole => c.name = n,
+            None => c.given = Some(n),
+        },
+        (Some(n), _, _) => c.name = n,
+        (None, _, _) => {}
     }
     // Name, numbers and addresses first, as a table has them.
     let mut all = crate::write::problems(&c);
