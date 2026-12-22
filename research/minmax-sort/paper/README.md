@@ -9,6 +9,7 @@ each, and what the Lean library `lean/Minmax` verifies.
 cd research/minmax-sort/paper && latexmk -pdf minmax-sort5.tex
 ```
 
-`numbers.tex` holds the figures of the 17-gate run (prefixes refuted, nodes, CPU hours). Until
-every one of the 442 prefix orbits is refuted the PDF carries a red DRAFT banner and the open
-figures print as red question marks; they are filled in from the merged logs when the run ends.
+`numbers.tex` holds the figures of the two proofs of M(5) >= 18: the 17-gate search, taken from
+`../fsearch/logs` after the last prefix orbit was refuted (2026-12-18): all 442 orbits, 130 CPU
+hours for the 327 single-prefix jobs; and the LRAT split, taken from `../certs/SORT5_split.cert`
+(2026-12-19): all 399 cubes, 101 CPU hours. The paper has not been peer reviewed.

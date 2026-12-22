@@ -23,8 +23,8 @@
 \title{Sorting five values takes eighteen min/max instructions}
 \author{The proofworks project\thanks{Repository \url{https://github.com/Perdume/proofworks},
 directory \texttt{research/minmax-sort}. The searches, the formal proofs and this text were
-produced with the assistance of Claude (Anthropic); every claim is backed by a certificate, a
-log or a check described in the text.}}
+produced with the assistance of Claude (Anthropic) and have not been peer reviewed; every claim
+is backed by a certificate, a log or a check described in the text.}}
 \date{\DateOfResult}
 
 \begin{document}
@@ -395,8 +395,9 @@ it is unsatisfiable with $M(n)-3$ gates and satisfiable with $M(n)-2$, on five i
 satisfiable with $16$ gates, and every model decodes to a correct circuit.
 
 We split the instance on the operands and the type of the second and the third gate (the first
-is fixed) into $399$ cubes. CaDiCaL~\cite{CaDiCaL} refuted every cube and wrote an LRAT proof,
-which lrat-check~\cite{LRAT} verified; the long proofs went through a pipe into the checker as
+is fixed) into $399$ cubes. CaDiCaL~\cite{CaDiCaL} refuted every cube and wrote an LRAT
+proof~\cite{LRAT}, which lrat-check, a C program in the repository of
+drat-trim~\cite{DRATtrim}, accepted; the long proofs went through a pipe into the checker as
 they were written, so they were never stored. \SplitEasy{} cubes took under a second each, the
 other \SplitHard{} a median of \SplitMedian{} and at most \SplitMax{}, \SplitCPUHours{} CPU hours of
 solving in all, with the checks running alongside, for \SplitProofGB{} of proofs. A last
@@ -404,9 +405,9 @@ refutation, of the instance together with the negation of all $399$ cubes, shows
 cover it. The record \texttt{certs/SORT5\_split.cert} lists every refuted formula with its hash,
 and \texttt{check\_split.py} rebuilds the formulas and compares the hashes. This proof shares no
 code with the search; it rests on the encoding, on Lemma~\ref{lem:p2} and the certified
-$M_5(\{2,3,4\})\ge15$, on the symmetry-breaking rules of the encoding, and on lrat-check. Whether
-$M_5(\{2,3,4\})$ is $15$ or $16$ is still open: neither the search (no $15$-gate circuit in $100$
-minutes) nor the SAT encoding has settled it.
+$M_5(\{2,3,4\})\ge15$, on the symmetry-breaking rules of the encoding, and on lrat-check, which
+like drat-trim is not itself verified. Whether $M_5(\{2,3,4\})$ is $15$ or $16$ is still open:
+neither the search (no $15$-gate circuit in $100$ minutes) nor the SAT encoding has settled it.
 
 \section{Formal verification}\label{sec:lean}
 
@@ -461,8 +462,8 @@ $M(6)\le24$. The search as it stands revisits a set of gates once for every vali
 first four gates; replacing prefixes by canonical augmentation~\cite{McKay1998} would remove this
 and may be needed for $n=6$. Both proofs of $M(5)\ge18$ trust code outside the
 Lean library: the search, or the encoding with its symmetry breaking (the LRAT checker sees
-only the clauses). Checking the cube split inside Lean, or a formalized search, would remove
-that trust.
+only the clauses) and lrat-check. Checking the cube split inside Lean, or a formalized search,
+would remove that trust.
 
 \begin{thebibliography}{9}
 \bibitem{AlphaDev} D.~J.~Mankowitz et al., Faster sorting algorithms discovered using deep
