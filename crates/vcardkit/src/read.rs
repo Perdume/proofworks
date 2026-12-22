@@ -620,7 +620,8 @@ fn card(line: u32, props: Vec<Prop>, cx: &mut Ctx) -> Contact {
         if t.chars().any(|ch| (ch < ' ' && ch != '\t' && ch != '\n') || ch == '\u{7f}') {
             cx.agg.note(Check::ControlChar, p.line);
         }
-        let is_text = p.param("VALUE").is_none_or(|x| x.trim().eq_ignore_ascii_case("text"));
+        let value_is = |t: &str| p.param("VALUE").is_some_and(|x| x.trim().eq_ignore_ascii_case(t));
+        let is_text = p.param("VALUE").is_none() || value_is("text") || value_is("phone-number");
         let un = |s: &str, cx: &mut Ctx| -> String {
             if !is_text {
                 return s.to_string();
@@ -711,7 +712,8 @@ fn card(line: u32, props: Vec<Prop>, cx: &mut Ctx) -> Contact {
             }
             "BDAY" => {
                 let x = un(&t, cx);
-                if is_text && !bday_ok(&x) {
+                // VALUE=text is for what is no date (`circa 1800`).
+                if !value_is("text") && !bday_ok(&x) {
                     cx.s.push(
                         Check::BadBday,
                         p.line,

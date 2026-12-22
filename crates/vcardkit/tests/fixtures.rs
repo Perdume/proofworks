@@ -290,6 +290,35 @@ fn huge_photos_are_counted_and_reported() {
 }
 
 #[test]
+fn values_are_read_by_their_type() {
+    let card = |version: &str, line: &str| {
+        let vcf = format!("BEGIN:VCARD\r\nVERSION:{version}\r\nN:홍;길동;;;\r\nFN:홍길동\r\n{line}\r\nEND:VCARD\r\n");
+        vcardkit::read(vcf.as_bytes())
+    };
+    // A birthday is a date unless it says VALUE=text (RFC 6350 6.2.5).
+    for (version, line, bad) in [
+        ("3.0", "BDAY:1990-02-30", true),
+        ("3.0", "BDAY;VALUE=date:1990-05-15", false),
+        ("3.0", "BDAY;VALUE=date:1990-02-30", true),
+        ("3.0", "BDAY;value=DATE:5월 15일", true),
+        ("3.0", "BDAY;VALUE=date-time:1990-05-15T00:00:00Z", false),
+        ("4.0", "BDAY;VALUE=date-and-or-time:--0515", false),
+        ("4.0", "BDAY;VALUE=date-and-or-time:--0532", true),
+        ("4.0", "BDAY;VALUE=text:circa 1800", false),
+        ("4.0", "BDAY;VALUE=text:음력 5월 15일", false),
+    ] {
+        let r = card(version, line);
+        let f: Vec<_> = r.findings.iter().map(|f| (f.check, f.line)).collect();
+        assert_eq!(f, if bad { vec![(Check::BadBday, 5)] } else { vec![] }, "{line}");
+    }
+    // A phone-number is a text value (RFC 2426 2.4.3); a link is not.
+    let r = card("3.0", "TEL;VALUE=phone-number:02-123-4567\\,12\r\nURL;VALUE=uri:https://example.com/a,b;c");
+    assert_eq!(r.contacts[0].tels[0].value, "02-123-4567,12");
+    assert_eq!(r.contacts[0].urls, ["https://example.com/a,b;c"]);
+    assert!(r.findings.is_empty(), "{:?}", r.findings);
+}
+
+#[test]
 fn findings_of_one_kind_stop_at_fifty() {
     let mut vcf = String::new();
     for i in 0..120 {
