@@ -432,13 +432,7 @@ fn xlsx(p: Package, s: &Settings, depth: u8) -> FileReport {
 fn xls(bytes: &[u8], cfb: Option<(&cfbkit::Cfb, &[String])>, s: &Settings, depth: u8) -> FileReport {
     let wb = match xlslegacy::open(bytes) {
         Ok(w) => w,
-        Err(xlslegacy::Error::Encrypted(m)) => {
-            return if s.password.is_some() {
-                FileReport::unread("xls", Why::Unsupported, &format!("옛 엑셀(.xls) 암호({m})는 풀지 못해요"))
-            } else {
-                FileReport::unread("xls", Why::Locked, m)
-            };
-        }
+        Err(xlslegacy::Error::Encrypted(m)) => return shut("xls", m, s),
         Err(xlslegacy::Error::Limit(m)) => return FileReport::unread("xls", Why::TooBig, m),
         Err(xlslegacy::Error::Unsupported(m)) => return FileReport::unread("xls", Why::Unsupported, &m),
         Err(e) => return FileReport::unread("xls", Why::Damaged, &e.to_string()),
@@ -611,7 +605,7 @@ fn word(kind: doctext::Kind, p: Package, s: &Settings, depth: u8) -> FileReport 
 fn hwp(bytes: &[u8], cfb: &cfbkit::Cfb, paths: &[String], s: &Settings, depth: u8) -> FileReport {
     let doc = match hwp5read::open_bytes(bytes) {
         Ok(d) => d,
-        Err(hwp5read::Error::Encrypted) => return FileReport::unread("hwp", Why::Locked, "HWP"),
+        Err(hwp5read::Error::Encrypted) => return shut("hwp", "HWP", s),
         Err(e @ (hwp5read::Error::Distribution | hwp5read::Error::Drm)) => {
             return FileReport::unread("hwp", Why::Protected, &e.message());
         }
@@ -701,6 +695,15 @@ fn entry_name(e: &Entry) -> String {
         }
     };
     s.replace('\\', "/").trim_start_matches('/').to_string()
+}
+
+/// A document under a lock of its format that no password opens here.
+fn shut(format: &'static str, how: &str, s: &Settings) -> FileReport {
+    if s.password.is_none() {
+        return FileReport::unread(format, Why::Locked, how);
+    }
+    let detail = format!("이 도구는 {format} 문서의 암호를 풀지 못해요. 직접 열어 확인하세요");
+    FileReport::unread(format, Why::WrongPassword, &detail)
 }
 
 /// Why a member of an archive could not be unpacked.
@@ -900,6 +903,12 @@ fn zip(name: &str, bytes: &[u8], s: &Settings, depth: u8) -> FileReport {
         None
     };
     if let Some(kind) = office {
+        // OpenDocument and HWPX lock their parts one by one, and say so here
+        let manifest = names.iter().position(|n| n == "META-INF/manifest.xml");
+        let manifest = manifest.and_then(|i| ar.extract(bytes, &ar.entries[i], MAX_PART).ok());
+        if manifest.is_some_and(|m| sweep::part(&m).contains("encryption-data")) {
+            return shut(kind, "", s);
+        }
         let p = match package(&ar, bytes, &names) {
             Ok(p) => p,
             Err((why, d)) => return FileReport::unread(kind, why, &d),

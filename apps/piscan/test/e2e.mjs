@@ -53,6 +53,7 @@ function cards(page) {
   return page.$$eval("#cards .card b", (bs) => bs.map((b) => Number(b.textContent.replace(/[^0-9]/g, ""))));
 }
 const finished = (page) => page.waitForSelector("#report:not(.hidden)", { timeout: 60000 });
+const tried = (page) => page.waitForFunction(() => /열었어요|열린 문서가 없어요/.test(document.querySelector("#pw-note").textContent), null, { timeout: 60000 });
 async function again(page) {
   await page.click("#again");
   await page.waitForFunction(() => window.scrollY === 0);
@@ -134,7 +135,7 @@ for (const name of ["piscan.html", "piscan.artifact.html"]) {
   // the locked files, with their password
   await page.fill("#pw", "1234");
   await page.click("#pw-go");
-  await page.waitForFunction(() => /열었어요|열린 문서가 없어요/.test(document.querySelector("#pw-note").textContent), null, { timeout: 60000 });
+  await tried(page);
   c = await cards(page);
   expect(c.join() === [opened.found, opened.unread, opened.skipped].join(), `${name}: after the password, cards ${c}, want ${opened.found},${opened.unread},${opened.skipped}`);
   const got2 = join(tmp, "got2.xlsx");
@@ -166,6 +167,24 @@ for (const name of ["piscan.html", "piscan.artifact.html"]) {
   const closed = JSON.parse(cli(["scan", "--json", "--fail-on", "never", zip]));
   expect(closed.entries.every((e) => e.why === "locked"), `${name}: the copy opens without its password`);
   if (shots && name === "piscan.html") await page.screenshot({ path: join(shots, "locked.png"), fullPage: true });
+
+  // opened is what can be read now: the copy, though files in it keep a password of their own; not an
+  // old .xls, whose lock is not opened here, nor a copy packed in a way that is not read
+  const copy = readFileSync(zip);
+  const packed = Buffer.from(copy);
+  const field = Buffer.from([1, 0x99, 7, 0]);
+  for (let i = packed.indexOf(field); i >= 0; i = packed.indexOf(field, i + 1)) packed[i + 9] = 14;
+  const xls = Buffer.from([9, 8, 16, 0, 0, 6, 5, 0, ...Array(12).fill(0), 0x2f, 0, 54, 0, 1, 0, 1, 0, 1, 0, ...Array(48).fill(7)]);
+  for (const [buffer, words] of [[copy, "암호로 1개를 열었어요."], [packed, "이 암호로 열린 문서가 없어요."]]) {
+    await again(page);
+    await page.setInputFiles("#files", [{ name: "사본.zip", mimeType: "application/zip", buffer }, { name: "옛 명단.xls", mimeType: "application/vnd.ms-excel", buffer: xls }]);
+    await finished(page);
+    await page.fill("#pw", "pa55word");
+    await page.click("#pw-go");
+    await tried(page);
+    const said = await page.textContent("#pw-note");
+    expect(said === words, `${name}: "${said}" after a password, want "${words}"`);
+  }
 
   // the example folder
   await page.click("#again");

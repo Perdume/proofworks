@@ -120,8 +120,8 @@ engine gives the command line's reports, workbook bytes and locked-copy bytes.
 What those programs do not write is built in the tests and must be found, or
 listed as not read: numbers with every kind of dash and space, titles above the
 header row, memos, form fields, files inside documents, pages of pictures or of
-letters without a character, files of other formats, Hangul 5.0 files, encrypted
-workbooks. The time grows with the size of a file, not with its square.
+letters without a character, files of other formats, Hangul 5.0 files, documents
+saved with a password. The time grows with the size of a file, not with its square.
 `make verify-full.piscan` regenerates the cases, runs probe P28's 600-file
 folder through the real engine (every planted value found, 0 sure false
 alarms) and drives the pages in Chromium.
@@ -136,7 +136,9 @@ alarms) and drives the pages in Chromium.
   3.0, `.xlsb`, OpenDocument sheets and slides, Numbers, Pages and Keynote,
   databases (SQLite, Access, dBASE, Outlook `.pst`), archives other than ZIP
   (7z, rar, alz, egg, tar, gz, bz2, xz, cab, lzh, disk images) and files of no
-  known kind. Encrypted `.xls` (RC4) cannot be opened.
+  known kind.
+- HWP, HWPX, ODT and `.xls` files saved with a password are not opened, even with
+  the password: they stay listed as locked.
 - RTF, mail with packed parts (base64, quoted-printable), the earlier versions
   in a Hangul file and the tables of a workbook's data model (Power Pivot) are
   read in part or not, and the file is listed as read in part.

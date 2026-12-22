@@ -543,6 +543,12 @@ async function makeLock() {
   await save(`개인정보-암호사본-${today()}.zip`, out.data, "application/zip", note);
 }
 
+/** Whether something locked in `was`, the report before the password, can be read in `r`, the one after. */
+function opened(was, r) {
+  if (was.why === "locked" || was.why === "wrong-password") return r.status !== "unread" || r.why === "scanned" || r.why === "no-text";
+  return was.entries.some((e, i) => r.entries[i] && opened(e, r.entries[i]));
+}
+
 async function retryLocked() {
   const pw = $("pw").value;
   const note = $("pw-note");
@@ -553,17 +559,18 @@ async function retryLocked() {
   }
   password = pw;
   const todo = items.filter((it) => lockedHere(it.r));
-  let opened = 0;
+  let n = 0;
   for (let i = 0; i < todo.length; i++) {
     setBusy(`암호로 다시 살펴보는 중… ${fmt(i)} / ${fmt(todo.length)} · ${todo[i].path}`);
+    const was = todo[i].r;
     todo[i].r = await scanOne(todo[i]);
-    if (!lockedHere(todo[i].r)) opened++;
+    if (opened(was, todo[i].r)) n++;
     if (todo[i].r.sure > 0) todo[i].pick = true;
   }
   setBusy("");
   render(null);
-  note.className = opened ? "note good" : "note bad";
-  note.textContent = opened ? `암호로 ${fmt(opened)}개를 열었어요.` : "이 암호로 열린 문서가 없어요.";
+  note.className = n ? "note good" : "note bad";
+  note.textContent = n ? `암호로 ${fmt(n)}개를 열었어요.` : "이 암호로 열린 문서가 없어요.";
 }
 
 function sampleFiles() {

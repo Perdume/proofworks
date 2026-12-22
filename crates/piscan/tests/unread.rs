@@ -481,3 +481,49 @@ fn a_password_reaches_the_files_inside() {
         scan_file("안내.docx", &doc, &Settings { year: 2026, password: Some("1234".into()), ..Settings::default() });
     assert_eq!((r.kind_counts(Kind::Rrn), r.incomplete()), ((1, 0), false), "{r:?}");
 }
+
+#[test]
+fn locks_that_no_password_opens_here() {
+    // OpenDocument and HWPX lock their parts one by one and say so in the manifest. Locked bytes can
+    // start like a text
+    let locked: Vec<u8> = [&b"\xFF\xFE"[..], &(0..900u32).map(|k| (k * 7919 % 251) as u8).collect::<Vec<_>>()].concat();
+    let manifest = |part: &str| {
+        format!(
+            r#"<m:manifest xmlns:m="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"><m:file-entry m:full-path="{part}" m:size="1200"><m:encryption-data m:checksum="x"/></m:file-entry></m:manifest>"#
+        )
+    };
+    let odf = |part: &str| {
+        let m = manifest(part);
+        zip(&[
+            ("mimetype", b"application/vnd.oasis.opendocument.text"),
+            (part, &locked),
+            ("META-INF/manifest.xml", m.as_bytes()),
+        ])
+    };
+    let section = manifest("Contents/section0.xml");
+    let hwpx = zip(&[
+        ("mimetype", b"application/hwp+zip"),
+        ("Contents/content.hpf", b"<opf:package/>"),
+        ("Contents/header.xml", &locked),
+        ("Contents/section0.xml", &locked),
+        ("META-INF/manifest.xml", section.as_bytes()),
+    ]);
+    let hwp = hwpw::cfb(&hwpw::streams(&hwpw::Info::default(), &[locked.clone()], 1 << 1, true), 9);
+    let book = [&[9, 8, 16, 0, 0, 6, 5, 0][..], &[0; 12], &[0x2F, 0, 54, 0, 1, 0, 1, 0, 1, 0], &locked[..48]].concat();
+    let xls = cfbkit::write(&[("Workbook", book)]).unwrap();
+    let files = [
+        ("명단.odt", odf("content.xml")),
+        // LibreOffice 24.8 and later: the whole document is one part
+        ("명단.odt", odf("encrypted-package")),
+        ("명단.hwpx", hwpx),
+        ("명단.hwp", hwp),
+        ("명단.xls", xls),
+    ];
+    for (name, bytes) in &files {
+        let r = scan(name, bytes);
+        assert_eq!(state(&r), ("unread", "locked", 0, true), "{name}: {r:?}");
+        let r = scan_file(name, bytes, &Settings { password: Some("1234".into()), ..Settings::default() });
+        assert_eq!(state(&r), ("unread", "wrong-password", 0, true), "{name}: {r:?}");
+        assert!(r.detail.contains("풀지 못해요"), "{name}: {r:?}");
+    }
+}
