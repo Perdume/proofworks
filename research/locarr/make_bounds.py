@@ -18,7 +18,7 @@ binary = sys.argv[1]
 K19 = "Konishi2019"   # Finding minimum locating arrays using a CSP solver, arXiv:1904.07480, Table 3
 K20 = "Konishi2020"   # Using simulated annealing for locating array construction, arXiv:1909.13090, Table 4
 LOC = "Dougherty2023"  # Dougherty, Green, Kim, arXiv:2310.07448 Table 3 (v=2, t=2, lambda=1): LocAG
-SEI = "Seidel2018"    # Seidel, Sarkar, Colbourn, Syrotiuk, COCOA 2018 (cited as [43] in arXiv:2310.07448)
+SEI = "Seidel2018"    # Seidel, Sarkar, Colbourn, Syrotiuk, IWOCA 2018, LNCS 10979, 349-360 (cited as [43] in arXiv:2310.07448)
 
 # published (lower, lower source, upper, upper source) before this work
 pub = {}

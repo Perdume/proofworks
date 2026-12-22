@@ -151,6 +151,6 @@ CaDiCaL and checks their LRAT proofs.
 - T. Konishi, H. Kojima, H. Nakagawa, T. Tsuchiya, *Finding minimum locating arrays using a CSP solver*, Fundamenta Informaticae 174 (2020), [arXiv:1904.07480](https://arxiv.org/abs/1904.07480).
 - T. Konishi, H. Kojima, H. Nakagawa, T. Tsuchiya, *Using simulated annealing for locating array construction*, Information and Software Technology 126 (2020) 106346, [arXiv:1909.13090](https://arxiv.org/abs/1909.13090).
 - R. E. Dougherty, D. N. Green, G. M. Kim, *Faster location in combinatorial interaction testing*, [arXiv:2310.07448](https://arxiv.org/abs/2310.07448), Table 3 (binary, t = 2: k = 30, 40, 50).
-- S. A. Seidel, K. Sarkar, C. J. Colbourn, V. R. Syrotiuk, *Separating interaction effects using locating and detecting arrays*, COCOA 2018 (k = 50, 100, as cited in arXiv:2310.07448).
+- S. A. Seidel, K. Sarkar, C. J. Colbourn, V. R. Syrotiuk, *Separating interaction effects using locating and detecting arrays*, IWOCA 2018, LNCS 10979, 349–360 (k = 50, 100, as cited in arXiv:2310.07448).
 
 Results, search logs and the SAT timeout record: [research/locarr/RESULTS.md](../../research/locarr/RESULTS.md).

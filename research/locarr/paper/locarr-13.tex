@@ -23,7 +23,8 @@
 \title{Binary locating arrays with 13 and 14 factors need 13 tests}
 \author{The proofworks project\thanks{Repository \url{https://github.com/Perdume/proofworks}.
 The searches, the formal proofs and this text were produced with the assistance of
-Claude (Anthropic); every claim is backed by a certificate or a check described in the text.}}
+Claude (Anthropic) and have not been peer reviewed; every claim is backed by a certificate or a
+check described in the text.}}
 \date{\DateOfResult}
 
 \begin{document}
@@ -305,7 +306,8 @@ cube of $F_0$ is also unsatisfiable for $F$.
 
 \subsection{Cube and conquer}
 
-The first three columns of a matrix satisfying (N1)--(N3) are strongly constrained: column
+We split $F$ into cubes~\cite{CnC} on the first three columns. In a matrix satisfying (N1)--(N3)
+these are strongly constrained: column
 $0$ is $0^{12-w}1^{w}$, column $1$ is sorted inside each block of column $0$, and so on, and
 every interaction among the fixed columns must already be covered with distinct row sets.
 Enumerating the assignments of the first two columns that pass these necessary conditions
@@ -353,7 +355,8 @@ The library \texttt{lean/Locarr} of the repository (Lean~4.36, core library only
 Mathlib) contains:
 \begin{itemize}
 \item the definition of $(\bone,2)$-locating arrays, stated literally with sets of at most
-one interaction (\texttt{Locarr.Spec}, about 60 lines, the only file a reader must trust);
+one interaction (\texttt{Locarr.Spec}, about 60 lines, the only file of the library that a reader
+must trust);
 \item a checker computing row sets as bit masks, with a proof that it is sound
 (\texttt{check\_sound});
 \item \texttt{la13x14\_isLA}: the array of Table~\ref{tab:la13} is an $\LA(13;14,2)$,
@@ -364,18 +367,20 @@ $\LAN(13,2)=\LAN(14,2)=13$.
 \end{itemize}
 All theorems depend only on the axioms \texttt{propext}, \texttt{Classical.choice} and
 \texttt{Quot.sound}, which the build pins. Theorem~\ref{thm:no12} itself enters as the
-hypothesis of \texttt{lanumber\_13\_14}. Formalising it would need a Lean copy of the
-encoder with a proof that the normal form of Lemma~\ref{lem:normal} satisfies it, and a way
-to check \LRATTotal{} of LRAT proofs inside Lean; the repository does the analogous work for
-small covering array numbers, where the proofs are a few megabytes.
+hypothesis of \texttt{lanumber\_13\_14}. It is not verified in Lean: it rests on the encoder of
+Section~\ref{sec:sat}, on the normal form of Lemma~\ref{lem:normal}, proved there by hand, and
+on \texttt{lrat-check}, a C program that is not itself verified. Formalising it would need a
+Lean copy of the encoder with a proof that the normal form of Lemma~\ref{lem:normal} satisfies
+it, and a way to check \LRATTotal{} of LRAT proofs inside Lean; the repository does the
+analogous work for small covering array numbers, where the proofs are a few megabytes.
 
 \section{Reproducing the results}\label{sec:repro}
 
 Everything is in the repository. \texttt{make verify.locarr} re-checks the certificates of
 Table~\ref{tab:records}, regenerates both formulas and all cube lists, compares their hashes
-with the record, rebuilds the SHA-256 of every solved cube formula, and checks that the claim
-of Theorem~\ref{thm:no12} (in \texttt{crates/locarr/catalog/exact/claims.tsv}) leaves no cube
-open;
+with the record, rebuilds the SHA-256 of every solved cube formula, and checks that the record
+behind Theorem~\ref{thm:no12} (named in \texttt{crates/locarr/catalog/exact/claims.tsv}) leaves no
+cube open and has the verified proof that the cubes cover every case;
 \texttt{research/locarr/check\_cubes.py --solve M} re-solves the cover and the $M$ fastest
 cubes and re-checks their proofs; \texttt{make lean} builds the Lean proofs. The cube runs
 of this paper used \texttt{research/locarr/run\_cubes.sh} unchanged, on 4-core
@@ -396,10 +401,11 @@ arXiv:1904.07480.
 \bibitem{KKNT2020} T.~Konishi, H.~Kojima, H.~Nakagawa and T.~Tsuchiya, Using simulated
 annealing for locating array construction, \emph{Inf.\ Softw.\ Technol.} 126 (2020) 106346;
 arXiv:1909.13090.
-\bibitem{DGK2023} R.~E. Dougherty, K.~Green and J.~Kim, Faster location in combinatorial
-interaction testing, arXiv:2310.07448.
+\bibitem{DGK2023} R.~E. Dougherty, D.~N. Green and G.~M. Kim, Faster location in combinatorial
+interaction testing, arXiv:2310.07448 (2023).
 \bibitem{SSCS2018} S.~A. Seidel, K.~Sarkar, C.~J. Colbourn and V.~R. Syrotiuk, Separating
-interaction effects using locating and detecting arrays, in \emph{COCOA 2018}, LNCS 11346.
+interaction effects using locating and detecting arrays, in \emph{IWOCA 2018}, LNCS 10979,
+349--360.
 \bibitem{CaDiCaL} A.~Biere, T.~Faller, K.~Fazekas, M.~Fleury, N.~Froleyks and F.~Pollitt,
 CaDiCaL 2.0, in \emph{CAV 2024}, LNCS 14681, 133--152.
 \bibitem{LRAT} L.~Cruz-Filipe, M.~J.~H. Heule, W.~A. Hunt Jr., M.~Kaufmann and

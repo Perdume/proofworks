@@ -12,4 +12,4 @@ cd research/locarr/paper && latexmk -pdf locarr-13.tex
 
 `numbers.tex` holds the figures of the cube runs (cubes refuted, solve times, proof sizes,
 CPU hours), taken from `../k13n12/results.tsv` after the last cube was refuted (2026-12-18):
-all 1,030 cubes, 22.9 CPU hours.
+all 1,030 cubes, 22.9 CPU hours. The paper has not been peer reviewed.
