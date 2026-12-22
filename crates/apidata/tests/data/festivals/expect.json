@@ -1,0 +1,16 @@
+{
+ "findings": [],
+ "kinds": {
+  "fee": "number",
+  "place.addr.road": "text",
+  "place.addr.zip": "text",
+  "place.name": "text",
+  "tags": "text",
+  "times.day": "text",
+  "times.open": "text",
+  "title": "text"
+ },
+ "ok": true,
+ "records": 3,
+ "rows": 3
+}

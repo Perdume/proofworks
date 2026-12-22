@@ -1,0 +1,18 @@
+{
+ "findings": [
+  "apidata/partial-page"
+ ],
+ "kinds": {
+  "baseDate": "text",
+  "baseTime": "text",
+  "category": "text",
+  "fcstDate": "text",
+  "fcstTime": "text",
+  "fcstValue": "text",
+  "nx": "number",
+  "ny": "number"
+ },
+ "ok": true,
+ "records": 6,
+ "rows": 6
+}

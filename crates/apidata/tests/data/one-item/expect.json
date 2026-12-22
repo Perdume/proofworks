@@ -1,0 +1,16 @@
+{
+ "findings": [
+  "apidata/single-record-object"
+ ],
+ "kinds": {
+  "instNm": "text",
+  "lat": "number",
+  "lng": "number",
+  "staff": "number",
+  "tel": "text",
+  "zip": "text"
+ },
+ "ok": true,
+ "records": 1,
+ "rows": 1
+}

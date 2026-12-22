@@ -322,6 +322,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [secretscan](crates/secretscan) | 비밀값 탐지·가리기 엔진: API 키와 토큰(GitHub·npm·PyPI·Slack·AWS 등), JWT, 개인 키, URL과 설정 속 비밀번호를 찾고, 검증 숫자와 키 수식으로 진짜 형식과 문서 예시를 가름. 일부·전체·되돌릴 수 있는 가리기 |
 | [kakaolog](crates/kakaolog) | 카카오톡 대화 내보내기 판독 엔진: PC·안드로이드·아이폰 `.txt`(한국어·영어)와 PC·맥 `.csv`를 메시지 표(시각·보낸 사람·종류·글·원래 줄 번호)로 읽는다. 형식은 출처 달린 데이터 표([SPEC.md](crates/kakaolog/SPEC.md)), 메시지 안에 붙여 넣은 대화 줄은 고르지 않고 의심 표시(재현율: 한 줄 인용 99%, 묶음 99%) |
 | [sheetmerge](crates/sheetmerge) | **엑셀 합치기**: 지점·반·월별 엑셀·CSV 수십 개(압축파일도)를 한 표로. 제목 줄 밑 머리글 찾기, 순서·이름이 다른 열 맞추기(`금액(원)`=`금액`, `연락처`↔`전화번호`는 물어봄), 합계·빈 줄·중복 빼기, 출처 열, 0과 긴 번호를 지키는 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetmerge/dist/sheetmerge.html)) + CLI |
+| [apidata](crates/apidata) | **공공데이터 엑셀로**: 공공데이터포털 같은 오픈API에서 받은 JSON·XML 응답(쪽별로 받은 여러 파일, EUC-KR·UTF-16도)을 한 표로. 목록(`item`) 찾기, 묶인 값은 `place.addr.road` 같은 열로, 배열은 열마다·한 칸에·줄마다, 코드와 앞의 0·긴 번호는 글자로 숫자는 숫자로, 인증키·호출 한도 같은 API 오류 코드와 받다 만 쪽을 쉬운 말로 알려 주고 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/apidata/dist/apidata.html)) + CLI |
 | [tablediff](crates/tablediff) | 표 비교·합치기 엔진: 키 열 추천, 키나 순서로 짝지은 줄 차이와 바뀐 칸, 중복·빈 키, 옮긴 줄, 여러 표의 머리글 맞추기, 중복을 뺀 합치기. `no_std`·wasm |
 | [satkit](crates/satkit) | SAT·MaxSAT 풀이 엔진: 브라우저에서도 도는 CDCL 풀이기, 부딪치는 조건 골라내기, DRAT 증명 출력과 검사기, 개수·가중치 조건 변환, 가중 MaxSAT. 자리 배치와 시험 감독 배정이 씀. `no_std` |
 | [rostermodel](crates/rostermodel) | 근무표 조건 엔진: 필요 인원·경력자·금지 순서·연속 제한·휴무 수·요청·공정성을 가중 MaxSAT 식으로 바꾸고, 풀이를 근무표로 되돌리고, 어긴 조건을 말로 설명(`5일 D: 1명 부족 (필요 5명, 배정 4명)`). [dutyroster](crates/dutyroster)의 엔진. `no_std`·wasm |
@@ -386,6 +387,10 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 #### 다음 달 근무표 짜기
 
 [`apps/dutyroster/dist/dutyroster.html`](apps/dutyroster/dist/dutyroster.html)을 내려받아 더블클릭한다. 인터넷이 없어도 되고 이름과 요청은 그 컴퓨터 밖으로 나가지 않는다. 사람(등급, 못 하는 근무, 지난달 마지막 사흘), 근무별 필요 인원(평일·주말), 규칙(꼭/가능하면), 요청 휴무 달력을 채우고 **근무표 짜기**를 누르면 더 나은 근무표가 나올 때마다 보여 주고, 사람이 모자라면 "5일 N: 1명 부족 (필요 3명, 배정 2명)"처럼 부족한 자리를 알려 준다. 칸을 고치면 바로 다시 점검하고(빨간 테두리와 이유), 고친 칸은 고정한 채 다시 짤 수 있다. 인쇄용 엑셀과 다음 달에 다시 쓸 설정 파일로 받는다. 명령줄에서는 `dutyroster solve 병동.json`, `dutyroster xlsx 병동.json 근무표.json`.
+
+#### 공공데이터 API 응답을 엑셀로
+
+공공데이터포털(data.go.kr) 같은 오픈API에서 받은 JSON·XML 응답을 표로 볼 때 [`apps/apidata/dist/apidata.html`](apps/apidata/dist/apidata.html)을 내려받아 더블클릭하고 응답 파일을 끌어다 놓는다(쪽별로 받은 여러 파일도 한 번에, 브라우저에 뜬 응답은 복사해 붙여넣어도 된다). 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 파일마다 결과 코드, 건수, 전체 건수와 쪽을 보여 주고, 인증키가 등록되지 않았거나 하루 호출 한도·1초 요청 수를 넘은 오류 응답이 섞여 있으면 어떤 파일인지와 할 일을, 전체 건수보다 적게 모였으면 빠진 쪽이 있다고 알려 준다. 응답 안의 목록을 찾아 한 건을 한 줄로 펴고, 묶인 값은 `place.addr.road` 같은 열로, 한 건 안의 여러 값은 열마다·한 칸에·줄마다 중 골라 담는다. **엑셀로 받기**를 누르면 우편번호·코드 앞의 0과 긴 번호는 글자로, 금액·인원은 숫자로 적힌 엑셀 파일이 저장되고, 둘째 시트에 읽은 파일과 알림이 남는다. 명령줄에서는 `apidata check 응답.xml`, `apidata convert 아파트매매_p*.xml`.
 
 #### 사진 여러 장을 PDF 하나로
 
