@@ -426,9 +426,9 @@ else {
 }
 
 // a part-time teacher: 김 teaches X but comes on A's and B's days only, and X may meet in B
-// or C; the five who are free for X only in C are left out. The bound (naming 김's blocks),
-// the plan, its check (a section of 김's in C reported) and 김 coming on C's day too the same
-// as the CLI
+// or C; the five who are free for X only in C are left out. The bound (naming 김's blocks, and
+// that 김 can take one section of X), the plan, its check (a section of 김's in C reported) and
+// 김 coming on C's day too the same as the CLI
 {
   const students = Array.from({ length: 15 }, (_, i) => ({ id: `2${String(i).padStart(4, '0')}`, courses: i < 10 ? ['X', 'Y', 'V'] : ['X', 'Y', 'W'] }));
   const school = {
@@ -442,7 +442,9 @@ else {
   fs.writeFileSync(tf, text);
   const tb = call('bound', text).meta;
   if (!same(tb, strip(JSON.parse(cli('bound', tf, '--json'))))) fail('bound with a part-time teacher differs from the CLI');
-  if (tb.bound.drops !== 5 || !tb.bound.messages.every((m) => /X은\(는\) 교사가 올 수 있는 B 블록에만\)$/.test(m))) fail(`bound with a part-time teacher: ${JSON.stringify(tb).slice(0, 300)}`);
+  const staffWords = '김이 맡는 X은(는) 반을 1개까지 열 수 있는데 (김 B 블록에만 와서 1개), 신청 인원대로 열려면 반이 2개 필요해요. 반 1개를 줄이면 가장 적게 빠지는 경우에도 5명이 빠져요 (X 반 2→1개 5명)';
+  const tm = tb.bound.messages;
+  if (tb.bound.drops !== 5 || tm.length !== 6 || !tm.slice(0, 5).every((m) => /X은\(는\) 교사가 올 수 있는 B 블록에만\)$/.test(m)) || tm[5] !== staffWords) fail(`bound with a part-time teacher: ${JSON.stringify(tb.bound).slice(0, 600)}`);
   const ts = call('solve', text, { polls: 2000 }).meta;
   if (ts.error) fail(`solve with a part-time teacher: ${ts.error}`);
   else {

@@ -206,6 +206,14 @@ person can check by hand:
   reasons whichever says more), and `프로그래밍: 5명이 골랐지만 컴퓨터실이 1개라 반은 블록마다
   1개까지, 열 수 있는 반의 자리는 4명뿐 (1명은 조정 필요)` (a rule's rooms also cap each of its
   courses' sections in a block, which tightens its seats);
+- `김민수, 박지영이 맡는 물리학, 화학은 반을 합쳐 2개까지 열 수 있는데 (김민수 최대 1개, 박지영 B
+  블록에만 와서 1개), 신청 인원대로 열려면 반이 3개 필요해요. 반 1개를 줄이면 가장 적게 빠지는
+  경우에도 1명이 빠져요 (화학 반 2→1개 1명)` (the same for teachers: the courses only some
+  teachers can teach have no more sections than those teachers can take, each one section a
+  block of those courses that they come to, and no more than their most. The sets looked at are
+  each course's teachers and each group of teachers linked by courses they share; sets with no
+  course in common add up, even when they share a teacher, and this too counts against the
+  classroom reasons whichever says more);
 - `과목 3개(물리학, 화학, 경제)는 반이 하나씩인데 둘씩 모두 함께 고른 학생이 있어 서로 다른 블록이
   3개 필요하지만, 쓸 수 있는 블록은 2개(A, B)뿐 (함께 고른 학생: 물리학·화학=1, 물리학·경제=3,
   화학·경제=2)` (single-section courses pairwise chosen together; looked for only when the
@@ -220,10 +228,11 @@ above reckons with those blocks: `1: 고른 과목 2개 중 서로 다른 블록
 
 `drops` is the larger of two sums over disjoint sets of choices, each plus the choices of
 closed courses: the students' matching shortfalls, and the open courses' seat shortfalls plus
-the students the rooms leave out (or 1 for a clique). It never exceeds the true minimum (the
-random gate compares it with brute force on 2,000 models, and it is exact on 696 of the 771
-that must leave choices out, some with special rooms or part-time teachers; on 600 small 선택군 schools, the
-kept-blocks rooms reason speaks in 244 and is exact in 241); it is often lower. With
+the students the rooms or the teachers leave out (or 1 for a clique). It never exceeds the
+true minimum (the random gate compares it with brute force on 2,000 models, and it is exact
+on 733 of the 771 that must leave choices out, some with special rooms or part-time
+teachers; on 600 small 선택군 schools, the kept-blocks rooms reason speaks in 244 and is exact
+in 241); it is often lower. With
 `"allow_drop": false` a positive bound means there is no plan, and the messages say why.
 
 ## Command line
@@ -265,8 +274,8 @@ no_std and wasm32 builds, and `cargo test --release`:
 - **random medium**: 60 models of 3-6 blocks, 4-10 courses, 8-40 students: whatever plan
   the solver returns in 1.5 s passes the checker at the solver's cost.
 - **fixtures**: a valid plan and one fault at a time for every rule; exact violations and
-  messages; the pinned encoding agrees. The bound's reasons word for word, special rooms
-  and part-time teachers among them.
+  messages; the pinned encoding agrees. The bound's reasons word for word, special rooms,
+  part-time teachers and teachers of several courses among them.
 - **school**: the table above (spare block: optimum 0 required; no spare block: a checked
   plan within 5 s).
 - **fuzz**: 60,000 byte-mutated and 40,000 tree-mutated model JSON documents, mutated plan

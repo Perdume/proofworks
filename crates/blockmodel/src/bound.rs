@@ -19,6 +19,11 @@
 //!   more sections in a block than its rooms, so in all no more than its rooms times the
 //!   blocks they may use; the same reckoning as for classrooms. Rules that share no course
 //!   add up, and count when they say more than the classrooms.
+//! - Teachers: the courses only some teachers can teach have no more sections in all than
+//!   those teachers can take, each one section a block (in the blocks they come to) and no
+//!   more than their most; the same reckoning as for classrooms. Sets of courses with no
+//!   course in common add up (they may share teachers: each set's sections are bounded on
+//!   their own), and count when they say more than the rooms.
 //! - Single-section courses that are pairwise chosen together (a witness student for every
 //!   pair) and outnumber the blocks they can use: some choice must give, or the plan has
 //!   no answer when choices may not be left out. Looked for only when the others find
@@ -59,6 +64,18 @@ pub enum Reason {
     /// sections in all in `blocks`, but seating their takers needs `need`. `cuts` as for
     /// `Rooms`.
     Shared { rule: usize, blocks: Vec<usize>, sections: u64, need: u64, cuts: Vec<(usize, u64, u64, u64)> },
+    /// `courses` (the courses only `teachers` can teach) may have `sections` sections in all,
+    /// the sum of what each teacher can take (`takes`, in teacher order: one section a block
+    /// of those courses that they come to, no more than their most), but seating their takers
+    /// needs `need`. `cuts` as for `Rooms`.
+    Staff {
+        teachers: Vec<usize>,
+        takes: Vec<u64>,
+        courses: Vec<usize>,
+        sections: u64,
+        need: u64,
+        cuts: Vec<(usize, u64, u64, u64)>,
+    },
 }
 
 /// The bound and its reasons.
@@ -162,6 +179,48 @@ impl Bound {
                         ),
                     }
                 }
+                Reason::Staff { teachers, takes, courses, sections, need, cuts } => {
+                    let names: Vec<&str> = teachers.iter().map(|&t| m.teachers[t].id.as_str()).collect();
+                    let mut blocks: Vec<usize> = courses.iter().flat_map(|&c| m.courses[c].blocks.iter().copied()).collect();
+                    blocks.sort_unstable();
+                    blocks.dedup();
+                    // what holds each teacher back: their most, the blocks they come to, or
+                    // one section a block
+                    let each: Vec<String> = teachers
+                        .iter()
+                        .zip(takes)
+                        .map(|(&t, &k)| {
+                            let tc = &m.teachers[t];
+                            let here: Vec<usize> = tc.blocks.iter().copied().filter(|b| blocks.contains(b)).collect();
+                            match tc.max {
+                                Some(most) if u64::from(most) == k && here.len() as u64 > k => {
+                                    format!("{} 최대 {k}개", tc.id)
+                                }
+                                _ if here.is_empty() => format!(
+                                    "{}{} {} 블록에 오지 않음",
+                                    tc.id,
+                                    josa(&tc.id, "은", "는"),
+                                    m.block_names(&blocks)
+                                ),
+                                _ if here.len() < blocks.len() => {
+                                    format!("{} {} 블록에만 와서 {k}개", tc.id, m.block_names(&here))
+                                }
+                                _ => format!("{} 블록마다 하나씩 {k}개", tc.id),
+                            }
+                        })
+                        .collect();
+                    let last = &m.courses[*courses.last().unwrap_or(&0)].id;
+                    format!(
+                        "{}{} 맡는 {}{} 반을 {}{sections}개까지 열 수 있는데 ({}), {}",
+                        names.join(", "),
+                        josa(names.last().copied().unwrap_or(""), "이", "가"),
+                        m.course_names(courses),
+                        josa(last, "은", "는"),
+                        if courses.len() > 1 { "합쳐 " } else { "" },
+                        each.join(", "),
+                        cut_words(m, *need, *sections, cuts)
+                    )
+                }
                 Reason::Shared { rule, blocks, sections, need, cuts } => {
                     let Some(Rule::Rooms { name, courses, rooms }) = m.rules.get(*rule) else {
                         return String::new();
@@ -194,6 +253,7 @@ impl Bound {
                     Reason::Clique { .. } => "clique",
                     Reason::Rooms { .. } => "rooms",
                     Reason::Shared { .. } => "shared",
+                    Reason::Staff { .. } => "staff",
                 };
                 json::obj([("kind", json::s(kind)), ("message", json::s(&msg))])
             })
@@ -334,7 +394,9 @@ pub fn bound(m: &Model) -> Result<Bound, ModelError> {
     reasons.extend(room_reasons);
     let (by_shared, shared_reasons) = shared(m, &chosen, &closed, &usable);
     reasons.extend(shared_reasons);
-    let by_course = by_course + by_rooms.max(by_shared);
+    let (by_staff, staff_reasons) = staff(m, &chosen, &closed, &usable);
+    reasons.extend(staff_reasons);
+    let by_course = by_course + by_rooms.max(by_shared).max(by_staff);
 
     // Cliques of single-section courses: they only raise the bound from 0 to 1, so they
     // are looked for (and reported) only when nothing above already explains a drop.
@@ -516,6 +578,98 @@ fn shared(m: &Model, chosen: &[u32], closed: &[bool], usable: &[u64]) -> (u64, V
         }
         let Some(i) = best else { break };
         for &c in parts[i].2 {
+            used[c] = true;
+        }
+        sum += parts[i].0;
+        picked.extend(parts[i].1.take());
+    }
+    (sum, picked)
+}
+
+/// The teacher reasons: for each set of teachers (a course's teachers, and the teachers of
+/// courses linked by teachers they share), the courses only they can teach have at most
+/// what those teachers can take in the blocks the courses may use: each teacher one section
+/// a block they come to, and no more than their most. [`trim`] says what that costs. Sets
+/// with no course in common add up, the most such sets say.
+fn staff(m: &Model, chosen: &[u32], closed: &[bool], usable: &[u64]) -> (u64, Vec<Reason>) {
+    let (nc, nt) = (m.courses.len(), m.teachers.len());
+    if nt == 0 {
+        return (0, Vec::new());
+    }
+    let q = m.qualified();
+    // the teacher sets: each course's, and each group of courses linked by shared teachers
+    let mut sets: Vec<Vec<usize>> = Vec::new();
+    let mut push = |mut ts: Vec<usize>| {
+        ts.sort_unstable();
+        ts.dedup();
+        if !ts.is_empty() && !sets.contains(&ts) {
+            sets.push(ts);
+        }
+    };
+    for c in 0..nc {
+        if chosen[c] > 0 {
+            push(q[c].clone());
+        }
+    }
+    let mut group: Vec<usize> = (0..nt).collect();
+    fn root(g: &mut [usize], x: usize) -> usize {
+        let mut r = x;
+        while g[r] != r {
+            r = g[r];
+        }
+        let mut y = x;
+        while g[y] != r {
+            let next = g[y];
+            g[y] = r;
+            y = next;
+        }
+        r
+    }
+    for ts in q.iter().filter(|ts| ts.len() > 1) {
+        for &t in &ts[1..] {
+            let (a, b) = (root(&mut group, ts[0]), root(&mut group, t));
+            group[a] = b;
+        }
+    }
+    let mut by_group: Vec<Vec<usize>> = vec![Vec::new(); nt];
+    for t in 0..nt {
+        let r = root(&mut group, t);
+        by_group[r].push(t);
+    }
+    for ts in by_group {
+        push(ts);
+    }
+    let mut parts: Vec<(u64, Option<Reason>, Vec<usize>)> = Vec::new();
+    for ts in sets {
+        let courses: Vec<usize> =
+            (0..nc).filter(|&c| !q[c].is_empty() && q[c].iter().all(|t| ts.binary_search(t).is_ok())).collect();
+        let mut blocks: Vec<usize> = courses.iter().flat_map(|&c| m.courses[c].blocks.iter().copied()).collect();
+        blocks.sort_unstable();
+        blocks.dedup();
+        let takes: Vec<u64> = ts
+            .iter()
+            .map(|&t| {
+                let tc = &m.teachers[t];
+                let here = tc.blocks.iter().filter(|b| blocks.binary_search(b).is_ok()).count() as u64;
+                tc.max.map_or(here, |mx| here.min(u64::from(mx)))
+            })
+            .collect();
+        let sections: u64 = takes.iter().sum();
+        if let Some((lost, need, cuts)) = trim(m, chosen, closed, usable, &courses, sections) {
+            let reason = Reason::Staff { teachers: ts, takes, courses: courses.clone(), sections, need, cuts };
+            parts.push((lost, Some(reason), courses));
+        }
+    }
+    let (mut sum, mut picked, mut used) = (0u64, Vec::new(), vec![false; nc]);
+    loop {
+        let mut best: Option<usize> = None;
+        for (i, p) in parts.iter().enumerate() {
+            if p.1.is_some() && !p.2.iter().any(|&c| used[c]) && best.is_none_or(|j| p.0 > parts[j].0) {
+                best = Some(i);
+            }
+        }
+        let Some(i) = best else { break };
+        for &c in &parts[i].2 {
             used[c] = true;
         }
         sum += parts[i].0;

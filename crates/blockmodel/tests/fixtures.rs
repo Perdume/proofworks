@@ -450,3 +450,59 @@ fn bound_with_part_time_teachers() {
     let (w, _) = encode(&free).unwrap();
     assert_eq!(solve(&w, &[], None).cost, Some(0));
 }
+
+#[test]
+fn bound_with_teachers_of_several_courses() {
+    // 박강사 alone teaches 물리학 and 지구과학 and comes in block A only: one section of the
+    // two, though each course alone could have it.
+    let m = Model::from_json(
+        r#"{"blocks": ["A", "B", "C"],
+            "courses": ["물리학", "지구과학", "경제"],
+            "teachers": [{"id": "박강사", "courses": ["물리학", "지구과학"], "blocks": ["A"]},
+                         {"id": "이수진", "courses": ["경제"]}],
+            "students": [{"id": "1", "courses": ["물리학", "경제"]}, {"id": "2", "courses": ["물리학"]},
+                         {"id": "3", "courses": ["물리학"]}, {"id": "4", "courses": ["지구과학", "경제"]},
+                         {"id": "5", "courses": ["지구과학"]}]}"#,
+    )
+    .unwrap();
+    let b = bound(&m).unwrap();
+    assert_eq!(
+        b.messages(&m),
+        [
+            "박강사가 맡는 물리학, 지구과학은 반을 합쳐 1개까지 열 수 있는데 (박강사 A 블록에만 와서 1개), 신청 인원대로 열려면 반이 2개 필요해요. 반 1개를 줄이면 가장 적게 빠지는 경우에도 2명이 빠져요 (지구과학 반 1→0개 2명)"
+        ]
+    );
+    assert_eq!(b.drops, 2);
+    let (w, _) = encode(&m).unwrap();
+    assert_eq!(solve(&w, &[], None).cost, Some(2));
+    assert!(blockmodel::json::to_string(&b.to_value(&m)).contains(r#""kind":"staff""#));
+
+    // 김민수 may take one section and teaches 물리학 and 화학; 박지영 teaches 화학 and comes in
+    // B only: two sections, but 화학's three takers need two of their own (two seats each).
+    let m = Model::from_json(
+        r#"{"blocks": ["A", "B", "C"],
+            "courses": ["물리학", {"id": "화학", "max": 2}],
+            "teachers": [{"id": "김민수", "courses": ["물리학", "화학"], "max": 1},
+                         {"id": "박지영", "courses": ["화학"], "blocks": ["B"]}],
+            "students": [{"id": "1", "courses": ["물리학"]}, {"id": "2", "courses": ["물리학"]},
+                         {"id": "3", "courses": ["화학"]}, {"id": "4", "courses": ["화학"]},
+                         {"id": "5", "courses": ["화학"]}]}"#,
+    )
+    .unwrap();
+    let b = bound(&m).unwrap();
+    assert_eq!(
+        b.messages(&m),
+        [
+            "김민수, 박지영이 맡는 물리학, 화학은 반을 합쳐 2개까지 열 수 있는데 (김민수 최대 1개, 박지영 B 블록에만 와서 1개), 신청 인원대로 열려면 반이 3개 필요해요. 반 1개를 줄이면 가장 적게 빠지는 경우에도 1명이 빠져요 (화학 반 2→1개 1명)"
+        ]
+    );
+    assert_eq!(b.drops, 1);
+    let (w, _) = encode(&m).unwrap();
+    assert_eq!(solve(&w, &[], None).cost, Some(1));
+    // with 김민수 free to take two, nothing has to give
+    let mut free = m.clone();
+    free.teachers[0].max = None;
+    assert_eq!(bound(&free).unwrap().drops, 0);
+    let (w, _) = encode(&free).unwrap();
+    assert_eq!(solve(&w, &[], None).cost, Some(0));
+}

@@ -736,7 +736,8 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
 
   // A part-time teacher (시간강사) who teaches 물리학 and 지구과학 and comes on A's day only:
   // a line naming a block the school lacks is told and left out; the bound names the
-  // teacher's block; the plan puts 박강사's sections in A only (= CLI check, the workbook =
+  // teacher's block and that one section of the two can meet, which is what the plan leaves
+  // out; the plan puts 박강사's sections in A only (= CLI check, the workbook =
   // CLI bytes) and says why a left-out 물리학 does not open elsewhere; what one change would
   // buy has 박강사 coming on another block's day too, and taking it writes that block into
   // the teacher box and puts its plan on screen (= CLI check)
@@ -761,6 +762,8 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
     const ptJson = await tp.evaluate(() => JSON.stringify(window.__blockplan.S.project.teachers));
     if (ptJson !== JSON.stringify([{ id: '박강사', courses: ['물리학', '지구과학'], blocks: ['A'] }])) fail(`${tag}: teachers ${ptJson}`);
     await tp.waitForFunction(() => /물리학은 교사가 올 수 있는 A 블록에만/.test(document.getElementById('bound-box').textContent), null, { timeout: 20000 });
+    await tp.waitForFunction(() => /박강사가 맡는 (지구과학, 물리학|물리학, 지구과학)은 반을 합쳐 1개까지 열 수 있는데 \(박강사 A 블록에만 와서 1개\)/.test(document.getElementById('bound-box').textContent), null, { timeout: 20000 });
+    const ptBound = await tp.evaluate(() => window.__blockplan.S.over.bound.drops);
     await tp.selectOption('#seconds', '10');
     await tp.click('#solve');
     await solved(tp);
@@ -776,6 +779,7 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
     const pt1 = await ptFile('강사');
     if (!onlyIn(pt1.plan, ['A'])) fail(`${tag}: 박강사 teaches outside block A`);
     if (pt1.check.report.hard || pt1.check.dropped.length !== ptLeft) fail(`${tag}: with 박강사 in A only the page leaves out ${ptLeft}, the CLI check ${pt1.check.dropped.length} with ${pt1.check.report.hard} rules broken`);
+    if (ptBound !== ptLeft) fail(`${tag}: with 박강사 in A only the bound says ${ptBound} before solving, the plan leaves out ${ptLeft}`);
     const why = await tp.locator('#dropped-t tbody').textContent();
     if (!/블록엔 이 과목 교사가 오지 않음/.test(why)) fail(`${tag}: no left-out choice says the teacher does not come`);
     const px = await download(tp, '#get-xlsx', `${tag}-강사.xlsx`);
@@ -797,7 +801,7 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
       const now = await tp.locator('#dropped-t tbody tr').count();
       const pt2 = await ptFile('강사2');
       if (now !== come.cost || pt2.check.report.hard || pt2.check.dropped.length !== come.cost || !onlyIn(pt2.plan, ['A', day])) fail(`${tag}: after "${come.words}" ${now} left out, its plan ${come.cost}, the CLI check ${pt2.check.dropped.length} with ${pt2.check.report.hard} rules broken`);
-      partWords = `; a part-time teacher (박강사 in A only: ${ptLeft} left out = CLI check, .xlsx = CLI bytes, "${come.words}" → ${come.cost} taken into the box)`;
+      partWords = `; a part-time teacher (박강사 in A only: bound ${ptBound} = ${ptLeft} left out = CLI check, .xlsx = CLI bytes, "${come.words}" → ${come.cost} taken into the box)`;
     }
     await tp.close();
   }

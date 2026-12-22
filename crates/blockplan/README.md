@@ -97,8 +97,10 @@ only the blocks that meet then: `{"id": "박강사", "courses": ["음악 연주"
 section a block each), the bound reckons with those blocks and names them (`물리학은 교사가 올 수
 있는 A 블록에만`), and a left-out choice says so (`C 블록엔 이 과목 교사가 오지 않음`, or `A 블록은
 이 과목 교사가 모두 다른 반 수업 중`). On the page's example school, a teacher of 물리학 and
-지구과학 who comes on A's day only leaves 49 choices out (one section of the two can meet), and
-coming on C's day too brings that to 23.
+지구과학 who comes on A's day only leaves 49 choices out (one section of the two can meet), which
+the bound says before solving (`박강사가 맡는 지구과학, 물리학은 반을 합쳐 1개까지 열 수 있는데
+(박강사 A 블록에만 와서 1개), ...`, the teachers of courses no one else teaches counted
+together), and coming on C's day too brings that to 23.
 
 A school that sets its blocks before 수강신청 (선택군 = 블록) gets them with `--by-groups`
 (the page's 선택군대로 블록 정하기; [`group_blocks`](src/project.rs)): each 선택군 as many blocks
