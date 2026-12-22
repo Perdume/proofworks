@@ -248,8 +248,8 @@ fn table_text(path: &str, bytes: Vec<u8>) -> String {
             char::decode_utf16(units).map(|r| r.unwrap_or('\u{fffd}')).collect()
         }
         _ => match String::from_utf8(bytes) {
-            Ok(t) => t.strip_prefix('\u{feff}').map(String::from).unwrap_or(t),
-            Err(_) => cli::fatal(format_args!(
+            Ok(t) if !vcardkit::looks_cp949(t.as_bytes()) => t.strip_prefix('\u{feff}').map(String::from).unwrap_or(t),
+            _ => cli::fatal(format_args!(
                 "{path}: the table is not UTF-8 (in Excel, save it as 'CSV UTF-8' or '유니코드 텍스트')"
             )),
         },

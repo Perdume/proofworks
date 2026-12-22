@@ -249,6 +249,37 @@ fn octets_that_are_not_utf8_go_to_the_decoder_with_no_charset() {
 }
 
 #[test]
+fn cp949_that_is_valid_utf8_goes_to_the_decoder() {
+    let card = |fn_value: &[u8]| [b"BEGIN:VCARD\r\nVERSION:4.0\r\nFN:", fn_value, b"\r\nEND:VCARD\r\n"].concat();
+    let decode = |_: &str, b: &[u8]| -> Option<String> {
+        Some(match b {
+            b"\xc8\xab\xc3\xa2\xc8\xa3" => String::from("홍창호"),
+            b"\xc8\xab \xc3\xa2\xc8\xa3 (A\xc8\xa3)" => String::from("홍 창호 (A호)"),
+            other => panic!("{other:x?}"),
+        })
+    };
+    // 홍창호 in CP949 is `ȫâȣ` in UTF-8.
+    for (value, name) in
+        [(&b"\xc8\xab\xc3\xa2\xc8\xa3"[..], "홍창호"), (b"\xc8\xab \xc3\xa2\xc8\xa3 (A\xc8\xa3)", "홍 창호 (A호)")]
+    {
+        let r = vcardkit::read_with(&card(value), &decode);
+        assert_eq!(r.contacts[0].full_name.as_deref(), Some(name));
+        assert_eq!(findings_text(&r), "high not-utf8 3 1\n");
+    }
+    // Text that is UTF-8 stays as it is, whatever its accents and signs.
+    let names = ["José Núñez", "Müller", "Dương Thị Ánh", "Đỗ Phương", "홍창호", "é", "öö", "···", "25° ± 1°", "£½ · ß", "ȫ ȣ"];
+    for name in names {
+        let r = vcardkit::read_with(&card(name.as_bytes()), &decode);
+        assert_eq!(r.contacts[0].full_name.as_deref(), Some(name));
+        assert!(r.findings.is_empty(), "{name}: {:?}", r.findings);
+    }
+    // So does anything in a file with other UTF-8 text.
+    let r = vcardkit::read_with(&card("ȫâȣ\r\nNOTE:김민수".as_bytes()), &decode);
+    assert_eq!(r.contacts[0].full_name.as_deref(), Some("ȫâȣ"));
+    assert!(r.findings.is_empty(), "{:?}", r.findings);
+}
+
+#[test]
 fn huge_photos_are_counted_and_reported() {
     // 1.5 MB of photo, base64 folded at 75 octets, between two small cards.
     let b64: String = (0..2_000_000u32)

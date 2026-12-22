@@ -77,7 +77,9 @@ pub use line::{Count, Eol, Layout, Logical, MAX_OCTETS, Param, Prop, fold, lossy
 pub use name::{COMPOUND_SURNAMES, NameParts, split_korean_name};
 pub use phone::{Phone, PhoneClass, PhoneStyle, parse_phone};
 pub use qp::{QpDecoded, qp_decode, qp_line};
-pub use read::{Adr, Contact, Decode, Email, HUGE_PHOTO, MAX_PER_CHECK, Name, Report, Tel, read, read_with};
+pub use read::{
+    Adr, Contact, Decode, Email, HUGE_PHOTO, MAX_PER_CHECK, Name, Report, Tel, looks_cp949, read, read_with,
+};
 pub use table::{Column, column_of, contact_from_row, is_lunar_birthday, left_out};
 pub use text::{escape_list_item, escape_text, has_unescaped_separator, split_escaped, unescape_text};
 pub use write::{AddressKind, NewCards, NewContact, PhoneKind, Version, WriteError, problems, stable_uid, write};

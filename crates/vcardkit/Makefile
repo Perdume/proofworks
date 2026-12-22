@@ -22,7 +22,8 @@
 #               exports and 12 broken files give exactly the reviewed findings
 #               in tests/data/*/*.expected (every check shown, huge-photo by a
 #               generated 1.5 MB photo); UTF-16 files are read; legacy
-#               charsets go to the caller's decoder
+#               charsets go to the caller's decoder, also CP949 that is
+#               valid UTF-8
 #             - oracle: vcardkit reads the committed corpus (the exports, 24
 #               files Python wrote, 24 vcardkit wrote; 119 contacts) exactly as
 #               vobject 0.9.12 read it (tests/data/oracle/python.tsv)
@@ -35,7 +36,8 @@
 #             - korean: numbers, names, spreadsheet headings and birthdays as
 #               people write them
 #             - table: a row into a contact and back out of the written card:
-#               성 and 이름 in two columns, two columns of one kind
+#               성 and 이름 in two columns, two columns of one kind, numbers
+#               without their first 0, a bracket beside a number
 #             - cli: check, show, make (TSV, CSV and UTF-16 tables), checks,
 #               exit codes, JSON lines
 #

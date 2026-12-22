@@ -291,16 +291,54 @@ fn from_utf16(bytes: &[u8]) -> Option<Vec<u8>> {
     Some(s.into_bytes())
 }
 
+/// Whether octets outside ASCII are pairs that both CP949 (Hangul from 징 to
+/// 효) and UTF-8 (two-octet characters) can read.
+fn ambiguous(run: &[u8]) -> bool {
+    run.len() % 2 == 0 && run.chunks(2).all(|p| (0xc2..=0xc8).contains(&p[0]) && (0xa1..=0xbf).contains(&p[1]))
+}
+
+/// Whether text that is valid UTF-8 is rather Hangul in CP949 (EUC-KR):
+/// 홍창호 in CP949 is `ȫâȣ` in UTF-8. True when every octet outside ASCII can be
+/// either and two different letters stand together with no ASCII letter beside
+/// them, unlike the accents of `Núñez` and `Dương`; signs (`···`, `25°`) and
+/// long vowels (`öö`) do not count.
+///
+/// ```
+/// assert!(vcardkit::looks_cp949(b"\xc8\xab\xc3\xa2\xc8\xa3"));
+/// assert!(!vcardkit::looks_cp949("홍창호".as_bytes()));
+/// assert!(!vcardkit::looks_cp949("Dương ···".as_bytes()));
+/// ```
+pub fn looks_cp949(b: &[u8]) -> bool {
+    let letter = |c: Option<&u8>| c.is_some_and(u8::is_ascii_alphabetic);
+    let mut found = false;
+    let mut i = 0;
+    while i < b.len() {
+        let end = i + b[i..].iter().take_while(|c| !c.is_ascii()).count();
+        if !ambiguous(&b[i..end]) {
+            return false;
+        }
+        // 0xC2 leads only signs in UTF-8.
+        let mut letters = b[i..end].chunks(2).filter(|p| p[0] > 0xc2);
+        let first = letters.next();
+        found |= letters.any(|p| Some(p) != first) && !letter(b[..i].last()) && !letter(b.get(end));
+        i = end + 1;
+    }
+    found
+}
+
 /// Turns the octets of a value in a legacy character set into text:
 /// `(charset, octets)`, where `charset` is the upper-case CHARSET parameter
-/// (`EUC-KR`, `KS_C_5601-1987`) or empty for octets that are not UTF-8 and
-/// have no CHARSET. `None` leaves the value with U+FFFD for the bad octets.
+/// (`EUC-KR`, `KS_C_5601-1987`) or empty for octets with no CHARSET that are
+/// not UTF-8 or look like CP949 ([`looks_cp949`]). `None` leaves the value
+/// with U+FFFD for the octets that are not UTF-8.
 pub type Decode<'a> = &'a dyn Fn(&str, &[u8]) -> Option<String>;
 
 struct Ctx<'a> {
     s: Sink,
     agg: Agg,
     decode: Decode<'a>,
+    /// Some text in the file can only be UTF-8.
+    utf8: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -355,7 +393,9 @@ pub fn read_with(bytes: &[u8], decode: Decode<'_>) -> Report {
         None => (bytes, false),
     };
     let (logicals, lay) = scan(bytes);
-    let mut cx = Ctx { s: Sink { out: Vec::new(), per: BTreeMap::new() }, agg: Agg::default(), decode };
+    let is_utf8 = |run: &[u8]| !ambiguous(run) && core::str::from_utf8(run).is_ok();
+    let utf8 = bytes.split(u8::is_ascii).any(is_utf8);
+    let mut cx = Ctx { s: Sink { out: Vec::new(), per: BTreeMap::new() }, agg: Agg::default(), decode, utf8 };
     let s = &mut cx.s;
     if utf16 {
         s.push(
@@ -529,13 +569,13 @@ fn value_of(p: &Prop, v: Ver, cx: &mut Ctx) -> Val {
     let ascii = bytes.is_ascii();
     let text = match charset.as_deref() {
         None | Some("UTF-8" | "UTF8" | "US-ASCII" | "ASCII") => match core::str::from_utf8(&bytes) {
-            Ok(s) => {
+            Ok(s) if charset.is_some() || cx.utf8 || !looks_cp949(&bytes) => {
                 if breaks.iter().any(|b| !s.is_char_boundary(*b)) {
                     cx.agg.note(Check::QpSplitChar, p.line);
                 }
                 String::from(s)
             }
-            Err(_) => {
+            _ => {
                 cx.agg.note(Check::NotUtf8, p.line);
                 (cx.decode)("", &bytes).unwrap_or_else(|| lossy(&bytes))
             }

@@ -240,6 +240,10 @@ fn make_reads_the_tables_excel_saves() {
     let (code, _, err) = run(&["make"], Some(b"\xc0\xcc\xb8\xa7\n\xc8\xab\xb1\xe6\xb5\xbf\n"));
     assert_eq!(code, 2);
     assert!(err.contains("CSV UTF-8"), "{err}");
+    // 홍창호 in CP949 is valid UTF-8 as well (ȫâȣ).
+    let (code, _, err) = run(&["make"], Some(b"name,phone\n\xc8\xab\xc3\xa2\xc8\xa3,010-1234-5678\n"));
+    assert_eq!(code, 2);
+    assert!(err.contains("CSV UTF-8"), "{err}");
 }
 
 #[test]
