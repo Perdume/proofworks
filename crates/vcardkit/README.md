@@ -81,6 +81,8 @@ contact, and `vcardkit make` does both for a whole table.
   where 직책 is empty. `left_out` gives the cells a contact does not hold, and
   `make` lists them by column (`column 4 '직급' is not used where column 3
   '직책' is filled in (2 rows)`, `column 9 has no heading and is not used`).
+* A number cell that says whose it is (`010-1234-5678(모)`) goes into the note
+  as well, so nothing in the brackets is lost.
 * What a spreadsheet makes of a cell is read back: `1012345678`, a mobile
   number that lost its 0, is 010-1234-5678, and `33008`, a date shown as a
   number, is 1990-05-15. Other numbers without their 0 are refused.

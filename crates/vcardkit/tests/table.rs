@@ -147,3 +147,29 @@ fn a_mobile_number_gets_back_its_zero() {
     assert!(row(&head, &["홍길동", "212345678"]).unwrap_err()[0].contains("맨 앞의 0이 빠졌어요"));
     assert_eq!(read_back(row(&head, &["홍길동", "15881234"]).unwrap()).tels[0].value, "1588-1234");
 }
+
+#[test]
+fn a_bracket_beside_a_number_goes_into_the_note() {
+    let head = ["이름", "휴대폰", "집전화", "메모"];
+    for (mobile, home, memo, tels, note) in [
+        // Whose number it is, after what 메모 says.
+        ("010-1234-5678(모)", "", "", "010-1234-5678", "010-1234-5678(모)"),
+        ("010-1234-5678（모）", "", "", "010-1234-5678", "010-1234-5678（모）"),
+        (
+            "010-1234-5678(모), 010-2222-3333 (부)",
+            "02-123-4567",
+            "상담은 화요일",
+            "010-1234-5678 010-2222-3333 02-123-4567",
+            "상담은 화요일\n010-1234-5678(모), 010-2222-3333 (부)",
+        ),
+        // Part of the number, or nothing.
+        ("", "(02) 1234-5678", "", "02-1234-5678", ""),
+        ("", "（０２）１２３４－５６７８", "", "02-1234-5678", ""),
+        ("", "02-123-4567 (내선 205번)", "", "02-123-4567,205", ""),
+        ("010-1234-5678()", "(없음)", "", "010-1234-5678", ""),
+    ] {
+        let c = read_back(row(&head, &["홍길동", mobile, home, memo]).unwrap());
+        let got: Vec<&str> = c.tels.iter().map(|t| t.value.as_str()).collect();
+        assert_eq!((got.join(" ").as_str(), c.notes.join("|").as_str()), (tels, note), "{mobile} {home}");
+    }
+}

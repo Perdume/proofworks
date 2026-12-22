@@ -5,7 +5,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use crate::date::{Birthday, parse_birthday};
-use crate::phone::{PhoneClass, parse_phone};
+use crate::phone::{PhoneClass, digit, parse_phone};
 use crate::write::{AddressKind, NewContact, PhoneKind};
 
 /// What one column of a contact table holds.
@@ -196,22 +196,24 @@ pub fn column_of(heading: &str) -> Option<Column> {
     table.iter().find(|(ws, _)| has(ws)).map(|(_, c)| *c)
 }
 
-/// `cell` without bracketed notes that have no digit in them
-/// (`010-1234-5678(모)` is `010-1234-5678`).
-fn drop_notes(cell: &str) -> String {
+/// `cell` without bracketed notes that have no digit in them, and whether one
+/// says something: `010-1234-5678(모)` is `010-1234-5678`, noted.
+fn drop_notes(cell: &str) -> (String, bool) {
     let mut out = String::with_capacity(cell.len());
+    let mut noted = false;
     let mut rest = cell;
-    while let Some(open) = rest.find('(') {
-        let Some(close) = rest[open..].find(')') else { break };
-        let inner = &rest[open + 1..open + close];
-        out.push_str(&rest[..open]);
-        if inner.chars().any(|c| c.is_ascii_digit()) {
-            out.push_str(&rest[open..=open + close]);
+    while let Some((before, tail)) = rest.split_once(['(', '（']) {
+        let Some((inner, after)) = tail.split_once([')', '）']) else { break };
+        out.push_str(before);
+        if inner.chars().any(|c| digit(c).is_some()) {
+            out.push_str(&format!("({inner})"));
+        } else {
+            noted |= !is_none_word(inner.trim());
         }
-        rest = &rest[open + close + 1..];
+        rest = after;
     }
     out.push_str(rest);
-    out
+    (out, noted)
 }
 
 /// A five-digit Excel date serial (1900 date system, where 25569 is
@@ -299,12 +301,14 @@ pub fn left_out(cols: &[Option<Column>], cells: &[&str]) -> Vec<(usize, Option<u
 /// One table row into a contact: `cols[i]` says what `cells[i]` holds
 /// (from [`column_of`]); [`left_out`] tells what the contact does not hold. A
 /// cell may hold several numbers, email addresses or groups separated by `,`
-/// `/` `;` or a line break; `\n` written out in a note is a line break. What a
-/// spreadsheet makes of a mobile number or a birthday is read back:
-/// `1012345678` is 010-1234-5678, `33008` (a date serial) 1990-05-15. `Err`
-/// lists every problem of the row, in Korean: a birthday that cannot be read
-/// and what [`crate::problems`] finds (no name, a number or an email address
-/// that is not one), so a row that gives `Ok` is one [`crate::write`] writes.
+/// `/` `;` or a line break; `\n` written out in a note is a line break. A
+/// number cell that says whose it is (`010-1234-5678(모)`) goes into the note
+/// too. What a spreadsheet makes of a mobile number or a birthday is read
+/// back: `1012345678` is 010-1234-5678, `33008` (a date serial) 1990-05-15.
+/// `Err` lists every problem of the row, in Korean: a birthday that cannot be
+/// read and what [`crate::problems`] finds (no name, a number or an email
+/// address that is not one), so a row that gives `Ok` is one
+/// [`crate::write`] writes.
 ///
 /// Next to a 성 cell, 이름 is the given name (유 and 유진: 유유진). It is the
 /// whole name when it has three syllables or more and starts with 성 (김 and
@@ -316,6 +320,7 @@ pub fn left_out(cols: &[Option<Column>], cells: &[&str]) -> Vec<(usize, Option<u
 /// let cols: Vec<Option<Column>> = head.iter().map(|h| column_of(h)).collect();
 /// let c = contact_from_row(&cols, &["홍길동", "010-1234-5678(모)", "학부모, 1반", "1990.5.15"]).unwrap();
 /// assert_eq!(c.phones, vec![(PhoneKind::Cell, String::from("010-1234-5678"))]);
+/// assert_eq!(c.note, "010-1234-5678(모)");
 /// assert_eq!(c.groups, vec!["학부모", "1반"]);
 /// let errs = contact_from_row(&cols, &["홍길동", "010-123", "", "5월 32일"]).unwrap_err();
 /// assert_eq!(errs.len(), 2);
@@ -329,6 +334,7 @@ pub fn contact_from_row(cols: &[Option<Column>], cells: &[&str]) -> Result<NewCo
     let mut errs = Vec::new();
     let mut name: Option<String> = None;
     let mut notes: Vec<String> = Vec::new();
+    let mut whose: Vec<String> = Vec::new();
     let unused = left_out(cols, cells);
     for (i, (col, cell)) in cols.iter().zip(cells).enumerate() {
         let Some(col) = col else { continue };
@@ -344,8 +350,12 @@ pub fn contact_from_row(cols: &[Option<Column>], cells: &[&str]) -> Result<NewCo
             Column::Family => c.family = Some(v.to_string()),
             Column::Given => c.given = Some(v.to_string()),
             Column::Phone(kind) => {
-                for p in pieces(&drop_notes(v)) {
+                let (numbers, noted) = drop_notes(v);
+                for p in pieces(&numbers) {
                     c.phones.push((*kind, restore_zero(p)));
+                }
+                if noted {
+                    whose.push(v.to_string());
                 }
             }
             Column::Email => {
@@ -376,6 +386,7 @@ pub fn contact_from_row(cols: &[Option<Column>], cells: &[&str]) -> Result<NewCo
             }
         }
     }
+    notes.append(&mut whose);
     c.note = notes.join("\n");
     // Next to a given-name column, 이름 is the whole name, 김진 too. Without
     // one, 유 and 유진 are 유유진: given names of two syllables are far more
