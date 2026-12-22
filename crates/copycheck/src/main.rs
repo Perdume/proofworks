@@ -35,8 +35,8 @@ copycheck: 과제 서로 베낀 곳 찾기. 학생 과제 파일끼리 같은 �
   --keep-case        A와 a를 다르게 봄
   --keep-width       전각 Ａ와 A를 다르게 봄
   --xlsx 파일        짝, 같은 구간, 과제 파일 목록을 엑셀 파일로 씀
-  --json             결과를 JSON 한 줄로 씀: input(파일), ok(짝도, 똑같은 파일도, 다 읽지 못한
-                     파일도 없음),
+  --json             결과를 JSON 한 줄로 씀: input(파일), ok(짝도, 여러 파일에 함께 있는 글도,
+                     똑같은 파일도, 다 읽지 못한 파일도 없음),
                      findings(통째로 똑같은 파일 묶음마다 copycheck/same-file, 여러 파일에 함께
                      있는 글마다 copycheck/common-passage, 짝마다 copycheck/shared-passage, 다른
                      글을 거친 짝은 copycheck/shared-via-other, 읽지 못한 파일마다
