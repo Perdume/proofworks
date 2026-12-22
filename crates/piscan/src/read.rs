@@ -130,7 +130,16 @@ fn text(name: &str, bytes: &[u8], s: &Settings) -> FileReport {
         return FileReport::unread("other", Why::NotDocument, "");
     }
     let (det, dec) = hanenc::detect::decode_auto(bytes);
-    let utf16 = matches!(det.encoding, hanenc::Encoding::Utf16Le | hanenc::Encoding::Utf16Be);
+    let (encoding, dec) = match det.alternative {
+        // the bytes of full-width digits by themselves also spell rare hangul
+        Some(hanenc::Encoding::Utf8) if det.encoding == hanenc::Encoding::Cp949 => {
+            let u = hanenc::decode_as(bytes, hanenc::Encoding::Utf8);
+            let digits = u.errors == 0 && u.text.contains(|c| matches!(c, '０'..='９'));
+            if digits { (hanenc::Encoding::Utf8, u) } else { (det.encoding, dec) }
+        }
+        _ => (det.encoding, dec),
+    };
+    let utf16 = matches!(encoding, hanenc::Encoding::Utf16Le | hanenc::Encoding::Utf16Be);
     if !utf16 && bytes.contains(&0) {
         return FileReport::unread("other", Why::NotDocument, "");
     }
@@ -142,12 +151,14 @@ fn text(name: &str, bytes: &[u8], s: &Settings) -> FileReport {
     let t = dec.text.strip_prefix('\u{feff}').unwrap_or(&dec.text);
     let e = ext(name);
     let first = t.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
+    // JSON and markup have commas and such words in their first line too
     let header_row = (first.contains('\t') || first.contains(','))
+        && !first.trim_start().starts_with(['{', '[', '<'])
         && first.split(['\t', ',']).any(|c| kpii::header_kind(c.trim().trim_matches('"')).is_some());
     let table = matches!(e.as_str(), "csv" | "tsv") || header_row;
     let mut r = FileReport::new(if table { "csv" } else { "txt" });
-    if !matches!(det.encoding, hanenc::Encoding::Ascii | hanenc::Encoding::Utf8) {
-        r.notes.push(format!("{} 글자 형식으로 읽었어요", det.encoding.name()));
+    if !matches!(encoding, hanenc::Encoding::Ascii | hanenc::Encoding::Utf8) {
+        r.notes.push(format!("{} 글자 형식으로 읽었어요", encoding.name()));
     }
     let mut c = Collector::new(s);
     if table {

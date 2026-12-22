@@ -74,7 +74,7 @@ pub fn kinds_of(kinds: &[Kind]) -> KindSet {
 pub enum Tier {
     /// The digits fit, but nothing else says what they are.
     Check,
-    /// Written with a separator, or under a column header that names it.
+    /// Written with a hyphen, or under a column header that names it.
     Sure,
 }
 
@@ -349,6 +349,11 @@ pub(crate) struct Collector {
     pub(crate) chars: usize,
 }
 
+/// A mark that takes no room: zero-width spaces, direction marks, byte order mark.
+fn is_unseen(c: char) -> bool {
+    matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
+}
+
 /// The value that identifies a find within a file: digits for numbers,
 /// lower case for e-mail addresses.
 fn key(kind: Kind, value: &str) -> String {
@@ -357,7 +362,11 @@ fn key(kind: Kind, value: &str) -> String {
         Kind::Passport | Kind::Plate | Kind::Address | Kind::Name => {
             value.chars().filter(|c| !c.is_whitespace() && *c != '-').collect()
         }
-        _ => value.chars().filter(char::is_ascii_digit).collect(),
+        _ => value
+            .chars()
+            .map(|c| if matches!(c, '０'..='９') { char::from_u32(c as u32 - 0xFEE0).unwrap_or(c) } else { c })
+            .filter(char::is_ascii_digit)
+            .collect(),
     }
 }
 
@@ -370,13 +379,12 @@ impl Collector {
     fn add(&mut self, f: &Finding, value: &str, header: Option<Kind>, place: &dyn Fn() -> String) {
         let tier = match f.kind {
             Kind::Rrn | Kind::Frn => {
-                let separated = value.chars().any(|c| !c.is_ascii_digit());
+                let apart = |c: char| !c.is_numeric() && !is_unseen(c);
+                // a space or a dot stands between a date and an amount too
+                let hyphen = value.chars().any(|c| apart(c) && !c.is_whitespace() && !matches!(c, '.' | '．'));
                 let column = matches!(header, Some(Kind::Rrn | Kind::Frn));
-                if separated || column || matches!(f.reason, Reason::Header | Reason::ExcelZero) {
-                    Tier::Sure
-                } else {
-                    Tier::Check
-                }
+                let backed = f.confidence == Confidence::High && value.contains(apart);
+                if hyphen || column || backed || f.reason == Reason::ExcelZero { Tier::Sure } else { Tier::Check }
             }
             k => {
                 if f.confidence == Confidence::High || header == Some(k) {
@@ -401,7 +409,7 @@ impl Collector {
         self.hits.push(Hit {
             kind: f.kind,
             tier,
-            masked: kpii::mask_one(f.kind, value, detail, kpii::Style::Partial),
+            masked: kpii::mask_one(f.kind, value, detail, kpii::Style::Partial).replace(char::is_control, " "),
             place: place(),
             reason: f.reason,
             count: 1,
@@ -430,8 +438,8 @@ impl Collector {
                     continue;
                 }
                 self.chars += cell.chars().count();
-                let beside = Label::beside(cell, left);
-                left = cell;
+                let before = std::mem::replace(&mut left, cell);
+                let beside = Label::beside(cell, before);
                 let column = if named { &none } else { heads.names.get(ci).unwrap_or(&none) };
                 let head = match &beside {
                     Some(l) if matches!(l.kind, Some(Kind::Rrn | Kind::Frn)) || !column.names => l,
@@ -442,6 +450,22 @@ impl Collector {
                 for f in kpii::scan_cell(cell, &head.text, &self.opts) {
                     let v = &cell[f.start..f.end];
                     self.add(&f, v, head.kind, &|| place(ri, ci));
+                }
+                if let Some(n) = Halves::at(row, ci) {
+                    let of = |i: usize| heads.names.get(i).unwrap_or(&none);
+                    // the second half has the first one's name, its own, or none; under any
+                    // other it is a value of that column (`접수일 | 금액`)
+                    let label = Some(Label::new(before)).filter(Label::person).or_else(|| {
+                        let alone = of(n.second).text.is_empty() || of(n.second).person();
+                        [of(ci), of(n.second)].into_iter().find(|l| l.person() && alone).cloned()
+                    });
+                    let text = label.as_ref().map_or("", |l| &l.text);
+                    for f in kpii::scan_cell(&n.number, text, &self.opts) {
+                        // without a name the hyphen's cell and the check digit have to say it
+                        if label.is_some() || (n.hyphen && f.confidence == Confidence::High) {
+                            self.add(&f, &n.number[f.start..f.end], Some(f.kind), &|| place(ri, ci));
+                        }
+                    }
                 }
             }
         }
@@ -472,6 +496,11 @@ impl Label {
         Label { text: text.to_string(), kind, names }
     }
 
+    /// A resident registration number stands here, or a half of one (`뒷자리`).
+    fn person(&self) -> bool {
+        matches!(self.kind, Some(Kind::Rrn | Kind::Frn)) || self.text.contains("뒷자리")
+    }
+
     /// The label to the left of a number, when the cell there is one.
     fn beside(cell: &str, left: &str) -> Option<Label> {
         let number = cell.chars().filter(|c| c.is_numeric()).count() >= 7;
@@ -479,6 +508,67 @@ impl Label {
             return None;
         }
         Some(Label::new(left)).filter(|l| l.names)
+    }
+}
+
+/// A registration number in cells beside one another: its halves, with or without a cell for
+/// the hyphen, or a box for each digit.
+struct Halves {
+    /// The number, with a hyphen.
+    number: String,
+    /// The column its second half begins in.
+    second: usize,
+    /// The hyphen has a cell.
+    hyphen: bool,
+}
+
+impl Halves {
+    fn at(row: &[String], first: usize) -> Option<Halves> {
+        let mut number = String::new();
+        let (mut cells, mut empty) = (0, 0);
+        let (mut second, mut hyphen) = (None, false);
+        for (i, cell) in row.iter().enumerate().skip(first) {
+            let c = cell.trim();
+            if c.is_empty() {
+                // merged cells leave empty ones behind
+                empty += 1;
+                if empty > 2 {
+                    return None;
+                }
+                continue;
+            }
+            empty = 0;
+            let dash = matches!(c, "-" | "–" | "—" | "−" | "‑" | "－" | "ㅡ");
+            if !dash && !(c.len() <= 7 && c.bytes().all(|b| b.is_ascii_digit())) {
+                return None;
+            }
+            // a sheet of numbers drops the zeros a birth date begins with
+            if (dash || c.len() == 7) && cells == 1 && (3..6).contains(&number.len()) {
+                number.insert_str(0, &"000"[..6 - number.len()]);
+            }
+            if number.len() == 6 {
+                second = second.or(Some(i)).filter(|_| !dash);
+            }
+            if dash {
+                if number.len() != 6 || hyphen {
+                    return None;
+                }
+                hyphen = true;
+                continue;
+            }
+            number.push_str(c);
+            cells += 1;
+            match number.len() {
+                13 => {
+                    number.insert(6, '-');
+                    return Some(Halves { number, second: second?, hyphen });
+                }
+                14.. => return None,
+                7.. if second.is_none() => return None,
+                _ => {}
+            }
+        }
+        None
     }
 }
 

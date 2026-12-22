@@ -64,6 +64,73 @@ fn both(rows: &[Vec<&str>]) -> [(&'static str, piscan::FileReport); 2] {
 }
 
 #[test]
+fn numbers_as_people_type_them() {
+    let n = rrn("900101123456");
+    let (front, back) = n.split_once('-').unwrap();
+    let wide: String =
+        n.chars().map(|c| if c == '-' { '－' } else { char::from_u32(c as u32 + 0xFEE0).unwrap() }).collect();
+    // en dash, non-breaking hyphen, minus, soft hyphen, spaces around, a line broken after the hyphen
+    for sep in ["–", "‑", "−", "\u{ad}", " - ", "-\n"] {
+        let typed = format!("{front}{sep}{back}");
+        let r = scan("메모.txt", format!("김민준 {typed}\n").as_bytes());
+        assert_eq!(rrns(&r), (1, 0), "{typed:?} in text: {r:?}");
+        assert!(!r.hits[0].masked.contains(['\n', '\r', '\t']), "{:?}", r.hits[0].masked);
+        for (kind, r) in both(&[vec!["이름", "비고"], vec!["김민준", &typed]]) {
+            assert_eq!(rrns(&r), (1, 0), "{typed:?} in {kind}: {r:?}");
+        }
+    }
+    assert_eq!(rrns(&scan("메모.txt", wide.as_bytes())), (1, 0));
+    // one value, however it is written
+    let r = scan("메모.txt", format!("{n}\n{wide}\n{front}–{back}\n{front}{back}\n").as_bytes());
+    assert_eq!((rrns(&r), r.hits[0].count), ((1, 0), 4), "{r:?}");
+    // a date beside an amount has the same digits: only a hyphen or a label makes it sure
+    let r = scan("입금.txt", "입금 260315 1500000\n".as_bytes());
+    assert_eq!(rrns(&r), (0, 1), "{r:?}");
+    let r = scan("입금.txt", "주민번호 260315 1500000\n".as_bytes());
+    assert_eq!(rrns(&r), (1, 0), "{r:?}");
+}
+
+#[test]
+fn numbers_split_over_cells() {
+    let n = rrn("900101123456");
+    let (front, back) = n.split_once('-').unwrap();
+    let young = rrn("050101301234"); // a sheet of numbers shows 050101 as 50101
+    let (yf, yb) = young.split_once('-').unwrap();
+    let yf = yf.trim_start_matches('0');
+    let boxes: Vec<String> = n.chars().map(String::from).collect();
+    let boxes: Vec<&str> = boxes.iter().map(String::as_str).collect();
+    let digits = [&boxes[..6], &boxes[7..]].concat();
+    let sheets = [
+        vec![vec!["이름", "주민등록번호", ""], vec!["김민준", front, back]],
+        vec![vec!["이름", "주민등록번호", "", ""], vec!["김민준", front, "-", back]],
+        vec![vec!["이름", "주민번호 앞자리", "주민번호 뒷자리"], vec!["김민준", front, back]],
+        vec![vec!["이름", "주민등록번호", ""], vec!["김민준", yf, yb]],
+        vec![vec!["이름", "비고"], vec!["김민준", "주민등록번호", front, back]],
+        vec![vec!["이름", "비고"], vec!["김민준", "", front, "-", back]],
+        // a box for each digit, beside the label and under it
+        vec![[&["주민등록번호"], &boxes[..]].concat()],
+        vec![[&["이름", "주민등록번호"], &[""; 13][..]].concat(), [&["김민준"], &boxes[..]].concat()],
+    ];
+    for rows in &sheets {
+        for (kind, r) in both(rows) {
+            assert_eq!(rrns(&r), (1, 0), "{rows:?} in {kind}: {r:?}");
+        }
+    }
+    let r = scan("명단.xlsx", &sheet(&sheets[0]));
+    assert_eq!(r.hits[0].place, "명단 B2");
+    // a date and an amount, the same beside a number, a digit a column
+    for (rows, want) in [
+        (vec![vec!["입금일", "금액"], vec!["260315", "1500000"]], 0),
+        (vec![vec!["이름", "주민등록번호", "접수일", "금액"], vec!["김민준", &n, "260315", "1500000"]], 1),
+        (vec![vec!["1반", "2반", "3반"], digits.clone()], 0),
+    ] {
+        for (kind, r) in both(&rows) {
+            assert_eq!(r.counts(), (want, 0), "{rows:?} in {kind}: {r:?}");
+        }
+    }
+}
+
+#[test]
 fn titles_above_the_header() {
     // twelve digits (the sheet dropped the zero): only the column's name says what they are
     let young = bare("050101301234");
@@ -117,6 +184,19 @@ fn titles_above_the_header() {
         for (kind, r) in both(&rows) {
             assert_eq!(rrns(&r), (1, 0), "{rows:?} in {kind}: {r:?}");
         }
+    }
+}
+
+#[test]
+fn text_that_is_no_table() {
+    let (a, b) = (rrn("900101123456"), rrn("830512123456"));
+    // the first line has commas and a column's name in it, and is no header
+    let json = format!(r#"[{{"name":"김민준","rrn":"{a}"}},{{"name":"이서연","rrn":"{b}"}}]"#);
+    let lines = format!("{{\"name\":\"김민준\",\"rrn\":\"{a}\"}}\n{{\"name\":\"이서연\",\"rrn\":\"{b}\"}}\n");
+    let memo = format!("이름, 연락처 정리한 메모\n\"김민준\" {a}\n이서연 {b}\n");
+    for (name, t) in [("명단.json", &json), ("명단.jsonl", &lines), ("메모.txt", &memo)] {
+        let r = scan(name, t.as_bytes());
+        assert_eq!(rrns(&r), (2, 0), "{t}: {r:?}");
     }
 }
 
