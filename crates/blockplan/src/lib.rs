@@ -10,8 +10,9 @@
 //!   it (a column per course with marks, course names in the cells, or a row per choice);
 //! - [`project`] drafts the settings (blocks, rooms, section sizes) as a `blockmodel` model
 //!   with names and a title;
-//! - [`solve`] runs the engine's weighted MaxSAT with `satkit`, then re-solves parts of the
-//!   best plan (large-neighbourhood search), and proves what it can about the minimum;
+//! - [`solve`] runs the engine's weighted MaxSAT with `satkit` from a [`first`] plan made
+//!   in a moment, then re-solves parts of the best plan (large-neighbourhood search), and
+//!   proves what it can about the minimum;
 //! - [`explain`] says why each left-out choice is left out and what could change, for the
 //!   talk with the student;
 //! - [`whatif`] tries one change of the settings at a time (one more section, one more
@@ -39,6 +40,7 @@
 pub mod exam;
 pub mod explain;
 pub mod export;
+pub mod first;
 pub mod import;
 pub mod keep;
 pub mod ops;

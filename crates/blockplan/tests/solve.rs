@@ -7,6 +7,7 @@ mod common;
 use std::time::Instant;
 
 use blockmodel::{Model, check};
+use blockplan::first::first_plan;
 use blockplan::solve::{SolveOptions, Solved, Status, solve, to_satkit};
 use common::*;
 use satkit::maxsat::{self, Hooks, Options};
@@ -77,12 +78,14 @@ fn full() -> bool {
 fn tight_case() {
     // As many blocks as choices: every student's courses must use every block. Plain linear
     // search with 20% more budget leaves 25 out (measured; `verify-full` runs it again).
+    // Starting from the first plan this school ends at 13 (9 before it); on eight other such
+    // schools the first plan gives 105 left out in all against 118 (measured).
     let p = project_for(&kids(12, 240, 5), 5, 10);
     let (s, seen) = run(&p.model, polls(4_000));
     sound(&p.model, &s, &seen);
     assert!(s.steps > 0, "re-solving steps ran");
     println!("tight 240x5 in 5 blocks, 4,000 polls: {} left out after {} steps", s.cost.unwrap(), s.steps);
-    assert!(s.cost.unwrap() <= 12, "{}", s.cost.unwrap());
+    assert!(s.cost.unwrap() <= 13, "{}", s.cost.unwrap());
     if full() {
         let lin = plain(&p.model, 4_800).unwrap();
         println!("  plain linear search, 4,800 polls: {lin} left out");
@@ -244,11 +247,70 @@ fn contradicting_settings_have_no_plan() {
 }
 
 #[test]
-fn nothing_found_in_no_time() {
+fn first_plan_in_no_time() {
+    // No time to search: the first plan, made without search, is the answer.
     let p = project_for(&kids(15, 240, 5), 5, 10);
+    let first = first_plan(&p.model).unwrap();
     let (s, seen) = run(&p.model, polls(1));
+    assert_eq!(s.status, Status::Best);
+    assert_eq!(seen, [first.dropped.len() as u64]);
+    assert_eq!(s.plan.as_ref(), Some(&first));
+    sound(&p.model, &s, &seen);
+}
+
+#[test]
+fn nothing_found_in_no_time() {
+    // Sizes the first plan cannot meet (C2 opens with its 3 takers in one block only if C0,
+    // C1 and C3 make room), and no time to search.
+    let m = model(
+        r#"{"blocks":[{"id":"A","rooms":3},{"id":"B","rooms":1}],
+        "courses":[{"id":"C0","min":1,"max":5,"sections":1},{"id":"C1","min":1,"max":4,"sections":1},
+        {"id":"C2","min":3,"max":6,"sections":1},{"id":"C3","min":2,"max":3,"sections":{"min":1,"max":2}}],
+        "students":[{"id":"S0","courses":["C0","C1","C2","C3"]},{"id":"S1","courses":["C0","C1","C2","C3"]},
+        {"id":"S2","courses":["C1"]},{"id":"S3","courses":["C3"]},{"id":"S4","courses":["C0","C2"]}]}"#,
+    );
+    assert!(first_plan(&m).is_none());
+    let (s, seen) = run(&m, polls(1));
     assert_eq!(s.status, Status::NotFound);
     assert!(s.plan.is_none() && seen.is_empty());
+    // with time, the search finds one
+    let (s, seen) = run(&m, polls(2_000));
+    sound(&m, &s, &seen);
+}
+
+/// The first plan on made-up schools (a spare block, as many blocks as choices, special
+/// rooms, teachers with loads, an `apart` rule): the checker accepts it, the search reports
+/// it first and ends no worse.
+#[test]
+fn first_plan_starts_the_search() {
+    let spare = project_for(&kids(11, 240, 5), 6, 10).model;
+    let tight = project_for(&kids(12, 240, 5), 5, 10).model;
+    let mut rules = spare.clone();
+    let idx = |m: &Model, names: &[&str]| -> Vec<usize> {
+        let mut v: Vec<usize> = names.iter().map(|n| m.course_index(n).unwrap()).collect();
+        v.sort_unstable();
+        v
+    };
+    let science = idx(&rules, &["물리학", "화학", "생명과학", "지구과학"]);
+    rules.rules.push(blockmodel::Rule::Rooms { name: String::from("과학실"), courses: science, rooms: 2 });
+    rules.rules.push(blockmodel::Rule::Apart(idx(&rules, &["경제", "프로그래밍"])));
+    for (k, c) in (0..rules.courses.len()).enumerate() {
+        let max = rules.courses[c].max_sections.div_ceil(2).max(1);
+        rules.teachers.push(blockmodel::Teacher { id: format!("교사{k}a"), courses: vec![c], max: Some(max) });
+        let mut two = vec![c, (c + 1) % rules.courses.len()];
+        two.sort_unstable();
+        rules.teachers.push(blockmodel::Teacher { id: format!("교사{k}b"), courses: two, max: Some(max) });
+    }
+    rules.validate().unwrap();
+    for (name, m) in [("spare block", &spare), ("tight", &tight), ("labs, apart, teachers", &rules)] {
+        let first = first_plan(m).unwrap_or_else(|| panic!("{name}: no first plan"));
+        let r = check(m, &first).unwrap();
+        assert!(r.feasible(), "{name}: {:?}", r.violations);
+        let (s, seen) = run(m, polls(2_000));
+        sound(m, &s, &seen);
+        assert_eq!(seen[0], r.cost, "{name}: the first plan is reported first");
+        println!("first plan, {name}: {} left out, {} after the search", r.cost, s.cost.unwrap());
+    }
 }
 
 #[test]

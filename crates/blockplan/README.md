@@ -101,9 +101,21 @@ courses of one kind; the old blocks' classroom count stays when they all had the
 
 ## How it solves
 
+0. **A first plan, without search** ([`first`](src/first.rs), a few milliseconds): each
+   course's sections spread over the blocks where its students clash least (its fewest
+   sections first, within classrooms, special rooms, `apart`, teachers one section a block
+   within their loads), each student matched to the sections of their courses, sections too
+   small closed. The search starts from it, and it is the answer when there is no time to
+   search. Without it the solver's first answer left every choice out, and the bound the
+   linear search tightens (a totalizer as large as that count) took much of the memory: the
+   page's engine on made-up schools of 400 students with 7 choices in 7 blocks went from
+   11.8 s and 1,067 MB to the optimum to 5.2 s and 396 MB, and 500 students with 8 choices in
+   8 blocks from 37 s and 2,098 MB to 14 s and 851 MB (350 students with 6 choices in 7
+   blocks: 1.3 s, 347 MB). The search's re-solving steps no longer copy the formula either
+   (the pins come off after each solve).
 1. **Linear MaxSAT search** on the whole school until it proves the optimum, stops improving
    for 15% of the time, or half the time is gone. With a spare block this is usually the end:
-   240 students, 5 choices, 6 blocks solve to 0 left out, proven, in about 1.3 s.
+   240 students, 5 choices, 6 blocks solve to 0 left out, proven, in about 0.3 s.
 2. **Large-neighbourhood steps** on the best plan. A step keeps the sections of every course
    but two or three (the course of a left-out choice and the same student's other courses,
    which are what stands in its way; more when steps keep proving nothing better exists) and
@@ -123,18 +135,19 @@ Before solving, [`blockmodel::bound`](../blockmodel) gives reasons a person can 
 모두 32개라 반은 32개까지인데, 신청 인원대로 열려면 반이 34개 필요해요. 반 2개를 줄이면 가장 적게
 빠지는 경우에도 3명이 빠져요"). Their count is where the search starts its lower bound, so a plan
 that reaches it ends the search as proven: the page's example school (192 students, 4 of 16
-courses, 4 blocks of 8 rooms) reaches 3 and stops in about 11 s of its 30.
+courses, 4 blocks of 8 rooms) reaches 3 and stops in about 8 s of its 30 (11 s before the
+first plan).
 
 Thirty seconds on one core, made-up schools (20 electives, half the students leaning to
 science and half to social studies, sections of 5 to 28, 10 rooms per block):
 
 | school | choices | blockplan | plain linear search |
 |---|---|---|---|
-| 240 students, 5 choices, 6 blocks | 1,200 | 0 left out (proven in 1.5 s) | 0 (proven) |
+| 240 students, 5 choices, 6 blocks | 1,200 | 0 left out (proven in 0.3 s) | 0 (proven) |
 | 240 students, 5 choices, 5 blocks | 1,200 | 22 left out (at least 20) | 38 |
-| 240 students, 6 choices, 6 blocks | 1,440 | 1 left out (proven in 14 s) | 1 |
-| 300 students, 4 choices, 4 blocks | 1,200 | 131 to 150 left out (at least 123) | 175 |
-| 60 students, 5 choices, 5 blocks | 300 | 46 left out (at least 7) | 53 |
+| 240 students, 6 choices, 6 blocks | 1,440 | 1 left out (proven in 8 s) | 1 |
+| 300 students, 4 choices, 4 blocks | 1,200 | 136 to 142 left out (at least 123) | 175 |
+| 60 students, 5 choices, 5 blocks | 300 | 47 left out (at least 7) | 53 |
 
 With as many blocks as choices every student's courses must use every block, which is why
 those rows leave choices out; a school usually adds a block or offers courses in fixed
@@ -142,10 +155,12 @@ groups (a course's allowed blocks). The "at least" of the 5-block and 4-block ro
 rooms reason, known before the search (50 rooms for the 55 sections the takers need, 40 for
 53), and the 6-choice row is proven when the search reaches the same reason's 1 (60 rooms
 for 61 sections); the 60-student row's 7 is the core-guided search's. The 300-student row
-moves with the clock: five runs gave 131, 131, 147, 147 and 150. On the 60-student school a
-separate annealing search over where each section goes, ignoring section sizes, finds 44 at
-best. Another 240-student school with 5 blocks reaches 8 to 10 in 30 s (16 to 19 without
-the hint).
+moves with the clock: four runs gave 136, 138, 142 and 142 (131 to 150 before the first
+plan). On the 60-student school a separate annealing search over where each section goes,
+ignoring section sizes, finds 44 at best. Another 240-student school with 5 blocks reaches 9
+in 30 s (8 to 10 before the first plan, 16 to 19 without the hint); with the same
+deterministic budget, eight more such schools leave 105 out in all from the first plan and
+118 without it (better on five, worse on one).
 
 ## Why a choice is left out
 
@@ -547,10 +562,11 @@ not limit), so an edit of `max`, of the blocks or of the students is followed.
 ## Gates
 
 `make verify.blockplan` (about a minute on 4 vCPU): import of every shape and file kind,
-solving (every plan checked by the engine's checker; proven optimum with a spare block; the
-tight case at most 12 left out with a fixed budget where plain linear search leaves 25; the
+solving (every plan checked by the engine's checker; the first plan accepted by it and
+reported first, with labs, `apart` and teachers too; proven optimum with a spare block; the
+tight case at most 13 left out with a fixed budget where plain linear search leaves 25; the
 same budget gives the same plan; the time limit; a start plan is the floor and keeps a fixed
-course; relaxed, no plan, nothing found), every
+course; no time: the first plan, or nothing found when there is none; relaxed, no plan), every
 reason, what one change would buy (the small schools word for word; on the 180-student school
 every change's edit gives the settings it was solved with, the plan on screen fits them
 leaving out as many, every plan passes the checker, a plan that does not need its change

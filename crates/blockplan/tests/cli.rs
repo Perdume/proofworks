@@ -489,7 +489,8 @@ fn cli() {
     assert_eq!(run(&["exam-solve", &p("exam.json"), "--days", "3"]).status.code(), Some(2));
     assert_eq!(run(&["exam-bound", &p("exam.json"), "--common", "문학"]).status.code(), Some(2));
 
-    // Too few blocks: choices left out (exit 1), each a finding; no time at all: exit 3.
+    // Too few blocks: choices left out (exit 1), each a finding; no time at all: the first
+    // plan, made without search (exit 1), or with none, exit 3.
     let o = run(&["import", &p("신청.csv"), "--blocks", "4", "-o", &p("four.json")]);
     assert!(o.status.success());
     let o = run(&["bound", &p("four.json")]);
@@ -500,8 +501,21 @@ fn cli() {
     let Some(Value::Arr(fs)) = j.get("findings") else { panic!() };
     assert!(fs.len() >= 240, "every student has five choices and four blocks: {}", fs.len());
     assert!(fs.iter().all(|f| f.get("rule") == Some(&json::s("blockplan/left-out"))));
-    let o = run(&["solve", &p("four.json"), "--polls", "1"]);
-    assert_eq!(o.status.code(), Some(3));
+    let o = run(&["solve", &p("four.json"), "--polls", "1", "--json"]);
+    assert_eq!(o.status.code(), Some(1));
+    // (it leaves out one choice of each student, which the bound says no plan beats)
+    assert_eq!(line(&o).get("status"), Some(&json::s("optimal")));
+    std::fs::write(
+        p("sizes.json"),
+        r#"{"blocks":[{"id":"A","rooms":3},{"id":"B","rooms":1}],
+        "courses":[{"id":"C0","min":1,"max":5,"sections":1},{"id":"C1","min":1,"max":4,"sections":1},
+        {"id":"C2","min":3,"max":6,"sections":1},{"id":"C3","min":2,"max":3,"sections":{"min":1,"max":2}}],
+        "students":[{"id":"S0","courses":["C0","C1","C2","C3"]},{"id":"S1","courses":["C0","C1","C2","C3"]},
+        {"id":"S2","courses":["C1"]},{"id":"S3","courses":["C3"]},{"id":"S4","courses":["C0","C2"]}]}"#,
+    )
+    .unwrap();
+    let o = run(&["solve", &p("sizes.json"), "--polls", "1"]);
+    assert_eq!(o.status.code(), Some(3), "{}", out(&o));
 
     // What one change would buy: X's one section of 10 leaves 5 of its 15 out; a second
     // section needs a classroom where Y is not (the five take Y), one more seat takes one.

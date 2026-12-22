@@ -1,14 +1,19 @@
 //! Solving a project: `blockmodel`'s weighted MaxSAT with `satkit`, then large-neighbourhood
 //! steps that re-solve part of the best plan.
 //!
+//! The search starts from a [`crate::first`] plan made without search, so its first answer
+//! is that plan's count, not every choice left out.
+//!
 //! Measured on made-up schools of 240 students with as many blocks as choices (the tight
 //! case, where every student's courses must use every block), thirty seconds of plain
-//! linear search leave 38 choices out where these steps leave 22, and 8 to 10 on another
-//! school (16 to 19 without starting each step from the best plan). With a spare block the
-//! same schools solve to 0 in under 2 seconds, proven.
+//! linear search leave 38 choices out where these steps leave 22, and 9 on another school
+//! (16 to 19 without starting each step from the best plan). With a spare block the same
+//! schools solve to 0 in under a second, proven.
 
 use blockmodel::{Bound, Decoder, Model, Plan, Report, Wcnf, bound, check, decode, encode};
 use satkit::maxsat::{self, Algorithm, Hooks, Options, Outcome};
+
+use crate::first::first_plan;
 
 /// How long to search, and from where.
 #[derive(Clone, Debug, PartialEq)]
@@ -120,7 +125,8 @@ pub fn to_satkit(w: &Wcnf) -> satkit::Wcnf {
 /// of choices it leaves out. Fails only when the model is invalid or too large to encode
 /// (the message says which, in Korean).
 ///
-/// The time is shared by:
+/// The search begins from `opts.start` when it fits, else from the [`first_plan`] when
+/// there is one (reported as the first plan found). The time is shared by:
 /// 1. linear MaxSAT search on the whole school, until it proves the optimum, stops
 ///    improving, or half the time is gone;
 /// 2. large-neighbourhood steps on the best plan: keep the sections of every course but two
@@ -147,15 +153,22 @@ pub fn solve(
     let (w, dec) = encode(m).map_err(|e| e.msg)?;
     let size = (w.num_vars, w.hard.len(), w.soft.len());
     let mut run = Run::new(m, &w, &dec, b.drops, opts.polls);
+    drop(w); // the run has its own copy; one less in memory while it searches
     if let Some(p) = &opts.start {
         run.start_from(p, progress);
     }
+    if run.started.is_none() {
+        if let Some(p) = first_plan(m) {
+            run.pin(&p, progress);
+        }
+    }
     let first = run.go(t0, t0 + limit_ms, now, progress);
-    let strict_failed = matches!(first, Outcome::HardUnsat | Outcome::Unknown);
+    // stopped before the search found anything: the first plan, if there is one, is the answer
+    let strict_failed = first == Outcome::HardUnsat || (first == Outcome::Unknown && run.plan.is_none());
     if !strict_failed || m.allow_drop {
         let status = match first {
             Outcome::HardUnsat => Status::NoPlan,
-            Outcome::Unknown => Status::NotFound,
+            Outcome::Unknown if run.plan.is_none() => Status::NotFound,
             _ if run.cost <= run.lb => Status::Optimal,
             _ => Status::Best,
         };
@@ -166,17 +179,26 @@ pub fn solve(
     let mut relaxed = m.clone();
     relaxed.allow_drop = true;
     let b2 = bound(&relaxed).map_err(|e| e.to_string())?;
+    // the first run's formula goes before the second is made
+    let (improvements, steps, started) = (run.improvements, run.steps, run.started);
+    drop(run);
     let (w2, dec2) = encode(&relaxed).map_err(|e| e.msg)?;
     let proven = first == Outcome::HardUnsat;
     let mut run2 = Run::new(&relaxed, &w2, &dec2, if proven { b2.drops.max(1) } else { b2.drops }, opts.polls);
+    drop(w2);
     if let Some(p) = &opts.start {
         run2.start_from(p, progress);
+    }
+    if run2.started.is_none() {
+        if let Some(p) = first_plan(&relaxed) {
+            run2.pin(&p, progress);
+        }
     }
     let t1 = now();
     let second = run2.go(t1, (t0 + limit_ms).max(t1 + 0.3 * limit_ms), now, progress);
     let status = match second {
         Outcome::HardUnsat => Status::NoPlan,
-        Outcome::Unknown => Status::NotFound,
+        Outcome::Unknown if run2.plan.is_none() => Status::NotFound,
         _ if run2.cost == 0 => Status::Optimal,
         _ if proven => Status::Relaxed,
         _ => Status::Best,
@@ -185,16 +207,15 @@ pub fn solve(
     // A plan leaving nothing out answers the project as given.
     let model = if status == Status::Optimal { m.clone() } else { relaxed.clone() };
     let mut out = run2.finish(status, model, b2, size, el);
-    out.improvements += run.improvements;
-    out.steps += run.steps;
-    out.started = out.started.or(run.started);
+    out.improvements += improvements;
+    out.steps += steps;
+    out.started = out.started.or(started);
     Ok(out)
 }
 
 /// One search over one encoding.
 struct Run<'a> {
     m: &'a Model,
-    w: &'a Wcnf,
     dec: &'a Decoder,
     base: satkit::Wcnf,
     budget: Option<u64>,
@@ -208,10 +229,10 @@ struct Run<'a> {
 }
 
 impl<'a> Run<'a> {
-    fn new(m: &'a Model, w: &'a Wcnf, dec: &'a Decoder, lb: u64, budget: Option<u64>) -> Self {
+    /// A search over `w`, which it copies: the caller may drop it.
+    fn new(m: &'a Model, w: &Wcnf, dec: &'a Decoder, lb: u64, budget: Option<u64>) -> Self {
         Run {
             m,
-            w,
             dec,
             base: to_satkit(w),
             budget,
@@ -225,13 +246,23 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Begin with the caller's `plan` ([`Run::pin`]), and say so in the answer.
+    fn start_from(&mut self, plan: &Plan, progress: &mut dyn FnMut(u64, &Plan)) -> bool {
+        let ok = self.pin(plan, progress);
+        if ok {
+            self.started = Some(self.cost);
+        }
+        ok
+    }
+
     /// Begin with `plan`: pin its sections, places and left-out choices, let the solver
     /// fill in the rest (teachers, counters) within a small budget, and keep the result if
     /// the checker agrees. Every later search starts from it.
-    fn start_from(&mut self, plan: &Plan, progress: &mut dyn FnMut(u64, &Plan)) -> bool {
-        let mut sub = self.base.clone();
+    fn pin(&mut self, plan: &Plan, progress: &mut dyn FnMut(u64, &Plan)) -> bool {
+        // the pins go on the formula for this one solve and come off after it
+        let n = self.base.hard.len();
         for p in pins_plan(self.m, self.dec, plan) {
-            sub.add_hard(&satkit::lits(&[p]));
+            self.base.add_hard(&satkit::lits(&[p]));
         }
         let mut polls = 0u64;
         let mut stop = || {
@@ -239,12 +270,9 @@ impl<'a> Run<'a> {
             polls >= 200
         };
         let o = Options { algorithm: Algorithm::Linear, ..Options::default() };
-        let r = maxsat::solve(&sub, &o, &mut Hooks { terminate: Some(&mut stop), improved: None });
-        let ok = matches!(r.outcome, Outcome::Optimum | Outcome::Feasible) && self.offer(&r.model, progress);
-        if ok {
-            self.started = Some(self.cost);
-        }
-        ok
+        let r = maxsat::solve(&self.base, &o, &mut Hooks { terminate: Some(&mut stop), improved: None });
+        self.base.hard.truncate(n);
+        matches!(r.outcome, Outcome::Optimum | Outcome::Feasible) && self.offer(&r.model, progress)
     }
 
     /// Keep `bits` if the checker agrees they leave fewer choices out.
@@ -254,7 +282,11 @@ impl<'a> Run<'a> {
         if !rep.feasible() || rep.cost >= self.cost {
             return false;
         }
-        debug_assert_eq!(self.w.cost(bits), Some(rep.cost), "solver cost differs from the checker's");
+        // (during the first phase the formula is lent to the solver and empty here)
+        debug_assert!(
+            self.base.hard.is_empty() || self.base.cost(bits) == Some(rep.cost),
+            "solver cost differs from the checker's"
+        );
         self.cost = rep.cost;
         self.best = bits.to_vec();
         self.improvements += 1;
@@ -273,6 +305,10 @@ impl<'a> Run<'a> {
     ) -> Outcome {
         let span = (end - start).max(1.0);
         let budget = self.budget;
+        // A plan to begin from that leaves out no more than the bound: nothing to search.
+        if self.plan.is_some() && self.cost <= self.lb {
+            return Outcome::Optimum;
+        }
 
         // Phase 1: linear search on everything. The instance is lent out of `self` so the
         // improvement hook can keep each better plan as it comes.
@@ -345,9 +381,9 @@ impl<'a> Run<'a> {
                 p.extend(pins_students(self.m, self.dec, &self.best, &students));
                 p
             };
-            let mut sub = self.base.clone();
+            let n = self.base.hard.len();
             for p in &pins {
-                sub.add_hard(&satkit::lits(core::slice::from_ref(p)));
+                self.base.add_hard(&satkit::lits(core::slice::from_ref(p)));
             }
             let (mut sp, ts) = (0u64, now());
             let mut stop = || {
@@ -363,7 +399,8 @@ impl<'a> Run<'a> {
             // Start from the best plan: the first answer is as good, and the search looks
             // for better ones from there.
             let o = Options { algorithm: Algorithm::Linear, hint: self.best.clone(), ..Options::default() };
-            let r = maxsat::solve(&sub, &o, &mut Hooks { terminate: Some(&mut stop), improved: None });
+            let r = maxsat::solve(&self.base, &o, &mut Hooks { terminate: Some(&mut stop), improved: None });
+            self.base.hard.truncate(n);
             let better = matches!(r.outcome, Outcome::Optimum | Outcome::Feasible)
                 && r.cost.is_some_and(|c| c < self.cost)
                 && self.offer(&r.model, progress);
