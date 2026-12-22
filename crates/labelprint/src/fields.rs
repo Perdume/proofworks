@@ -96,45 +96,114 @@ fn squash(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace() && !matches!(c, '_' | '-' | '.' | '*' | ':' | '·')).collect::<String>().to_lowercase()
 }
 
+/// A heading without its notes in brackets (`(필수) 이름`, `주소(우편번호 포함)`).
+fn bare(h: &str) -> String {
+    let mut depth = 0;
+    h.chars()
+        .filter(|&c| {
+            depth += usize::from(matches!(c, '(' | '[' | '（'));
+            let outside = depth == 0;
+            depth -= usize::from(!outside && matches!(c, ')' | ']' | '）'));
+            outside
+        })
+        .collect()
+}
+
 /// The field a heading names, if any (`Some(None)`: a known column that is none of them,
-/// such as a phone number).
+/// such as a phone number). A Korean heading names what its last word says, the words before
+/// it say whose or which: 배송지 연락처 is a phone number, 고객 코드 a code, 수신 동의 an answer.
 fn heading_field(h: &str) -> Option<Option<Field>> {
-    let s = squash(h);
+    let name = squash(&bare(h));
+    let ends = |ws: &[&str]| ws.iter().any(|w| name.ends_with(w));
+    let is = |ws: &[&str]| ws.contains(&name.as_str());
+    let mut s = squash(h);
+    // a note, 주소(우편번호 포함), says nothing about the field; 배송지(우편번호) does
+    if !name.is_empty() && (s.contains("포함") || s.contains("제외") || s.chars().count() > 20) {
+        s = name.clone();
+    }
+    // 우편번호 및 주소: an address with its postcode
+    if ends(&["주소", "address"]) {
+        s = s.replace("우편번호", "").replace("postal", "");
+    }
     if s.is_empty() || s.chars().count() > 20 {
         return None;
     }
     let has = |ws: &[&str]| ws.iter().any(|w| s.contains(w));
-    let is = |ws: &[&str]| ws.iter().any(|w| s == *w);
-    if has(&["우편", "zip", "postcode", "postal"]) {
-        return Some(Some(Field::Postcode));
+    // a title (학부모 주소록), a word and its value (담당자: 김민준), an address nobody knows
+    let valued = bare(h).split_once([':', '：']).is_some_and(|(_, v)| !v.trim().is_empty());
+    if valued || has(&["주소록", "불명", "미상", "없음"]) {
+        return None;
     }
-    if has(&["상세주소", "나머지주소", "세부주소", "주소2", "상세", "address2", "addr2"]) || is(&["동호수"]) {
-        return Some(Some(Field::Address2));
-    }
-    if has(&["주소", "배송지", "소재지", "수령지", "address", "addr"]) || is(&["도로명", "지번"]) {
-        return Some(Some(Field::Address1));
-    }
-    if has(&["전화", "휴대", "핸드폰", "연락처", "phone", "mobile", "tel", "메일", "email", "e-mail", "번호", "학번", "생년", "비고", "메모"]) {
+    if has(&["보내는", "보내시는", "발신인", "발송인", "발송자", "송하인"]) {
         return Some(None);
     }
-    if has(&["직함", "직위", "직책", "호칭", "직급", "title", "position"]) {
-        return Some(Some(Field::Title));
-    }
-    if has(&["회사", "소속", "기관", "학교", "부서", "단체", "상호", "업체", "거래처", "company", "organization", "org", "직장"]) {
-        return Some(Some(Field::Org));
-    }
-    if has(&["이름", "성명", "성함", "받는", "수신", "수령", "수취", "고객", "회원", "학생", "보호자", "학부모", "담당자", "대표자", "name"])
-        || is(&["받으실분", "명단"])
+    let field = if has(&["우편번호", "우편코드", "zip", "postcode", "postal"]) || is(&["우편"]) {
+        Some(Field::Postcode)
+    } else if has(&[
+        "전화", "휴대", "핸드폰", "연락처", "phone", "mobile", "메일", "email", "팩스", "fax", "번호", "학번", "생년", "비고", "메모", "홈페이지", "사이트",
+        "블로그", "인터넷", "url",
+    ]) || name.starts_with("tel")
+        || ends(&["tel"])
+        || is(&["mailaddress", "웹주소", "ip주소", "ipaddress"])
     {
-        return Some(Some(Field::Name));
-    }
-    None
+        None
+    } else if has(&["나머지주소", "세부주소", "주소2", "address2", "addr2", "line2"])
+        || is(&["상세", "동호수"])
+        || (has(&["상세"]) && has(&["주소", "배송지", "수령지"]) && !has(&["상세히", "상세하"]))
+    {
+        Some(Field::Address2)
+    } else if has(&["주소", "배송지", "소재지", "수령지", "address", "addr"])
+        || is(&["도로명", "지번"])
+        || ends(&["받는곳", "받을곳", "받으실곳", "보낼곳", "보내실곳", "사는곳", "사시는곳"])
+    {
+        Some(Field::Address1)
+    } else if has(&["직함", "직위", "직책", "호칭", "직급", "title", "position"]) {
+        Some(Field::Title)
+    } else if has(&[
+        "회사", "소속", "기관", "학교", "부서", "단체", "상호", "업체", "거래처", "고객사", "회원사", "company", "organization", "org", "직장",
+    ]) {
+        Some(Field::Org)
+    } else if has(&["이름", "성명", "성함", "name"]) || is(&["명단"]) {
+        Some(Field::Name)
+    } else if has(&["받는", "받을", "받으", "수신", "수령", "수취", "수하인", "고객", "회원", "학생", "보호자", "학부모", "담당자", "대표자"]) {
+        person(&name).then_some(Field::Name)
+    } else {
+        return None;
+    };
+    // another's address, an answer, or a remark about the word before it
+    let remark = field != Some(Field::Postcode)
+        && ends(&[
+            "코드", "구분", "관계", "등급", "유형", "종류", "분류", "상태", "방법", "일", "일자", "날짜", "일시", "시간", "확인", "변경", "사항", "지명",
+            "code", "id",
+        ]);
+    let aside = remark || has(&["발송지", "발신지", "반송", "동의", "여부", "거부"]);
+    Some(field.filter(|_| !aside))
+}
+
+/// Whether a heading ends in the person (받는 분, 학생명, 보호자 2) and not in something of
+/// theirs (수령 수량, 회원 등급, 학부모 서명).
+fn person(name: &str) -> bool {
+    let n = name.trim_end_matches(|c: char| c.is_ascii_digit());
+    let n = n.strip_suffix(['명', '님']).unwrap_or(n);
+    ["받는", "수신", "수령", "수취"].contains(&n)
+        || [
+            "는분", "을분", "실분", "는사람", "을사람", "실사람", "는이", "수신인", "수신자", "수신처", "수령인", "수령자", "수령처", "수취인", "수취자",
+            "수취처", "수하인", "대상자", "고객", "회원", "학생", "보호자", "학부모", "담당자", "대표자",
+        ]
+        .iter()
+        .any(|w| n.ends_with(w))
+}
+
+/// The heading says whose the column is: the addressee's.
+fn addressee(h: &str) -> bool {
+    let s = squash(h);
+    ["받는", "수신", "수령", "수취", "받으실", "수하인"].iter().any(|w| s.contains(w))
 }
 
 /// How surely a name heading names the addressee (lower is surer).
 fn name_rank(h: &str) -> u8 {
     let s = squash(h);
-    if ["받는", "수신", "수령", "수취", "받으실"].iter().any(|w| s.contains(w)) {
+    if addressee(h) {
         0
     } else if ["보호자", "학부모"].iter().any(|w| s.contains(w)) {
         1
@@ -194,15 +263,12 @@ pub fn detect(table: &Table, header: Option<bool>) -> (bool, Mapping) {
     let header = header.unwrap_or(looks_heading);
     let mut m = Mapping::default();
     if header {
+        // the addressee's: 받는 분 before 보호자 before 학생, 수령인 주소 before 주문자 주소
+        let rank = |f: Field, i: usize| if f == Field::Name { name_rank(&first[i]) } else { u8::from(!addressee(&first[i])) };
         for (i, f) in named.iter().enumerate() {
-            if let Some(Some(f)) = f {
-                let better = match m.get(*f) {
-                    None => true,
-                    // the person a letter goes to: 받는 분 before 보호자 before 학생
-                    Some(j) => *f == Field::Name && name_rank(&first[i]) < name_rank(&first[j]),
-                };
-                if better {
-                    m.set(*f, Some(i));
+            if let Some(Some(f)) = *f {
+                if m.get(f).is_none_or(|j| rank(f, i) < rank(f, j)) {
+                    m.set(f, Some(i));
                 }
             }
         }
