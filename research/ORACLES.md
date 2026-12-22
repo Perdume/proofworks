@@ -41,6 +41,10 @@ official suites from the default branch instead of the pinned commit,
   datefmt and pathguard, and for datefmt Ruby 3.3, PHP 8.3, as major.minor lines; pathguard's
   `std::path` probes run on whatever `rustc` is installed and record its version; imgref's module oracles need Go 1.25, so that probe runs
   on the exact go1.25.0 toolchain the go command downloads).
+- Chromium (corsguard, cspguard, httpcache): the Chrome for Testing build
+  `ORACLE_CHROMIUM` in `scripts/oracle-pins.env`, downloaded and checked by sha256.
+  Playwright, pinned by `package-lock.json`, only drives it: the browser it would
+  download for itself is another version.
 - C library probes: compiled with `-std=gnu17` (`ORACLE_CSTD`). The first CI run
   found why this matters: gcc 15 defaults to C23, and glibc >= 2.38 then maps
   `strtol` to the C23 version, whose base-0 parse also accepts a `0b` prefix

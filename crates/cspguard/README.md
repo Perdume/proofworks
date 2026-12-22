@@ -30,8 +30,8 @@ allowed: worker https://shop.example/w.js
 
 `tests/data/cases.jsonl` holds 6,750 generated cases: a page URL, its
 policies (headers, report-only headers, `<meta>`) and one thing to try.
-`research/cspguard/oracle.js` ran every case in Chromium 158.0.8127.88
-(Playwright 1.63.0, no server: Playwright answers every request) and recorded
+`research/cspguard/oracle.js` ran every case in the headless shell of Chromium
+158.0.8127.88 (no server: Playwright answers every request) and recorded
 what the browser did in `tests/data/chromium.jsonl`. `make verify` requires,
 on every case:
 

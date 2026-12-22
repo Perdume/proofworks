@@ -406,6 +406,7 @@ async function main() {
     .map((l) => JSON.parse(l));
   if (ONLY) cases = cases.filter((c) => ONLY.has(c.id));
   const browser = await chromium.launch({
+    ...(process.env.ORACLE_CHROMIUM_PATH ? { executablePath: process.env.ORACLE_CHROMIUM_PATH } : {}),
     // One renderer for the whole page, so the page's DevTools session sees
     // every console message (site isolation changes no CSP decision).
     // Nothing leaves the machine: requests Playwright does not answer fail

@@ -270,10 +270,10 @@ rfc: 78 clause checks against RFC 9111, RFC 9110, RFC 5861 and RFC 8246
 httpcache: 26 tests passed, 0 failed
 ```
 
-`make -C crates/httpcache verify-full` regenerates the corpus and re-runs the
-pinned library on it (byte-identical record), runs 20,000 fresh scenarios
-through the library and the model, and re-runs the Chromium cases (identical
-record). `make oracle-drift.httpcache` is the same check from a scratch copy.
+`make -C crates/httpcache verify-full` also runs `make oracle-drift.httpcache`
+(the corpus regenerated, and the pinned library and Chromium re-run on it in a
+scratch copy: byte-identical records) and 20,000 fresh scenarios through the
+library and the model.
 `make -C crates/httpcache record` rewrites the committed records after a
 deliberate change.
 

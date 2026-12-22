@@ -1,5 +1,6 @@
 // Oracle: run the representative cache cases (cases.jsonl, from cases.py)
-// through Playwright's Chromium and record what its HTTP cache did.
+// through Chromium (the program that ORACLE_CHROMIUM_PATH names, or Playwright's
+// own when it is not set) and record what its HTTP cache did.
 //
 //   node run.mjs cases.jsonl OUT.jsonl
 //
@@ -102,7 +103,10 @@ const server = net.createServer((sock) => {
 await new Promise((ok, fail) => { server.once('error', fail); server.listen(port, '127.0.0.1', ok); });
 
 // The full Chromium build, as for corsguard (research/corsguard/oracle/run.mjs).
-const browser = await chromium.launch({ channel: 'chromium' });
+const browser = await chromium.launch({
+  channel: 'chromium',
+  ...(process.env.ORACLE_CHROMIUM_PATH ? { executablePath: process.env.ORACLE_CHROMIUM_PATH } : {}),
+});
 const ctx = await browser.newContext();
 const page = await ctx.newPage();
 await page.goto(`${origin}/page`);
