@@ -20,8 +20,8 @@
 # and MySQL images, curl; network for the first ICU4J, npm and image
 # downloads):
 #   drift     re-run all fifteen oracles over every case and the zone-name
-#             probes, regenerate src/zonenames.rs and copy tests/data/tzif:
-#             45 files byte-identical (scripts/oracle-drift.sh datefmt)
+#             probes, and regenerate src/zonenames.rs: 32 files byte-identical
+#             (scripts/oracle-drift.sh datefmt)
 #   tzdata    the 52 built-in POSIX rules give the same offsets and
 #             abbreviations as the system tz database every 15 minutes
 #             2024-2037

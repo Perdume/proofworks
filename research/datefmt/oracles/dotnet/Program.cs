@@ -36,6 +36,15 @@ static class Probe
 
     static IEnumerable<string> Lines(string path) => File.ReadAllText(path, Encoding.UTF8).Split('\n').Where(l => l.Length > 0);
 
+    // The long date of en-GB (D, f and F) follows the system's ICU: "dddd d MMMM yyyy" with ICU 74 (Ubuntu
+    // 24.04), "dddd, d MMMM yyyy" with ICU 78 (Ubuntu 26.04). The record has the first on either.
+    static CultureInfo Culture(string name)
+    {
+        var c = (CultureInfo)CultureInfo.GetCultureInfo(name).Clone();
+        if (name == "en-GB") c.DateTimeFormat.LongDatePattern = "dddd d MMMM yyyy";
+        return c;
+    }
+
     static int Main(string[] args)
     {
         if (args.Length == 1 && args[0] == "--version")
@@ -43,13 +52,14 @@ static class Probe
             Console.WriteLine($".NET {Environment.Version}");
             return 0;
         }
+        var cultures = new[] { "en", "en-US", "en-GB" }.ToDictionary(n => n, Culture);
         var ctx = new List<(DateTimeOffset t, CultureInfo c)>();
         foreach (var l in Lines(args[0]))
         {
             var f = l.Split('\t');
             var utc = DateTimeOffset.FromUnixTimeSeconds(long.Parse(f[1])).AddTicks(long.Parse(f[2]) / 100);
             var tz = TimeZoneInfo.FindSystemTimeZoneById(f[3]);
-            ctx.Add((TimeZoneInfo.ConvertTime(utc, tz), CultureInfo.GetCultureInfo(f[4])));
+            ctx.Add((TimeZoneInfo.ConvertTime(utc, tz), cultures[f[4]]));
         }
         var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
         foreach (var line in Lines(args[1]))

@@ -718,7 +718,9 @@ recipe() {
     # PostgreSQL to_char / MySQL DATE_FORMAT (Docker images). zonenames.tsv
     # also carries TZif footers of the system tz database, so a tzdata
     # release that changes a rule shows up here; src/zonenames.rs is
-    # generated from it, and tests/data/tzif is copied from it.
+    # generated from it. The TZif files that record.sh copies are inputs of
+    # the corpus test and not compared: their bytes follow the zic that built
+    # them, and a rule that changes at a recorded instant changes an output.
     need_python
     need_npm
     need_cc
@@ -733,9 +735,6 @@ recipe() {
     local d=crates/datefmt/tests/data f
     for f in java java-sdf icu date-fns glibc python ruby php moment dayjs go php-date postgres mysql dotnet; do
       expect "$d/$f.tsv" "$d/sweep-$f.tsv"
-    done
-    for f in $(awk -F'\t' '$6 == "tzif" {print $4}' "$ROOT/$d/contexts-ext.tsv" | sort -u); do
-      expect "$d/tzif/$f"
     done
     expect "$d/zonenames.tsv" crates/datefmt/src/zonenames.rs
     npm_ci research/datefmt/oracles/datefns
