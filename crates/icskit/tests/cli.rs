@@ -192,6 +192,16 @@ fn make_reads_the_usual_headings_and_names_the_columns_it_does_not_use() {
 }
 
 #[test]
+fn make_refuses_a_table_that_is_not_utf8() {
+    // 입학식 is not UTF-8 in CP949; 홍창호 is, by chance, and reads as other letters.
+    for title in [&b"\xc0\xd4\xc7\xd0\xbd\xc4"[..], b"\xc8\xab\xc3\xa2\xc8\xa3"] {
+        let table = [b"start\ttitle\n2026-03-02\t", title, b"\n"].concat();
+        let (code, ics, err) = run(&["make"], Some(&table));
+        assert_eq!((code, ics.as_str(), err.as_str()), (2, "", "icskit: -: the table is not UTF-8\n"));
+    }
+}
+
+#[test]
 fn checks_lists_every_check() {
     let (code, out, _) = run(&["checks"], None);
     assert_eq!(code, 0);

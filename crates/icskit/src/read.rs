@@ -262,12 +262,7 @@ pub fn read(bytes: &[u8]) -> Report {
         );
     }
     let mut bare = lay.lf;
-    if lay.cr.n > 0 {
-        if bare.n == 0 || lay.cr.first < bare.first {
-            bare.first = lay.cr.first;
-        }
-        bare.n = bare.n.saturating_add(lay.cr.n);
-    }
+    bare.add_n(lay.cr.first, lay.cr.n);
     s.count(Check::BareLf, bare, |n| format!("줄바꿈이 CRLF가 아닌 줄이 {n}개예요. 대부분 읽지만 규격과 달라요"));
     s.count(Check::LongLine, lay.long, |n| {
         format!("75바이트가 넘는 줄이 {n}개예요. 규격은 75바이트마다 줄을 접게 해요")

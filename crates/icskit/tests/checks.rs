@@ -166,3 +166,28 @@ fn zone_names_of_the_tz_database_are_known() {
     assert_eq!(lines(&r, Check::UnknownTzid), []);
     assert_eq!(lines(&r, Check::MissingVtimezone), [7]);
 }
+
+#[test]
+fn cp949_that_happens_to_be_utf8_is_reported() {
+    let file = |title: &[u8]| {
+        let mut b = b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTAMP:20260201T000000Z\r\nDTSTART;VALUE=DATE:20260309\r\nSUMMARY:".to_vec();
+        b.extend_from_slice(title);
+        b.extend_from_slice(b"\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+        lines(&icskit::read(&b), Check::NotUtf8)
+    };
+    // 홍창호, 황철환 and 입학식 홍창호 in CP949.
+    assert_eq!(file(b"\xc8\xab\xc3\xa2\xc8\xa3"), [8]);
+    assert_eq!(file(b"3 \xc8\xb2\xc3\xb6\xc8\xaf"), [8]);
+    let both = b"\xc8\xab\xc3\xa2\xc8\xa3\r\nLOCATION:\xc0\xd4\xc7\xd0\xbd\xc4 \xc8\xab\xc3\xa2\xc8\xa3";
+    assert_eq!(file(both), [8]);
+    assert_eq!(icskit::scan(both).1.not_utf8, icskit::Count { n: 2, first: 1 });
+    for title in [
+        "홍창호", "café", "créée", "Köln", "Öğüş ı", "naïve", "æ, é", "A·B", "···", "3·1", "50°C ±1", "½", "«été»", "¿Qué?",
+        "Đà Nẵng", "Привет", "日本", "ȫâȣ 홍창호", "üç", "İç mekân", "Hvað ert þú", "ööö", "æøå",
+    ] {
+        assert_eq!(file(title.as_bytes()), [], "{title}");
+    }
+    // A byte order mark says that the file is UTF-8.
+    assert_eq!(icskit::scan("ȫâȣ".as_bytes()).1.not_utf8.n, 1);
+    assert_eq!(icskit::scan("\u{feff}ȫâȣ".as_bytes()).1.not_utf8.n, 0);
+}

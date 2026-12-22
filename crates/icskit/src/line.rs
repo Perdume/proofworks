@@ -95,7 +95,7 @@ impl Count {
         if n == 0 {
             return;
         }
-        if self.n == 0 {
+        if self.n == 0 || line < self.first {
             self.first = line;
         }
         self.n = self.n.saturating_add(n);
@@ -117,7 +117,9 @@ pub struct Layout {
     /// line is valid UTF-8, these pieces of it are not.
     pub split: Count,
     /// Logical lines that are not UTF-8 even when unfolded (read with
-    /// U+FFFD in place of the bad bytes).
+    /// U+FFFD in place of the bad bytes), or that are only by chance: `홍창호`
+    /// in CP949 is `ȫâȣ` in UTF-8. Such a line counts when nothing else in
+    /// the file says that it is UTF-8 (a byte order mark, another letter).
     pub not_utf8: Count,
     /// Logical lines with control characters other than tab.
     pub control: Count,
@@ -151,6 +153,7 @@ pub fn scan(bytes: &[u8]) -> (Vec<Logical>, Layout) {
     let mut open = false;
     let mut i = 0;
     let mut no = 0u32;
+    let mut chance = Chance { sure: lay.bom, ..Chance::default() };
     while i < b.len() {
         no = no.saturating_add(1);
         let start = i;
@@ -189,7 +192,7 @@ pub fn scan(bytes: &[u8]) -> (Vec<Logical>, Layout) {
             continue;
         }
         if open {
-            push_logical(&mut out, &mut lay, &cur, cur_line, cur_split);
+            push_logical(&mut out, &mut lay, &mut chance, &cur, cur_line, cur_split);
             cur.clear();
             open = false;
         }
@@ -202,16 +205,52 @@ pub fn scan(bytes: &[u8]) -> (Vec<Logical>, Layout) {
         open = true;
     }
     if open {
-        push_logical(&mut out, &mut lay, &cur, cur_line, cur_split);
+        push_logical(&mut out, &mut lay, &mut chance, &cur, cur_line, cur_split);
+    }
+    if !chance.sure {
+        lay.not_utf8.add_n(chance.lines.first, chance.lines.n);
     }
     // A file that is only a byte order mark still has its first line.
     lay.lines = if lay.bom { no.max(1) } else { no };
     (out, lay)
 }
 
-fn push_logical(out: &mut Vec<Logical>, lay: &mut Layout, bytes: &[u8], line: u32, bad_pieces: u32) {
+/// Lines that read as CP949 as well as they do as UTF-8.
+#[derive(Default)]
+struct Chance {
+    lines: Count,
+    /// Something in the file is UTF-8 and nothing else.
+    sure: bool,
+}
+
+impl Chance {
+    /// Takes a line that is UTF-8. Hangul in CP949 is a byte B0–C8 and one
+    /// A1–FE; where they are C2–C8 and A1–BF they are UTF-8 as well, a
+    /// character from U+00A1 to U+023F whose low six bits are 21 or more.
+    fn see(&mut self, s: &str, line: u32) {
+        if self.sure || s.is_ascii() {
+            return;
+        }
+        let hangul = |c: char| ('\u{a1}'..='\u{23f}').contains(&c) && (c as u32 & 0x3f) >= 0x21;
+        if s.chars().any(|c| !c.is_ascii() && !hangul(c)) {
+            self.sure = true;
+            return;
+        }
+        // Two syllables or more and nothing but them make a Korean word when
+        // one has a lead byte C6–C8 (퉤 to 효), a letter from U+01A1 up that
+        // other languages have only among ASCII ones, if at all. With C2–C5
+        // alone 체크 is `üũ`, and cannot be told from `üç` or `þú`.
+        let korean = |w: &str| w.chars().nth(1).is_some() && !w.contains(|c: char| c.is_ascii()) && w.contains(|c| c > '\u{180}');
+        if s.split(|c: char| c.is_ascii() && !c.is_ascii_alphabetic()).any(korean) {
+            self.lines.add(line);
+        }
+    }
+}
+
+fn push_logical(out: &mut Vec<Logical>, lay: &mut Layout, chance: &mut Chance, bytes: &[u8], line: u32, bad_pieces: u32) {
     let text = match core::str::from_utf8(bytes) {
         Ok(s) => {
+            chance.see(s, line);
             lay.split.add_n(line, bad_pieces);
             String::from(s)
         }

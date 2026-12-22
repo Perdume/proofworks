@@ -332,7 +332,10 @@ fn make(args: Vec<String>) -> ExitCode {
     };
     let path = files.pop().unwrap_or_else(|| String::from("-"));
     let bytes = read_input(&path).unwrap_or_else(|e| cli::fatal(e));
-    let text = String::from_utf8(bytes).unwrap_or_else(|_| cli::fatal(format_args!("{path}: the table is not UTF-8")));
+    let text = match String::from_utf8(bytes) {
+        Ok(t) if icskit::scan(t.as_bytes()).1.not_utf8.n == 0 => t,
+        _ => cli::fatal(format_args!("{path}: the table is not UTF-8")),
+    };
     let mut cal = NewCalendar::new(clock, stamp);
     cal.name = name;
     let mut lines = text.lines().map(|l| l.strip_suffix('\r').unwrap_or(l)).enumerate().filter(|(_, l)| !l.trim().is_empty());

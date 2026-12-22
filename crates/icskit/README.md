@@ -100,7 +100,9 @@ all the same is reported and read without it. Recurrences are not expanded.
 
 Lines are unfolded (CRLF, bare LF or CR), parameters read with quotes and
 RFC 6868 `^n` `^^` `^'`. Bytes that are not UTF-8 are read as U+FFFD and
-reported. Components nest at most 16 deep (deeper ones are read at the
+reported; so are words that are UTF-8 only by chance, in a file where nothing
+else is (`홍창호` in CP949 is `ȫâȣ` in UTF-8; a byte order mark says it is
+UTF-8). Components nest at most 16 deep (deeper ones are read at the
 16th level and reported); each check reports at most 50 places, then "같은
 문제가 N건 더 있어요".
 
@@ -177,7 +179,8 @@ error; two columns for the start or the end (`시작일` and `시작시간`) are
 error, as an event would lose its time. `2026-03-02` is an all-day event
 whose end is the last day included (empty: one day), `2026-03-02 15:00` a
 timed event whose end is a time or a date and time. A date has a four-digit
-year; one that cannot be read is an error that names its row. `--name` is the
+year; one that cannot be read is an error that names its row, and a table in
+CP949 is refused (save it as UTF-8). `--name` is the
 calendar's name (and part of the events' UIDs, see above); `--tz` is
 `Asia/Seoul` (default), another fixed zone, `utc` or `floating`; `--stamp`
 fixes `DTSTAMP` (default: now); `--alarm` adds an alarm that many minutes
@@ -237,7 +240,8 @@ fuzz inputs and 30,000 round-trip calendars.
   values are validated (format, date or date-time like the start), but no
   list of occurrences is made and `EXDATE`/`RDATE` are not kept in `Event`.
 * Text in CP949 (old Korean Windows files) is reported, not decoded; decode
-  it first (hanenc) to read it.
+  it first (hanenc) to read it. A file whose only Korean is a word like `체크`
+  (`üũ` in UTF-8, as `üç` is a Turkish word) is not reported.
 * `VTODO` and `VJOURNAL` are counted and reported, not read. vCalendar 1.0
   files are reported as `bad-value`, not read as 1.0.
 * Parameters and properties icskit does not use (`ATTENDEE`, `ORGANIZER`,
