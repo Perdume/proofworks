@@ -1250,7 +1250,7 @@ pub fn roster(book: &Book, o: &RosterOpts, amount_opt: Option<i64>) -> Result<Ro
         if j - i >= 2 {
             let mut rs: Vec<usize> = keys[i..j].iter().map(|k| k.2).collect();
             rs.sort_unstable();
-            duplicates.push((people[keys[i].1].name.clone(), rs));
+            duplicates.push((crate::matching::name_key(&people[keys[i].1].name), rs));
         }
         i = j;
     }

@@ -158,20 +158,100 @@ pub struct Matched {
     pub learned: Vec<(usize, String)>,
 }
 
-/// The part of a roster name used for matching: `김민수(3반)` → `김민수`.
-pub fn name_key(name: &str) -> String {
-    match name.find(['(', '（', '[']) {
-        Some(i) if i > 0 && !name[..i].trim().is_empty() => String::from(name[..i].trim()),
-        _ => String::from(name.trim()),
+/// Words beside a name that say nothing of who it is.
+const TITLES: [&str; 7] = ["님", "씨", "학생", "회원", "원생", "어린이", "회원님"];
+/// Units that name a class, a group or a home after a number or a letter.
+const GROUPS: [&str; 10] = ["학년", "반", "조", "팀", "기", "부", "번", "동", "층", "호"];
+
+/// How many letters at the start of a word are classes, groups or homes: `1학년2반`, `A조`, `101호`.
+fn groups(w: &[char]) -> usize {
+    let mut i = 0;
+    loop {
+        let digits = w[i..].iter().take_while(|c| c.is_ascii_digit()).count();
+        let letter = digits == 0 && w[i..].first().is_some_and(char::is_ascii_alphabetic);
+        let at = i + digits + usize::from(letter);
+        let unit = GROUPS.iter().find(|u| at > i && w[at..].iter().take(u.chars().count()).copied().eq(u.chars()));
+        match unit {
+            Some(u) => i = at + u.chars().count(),
+            None => return i,
+        }
     }
 }
 
-/// The bracketed part of a roster name (`김민수(3반)` → `3반`), used like an extra column.
-pub fn name_tag(name: &str) -> Option<String> {
-    let i = name.find(['(', '（', '['])?;
-    let rest = &name[i + name[i..].chars().next()?.len_utf8()..];
-    let t = rest.trim_end().trim_end_matches([')', '）', ']']).trim();
-    (i > 0 && !t.is_empty()).then(|| String::from(t))
+/// Whether a word beside a name is no part of it: `Some(true)` for what tells people apart (`1반`,
+/// `해님반`, `1234`), `Some(false)` for a running number or a title.
+fn beside(word: &str, rest: &str, after: bool) -> Option<bool> {
+    let (w, rest): (Vec<char>, String) = (norm(word).chars().collect(), norm(rest));
+    if norm::generic(&rest) {
+        return None;
+    }
+    if w.is_empty() || TITLES.contains(&w.iter().collect::<String>().as_str()) {
+        return Some(false);
+    }
+    if w.iter().all(char::is_ascii_digit) {
+        // `01 김철수`, `김철수 1234`; but 365 약국 and 1004 마트
+        let short = w.len() < 3 || w[0] == '0';
+        return (after || short || rest.chars().count() == 3).then_some(w.len() > 3);
+    }
+    let class = w.len() > 2 && w.iter().all(|c| is_syllable(*c)) && matches!(w.last(), Some('반' | '팀'));
+    (class || groups(&w) == w.len()).then_some(true)
+}
+
+/// A roster name without what stands beside it, and out of that what tells people of one name
+/// apart: `1반 김철수`, `김철수(3반)`, `3. 김철수 회원` → 김철수.
+pub fn name_parts(name: &str) -> (String, Vec<String>) {
+    const OPEN: [char; 3] = ['(', '（', '['];
+    const CLOSE: [char; 3] = [')', '）', ']'];
+    let mut tags: Vec<String> = Vec::new();
+    let mut s = name.trim();
+    if let Some((tag, rest)) = s.strip_prefix(OPEN).and_then(|x| x.split_once(CLOSE))
+        && !norm(rest).is_empty()
+    {
+        tags.push(String::from(tag.trim()));
+        s = rest.trim();
+    }
+    if let Some(i) = s.find(OPEN).filter(|&i| i > 0) {
+        tags.push(String::from(s[i..].trim_start_matches(OPEN).trim_end().trim_end_matches(CLOSE).trim()));
+        s = s[..i].trim_end();
+    }
+    let number = s.trim_start_matches(|c: char| c.is_ascii_digit());
+    if let Some(rest) = number.strip_prefix(['.', ')'])
+        && number.len() < s.len()
+        && !norm::generic(rest)
+    {
+        s = rest.trim_start();
+    }
+    let mut words: Vec<&str> = s.split_whitespace().collect();
+    while words.len() > 1 {
+        let last = words.len() - 1;
+        let first = beside(words[0], &words[1..].concat(), false).map(|t| (0, t));
+        let found = first.or_else(|| beside(words[last], &words[..last].concat(), true).map(|t| (last, t)));
+        let Some((i, tells)) = found else { break };
+        let w = words.remove(i);
+        if tells {
+            tags.push(String::from(w));
+        }
+    }
+    // glued to it: 1반김철수, 김철수3반, 김철수님
+    let mut key: Vec<char> = words.join(" ").chars().collect();
+    let name_only = |w: &[char]| (2..=4).contains(&w.len()) && w.iter().all(|c| is_syllable(*c));
+    let lead = groups(&key);
+    if lead > 0 && name_only(&key[lead..]) {
+        tags.push(key.drain(..lead).collect());
+    }
+    let end = key.iter().take_while(|c| is_syllable(**c)).count();
+    if end < key.len() && name_only(&key[..end]) && groups(&key[end..]) == key.len() - end {
+        tags.push(key.drain(end..).collect());
+    }
+    let key: String = key.into_iter().collect();
+    let titled = TITLES.iter().filter_map(|t| key.strip_suffix(t)).find(|x| x.chars().count() == 3);
+    let key = titled.filter(|x| x.chars().all(is_syllable)).map_or(key.clone(), String::from);
+    (key, tags)
+}
+
+/// The part of a roster name used for matching: `김민수(3반)` → `김민수`.
+pub fn name_key(name: &str) -> String {
+    name_parts(name).0
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -307,6 +387,7 @@ struct Index {
     words: HashSet<Vec<char>>,
     /// What else the roster says of each person ([`tags`]).
     tags: Vec<Vec<String>>,
+    surnames: Vec<Option<String>>,
     given: HashMap<Vec<char>, Vec<usize>>,
     prefixes: HashMap<Vec<char>, Vec<(usize, String)>>,
     sigs: HashMap<Vec<u32>, Vec<(usize, Vec<char>)>>,
@@ -336,6 +417,7 @@ impl Index {
             lens: Vec::new(),
             words: norm::GLUE.iter().map(|w| w.chars().collect()).collect(),
             tags: people.iter().map(tags).collect(),
+            surnames: people.iter().map(|p| norm::surname(&norm(&name_key(&p.name)))).collect(),
             given: HashMap::new(),
             prefixes: HashMap::new(),
             sigs: HashMap::new(),
@@ -346,6 +428,10 @@ impl Index {
             let mut own: Vec<(String, bool, &str)> = Vec::new();
             if !nk.is_empty() {
                 own.push((nk.clone(), false, &person.name));
+            }
+            let whole = norm(&person.name);
+            if whole != nk && !whole.is_empty() {
+                own.push((whole, false, &person.name));
             }
             for a in &person.aliases {
                 let ak = norm(a);
@@ -637,9 +723,7 @@ fn stem(name: &str) -> Option<&str> {
 /// 회원 and 현금 tells nobody apart.
 fn tags(p: &Person) -> Vec<String> {
     let mut v: Vec<String> = p.extra.iter().filter(|x| !norm::says_nothing(x)).map(|x| norm(x)).collect();
-    if let Some(t) = name_tag(&p.name).filter(|t| !norm::says_nothing(t)) {
-        v.push(norm(&t));
-    }
+    v.extend(name_parts(&p.name).1.iter().filter(|t| !norm::says_nothing(t)).map(|t| norm(t)));
     v.retain(|t| {
         let n = t.chars().count();
         (n >= 2 && !t.chars().all(|c| c.is_ascii_digit())) || n >= 4
@@ -687,7 +771,7 @@ fn hit_reason(h: &Hit, people: &[Person]) -> String {
     let shown = if h.alias {
         p.aliases.iter().find(|a| norm(a) == h.key).cloned().unwrap_or_else(|| h.key.clone())
     } else {
-        name_key(&p.name)
+        Some(name_key(&p.name)).filter(|k| norm(k) == h.key).unwrap_or_else(|| p.name.clone())
     };
     match (h.exact, h.alias) {
         (true, false) => format!("{} 이름({shown})과 같아요", h.field.subject()),
@@ -1031,13 +1115,11 @@ pub fn run(st: &Statement, ro: &Roster, decide: &[Decision], fuzzy: bool) -> Res
                     CheckKind::Doubt => Vec::new(),
                     CheckKind::Sum => subset_fit(&named, d.amount, &owed),
                     CheckKind::Others(more) => {
-                        let surnames: HashSet<String> =
-                            named.iter().filter_map(|&p| norm::surname(&norm(&name_key(&people[p].name)))).collect();
+                        let surnames: HashSet<&String> =
+                            named.iter().filter_map(|&p| ix.surnames[p].as_ref()).collect();
                         let others: Vec<usize> = (0..people.len())
                             .filter(|p| !named.contains(p) && paid1[*p] == 0 && people[*p].due.is_some())
-                            .filter(|&p| {
-                                norm::surname(&norm(&name_key(&people[p].name))).is_some_and(|s| surnames.contains(&s))
-                            })
+                            .filter(|&p| ix.surnames[p].as_ref().is_some_and(|s| surnames.contains(s)))
                             .collect();
                         for &p in &others {
                             candidates.push((p, vec![String::from("성이 같고 아직 안 냈어요")]));
@@ -1243,8 +1325,20 @@ mod tests {
     #[test]
     fn names_and_split() {
         assert_eq!(name_key("김민수(3반)"), "김민수");
-        assert_eq!(name_tag("김민수(3반)").as_deref(), Some("3반"));
-        assert_eq!(name_tag("김민수"), None);
+        let parts = |n: &str| {
+            let (key, tags) = name_parts(n);
+            format!("{key}/{}", tags.join(","))
+        };
+        assert_eq!(parts("김민수(3반)"), "김민수/3반");
+        assert_eq!(parts("김민수"), "김민수/");
+        assert_eq!(parts("1학년2반김민수"), "김민수/1학년2반");
+        assert_eq!(parts("3. 해님반 김민수 어린이"), "김민수/해님반");
+        assert_eq!(parts("김민수 1234"), "김민수/1234");
+        for whole in
+            ["365 약국", "1004마트", "101동 202호", "김반", "서원생", "남궁민수", "주식회사 한빛", "(김민수)", "3"]
+        {
+            assert_eq!(parts(whole), format!("{whole}/"));
+        }
         let people = vec![
             Person { row: 2, name: "가".into(), aliases: vec![], extra: vec![], due: Some(30000), due_text: None },
             Person { row: 3, name: "나".into(), aliases: vec![], extra: vec![], due: Some(20000), due_text: None },

@@ -62,16 +62,19 @@ built from the same Rust code. No dependency outside this workspace:
   money are skipped and counted.
 - **The roster** (`table::roster`): name (`이름`, `성명`, `회원명`, `학생명`, `원생`, `주문자`,
   `고객명`, `참가자`, `거래처명`, `상호` …), depositor names (any number of columns: `입금자명`,
-  `보호자`, `학부모`, `예금주`, `별칭`, `통장표시` …; a cell may hold several split by `, / · ; |`),
-  the due (`금액`, `회비`, `수강료`, `교육비`, `원비`, `참가비`, `결제금액`, `납부액`, `청구액` …),
-  and every other column as extra values (`반`). The header row is the row in the first 20 with
-  the most kinds of these headings: a title above it (`3월 회원 명단`) holds a name word too, and
-  a person may be called 박상호. The due is the heading that stands over amounts (`회비`, not
-  `회비납부여부`), else another one that ends in 비, 료, 금, 액, 세 … if only one does. Without a
-  header the name is the first column of names that differ, the due the first one of amounts from
-  100원 up. `--amount` gives the due of everyone whose amount cell is empty; one that holds no
-  amount (`3만원`, `면제`, `-`) is not guessed: it is listed with its person, and their deposits
-  are 확인 필요. Rows named 합계/총계/소계/계 are skipped; the same name twice is reported.
+  `보호자`, `학부모`, `예금주`, `별칭`, `통장표시` …; a cell may hold several split by
+  `, / · ; |`), the due (`금액`, `회비`, `수강료`, `교육비`, `원비`, `참가비`, `결제금액`,
+  `납부액`, `청구액` …), and every other column as extra values (`반`). The header row is the row
+  in the first 20 with the most kinds of these headings: a title above it (`3월 회원 명단`) holds
+  a name word too, and a person may be called 박상호. The due is the heading that stands over
+  amounts (`회비`, not `회비납부여부`), else another one that ends in 비, 료, 금, 액, 세 … if
+  only one does. Without a header the name is the first column of names that differ, the due the
+  first one of amounts from 100원 up. `--amount` gives the due of everyone whose amount cell is
+  empty; one that holds no amount (`3만원`, `면제`, `-`) is not guessed: it is listed with its
+  person, and their deposits are 확인 필요. What stands beside a name is no part of it: a class
+  or a home (`1반 김철수`, `김철수(3반)`, `101호 김철수`) tells people of one name apart, a
+  running number or a title (`3. 김철수`, `김철수님`) is left out. Rows named 합계/총계/소계/계
+  are skipped; the same name twice is reported.
 - **Matching** (`matching::run`), on names normalized (NFC, full-width folded, lower case,
   only Hangul syllables, letters, digits and CJK kept):
   - *strong evidence*, in the who text and in the memo: equal to a name or depositor name;

@@ -700,3 +700,79 @@ fn which_column_names_the_sender() {
     }
     all_as_said("the statement's columns", seen);
 }
+
+#[test]
+fn names_with_a_class_a_number_or_a_title() {
+    let mut cases: Vec<(String, String, String)> = Vec::new();
+    let paid = |name: &str, who: &str| format!("{name} 30000/30000 냄, 이영희 0/30000 안 냄 | {who}={name}");
+    for name in [
+        "1반 김철수",
+        "1반김철수",
+        "1학년 2반 김철수",
+        "해님반 김철수",
+        "[1반] 김철수",
+        "(1반)김철수",
+        "김철수 3반",
+        "김철수3반",
+        "1. 김철수",
+        "1) 김철수",
+        "01 김철수",
+        "김철수 님",
+        "김철수님",
+        "김철수 학생",
+        "2조 김철수 회원",
+    ] {
+        for who in ["김철수", "김철수맘", "김철수 3월"] {
+            cases.push((
+                st(&[(who, "", "30000")]),
+                format!("이름\t회비\n{name}\t30000\n이영희\t30000\n"),
+                paid(name, who),
+            ));
+        }
+        // and the bank's text as the roster has it
+        let who = name.replace(['[', ']', '(', ')', '.'], "");
+        cases.push((
+            st(&[(&who, "", "30000")]),
+            format!("이름\t회비\n{name}\t30000\n이영희\t30000\n"),
+            paid(name, &who),
+        ));
+    }
+    // the class tells two people of one name apart
+    let ro = "이름\t회비\n1반 김철수\t30000\n2반 김철수\t30000\n이영희\t30000\n";
+    let rest = "이영희 0/30000 안 냄";
+    for (who, want) in [
+        (
+            "김철수",
+            format!("1반 김철수 0/30000 안 냄, 2반 김철수 0/30000 안 냄, {rest} | 김철수?1반 김철수+2반 김철수"),
+        ),
+        ("김철수 2반", format!("1반 김철수 0/30000 안 냄, 2반 김철수 30000/30000 냄, {rest} | 김철수 2반=2반 김철수")),
+        ("2반김철수", format!("1반 김철수 0/30000 안 냄, 2반 김철수 30000/30000 냄, {rest} | 2반김철수=2반 김철수")),
+        (
+            "2반 김철수맘",
+            format!("1반 김철수 0/30000 안 냄, 2반 김철수 30000/30000 냄, {rest} | 2반 김철수맘=2반 김철수"),
+        ),
+        (
+            "12반 김철수",
+            format!("1반 김철수 0/30000 안 냄, 2반 김철수 0/30000 안 냄, {rest} | 12반 김철수?1반 김철수+2반 김철수"),
+        ),
+    ] {
+        cases.push((st(&[(who, "", "30000")]), ro.into(), want));
+    }
+    // a number, a class word or a title that is the name itself stays
+    for (name, other) in
+        [("365약국", "약국"), ("1004마트", "마트"), ("101호", "호"), ("김반", "김"), ("서원생", "서"), ("박회원", "박")]
+    {
+        let ro = format!("이름\t회비\n{name}\t30000\n이영희\t30000\n");
+        cases.push((st(&[(name, "", "30000")]), ro.clone(), paid(name, name)));
+        let none = format!("{name} 0/30000 안 냄, 이영희 0/30000 안 냄 | {other}-");
+        cases.push((st(&[(other, "", "30000")]), ro, none));
+    }
+    // a class before the name in the bank's text only
+    let ro = "이름\t회비\n김철수\t30000\n이영희\t30000\n";
+    for who in ["1반김철수", "1반 김철수", "3월김철수", "2학년3반김철수", "2026년3월김철수회비"]
+    {
+        cases.push((st(&[(who, "", "30000")]), ro.into(), paid("김철수", who)));
+    }
+    let cases: Vec<(String, &str, &str)> = cases.iter().map(|(s, r, w)| (s.clone(), r.as_str(), w.as_str())).collect();
+    months("a class, a number or a title with a name", &cases);
+}
