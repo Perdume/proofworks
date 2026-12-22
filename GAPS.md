@@ -385,7 +385,7 @@ jsonguard의 오라클은 문서를 문자열로 넘긴다(`research/round17/jso
 | `{"a":1}` 뒤에 `0xFF` | 거부 | 거부 | 거부 | 거부 |
 
 같은 표에서 Go `json.NewDecoder(r).Decode`는 값 뒤의 쓰레기를 보지 않고 첫 값을 돌려준다(HTTP 핸들러에서
-흔한 호출). Node의 `Response.json()`은 BOM 두 개도 읽는다. 지금 `hazards()`는 이 문서들에 아무것도 내지 않고,
+흔한 호출). Node의 `Response.json()`은 BOM 두 개도 읽는다. `hazards()`는 BOM 말고는 이 문서들에 아무것도 내지 않고,
 엄격 파서는 전부 거부한다. proofkit은 UTF-8이 아닌 입력을 `json/not-checked`로 표시해 "문제없음"으로
 보이지 않게만 해 두었다.
 
@@ -393,8 +393,9 @@ jsonguard의 오라클은 문서를 문자열로 넘긴다(`research/round17/jso
 했음. 리더 열은 Go `Unmarshal`·`Decoder`, Python `json.loads`의 bytes·str, Node `JSON.parse(buffer)`·fatal `TextDecoder`·
 `Response.json()`·`require()`이고 `make oracle-drift.jsonguard`가 다시 재서 비교한다. 리더가 갈리는 문서 50개 중
 `hazards()`가 아직 표시하지 못하는 것은 `crates/jsonguard/tests/bytes.rs`의 `NOT_FLAGGED_YET`에 있다.
-(2) `Hazard`에 BOM, UTF-8 아닌 인코딩, 문자열 안의 잘못된 UTF-8(치환 개수가 Go와 WHATWG 디코더에서 다른
-경우 포함)을 추가한다. (3) Go `Decoder`의 뒤따르는 데이터는 리더 모델 열을 하나 더 두는 문제라 따로 판단한다.
+(2) `Hazard`에 BOM(했음: `ByteOrderMark`. BOM 뒤가 JSON인 문서, BOM 두 개는 `Response.json()`만 읽음), UTF-8 아닌
+인코딩, 문자열 안의 잘못된 UTF-8(치환 개수가 Go와 WHATWG 디코더에서 다른 경우 포함)을 추가한다. (3) Go `Decoder`의
+뒤따르는 데이터는 리더 모델 열을 하나 더 두는 문제라 따로 판단한다.
 (4) proofkit `check json`의 `json/not-checked`를 실제 판정으로 바꾼다.
 
 ### G30. dotenv-canon·composespec: 변수 치환 폭발과 남은 제곱 경로 (수정됨)
