@@ -34,7 +34,9 @@
 //!
 //! What the server can touch is small on purpose. `scan_files` checks files
 //! below one directory, the root, and refuses a path that leads out of it;
-//! the devfacts tools that read files do the same below their root.
+//! the devfacts tools that read files do the same below their root. Settings
+//! those read where git and editors keep them, outside the root too: git's
+//! configuration and ignore rules, and `.editorconfig` files above the root.
 //! (To walk the root as git does, the walk also reads git's ignore rules and
 //! index when the root is inside a repository; nothing of those is part of a
 //! result.) No tool writes a file or opens a connection; the one program a

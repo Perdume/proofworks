@@ -75,7 +75,7 @@ pub const FILE_KINDS: &[FileKind] = &[
     FileKind {
         name: "json",
         files: "*.json",
-        about: "numbers and strings that Go, Python and JavaScript read differently",
+        about: "JSON that one of Go, Python and JavaScript refuses or reads differently",
         readers: "Go encoding/json, Python json, JavaScript JSON.parse",
         run: json_file,
     },
@@ -83,7 +83,7 @@ pub const FILE_KINDS: &[FileKind] = &[
         name: "csv",
         files: "*.csv",
         about: "CSV that readers split into different tables",
-        readers: "Python csv, pandas 3.0, Go encoding/csv, Rust csv 1.3, papaparse 5.5, csv-parse 6.1, Ruby csv 3.2, PHP fgetcsv",
+        readers: "Python csv, pandas 3.1, Go encoding/csv, Rust csv 1.3, papaparse 5.7, csv-parse 6.1, Ruby csv 3.2, PHP fgetcsv",
         run: csv,
     },
     FileKind {
@@ -914,7 +914,6 @@ fn csv_rule(code: &str) -> String {
         "K02" => "whitespace-only-line",
         "F01" => "ragged-row",
         "X01" => "backslash-before-quote",
-        "N01" => "nul-character",
         "P01" => "papaparse-other-delimiter",
         "P02" => "papaparse-no-delimiter",
         "S01" => "huge-field",
