@@ -146,5 +146,7 @@ alarms) and drives the pages in Chromium.
   number can pass the check digit by chance (1 in 10). Registration numbers
   issued since October 2020 have no check digit, so bare 13 digits of those birth
   dates are not reported unless a title, a label or a word before them names them.
+- A company's 법인등록번호 has the same shape. Where no label or title says so
+  (`가나상사 110111-3…`), it may be listed as a registration number.
 - Only a dash or a space is read between the two halves of a number: one written
   with a dot or a slash (`900101.1234568`) is not found.

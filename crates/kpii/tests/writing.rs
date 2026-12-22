@@ -198,8 +198,12 @@ fn numbers_of_companies() {
         "법인등록번호 110111-1234569, 대표자 주민등록번호 900101-1234567",
         "110111-3234561",
         "201115-3123456",
+        // born in 2014, issued after 2020-10: its random digits may pass a company's check digit
+        "140715-3123459",
+        "김하늘 140715-3123459 010-1234-5678",
+        "등록번호 140715-3123459",
     ] {
         assert_eq!(found(t).iter().filter(|f| f.0 == Kind::Rrn).count(), 1, "{t:?}");
     }
-    println!("writing: the numbers of companies are left alone, by their label or their own check digit");
+    println!("writing: the numbers of companies are left alone by their label, and without one those that would be of people born before 1929");
 }

@@ -288,13 +288,15 @@ fn rrn_digits(s: &mut Scanner, i: usize, end: usize, d: &[u8; 13], sep: Gap, exc
     let evidence = ok && !post_reform;
     let dash = matches!(sep, Gap::Dash | Gap::SpacedDash);
     let (mut ctx, owner) = context::registration(s.b, s.lo, i, s.hint, foreign);
-    // 법인등록번호 has the same shape. Its own check digit tells it apart where the label does
-    // not; under its label only a number that fails that one and passes ours is a person's.
+    // 법인등록번호 has the same shape and a check digit of its own. Under its label only a number
+    // that fails that one and passes ours is a person's. Without a label it is told by the two
+    // digits only where the person would be born in 1911-1928: the random digits of a number
+    // issued since 2020-10 are a company's one time in ten.
     let company = company_ok(d);
     match owner {
         Owner::Company if !evidence || company => return,
         Owner::Company => ctx = Ctx::Neg,
-        Owner::Unknown if company && !ok && !post_reform => return,
+        Owner::Unknown if company && !ok && century == 1900 => return,
         _ if ctx == Ctx::Neg && !excel && !(dash && evidence) => return,
         _ => {}
     }

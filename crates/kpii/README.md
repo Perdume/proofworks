@@ -36,7 +36,7 @@ check digit as evidence, and context words as the tie-breaker.
 
 | kind | rule | confidence |
 |---|---|---|
-| 주민등록번호 `rrn`, 외국인등록번호 `frn` | valid date, sex digit 1-8 (9, 0 for births 1860-1899 with check digit), check digit (`(11 - Σ mod 11) mod 10`, foreigners `(13 - Σ mod 11) mod 10`); separator `-`, space or none; next to 주민번호 also halves in two columns or lines and digits set apart one by one (`9 0 0 1 0 1 1 …`); 880 EAN-13 barcodes excluded; 법인등록번호 (same shape) excluded by its label or by its own check digit; 10-12 digits under a 주민번호 header (a spreadsheet dropped the leading zeros) | high with check digit or context word; medium with a separator, or with a hyphen and the check digit next to a word such as 고객번호; bare 13 digits without either: low |
+| 주민등록번호 `rrn`, 외국인등록번호 `frn` | valid date, sex digit 1-8 (9, 0 for births 1860-1899 with check digit), check digit (`(11 - Σ mod 11) mod 10`, foreigners `(13 - Σ mod 11) mod 10`); separator `-`, space or none; next to 주민번호 also halves in two columns or lines and digits set apart one by one (`9 0 0 1 0 1 1 …`); 880 EAN-13 barcodes excluded; 법인등록번호 (same shape) excluded by its label, or by its own check digit where the person would be born before 1929; 10-12 digits under a 주민번호 header (a spreadsheet dropped the leading zeros) | high with check digit or context word; medium with a separator, or with a hyphen and the check digit next to a word such as 고객번호; bare 13 digits without either: low |
 | 전화번호 `phone` | 010 (4-digit middle), 011/016-019, area codes 02, 031-064, 070, 050x safe numbers, `(02) 123-4567`, `+82 10-…`, `+82 (0)2 …`; 10-digit cells under a phone header | mobile with separators: high |
 | 이메일 `email` | local@labels.tld | high |
 | 카드번호 `card` | Luhn + issuer range and length (Visa, Mastercard incl. 2221-2720, Amex, JCB, Diners, Discover, UnionPay, Korean domestic 94xx); 4-4-4-4, 4-6-5, 4-6-4, 4-4-4-4-3 | grouped: medium; bare digits need a context word |
@@ -120,5 +120,7 @@ Known limits: names are only found with a label, honorific, title or header (a
 bare list of names is not); foreign names only under a name header; the
 880-barcode exclusion can hide a bare 13-digit 1988-born resident number that
 happens to pass the EAN-13 check (one in ten) unless a context word is near; a
-법인등록번호 without a label is taken for a resident number if it happens to
-pass that check digit too (one in ten).
+법인등록번호 without a label is taken for a resident number when it reads as a
+birth since 2011 (`110111-3…`, `-4…`, `-7…`, `-8…`), as such a number issued
+since 2020-10 has random digits, or when it happens to pass that check digit
+too (one in ten).
