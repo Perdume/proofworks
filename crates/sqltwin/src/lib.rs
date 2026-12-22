@@ -9,6 +9,7 @@ pub mod fun;
 pub mod lex;
 pub mod parse;
 pub mod plan;
+pub mod prove;
 pub mod regex;
 pub mod schema;
 pub mod val;
