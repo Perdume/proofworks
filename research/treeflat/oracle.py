@@ -343,6 +343,11 @@ def auto(root, cands):
                 if has(v, "row"):
                     return item_rule(get(v, "row"), [k, "row"])
                 return None, "empty"
+            for i, (name, x) in enumerate(head_and_row(root)):
+                if name == "row":
+                    return [k, i, "row"], "list"
+            if head_and_row(root):
+                return None, "empty"
         if has(root, "RESULT") and not data_beside(root, "RESULT"):
             return None, "empty"
         if is_arr(get(root, "data")) and any(has(root, k) for k in ("totalCount", "currentCount", "matchCount", "perPage")):
@@ -350,6 +355,17 @@ def auto(root, cands):
         if not holds_data(root) and not cands:
             return [], "single"
     return search(root, [], cands)
+
+
+def head_and_row(root):
+    """[("head", array), ("row", array), ...] of {ServiceName: [{head: [...]}, {row: [...]}]}, else []."""
+    e = entries(root)
+    if len(e) != 1 or not is_arr(e[0][1]):
+        return []
+    parts = [entries(x) for x in e[0][1]]
+    if all(len(x) == 1 and x[0][0] in ("head", "row") and is_arr(x[0][1]) for x in parts):
+        return [x[0] for x in parts]
+    return []
 
 
 def search(root, at, cands):
@@ -394,7 +410,7 @@ def one_record(at, path):
 
 def header(root, skip):
     h = {}
-    level = [(root, None, 0)]
+    level = [(root, None, 0)] + [(x, None, 1) for name, a in head_and_row(root) if name == "head" for x in a]
     while level:
         nxt = []
         for n, parent, depth in level:

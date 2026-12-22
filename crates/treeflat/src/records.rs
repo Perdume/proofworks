@@ -385,6 +385,16 @@ fn auto(root: &Node, lists: &[List]) -> (Option<Path>, Shape) {
                     None => (None, Shape::Empty),
                 };
             }
+            if let Some(parts) = head_and_row(root) {
+                return match parts.iter().enumerate().find_map(|(i, p)| Some((i, p.get("row")?))) {
+                    Some((i, row)) => {
+                        let mut p = Path::root().key(k);
+                        p.0.push(Seg::Index(i));
+                        item_rule(row, p.key("row"))
+                    }
+                    None => (None, Shape::Empty),
+                };
+            }
         }
         if root.get("RESULT").is_some() && !data_beside(root, "RESULT") {
             return (None, Shape::Empty);
@@ -401,6 +411,15 @@ fn auto(root: &Node, lists: &[List]) -> (Option<Path>, Shape) {
         (None, _) if lists.is_empty() => (Some(Path::root()), Shape::Single),
         found => found,
     }
+}
+
+/// The parts of a JSON answer of NEIS, 경기데이터드림 or 열린국회정보:
+/// `{ServiceName: [{head: [{list_total_count}, {RESULT}]}, {row: [...]}]}`.
+/// (Their XML answers have Seoul's shape.)
+fn head_and_row(root: &Node) -> Option<&[Node]> {
+    let [(_, Node::Arr(parts))] = root.entries()[..] else { return None };
+    let known = |p: &Node| matches!(p.entries()[..], [("head" | "row", Node::Arr(_))]);
+    (!parts.is_empty() && parts.iter().all(known)).then_some(parts)
 }
 
 /// The records of `n` at `at`, whose shape is not known: `n` itself when it
@@ -512,11 +531,16 @@ fn lists_in(n: &Node, at: &mut Path, around: bool, out: &mut Vec<List>) {
 }
 
 /// Header fields, breadth first over objects outside `skip` (the records)
-/// and outside arrays; the first found wins. Keys are compared without a
-/// namespace prefix.
+/// and outside arrays, but for the `head` of [`head_and_row`]; the first
+/// found wins. Keys are compared without a namespace prefix.
 fn header(root: &Node, skip: Option<&Node>) -> Header {
     let mut h = Header::default();
     let mut level: Vec<(&Node, Option<&str>, usize)> = alloc::vec![(root, None, 0)];
+    for head in head_and_row(root).unwrap_or_default().iter().filter_map(|p| p.get("head")) {
+        if let Node::Arr(items) = head {
+            level.extend(items.iter().map(|n| (n, None, 1)));
+        }
+    }
     while !level.is_empty() {
         let mut next = Vec::new();
         for (n, parent, depth) in level {

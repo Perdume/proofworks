@@ -116,7 +116,11 @@ records; anything else is one record.
    (an error or an empty answer).
 3. **Seoul**: the root is an object with one key whose value has `row`,
    `RESULT` or `list_total_count`: its `row` by the item rule, else no
-   records. A root with `RESULT` and no other key that holds data: no records.
+   records. NEIS, 경기데이터드림 and 열린국회정보 send this in JSON as an array:
+   when the value of the root's only key is an array of objects with one key
+   each, `head` or `row`, whose value is an array, the first `row` is the
+   records (`schoolInfo[1].row`); without one there are none. A root with
+   `RESULT` and no other key that holds data: no records.
 4. **odcloud**: the root's `data` is an array and the root has `totalCount`,
    `currentCount`, `matchCount` or `perPage`: `data`.
 5. The root is an array: the records.
@@ -152,7 +156,8 @@ list's last key, else `value`.
 ### 5.4 Header and result codes
 
 Header fields are looked for breadth first over the objects of the document,
-not inside arrays and not inside the record list; the first one found wins;
+not inside arrays (but in the `head` arrays of §5.3's rule 3, whose objects
+come after the root) and not inside the record list; the first one found wins;
 keys are compared without a namespace prefix (`ns2:resultCode`):
 `resultCode`, `resultMsg`, `totalCount` or `list_total_count`, `pageNo`,
 `numOfRows`, `CODE` and `MESSAGE` inside a `RESULT` object, and at the root

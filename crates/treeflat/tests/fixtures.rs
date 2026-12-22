@@ -318,6 +318,37 @@ fn a_body_without_items_is_searched_too() {
 }
 
 #[test]
+fn head_and_row_in_an_array_are_a_header_and_records() {
+    // NEIS, 경기데이터드림, 열린국회정보: {ServiceName: [{head: [...]}, {row: [...]}]}
+    let head = |total: u32| {
+        format!(r#"{{"head":[{{"list_total_count":{total}}},{{"RESULT":{{"CODE":"INFO-000","MESSAGE":"정상 처리되었습니다."}}}},{{"api_version":"1.0"}}]}}"#)
+    };
+    let page = |total: u32, names: &[&str]| {
+        let rows: Vec<String> = names.iter().map(|n| format!(r#"{{"SCHUL_NM":"{n}"}}"#)).collect();
+        let doc = format!(r#"{{"schoolInfo":[{},{{"row":[{}]}}]}}"#, head(total), rows.join(","));
+        treeflat::read(doc.as_bytes(), &Options::default())
+    };
+    let r = page(2, &["가 학교", "나 학교"]);
+    assert_eq!(r.record_path.as_deref(), Some("schoolInfo[1].row"));
+    assert_eq!(r.table.rows.len(), 2);
+    assert_eq!(r.table.columns.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["SCHUL_NM"]);
+    assert_eq!((r.header.result_code.as_deref(), r.header.total()), (Some("INFO-000"), Some(2)));
+    assert!(r.findings.is_empty(), "{:?}", r.findings);
+    // Two of three schools: a page is missing. Two pages of the same service make a table.
+    let r = page(3, &["가 학교", "나 학교"]);
+    assert_eq!(r.findings.iter().map(|f| f.check).collect::<Vec<_>>(), [Check::PartialPage]);
+    let mut m = Merged::new();
+    m.add(r);
+    m.add(page(3, &["다 학교"]));
+    let (table, per_page, run) = m.finish();
+    assert_eq!((table.rows.len(), per_page.len(), run.len()), (3, 0, 0));
+    // No rows, and records that have a field named row.
+    let none = treeflat::read(format!(r#"{{"schoolInfo":[{}]}}"#, head(0)).as_bytes(), &Options::default());
+    assert_eq!((none.record_path, none.records), (None, 0));
+    assert_eq!(found(r#"{"seats":[{"row":1,"no":"가1"},{"row":2,"no":"가2"}]}"#).0.as_deref(), Some("seats"));
+}
+
+#[test]
 fn explain_covers_the_gateway_codes() {
     // data.go.kr's gateway table (selectErrCodePopupView.do, 2026-12-18): 23 and 29, and the
     // three names code 20 comes with.

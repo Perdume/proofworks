@@ -802,6 +802,28 @@ mode	explode
 columns	v	w	x	y
 kinds	text	text	text	number
 row	n:NaN	n:Infinity	n:-Infinity	n:1
+=== neis-schools.json
+format	json
+path	schoolInfo[1].row
+records	2
+header	INFO-000	정상 처리되었습니다.	3	~	~
+error	-
+rules	partial-page
+mode	index
+columns	ATPT_OFCDC_SC_CODE	SD_SCHUL_CODE	SCHUL_NM	ORG_RDNZC
+kinds	text	text:leading-zero	text	text:leading-zero
+row	s:B10	s:0000001	s:가나초등학교	s:00001 
+row	s:B10	s:0000002	s:다라초등학교	z:
+mode	join
+columns	ATPT_OFCDC_SC_CODE	SD_SCHUL_CODE	SCHUL_NM	ORG_RDNZC
+kinds	text	text:leading-zero	text	text:leading-zero
+row	s:B10	s:0000001	s:가나초등학교	s:00001 
+row	s:B10	s:0000002	s:다라초등학교	z:
+mode	explode
+columns	ATPT_OFCDC_SC_CODE	SD_SCHUL_CODE	SCHUL_NM	ORG_RDNZC
+kinds	text	text:leading-zero	text	text:leading-zero
+row	s:B10	s:0000001	s:가나초등학교	s:00001 
+row	s:B10	s:0000002	s:다라초등학교	z:
 === nodata-03.xml
 format	xml
 path	-
@@ -1381,23 +1403,20 @@ columns
 kinds
 === free-0003.json
 format	json
-path	data
-records	1
+path	-
+records	0
 header	~	~	~	~	~
 error	-
-rules	-
+rules	no-data
 mode	index
 columns
 kinds
-row
 mode	join
 columns
 kinds
-row
 mode	explode
 columns
 kinds
-row
 === free-0004.json
 format	json
 path	header.CODE.@page_no
@@ -1914,13 +1933,13 @@ kinds	text:leading-zero
 row	s:03
 === free-0029.json
 format	json
-path	data
+path	data[0].row
 records	1
 header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	row[0]
+columns	row
 kinds	text
 row	b:false
 mode	join
@@ -2285,13 +2304,13 @@ kinds	text	number	text:code-like
 row	s:가	s:0	n:0
 === free-0048.json
 format	json
-path	data
+path	data[0].row
 records	1
 header	~	~	~	~	~
 error	-
 rules	-
 mode	index
-columns	row[0]
+columns	row
 kinds	text
 row	b:false
 mode	join

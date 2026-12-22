@@ -171,6 +171,11 @@ def main(out):
                                                            "row": [{"USE_DT": "20250115", "LINE_NUM": "1호선", "SUB_STA_NM": "서울역", "RIDE_PASGR_NUM": 50123.0, "ALIGHT_PASGR_NUM": 48210.0, "WORK_DT": "20250118"},
                                                                    {"USE_DT": "20250115", "LINE_NUM": "1호선", "SUB_STA_NM": "시청", "RIDE_PASGR_NUM": 24001.0, "ALIGHT_PASGR_NUM": 25520.0, "WORK_DT": "20250118"}]}}))
     write(a, "seoul-nodata.json", j({"RESULT": {"CODE": "INFO-200", "MESSAGE": "해당하는 데이터가 없습니다."}}))
+    # NEIS, 경기데이터드림, 열린국회정보: the header and the records are elements of an array (2 of 3 schools).
+    write(a, "neis-schools.json", j({"schoolInfo": [
+        {"head": [{"list_total_count": 3}, {"RESULT": {"CODE": "INFO-000", "MESSAGE": "정상 처리되었습니다."}}]},
+        {"row": [{"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "0000001", "SCHUL_NM": "가나초등학교", "ORG_RDNZC": "00001 "},
+                 {"ATPT_OFCDC_SC_CODE": "B10", "SD_SCHUL_CODE": "0000002", "SCHUL_NM": "다라초등학교", "ORG_RDNZC": None}]}]}))
     write(a, "odcloud.json", j({"currentCount": 2, "data": [
         {"사업자등록번호": "1234567890", "상호": "가나상사", "우편번호": "03154", "전화번호": "02-123-4567", "종업원수": 12},
         {"사업자등록번호": "2208162517", "상호": "다라마트", "우편번호": "48058", "전화번호": "051-765-4321", "종업원수": 3}],

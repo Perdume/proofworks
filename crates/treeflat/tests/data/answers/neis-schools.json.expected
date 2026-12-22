@@ -1,0 +1,18 @@
+findings:
+  medium partial-page line 0 x1: 전체 3건 중 2건만 들어 있어요. 나머지 페이지도 받아 함께 넣으면 모두 모여요
+format: json
+encoding: utf-8
+declared: -
+record path: schoolInfo[1].row
+records: 2
+header: resultCode=INFO-000 resultMsg=정상 처리되었습니다. totalCount=3 pageNo=- numOfRows=-
+lists: schoolInfo (2)
+columns:
+  ATPT_OFCDC_SC_CODE	text
+  SD_SCHUL_CODE	text (leading-zero)
+  SCHUL_NM	text
+  ORG_RDNZC	text (leading-zero)
+rows: 2
+| ATPT_OFCDC_SC_CODE	SD_SCHUL_CODE	SCHUL_NM	ORG_RDNZC
+| B10	0000001	가나초등학교	00001 
+| B10	0000002	다라초등학교	

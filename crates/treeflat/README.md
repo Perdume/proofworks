@@ -44,6 +44,7 @@ the first rule that applies:
 | the gateway's own error `<OpenAPI_ServiceResponse><cmmMsgHeader>` | none: an API error explained |
 | a `resultCode` other than zeros (`00`) or `INFO-000` | none: an API error explained (`03` and `INFO-200` are no data) |
 | Seoul `{ServiceName: {list_total_count, RESULT, row: [...]}}` | `ServiceName.row` |
+| NEIS, 경기데이터드림 `{ServiceName: [{head: [...]}, {row: [...]}]}` | `ServiceName[1].row`; the header fields are in `head` |
 | odcloud `{currentCount, data: [...], totalCount, ...}` | `data` |
 | a top-level array | the array |
 | lists of objects | one where records are kept (`records`, `data.list`, `dataList`) before any other, then the longest, then the shallowest; an empty one (`"records": []`) beside other lists: none |
@@ -186,9 +187,9 @@ data, or `--path` finds nothing; 2 usage or I/O error.
 hygiene (no_std, forbid(unsafe_code)), no_std and wasm32 builds, and
 `cargo test --release`:
 
-* fixtures: 60 synthetic answers (data.go.kr weather, air quality, bus and
+* fixtures: 61 synthetic answers (data.go.kr weather, air quality, bus and
   apartment-trade shapes in JSON and XML, one result as an object, no result
-  as `""`, gateway, plain-text and quota errors, Seoul and odcloud shapes,
+  as `""`, gateway, plain-text and quota errors, Seoul, NEIS and odcloud shapes,
   values beside the list, EUC-KR, BOM and UTF-16 files, an HTML page, broken
   and too deep files, dotted keys, namespaces) give exactly the reviewed
   reports in
