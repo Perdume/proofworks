@@ -425,6 +425,10 @@ fn json(input: &[u8]) -> Result<Report, String> {
         JsonReading::PythonOnly => {
             // Not JSON, but Python's json module reads NaN and Infinity by default.
             report.push(finding("json", "NanInfinityLiteral", None));
+            // And not every Python goes this deep.
+            if jsonguard::nesting(input) > jsonguard::NESTING_ALL_READ {
+                report.push(finding("json", "DeepNesting", Some(json_deep_message(input))));
+            }
             report.verdict = Verdict::Divergent;
             report.summary = "Not valid JSON, but Python's json module accepts NaN and Infinity literals.".to_string();
         }
@@ -928,16 +932,20 @@ mod tests {
         for levels in [128, 129, 3_000_000] {
             assert_eq!(run("json", &"[".repeat(levels)).verdict, Verdict::Rejected, "{levels}");
         }
-        // A literal only Python reads is compared like any other value, as
-        // deep as Python goes: taking it for a value adds no level. Deeper,
-        // Python refuses the document too, and nobody reads it.
+        // A literal only Python reads is compared like any other value:
+        // taking it for one adds no level. Past the depth all three read it
+        // is up to the version whether Python goes that deep (CPython 3.14
+        // does), so the document is not one nobody reads.
         for literal in ["NaN", "Infinity", "-Infinity"] {
             for levels in [128, 129, all_read] {
                 let report = run("json", &nested(levels, literal));
                 assert_eq!((report.verdict, rules_of(&report)), (Verdict::Divergent, vec!["json/nan-infinity-literal"]), "{literal} {levels}");
             }
-            assert_eq!(run("json", &nested(all_read + 1, literal)).verdict, Verdict::Rejected, "{literal}");
-            assert_eq!(run("json", &format!("[{literal},{}]", nested(all_read, "1"))).verdict, Verdict::Rejected, "{literal}");
+            for deeper in [nested(all_read + 1, literal), format!("[{literal},{}]", nested(all_read, "1")), nested(1_000_000, literal)] {
+                let report = run("json", &deeper);
+                assert_eq!((report.verdict, rules_of(&report)), (Verdict::Divergent, vec!["json/nan-infinity-literal", "json/deep-nesting"]), "{literal}");
+                assert!(report.findings[1].message.starts_with("nested ") && report.findings[1].message.contains("past the 9,998"), "{}", report.findings[1].message);
+            }
         }
         for nobody_reads in ["-NaN", "1NaN", "NaN1", "NaN NaN", "+Infinity"] {
             assert_eq!(run("json", &nested(128, nobody_reads)).verdict, Verdict::Rejected, "{nobody_reads}");

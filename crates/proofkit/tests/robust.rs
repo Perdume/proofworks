@@ -616,15 +616,15 @@ fn values_built_to_exhaust_the_stack_end_in_a_verdict() {
     let (mut total, mut deep) = (0, 0);
     for depth in [1usize, 64, 127, 128, 129, 130, 1000, all_read, all_read + 1, 100_000, 1_000_000, 5_000_000] {
         // The check reads any depth; past the depth all three read, some of
-        // them refuse the document, and with NaN in it nobody reads it.
-        // canon and proofkit's own reader build the value: 128 levels.
+        // them refuse the document, with NaN in it or without. canon and
+        // proofkit's own reader build the value: 128 levels.
         for (value, plain) in [(nest("[", "1", "]", depth), true), (nest("{\"a\":", "1", "}", depth), true), (nest("[\"]\",", "1", "]", depth), true), (nest("[", "NaN", "]", depth), false)] {
             let (verdict, rules, canonical, parsed) = on_a_small_stack(value);
             let want = match (plain, depth > all_read) {
                 (true, false) => (Verdict::Consistent, vec![]),
                 (true, true) => (Verdict::Divergent, vec!["json/deep-nesting".to_string()]),
                 (false, false) => (Verdict::Divergent, vec!["json/nan-infinity-literal".to_string()]),
-                (false, true) => (Verdict::Rejected, vec![]),
+                (false, true) => (Verdict::Divergent, vec!["json/nan-infinity-literal".to_string(), "json/deep-nesting".to_string()]),
             };
             assert_eq!((verdict, rules), want, "{depth} levels");
             if depth > 128 {
@@ -632,7 +632,7 @@ fn values_built_to_exhaust_the_stack_end_in_a_verdict() {
             } else {
                 assert_eq!((canonical.is_ok(), parsed), (plain, plain), "{depth} levels");
             }
-            deep += usize::from(depth > all_read && plain);
+            deep += usize::from(depth > all_read);
             total += 1;
         }
         // Never closed: nobody reads it, at any depth.

@@ -793,15 +793,12 @@ pub(crate) fn json_reading(doc: &[u8]) -> JsonReading {
         Ok(()) => JsonReading::Strict,
         Err(error) => {
             let (places, twin) = json_places(doc);
-            if !places.iter().any(|p| p.hazard == "NanInfinityLiteral") {
-                return JsonReading::Invalid(error);
-            }
-            // Python reads the literals, and refuses a document deeper than
-            // its own limit as it refuses any other: then nobody reads it.
-            let python_goes_this_deep = !places.iter().any(|p| p.hazard == "DeepNesting");
-            match jsonguard::validate(&twin) {
-                Ok(()) if python_goes_this_deep => JsonReading::PythonOnly,
-                _ => JsonReading::Invalid(error),
+            // Python reads the literals. How deep it goes is up to its
+            // version and, from CPython 3.14 on, to the stack it has left.
+            if places.iter().any(|p| p.hazard == "NanInfinityLiteral") && jsonguard::validate(&twin).is_ok() {
+                JsonReading::PythonOnly
+            } else {
+                JsonReading::Invalid(error)
             }
         }
     }
@@ -1629,13 +1626,16 @@ mod tests {
         assert!(rules_of("json", "{\"x\": \"NaN\", \"y\": \"Infinity\"}").is_empty());
         // A surrogate escape without its pair.
         assert_eq!(rules_of("json", "[\"ok \\ud83d\\ude00\",\n \"\\ud83d\"]"), [("json/lone-surrogate".to_string(), Some(2), Severity::High)]);
-        // The literal at any depth Python reads: compared, at its line. One
-        // level deeper Python refuses the file as well, and nobody reads it.
+        // The literal at any depth: compared, at its line. Past the depth all
+        // three read CPython 3.13 refuses the file as well, and 3.14 reads it.
         let nested = |levels: usize| format!("{}\nNaN{}", "[".repeat(levels), "]".repeat(levels));
         for levels in [128, 129, jsonguard::NESTING_ALL_READ] {
             assert_eq!(rules_of("json", &nested(levels)), [("json/nan-infinity-literal".to_string(), Some(2), Severity::Medium)], "{levels}");
         }
-        assert_eq!(rules_of("json", &nested(jsonguard::NESTING_ALL_READ + 1))[0].0, "json/invalid");
+        assert_eq!(
+            rules_of("json", &nested(jsonguard::NESTING_ALL_READ + 1)),
+            [("json/deep-nesting".to_string(), Some(1), Severity::Medium), ("json/nan-infinity-literal".to_string(), Some(2), Severity::Medium)]
+        );
     }
 
     #[test]
