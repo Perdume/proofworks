@@ -40,15 +40,17 @@ built from the same Rust code. No dependency outside this workspace:
 - **The statement** (`table::statement`): the header row is the row in the first 40 with a date
   word and a deposit or amount word and the most distinct roles; where `거래금액` stands over
   `출금 | 입금`, the lower row's words count. Roles by header words (spaces and punctuation
-  removed, substring): date (`거래일시`, `거래일자`, `일자`, `날짜`, `입금일` …), time (`거래시간`,
-  `시각`), deposit (`입금`, `입금액`, `맡기신금액`, `받은금액`; not `입금자`), withdrawal (`출금`,
-  `찾으신금액`, `지급`), signed amount (`거래금액`, `입출금액`, `금액`), kind (`구분`, `입출금`,
-  `거래유형`), who (in this order: `보낸분`, `받는분`, `의뢰인`, `수취인`, `입금자`, `입금인`,
-  `입금처`, `상대방`, `예금주`, `거래처`, `기재내용`, `내용`, `거래내용`, `거래기록사항`,
-  `표시내용`, `적요`; a column with few distinct values loses to one with many), memo (`메모`,
-  `송금메모`, `비고`), balance. A bank, an account or a number (`입금은행`, `보낸분계좌번호`) has no
-  role, nor has money that is left or did not move (`거래후금액`, `수수료금액`, `출금가능액`). Of
-  several headings for one role, the one over dates or amounts is taken.
+  removed, substring): date (`거래일시`, `거래일자`, `일자`, `날짜`, `입금일` …), time
+  (`거래시간`, `시각`), deposit (`입금`, `입금액`, `맡기신금액`, `받은금액`; not `입금자`),
+  withdrawal (`출금`, `찾으신금액`, `지급`), signed amount (`거래금액`, `입출금액`, `금액`), kind
+  (`구분`, `입출금`, `거래유형`), who (in this order: `보낸분`, `보내는분`, `보낸사람`, `받는분`,
+  `의뢰인`, `수취인`, `송금인`, `입금자`, `입금인`, `입금처`, `상대방`, `예금주`, `거래처`,
+  `이름`, `성명`, `성함`, `기재내용`, `내용`, `거래내용`, `거래기록사항`, `표시내용`, `적요`; a
+  column that only says how the money came, such as `타행이체` and `ATM이체`, names nobody, and
+  one of a few names loses to one of many), memo (`메모`, `송금메모`, `비고`), balance. A bank,
+  an account or a number (`입금은행`, `보낸분계좌번호`) has no role, nor has money that is left
+  or did not move (`거래후금액`, `수수료금액`, `출금가능액`). Of several headings for one role,
+  the one over dates or amounts is taken.
 - **What a row did.** A deposit is a row with a date and a deposit above zero. In a file with one
   amount column the kind says which way the money went (입금, 받음, `+`; 출금, 보냄, 결제, `-`), in
   whatever column such words stand; else the sign does. Where neither tells, as for `이체` among

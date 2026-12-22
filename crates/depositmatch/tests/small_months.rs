@@ -649,3 +649,54 @@ fn deposits_that_cannot_be_read_are_listed() {
     is(s, "no_rows: 거래내역의 입금 1줄에서 금액이나 날짜를 읽지 못했어요(2행). 입금액 열과 날짜 열을 확인해 주세요.");
     all_as_said("deposits that cannot be read", seen);
 }
+
+#[test]
+fn which_column_names_the_sender() {
+    let names = ["김민수", "이영희", "박지훈", "최유진", "정하늘", "한유진", "서지우", "오승민"];
+    let mut seen = Vec::new();
+    let mut is = |heads: &str, rows: Vec<String>, want: &str| {
+        let s = format!("{heads}\n{}\n", rows.join("\n"));
+        let r = depositmatch::statement(s.as_bytes(), &Options::default()).unwrap_or_else(|e| panic!("{e}\n{s}"));
+        let of = |c: Option<usize>| c.map_or("없음", |c| r.names[c].as_str());
+        let money = of(r.cols.inc.or(r.cols.amount));
+        seen.push((s.clone(), format!("{} {} {money}", of(r.cols.date), of(r.cols.who)), want.into()));
+    };
+    let of = |n: usize, f: &dyn Fn(usize, &str) -> String| -> Vec<String> {
+        names[..n].iter().enumerate().map(|(i, w)| f(i, w)).collect()
+    };
+    // the bank's channel is no one's name, however many channels there are
+    let ways = ["스마트당행", "스마트타행", "ATM이체", "인터넷타행", "오픈뱅킹", "타행이체", "폰뱅킹", "CD공동"];
+    for n in [1, 3, 8] {
+        let rows = of(n, &|i, w| format!("2026/03/{:02},0,30000,{},{w}", i + 2, ways[i]));
+        is("거래일자,출금금액,입금금액,거래내용,거래기록사항", rows, "거래일자 거래기록사항 입금금액");
+        let rows = of(n, &|i, w| format!("2026/03/{:02},0,30000,{},{w}", i + 2, ways[0]));
+        is("거래일자,출금금액,입금금액,내용,적요", rows, "거래일자 적요 입금금액");
+    }
+    // a list kept by hand
+    for (heads, want) in [
+        ("날짜,이름,금액", "날짜 이름 금액"),
+        ("입금일,입금자,입금액", "입금일 입금자 입금액"),
+        ("송금일,보내는 분,입금", "송금일 보내는 분 입금"),
+        ("일자,송금인 성명,받은 금액", "일자 송금인 성명 받은 금액"),
+    ] {
+        is(heads, of(3, &|i, w| format!("2026-03-{:02},{w},30000", i + 2)), want);
+    }
+    // the same person every time is still who sent it
+    let rows = of(5, &|i, _| format!("2026/03/{:02},0,30000,김민수,{}", i + 2, ways[i]));
+    is("거래일자,출금금액,입금금액,내용,적요", rows, "거래일자 내용 입금금액");
+    // a number, a bank, an account and a branch are no names, dates or amounts
+    let rows = of(3, &|i, w| format!("2026030{i},2026-03-{:02},타행이체,0,30000,{w},0", i + 2));
+    is("거래일련번호,거래일자,적요,출금액,입금액,내용,잔액", rows, "거래일자 내용 입금액");
+    let rows = of(3, &|i, w| format!("2026-03-{:02},국민,1101234567{i},30000,0,{w}", i + 2));
+    is("거래일시,입금은행,입금계좌번호,입금액,출금액,보낸분", rows, "거래일시 보낸분 입금액");
+    let rows = of(3, &|i, w| format!("2026-03-{:02},국민은행,1101234567{i},30000,0,{w}", i + 2));
+    is("거래일시,보낸분은행,보낸분계좌번호,입금액,출금액,내용", rows, "거래일시 내용 입금액");
+    // the money itself, not the money that is left or the fee
+    for other in ["거래후금액", "현재금액", "누적금액", "수수료금액", "입금후금액", "입금예정액"]
+    {
+        let rows = of(3, &|i, w| format!("2026-03-{:02},{w},{},30000", i + 2, 100_000 + i));
+        is(&format!("거래일시,내용,{other},입금액"), rows.clone(), "거래일시 내용 입금액");
+        is(&format!("거래일시,내용,{other},금액"), rows, "거래일시 내용 금액");
+    }
+    all_as_said("the statement's columns", seen);
+}

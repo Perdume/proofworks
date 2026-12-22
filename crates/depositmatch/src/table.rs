@@ -408,17 +408,23 @@ enum SRole {
     Balance,
 }
 
-const WHO_WORDS: [&str; 16] = [
+const WHO_WORDS: [&str; 22] = [
     "보낸분",
+    "보내는분",
+    "보낸사람",
     "받는분",
     "의뢰인",
     "수취인",
+    "송금인",
     "입금자",
     "입금인",
     "입금처",
     "상대방",
     "예금주",
     "거래처",
+    "이름",
+    "성명",
+    "성함",
     "기재내용",
     "내용",
     "거래내용",
@@ -952,18 +958,20 @@ pub fn statement(book: &Book, o: &StatementOpts) -> Result<Statement, Error> {
             });
         }
     }
-    // the depositor column: by header priority, but a column of few distinct values among
-    // the deposits (적요 = 타행이체/인터넷) loses to one of many
+    // the depositor column: by header priority, but one that says how the money came (적요 =
+    // 타행이체, ATM이체 ...) names nobody, and one of a few names loses to one of many
     if o.cols[6] == ColOpt::Auto {
-        let distinct = |c: usize| {
+        let names = |c: usize| {
             let mut v: Vec<&str> = deposits.iter().map(|d| at(d.row - 1, Some(c))).collect();
             v.sort_unstable();
             v.dedup();
-            v.len()
+            v.into_iter().filter(|t| !norm::generic(t)).count()
         };
+        let found: Vec<(usize, usize)> = who_cands.iter().map(|&c| (c, names(c))).collect();
+        let most = found.iter().map(|x| x.1).max().unwrap_or(0);
         let few = (deposits.len() / 5).max(3);
-        let many = who_cands.iter().copied().find(|&c| distinct(c) > few);
-        cols.who = many.or(who_cands.first().copied()).filter(|&c| Some(c) != cols.memo);
+        let col = found.iter().find(|x| x.1 > few).or(found.iter().find(|x| x.1 * 2 >= most));
+        cols.who = col.map(|x| x.0).filter(|&c| Some(c) != cols.memo);
     }
     for d in &mut deposits {
         d.who = String::from(at(d.row - 1, cols.who));
