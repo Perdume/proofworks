@@ -278,6 +278,15 @@ fn cp949_that_is_valid_utf8_goes_to_the_decoder() {
     let r = vcardkit::read_with(&card("ȫâȣ\r\nNOTE:김민수".as_bytes()), &decode);
     assert_eq!(r.contacts[0].full_name.as_deref(), Some("ȫâȣ"));
     assert!(r.findings.is_empty(), "{:?}", r.findings);
+    // And a file that says what it is.
+    let vcf = String::from_utf8(card("ȫâȣ".as_bytes())).unwrap();
+    let with_bom = format!("\u{feff}{vcf}");
+    let utf16: Vec<u8> = with_bom.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    for (bytes, check) in [(with_bom.as_bytes(), Check::Bom), (&utf16, Check::Utf16)] {
+        let r = vcardkit::read_with(bytes, &decode);
+        assert_eq!(r.contacts[0].full_name.as_deref(), Some("ȫâȣ"));
+        assert_eq!(r.findings.iter().map(|f| f.check).collect::<Vec<_>>(), [check]);
+    }
 }
 
 #[test]

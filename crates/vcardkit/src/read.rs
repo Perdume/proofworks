@@ -337,7 +337,7 @@ struct Ctx<'a> {
     s: Sink,
     agg: Agg,
     decode: Decode<'a>,
-    /// Some text in the file can only be UTF-8.
+    /// Some text in the file can only be UTF-8, or it was UTF-16.
     utf8: bool,
 }
 
@@ -393,9 +393,13 @@ pub fn read_with(bytes: &[u8], decode: Decode<'_>) -> Report {
         None => (bytes, false),
     };
     let (logicals, lay) = scan(bytes);
-    let is_utf8 = |run: &[u8]| !ambiguous(run) && core::str::from_utf8(run).is_ok();
-    let utf8 = bytes.split(u8::is_ascii).any(is_utf8);
-    let mut cx = Ctx { s: Sink { out: Vec::new(), per: BTreeMap::new() }, agg: Agg::default(), decode, utf8 };
+    let only_utf8 = |run: &[u8]| !ambiguous(run) && core::str::from_utf8(run).is_ok();
+    let mut cx = Ctx {
+        s: Sink { out: Vec::new(), per: BTreeMap::new() },
+        agg: Agg::default(),
+        decode,
+        utf8: utf16 || bytes.split(u8::is_ascii).any(only_utf8),
+    };
     let s = &mut cx.s;
     if utf16 {
         s.push(

@@ -118,7 +118,7 @@ octets it cannot read; `read_with(bytes, &decode)` passes `(charset,
 octets)` to a decoder the caller has (hanenc, a browser's `TextDecoder`).
 The finding stays either way: phones read the file as UTF-8. Some CP949 text
 is valid UTF-8 as well: 홍창호 reads as `ȫâȣ`. Such a value counts as CP949
-(`looks_cp949`) unless the file has text that can only be UTF-8.
+(`looks_cp949`) unless the file is UTF-16 or has text that can only be UTF-8.
 
 ## Checks
 
