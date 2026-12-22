@@ -238,6 +238,7 @@ const NAMES: &[(&str, Region)] = &[
     ("제주시", Region::Jeju),
     ("서귀포시", Region::Jeju),
     ("전남광주통합특별시", Region::JeonnamGwangju),
+    ("광주특별시", Region::JeonnamGwangju),
 ];
 
 /// 광주광역시's districts: `광주 북구` is 광주광역시, `광주시 오포읍` is 경기도 광주시.

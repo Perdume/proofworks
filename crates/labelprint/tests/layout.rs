@@ -169,8 +169,27 @@ fn honorific_and_postcode_place() {
         jv::arr_of(&jv::arr_of(&v, "boxes")[0], "lines").iter().map(|l| s(l, "text")).collect()
     };
     assert_eq!(lines("\"x\":0"), vec!["06234", "서울특별시 강남구 테헤란로 123", "김민준 과장 귀하"]);
-    assert_eq!(lines("\"honorific\":\"님\",\"postcode\":\"bottom\""), vec!["서울특별시 강남구 테헤란로 123", "김민준 과장 님", "06234"]);
+    assert_eq!(lines("\"honorific\":\"님\",\"postcode\":\"bottom\""), vec!["서울특별시 강남구 테헤란로 123", "김민준 과장님", "06234"]);
+    assert_eq!(lines("\"honorific\":\"께\",\"map\":{\"title\":-1}")[2], "김민준께");
+    assert_eq!(lines("\"honorific\":\"님\",\"map\":{\"title\":-1}")[2], "김민준 님");
+    assert_eq!(lines("\"honorific\":\"앞\",\"map\":{\"title\":-1}")[2], "김민준 앞");
     assert_eq!(lines("\"honorific\":\"\",\"postcode\":\"none\""), vec!["서울특별시 강남구 테헤란로 123", "김민준 과장"]);
+}
+
+#[test]
+fn what_does_not_fit_the_paper_is_told() {
+    let csv = "이름,우편번호,주소\n김민준,06234,서울특별시 강남구 테헤란로 123\n이서연,48058,부산광역시 해운대구 센텀중앙로 79\n";
+    let lay = |opts: &str| run("layout", csv.as_bytes(), &format!("{{\"name\":\"a.csv\",{opts}}}")).0;
+    // 15 lines of a sender on an envelope with room for fewer: one note, not one per page
+    let sender = |n: usize| (1..=n).map(|i| format!("보내는 곳 {i}")).collect::<Vec<_>>().join("\\n");
+    let v = lay(&format!("\"template\":\"env-small\",\"sender\":\"{}\"", sender(15)));
+    assert_eq!(rules(&v), vec![("overflow".to_string(), 0)]);
+    let v = lay(&format!("\"template\":\"env-small\",\"sender\":\"{}\"", sender(3)));
+    assert_eq!(rules(&v), vec![]);
+    // a first cell the sheet does not have
+    let v = lay("\"template\":\"a4-14\",\"start\":98");
+    assert!(err(&v).is_some_and(|e| e.contains("14")), "{:?}", err(&v));
+    assert_eq!(err(&lay("\"template\":\"a4-14\",\"start\":13")), None);
 }
 
 #[test]

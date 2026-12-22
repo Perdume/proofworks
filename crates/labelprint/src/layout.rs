@@ -39,7 +39,7 @@ pub struct Template {
 }
 
 /// The A4 sheets: (cells, columns, rows, cell width, height, top margin, left margin,
-/// horizontal pitch, vertical pitch), labelplanet's measurements (research/labelprint).
+/// horizontal pitch, vertical pitch), as Label Planet publishes them (research/labelprint).
 pub const SHEETS: &[(usize, usize, usize, f64, f64, f64, f64, f64, f64)] = &[
     (8, 2, 4, 99.1, 67.7, 13.1, 4.65, 101.6, 67.7),
     (10, 2, 5, 99.1, 57.0, 6.0, 4.65, 101.6, 57.0),
@@ -303,10 +303,12 @@ pub fn pieces(r: &Record, opt: &Options) -> Vec<(String, bool, f64)> {
     let who: Vec<&str> = [r.name.as_str(), r.title.as_str()].into_iter().filter(|s| !s.is_empty()).collect();
     if !who.is_empty() {
         let mut name = who.join(" ");
-        if !opt.honorific.is_empty() {
+        // 김민준 귀하, 김민준 님, but 김민준께 and 과장님
+        let joined = opt.honorific.starts_with('께') || (opt.honorific.starts_with('님') && !r.title.is_empty());
+        if !joined && !opt.honorific.is_empty() {
             name.push(' ');
-            name.push_str(&opt.honorific);
         }
+        name.push_str(&opt.honorific);
         v.push((name, true, 1.15));
     }
     if opt.code_at == CodeAt::Bottom && !code.is_empty() {
@@ -430,12 +432,21 @@ pub fn layout(records: &[Record], opt: &Options, findings: &mut Vec<Finding>) ->
         };
         let sender: Vec<(String, bool, f64)> =
             opt.sender.lines().map(str::trim).filter(|l| !l.is_empty()).map(|l| (l.to_string(), false, 1.0)).collect();
+        // the same on every envelope
+        let from = (!sender.is_empty()).then(|| fit(&sender, sw, sh, 2.0, 2.0, opt.max_pt.map_or(spt, |p| p.min(spt))));
+        if from.as_ref().is_some_and(|(_, ok)| !ok) && !order.is_empty() {
+            findings.push(Finding {
+                id: "overflow",
+                severity: Severity::High,
+                row: 0,
+                message: String::from("보내는 사람을 가장 작은 글자로도 다 넣지 못해 일부가 잘려요. 줄을 줄여 주세요"),
+            });
+        }
         let mut page = 0;
         for &i in &order {
             for _ in 0..copies {
-                if !sender.is_empty() {
-                    let (lines, ok) = fit(&sender, sw, sh, 2.0, 2.0, opt.max_pt.map_or(spt, |p| p.min(spt)));
-                    blocks.push(Block { page, record: None, row: 0, x: sx, y: sy, w: sw, h: sh, lines, overflow: !ok });
+                if let Some((lines, ok)) = &from {
+                    blocks.push(Block { page, record: None, row: 0, x: sx, y: sy, w: sw, h: sh, lines: lines.clone(), overflow: !ok });
                 }
                 let p = pieces(&records[i], opt);
                 let (lines, ok) = fit(&p, rw, rh, 2.0, 2.0, opt.max_pt.unwrap_or(rpt));

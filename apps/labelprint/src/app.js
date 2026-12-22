@@ -96,6 +96,8 @@ const FIELDS = ['postcode', 'address', 'address2', 'org', 'name', 'title'];
 const FORMAT = { xlsx: '엑셀 파일(.xlsx)', xls: '엑셀 파일(.xls)', csv: 'CSV 파일', tsv: '탭으로 나눈 표', lines: '한 줄에 주소 하나씩 쓴 글' };
 const ENCODING = { cp949: '한글 완성형(CP949)', 'utf-16le': 'UTF-16', 'utf-16be': 'UTF-16' };
 const TAG = { high: '꼭', medium: '확인', low: '참고' };
+// sheets sold with the same number of cells in another size (research/labelprint)
+const SIZE_NOTE = { 'a4-18': ' 폼텍 카탈로그에는 18칸의 칸 높이가 45 mm로 적혀 있어요(실물로는 확인하지 못했어요). 자로 재 보고 다르면 ‘자로 재서 직접 넣기’를 고르세요.' };
 const PRINT_RULES = new Set(['labelprint/overflow', 'labelprint/small-text']);
 const HEADER_TEXT = $('header-text').textContent;
 // made-up names at the addresses of public offices; 윤지우's code lost its leading 0 in Excel
@@ -278,7 +280,7 @@ function templateChanged() {
   $('start-box').hidden = env;
   $('template-hint').textContent = id === 'custom' ? '라벨지를 자로 재서 아래에 넣으세요. 칸이 A4 용지 밖으로 나가면 알려 드려요.'
     : env ? `봉투를 프린터의 봉투 넣는 곳에 넣고, 인쇄 창에서 용지 크기를 ${t.page_w} × ${t.page_h} mm로 고르세요.`
-    : t ? `한 장에 ${t.cols * t.rows}칸, 칸 하나 ${t.cell_w} × ${t.cell_h} mm. 라벨지 포장에 적힌 칸 수와 크기를 보고 고르세요.` : '';
+    : t ? `한 장에 ${t.cols * t.rows}칸, 칸 하나 ${t.cell_w} × ${t.cell_h} mm. 라벨지 포장에 적힌 칸 수와 크기를 보고 고르세요.${SIZE_NOTE[id] || ''}` : '';
   $('howto-paper').textContent = env ? `, 용지 크기 ${t.page_w} × ${t.page_h} mm` : ', 용지 A4';
   startHint();
   relayout();
@@ -390,7 +392,7 @@ $('download').addEventListener('click', async () => {
   } finally { b.disabled = false; }
 });
 
-// the paper list comes from the engine (the measured sheets, the envelopes)
+// the paper list comes from the engine (the sheets, the envelopes)
 (async () => {
   busy(1);
   try {

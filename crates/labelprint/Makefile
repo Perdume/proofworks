@@ -14,7 +14,7 @@
 #              - notes: every two-digit postcode start against the region table, old
 #                6-digit codes, codes that lost their leading 0, the 2023 and 2026 area
 #                changes, duplicates; a clean list of every region gives no note
-#              - layout: the 8 measured A4 sheets sit inside the page and every cell
+#              - layout: the 8 published A4 sheets sit inside the page and every cell
 #                lands where the sheet says; random lists on 10 templates keep every
 #                line inside its cell (or are reported as overflowing); start cell,
 #                copies, postcode order, offsets; all list text escaped in the markup

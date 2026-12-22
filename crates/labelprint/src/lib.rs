@@ -167,6 +167,10 @@ pub fn options(o: &Value) -> Result<Options, String> {
         opt.template = layout::templates().into_iter().find(|t| t.id == id).ok_or_else(|| format!("모르는 용지예요: {id}"))?;
     }
     opt.start = jv::f64_of(o, "start").filter(|x| *x >= 0.0).map_or(0, |x| x.min(10_000.0) as usize);
+    let cells = opt.template.cols * opt.template.rows;
+    if !opt.template.envelope && opt.start >= cells {
+        return Err(format!("이 라벨지는 한 장에 {cells}칸이에요. 시작 칸을 1부터 {cells} 사이로 넣어 주세요"));
+    }
     opt.copies = jv::f64_of(o, "copies").filter(|x| *x >= 1.0).map_or(1, |x| x.min(100.0) as usize);
     if let Some(h) = jv::get(o, "honorific").and_then(jv::as_str) {
         opt.honorific = h.trim().chars().filter(|c| !c.is_control()).take(10).collect();
