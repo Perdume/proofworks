@@ -1,9 +1,11 @@
 //! What one change would buy (바꿔 보기): on small schools word for word (a section that needs
-//! its own classroom, a bigger class), and on the made-up school: every change only loosens
-//! the settings (the plan on screen still fits, leaving out as many), its edit of the project JSON gives
-//! exactly the settings it was solved with, every plan passes the checker, a plan that does
-//! not need its change counts for the unchanged settings, and the JSON answer is the same
-//! twice and sorted by what each change buys.
+//! its own classroom, a bigger class, a section that needs a teacher: a new one, or one of
+//! the course's with one more section; a teacher alone), choosing a plan's teachers again,
+//! and on the made-up school, without and with teachers: every change only loosens the
+//! settings (the plan on screen still fits, leaving out as many), its edit of the project
+//! JSON gives exactly the settings it was solved with, every plan passes the checker, a plan
+//! that does not need its change (with its teachers chosen again) counts for the unchanged
+//! settings, and the JSON answer is the same twice and sorted by what each change buys.
 
 mod common;
 
@@ -14,7 +16,7 @@ use blockmodel::{Model, Plan, check};
 use blockplan::ops::whatif_op;
 use blockplan::project::{self, Project};
 use blockplan::solve::{SolveOptions, solve};
-use blockplan::whatif::{Change, apply, candidates, edit, effect, what_if};
+use blockplan::whatif::{Change, Staff, apply, candidates, edit, effect, restaff, what_if};
 use common::*;
 
 fn loosened(m: &Model) -> Model {
@@ -76,7 +78,7 @@ fn small_schools_word_for_word() {
         [
             Change::Seat { course: 0, from: 10 },
             Change::Room { block: a, from: 2 },
-            Change::Section { course: 0, from: 1, room: Some((a, 2)) },
+            Change::Section { course: 0, from: 1, room: Some((a, 2)), staff: None },
         ]
     );
     let (w, heard) = run(&p, &plan, 4_000, 8);
@@ -114,6 +116,183 @@ fn small_schools_word_for_word() {
     assert_eq!(json::to_string(&e.to_value()), "[{\"course\":\"X\",\"set\":{\"sections\":{\"min\":1,\"max\":2}}}]");
 }
 
+/// A school of `blocks` with courses `courses` (JSON objects), teachers `teachers` (a JSON
+/// array) and `groups` of students: (how many, their courses).
+fn school(blocks: &str, courses: &str, teachers: &str, groups: &[(usize, &str)]) -> Project {
+    let mut students = Vec::new();
+    for &(n, cs) in groups {
+        for _ in 0..n {
+            students.push(format!("{{\"id\":\"2{:04}\",\"courses\":{cs}}}", students.len()));
+        }
+    }
+    let text = format!(
+        "{{\"title\":\"교사 학교\",\"blocks\":{blocks},\"courses\":{courses},\"teachers\":{teachers},\"students\":[{}]}}",
+        students.join(",")
+    );
+    project::parse(&text).unwrap()
+}
+
+/// The ranked trials, word for word: words, the count before → after, what it does.
+fn lines(w: &blockplan::whatif::WhatIf) -> Vec<String> {
+    w.ranked()
+        .iter()
+        .map(|t| format!("{}: {} → {:?}, {}", t.change.words(&t.model), w.same_cost, t.cost, effect(t)))
+        .collect()
+}
+
+#[test]
+fn teachers_word_for_word() {
+    // Two blocks, X (one section of 10) and Z share one, Y has the other to itself; the five
+    // X takers left out are free only where X meets, and 김, X's one teacher, teaches it
+    // there: a second section needs a new teacher.
+    let x1 = r#"[{"id":"X","max":10,"sections":1},{"id":"Y","max":30},{"id":"Z","max":30}]"#;
+    let kim = r#"[{"id":"김","courses":["X"]}]"#;
+    let two: &[(usize, &str)] = &[(15, r#"["X","Y"]"#), (15, r#"["Y","Z"]"#)];
+    let p = school(r#"["A","B"]"#, x1, kim, two);
+    let plan = planned(&p.model, 4_000);
+    assert_eq!(plan.dropped.len(), 5);
+    let q = &p.model.blocks[plan.sections.iter().find(|s| s.course == 0).unwrap().block].id;
+    let new = Staff::New { from: 1 };
+    assert_eq!(
+        candidates(&p.model, &plan, 8),
+        [Change::Seat { course: 0, from: 10 }, Change::Section { course: 0, from: 1, room: None, staff: Some(new) }]
+    );
+    let (w, _) = run(&p, &plan, 4_000, 8);
+    sound(&p, &plan, &w);
+    assert_eq!(
+        lines(&w),
+        [
+            format!(
+                "X 반 하나 더 (1개 → 2개), X 교사도 한 명 더 (1명 → 2명): 5 → Some(0), X 반 2개({q} 블록 2개), 새 교사(X)는 {q} 블록"
+            ),
+            String::from("X 반 정원 한 명 더 (10명 → 11명): 5 → Some(4), 11명인 X 반 1개"),
+        ]
+    );
+    let best = w.ranked()[0];
+    assert_eq!(best.change.code(), "section_teacher");
+    assert_eq!(
+        json::to_string(&best.edit.to_value()),
+        r#"[{"course":"X","set":{"sections":{"min":1,"max":2}}},{"teacher":"새 교사(X)","set":{"courses":["X"],"max":1}}]"#
+    );
+    // Its plan needs the new teacher: 김 cannot teach both sections in one block.
+    assert!(restaff(&loosened(&p.model), best.plan.as_ref().unwrap()).is_none());
+
+    // X may have two sections but 김 teaches one at most: the teacher alone.
+    let x12 = r#"[{"id":"X","max":10,"sections":{"min":1,"max":2}},{"id":"Y","max":30},{"id":"Z","max":30}]"#;
+    let p = school(r#"["A","B"]"#, x12, r#"[{"id":"김","courses":["X"],"max":1}]"#, two);
+    let plan = planned(&p.model, 4_000);
+    assert_eq!(plan.dropped.len(), 5);
+    let q = &p.model.blocks[plan.sections.iter().find(|s| s.course == 0).unwrap().block].id;
+    assert_eq!(
+        candidates(&p.model, &plan, 8),
+        [Change::Seat { course: 0, from: 10 }, Change::Teacher { course: 0, staff: new, room: None }]
+    );
+    let (w, _) = run(&p, &plan, 4_000, 8);
+    sound(&p, &plan, &w);
+    assert_eq!(
+        lines(&w),
+        [
+            format!("X 교사 한 명 더 (1명 → 2명): 5 → Some(0), X 반 2개({q} 블록 2개), 새 교사(X)는 {q} 블록"),
+            String::from("X 반 정원 한 명 더 (10명 → 11명): 5 → Some(4), 11명인 X 반 1개"),
+        ]
+    );
+    assert_eq!(w.ranked()[0].change.code(), "teacher");
+
+    // Three blocks: Y in A and W in B for everyone who takes them, V in C; ten take X with
+    // Y and V (X only in B), five with Y and W (X only in C). X's one section of ten meets
+    // in B, its five left out are free in C, where 김 (X, one section at most) is free: one
+    // more section for 김.
+    let three = r#"["A","B","C"]"#;
+    let courses = |x: &str| {
+        format!(r#"[{x},{{"id":"Y","blocks":["A"]}},{{"id":"W","blocks":["B"]}},{{"id":"V","blocks":["C"]}}]"#)
+    };
+    let kim1 = r#"[{"id":"김","courses":["X"],"max":1}]"#;
+    let groups: &[(usize, &str)] = &[(10, r#"["X","Y","V"]"#), (5, r#"["X","Y","W"]"#)];
+    let p = school(three, &courses(r#"{"id":"X","max":10,"sections":1}"#), kim1, groups);
+    let plan = planned(&p.model, 4_000);
+    assert_eq!(plan.dropped.len(), 5);
+    let more = Staff::More { teacher: 0, from: 1 };
+    assert_eq!(
+        candidates(&p.model, &plan, 8),
+        [Change::Seat { course: 0, from: 10 }, Change::Section { course: 0, from: 1, room: None, staff: Some(more) }]
+    );
+    let (w, _) = run(&p, &plan, 4_000, 8);
+    sound(&p, &plan, &w);
+    assert_eq!(
+        lines(&w),
+        [
+            "X 반 하나 더 (1개 → 2개), 김 맡는 반도 하나 더 (1개 → 2개): 5 → Some(0), X 반 2개(B 블록, C 블록), 김 반 2개",
+            "X 반 정원 한 명 더 (10명 → 11명): 5 → Some(5), 이 바꿈으로 조정을 더 줄이는 편성은 찾지 못했어요",
+        ]
+    );
+    let best = w.ranked()[0];
+    assert_eq!(best.change.code(), "section_load");
+    assert_eq!(
+        json::to_string(&best.edit.to_value()),
+        r#"[{"course":"X","set":{"sections":{"min":1,"max":2}}},{"teacher":"김","set":{"max":2}}]"#
+    );
+    // ... and with two sections allowed already, 김's one more alone.
+    let p = school(three, &courses(r#"{"id":"X","max":10,"sections":{"min":1,"max":2}}"#), kim1, groups);
+    let plan = planned(&p.model, 4_000);
+    assert_eq!(
+        candidates(&p.model, &plan, 8),
+        [Change::Seat { course: 0, from: 10 }, Change::Teacher { course: 0, staff: more, room: None }]
+    );
+    let (w, _) = run(&p, &plan, 4_000, 8);
+    sound(&p, &plan, &w);
+    assert_eq!(lines(&w)[0], "김 맡는 반 하나 더 (1개 → 2개): 5 → Some(0), 김 반 2개(X 2개)");
+    assert_eq!(w.ranked()[0].change.code(), "load");
+}
+
+#[test]
+fn teachers_chosen_again() {
+    // X has two teachers; a plan whose X section a third (a change's new teacher) teaches,
+    // or that 김 teaches over 김's most, is a plan of the settings with their teachers.
+    let x = r#"[{"id":"X","max":10,"sections":2},{"id":"Y","max":30},{"id":"Z","max":30}]"#;
+    let two: &[(usize, &str)] = &[(15, r#"["X","Y"]"#), (15, r#"["Y","Z"]"#)];
+    let p = school(r#"["A","B"]"#, x, r#"[{"id":"김","courses":["X","Z"],"max":1},{"id":"이","courses":["X"]}]"#, two);
+    let m = loosened(&p.model);
+    let plan = planned(&p.model, 4_000);
+    assert!(check(&m, &plan).unwrap().feasible());
+    let mut odd = plan.clone();
+    for s in &mut odd.sections {
+        if s.course == 0 {
+            s.teacher = Some(2);
+        }
+    }
+    assert!(!check(&m, &odd).unwrap().feasible());
+    let again = restaff(&m, &odd).unwrap();
+    let r = check(&m, &again).unwrap();
+    assert!(r.feasible(), "{:?}", r.violations);
+    assert_eq!(r.cost, check(&m, &plan).unwrap().cost);
+    assert_eq!(blockplan::whatif::fits(&m, &odd), Some(again.clone()));
+    // Only the teachers change.
+    for (a, b) in again.sections.iter().zip(&plan.sections) {
+        assert_eq!((a.course, a.block, &a.students), (b.course, b.block, &b.students));
+    }
+    // X's two sections in one block, Z's in it too: 이 takes one X, nobody the other.
+    let mut crowded = plan.clone();
+    let zb = crowded.sections.iter().find(|s| s.course == 2).unwrap().block;
+    for s in &mut crowded.sections {
+        if s.course == 0 {
+            s.block = zb;
+        }
+    }
+    let xs = crowded.sections.iter().filter(|s| s.course == 0).count();
+    if xs == 2 {
+        assert!(restaff(&m, &crowded).is_none());
+    }
+    // A course nobody teaches: no teacher.
+    let mut named = plan.clone();
+    for s in &mut named.sections {
+        if s.course == 1 {
+            s.teacher = Some(1);
+        }
+    }
+    let again = restaff(&m, &named).unwrap();
+    assert!(again.sections.iter().filter(|s| s.course == 1).all(|s| s.teacher.is_none()));
+}
+
 /// Every trial: the plan on screen fits the changed settings and costs the same there; the
 /// edit of the JSON gives the settings solved with; the plan passes the checker under them;
 /// a plan that does not need its change passes under the unchanged settings, one that does
@@ -138,7 +317,10 @@ fn sound(p: &Project, plan: &Plan, w: &blockplan::whatif::WhatIf) {
         let r = check(&loosened(&t.model), tp).unwrap();
         assert!(r.feasible());
         assert_eq!(Some(r.cost), t.cost);
-        assert_eq!(t.used, !check(&loosened(m), tp).unwrap().feasible());
+        // without the change: as it is, or with its teachers chosen again
+        let plain = check(&loosened(m), tp).unwrap().feasible();
+        let again = restaff(&loosened(m), tp).is_some_and(|q| check(&loosened(m), &q).unwrap().feasible());
+        assert_eq!(t.used, !(plain || again), "{}", t.change.words(m));
         if !t.used {
             assert!(t.cost.unwrap() >= w.same_cost, "a plan of the unchanged settings left out fewer than their best");
         }
@@ -162,7 +344,7 @@ fn made_up_school() {
     assert!(kinds.contains(&"section_room") && kinds.contains(&"room") && kinds.contains(&"seat"), "{kinds:?}");
     // A section with its room whose plan uses only the room leaves out as many as that room.
     for t in &w.trials {
-        if let Change::Section { course, from, room: Some((b, _)) } = t.change {
+        if let Change::Section { course, from, room: Some((b, _)), .. } = t.change {
             let plan = t.plan.as_ref().unwrap();
             let open = plan.sections.iter().filter(|s| s.course == course).count();
             let alone =
@@ -182,6 +364,46 @@ fn made_up_school() {
         best.change.words(&best.model),
         w.same_cost,
         best.cost.unwrap()
+    );
+    for t in w.ranked() {
+        println!("  {} → {:?} gain {} ({})", t.change.words(&t.model), t.cost, w.gain(t), effect(t));
+    }
+}
+
+#[test]
+fn made_up_school_with_teachers() {
+    // The made-up school with nine teachers, each of two or three courses with at most
+    // four sections: their blocks clash and their loads fill, so changes of teachers come up.
+    let mut p = project_for(&kids(7, 180, 5), 6, 8);
+    let ids: Vec<String> = p.model.courses.iter().map(|c| c.id.clone()).collect();
+    let mut teachers = Vec::new();
+    for (k, group) in ids.chunks(2).enumerate() {
+        let list: Vec<String> = group.iter().map(|c| format!("\"{c}\"")).collect();
+        teachers.push(format!("{{\"id\":\"교사{}\",\"courses\":[{}],\"max\":4}}", k + 1, list.join(",")));
+    }
+    let mut v = project::to_value(&p);
+    if let Value::Obj(f) = &mut v {
+        f.retain(|(k, _)| k != "teachers");
+        f.push((String::from("teachers"), json::parse(&format!("[{}]", teachers.join(","))).unwrap()));
+    }
+    p = project::parse(&json::to_string(&v)).unwrap();
+    let plan = planned(&p.model, 2_000);
+    let t0 = Instant::now();
+    let (w, _) = run(&p, &plan, 400, 8);
+    let ms = t0.elapsed().as_millis();
+    sound(&p, &plan, &w);
+    let kinds: Vec<&str> = w.trials.iter().map(|t| t.change.code()).collect();
+    assert!(kinds.iter().any(|k| k.contains("teacher") || k.contains("load")), "no change of teachers among {kinds:?}");
+    // each edit tried once (a teacher of two courses with choices left out: one row)
+    for (i, a) in w.trials.iter().enumerate() {
+        assert!(w.trials[..i].iter().all(|b| b.edit != a.edit), "{} twice", a.change.words(&p.model));
+    }
+    println!(
+        "what-if with teachers: school 180x5 in 6 blocks, {} teachers: {} left out, {} after searching as long, {} changes ({kinds:?}) in {ms} ms",
+        p.model.teachers.len(),
+        w.before,
+        w.same_cost,
+        w.trials.len()
     );
     for t in w.ranked() {
         println!("  {} → {:?} gain {} ({})", t.change.words(&t.model), t.cost, w.gain(t), effect(t));
@@ -232,9 +454,10 @@ fn json_answer() {
             let mut pv = project::to_value(&p);
             let Value::Arr(parts) = field(t, &["edit"]) else { panic!() };
             for part in parts {
-                let (list, id) = match (part.get("course"), part.get("block")) {
-                    (Some(Value::Str(c)), _) => ("courses", c.clone()),
-                    (_, Some(Value::Str(b))) => ("blocks", b.clone()),
+                let (list, id) = match (part.get("course"), part.get("block"), part.get("teacher")) {
+                    (Some(Value::Str(c)), _, _) => ("courses", c.clone()),
+                    (_, Some(Value::Str(b)), _) => ("blocks", b.clone()),
+                    (_, _, Some(Value::Str(t))) => ("teachers", t.clone()),
                     _ => panic!("edit {}", json::to_string(part)),
                 };
                 let Value::Obj(set) = field(part, &["set"]) else { panic!() };

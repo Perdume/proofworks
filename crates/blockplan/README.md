@@ -23,7 +23,7 @@ blockplan solve 2학년.json --seconds 60 -o 편성.json     # the plan, each le
 blockplan solve 2학년.json --start 편성.json -o 편성2.json # again from that plan (after fixing a course)
 blockplan xlsx 2학년.json 편성.json                      # 선택과목 블록 편성.xlsx
 blockplan check 2학년.json 손본편성.json                  # a plan edited by hand, checked again
-blockplan whatif 2학년.json 편성.json --seconds 60        # what one more section, seat or room would buy
+blockplan whatif 2학년.json 편성.json --seconds 60        # what one more section, seat, room or teacher would buy
 blockplan exam-draft 2학년.json 편성.json --days '7/6(화),7/7(수),7/8(목),7/9(금)' --common 문학,영어Ⅰ -o 고사.json
 blockplan exam-roster 1학년명단.xlsx --common 공통국어1,공통수학1,공통영어1,한국사1 -o 1학년.json
 blockplan exam-merge 1학년.json 고사.json 3학년.json -o 전교.json # the grades' weeks as one, to share rooms
@@ -131,27 +131,39 @@ and what could change:
 ## What one change would buy (바꿔 보기)
 
 When choices are left out, the question in the room is what to change: open one more section
-(a teacher's hours), take one more student in each section, find one more classroom.
-[`whatif`](src/whatif.rs) tries each alone, from the plan on screen, and says how many
-choices the plan with that change leaves out:
+(a teacher's hours), take one more student in each section, find one more classroom, and
+with the teachers listed, give a teacher one more section or find one more teacher (a
+part-time teacher, 시간강사). [`whatif`](src/whatif.rs) tries each alone, from the plan on
+screen, and says how many choices the plan with that change leaves out:
 
 - **which changes**: for each course with choices left out, one more section when its
-  sections are all open (with one more classroom in the block where most of its left-out
-  students are free, when that block's rooms are all in use) and one more student each when
-  one of its sections is full; one more classroom in each block whose rooms are all in use
-  where such a course may go. Those that may help the most left-out choices first, ties
-  cheapest first (a seat, a room, a section, a section with its room), at most 8.
+  sections are all open, with what it needs in the block where most of its left-out
+  students are free: one more classroom when that block's rooms are all in use, and a
+  teacher when none of the course's teachers could teach it there (each teaches a section
+  there or has as many as they may: one of them free there takes one more, `김교사 맡는 반도
+  하나 더 (4개 → 5개)`, else `화학 교사도 한 명 더 (1명 → 2명)`, a new teacher for one
+  section); that teacher alone when the course may open more sections but has no teacher
+  for one there; one more student each when one of its sections is full; one more classroom
+  in each block whose rooms are all in use where such a course may go. Those that may help
+  the most left-out choices first, ties cheapest first (a seat, a room, a section or a
+  teacher's section, a new teacher; what a section comes with adds to it), each edit once
+  (a teacher of two such courses), at most 8.
 - **credited fairly**: the settings as they are get the same search time first, from the
   plan on screen, and each change is solved from the best plan of the unchanged settings
   found so far. A change's plan that does not need the change is a plan of the unchanged
   settings (it lowers their count instead), and a plan found for one change that fits
   another's settings is shared (a section with its room whose plan uses only the room counts
-  for that room alone too). A change's gain is how many fewer it leaves out than the
-  unchanged settings' best, so searching longer is not taken for the change's doing.
+  for that room alone too). A plan's teachers are its own to choose: a plan whose sections
+  the unchanged teachers can teach (one section a block each, within their loads: a flow,
+  `restaff`) does not use a change of teachers, whatever teacher the search gave a section.
+  A change's gain is how many fewer it leaves out than the unchanged settings' best, so
+  searching longer is not taken for the change's doing.
 - **the same settings the page will have**: a change is an edit of the project JSON (a
-  course's `sections` or `max`, a block's `rooms`); one more student each keeps the course's
-  section count when the count worked out from the takers would fall. The plan a change
-  found passes the checker against the project with that edit, so taking it is one click.
+  course's `sections` or `max`, a block's `rooms`, a teacher's `max`, or one more teacher
+  `새 교사(화학)` of that course for one section, who joins the list); one more student each
+  keeps the course's section count when the count worked out from the takers would fall.
+  The plan a change found passes the checker against the project with that edit, so taking
+  it is one click.
   Each change only loosens the settings, so the plan on screen still fits and no change
   leaves out more.
 
@@ -159,7 +171,12 @@ On a small school where X's one section of 10 leaves 5 of its 15 out and the cla
 X's block are all in use: `X 반 하나 더 (1개 → 2개), A 블록 교실도 하나 더 (2개 → 3개)` 5 → 0,
 `X 반 정원 한 명 더 (10명 → 11명)` 5 → 4, `A 블록 교실 하나 더` alone 5 → 5 (no section to put
 there). On a made-up school of 180 students in 5 blocks of 8 classrooms (16 left out, 1,000
-polls a search), one more room in B gives 3, in A 8, in E 9.
+polls a search), one more room in B gives 3, in A 8, in E 9. When X's one teacher 김 teaches
+its section in the block where its left-out are free: `X 반 하나 더 (1개 → 2개), X 교사도 한 명
+더 (1명 → 2명)` 5 → 0 (`새 교사(X)는 A 블록`); when they are free in another block and 김 may
+teach one section: `X 반 하나 더 (1개 → 2개), 김 맡는 반도 하나 더 (1개 → 2개)` 5 → 0. On the
+made-up school in 6 blocks with ten teachers of two courses each, at most four sections (69
+left out after searching as long), `교사1 맡는 반 하나 더 (4개 → 5개)` gives 51.
 
 ## Workbook
 

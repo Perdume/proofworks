@@ -457,6 +457,41 @@ for (const [edition, inflater] of [['blockplan.html', false], ['blockplan.artifa
     console.log(`blockplan e2e: ${tag}: what-if with one ${top} section (${cut} left out): ${wi.trials.length} changes, "${more.words}" ${wi.same.cost} → ${more.cost}, taken (settings and plan = CLI check)`);
   }
 
+  // ... and with one teacher for it, who may teach one section: the change that helps brings
+  // the teacher (one more section for 최교사, or one more teacher of it), taking it puts that
+  // in the teacher box, and the CLI checks its plan against the project file
+  {
+    const box = await page.inputValue('#teachers');
+    await page.fill('#teachers', (box.trim() ? box.trim() + '\n' : '') + `최교사\t${top}\t1`);
+    await page.dispatchEvent('#teachers', 'change');
+    await page.waitForFunction(() => window.__blockplan.S.project.teachers.some((t) => t.id === '최교사'));
+    await page.click('#solve');
+    await solved(page);
+    const cut1 = await page.locator('#dropped-t tbody tr').count();
+    await page.click('#wi-go');
+    await page.waitForFunction(() => document.getElementById('wi-stop').hidden && window.__blockplan.whatIf()?.meta, null, { timeout: 60000 });
+    const wi1 = await X(() => window.__blockplan.whatIf().meta);
+    const tw = wi1.trials.find((t) => /load|teacher/.test(t.kind) && t.gain > 0 && t.edit.some((x) => x.teacher !== undefined));
+    if (!tw) fail(`${tag}: with one ${top} teacher no change of teachers helps: ${JSON.stringify(wi1.trials.map((t) => [t.kind, t.words, t.cost, t.gain]))}`);
+    else {
+      await page.locator('#wi-t tbody tr', { hasText: tw.words }).locator('button').click();
+      await page.waitForFunction(() => /바꿔 보기에서 고른 편성/.test(document.getElementById('status-words').textContent));
+      const lines = (await page.inputValue('#teachers')).split('\n');
+      const part = tw.edit.find((x) => x.teacher !== undefined);
+      const want = [part.teacher, (part.set.courses || [top]).join(', '), String(part.set.max)].join('\t');
+      if (!lines.includes(want)) fail(`${tag}: the teacher box after "${tw.words}": ${JSON.stringify(lines)}, no "${want}"`);
+      const now = await page.locator('#dropped-t tbody tr').count();
+      if (now !== tw.cost) fail(`${tag}: ${now} left out after taking "${tw.words}", its plan leaves out ${tw.cost}`);
+      const { app: _a, version: _v, plan: tPlan, exam: _e, ...tProject } = JSON.parse(await X(() => window.__blockplan.projectText()));
+      const tpf = path.join(tmp, `${tag}-teacher-project.json`), tlf = path.join(tmp, `${tag}-teacher-plan.json`);
+      fs.writeFileSync(tpf, JSON.stringify(tProject));
+      fs.writeFileSync(tlf, JSON.stringify(tPlan));
+      const tc = JSON.parse(cli('check', tpf, tlf, '--json'));
+      if (tc.report.hard || tc.dropped.length !== tw.cost) fail(`${tag}: the CLI check of the teacher change's plan: ${tc.report.hard} rules broken, ${tc.dropped.length} left out`);
+      console.log(`blockplan e2e: ${tag}: what-if with one ${top} teacher of one section (${cut1} left out): "${tw.words}" ${wi1.same.cost} → ${tw.cost}, taken (teacher box "${want.replaceAll('\t', ' | ')}", settings and plan = CLI check)`);
+    }
+  }
+
   if (external.length) fail(`${tag}: network requests: ${external.join(', ')}`);
   if (errors.length) fail(`${tag}: console errors: ${errors.join(' | ')}`);
   console.log(`blockplan e2e: ${tag}: example, blocks and rules, new registration and paste (settings kept), stop, solve (${sections} sections, ${dropped} to talk over = CLI check), lookup, fix a course and solve around it from the plan (${dropped} → ${left}), .xlsx = CLI bytes, project file round trip; exam timetable of the plan (named days, two common exams, one course without, a fixed exam, solved again from it, ${moved} moved onto a clash and solved away, .xlsx and the proctoring workbook = CLI bytes${inflater ? '' : ', the workbook read and assigned by the proctor page'}, project file round trip); exam rooms room by period (${seatCost} proctors, the seating file = CLI check, the workbook by exam room, the proctoring workbook of the seating and its ${roomPeriods} seat charts in 5 columns = CLI bytes${inflater ? '' : ', the proctoring workbook assigned by the proctor page, a printed page a chart'}, stale on a changed setting)${schoolWords}; 0 network requests, 0 console errors`);

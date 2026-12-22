@@ -719,9 +719,10 @@ document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) closeMenu(); });
 
 // ---- what one change would buy (바꿔 보기): one more section, one more student per section,
-// one more classroom, each tried alone from the plan on screen (op_whatif in a worker), next
-// to searching as long with the settings as they are. Taking one makes its edit in the
-// settings and puts its plan on screen.
+// one more classroom, a teacher's one more section or one more teacher, each tried alone
+// from the plan on screen (op_whatif in a worker), next to searching as long with the
+// settings as they are. Taking one makes its edit in the settings (a teacher it names who
+// is not in the list joins it) and puts its plan on screen.
 let W = null; // { plan (the plan it ran on), text (the settings), before, same, of, done, rows (heard so far), meta (the answer) }
 let wiWorker = null, wiTimer = null;
 const NO_BETTER = '이 바꿈으로 조정을 더 줄이는 편성은 찾지 못했어요';
@@ -817,6 +818,11 @@ function takeWhatIf(r) {
   if (!plan) return;
   if (r) {
     for (const part of r.edit) {
+      if (part.teacher !== undefined) {
+        const t = S.project.teachers.find((x) => x.id === part.teacher);
+        if (t) Object.assign(t, part.set); else S.project.teachers.push({ id: part.teacher, ...part.set });
+        continue;
+      }
       const obj = part.course !== undefined ? course(part.course) : S.project.blocks.find((b) => b.id === part.block);
       if (obj) Object.assign(obj, part.set);
     }
@@ -825,6 +831,11 @@ function takeWhatIf(r) {
   W = null;
   $('wi-status').textContent = r ? `바꿨어요: ${r.words}. 설정 칸에도 들어갔어요.` : '설정은 그대로 두고 더 찾은 편성을 쓰기로 했어요.';
   renderSettings();
+  if (r?.edit.some((part) => part.teacher !== undefined)) {
+    renderRuleBoxes();
+    $('teachers-status').className = 'status';
+    $('teachers-status').textContent = `교사 ${S.project.teachers.length}명`;
+  }
   refresh();
 }
 

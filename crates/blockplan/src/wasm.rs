@@ -14,8 +14,9 @@
 //!   most every 250 ms, so a Web Worker can show the best plan so far and keep it if the
 //!   user stops the search;
 //! - `op_whatif(project, {"plan", "seconds", "polls", "limit"})`: what one more section, one
-//!   more student per section or one more classroom would buy; `env.progress` hears
-//!   `{"done", "of", "same", "trial"}` after each search (a handful in all, none dropped);
+//!   more student per section, one more classroom or a teacher for a section would buy;
+//!   `env.progress` hears `{"done", "of", "same", "trial"}` after each search (a handful in
+//!   all, none dropped);
 //! - the exam timetable: `op_exam_draft(project, {"plan", "days", "periods", ...,
 //!   "grades", "shared"})` (with other grades' weeks, the whole school's),
 //!   `op_exam_roster(file bytes, {"common", "days", ...})` (a grade that sits the same

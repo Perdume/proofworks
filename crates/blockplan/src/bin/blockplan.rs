@@ -39,8 +39,9 @@ usage:
       Check a plan (for example one edited by hand) against every rule.
   blockplan whatif PROJECT.json PLAN.json [--seconds S] [--polls N] [--json]
       What one change would buy (바꿔 보기): for the courses and blocks behind the
-      choices left out, one more section, one more student per section or one
-      more classroom, each solved from the plan, against searching as long with
+      choices left out, one more section, one more student per section, one
+      more classroom, or (teachers listed) one more section for a teacher or one
+      more teacher, each solved from the plan, against searching as long with
       no change. --seconds  for all the searches (default 30); --polls N  each
       search's deterministic budget instead. --json has each change's edit of
       the project and its plan.

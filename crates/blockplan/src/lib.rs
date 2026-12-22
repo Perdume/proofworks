@@ -15,8 +15,9 @@
 //! - [`explain`] says why each left-out choice is left out and what could change, for the
 //!   talk with the student;
 //! - [`whatif`] tries one change of the settings at a time (one more section, one more
-//!   student per section, one more classroom) and says how many fewer choices each leaves
-//!   out, with the plan, for the decision to open a section or take a bigger class;
+//!   student per section, one more classroom, a teacher's section or one more teacher) and
+//!   says how many fewer choices each leaves out, with the plan, for the decision to open a
+//!   section, take a bigger class or find a teacher;
 //! - [`export`] writes the workbook (block table, rolls, timetables by student, choices to
 //!   talk over, counts, the checker's verdict);
 //! - [`exam`] is the exam timetable (고사 시간표) of the same students: the period of each

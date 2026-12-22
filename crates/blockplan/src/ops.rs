@@ -6,7 +6,7 @@
 //! - [`solve_op`]: a project → the plan, its check, and each left-out choice explained.
 //! - [`check_op`]: a project and a plan (edited by hand) → the same report.
 //! - [`whatif_op`]: a project and its plan → what one more section, one more student per
-//!   section or one more classroom would buy, each with its plan.
+//!   section, one more classroom or a teacher for a section would buy, each with its plan.
 //! - [`xlsx_op`]: a project and a plan → the workbook.
 //! - [`wcnf_op`]: a project → the MaxSAT instance in DIMACS WCNF.
 //! - the exam timetable: [`exam_draft_op`], [`exam_roster_op`], [`exam_merge_op`],
@@ -394,7 +394,7 @@ pub fn whatif_op(
     let words = match ranked.first() {
         _ if w.trials.is_empty() && w.before == 0 => String::from("조정이 필요한 선택이 없어요"),
         _ if w.trials.is_empty() => String::from(
-            "바꿔 볼 것이 없어요: 조정이 걸린 과목의 반이 다 열리거나 차 있지 않고, 교실이 모자란 블록도 없어요",
+            "바꿔 볼 것이 없어요: 조정이 걸린 과목의 반이 다 열리거나 차 있지 않고, 교실이나 맡을 교사가 모자란 곳도 없어요",
         ),
         Some(t) if w.gain(t) > 0 => format!(
             "가장 많이 줄이는 것: {} (조정 {}개 → {}개)",
