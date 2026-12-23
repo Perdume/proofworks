@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build the proctor app (exam proctoring rota): one HTML file with the CSS, the JS, the WASM
-engine (base64) and the sample school inside, in two editions.
+engine (zlib-deflated, base64; the page inflates it with DecompressionStream) and the sample
+school inside, in two editions.
 
   dist/proctor.html           stand-alone: a Content-Security-Policy that forbids every
                                network request; works from file://
@@ -8,13 +9,13 @@ engine (base64) and the sample school inside, in two editions.
                                its own); saves through its downloads capability
 
   build.py            build the WASM (cargo, release, size profile) and both pages
-  build.py --check    rebuild both pages from src/ around the WASM already in dist/ and fail
+  build.py --check    rebuild both pages from src/ around the (deflated) WASM already in dist/ and fail
                       if they differ (dist must be committed fresh), if the engine sources
                       (crates/proctor, satkit, xlsxread, ooxml,
                       zipkit, hanenc) changed since the WASM was built, or
                       if a page is over 1.5 MB
 """
-import base64, hashlib, json, os, re, subprocess, sys
+import base64, hashlib, json, os, re, subprocess, sys, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -55,13 +56,15 @@ def wasm_from_cargo():
 
 
 def wasm_from_dist():
+    """The deflated engine in dist/ as it is (never deflated again: another zlib could write
+    other bytes) and the sources stamp."""
     html = open(os.path.join(DIST, 'proctor.html'), encoding='utf-8').read()
     m = STAMP.search(html)
-    return base64.b64decode(re.search(r"const WASM_B64 = '([A-Za-z0-9+/=]+)'", html).group(1)), (m.group(1) if m else '')
+    return base64.b64decode(re.search(r"const WASM_DEFLATE_B64 = '([A-Za-z0-9+/=]+)'", html).group(1)), (m.group(1) if m else '')
 
 
-def pages(wasm, stamp):
-    b64 = base64.b64encode(wasm).decode()
+def pages(packed, stamp):
+    b64 = base64.b64encode(packed).decode()
     sample = json.dumps(json.load(open(SAMPLE, encoding='utf-8')), ensure_ascii=False, separators=(',', ':'))
     js = read('glue.js') + '\n' + read('app.js').replace('__SAMPLE__', sample).replace('__WASM_B64__', b64)
     for part in (js, read('style.css')):
@@ -75,12 +78,14 @@ def pages(wasm, stamp):
 def main():
     check = '--check' in sys.argv
     if check:
-        wasm, stamp = wasm_from_dist()
+        packed, stamp = wasm_from_dist()
         if stamp != digest():
             sys.exit('proctor app: an engine crate (proctor, satkit, xlsxread, ooxml, zipkit, hanenc) changed since dist/ was built; run apps/proctor/build.py')
+        wasm = zlib.decompress(packed)
     else:
         wasm, stamp = wasm_from_cargo(), digest()
-    alone, artifact = pages(wasm, stamp)
+        packed = zlib.compress(wasm, 9)
+    alone, artifact = pages(packed, stamp)
     out = {'proctor.html': alone, 'proctor.artifact.html': artifact}
     for name, text in out.items():
         path = os.path.join(DIST, name)
@@ -96,7 +101,7 @@ def main():
     if re.search(r'(src|href)\s*=\s*["\']https?:', alone) or 'http://' in alone.replace('http-equiv', '') or 'https://' in alone:
         sys.exit('proctor app: the stand-alone page names an external address')
     print(f"proctor app: {'dist is fresh' if check else 'built'}: proctor.html {len(alone.encode()):,} B, "
-          f"proctor.artifact.html {len(artifact.encode()):,} B (WASM {len(wasm):,} B, budget {BUDGET:,} B)")
+          f"proctor.artifact.html {len(artifact.encode()):,} B (WASM {len(wasm):,} B, deflated {len(packed):,} B, budget {BUDGET:,} B)")
 
 
 main()

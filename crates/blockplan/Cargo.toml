@@ -1,0 +1,38 @@
+[package]
+name = "blockplan"
+version = "0.1.0"
+description = "고교학점제 선택과목 블록·분반 편성 on this computer: the course-registration spreadsheet (.xlsx, .xls, CSV) read into students' choices; blocks, section sizes and teachers solved as blockmodel's weighted MaxSAT with satkit, then improved by re-solving parts of the plan; choices to talk over listed with reasons; hand edits re-checked; the plan as .xlsx; CLI and WebAssembly"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/blockplan"
+publish = false
+keywords = ["timetable", "school", "maxsat", "korean", "excel"]
+categories = ["command-line-utilities", "algorithms"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` is also a name on crates.io, and a caret range would let the publish
+# dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+blockmodel = { version = "=0.1.0", path = "../blockmodel", default-features = false }
+satkit = { version = "=0.1.0", path = "../satkit", default-features = false }
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }
+xlslegacy = { version = "=0.1.0", path = "../xlslegacy", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
+
+[[bin]]
+name = "blockplan"
+path = "src/bin/blockplan.rs"
+
+[dev-dependencies]
+cfbkit = { version = "=0.1.0", path = "../cfbkit", default-features = false }
+# tests/proctor.rs: the proctoring workbook read and solved by the proctor app's own code
+proctor = { path = "../proctor" }

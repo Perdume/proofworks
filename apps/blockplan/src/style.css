@@ -1,0 +1,141 @@
+/* The Anollim family look (shared with csvfix, zipfix): ice ground, deep ink, one hot pink for the
+   action, system Korean sans. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef7fa,#06222e);--card:light-dark(#ffffff,#0b2f3d);--ink:light-dark(#06222e,#e6f3f7);
+  --soft:light-dark(#4a6470,#9fbac4);--line:light-dark(#c9e2ea,#1d4655);--ice:light-dark(#dff1f7,#0f3a4a);
+  --hot:#ff2e7e;--hot-ink:#ffffff;--ok:light-dark(#0b7a55,#5fd3a5);--bad:light-dark(#b4234f,#ff8fb4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;padding-bottom:0}
+.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.suite{font-weight:800;font-size:17px;color:var(--hot)}
+.sep{color:var(--soft)}
+h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.01em}
+.promise{margin:0;display:flex;align-items:center;gap:8px;color:var(--ok);font-weight:700;font-size:15px}
+.promise svg{width:18px;height:18px}
+.link{font:inherit;background:none;border:0;padding:6px 4px;min-height:44px;color:var(--hot);font-weight:700;text-decoration:underline;cursor:pointer}
+.primary{font:inherit;font-size:19px;font-weight:800;min-height:56px;padding:12px 22px;border:0;border-radius:16px;background:var(--hot);color:var(--hot-ink);cursor:pointer;box-shadow:0 6px 0 light-dark(#c4155a,#a50f49)}
+.primary:active{transform:translateY(3px);box-shadow:0 3px 0 light-dark(#c4155a,#a50f49)}
+.primary:disabled{opacity:.5;cursor:wait}
+.primary:focus-visible,.secondary:focus-visible,.seg button:focus-visible,.link:focus-visible,.colbtn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.status{margin:0;font-size:15px;min-height:1.6em}
+.status.err{color:var(--bad);font-weight:700}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+th{font-size:14px;color:var(--soft);font-weight:700;background:var(--ice)}
+.tech{margin-top:18px}
+.tech summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 36px;border-top:1px solid var(--line)}
+.how h2{font-size:19px;margin:0 0 6px}
+.how p{margin:0;color:var(--soft)}
+.how b{color:var(--ink)}
+textarea{font:15px/1.5 ui-monospace,"D2Coding",Consolas,monospace;width:100%;border:1.5px solid var(--line);border-radius:14px;padding:12px;background:var(--card);color:var(--ink)}
+textarea:focus{outline:3px solid var(--hot);outline-offset:2px}
+.secondary{font:inherit;font-weight:800;justify-self:start;min-height:44px;padding:8px 18px;border-radius:12px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+
+/* blockplan: numbered cards as dutyroster; the plan is a table with a column per block and
+   a chip per section (course, section number, size), a pin on fixed courses, red for what
+   breaks a rule. Never colour alone: every chip says its course and size in text. */
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px clamp(14px,2.4vw,26px);margin:0 0 16px}
+.card h2{margin:0 0 8px;font-size:clamp(20px,2.4vw,24px);display:flex;align-items:center;gap:10px}
+.card h3{margin:18px 0 6px;font-size:18px}
+.num{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:16px;flex:none}
+.intro{display:grid;gap:10px}
+.hint-i{color:var(--soft);font-size:14px}
+.hint-p{color:var(--soft);font-size:14.5px;margin:2px 0 10px}
+.hint-p b{color:var(--ink)}
+.files-row,.row-btns,.solve-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:8px}
+select,input[type=text],input[type=number]{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:5px 8px;min-height:36px}
+input[type=number]{width:4.6em}
+#ex-days{width:5.8em}
+input.wide{width:min(100%,440px)}
+select:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
+.file-btn{position:relative;display:inline-flex;align-items:center}
+.file-btn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;border:2px dashed var(--line);border-radius:16px;padding:16px}
+.drop.over{border-color:var(--hot);background:var(--ice)}
+.paste{display:grid;gap:8px;margin-top:8px}
+.facts{list-style:none;margin:10px 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.facts li{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:15px}
+.facts li b{color:var(--hot)}
+.facts li.good b{color:var(--ok)}
+.notes{margin:4px 0;padding-left:1.2em;font-size:14.5px;color:var(--soft)}
+.notes li{margin:2px 0}
+.notes li.bad{color:var(--bad);font-weight:700}
+.preview th,.preview td{font-size:13px;padding:4px 8px;white-space:nowrap}
+.set-grid{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin-bottom:8px}
+.set-grid label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:700}
+.form-t th,.form-t td{padding:5px 6px;white-space:nowrap;vertical-align:middle}
+#blocks-t{width:auto}
+.form-t td.n{text-align:right;font-variant-numeric:tabular-nums}
+.form-t td.n.warn{color:var(--bad);font-weight:800}
+.form-t .bk{display:inline-flex;align-items:center;gap:2px;margin-right:6px;cursor:pointer;font-size:14px}
+.form-t .bk input{width:17px;height:17px;accent-color:var(--hot)}
+.form-t tr.pinned td:first-child::after{content:" 📌";font-size:12px}
+.form-t tr.grade-row th{text-align:left;padding-top:12px;font-size:14px;color:var(--ink)}
+#ex-grades input.wide{min-width:260px}
+.block-l{display:grid;gap:4px;font-weight:700;margin-top:10px}
+.block-l textarea{font-weight:400}
+.chk-l{display:flex;align-items:center;gap:8px;margin-top:12px}
+.chk-l input{width:18px;height:18px;accent-color:var(--hot)}
+.bound{margin:0 0 10px;padding:10px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.bound p{margin:0}
+.bound.must{border-color:var(--bad)}
+.bound.must p b{color:var(--bad)}
+.bound ul{margin:6px 0 0;padding-left:1.2em;font-size:14.5px;color:var(--soft)}
+.solve-row label{display:flex;align-items:center;gap:6px}
+.progress{margin-top:12px}
+.bar{height:10px;border-radius:99px;background:var(--ice);overflow:hidden}
+.bar span{display:block;height:100%;width:0;background:var(--hot);transition:width .25s linear}
+.progress p{margin:6px 0 0;font-size:15px}
+.small-p{font-size:16px;min-height:46px;padding:8px 16px}
+#headline{font-size:clamp(22px,3vw,28px);display:block}
+table.blocks{width:auto;min-width:100%;border-collapse:separate;border-spacing:0}
+.blocks th{text-align:center;font-size:15px;color:var(--ink)}
+.blocks th small{display:block;font-weight:400;color:var(--soft);font-size:12.5px}
+.blocks td{padding:4px;border-right:1px solid var(--line);min-width:150px}
+.blocks td:last-child,.blocks th:last-child{border-right:0}
+.sec{font:inherit;font-size:14.5px;display:flex;justify-content:space-between;gap:8px;width:100%;min-height:40px;align-items:center;text-align:left;padding:4px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.sec .sz{color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sec.pinned{border-color:var(--ink)}
+.sec.pinned .cn::after{content:" 📌";font-size:11px}
+.sec.bad{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
+.sec.lit{background:var(--hot);color:var(--hot-ink);border-color:var(--hot)}
+.sec.lit .sz{color:var(--hot-ink)}
+.sec:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
+.list-t th,.list-t td{font-size:14.5px;padding:6px 10px}
+.list-t td.adv{color:var(--ok)}
+.list-t tr.helps td:nth-child(2){color:var(--ok);font-weight:600}
+#wi-t td:first-child{white-space:normal;min-width:14em}
+#wi-t td:nth-child(3){white-space:normal}
+#wi-t td:last-child{white-space:nowrap}
+.list-t td:nth-child(-n+3){white-space:nowrap}
+.list-t td.n{text-align:right;font-variant-numeric:tabular-nums}
+.find{display:flex;align-items:center;gap:8px;font-weight:700}
+.stu-out .stu{margin:8px 0;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.stu-out .stu b{margin-right:8px}
+.stu-out .stu span{display:inline-block;margin:2px 8px 2px 0;font-size:14.5px}
+.stu-out .stu span.miss{color:var(--bad);font-weight:700}
+.menu{position:absolute;z-index:20;background:var(--card);border:1.5px solid var(--ink);border-radius:14px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.18);max-width:min(92vw,420px)}
+.menu h4{margin:0 0 4px;font-size:16px}
+.menu p{margin:2px 0 6px;font-size:14px;color:var(--soft)}
+.menu ol{margin:4px 0 8px;padding-left:1.6em;max-height:240px;overflow:auto;font-size:14px;columns:2 9em}
+.menu .row-btns{margin-top:4px}
+.get{margin-top:10px}
+/* exam timetable: the same chips, a row per period and a column per day */
+#ex-headline{font-size:clamp(20px,2.6vw,24px);margin-top:14px}
+.exams th[scope=row]{white-space:nowrap;text-align:center;vertical-align:middle}
+.exams td{min-width:140px}
+.exams td.off{background:var(--ice)}
+.exams td .sec+.sec{margin-top:4px}
+#ex-unplaced{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+#ex-unplaced .sec{width:auto}
+.menu label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14.5px;margin:4px 0}
+.menu select{max-width:100%}
+.list-t th.n{text-align:right}
+#sr-periods tr.over td:nth-last-child(2){color:var(--bad);font-weight:800}
+#kept-box .scroll{max-height:440px;overflow:auto}

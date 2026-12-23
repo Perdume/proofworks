@@ -37,7 +37,9 @@ fn cell_of(p: &Problem, d: &Duty) -> String {
 
 /// The timetables as an `.xlsx`: `교사별` (a row per teacher, a column per exam period, and
 /// their totals) and `고사실별` (a row per room and corridor, the subject each grade sits
-/// above its rooms).
+/// above its rooms; a seating's rooms with the exams sat in each room that period); when
+/// the problem changes a previous timetable (바뀐 곳만 고치기), `바뀐 곳` (a row per post that
+/// changed hands: when, where, who before, who now).
 pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
     let bold = Look { bold: true, ..Look::default() };
     let head = Look { fill: Fill::Changed, bold: true, text: true };
@@ -46,7 +48,13 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
     let away = Look { fill: Fill::Removed, text: true, ..Look::default() };
     let ns = p.slots.len();
     let labels: Vec<String> = (0..ns).map(|s| p.slot_label(s)).collect();
-    let rules = crate::rules_words(p).join(" · ");
+    let mut rules = crate::rules_words(p).join(" · ");
+    // 지난 감독 left blank: counted as the others' average (said above the table, where a
+    // reading of this sheet as a teacher list does not take it for a teacher)
+    let guessed: Vec<&str> = p.teachers.iter().filter(|x| !x.parent && x.prior.is_none()).map(|x| x.name.as_str()).collect();
+    if p.has_prior() && !guessed.is_empty() {
+        rules.push_str(&format!(" (지난 감독 빈 칸은 다른 선생님 평균으로: {})", guessed.join(", ")));
+    }
 
     let mut w = WorkbookWriter::new();
     // ---- by teacher
@@ -61,6 +69,14 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
     for h in ["합계", "1교시", "끝 교시", "정", "부", "복도"] {
         header.push(h.into());
     }
+    // 지난 감독: the duties before this exam as counted, and the year's so far (누적: what the
+    // next exam's 지난 감독 is)
+    let year = p.has_prior();
+    let prior = if year { crate::model::priors(p) } else { Vec::new() };
+    if year {
+        header.push("지난 감독".into());
+        header.push("누적".into());
+    }
     w.push_row_styled(&header.iter().map(|h| (Value::Text(h), head)).collect::<Vec<_>>());
     let report = crate::check::check(p, duties);
     let cells: Vec<Vec<String>> = (0..p.teachers.len())
@@ -70,7 +86,7 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
                     let mine: Vec<String> = duties.iter().filter(|d| d.teacher == t && d.slot == s).map(|d| cell_of(p, d)).collect();
                     if !mine.is_empty() {
                         mine.join(", ")
-                    } else if p.away(t, s) {
+                    } else if p.away(t, s) && !p.teachers[t].parent {
                         "제외".into()
                     } else {
                         String::new()
@@ -85,8 +101,10 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
         .map(|x| [x.count.to_string(), x.first.to_string(), x.last.to_string(), x.chief.to_string(), x.assistant.to_string(), x.hall.to_string()])
         .collect();
     for (t, x) in p.teachers.iter().enumerate() {
-        let subjects = x.subjects.join(", ");
-        let homeroom = x.homeroom.map(|r| p.rooms[r].name.clone()).unwrap_or_default();
+        // a parent (listed after the teachers): no subject, and their child's class not shown
+        let subjects = if x.parent { "학부모".to_string() } else { x.subjects.join(", ") };
+        // with a seating the class is what counts, room or not
+        let homeroom = if x.parent { String::new() } else { x.homeroom.map(|r| p.rooms[r].name.clone()).or_else(|| x.class.filter(|_| p.seated()).map(text::class_name)).unwrap_or_default() };
         let mut row: Vec<(Value, Look)> = vec![(Value::Text(&x.name), plain), (Value::Text(&subjects), plain), (Value::Text(&homeroom), plain)];
         for s in 0..ns {
             let c = &cells[t][s];
@@ -95,6 +113,12 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
         }
         for n in &numbers[t] {
             row.push((Value::Number(n), Look::default()));
+        }
+        let year_cells = if year && !x.parent { [crate::fmt_f(prior[t]), crate::fmt_f(prior[t] + report.tally[t].count as f64)] } else { Default::default() };
+        for n in &year_cells {
+            if !n.is_empty() {
+                row.push((Value::Number(n), Look::default()));
+            }
         }
         w.push_row_styled(&row);
     }
@@ -112,24 +136,56 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
         here.iter()
             .map(|d| {
                 let n = &p.teachers[d.teacher].name;
-                if d.role == Role::Assistant { format!("{n}(부)") } else { n.clone() }
+                if p.teachers[d.teacher].parent {
+                    format!("{n}(학부모)")
+                } else if d.role == Role::Assistant {
+                    format!("{n}(부)")
+                } else {
+                    n.clone()
+                }
             })
             .collect::<Vec<_>>()
             .join(", ")
     };
-    let mut grades: Vec<u32> = p.rooms.iter().map(|r| r.grade).collect();
+    let mut grades: Vec<u32> = p.rooms.iter().filter(|r| r.uses.is_empty()).map(|r| r.grade).collect();
     grades.sort();
     grades.dedup();
     for g in grades {
-        let subj: Vec<String> = (0..ns).map(|s| p.exam_of(s, g).unwrap_or("").to_string()).collect();
+        let subj: Vec<String> = (0..ns).map(|s| p.subjects_of(s, g)).collect();
         let gl = format!("{g}학년 시험");
         let mut row: Vec<(Value, Look)> = vec![(Value::Text(&gl), shade)];
         for s in 0..ns {
             row.push((Value::Text(&subj[s]), shade));
         }
         w.push_row_styled(&row);
-        for (r, room) in p.rooms.iter().enumerate().filter(|(_, x)| x.grade == g) {
+        for (r, room) in p.rooms.iter().enumerate().filter(|(_, x)| x.uses.is_empty() && x.grade == g) {
             let cells: Vec<String> = (0..ns).map(|s| if p.room_active(s, r) { names(s, Place::Room(r)) } else { "-".into() }).collect();
+            let mut row: Vec<(Value, Look)> = vec![(Value::Text(&room.name), bold)];
+            for c in &cells {
+                row.push((Value::Text(c), plain));
+            }
+            w.push_row_styled(&row);
+        }
+    }
+    // rooms of a seating: the exams sat in each room that period, then who watches it
+    if p.seated() {
+        let mut row: Vec<(Value, Look)> = vec![(Value::Text("고사실 배정"), shade)];
+        let used: Vec<String> = (0..ns).map(|s| format!("고사실 {}곳", (0..p.rooms.len()).filter(|&r| !p.rooms[r].uses.is_empty() && p.room_active(s, r)).count())).collect();
+        for c in &used {
+            row.push((Value::Text(c), shade));
+        }
+        w.push_row_styled(&row);
+        for (r, room) in p.rooms.iter().enumerate().filter(|(_, x)| !x.uses.is_empty()) {
+            let cells: Vec<String> = (0..ns)
+                .map(|s| {
+                    if !p.room_active(s, r) {
+                        return "-".into();
+                    }
+                    let exams = p.room_exams(s, r);
+                    let what = if exams.is_empty() { "자습".to_string() } else { exams.join(", ") };
+                    format!("{what}: {}", names(s, Place::Room(r)))
+                })
+                .collect();
             let mut row: Vec<(Value, Look)> = vec![(Value::Text(&room.name), bold)];
             for c in &cells {
                 row.push((Value::Text(c), plain));
@@ -150,6 +206,25 @@ pub fn xlsx(p: &Problem, duties: &[Duty], title: &str) -> Vec<u8> {
                 row.push((Value::Text(c), plain));
             }
             w.push_row_styled(&row);
+        }
+    }
+    // ---- 바뀐 곳만 고치기: the posts that changed hands, to tell the people concerned
+    if p.repairing() {
+        let rows = crate::change_rows(p, duties);
+        w.start_sheet("바뀐 곳", SheetOptions { header_rows: 0, text_columns: Vec::new(), autofilter: false });
+        w.push_row_styled(&[(Value::Text(title), bold)]);
+        let mut people: Vec<&str> = Vec::new();
+        for n in rows.iter().flat_map(|r| [r[2].as_str(), r[3].as_str()]) {
+            if n != "-" && !people.contains(&n) {
+                people.push(n);
+            }
+        }
+        let line = if rows.is_empty() { "지난 배정에서 바뀐 곳이 없어요".to_string() } else { format!("지난 배정에서 바뀐 감독 {}자리 · 알릴 사람 {}명", rows.len(), people.len()) };
+        w.push_row_styled(&[(Value::Text(&line), Look::default())]);
+        w.push_row(&[]);
+        w.push_row_styled(&["날짜·교시", "고사실·복도", "전", "후"].map(|h| (Value::Text(h), head)));
+        for r in &rows {
+            w.push_row_styled(&r.iter().map(|c| (Value::Text(c), plain)).collect::<Vec<_>>());
         }
     }
     package(&w.finish())

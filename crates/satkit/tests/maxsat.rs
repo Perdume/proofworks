@@ -75,6 +75,39 @@ fn optimum_matches_enumeration() {
 }
 
 #[test]
+fn hint_is_the_first_solution() {
+    // A hint that satisfies the hard clauses is the first solution reported (the solver
+    // follows it without a conflict), and the optimum is the same with or without it.
+    let mut rng = Rng(0x41a7);
+    let mut checked = 0;
+    for case in 0..3_000 {
+        let (w, n) = random_wcnf(&mut rng);
+        let Some(opt) = brute_maxsat(&w, n) else { continue };
+        let all = 1u64 << n;
+        let start = rng.below(all);
+        let hint = (0..all)
+            .map(|k| (start + k) % all)
+            .map(|x| (0..n).map(|v| x >> v & 1 == 1).collect::<Vec<bool>>())
+            .find(|a| w.cost(a).is_some())
+            .unwrap();
+        let hint_cost = w.cost(&hint).unwrap();
+        for (name, opts) in options() {
+            let opts = Options { hint: hint.clone(), ..opts };
+            let mut first = None;
+            let mut imp = |c: u64, _: &[bool]| {
+                first.get_or_insert(c);
+            };
+            let r = maxsat::solve(&w, &opts, &mut Hooks { terminate: None, improved: Some(&mut imp) });
+            assert_eq!(r.outcome, Outcome::Optimum, "case {case} {name}");
+            assert_eq!(r.cost, Some(opt), "case {case} {name}: cost");
+            assert_eq!(first, Some(hint_cost), "case {case} {name}: first solution");
+        }
+        checked += 1;
+    }
+    println!("maxsat hint: {checked} instances x 4 algorithms start from the hint and reach the same optimum");
+}
+
+#[test]
 fn stopping_returns_best_so_far() {
     // Understaffed toy roster: 6 people x 7 days, 3 needed per day (soft), at most 3 days each.
     let (people, days, need, cap) = (6u32, 7u32, 3usize, 3usize);

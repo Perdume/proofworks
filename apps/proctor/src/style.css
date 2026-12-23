@@ -144,9 +144,11 @@ table.tt tr.grade td{background:var(--ice);color:var(--soft);font-size:13px;text
 .cell.own{color:var(--soft);font-size:12.5px;cursor:default}
 .cell.locked::after{content:" 📌"}
 .cell.bad{box-shadow:0 0 0 3px var(--bad)}
+.cell.changed{outline:2.5px dashed var(--hot);outline-offset:-1px}
 .cell.picked{outline:3px solid var(--hot);outline-offset:1px}
 .cell:focus-visible{outline:3px solid var(--ink);outline-offset:1px}
 .post{display:flex;align-items:center;gap:2px;margin:2px 0}
+.subj{font-size:12px;color:var(--soft);margin:0 0 2px 1.6em}
 .post .role{font-size:11.5px;color:var(--soft);width:1.4em;text-align:center}
 .post .pin{font:inherit;border:0;background:none;cursor:pointer;min-width:30px;min-height:30px;font-size:14px;opacity:.35;padding:0}
 .post .pin[aria-pressed=true]{opacity:1}
@@ -156,6 +158,10 @@ table.tt tr.grade td{background:var(--ice);color:var(--soft);font-size:13px;text
 .legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--ice);border:1.5px solid var(--line)}
 .legend .lc::before{border-left:4px solid var(--chief)}.legend .la::before{border-left:4px solid var(--asst)}.legend .lh::before{border-left:4px solid var(--hall)}
 .legend .lx::before{background:repeating-linear-gradient(135deg,transparent 0 3px,var(--line) 3px 4px)}
+.legend .lv::before{border:2px dashed var(--hot)}
+.changes{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 14px;font-size:15px}
+.changes summary{font-weight:700;cursor:pointer}
+.changes ul{margin:4px 0;padding-left:18px;columns:2 320px}
 /* fair shares: one bar per teacher, a tick at the share */
 .fair-head{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin:6px 0 10px}
 .fair-head b{font-size:18px}
@@ -166,11 +172,14 @@ table.tt tr.grade td{background:var(--ice);color:var(--soft);font-size:13px;text
 .fairlist .track{position:relative;height:14px;border-bottom:1px solid var(--line)}
 .fairlist .bar{position:absolute;left:0;bottom:0;height:12px;border-radius:0 4px 4px 0;background:var(--ink)}
 .fairlist .tick{position:absolute;bottom:-3px;width:2px;height:18px;background:var(--hot)}
+.fairlist .pre{position:absolute;left:0;bottom:0;height:12px;border-radius:4px 0 0 4px;background:var(--line)}
+.fairlist.year li{grid-template-columns:minmax(5em,8em) 1fr minmax(14em,22em)}
 .fairlist .val{font-size:13.5px;color:var(--soft);white-space:nowrap}
 .fairlist .val b{color:var(--ink)}
 .fairlist .mark{font-weight:800;color:var(--ink)}
 .fair-key{color:var(--soft);font-size:13.5px;margin:8px 0 0}
 .fair-key i{display:inline-block;width:2px;height:12px;background:var(--hot);vertical-align:-1px;margin:0 4px}
+.fair-key s{display:inline-block;width:12px;height:10px;background:var(--line);vertical-align:-1px;margin:0 4px}
 .tech{margin-top:18px}
 #tech{color:var(--soft);font-size:14px}
 #tech p{margin:4px 0}
@@ -193,3 +202,4 @@ table.tt tr.grade td{background:var(--ice);color:var(--soft);font-size:13px;text
   .cell.locked::after,.post .pin{display:none}
   .fairlist{border:0}
 }
+.cell.busy{opacity:.55;cursor:progress}

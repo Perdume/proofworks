@@ -95,7 +95,9 @@ A model is checked the same way: `satkit model problem.cnf answer.txt`, or `chec
 - **MaxSAT against enumeration.** 5,000 random weighted instances (unweighted, few weights,
   lexicographic, diverse up to 10⁶; empty soft clauses; unsatisfiable hard parts) under four
   settings (linear, linear with speculative steps, OLL, OLL without stratification): the
-  optimum, the lower bound, the model's cost and the violated list all match.
+  optimum, the lower bound, the model's cost and the violated list all match. With
+  `Options::hint` set to a random assignment that keeps the hard clauses (3,000 instances),
+  the first solution reported is the hint and the optimum is unchanged.
 - **Formats and checker.** DIMACS/WCNF/DRAT shapes, round trips, 100,000 mutated inputs
   through every parser without a panic; 30,000 random proofs where the checker never accepts
   one for a satisfiable formula; tampered solver proofs rejected.
@@ -144,6 +146,11 @@ $ satkit maxsat --time 30 roster.wcnf               # o COST lines, then s OPTIM
   roster steadily (first roster 958, 603 after 4 s on the understaffed month); `Oll` proves optimality
   faster when conflicts are local but on that month sits on its first core without improving
   the first roster.
+- To re-solve part of a known solution (large-neighbourhood search: fix most of it with unit
+  clauses, free the rest), pass the solution as `Options::hint`: the first solution is the
+  hint itself, so the time goes into finding better ones. On a 240-student block plan
+  ([`blockplan`](../blockplan)) the same 30-second search leaves 8 to 10 choices out with the
+  hint and 16 to 19 without.
 - Infeasibility that is a counting argument (more shifts needed than nurses can work) is
   exponentially hard for any CDCL solver to prove: a 25-nurse month with 20 required per day
   is still open after 30 s. Check capacity arithmetic in the model before calling the solver,

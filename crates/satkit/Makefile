@@ -16,7 +16,9 @@
 #                       at-most-one and pseudo-Boolean BDDs against every assignment of up to
 #                       9 inputs and every bound
 #                     - maxsat: 5,000 random weighted instances x 4 algorithm settings against
-#                       enumeration; anytime stop returns the best solution and a valid bound
+#                       enumeration; anytime stop returns the best solution and a valid bound;
+#                       a hint (a solution to start from) is the first solution and changes
+#                       no optimum (3,000 instances x 4 settings)
 #                     - formats: DIMACS CNF/WCNF/DRAT shapes and round trips; 100,000 mutated
 #                       inputs without a panic; 30,000 random proofs, the checker accepts none
 #                       for a satisfiable formula; tampered solver proofs rejected
@@ -57,7 +59,7 @@ wasm:
 test:
 	@mkdir -p $(dir $(LOG))
 	$(CARGO) test -q --release -p satkit -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(random vs enumeration|random 3-SAT at the threshold|assumptions|incremental|satlib sample|cardinality|pseudo-Boolean|maxsat vs enumeration|fuzz|checker soundness|tampered proofs|roster|cli): .*' $(LOG) | sed 's/^/satkit: /'
+	@grep -oE '(random vs enumeration|random 3-SAT at the threshold|assumptions|incremental|satlib sample|cardinality|pseudo-Boolean|maxsat vs enumeration|maxsat hint|fuzz|checker soundness|tampered proofs|roster|cli): .*' $(LOG) | sed 's/^/satkit: /'
 
 memory:
 	$(CARGO) build -q --release -p satkit

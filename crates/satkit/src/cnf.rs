@@ -78,6 +78,16 @@ impl Cnf {
         self.ends.push(self.lits.len());
     }
 
+    /// Keep only the first `len` clauses (those added for one search and no longer
+    /// wanted go); the variables stay reserved. A caller that adds a few clauses to a large
+    /// formula for one solve and removes them after needs no copy of the formula.
+    pub fn truncate(&mut self, len: usize) {
+        if len < self.ends.len() {
+            self.ends.truncate(len);
+            self.lits.truncate(self.ends.last().copied().unwrap_or(0));
+        }
+    }
+
     /// Clause `i`.
     pub fn clause(&self, i: usize) -> &[Lit] {
         let start = if i == 0 { 0 } else { self.ends[i - 1] };

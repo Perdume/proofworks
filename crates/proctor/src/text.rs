@@ -184,6 +184,31 @@ pub fn class_key(s: &str) -> Option<(u32, u32)> {
     }
 }
 
+/// A student's class from what a parent writes: a class as [`class_key`] reads it, or
+/// `2학년 3반 15번`, or a 학번 of five digits (`20315`: grade 2, class 3, number 15).
+pub fn child_class(s: &str) -> Option<(u32, u32)> {
+    if let Some(k) = class_key(s) {
+        return Some(k);
+    }
+    let c: Vec<char> = s.trim().chars().collect();
+    let mut nums: Vec<(u32, usize)> = Vec::new();
+    let mut i = 0;
+    while i < c.len() {
+        if c[i].is_ascii_digit() {
+            let (x, n) = digits(&c, i);
+            nums.push((x, n));
+            i += n;
+        } else {
+            i += 1;
+        }
+    }
+    match nums.as_slice() {
+        [(g, _), (k, _), (_, _)] if *g >= 1 && *g <= 12 && *k >= 1 && *k <= 99 => Some((*g, *k)),
+        [(x, 5)] => Some((x / 10_000, x / 100 % 100)).filter(|(g, k)| *g >= 1 && *k >= 1),
+        _ => None,
+    }
+}
+
 /// Canonical class name `1-3`.
 pub fn class_name(k: (u32, u32)) -> String {
     format!("{}-{}", k.0, k.1)
@@ -364,6 +389,20 @@ pub fn same_subject(teaches: &str, exam: &str) -> bool {
     let a = subject_key(teaches);
     let b = subject_key(exam);
     !a.is_empty() && !b.is_empty() && (a == b || b.starts_with(&a))
+}
+
+/// The exams of one timetable cell: electives sat in the same period are listed as
+/// `물리학Ⅰ, 화학Ⅰ` (or with `/`, `;` or line breaks). Unlike [`split_list`] a `·` stays,
+/// since it belongs to names like `기술·가정`.
+pub fn split_exams(s: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for x in s.split([',', '/', ';', '、', '，', '\n']) {
+        let x = x.trim();
+        if !x.is_empty() && !out.iter().any(|y| y == x) {
+            out.push(x.to_string());
+        }
+    }
+    out
 }
 
 /// Split a list cell: `국어, 문학` / `국어/문학` / `국어·문학`.
