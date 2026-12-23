@@ -74,6 +74,17 @@ impl Derivation {
 
 pub const RULES: [(LeapRule, &str); 2] = [(LeapRule::Textbook, "jdk21"), (LeapRule::Mask16, "jdk25+")];
 
+/// SHA-256 of the pinned JDK excerpts and of the constants read out of them, which the
+/// certificate names (`research/fastdate/javatime/upstream/SHA256SUMS`). They are written
+/// out because the files are outside the crate: a package built from its own tarball
+/// (`make publish-check`) does not have them. The test below hashes the files again.
+const UPSTREAM: [(&str, &str); 4] = [
+    ("jdk-21.0.13", "a0d7799e5224a0d277947d204f34d6984e15b2e040872770c964c2a3fe02ad2c"),
+    ("jdk-25.0.5", "dfada527a22c8be8cdea0998b3b3d9244501ed7499c2b765efb3056c382c60e8"),
+    ("jdk-27.0.1", "a3ca2988ae2b6d856d667b5a6bf2d1dd3bc9b1f71646471cdb7c6fc19a578fec"),
+    ("constants", "8ad5e28394e083229237ee64d84e6f9834889826c3ef45f77f1896421c9e5417"),
+];
+
 /// Derives every certificate field for the constants `c`; `quick` stops at the first
 /// mismatch (mutation test).
 pub fn derive(c: &JavaConsts, cal: &Calendar, quick: bool) -> Derivation {
@@ -82,15 +93,8 @@ pub fn derive(c: &JavaConsts, cal: &Calendar, quick: bool) -> Derivation {
     let unix0 = cal.unix_epoch(); // March-0 day of 1970-01-01
     out.put("format", "fastdate-javatime-1");
     out.put("jdk_releases", "jdk-21.0.13, jdk-25.0.5, jdk-27.0.1 (same epoch-day arithmetic; leap test textbook in 21, mask16 in 25+)");
-    for (name, bytes) in [
-        ("jdk-21.0.13", &include_bytes!("../../../research/fastdate/javatime/upstream/jdk-21.0.13/excerpt.java")[..]),
-        ("jdk-25.0.5", &include_bytes!("../../../research/fastdate/javatime/upstream/jdk-25.0.5/excerpt.java")[..]),
-        ("jdk-27.0.1", &include_bytes!("../../../research/fastdate/javatime/upstream/jdk-27.0.1/excerpt.java")[..]),
-        ("constants", &include_bytes!("../../../research/fastdate/javatime/upstream/constants.txt")[..]),
-    ] {
-        let mut h = Sha256::new();
-        h.update(bytes);
-        out.put(&format!("sha256_{name}"), hexd(h));
+    for (name, sha256) in UPSTREAM {
+        out.put(&format!("sha256_{name}"), sha256);
     }
     for (k, v) in [
         ("days_per_cycle", c.days_per_cycle),
@@ -373,4 +377,25 @@ pub fn exhaustive(cal: &Calendar, lo: i64, hi: i64, threads: usize) -> (u64, u64
         hs.into_iter().map(|h| h.join().expect("thread")).collect()
     });
     results.into_iter().fold((0, 0), |acc, r| (acc.0 + r.0, acc.1 + r.1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upstream_hashes_are_those_of_the_files() {
+        let files: [(&str, &[u8]); 4] = [
+            ("jdk-21.0.13", include_bytes!("../../../research/fastdate/javatime/upstream/jdk-21.0.13/excerpt.java")),
+            ("jdk-25.0.5", include_bytes!("../../../research/fastdate/javatime/upstream/jdk-25.0.5/excerpt.java")),
+            ("jdk-27.0.1", include_bytes!("../../../research/fastdate/javatime/upstream/jdk-27.0.1/excerpt.java")),
+            ("constants", include_bytes!("../../../research/fastdate/javatime/upstream/constants.txt")),
+        ];
+        let hashed = files.map(|(name, bytes)| {
+            let mut h = Sha256::new();
+            h.update(bytes);
+            (name, hexd(h))
+        });
+        assert_eq!(UPSTREAM.map(|(name, sha256)| (name, String::from(sha256))), hashed);
+    }
 }

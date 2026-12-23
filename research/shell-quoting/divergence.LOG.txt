@@ -2,10 +2,10 @@ line | proofkit sh split | dash | bash | split = dash
 'a \'b c\' "d e"' | ['a', 'b c', 'd e'] | ['a', 'b c', 'd e'] | ['a', 'b c', 'd e'] | yes
 '\'it\'"\'"\'s\'' | ["it's"] | ["it's"] | ["it's"] | yes
 '"a\\"b" \'a\\b\'' | ['a"b', 'a\\b'] | ['a"b', 'a\\b'] | ['a"b', 'a\\b'] | yes
-'"a\\$b"' | ['a\\$b'] | ['a$b'] | ['a$b'] | NO
-'"a\\`b"' | ['a\\`b'] | ['a`b'] | ['a`b'] | NO
+'"a\\$b"' | ['a$b'] | ['a$b'] | ['a$b'] | yes
+'"a\\`b"' | ['a`b'] | ['a`b'] | ['a`b'] | yes
 '"a\\nb"' | ['a\\nb'] | ['a\\nb'] | ['a\\nb'] | yes
-'a\\\nb' | ['a\nb'] | ['ab'] | ['ab'] | NO
+'a\\\nb' | ['ab'] | ['ab'] | ['ab'] | yes
 '$X' | ['$X'] | ['1', '2'] | ['1', '2'] | NO
 '"$X"' | ['$X'] | ['1 2'] | ['1 2'] | NO
 "'$X'" | ['$X'] | ['$X'] | ['$X'] | yes

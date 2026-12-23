@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공공데이터 엑셀로</title>
+<meta name="claude:search" content="공공데이터포털(data.go.kr) 같은 오픈API에서 받은 JSON·XML 응답 파일을 엑셀 표로 바꾸는 도구. 응답 안의 목록(item)을 찾아 한 건을 한 줄로 펴고, 쪽(page)별로 받은 여러 파일은 한 표로 합친다. 우편번호·코드 앞의 0과 긴 번호는 글자로 지키고 계산할 숫자는 숫자로 적는다. 인증키 오류, 호출 한도 초과 같은 API 오류 코드를 쉬운 말로 풀어 주고, 받다 만 쪽을 알려 준다. EUC-KR·UTF-16 응답도 한글이 깨지지 않게 읽는다. 엑셀 파일(.xlsx)이나 엑셀용 CSV로 받는다.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top band">
+  <div class="brand"><span class="suite">안올림</span><span class="sep" aria-hidden="true">·</span><h1>공공데이터 엑셀로</h1></div>
+  <p class="promise"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="9" width="12" height="9" rx="2" fill="currentColor"/></svg>파일이 이 컴퓨터 밖으로 나가지 않아요</p>
+</header>
+
+<main class="band">
+  <label class="drop" id="drop">
+    <input type="file" id="in" multiple accept=".json,.xml,.txt,application/json,application/xml,text/xml,text/plain">
+    <svg class="art" viewBox="0 0 240 120" aria-hidden="true">
+      <rect x="10" y="12" width="78" height="96" rx="8" class="paper"/>
+      <text x="22" y="40" class="code">{ "item":</text>
+      <text x="30" y="62" class="code">[ {…},</text>
+      <text x="38" y="84" class="code">{…} ] }</text>
+      <path d="M98 60h34m-12-12l12 12-12 12" class="arrow"/>
+      <rect x="142" y="14" width="88" height="92" rx="8" class="paper"/>
+      <path d="M142 37h88M142 60h88M142 83h88M171 14v92M200 14v92" class="grid"/>
+    </svg>
+    <span class="big">공공데이터 API에서 받은 JSON·XML 파일을 여기에 놓으세요</span>
+    <span class="small">또는 눌러서 고르기 · 쪽(page)별로 받은 여러 파일도 한 번에</span>
+    <span class="more-files">+ 파일 더 넣기 <span class="small">(여기에 놓거나 눌러서 고르기)</span></span>
+  </label>
+  <p class="alt"><button type="button" class="link" id="paste-open" aria-expanded="false" aria-controls="paste-box">브라우저에 뜬 응답을 복사해 붙여넣기</button></p>
+  <div id="paste-box" hidden>
+    <label for="paste" class="hint-p">응답 화면에서 Ctrl+U(소스 보기)를 누르고, 나온 화면을 전체 선택(Ctrl+A)한 뒤 복사(Ctrl+C)해 아래에 붙여넣으세요. 응답 화면을 바로 복사하면 브라우저가 보기 좋게 꾸민 모양이라 읽지 못할 수 있어요. 응답 화면을 Ctrl+S로 저장한 파일을 위에 놓아도 돼요.</label>
+    <textarea id="paste" rows="7" spellcheck="false" placeholder='{"response":{"header":{"resultCode":"00", ...'></textarea>
+    <button type="button" class="secondary" id="paste-go">붙여넣은 내용 읽기</button>
+  </div>
+
+  <div id="out" hidden>
+    <div class="filebar">
+      <p class="file" id="file-line"></p>
+      <button type="button" class="link" id="clear">모두 지우고 새로 하기</button>
+    </div>
+    <div class="diag">
+      <h2 id="headline"></h2>
+      <ul class="facts" id="facts"></ul>
+    </div>
+
+    <section class="step">
+      <h3><span class="n">1</span>받은 파일</h3>
+      <div class="scroll"><table class="stack" id="pages">
+        <thead><tr><th scope="col">파일</th><th scope="col">형식</th><th scope="col">결과 코드</th><th scope="col">건수</th><th scope="col">전체·쪽</th><th scope="col">상태</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+
+    <section class="step" id="path-step" hidden>
+      <h3><span class="n">2</span>목록 위치</h3>
+      <p class="hint-p">응답 안에서 줄로 펼 목록을 자동으로 골랐어요. 다른 목록을 원하거나, 목록 밖의 값까지 한 표에 담으려면 고르세요.</p>
+      <select id="path" aria-label="목록 위치"></select>
+    </section>
+
+    <section class="step" id="arrays-step" hidden>
+      <h3><span class="n">3</span>한 건 안의 여러 값</h3>
+      <p class="hint-p">한 건에 값이 여러 개 든 항목(예: 태그, 운영 시간)이 있어요. 표에 어떻게 담을까요?</p>
+      <div class="choices" role="radiogroup" aria-label="한 건 안의 여러 값">
+        <label><input type="radio" name="arrays" value="index" checked> 값마다 열을 따로 <span class="hint">tags[0], tags[1]처럼</span></label>
+        <label><input type="radio" name="arrays" value="join"> 한 칸에 이어서 <span class="hint">사이에 넣을 글자</span><input type="text" id="join-sep" value=", " maxlength="10" aria-label="사이에 넣을 글자"></label>
+        <label><input type="radio" name="arrays" value="explode"> 값마다 줄을 따로 <span class="hint">한 건이 여러 줄이 돼요</span></label>
+      </div>
+    </section>
+
+    <section class="step" id="cols-step" hidden>
+      <h3><span class="n">4</span>열</h3>
+      <p class="hint-p">계산할 값은 <b>숫자</b>로, 코드·우편번호·긴 번호는 앞의 0이 지워지지 않게 <b>글자</b>로 적어요. 필요 없는 열은 빼세요.</p>
+      <ol class="cols" id="cols"></ol>
+      <p class="dropped" id="dropped"></p>
+    </section>
+
+    <section class="step" id="get-step">
+      <h3><span class="n">5</span>받기</h3>
+      <div class="controls">
+        <fieldset>
+          <legend>어떤 파일로 받을까요</legend>
+          <label><input type="radio" name="target" value="xlsx" checked> 엑셀 파일 (.xlsx) <span class="hint">권장 · 숫자는 숫자로, 코드는 글자로 지키고, 읽은 파일과 알림을 ‘정보’ 시트에 담아요</span></label>
+          <label><input type="radio" name="target" value="csv"> 엑셀용 CSV <span class="hint">한글은 깨지지 않아요. 엑셀이 열 때 앞의 0이나 긴 번호를 바꿀 수 있어요</span></label>
+        </fieldset>
+        <div class="get">
+          <button type="button" id="get" class="primary" disabled>엑셀로 받기</button>
+          <p class="hint" id="get-name"></p>
+          <p class="status" id="status" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <div class="result">
+      <h3 id="result-line"></h3>
+      <p class="legend" id="legend"></p>
+      <div class="scroll grid-wrap"><table class="sheet" id="sheet"></table></div>
+      <p class="more" id="more"></p>
+    </div>
+  </div>
+</main>
+
+<section class="band how">
+  <div>
+    <h2>받은 그대로 넣으세요</h2>
+    <p>JSON이든 XML이든, 응답 안의 목록(<b>item</b>)을 찾아 한 건을 한 줄로 펴요. 안쪽에 묶인 값은 <b>place.addr.road</b>처럼 열이 되고, 쪽별로 받은 파일 여러 개는 열 이름을 맞춰 한 표로 합쳐요. 옛 방식(EUC-KR) 응답도 한글이 깨지지 않아요.</p>
+  </div>
+  <div>
+    <h2>숫자와 코드는 그대로</h2>
+    <p>우편번호·법정동코드 앞의 <b>0</b>, 사업자번호 같은 <b>긴 번호</b>는 엑셀이 바꾸지 않게 글자로 적고, 금액·인원처럼 계산할 값은 숫자로 적어요. 엑셀이 정확히 담지 못하는 숫자(15자리 넘음)는 반올림하지 않고 글자로 적어요.</p>
+  </div>
+  <div>
+    <h2>오류 코드도 쉬운 말로</h2>
+    <p>인증키가 등록되지 않았거나, 하루 호출 한도를 넘었거나, 1초에 너무 많이 요청한 응답이 섞여 있으면 어떤 파일인지, 무엇을 하면 되는지 알려 줘요. 받다 만 쪽이 있으면 그것도 알려 줘요.</p>
+  </div>
+  <div>
+    <h2>파일은 어디로 가나요</h2>
+    <p>어디로도 가지 않아요. 이 페이지는 인터넷 연결 없이 이 컴퓨터 안에서만 파일을 읽고 바꿔요. 인터넷을 끄고 써도 똑같이 동작해요.</p>
+  </div>
+</section>
+<script>/*JS*/</script>
+</body>
+</html>

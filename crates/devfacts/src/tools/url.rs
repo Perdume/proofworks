@@ -9,7 +9,7 @@
 //!
 //! Engines: `urlguard` (WHATWG, every WPT URL test), `uriref::resolve`
 //! (RFC 3986 §5.4 table), `uriref::python` and `uriref::go` (byte-identical to
-//! CPython 3.13.18 and go1.24.7 on 10,421 recorded pairs and on fresh random
+//! CPython 3.13.18 and go1.24.13 on 10,480 recorded pairs and on fresh random
 //! ones in `make verify-full`).
 
 use crate::val::{arr, b, get_str, get_strings, n, null, obj, opt_s, s};

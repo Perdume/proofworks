@@ -1,0 +1,17 @@
+findings:
+  medium outside-list line 0 x1: 목록(records) 밖의 값은 표에 없어요: fields(3개). 함께 담으려면 목록 위치를 문서 전체($)로 바꿔 주세요
+format: json
+encoding: utf-8
+declared: -
+record path: records
+records: 2
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: fields (3), records (2)
+columns:
+  도서관명	text
+  시도명	text
+  휴관일	text
+rows: 2
+| 도서관명	시도명	휴관일
+| 가 도서관	서울특별시	월
+| 나 도서관	부산광역시	화

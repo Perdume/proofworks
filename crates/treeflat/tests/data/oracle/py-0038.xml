@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><response xmlns="urn:d" xmlns:ns1="urn:x"><header><resultCode>INFO-000</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item/><item id="tab&#9;here" unit='a"b'>
+<이름>
+<item></item>
+<x>1.5</x>
+<tags>True</tags>
+</이름>
+<val>
+  <법정동코드>12345678901234567890</법정동코드>
+  <법정동코드><![CDATA[]]></법정동코드>
+  </val>
+<x unit='12345678901234567890'><list>null</list><x><![CDATA[-0]]></x><name lang="0500">-0</name></x>
+<x>1e999</x>
+</item><item>0</item><item></item><item>
+<fcstValue>
+  <nodeid><![CDATA[😀]]></nodeid>
+  <nodeid></nodeid>
+  <sggCd></sggCd>
+  <법정동코드></법정동코드>
+  <val>-0</val>
+  <val>12345678901234567890</val>
+  </fcstValue>섞인 글
+</item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>5</totalCount></body></response>

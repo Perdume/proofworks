@@ -22,10 +22,11 @@
 //! ```
 
 use alloc::string::String;
-use alloc::vec;
 use alloc::vec::Vec;
 use core::cmp::Ordering;
 use core::fmt;
+use core::iter::once;
+use core::ops::RangeInclusive;
 
 mod num;
 pub mod ranges;
@@ -52,23 +53,24 @@ fn is_sep(b: u8) -> bool {
     b == b'-' || b == b'_' || b == b'.'
 }
 
+// The matchers below yield the alternatives of an optional group one at a time.
+// A run of digits has one for every length, and kept in vectors they took up to
+// 97 bytes per byte of input (tests/memory.rs).
+
 /// End positions after an optional single `[-_.]` separator (always includes
 /// `pos` for "no separator").
-fn opt_sep(b: &[u8], pos: usize) -> Vec<usize> {
-    if pos < b.len() && is_sep(b[pos]) {
-        vec![pos, pos + 1]
-    } else {
-        vec![pos]
-    }
+fn opt_sep(b: &[u8], pos: usize) -> impl Iterator<Item = usize> {
+    let sep = pos < b.len() && is_sep(b[pos]);
+    once(pos).chain(sep.then_some(pos + 1))
 }
 
 /// End positions after `[0-9]*` (every count from 0 up to the full run).
-fn opt_digits(b: &[u8], pos: usize) -> Vec<usize> {
+fn opt_digits(b: &[u8], pos: usize) -> RangeInclusive<usize> {
     let mut end = pos;
     while end < b.len() && b[end].is_ascii_digit() {
         end += 1;
     }
-    (pos..=end).collect()
+    pos..=end
 }
 
 fn digits1(b: &[u8], pos: usize) -> Option<usize> {
@@ -113,59 +115,28 @@ fn release_ends(b: &[u8], pos: usize) -> Vec<usize> {
 const PRE_LABELS: &[&str] = &["alpha", "beta", "preview", "pre", "rc", "a", "b", "c"];
 const POST_LABELS: &[&str] = &["post", "rev", "r"];
 
+/// `(label) [-_.]? [0-9]*` at `pos`: every end (none when `label` is not there).
+fn label_ends(b: &[u8], pos: usize, label: &'static str) -> impl Iterator<Item = usize> {
+    lit(b, pos, label).into_iter().flat_map(move |after| opt_sep(b, after).flat_map(move |s2| opt_digits(b, s2)))
+}
+
 /// pre = `[-_.]? (label) [-_.]? [0-9]*` — present ends (absent handled by caller).
-fn pre_ends(b: &[u8], pos: usize) -> Vec<usize> {
-    let mut out = Vec::new();
-    for s1 in opt_sep(b, pos) {
-        for label in PRE_LABELS {
-            if let Some(after_label) = lit(b, s1, label) {
-                for s2 in opt_sep(b, after_label) {
-                    for e in opt_digits(b, s2) {
-                        out.push(e);
-                    }
-                }
-            }
-        }
-    }
-    out
+fn pre_ends(b: &[u8], pos: usize) -> impl Iterator<Item = usize> {
+    opt_sep(b, pos).flat_map(move |s1| PRE_LABELS.iter().flat_map(move |&label| label_ends(b, s1, label)))
 }
 
 /// post = `('-' [0-9]+)` | `([-_.]? (post|rev|r) [-_.]? [0-9]*)`.
-fn post_ends(b: &[u8], pos: usize) -> Vec<usize> {
-    let mut out = Vec::new();
+fn post_ends(b: &[u8], pos: usize) -> impl Iterator<Item = usize> {
     // implicit post: '-' digits
-    if pos < b.len() && b[pos] == b'-' {
-        if let Some(e) = digits1(b, pos + 1) {
-            out.push(e);
-        }
-    }
-    for s1 in opt_sep(b, pos) {
-        for label in POST_LABELS {
-            if let Some(after_label) = lit(b, s1, label) {
-                for s2 in opt_sep(b, after_label) {
-                    for e in opt_digits(b, s2) {
-                        out.push(e);
-                    }
-                }
-            }
-        }
-    }
-    out
+    let implicit = if pos < b.len() && b[pos] == b'-' { digits1(b, pos + 1) } else { None };
+    implicit
+        .into_iter()
+        .chain(opt_sep(b, pos).flat_map(move |s1| POST_LABELS.iter().flat_map(move |&label| label_ends(b, s1, label))))
 }
 
 /// dev = `[-_.]? dev [-_.]? [0-9]*`.
-fn dev_ends(b: &[u8], pos: usize) -> Vec<usize> {
-    let mut out = Vec::new();
-    for s1 in opt_sep(b, pos) {
-        if let Some(after) = lit(b, s1, "dev") {
-            for s2 in opt_sep(b, after) {
-                for e in opt_digits(b, s2) {
-                    out.push(e);
-                }
-            }
-        }
-    }
-    out
+fn dev_ends(b: &[u8], pos: usize) -> impl Iterator<Item = usize> {
+    opt_sep(b, pos).flat_map(move |s1| label_ends(b, s1, "dev"))
 }
 
 /// local = `'+' [0-9a-z]+ ([-_.] [0-9a-z]+)*`.
@@ -221,16 +192,10 @@ pub fn accepts(s: &str) -> bool {
 
     let len = b.len();
     for rel in release_ends(b, start) {
-        // pre: present or absent
-        let mut after_pre = vec![rel];
-        after_pre.extend(pre_ends(b, rel));
-        for p1 in after_pre {
-            let mut after_post = vec![p1];
-            after_post.extend(post_ends(b, p1));
-            for p2 in after_post {
-                let mut after_dev = vec![p2];
-                after_dev.extend(dev_ends(b, p2));
-                for p3 in after_dev {
+        // pre, post and dev: each absent, then present
+        for p1 in once(rel).chain(pre_ends(b, rel)) {
+            for p2 in once(p1).chain(post_ends(b, p1)) {
+                for p3 in once(p2).chain(dev_ends(b, p2)) {
                     if p3 == len {
                         return true;
                     }
@@ -368,25 +333,19 @@ fn norm_num(d: &[u8]) -> String {
 }
 
 /// `[-_.]?` greedy: with the separator first, then without.
-fn sep_greedy(b: &[u8], pos: usize) -> Vec<usize> {
-    if pos < b.len() && is_sep(b[pos]) {
-        vec![pos + 1, pos]
-    } else {
-        vec![pos]
-    }
+fn sep_greedy(b: &[u8], pos: usize) -> impl Iterator<Item = usize> {
+    let sep = pos < b.len() && is_sep(b[pos]);
+    sep.then_some(pos + 1).into_iter().chain(once(pos))
 }
 
 /// `([0-9]+)?` greedy: longest digit run first, down to one digit, then none.
 /// Each entry is (end, digits-or-None).
-fn num_greedy(b: &[u8], pos: usize) -> Vec<(usize, Option<(usize, usize)>)> {
+fn num_greedy(b: &[u8], pos: usize) -> impl Iterator<Item = (usize, Num)> {
     let mut end = pos;
     while end < b.len() && b[end].is_ascii_digit() {
         end += 1;
     }
-    let mut out: Vec<(usize, Option<(usize, usize)>)> =
-        (pos + 1..=end).rev().map(|e| (e, Some((pos, e)))).collect();
-    out.push((pos, None));
-    out
+    (pos + 1..=end).rev().map(move |e| (e, Some((pos, e)))).chain(once((pos, None)))
 }
 
 /// One way to match an optional group: where it ends and what it captured.
@@ -404,8 +363,14 @@ fn num_text(b: &[u8], n: Num) -> String {
     n.map_or_else(|| "0".into(), |(x, y)| norm_num(&b[x..y]))
 }
 
+/// `(label)[-_\.]?([0-9]+)?` at `pos`, greedy: every end and number (none when
+/// `label` is not there).
+fn label_num(b: &[u8], pos: usize, label: &'static str) -> impl Iterator<Item = (usize, Num)> {
+    lit(b, pos, label).into_iter().flat_map(move |after| sep_greedy(b, after).flat_map(move |s2| num_greedy(b, s2)))
+}
+
 /// `(?P<pre>[-_\.]?(?P<pre_l>alpha|a|beta|b|preview|pre|c|rc)[-_\.]?(?P<pre_n>[0-9]+)?)?`
-fn pre_alts(b: &[u8], pos: usize) -> Vec<Alt<(PreLabel, Num)>> {
+fn pre_alts(b: &[u8], pos: usize) -> impl Iterator<Item = Alt<(PreLabel, Num)>> {
     const LABELS: &[(&str, PreLabel)] = &[
         ("alpha", PreLabel::Alpha),
         ("a", PreLabel::Alpha),
@@ -416,61 +381,30 @@ fn pre_alts(b: &[u8], pos: usize) -> Vec<Alt<(PreLabel, Num)>> {
         ("c", PreLabel::Rc),
         ("rc", PreLabel::Rc),
     ];
-    let mut out = Vec::new();
-    for s1 in sep_greedy(b, pos) {
-        for (word, label) in LABELS {
-            if let Some(after) = lit(b, s1, word) {
-                for s2 in sep_greedy(b, after) {
-                    for (e, n) in num_greedy(b, s2) {
-                        out.push((e, Some((*label, n))));
-                    }
-                }
-            }
-        }
-    }
-    out.push((pos, None));
-    out
+    sep_greedy(b, pos)
+        .flat_map(move |s1| {
+            LABELS.iter().flat_map(move |&(word, label)| label_num(b, s1, word).map(move |(e, n)| (e, Some((label, n)))))
+        })
+        .chain(once((pos, None)))
 }
 
 /// `(?P<post>(?:-(?P<post_n1>[0-9]+))|(?:[-_\.]?(?P<post_l>post|rev|r)[-_\.]?(?P<post_n2>[0-9]+)?))?`
-fn post_alts(b: &[u8], pos: usize) -> Vec<Alt<Num>> {
-    let mut out = Vec::new();
-    if pos < b.len() && b[pos] == b'-' {
-        for (e, n) in num_greedy(b, pos + 1) {
-            if n.is_some() {
-                out.push((e, Some(n)));
-            }
-        }
-    }
-    for s1 in sep_greedy(b, pos) {
-        for word in ["post", "rev", "r"] {
-            if let Some(after) = lit(b, s1, word) {
-                for s2 in sep_greedy(b, after) {
-                    for (e, n) in num_greedy(b, s2) {
-                        out.push((e, Some(n)));
-                    }
-                }
-            }
-        }
-    }
-    out.push((pos, None));
-    out
+fn post_alts(b: &[u8], pos: usize) -> impl Iterator<Item = Alt<Num>> {
+    let implicit = (pos < b.len() && b[pos] == b'-').then(|| num_greedy(b, pos + 1).filter(|(_, n)| n.is_some()));
+    implicit
+        .into_iter()
+        .flatten()
+        .chain(sep_greedy(b, pos).flat_map(move |s1| ["post", "rev", "r"].into_iter().flat_map(move |word| label_num(b, s1, word))))
+        .map(|(e, n)| (e, Some(n)))
+        .chain(once((pos, None)))
 }
 
 /// `(?P<dev>[-_\.]?(?P<dev_l>dev)[-_\.]?(?P<dev_n>[0-9]+)?)?`
-fn dev_alts(b: &[u8], pos: usize) -> Vec<Alt<Num>> {
-    let mut out = Vec::new();
-    for s1 in sep_greedy(b, pos) {
-        if let Some(after) = lit(b, s1, "dev") {
-            for s2 in sep_greedy(b, after) {
-                for (e, n) in num_greedy(b, s2) {
-                    out.push((e, Some(n)));
-                }
-            }
-        }
-    }
-    out.push((pos, None));
-    out
+fn dev_alts(b: &[u8], pos: usize) -> impl Iterator<Item = Alt<Num>> {
+    sep_greedy(b, pos)
+        .flat_map(move |s1| label_num(b, s1, "dev"))
+        .map(|(e, n)| (e, Some(n)))
+        .chain(once((pos, None)))
 }
 
 /// packaging's `_parse_local_version` + `str()`: split on `[-_.]`, numeric

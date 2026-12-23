@@ -6,7 +6,7 @@
 //!
 //! With no document argument, reads all of stdin.
 
-use jsonguard::{hazards, parse, Hazard};
+use jsonguard::{hazards, validate, Hazard};
 
 #[path = "../cli_std.rs"]
 mod cli;
@@ -21,6 +21,10 @@ usage:
 
 Without VALUE, the document is read from all of standard input.
 Put '--' before a VALUE that starts with '--'.
+parse reads any depth (RFC 8259 sets no limit); detect says when a document
+nests deeper than Go, Python and Node all read. Two things that readers part
+on are not compared by detect: bytes in a string that are not UTF-8, and data
+after the value.
 
 options:
   --json         print one JSON object: {\"input\", \"ok\", \"error\", \"pos\" when rejected}
@@ -34,12 +38,14 @@ exit status: 0 the value parses / no hazard, 1 rejected / a hazard was found,
 
 fn message(h: Hazard) -> &'static str {
     match h {
-        Hazard::UnsafeInteger => "an integer beyond the exact range of f64: Python keeps it exact, Go and Node round it",
+        Hazard::UnsafeInteger => "an integer beyond the exact range of f64: Python keeps it exact (and refuses more than 4,300 digits), Go and Node round it (and past 1.8e308 Go errors, Node gives Infinity)",
         Hazard::Overflow => "a number that overflows f64: Go errors, Python and Node give Infinity",
         Hazard::NanInfinityLiteral => "a NaN or Infinity literal: Python accepts, Go and Node reject",
         Hazard::LoneSurrogate => "a lone UTF-16 surrogate in a string: Go substitutes U+FFFD, Python and Node keep it",
-        Hazard::NegativeZero => "negative zero: Go keeps -0.0, Python and Node give 0",
-        Hazard::DeepNesting => "arrays and objects nested deeper than 9,998 levels: Python raises RecursionError, Go refuses past 10,000, Node reads any depth",
+        Hazard::NegativeZero => "the integer -0: Go and Node keep the sign, Python gives 0",
+        Hazard::DeepNesting => "arrays and objects nested deeper than 9,998 levels: Python 3.13 raises RecursionError (3.14 goes by the stack it has left), Go refuses past 10,000, Node reads any depth",
+        Hazard::ByteOrderMark => "a UTF-8 byte order mark before the document: Python's json.loads(bytes), a TextDecoder, fetch and require() drop it (two in a row: only fetch in Node), Go and JSON.parse(buffer.toString()) refuse the document",
+        Hazard::Utf16OrUtf32 => "UTF-16 or UTF-32: Python's json.loads(bytes) decodes and reads it, Go and Node take the bytes for UTF-8 and refuse the document (of a bare number Go's json.Decoder may read the first digit)",
         #[allow(unreachable_patterns)]
         _ => "parsers disagree",
     }
@@ -75,9 +81,10 @@ pub fn main() {
     };
     let input = cli::json_bytes(&s);
     let ok = if cmd == "parse" {
-        match parse(&s) {
-            Ok(v) => {
-                let _ = v;
+        // The verdict of the strict parser without its tree, so without its
+        // limit of 128 levels: RFC 8259 sets none.
+        match validate(&s) {
+            Ok(()) => {
                 if json {
                     println!("{{\"input\":{input},\"ok\":true}}");
                 } else {
@@ -103,7 +110,7 @@ pub fn main() {
                 .collect();
             println!("{{\"input\":{input},\"ok\":{},\"findings\":[{}]}}", hz.is_empty(), f.join(","));
         } else if hz.is_empty() {
-            println!("ok: no cross-parser divergence (Go/Python/Node agree)");
+            println!("ok: no hazard found (bytes that are not UTF-8 and data after the value are not compared)");
         } else {
             for h in &hz {
                 println!("HAZARD\t{h:?}");

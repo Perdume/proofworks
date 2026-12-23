@@ -1,0 +1,15 @@
+findings:
+  low single-record-object line 0 x1: 결과가 1건이라 목록(response.body.items.item) 대신 객체 하나로 왔어요: 1행으로 읽었어요
+format: xml
+encoding: utf-16be
+declared: UTF-16
+record path: response.body.items.item
+records: 1
+header: resultCode=00 resultMsg=NORMAL SERVICE. totalCount=1 pageNo=1 numOfRows=10
+columns:
+  stationName	text
+  pm10Value	number
+  dataTime	text
+rows: 1
+| stationName	pm10Value	dataTime
+| 종로구	45	2025-01-15 14:00

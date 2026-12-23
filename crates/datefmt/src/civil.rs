@@ -169,7 +169,9 @@ pub struct Moment {
     pub dst: bool,
     /// Daylight saving in the usual sense: the offset is the larger of the
     /// zone's two offsets half a year apart (Europe/Dublin: summer). This is
-    /// what Python's `zoneinfo` and PHP put in `tm_isdst`.
+    /// what Python's `zoneinfo` and PHP put in `tm_isdst`, except that for
+    /// Europe/Dublin it depends on how the tz database was built: summer in
+    /// the rearguard form, winter in IANA's main form.
     pub summer: bool,
     pub abbr: String,
     pub zone_id: String,

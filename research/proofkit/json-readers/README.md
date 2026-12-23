@@ -38,9 +38,12 @@ The test in `crates/proofkit/tests/oracle.rs` replays the corpus: what `check js
 Go reads 10,000 levels of arrays and refuses 10,001 (`exceeded max depth`). CPython 3.13
 reads 9,998 and raises `RecursionError` at 9,999, whatever `sys.getrecursionlimit()` says
 (1,000 here: the bound is CPython's own limit on recursion in C code, a constant of the
-build). Node read 50,000,000 levels; no limit was
-found. The engine behind proofkit's checks reads 128 levels, so a deeper document is
-reported as not checked (`json/not-checked`), never as valid or as refused.
+build). CPython 3.14 goes by the stack it has left instead: 3.14.6 read about 40,000 levels
+with the usual 8 MiB and about 4,800 with 1 MiB. Node read 50,000,000 levels; no limit was
+found. proofkit's checks read a document of any depth (`jsonguard::validate`), and one
+deeper than all three read (9,998 levels) is reported as `json/deep-nesting`: valid JSON
+that some of them refuse. Until G33 they stopped at 128 levels and reported a deeper
+document as not checked (`json/not-checked`).
 
 **Bytes that are not UTF-8.** Inside a string, Go replaces a wrong byte with U+FFFD and
 reads the document; so does Node when the bytes are decoded the usual way
@@ -52,6 +55,7 @@ that read it do not read the same string. Outside a string all refuse.
 **A byte order mark.** Refused by Go, by `JSON.parse` of a string that still has it, and by
 Python's `json.loads` of a `str`. Read by Python's `json.loads` of the bytes, by
 `Response.json`, by `require` of a `.json` file and by a `TextDecoder`, which all drop the
-mark while decoding. The engine has no rule for this yet: `scan` reports such a file as
-`json/invalid` (not strict JSON), which is true of the parsers and says nothing about the
-readers that decode first.
+mark while decoding. `check json` and `scan` report such a document as
+`json/byte-order-mark`, with whatever the readers part on in the JSON after the mark, and
+one in UTF-16 or UTF-32, which Python's `json.loads` of the bytes alone reads, as
+`json/utf16-or-utf32` (measured in [`research/round17/json/bytes`](../../round17/json/bytes)).

@@ -1,4 +1,5 @@
-// Oracle: run every corsguard corpus case through Playwright's Chromium and
+// Oracle: run every corsguard corpus case through Chromium (the program that
+// ORACLE_CHROMIUM_PATH names, or Playwright's own when it is not set) and
 // record what the browser did.
 //
 //   node run.mjs CORPUS.jsonl OUT.jsonl
@@ -118,6 +119,7 @@ const servers = await Promise.all(Object.values(ORIGINS).map(serve));
 const shell = process.env.CORSGUARD_BROWSER === 'shell';
 const browser = await chromium.launch({
   ...(shell ? {} : { channel: 'chromium' }),
+  ...(process.env.ORACLE_CHROMIUM_PATH ? { executablePath: process.env.ORACLE_CHROMIUM_PATH } : {}),
   args: [
     `--ip-address-space-overrides=127.0.0.1:${ORIGINS.D}=public,127.0.0.1:${ORIGINS.E}=public`,
     '--host-resolver-rules=MAP public.test 127.0.0.1',

@@ -1,0 +1,1 @@
+{"resultCode": 200, "resultMessage": "성공적으로 데이터를 가지고 왔습니다.", "result": {"pagging": {"totCount": 2, "pageNum": 1, "pageSize": 10}, "policyList": [{"plcyNo": "0001", "plcyNm": "가 정책"}, {"plcyNo": "0002", "plcyNm": "나 정책"}]}}

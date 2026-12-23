@@ -1,0 +1,6 @@
+# The pandas oracle for crates/csvguard: oracles/build.sh installs exactly these
+# wheels into python/lib, and oracle.py refuses to run with another pandas.
+pandas==3.1.2
+numpy==2.5.5
+python-dateutil==4.0.0
+tzdata==2026.6

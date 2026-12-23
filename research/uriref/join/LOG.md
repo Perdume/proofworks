@@ -17,7 +17,7 @@ the repo; this adds the two other common readers:
 | reader | version | script | output |
 |---|---|---|---|
 | CPython | 3.13.18 | `oracle_py.py` | `py.jsonl` |
-| Go | go1.24.7 | `oracle.go` | `go.jsonl` |
+| Go | go1.24.13 | `oracle.go` | `go.jsonl` |
 
 Each line is `{"ok": result}` or `{"err": "base:<kind>" | "ref:<kind>"}`, the
 kind being the stable name of the model's error enum (`invalid_ipv6_url`,
@@ -35,10 +35,12 @@ pinned in `scripts/oracle-pins.env`.
   query and fragment, opaque bases, IPv6 and bad hosts, NFKC netlocs,
   non-ASCII, bad escapes);
 - 2,500 random references (1 to 7 trap pieces) against the hand-picked bases;
-- 1,500 random bases against hand-picked or random references.
+- 1,500 random bases against hand-picked or random references;
+- 59 hosts in or around brackets (IPv6 groups, `::`, IPv4 tails, zones, IPvFuture,
+  text before `[` and after `]`) against the first base.
 
-After de-duplication: 10,421 pairs. CPython raises on 349 of them, Go on
-2,517; the two agree on 3,260. `build.py` writes the recorded answers to
+After de-duplication: 10,480 pairs. CPython raises on 388 of them, Go on
+2,754; the two agree on 3,233. `build.py` writes the recorded answers to
 `crates/uriref/tests/join_corpus.rs`.
 
 ```
@@ -50,12 +52,13 @@ python3 -I gen_cases.py && python3 -I oracle_py.py && go run oracle.go && python
 ## Results
 
 - `cargo test -p uriref --test join`: both models equal the recorded output on
-  10,421 of 10,421 pairs, errors included.
-- `make -C crates/uriref live LIVE_N=200000`: 200,000 fresh random pairs
-  (seed = the current hour) through the local `python3` and `go`, 0 mismatches.
+  10,480 of 10,480 pairs, errors included.
+- `make -C crates/uriref live LIVE_N=300000`: 300,000 fresh random pairs
+  (seed = the current hour) through CPython 3.13.18 and go1.24.13, 0 mismatches
+  (2026-12-22).
 - `tests/robustness.rs`: 300k random pairs through both models, no panic.
-- For scale: strict RFC 3986 equals CPython on 4,885 and Go on 3,876 of the
-  9,782 pairs with an absolute base.
+- For scale: strict RFC 3986 equals CPython on 4,905 and Go on 3,758 of the
+  9,841 pairs with an absolute base.
 
 ## Model notes
 
@@ -85,6 +88,10 @@ Go, the behaviour that needed care:
 - `Parse` errors: control characters, bad escapes (also in the host), a colon
   in the first segment of a relative path, invalid host characters and ports,
   invalid userinfo.
+- Since a 1.24 patch release (go1.24.7 did not, go1.24.13 does) `parseHost`
+  requires an address `netip.ParseAddr` accepts between the brackets and drops
+  what stands before the last `[`: `//x[::1]/` is host `[::1]`, `//[::1]x/`
+  and `//[1.2.3]/` are errors. The corpus was recorded again on 2026-12-22.
 
 WHATWG is not recorded here: `urlguard` is checked against the WPT
 `urltestdata.json` suite in its own crate.

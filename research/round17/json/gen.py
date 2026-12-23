@@ -19,7 +19,9 @@ cases = {
     "trailing_comma":     '{"a": 1,}',                         # invalid
     "trailing_data":      '{"a": 1}x',                         # invalid (extra after value)
     "bom_prefix":         '﻿{"a": 1}',                    # BOM before document
-    "neg_zero":           '{"n": -0}',
+    "neg_zero":           '{"n": -0}',                         # an integer to Python, which has no -0 among them
+    "neg_zero_frac":      '{"n": -0.0}',
+    "neg_zero_exp":       '{"n": -0e5}',
     "frac_precision":     '{"n": 0.1}',
     "deep_frac":          '{"n": 1.0000000000000002}',
     "empty_doc":          '',                                   # empty input

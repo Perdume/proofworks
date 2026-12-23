@@ -1,0 +1,31 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//proofworks//icskit 0.1.0//KO
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:ik-8-0@example.com
+DTSTAMP:20261201T000000Z
+DTSTART:20260422T075900
+DTEND:20260422T085900
+SUMMARY:)학부모 총회똠회의🎄뷁\n글)\,👨‍👩‍👧하
+ ᆫ한·\\·\;본관 3층"·\,가똠\,회의0👨‍👩‍👧글\;  본
+ 관 3층\né🎄:
+LOCATION:글)(글·똠"🎄\,한똠한\,a:("뷁\n\;
+TRANSP:OPAQUE
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:)학부모 총회똠회의🎄뷁\n글)\,👨‍👩‍👧ᄒ
+ ᅡᆫ한·\\·\;본관 3층"·\,가똠\,회의0👨‍👩‍👧글\;  
+ 본관 3층\né🎄:
+TRIGGER:-P1D
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:)학부모 총회똠회의🎄뷁\n글)\,👨‍👩‍👧ᄒ
+ ᅡᆫ한·\\·\;본관 3층"·\,가똠\,회의0👨‍👩‍👧글\;  
+ 본관 3층\né🎄:
+TRIGGER:-P1D
+END:VALARM
+END:VEVENT
+END:VCALENDAR

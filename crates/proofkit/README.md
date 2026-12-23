@@ -227,7 +227,9 @@ Go, Python and JavaScript do not read the same value from this document.
   what it means  (json/unsafe-integer)
     Python keeps every digit; JavaScript and Go (when decoding into float64 or
     interface{}) round to the nearest representable number. Identifiers and amounts
-    above 2^53 change value between services.
+    above 2^53 change value between services. Beyond about 1.8e308 there is no such
+    number: Go returns an error and JavaScript reads Infinity, and Python in turn
+    refuses an integer of more than 4,300 digits.
 
 $ proofkit check int 010
 DIVERGENT  int  010
@@ -361,8 +363,8 @@ $ proofkit globdiff -d minimatch10,gitignore,fnmatch,gha '*.js' src/app.js
 | `env` | `.env`, `.env.*`, `*.env` | keys that loaders read as different values | python-dotenv 1.2, npm `dotenv` 18, Node.js 22 `--env-file`, godotenv 1.5, Docker Compose, dotenvy 0.15 |
 | `terraform` | `*.tf`, `*.tfvars`, `*.hcl` | valid Terraform that IaC scanners cannot read, and so do not check | Terraform (hashicorp/hcl v2.25) against Checkov's parser, python-hcl2 8 and hcl-rs 0.20 |
 | `toml` | `*.toml` | valid TOML that popular parsers reject or read differently | TOML 1.0 and 1.1 against 14 recorded parsers |
-| `json` | `*.json` | numbers and strings that Go, Python and JavaScript read differently | Go `encoding/json`, Python `json`, JavaScript `JSON.parse` |
-| `csv` | `*.csv` | CSV that readers split into different tables | Python `csv`, pandas 3.0, Go `encoding/csv`, Rust `csv` 1.3, papaparse 5.5, csv-parse 6.1, Ruby `csv` 3.2, PHP `fgetcsv` |
+| `json` | `*.json` | numbers, strings, nesting and encodings that Go, Python and JavaScript read differently | Go `encoding/json`, Python `json`, JavaScript `JSON.parse` |
+| `csv` | `*.csv` | CSV that readers split into different tables | Python `csv`, pandas 3.1, Go `encoding/csv`, Rust `csv` 1.3, papaparse 5.7, csv-parse 6.1, Ruby `csv` 3.2, PHP `fgetcsv` |
 | `gitconfig` | `.gitmodules`, `.gitconfig`, `.lfsconfig`, `*.gitconfig` | git config that breaks git, or that git and other readers read differently | git 2.45 and later against git 2.44, libgit2, go-git, dulwich, GitPython and gix-config |
 
 `--as KIND` reads a named file, or standard input (`-`), as a kind its name does not say: `git show HEAD:Dockerfile | proofkit scan --as dockerfile -`.
@@ -424,12 +426,16 @@ What a rule means: proofkit explain <rule>
 
 A file that readers may accept and an engine cannot take in is reported as medium `<kind>/not-checked`. It never passes as clean, so padding or nesting a file is not a way around the check:
 
-- nested deeper than the engine reads: JSON beyond 128 levels, a TOML key of more than 64 dotted parts, `${...}` in a `.env` value more than 32 deep, Terraform beyond hclguard's limits;
+- nested deeper than the engine reads: a TOML key of more than 64 dotted parts, `${...}` in a `.env` value more than 32 deep, Terraform beyond hclguard's limits;
 - a `.env` file whose `$NAME` references fetch more than 1 MiB of values, or wrap a long text in so many `${NAME:-...}` that reading it level by level is more than that: a few hundred bytes can ask a loader for gigabytes, and the engine does not follow them there;
-- text that is not UTF-8 in a `.env`, TOML or JSON file that is otherwise read (some readers refuse such a file, others replace the bytes);
+- text that is not UTF-8 in a `.env`, TOML or JSON file that is otherwise read (some readers refuse such a file, others replace the bytes); UTF-16 and UTF-32 in a JSON file have a rule of their own, below;
 - a Dockerfile, `.env`, Terraform or git config file over 4 MiB that is found in a directory.
 
-A value is treated the same way: `check json` ends in `NOT CHECKED`, not in `OK` or `REJECTED`, for a document nested deeper than 128 levels or one that is not UTF-8 (see [the verdicts](#what-it-checks)).
+A value is treated the same way: `check json` ends in `NOT CHECKED`, not in `OK` or `REJECTED`, for a document that is not UTF-8 (see [the verdicts](#what-it-checks)).
+
+JSON is read at any depth, in a file and as a value. A document deeper than Go, Python and JavaScript all read (9,998 levels) is one that some of them refuse, and gets a finding of its own, medium `json/deep-nesting`.
+
+So does a JSON document that some readers decode first and others refuse. Python's `json` (given the bytes), `Response.json()` and Node's `require` drop a byte order mark, and Go and `JSON.parse` do not: medium `json/byte-order-mark`, and what follows the mark is compared as in any other document. JSON in UTF-16 or UTF-32, which Python's `json` alone recognises, is medium `json/utf16-or-utf32`.
 
 Data is allowed to be large. A JSON, TOML or CSV file over 4 MiB, and a CSV file of more than 250,000 cells, is left alone when it is found in a directory and listed on the last line; name the file to check it anyway. A rule that fires thousands of times in one file is listed a hundred times and counted.
 
@@ -484,6 +490,8 @@ VS Code reads `.vscode/mcp.json`, with `"servers"` in place of `"mcpServers"` an
 | `explain_rule` | what a rule id means | `proofkit explain` |
 | `find_secrets` | the credentials in a text, each with its place, its kind and whether its checksum says it is real | none: the [secretscan](../secretscan) engine |
 | `mask_secrets` | the same text with its credentials replaced | none: the same engine |
+| `quote_shell_words` | one POSIX shell command line that splits back into exactly the given words | `proofkit sh quote` |
+| `split_shell_words` | the words a POSIX shell passes to the program for a command line, and those of each command when a line break makes it several | `proofkit sh split` |
 
 The [devfacts tools](../devfacts/README.md#tools) follow: `gitignore_check` and `gitignore_whatif` (git's verdict for a path, and what a `.gitignore` edit would change), `codeowners_lookup`, `editorconfig_resolve`, `robots_check`, `cron_schedule`, `semver_check`, `license_check`, `k8s_quantity`, `test_matrix`, `lockfile_diff`, `cors_check`, `csp_check`, `http_cache_check`, `date_format`, `url_resolve`, `text_measure`, `python_requirement_check`, `wheel_compat`, `gitconfig_explain` (where a git setting comes from, why an `includeIf` does not apply, what `insteadOf` and the credential helpers do with a URL, why an alias fails), `compose_config` (the effective `docker compose config`, with the file and line behind each key) and `glob_match`. `proofkit mcp tools` lists every tool the server has.
 
@@ -628,13 +636,14 @@ Limits to keep in mind:
 
 ### What the server can touch
 
-- `scan_files` checks files below one directory, the root, and no others. The root is `--root DIR`; without it, the project directory that the client names (Claude Code sets `CLAUDE_PROJECT_DIR`); without that, the directory the server is started in. A path that leads out of the root is refused, whether it is absolute, goes through `..` or goes through a symbolic link. To walk the root as git sees it, the walk also reads git's ignore rules and index when the root is inside a repository; nothing of those is part of a result. `check_value`, `scan_text`, `canonical_form`, `explain_rule`, `find_secrets` and `mask_secrets` read nothing but their arguments.
-- The devfacts tools that read the project (`gitignore_check`, `gitignore_whatif`, `codeowners_lookup`, `editorconfig_resolve`, `robots_check`, `lockfile_diff`) read below the same root unless a call names another in its `root` argument, and refuse paths that lead out of it in the same way.
-- No tool writes a file or opens a connection. The one program a tool runs is `git`, read-only (no optional locks, no hooks), when `lockfile_diff` reads a lockfile at a revision. proofkit's own seven tools are declared read-only and idempotent; each devfacts tool declares its own hints.
+- `scan_files` checks files below one directory, the root, and no others. The root is `--root DIR`; without it, the project directory that the client names (Claude Code sets `CLAUDE_PROJECT_DIR`); without that, the directory the server is started in. A path that leads out of the root is refused, whether it is absolute, goes through `..` or goes through a symbolic link. To walk the root as git sees it, the walk also reads git's ignore rules and index when the root is inside a repository; nothing of those is part of a result. `check_value`, `scan_text`, `canonical_form`, `explain_rule`, `find_secrets`, `mask_secrets`, `quote_shell_words` and `split_shell_words` read nothing but their arguments.
+- The devfacts tools that read the project (`gitignore_check`, `gitignore_whatif`, `codeowners_lookup`, `editorconfig_resolve`, `diff_unique`, `robots_check`, `lockfile_diff`, `gitconfig_explain`, `compose_config`, `glob_match`) take paths below the same root unless a call names another in its `root` argument. A path that leads out of it is refused in the same way, or counts as missing (`compose_config`).
+- Settings are read where git and editors keep them, and that can be outside the root. The two `gitignore` tools read git's configuration and ignore rules: the repository's, those in the home directory and `/etc/gitconfig`. `editorconfig_resolve` reads the `.editorconfig` files of the directories above, up to one that says `root = true`. `gitconfig_explain` reads every file git takes its configuration from (`/etc/gitconfig`, `~/.gitconfig`, the repository's, and the files these include), and its answer quotes the values asked for, with passwords and tokens masked.
+- No tool writes a file or opens a connection. The one program a tool runs is `git`, read-only (no optional locks, no hooks), when `lockfile_diff` reads a lockfile at a revision. proofkit's own nine tools are declared read-only and idempotent; each devfacts tool declares its own hints.
 - devfacts tools that write files (`patch_apply`) are not registered in this server, which only takes the devfacts tools declared read-only; use `devfacts mcp` for them.
 - Values from `.env`, CSV and JSON files on disk are never part of a `scan_files` result, and the caller cannot ask for them. `scan_text` can quote values, from text that the caller sent.
 - No result of `find_secrets` or `mask_secrets` carries a secret that was found. A finding has a masked preview; the numbered placeholders of `mask_secrets` come without the map that would turn them back into values, and there is no argument that asks for it.
-- One call does a bounded amount of work: for `scan_files`, at most 10,000 files or 64 MiB, and a hundred findings listed unless `limit` says otherwise (the counts always cover every finding). A run that stops early says `"complete": false` and is not `ok`. `check_value` takes a value of at most 100,000 characters and lists at most ten findings of one rule; the rest are counted in `not_listed` and named in the summary. `find_secrets` and `mask_secrets` take a text of at most 1,048,576 characters; a longer one is refused, not cut.
+- One call does a bounded amount of work: for `scan_files`, at most 10,000 files or 64 MiB, and a hundred findings listed unless `limit` says otherwise (the counts always cover every finding). A run that stops early says `"complete": false` and is not `ok`. `check_value` takes a value of at most 100,000 characters and lists at most ten findings of one rule; the rest are counted in `not_listed` and named in the summary. `find_secrets` and `mask_secrets` take a text of at most 1,048,576 characters; a longer one is refused, not cut. `split_shell_words` takes a line of at most 100,000 characters, and `quote_shell_words` at most 10,000 words of 100,000 characters in all.
 - Arguments are checked against the tool's schema before anything runs; a call that does not fit comes back as an error that names the field, for the assistant to correct.
 
 The protocol layer is [`mcpserve`](../mcpserve), a crate of this repository: MCP 2026-07-28 and, for older clients, the `initialize` handshake of 2024-11-05 to 2025-11-25, checked against the official schemas of each revision.
@@ -671,7 +680,7 @@ A check ends in one of four verdicts:
 | `REJECTED` | not valid input of this kind; there is nothing to disagree about | 1 |
 | `NOT CHECKED` | readers may well accept the value, and it is beyond what the engine reads: nothing was compared, so nothing is claimed | 1 |
 
-`NOT CHECKED` is the answer of `check json` to a document nested deeper than 128 levels, or one whose bytes are not UTF-8. Go reads 10,000 levels, Python about as many and Node far more, so calling such a document invalid would be wrong, and calling it fine would make nesting a way around the check. It is also the answer of `check email` to an address longer than 1,024 bytes, four times what SMTP carries: the libraries are not run on it. Like `REJECTED` it fails at every `--fail-on` level; `proofkit explain json/not-checked` has the measurements.
+`NOT CHECKED` is the answer of `check json` to a document whose bytes are not UTF-8: Go reads it with U+FFFD in place of a wrong byte and Python refuses the bytes, so calling it invalid would be wrong, and calling it fine would make the encoding a way around the check. It is also the answer of `check email` to an address longer than 1,024 bytes, four times what SMTP carries: the libraries are not run on it. Like `REJECTED` it fails at every `--fail-on` level; `proofkit explain json/not-checked` has the measurements. A byte order mark is no reason for it, and neither is UTF-16 or UTF-32: some readers take the document and others refuse it, so it is `DIVERGENT`, with `json/byte-order-mark` or `json/utf16-or-utf32`. Nor is depth: a JSON document of any depth is compared, and one deeper than the 9,998 levels that Go, Python and JavaScript all read is `DIVERGENT` with `json/deep-nesting` (CPython 3.13 refuses it from 9,999 levels, Go from 10,001, Node reads it, and CPython 3.14 reads as deep as its stack goes).
 
 Every finding has a stable rule id, and `proofkit explain <rule>` describes it:
 
@@ -702,6 +711,12 @@ $ proofkit canon ip 2001:0DB8:0:0:0:0:0:1
 
 $ proofkit canon image nginx
 docker.io/library/nginx:latest
+
+$ proofkit canon email 'User.Name+tag@Example.COM'
+User.Name+tag@example.com
+
+$ proofkit canon email INFO@example.com
+proofkit: email: libraries read different mailboxes of the same domain in this address (email/local-split)
 ```
 
 | form | rule |
@@ -711,6 +726,7 @@ docker.io/library/nginx:latest
 | `ip` | RFC 5952 text for IPv6; strict dotted-quad IPv4 |
 | `cidr` | address/prefix with the address in canonical text |
 | `image` | container image reference as distribution resolves it |
+| `email` | RFC 5321 Mailbox in its preferred form (a Dot-string local part where its value is one) with the domain in lowercase; given only for an address that the twelve libraries of `check email` all read as the same mailbox, and refused with the check's reason otherwise, also when one of them could not be compared (email-validator, for a domain with an `xn--` label). The local part keeps its case: RFC 5321 leaves it to the receiving host. |
 
 ## Strict codecs, checksums and shell words
 
@@ -744,9 +760,12 @@ it works
 
 - Codecs: `base64`, `base64-nopad`, `base64url`, `base64url-pad`, `base32`, `base32hex`, `hex`, `ascii85`, `base85`, `percent`, `qp`, `uu`, `punycode`.
 - Checksums: `crc32`, `crc32c`, `adler32`, `crc64-xz`, `fnv1-32`, `fnv1a-32`, `fnv1-64`, `fnv1a-64`, `fnv1-128`, `fnv1a-128`. These catch accidental corruption; none of them resists a deliberate collision.
-- `sh split` reads words as a POSIX shell (and Python's `shlex.split`) does. `sh quote` writes a line that sh (dash, busybox, yash), bash, zsh, ksh93 and mksh split back into exactly the words given, the first as the name of the command. Use them instead of string concatenation when a command line is built from parts you do not control.
+- `sh split` reads quotes, backslashes, blanks and line breaks as a POSIX shell does: on 2,848 lines it finds the words that dash, bash, zsh, ksh93, mksh, busybox sh and yash all find. Python's `shlex.split` is close and not the same: in double quotes it keeps the backslash of `\$` and `` \` ``, a carriage return ends a word, a line break behind a backslash stays, and any other line break is one more blank. For a shell that one ends the command, so `rm -rf a`, a line break and `b` are two commands: `sh split` warns on standard error, and `--json` adds `commands`, the words of each. A carriage return is a character of the word also at the end of the input, where a file from Windows has one.
+- `sh split` reads nothing else of the shell: variables, `$(...)`, `~`, globs, operators such as `;` and `|`, comments and `$'...'` stay as they are written.
+- `sh quote` writes a line that sh (dash, busybox, yash), bash, zsh, ksh93 and mksh split back into exactly the words given, the first as the name of the command. Use it instead of string concatenation when a command line is built from parts you do not control. A word that holds a NUL character is refused: no argument of a program can hold one, and a shell drops it from the line or stops there.
 - From the first word on, everything `sh quote` is given is a word (`--`, `--json` and `--help` too), as after `env` or `sudo`. Put `--` before the words whenever they come from somewhere else: `proofkit sh quote -- "$@"`.
-- `sh quote` quotes as Python's `shlex.quote` does, and goes further in one respect. `shlex.quote` leaves a word bare when each of its characters is harmless, and some such words a shell still does not read as themselves: zsh puts the path of `ls` where `=ls` stands, every shell takes `A=b` in front of a command for an assignment and `if` for the start of a statement, and zsh runs `until x` as a loop that never ends. Which words these are was measured in seven shells (dash, bash, zsh, ksh93, mksh, busybox sh, yash) on 9,729 words, and exactly those are put in single quotes, where it matters: a word that starts with `=` anywhere, and an assignment (for ksh93 also `a.b=c`), a reserved word or a job (`%1`) when it is the first word.
+- `sh quote` quotes as Python's `shlex.quote` does, and goes further in one respect. `shlex.quote` leaves a word bare when each of its characters is harmless, and some such words a shell still does not read as themselves: zsh puts the path of `ls` where `=ls` stands, every shell takes `A=b` in front of a command for an assignment and `if` for the start of a statement, and zsh runs `until x` as a loop that never ends. Which words these are was measured in seven shells (dash, bash, zsh, ksh93, mksh, busybox sh, yash) on 9,729 words, and exactly those are put in single quotes, where it matters: a word that starts with `=` anywhere, and an assignment (for ksh93 also `a.b=c`), a reserved word or a job (`%1`) when it is the first word. A first word that starts with `-` or `+` is put in quotes as well: a line of a script runs it either way, and `sh -c` takes a line that starts so for an option of the shell.
+- Quotes do not help a first word that starts with `%` in bash, which looks for a job of that name all the same. `env` in front of it does: `env %1` runs a program called `%1` in every one of these shells.
 - What `sh quote` leaves to the reading shell is its aliases. Quotes would switch an alias off, and mksh has `type`, `hash` and `local` from aliases alone, so a first word that is the name of an alias stays bare: mksh reads `r` as `fc -e -`, and any shell reads what its own startup files made an alias.
 
 ## In scripts and CI
@@ -811,13 +830,13 @@ proofkit's own gate (`make verify.proofkit`) adds these:
 3. files and values built to exhaust a parser (millions of levels of nesting, a hundred thousand parts in one key, a comment block that never ends) end in a report, on a stack of 1 MiB; an email address is run through the libraries up to 1,024 bytes, and at that length every address made of one or two repeated characters ends in a verdict on a stack of 512 KiB;
 4. on generated `.env`, CSV, JSON and git config files that carry a marked value, no finding quotes it;
 5. the reader of git's index lists exactly what `git ls-files` lists for index files that git wrote (format versions 2, 3 and 4, SHA-1 and SHA-256), refuses a split index, and takes no damaged file for a whole one ([`research/proofkit/git-index.sh`](../../research/proofkit/git-index.sh) records them and compares the whole walk with git in a live repository);
-6. what proofkit derives itself is compared with records of the real readers: which words `sh quote` must quote although no character in them needs it, with dash 0.5, bash 5.2, zsh 5.9, ksh 93u+m, mksh R59, busybox 1.36 and yash 2.55, each given 9,729 words bare and quoted, as an argument and as the name of the command ([`tests/data/sh-bare-words.tsv`](tests/data/sh-bare-words.tsv), written by [`research/proofkit/sh-bare-words`](../../research/proofkit/sh-bare-words)); what a URL parser makes of a host string in `check ip`, with Node.js 22 on 4,000 host strings ([`tests/data/whatwg-host.tsv`](tests/data/whatwg-host.tsv), written by [`research/proofkit/whatwg-host.mjs`](../../research/proofkit/whatwg-host.mjs)); and who accepts a JSON document at all (everybody, Python alone because of a `NaN` or `Infinity` where a value stands, everybody but Go because of a number beyond a float64, or nobody), with CPython 3.13, Go 1.24 and Node.js 22 on 4,000 documents, for `check json` and for `scan` ([`tests/data/json-accept.tsv`](tests/data/json-accept.tsv), written by [`research/proofkit/json-readers`](../../research/proofkit/json-readers));
+6. what proofkit derives itself is compared with records of the real readers: which words `sh quote` must quote although no character in them needs it, with dash 0.5, bash 5.2, zsh 5.9, ksh 93u+m, mksh R59, busybox 1.36 and yash 2.55, each given 9,729 words bare and quoted, as an argument and as the name of the command ([`tests/data/sh-bare-words.tsv`](tests/data/sh-bare-words.tsv), written by [`research/proofkit/sh-bare-words`](../../research/proofkit/sh-bare-words)); into which commands and words `sh split` divides a line, with the same seven shells on 2,848 lines ([`tests/data/sh-split.tsv`](tests/data/sh-split.tsv), written by [`research/proofkit/sh-split`](../../research/proofkit/sh-split)); what a URL parser makes of a host string in `check ip`, with Node.js 22 on 4,000 host strings ([`tests/data/whatwg-host.tsv`](tests/data/whatwg-host.tsv), written by [`research/proofkit/whatwg-host.mjs`](../../research/proofkit/whatwg-host.mjs)); and who accepts a JSON document at all (everybody, Python alone because of a `NaN` or `Infinity` where a value stands, everybody but Go because of a number beyond a float64, or nobody), with CPython 3.13, Go 1.24 and Node.js 22 on 4,000 documents, for `check json` and for `scan` ([`tests/data/json-accept.tsv`](tests/data/json-accept.tsv), written by [`research/proofkit/json-readers`](../../research/proofkit/json-readers));
 7. the MCP server, started as a client starts it: both generations of the protocol, every way out of the root refused (absolute paths, `..`, symbolic links), the limits of one call, no value from a file on disk in a result; and in process, tens of thousands of tool calls with generated and hostile arguments, each answered with a result inside the tool's output schema and equal to what the command line says;
 8. every console example in this README is run and compared byte for byte.
 
 Outside the gate, [`research/proofkit/sarif-validate.py`](../../research/proofkit/sarif-validate.py) validates the SARIF output against the OASIS schema.
 
-**On real projects.** `scan` was run over the published packages of 117 projects from PyPI, npm and crates.io (2,789 files of the kinds above, 16 seconds). At the default threshold no Dockerfile (98), TOML file (469) or Terraform file (5) fails. Three of 1,964 JSON files do, each for an integer beyond 2^53 or a lone surrogate that is really there. So do 3 of 7 `.env` files and 1 of 5 git config files, all of them test fixtures (bat, environs), and 45 of 237 CSV files: most are fixtures written to be irregular (csvkit, agate, bat, papaparse), the rest are data in Latin-1 or with mixed line breaks. CSV is the least uniform of these formats; `--disable 'csv/*'` or `--exclude` is there for a repository where that is not news.
+**On real projects.** `scan` was run over the published packages of 117 projects from PyPI, npm and crates.io (2,789 files of the kinds above, 16 seconds). At the default threshold no Dockerfile (98), TOML file (469) or Terraform file (5) fails. Three of 1,964 JSON files do, each for an integer beyond 2^53 or a lone surrogate that is really there. (That run is older than the rule `json/byte-order-mark`; a JSON file with such a mark counted as not valid, a note, and fails now.) So do 3 of 7 `.env` files and 1 of 5 git config files, all of them test fixtures (bat, environs), and 45 of 237 CSV files: most are fixtures written to be irregular (csvkit, agate, bat, papaparse), the rest are data in Latin-1 or with mixed line breaks. CSV is the least uniform of these formats; `--disable 'csv/*'` or `--exclude` is there for a repository where that is not news.
 
 The whole build is `#![forbid(unsafe_code)]` and contains no third-party code.
 

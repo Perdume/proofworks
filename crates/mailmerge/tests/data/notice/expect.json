@@ -1,0 +1,17 @@
+{
+ "columns": [
+  "이름",
+  "번호",
+  "메모",
+  "반"
+ ],
+ "counts": {
+  "lms": 4,
+  "sms": 0,
+  "too-long": 1
+ },
+ "general": [],
+ "header_row": 1,
+ "messages": 5,
+ "to_column": "번호"
+}

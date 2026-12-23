@@ -1,0 +1,16 @@
+findings:
+format: xml
+encoding: utf-8
+declared: UTF-8
+record path: dbs.db
+records: 1
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: dbs.db.styurls.styurl (2)
+columns:
+  mt20id	text
+  prfnm	text
+  styurls.styurl[0]	text
+  styurls.styurl[1]	text
+rows: 1
+| mt20id	prfnm	styurls.styurl[0]	styurls.styurl[1]
+| PF000001	가나 이야기	http://example.go.kr/1.jpg	http://example.go.kr/2.jpg

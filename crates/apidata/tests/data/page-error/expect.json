@@ -1,0 +1,16 @@
+{
+ "findings": [
+  "apidata/api-error",
+  "apidata/partial-page"
+ ],
+ "kinds": {
+  "predictTime1": "number",
+  "remainSeatCnt1": "number",
+  "routeId": "text",
+  "stationId": "text",
+  "stationName": "text"
+ },
+ "ok": false,
+ "records": 3,
+ "rows": 3
+}

@@ -1,0 +1,32 @@
+BEGIN:VCARD
+VERSION:3.0
+UID:py-40@example.com
+CATEGORIES:–😀,\,1학년 2반
+FN:이하늘
+N:이;하늘;;;
+ORG:a;\\
+TEL:031)987-6543
+TITLE:é😀뷁가뷁a
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-41@example.com
+FN:선우예린
+N:선우;예린;;;
+ORG:a똠
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-42@example.com
+BDAY:1965-04-21
+CATEGORIES:🎄,😀,)👨‍👩‍👧"
+EMAIL;TYPE=INTERNET:u42.0@example.com
+FN:황보서연
+N:황보;서연;;;
+NOTE:학부모\n글한뷁\,\n한·가a😀Z  학부모(|\;|(""(한éZ👨
+ ‍👩‍👧Z
+item1.TEL;TYPE=HOME:010-1234-5678
+TITLE:~똠
+URL:https://example.com/42?q=572
+item1.X-ABLABEL:가람초등학교"한
+END:VCARD

@@ -1,0 +1,23 @@
+<response xmlns:ns1="urn:x"><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items><item>True</item><item unit='00123' id="true">
+<이름><![CDATA[-0]]></이름>
+<floor ns1:kind='20240101'><name/><sggCd>x y</sggCd></floor>
+<floor lang="1,234">
+<code></code>
+<sggCd>True</sggCd>
+</floor>
+<pm10Value><![CDATA[0]]></pm10Value>
+<list><![CDATA[null]]></list>
+<list>
+  <baseDate ns1:kind='a"b'><!-- c --></baseDate>
+  <nodeid ns1:kind="&lt;&amp;>">007</nodeid>
+  <addr><![CDATA[back\slash]]></addr>
+  <dealAmount>null</dealAmount>
+  </list>섞인 &#xAE00;
+</item><item>
+<val>줄
+바&#45000;</val>
+<val>back\slash</val>
+<ns1:val id="1e999"><![CDATA[😀]]></ns1:val>
+<법정동코드>-</법정동코드>
+<ns1:val></ns1:val>
+</item><item>0</item><item>한글</item></items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>5</totalCount></body></response>

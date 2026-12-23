@@ -91,6 +91,22 @@ REFS = [
     "\uff0e\uff0e/g", "\u3002/g", "*",
 ]
 
+# Hosts in brackets, against the first base: what is an address inside them
+# (Go: netip.ParseAddr; Python: ipaddress and the IPvFuture pattern), and what
+# may stand around them.
+BRACKETED = [
+    "[::]", "[::1]:80", "[::1]:", "[::1]:x", "[::1]x", "x[::1]", "u@x[::1]:8", "[[::1]", "[::1]]",
+    "][::1]", "[", "]", "][", "[]", "[]:80",
+    "[1:2:3:4:5:6:7:8]", "[1:2:3:4:5:6:7::]", "[::2:3:4:5:6:7:8]", "[1::3:4:5:6:7:8]",
+    "[1:2:3:4:5:6:7]", "[1:2:3:4:5:6:7:8:9]", "[1:2:3:4::5:6:7:8]", "[1::2::3]", "[:1::2]",
+    "[1::2:]", "[:::1]", "[12345::]", "[0000::1]", "[ABCD::ef]", "[g::1]", "[1]", "[1:2]",
+    "[::1.2.3.4]", "[::ffff:1.2.3.4]", "[1:2:3:4:5:6:1.2.3.4]", "[1:2:3:4:5:1.2.3.4]",
+    "[1:2:3:4:5:6:7:1.2.3.4]", "[::1.2.3]", "[::1.2.3.04]", "[::1.2.3.256]", "[::1.2.3.4:5]",
+    "[1.2.3.4]:80", "[1.2.3]", "[1.2.3.4.5]", "[01.2.3.4]", "[localhost]", "[v1.x]:80", "[vF.a:b]", "[v.x]",
+    "[fe80::1%25en0]", "[fe80::1%25]", "[fe80::1%25a%20b]", "[fe80::1%en0]", "[fe80::1%25%zz]",
+    "[%25en0]", "[fe80::%31]", "[::1%25a.b:c]", "[1.2.3.4%25x]", "[::1%25a%25b]",
+]
+
 PIECES = [
     "", "g", "h", "x", ".", "..", "/", "//", "///", "\\", "?", "#", "?y", "#s", ";x", ":",
     "@", "%2e", "%2E%2e", "%2F", "%zz", "%", "%41", " ", "\t", "\n", "\u00e9", "\u00c4",
@@ -107,6 +123,27 @@ AUTHS = ["a", "h:80", "u:p@h", "[::1]", "H", "\u00e9.example", "h:", "[v1.x]", "
 
 def rand_ref(rng):
     return "".join(rng.choice(PIECES) for _ in range(rng.randint(1, 7)))
+
+
+def rand_bracketed(rng):
+    """A network-path reference whose host is close to an address in brackets."""
+    if rng.random() < 0.7:  # groups of an IPv6 address, one `::`, maybe an IPv4 tail
+        groups = [rng.choice(["0", "1", "a", "FF", "0db8", "ffff", "12345", "g"][: 8 if rng.random() < 0.2 else 6])
+                  for _ in range(rng.randint(0, 9))]
+        if rng.random() < 0.6:
+            groups.insert(rng.randint(0, len(groups)), "")
+            if rng.random() < 0.7:
+                groups[:1] = ["", ""] if groups[0] == "" else groups[:1]
+                groups[-1:] = ["", ""] if groups[-1] == "" else groups[-1:]
+        if rng.random() < 0.3:
+            groups.append(rng.choice(["1.2.3.4", "1.2.3.4", "255.255.255.255", "1.2.3", "01.2.3.4", "1.2.3.256", "1..2.3"]))
+        host = ":".join(groups)
+    else:
+        host = "".join(rng.choice(["1", "::", ":", ".", "1.2.3.4", "v1.", "x", "[", "]", "%41", ""]) for _ in range(rng.randint(0, 5)))
+    zone = rng.choice([""] * 6 + ["%25en0", "%25", "%en0", "%25a%20b", "%25a%41", "%25a.b:c"])
+    before = rng.choice([""] * 6 + ["x", "u@", "]", "%41"])
+    after = rng.choice([""] * 6 + [":80", ":", ":x", "x", "]"])
+    return "//" + before + "[" + host + zone + "]" + after + rng.choice(["", "/", "/x"])
 
 
 def rand_base(rng):
@@ -126,13 +163,13 @@ def rand_base(rng):
 
 
 def fresh(seed, count, out_dir):
-    """COUNT random pairs: random bases and hand-picked ones, random references."""
+    """COUNT random pairs: random bases and hand-picked ones, random references, one in five an address in brackets."""
     rng = random.Random(seed)
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "cases.jsonl"), "w", encoding="utf-8") as f:
         for _ in range(count):
             b = rand_base(rng) if rng.random() < 0.5 else rng.choice(BASES)
-            r = rand_ref(rng) if rng.random() < 0.8 else rng.choice(REFS)
+            r = rng.choice([rand_ref, rand_ref, rand_ref, rand_bracketed, lambda g: g.choice(REFS + ["//" + h for h in BRACKETED])])(rng)
             f.write(json.dumps([b, r], ensure_ascii=True) + "\n")
     print(f"wrote {count} random cases (seed {seed}) to {out_dir}")
 
@@ -157,6 +194,8 @@ def main():
         add(rng.choice(BASES), rand_ref(rng))
     for _ in range(1500):
         add(rand_base(rng), rng.choice(REFS) if rng.random() < 0.5 else rand_ref(rng))
+    for host in BRACKETED:
+        add(BASES[0], "//" + host + "/x")
     with open(os.path.join(HERE, "cases.jsonl"), "w", encoding="utf-8") as f:
         for b, r in cases:
             f.write(json.dumps([b, r], ensure_ascii=True) + "\n")

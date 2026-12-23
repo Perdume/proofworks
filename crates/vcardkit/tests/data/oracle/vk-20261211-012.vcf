@@ -1,0 +1,36 @@
+BEGIN:VCARD
+VERSION:4.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:박;예린;;;
+FN:박예린
+CATEGORIES:똠가 가
+UID:urn:uuid:2efa7fe1-f971-8798-b3a4-d3c55a250051
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:";🎄é–;;;
+FN:🎄é– "
+ORG:;1학년 2반é👨‍👩‍👧~
+TEL:+12025550123
+TEL;TYPE=work:+12025550123
+ADR;TYPE=home:;;a"학부모👨‍👩‍👧–Za👨‍👩‍👧(=;;;;
+BDAY:20080125
+UID:urn:uuid:6b08e94a-7781-80b5-8827-bf13875d8e52
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;;;;
+FN:뷁=\,똠é👨‍👩‍👧
+ORG:뷁=\,똠é👨‍👩‍👧
+TITLE:(\,é
+EMAIL:u122.0@example.com
+EMAIL:u122.1@example.com
+ADR;TYPE=home:;;뷁;;;;
+NOTE:é–1학년 2반가람초등학교👨‍👩‍👧👨‍👩‍
+ 👧·\n|😀똠a~|~한)~\\\; \n똠😀Zé똠가)🎄0a학부모a–
+ "\\\\\n=뷁"é똠한0Za학부모1학년 2반 가a\n–:똠
+CATEGORIES:a·,|똠글
+UID:urn:uuid:bade93ad-aacb-883b-9326-b7fab09a7660
+END:VCARD

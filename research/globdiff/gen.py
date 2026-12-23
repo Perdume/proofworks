@@ -48,6 +48,7 @@ import argparse
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -230,6 +231,8 @@ def run_npm(groups):
     return rows
 
 SHELL_BAD = set('()|;&<> \t\n\'"$`')
+# `/**`, also spelled `\/**`: every file of the machine, network mounts too.
+WHOLE_MACHINE = re.compile(r'(\\?/)+\*\*(\\?/|$)')
 
 
 def bash_word_ok(p):
@@ -282,6 +285,10 @@ def run_bash(groups, bash, work):
         ok = bash_word_ok(g['p']) and tree
         if not ok:
             marks.append(None)
+            continue
+        if WHOLE_MACHINE.match(g['p']):
+            # Not run: it lists the machine, and none of that is in the tree.
+            marks.append(tree)
             continue
         d = os.path.join(work, 'b%d' % gi)
         os.makedirs(d)

@@ -75,7 +75,7 @@ pub const FILE_KINDS: &[FileKind] = &[
     FileKind {
         name: "json",
         files: "*.json",
-        about: "numbers and strings that Go, Python and JavaScript read differently",
+        about: "JSON that one of Go, Python and JavaScript refuses or reads differently",
         readers: "Go encoding/json, Python json, JavaScript JSON.parse",
         run: json_file,
     },
@@ -83,7 +83,7 @@ pub const FILE_KINDS: &[FileKind] = &[
         name: "csv",
         files: "*.csv",
         about: "CSV that readers split into different tables",
-        readers: "Python csv, pandas 3.0, Go encoding/csv, Rust csv 1.3, papaparse 5.5, csv-parse 6.1, Ruby csv 3.2, PHP fgetcsv",
+        readers: "Python csv, pandas 3.1, Go encoding/csv, Rust csv 1.3, papaparse 5.7, csv-parse 6.1, Ruby csv 3.2, PHP fgetcsv",
         run: csv,
     },
     FileKind {
@@ -643,16 +643,14 @@ fn strip_jsonc(text: &str) -> String {
     String::from_utf8(out).unwrap_or_default()
 }
 
-/// Why a JSON document that is nested too deep was not checked.
-pub(crate) const JSON_TOO_DEEP: &str = "nested deeper than 128 levels";
-
 /// Where a JSON hazard first occurs, and how often.
 struct Place {
     /// The engine's name for the hazard (`UnsafeInteger`).
     hazard: &'static str,
     line: usize,
     count: usize,
-    /// The first literal, for `--show-values`.
+    /// The first literal, for `--show-values` (empty for `DeepNesting`,
+    /// which is no literal).
     token: String,
 }
 
@@ -665,10 +663,12 @@ struct Place {
 /// Python refuses all three. It also nests no deeper than the document does,
 /// which an empty array in the literal's place would. This only locates:
 /// which hazards a document has is the engine's answer, and numbers are
-/// classified by the engine.
+/// classified by the engine. The place of `DeepNesting` is the bracket that
+/// opens one level more than [`jsonguard::NESTING_ALL_READ`].
 fn json_places(doc: &[u8]) -> (Vec<Place>, Vec<u8>) {
     use jsonguard::NumberKind;
     let mut places: Vec<Place> = Vec::new();
+    let mut depth = 0usize;
     let mut twin = doc.to_vec();
     let mut blank = |from: usize, len: usize| {
         twin[from..from + len].fill(b' ');
@@ -738,6 +738,17 @@ fn json_places(doc: &[u8]) -> (Vec<Place>, Vec<u8>) {
                     }
                 }
             }
+            b'[' | b'{' => {
+                depth += 1;
+                if depth == jsonguard::NESTING_ALL_READ + 1 {
+                    record("DeepNesting", line, b"");
+                }
+                i += 1;
+            }
+            b']' | b'}' => {
+                depth = depth.saturating_sub(1);
+                i += 1;
+            }
             b'N' | b'I' => {
                 let word: &[u8] = if doc[i..].starts_with(b"NaN") {
                     b"NaN"
@@ -761,56 +772,94 @@ fn json_places(doc: &[u8]) -> (Vec<Place>, Vec<u8>) {
 }
 
 /// How the compared parsers take a JSON document, as far as the engine says.
+/// How deep it nests is not part of this: whether all of them go that deep
+/// is the engine's `DeepNesting` hazard.
 pub(crate) enum JsonReading {
     /// Strict JSON (RFC 8259): Go, Python and JavaScript all read it.
     Strict,
     /// Strict JSON but for `NaN`, `Infinity` or `-Infinity` where a value
     /// stands: Python's json module reads it, Go and JavaScript refuse it.
     PythonOnly,
-    /// Nested deeper than the engine reads (128 levels); the parsers go
-    /// further, so the document may well be read. The error says where the
-    /// engine stopped.
-    TooDeep(jsonguard::Error),
     /// None of them reads it. The error is the strict parser's.
     Invalid(jsonguard::Error),
 }
 
-/// Which of those a document is. The strict parser is the only engine code
-/// that reads input nobody vouched for, and it stops at 128 levels: whatever
-/// recurses without a limit (the hazard scanner, canonicalization) is only
-/// called on a document that passed here, so nesting cannot exhaust the stack.
+/// Which of those a document is, at any depth: the engine's strict
+/// validator keeps the open arrays and objects in a list, and so do the
+/// hazard scanner and [`json_places`]. What does recurse, canonicalization
+/// (jcs), stops at 128 levels with an error of its own.
 pub(crate) fn json_reading(doc: &[u8]) -> JsonReading {
-    let too_deep = |error: &jsonguard::Error| matches!(error.kind, jsonguard::ErrorKind::DepthLimit);
-    match jsonguard::parse(doc) {
-        Ok(_) => JsonReading::Strict,
-        Err(error) if too_deep(&error) => JsonReading::TooDeep(error),
+    match jsonguard::validate(doc) {
+        Ok(()) => JsonReading::Strict,
         Err(error) => {
             let (places, twin) = json_places(doc);
-            if !places.iter().any(|p| p.hazard == "NanInfinityLiteral") {
-                return JsonReading::Invalid(error);
-            }
-            match jsonguard::parse(&twin) {
-                Ok(_) => JsonReading::PythonOnly,
-                Err(deeper) if too_deep(&deeper) => JsonReading::TooDeep(deeper),
-                Err(_) => JsonReading::Invalid(error),
+            // Python reads the literals. How deep it goes is up to its
+            // version and, from CPython 3.14 on, to the stack it has left.
+            if places.iter().any(|p| p.hazard == "NanInfinityLiteral") && jsonguard::validate(&twin).is_ok() {
+                JsonReading::PythonOnly
+            } else {
+                JsonReading::Invalid(error)
             }
         }
     }
 }
 
+/// The message of a `json/deep-nesting` finding: how deep the document
+/// goes, against the deepest that all three read.
+pub(crate) fn json_deep_message(doc: &[u8]) -> String {
+    format!("nested {} levels deep, past the {} that Go, Python and JavaScript all read", thousands(jsonguard::nesting(doc)), thousands(jsonguard::NESTING_ALL_READ))
+}
+
+/// The document behind the byte order marks at its start, if it has any.
+pub(crate) fn json_behind_marks(mut doc: &[u8]) -> &[u8] {
+    while let Some(rest) = doc.strip_prefix(b"\xef\xbb\xbf") {
+        doc = rest;
+    }
+    doc
+}
+
+/// The rule's own words, in the form of the other findings: no capital to
+/// start with and no full stop.
+fn json_message(rule: &str) -> String {
+    let sentence = rules::sentence(rule);
+    let mut letters = sentence.trim_end_matches('.').chars();
+    match (letters.next(), letters.clone().next()) {
+        (Some(first), Some(second)) if second.is_lowercase() => first.to_lowercase().chain(letters).collect(),
+        (first, _) => first.into_iter().chain(letters).collect(),
+    }
+}
+
 fn json_file(content: &[u8], show_values: bool) -> Vec<Finding> {
+    use jsonguard::Hazard;
+    // Some readers make text of the bytes in a step of their own, and the
+    // others refuse the file for what that step takes away. What is read
+    // behind a byte order mark is a file like any other.
+    let hazards = jsonguard::hazards(content);
+    let of_the_file = |hazard: Hazard| {
+        let rule = format!("json/{}", rules::name_of(&format!("{hazard:?}")));
+        let (severity, message) = (rules::describe(&rule).0, json_message(&rule));
+        finding(rule, severity, message, Some(1))
+    };
+    if hazards.contains(&Hazard::Utf16OrUtf32) {
+        return vec![of_the_file(Hazard::Utf16OrUtf32)];
+    }
+    if hazards.contains(&Hazard::ByteOrderMark) {
+        let mut findings = json_file(json_behind_marks(content), show_values);
+        findings.push(of_the_file(Hazard::ByteOrderMark));
+        return findings;
+    }
+    // JSONC readers drop a mark too.
+    let content = content.strip_prefix(b"\xef\xbb\xbf").unwrap_or(content);
     let (text, not_utf8) = decoded("json", content);
     let content = text.as_bytes();
     let mut findings = Vec::new();
     let not_strict = |line: usize| finding("json/not-strict".to_string(), Severity::Low, "comments or trailing commas: JSONC readers accept the file, strict JSON parsers reject it", Some(line));
-    // The engine stops at 128 levels; the parsers it models go deeper.
-    let too_deep = |doc: &[u8], error: jsonguard::Error| vec![not_checked("json", JSON_TOO_DEEP, Some(line_at(doc, error.pos)))];
     // The document whose values are compared: the file itself; the file as a
-    // JSONC reader sees it; or either one where Python reads NaN or Infinity.
+    // JSONC reader sees it (comments are gone and line breaks are kept: the
+    // same lines); or either one where Python reads NaN or Infinity.
     let mut document = Cow::Borrowed(content);
     match json_reading(content) {
         JsonReading::Strict | JsonReading::PythonOnly => {}
-        JsonReading::TooDeep(error) => return too_deep(content, error),
         JsonReading::Invalid(error) => {
             let line = line_at(content, error.pos);
             let relaxed = strip_jsonc(&text).into_bytes();
@@ -819,8 +868,6 @@ fn json_file(content: &[u8], show_values: bool) -> Vec<Finding> {
                     findings.push(not_strict(line));
                     document = Cow::Owned(relaxed);
                 }
-                // Comments are gone and line breaks are kept: the same lines.
-                JsonReading::TooDeep(error) => return too_deep(&relaxed, error),
                 JsonReading::Invalid(_) => return vec![finding("json/invalid".to_string(), Severity::Low, format!("not JSON ({}); nothing was compared", crate::words(&error.kind)), Some(line))],
             }
         }
@@ -834,17 +881,10 @@ fn json_file(content: &[u8], show_values: bool) -> Vec<Finding> {
         let name = format!("{hazard:?}");
         let rule = format!("json/{}", rules::name_of(&name));
         let (severity, _) = rules::describe(&rule);
-        // The rule's own words, in the form of the other findings: no
-        // capital to start with and no full stop.
-        let sentence = rules::sentence(&rule);
-        let mut letters = sentence.trim_end_matches('.').chars();
-        let mut message: String = match (letters.next(), letters.clone().next()) {
-            (Some(first), Some(second)) if second.is_lowercase() => first.to_lowercase().chain(letters).collect(),
-            (first, _) => first.into_iter().chain(letters).collect(),
-        };
+        let mut message = if hazard == Hazard::DeepNesting { json_deep_message(&document) } else { json_message(&rule) };
         let place = places.iter().find(|p| p.hazard == name);
         if let Some(place) = place {
-            if show_values {
+            if show_values && !place.token.is_empty() {
                 message.push_str(&format!("; here: {}", visible(&place.token, 40)));
             }
             if place.count > 1 {
@@ -874,10 +914,10 @@ fn csv_rule(code: &str) -> String {
         "K02" => "whitespace-only-line",
         "F01" => "ragged-row",
         "X01" => "backslash-before-quote",
-        "N01" => "nul-character",
         "P01" => "papaparse-other-delimiter",
         "P02" => "papaparse-no-delimiter",
         "S01" => "huge-field",
+        "S02" => "pandas-chunk-boundary",
         "Z01" => "empty-unquoted-field",
         "T01" => "final-line-break",
         other => return format!("csv/{}", other.to_ascii_lowercase()),
@@ -1553,8 +1593,29 @@ mod tests {
         let message = &scan("json", b"[\"\xff\"]", false).unwrap()[0].message;
         assert_eq!(message, "not checked: the file is not UTF-8 text");
         // Bytes that no reader takes as the format stay a note: nothing reads them.
-        assert_eq!(rules_of_bytes("json", b"\xff\xfe{\0}\0"), [("json/invalid".to_string(), Some(1), Severity::Low)]);
+        assert_eq!(rules_of_bytes("json", b"\xff\xfe{\0"), [("json/invalid".to_string(), Some(1), Severity::Low)]);
         assert_eq!(rules_of_bytes("toml", b"\x00\x01\xff = \n"), [("toml/invalid".to_string(), Some(1), Severity::Low)]);
+    }
+
+    #[test]
+    fn json_that_some_readers_decode_first_is_compared() {
+        let mark = |text: &[u8]| [b"\xef\xbb\xbf", text].concat();
+        let found = |rule: &str, line: usize, severity: Severity| (format!("json/{rule}"), Some(line), severity);
+        // Saved by an editor that writes the mark: Python (given the bytes),
+        // fetch and require read the file, and round its numbers or do not.
+        assert_eq!(rules_of_bytes("json", &mark(b"{\n \"id\": 9007199254740993}")), [found("byte-order-mark", 1, Severity::Medium), found("unsafe-integer", 2, Severity::High)]);
+        assert_eq!(rules_of_bytes("json", &mark(b"{\"a\": 1}")), [found("byte-order-mark", 1, Severity::Medium)]);
+        assert_eq!(rules_of_bytes("json", &mark(b"[1,\n\"caf\xe9\"]")), [found("byte-order-mark", 1, Severity::Medium), found("not-checked", 2, Severity::Medium)]);
+        // A JSONC reader drops the mark as well: the values are compared as
+        // without it, and strict parsers refuse the file for its comments.
+        assert_eq!(rules_of_bytes("json", &mark(b"{ // c\n \"id\": 9007199254740993,\n}")), [found("not-strict", 1, Severity::Low), found("unsafe-integer", 2, Severity::High)]);
+        assert_eq!(rules_of_bytes("json", &mark(b"{oops}")), [found("invalid", 1, Severity::Low)]);
+        // Python alone reads UTF-16 and UTF-32.
+        assert_eq!(rules_of_bytes("json", b"\xff\xfe{\0}\0"), [found("utf16-or-utf32", 1, Severity::Medium)]);
+        assert_eq!(rules_of_bytes("json", b"[\x001\0]\0"), [found("utf16-or-utf32", 1, Severity::Medium)]);
+        for rule in ["json/byte-order-mark", "json/utf16-or-utf32"] {
+            assert!(explain(rule).is_some_and(|e| e.severity == Some(Severity::Medium)), "{rule}");
+        }
     }
 
     #[test]
@@ -1617,10 +1678,36 @@ mod tests {
         assert!(rules_of("json", "{\"x\": \"NaN\", \"y\": \"Infinity\"}").is_empty());
         // A surrogate escape without its pair.
         assert_eq!(rules_of("json", "[\"ok \\ud83d\\ude00\",\n \"\\ud83d\"]"), [("json/lone-surrogate".to_string(), Some(2), Severity::High)]);
-        // The literal as deep as the engine reads: still compared, and one level further it is not.
+        // The literal at any depth: compared, at its line. Past the depth all
+        // three read CPython 3.13 refuses the file as well, and 3.14 reads it.
         let nested = |levels: usize| format!("{}\nNaN{}", "[".repeat(levels), "]".repeat(levels));
-        assert_eq!(rules_of("json", &nested(128)), [("json/nan-infinity-literal".to_string(), Some(2), Severity::Medium)]);
-        assert_eq!(rules_of("json", &nested(129)), [("json/not-checked".to_string(), Some(1), Severity::Medium)]);
+        for levels in [128, 129, jsonguard::NESTING_ALL_READ] {
+            assert_eq!(rules_of("json", &nested(levels)), [("json/nan-infinity-literal".to_string(), Some(2), Severity::Medium)], "{levels}");
+        }
+        assert_eq!(
+            rules_of("json", &nested(jsonguard::NESTING_ALL_READ + 1)),
+            [("json/deep-nesting".to_string(), Some(1), Severity::Medium), ("json/nan-infinity-literal".to_string(), Some(2), Severity::Medium)]
+        );
+    }
+
+    #[test]
+    fn json_deep_files_are_compared() {
+        let all_read = jsonguard::NESTING_ALL_READ;
+        // A level per line: the finding is on the line of the bracket that
+        // opens one level more than all three read.
+        let deep = |levels: usize| format!("{}1{}", "{\"a\":\n".repeat(levels), "}".repeat(levels));
+        assert!(rules_of("json", &deep(all_read)).is_empty());
+        assert_eq!(rules_of("json", &deep(all_read + 1)), [("json/deep-nesting".to_string(), Some(all_read + 1), Severity::Medium)]);
+        let found = scan("json", deep(20_000).as_bytes(), true).unwrap();
+        assert_eq!(found[0].message, "nested 20,000 levels deep, past the 9,998 that Go, Python and JavaScript all read", "no value to show");
+        // Other hazards down there are found too, each at its own line.
+        let both = format!("{}[-0, 9007199254740993]{}", "[\n".repeat(all_read + 5), "]".repeat(all_read + 5));
+        let rules: Vec<(String, Option<usize>, Severity)> = rules_of("json", &both);
+        assert!(rules.contains(&("json/unsafe-integer".to_string(), Some(all_read + 6), Severity::High)), "{rules:?}");
+        assert!(rules.contains(&("json/deep-nesting".to_string(), Some(all_read + 1), Severity::Medium)), "{rules:?}");
+        // With comments, as a JSONC reader sees it.
+        let jsonc = format!("// deep\n{}1{}", "[".repeat(all_read + 1), "]".repeat(all_read + 1));
+        assert_eq!(rules_of("json", &jsonc).iter().map(|(rule, line, _)| (rule.as_str(), *line)).collect::<Vec<_>>(), [("json/not-strict", Some(1)), ("json/deep-nesting", Some(2))]);
     }
 
     #[test]
@@ -1651,6 +1738,8 @@ mod tests {
         assert!(found[0].message.contains("an error after 2 rows") && found[0].message.contains(" for go"), "{}", found[0].message);
         assert!(scan("csv", b"id,name\r\n1,a\r\n2,b\r\n", false).unwrap().is_empty());
         assert!(scan("csv", b"id,name\n1,a\n2,\n", false).unwrap().is_empty());
+        // pandas loses a blank of the row that its next 256 KiB start in.
+        assert_eq!(rules_of("csv", &"   a,b\n".repeat(40_000)), [("csv/pandas-chunk-boundary".to_string(), Some(37_450), Severity::High)]);
         // Bytes that are not UTF-8: the readers split by construction.
         assert_eq!(rules_of("csv", "a,b\n")[..], []);
         assert_eq!(rules_of_bytes("csv", b"a,\xff\n\0\n"), [("csv/not-utf8".to_string(), Some(1), Severity::Medium)]);
@@ -1708,8 +1797,9 @@ mod tests {
         assert!(found[0].message.starts_with("not checked: interpolation too deep to model"), "{}", found[0].message);
         let rewrites = format!("[url \"https://e.example/\"]\n{}", (0..120_000).map(|i| format!("\tinsteadOf = x{i}\n")).collect::<String>());
         assert_eq!(rules_of("gitconfig", &rewrites), [("gitconfig/not-checked".to_string(), None, Severity::Medium)]);
+        // JSON is read at any depth (json_deep_files_are_compared).
         let deep = format!("{}1{}", "[".repeat(200), "]".repeat(200));
-        assert_eq!(rules_of("json", &deep), [("json/not-checked".to_string(), Some(1), Severity::Medium)]);
+        assert!(rules_of("json", &deep).is_empty());
         let tall = format!("x = {}1{}\n", "[".repeat(200), "]".repeat(200));
         assert_eq!(rules_of("terraform", &tall)[0].0, "terraform/not-checked");
 
@@ -1735,14 +1825,14 @@ mod tests {
         assert!(find("env").unwrap().too_large(4, "; name the file to check it").is_some_and(|f| f.message == "not checked: larger than 4 MiB; name the file to check it"));
         assert!(find("json").unwrap().too_large(4, "").is_none() && find("csv").unwrap().too_large(4, "").is_none() && find("toml").unwrap().too_large(4, "").is_none());
 
-        // JSON with comments that nests deeper than the engine reads: the
-        // line is the one where the nesting is, not the one of the comment.
+        // JSON deeper than 128 levels is read like any other, with comments
+        // and with literals that Python alone reads.
         let deep = format!("// c\n{}1{}", "[".repeat(200), "]".repeat(200));
-        assert_eq!(rules_of("json", &deep), [("json/not-checked".to_string(), Some(2), Severity::Medium)]);
+        assert_eq!(rules_of("json", &deep), [("json/not-strict".to_string(), Some(1), Severity::Low)]);
         let deep = format!("{}NaN{}", "[".repeat(200), "]".repeat(200));
-        assert_eq!(rules_of("json", &deep)[0].0, "json/not-checked");
+        assert_eq!(rules_of("json", &deep), [("json/nan-infinity-literal".to_string(), Some(1), Severity::Medium)]);
         let deep = format!("[NaN,\n{}1{}]", "[".repeat(200), "]".repeat(200));
-        assert_eq!(rules_of("json", &deep), [("json/not-checked".to_string(), Some(2), Severity::Medium)]);
+        assert_eq!(rules_of("json", &deep), [("json/nan-infinity-literal".to_string(), Some(1), Severity::Medium)]);
 
         // NaN and Infinity only where Python reads them. Anywhere else the
         // file is one nobody reads, and that is what is said.
@@ -1771,6 +1861,8 @@ mod tests {
             assert!(!text.is_empty() && rule_text(id).as_deref() == Some(text.as_str()), "{id}");
             assert!(explain(id).is_some_and(|e| e.severity.is_none() && e.detail.contains("proofkit scan")), "{id}");
         }
+        // Each CSV rule has a name here, not the engine's code.
+        assert_eq!(csvguard::Rule::ALL.iter().map(|rule| csv_rule(rule.code())).find(|id| id.len() == "csv/s01".len()), None);
         assert!(rule_text("dockerfile/heredoc-phantom-instruction").unwrap().contains("heredoc"));
         assert!(rule_text("csv/bare-carriage-return").unwrap().contains("CR"));
         assert!(rule_text("gitconfig/plaintext-password").unwrap().contains("password"));

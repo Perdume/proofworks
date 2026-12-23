@@ -183,10 +183,9 @@ pub(crate) fn address_at(s: &mut Scanner, i: usize) {
     if p - i > 4 {
         return;
     }
-    let d = dash_len(b, hi, p);
-    if d > 0 && is_digit(b, hi, p + d) {
-        let e = digit_run(b, hi, p + d);
-        if e - (p + d) > 4 {
+    if p < hi && b[p] == b'-' && is_digit(b, hi, p + 1) {
+        let e = digit_run(b, hi, p + 1);
+        if e - (p + 1) > 4 {
             return;
         }
         p = e;

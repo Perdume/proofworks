@@ -80,6 +80,8 @@ fn explain_and_readers() {
     assert_eq!(code, 0);
     assert!(out.starts_with("X01 backslash before a quote inside a quoted field\n"));
     assert_eq!(run(&["explain", "Q99"], b"").0, 2);
+    // N01 (a NUL) was retired with pandas 3.1, which keeps NULs; its code is not reused.
+    assert_eq!(run(&["explain", "N01"], b"").0, 2);
     let (code, out, _) = run(&["readers"], b"");
     assert_eq!((code, out.lines().count()), (0, 8));
     assert_eq!(run(&["bogus"], b"").0, 2);

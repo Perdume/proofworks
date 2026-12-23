@@ -16,11 +16,11 @@
 #               insecure page reaching a private address, which no header fixes)
 #             - cli, unit tests
 #
-# verify-full (needs node, npm ci of research/corsguard/oracle (Playwright
-# 1.63.0) and its Chromium; ~2 min):
-#   oracle    re-run Chromium on the committed corpus; the record must come out
-#             byte for byte (the same check as `make oracle-drift.corsguard`)
-#   fresh     FRESH new random cases (seed SEED) through Chromium: corsguard
+# verify-full (needs node + npm, and network once; ~2 min):
+#   oracle    `make oracle-drift.corsguard`: the pinned Chromium (ORACLE_CHROMIUM
+#             in scripts/oracle-pins.env, downloaded there) re-runs the committed
+#             corpus; the record must come out byte for byte
+#   fresh     FRESH new random cases (seed SEED) through that Chromium: corsguard
 #             must agree on every one
 #   fixes     the fixed end states of the corpus (requirements and repaired
 #             chains) through Chromium: every one must be readable there too
@@ -61,22 +61,18 @@ test:
 	@grep -oE '(oracle|requirements|repair): [0-9].*' $(LOG)
 	@grep -E '^test result' $(LOG) | awk '{p+=$$4; f+=$$6} END {print "corsguard: " p " tests passed, " f " failed"}'
 
-# Playwright from the lockfile; its Chromium is used if present (a sandbox
-# with PLAYWRIGHT_BROWSERS_PATH), otherwise installed once.
-setup:
-	@cd $(R) && { [ -d node_modules/playwright ] || npm ci --ignore-scripts --no-audit --no-fund --loglevel=error; }
-	@cd $(R) && $(NODE) -e "const fs=require('fs');const p=require('playwright').chromium.executablePath();process.exit(fs.existsSync(p)?0:1)" \
-	  || (cd $(R) && npx playwright install chromium)
-
-verify-full: verify setup oracle fresh fixes
+verify-full: verify oracle setup fresh fixes
 
 oracle:
-	@mkdir -p $(TMP)
-	cd $(R) && $(PY) -I gen.py $(TMP)/corpus.jsonl
-	@cmp -s $(TMP)/corpus.jsonl $(D)/corpus.jsonl || { echo 'corsguard: gen.py no longer produces tests/data/corpus.jsonl (make record)'; exit 1; }
-	cd $(R) && $(NODE) run.mjs $(TMP)/corpus.jsonl $(TMP)/chromium.jsonl
-	@cmp -s $(TMP)/chromium.jsonl $(D)/chromium.jsonl || { diff <(tr ',' '\n' < $(D)/chromium.jsonl) <(tr ',' '\n' < $(TMP)/chromium.jsonl) | head -20; echo 'corsguard: Chromium no longer produces the committed record'; exit 1; }
-	@echo "corsguard: Chromium re-ran $$(wc -l < $(D)/corpus.jsonl) cases; record identical"
+	@$(ROOT)/scripts/oracle-drift.sh corsguard
+
+# run.mjs outside the drift check: the Chromium that `oracle` downloaded, unless
+# ORACLE_CHROMIUM_PATH already names one.
+setup fresh fixes record: export ORACLE_CHROMIUM_PATH ?= $(abspath $(ROOT)/target/oracle-cache/chrome-$(shell sed -n 's/^ORACLE_CHROMIUM=//p' $(ROOT)/scripts/oracle-pins.env)/chrome)
+
+setup:
+	@test -x "$$ORACLE_CHROMIUM_PATH" || { echo "corsguard: no Chromium at $$ORACLE_CHROMIUM_PATH (make oracle fetches the pinned one)"; exit 1; }
+	@cd $(R) && { [ -d node_modules/playwright ] || npm ci --ignore-scripts --no-audit --no-fund --loglevel=error; }
 
 fresh:
 	@mkdir -p $(TMP)

@@ -30,16 +30,20 @@ Two oracles for [crates/httpcache](../../crates/httpcache).
   answers, and by the Rust test with the scenario clock.
 - `chromium/run.mjs CASES OUT` serves each case from a raw-TCP server on
   127.0.0.1:47831 (`HTTPCACHE_PORT` moves it) and `fetch()`es it twice in
-  Playwright's Chromium (full build, as for corsguard). Every answer is a full
+  Chromium (full build, as for corsguard). Every answer is a full
   response whose body is the request count, so the record (request count,
   second body, `If-None-Match` / `If-Modified-Since` of the second request, and
   for one case a response field as the page saw it) tells reuse,
   stale-while-revalidate, revalidation and forwarding apart. Two runs produce
   the same bytes.
-- `chromium/package.json` + `package-lock.json` pin Playwright 1.63.0, which
-  pins Chromium 158.0.8127.88 (`ORACLE_CHROMIUM` in `scripts/oracle-pins.env`).
+- The browser is Chrome for Testing 158.0.8127.88 (`ORACLE_CHROMIUM` in
+  `scripts/oracle-pins.env`, which `make oracle-drift.httpcache` downloads and
+  checks), named by `ORACLE_CHROMIUM_PATH` and driven by Playwright 1.63.0
+  (`chromium/package.json` + `package-lock.json`). Without that variable
+  `run.mjs` starts the Chromium that Playwright downloads for itself, which is
+  another version.
 
-`make -C crates/httpcache verify-full` runs both and compares the records byte
-for byte; `make oracle-drift.httpcache` does the same from a scratch copy;
+`make oracle-drift.httpcache` runs both from a scratch copy and compares the
+records byte for byte (part of `make -C crates/httpcache verify-full`);
 `make -C crates/httpcache record` rewrites the committed files. What the
 oracles showed is in [crates/httpcache/FINDINGS.md](../../crates/httpcache/FINDINGS.md).

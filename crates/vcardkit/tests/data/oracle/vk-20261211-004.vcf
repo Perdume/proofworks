@@ -1,0 +1,29 @@
+BEGIN:VCARD
+VERSION:4.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:;=(한한1학년 2반"·;;;
+FN:=(한한1학년 2반"·
+ORG:1학년 2반  1학년 2반(한é\\
+TITLE:😀가람초등학교a
+TEL;TYPE=work,fax:010-3831-1744
+TEL;TYPE=work:010-2222-3333
+NOTE:é\,–1학년 2반–👨‍👩‍👧\n:a\\\n글학부모👨‍
+ 👩‍👧글)~🎄 가람초등학교가람초등학교\\Z🎄~한
+ 한학부모a|é)0🎄\;1학년 2반🎄글:"~a 👨‍👩‍👧)
+ éa👨‍👩‍👧가0학부모\,똠\\é학부모=뷁🎄학부모ᄒ
+ ᅡᆫ가1학년 2반한1학년 2반00((\n\n01학년 2반~)é\;👨
+ ‍👩‍👧~=:가람초등학교가\;
+UID:urn:uuid:8ce754e3-923e-8daa-99d3-e5f8fdd5cedd
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+PRODID:-//proofworks//vcardkit 0.1.0//KO
+N:Z;–|;;;
+FN:한\,)
+ORG:;가글😀
+TITLE:글~
+TEL;TYPE=home:070-1234-5678
+CATEGORIES:😀|가람초등학교
+URL:https://example.com/경로/41?q=1,2&x=a;b
+UID:urn:uuid:4ba248df-9ce5-88ed-82b5-3ebb47a99272
+END:VCARD

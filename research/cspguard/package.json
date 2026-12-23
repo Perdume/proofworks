@@ -2,7 +2,7 @@
   "name": "cspguard-oracle",
   "version": "0.0.0",
   "private": true,
-  "description": "Chromium oracle for crates/cspguard: oracle.js runs the cases of gen.py in Playwright's Chromium",
+  "description": "Chromium oracle for crates/cspguard: oracle.js runs the cases of gen.py in Chromium 158.0.8127.88 (ORACLE_CHROMIUM in scripts/oracle-pins.env) through Playwright",
   "license": "MIT OR Apache-2.0",
   "dependencies": {
     "playwright": "1.63.0"

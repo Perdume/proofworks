@@ -45,9 +45,13 @@ shows each rule's examples and what each reader does):
 | K02 | a record that is one unquoted field of only spaces and tabs | pandas |
 | F01 | a record with another number of fields than the first | pandas, go, rust, csv-parse |
 | X01 | `\"` inside a quoted field (after the opening quote, closing quote included) | php |
-| N01 | a NUL inside a record | pandas |
 | P01 | papaparse's delimiter guess is not `,` | papaparse |
 | S01 | a value of more than 131,072 characters | python |
+| S02 | a multiple of 262,144 bytes inside or right after the spaces and tabs that start a record (other than K02), or right before a U+FEFF in the first record | pandas |
+
+N01 (a NUL inside a record) was retired when the pandas model moved to pandas 3.1, which
+keeps a NUL in the value as the other seven readers do; pandas up to 3.0 cut the value
+there. The code is not reused.
 
 The *strict* profile also requires:
 
@@ -66,28 +70,31 @@ splits on commas anyway). For a document that passes the strict profile there ar
 exceptions: every reader returns exactly the table, as strings, and no error.
 
 The rules are a sufficient condition, and close to a necessary one. Each rule's examples
-break only that rule and are misread by exactly the readers the rule names. Of the 18,073
+break only that rule and are misread by exactly the readers the rule names. Of the 23,587
 documents of up to 5 characters over `a , " LF CR space \ ; NUL` that break exactly one
-rule, every one is misread by some reader except 868 that break only C01 (such as `a\r`,
-a file ending in a lone CR) and 9 that break only X01 (such as `"\\"`).
+rule, every one is misread by some reader except 1,645 that break only C01 (such as `a\r`,
+a file ending in a lone CR) and 10 that break only X01 (such as `"\\"`).
 
 ## 4. How the guarantee is established
 
 1. **Models.** Each reader is modelled in Rust from its source code (`src/dialect/`), down
-   to pandas' tokenizer buffers and chunk sizes, papaparse's line-ending and delimiter
+   to pandas' data chunks of 262,144 bytes, papaparse's line-ending and delimiter
    guesses, Ruby's row-separator detection and PHP's `fgetcsv` loop. Every model reproduces
-   its real reader on 320,062 generated documents (every document of up to 6 characters
+   its real reader on 320,066 generated documents (every document of up to 6 characters
    over two alphabets, random and mutated tables, long tables, and documents at the size
    limits); `tests/corpus.rs` replays the recorded digests on every `make verify`.
 2. **Exhaustive check on the models.** Every document of up to 6 characters over
    `a , " LF CR space TAB \ ; NUL é U+FEFF` (3,257,437 documents) and every corpus document
    that passes either profile is read as its table by all eight models
    (`tests/portable.rs`). `make verify-full` goes to 7 characters: 39,089,245 documents,
-   1,914,846 of them portable, all read alike.
+   4,285,579 of them portable, all read alike. The chunks of pandas are out of reach of
+   short documents: 128 random tables of 256 KiB and more have blanks, U+FEFF and quoted
+   line breaks where a chunk starts (2,048 in `make verify-full`). The ones that pass are
+   read alike too, and the ones that break S02 alone are misread by pandas alone.
 3. **Check on the real readers.** `make verify-full` runs the real readers on all
-   portable documents of step 2 (230,591 default, 54,096 strict) and 15,000 outputs of
-   `csvguard fmt`, and on each rule's examples: 0 disagreements, and each rule's examples
-   are misread by exactly the readers it names.
+   portable documents of step 2 (460,557 default, 110,998 strict), 10,000 outputs of
+   `csvguard fmt` and 64 tables with a chunk boundary, and on each rule's examples:
+   0 disagreements, and each rule's examples are misread by exactly the readers it names.
 
 ## 5. Canonical form
 
@@ -97,11 +104,12 @@ cannot:
 * fields are separated by `,`, records end in LF (CRLF with `--crlf`), and the last record
   ends in a line break (none under `--strict`);
 * a value is quoted when it holds `,` `"` LF, when it is the only field of its record and
-  empty or only spaces and tabs, when it starts the file with U+FEFF, and under `--strict`
-  when it is empty; `"` is doubled;
-* if papaparse would still guess another delimiter, values holding `TAB | ; U+001E U+001F`
-  are quoted, then every value that can be;
-* a value with a CR or a NUL, a value over 131,072 characters, a value that must be quoted
+  empty or only spaces and tabs, when it starts the file with U+FEFF, when pandas would
+  lose its leading blanks or a U+FEFF of it (S02), and under `--strict` when it is empty;
+  `"` is doubled;
+* if papaparse would still guess another delimiter, or S02 still holds, values holding
+  `TAB | ; U+001E U+001F` are quoted, then every value that can be;
+* a value with a CR, a value over 131,072 characters, a value that must be quoted
   but contains `\"` or ends in `\` (PHP), a ragged table (without `--pad`) and an empty
   table are refused;
 * the output is run through `check` before it is returned.

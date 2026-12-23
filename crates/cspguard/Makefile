@@ -16,8 +16,8 @@
 #             - cli, unit tests, doc tests
 #
 # verify-full also runs oracle-drift (scripts/oracle-drift.sh cspguard): gen.py
-# regenerates the cases and oracle.js re-runs every one of them in the Chromium
-# that the pinned Playwright (research/cspguard/package-lock.json) ships, in a
+# regenerates the cases and oracle.js re-runs every one of them in the headless
+# shell of the pinned Chromium (ORACLE_CHROMIUM in scripts/oracle-pins.env), in a
 # scratch directory; any byte difference fails (exit 1), an oracle that cannot
 # run here fails as UNVERIFIED (exit 2). Needs python3, node 22 + npm, and
 # network for npm ci and, if missing, the browser download.

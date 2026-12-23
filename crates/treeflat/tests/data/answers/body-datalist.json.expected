@@ -1,0 +1,15 @@
+findings:
+format: json
+encoding: utf-8
+declared: -
+record path: response.body.dataList
+records: 2
+header: resultCode=00 resultMsg=NORMAL_SERVICE totalCount=2 pageNo=- numOfRows=-
+lists: response.body.dataList (2)
+columns:
+  storeCd	text (leading-zero)
+  storeNm	text
+rows: 2
+| storeCd	storeNm
+| 0012	가나약국
+| 0345	다라약국

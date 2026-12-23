@@ -1,0 +1,11 @@
+findings:
+  low no-data line 0 x1: 결과가 0건이에요(결과 코드 013: 조회된 데이타가 없습니다.)
+format: json
+encoding: utf-8
+declared: -
+record path: -
+records: 0
+header: resultCode=013 resultMsg=조회된 데이타가 없습니다. totalCount=- pageNo=- numOfRows=-
+columns:
+rows: 0
+| 

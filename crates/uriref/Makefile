@@ -9,7 +9,7 @@
 #               and a differential against Go net/url ResolveReference over
 #               authority-ful bases (research/round41).
 #             - oracle (join models): uriref::python::urljoin and
-#               uriref::go::resolve_reference against 10,421 pairs resolved by
+#               uriref::go::resolve_reference against 10,480 pairs resolved by
 #               CPython 3.13 urljoin and Go 1.24 Parse + ResolveReference +
 #               String, errors included (research/uriref/join).
 #             - robustness: 2M random texts never panic, parse/recompose is the

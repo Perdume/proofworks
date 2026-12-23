@@ -1,0 +1,28 @@
+BEGIN:VCARD
+VERSION:3.0
+UID:py-160@example.com
+ADR;TYPE=HOME:;;🎄한한–학부모🎄Z;~;한;91465;
+ 대한민국
+EMAIL;TYPE=INTERNET:u160.0@example.com
+EMAIL;TYPE=INTERNET:u160.1@example.com
+FN:é한\\
+N:박;민수;;;
+NOTE:"학부모가é·\n\;🎄~👨‍👩‍👧 \\\;·Z:\\"👨‍👩‍
+ 👧 Z0((🎄~–🎄😀(😀👨‍👩‍👧~\né·\;한뷁 01학년 2
+ 반한0)뷁–😀👨‍👩‍👧한뷁가
+TEL;TYPE=CELL:모름
+TITLE:학부모–똠·–가람초등학교
+URL:https://example.com/160?q=815
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+UID:py-161@example.com
+FN:–학부모–\,
+N:김;예린;;;
+ORG:\;;\\0똠Z
+item1.TEL;TYPE=CELL:모름
+TEL;TYPE=WORK:031)987-6543
+TITLE:–|~한한
+URL:https://example.com/161?q=469
+item1.X-ABLABEL:(똠똠
+END:VCARD

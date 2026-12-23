@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rows xmlns:ns1="urn:x"><row>é</row><row>
+  <baseDate lang="é">
+<item id="한글"><![CDATA[0.1000]]></item>
+<item>true</item>
+<name>+3</name>
+<name lang="한글">1.5</name>섞인 글
+</baseDate>
+  <x>
+  <dealAmount>00123</dealAmount>
+  <dealAmount> 7 </dealAmount>
+  </x>
+  <법정동코드>true</법정동코드>
+  <법정동코드/><![CDATA[]]>
+  </row><row>
+  <sggCd id="12345678901234567890">tab	here</sggCd>
+  </row></rows>

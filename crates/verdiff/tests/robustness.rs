@@ -154,24 +154,29 @@ fn linear_time_on_long_inputs() {
         format!("1.2.3-{}", digits(n - 6))
     }
     let post = || -> Make { Box::new(post_text) };
-    // (what, the size of the larger input as a power of two, the input, the work). A
-    // number of 512 KiB already takes 16 MiB of alternatives, twice the L3 cache here.
+    // (what, the size of the larger input as a power of two, the input, the work). The
+    // long numbers are timed at 2 and 4 MiB. Below that, the input and the copies made
+    // of it still fit a core's cache at the smaller size and not at the larger one
+    // (2.4x between 512 KiB and 1 MiB here on 2026-12-11, 1.9x to 2.1x from 2 MiB on).
+    // Until the PEP 440 alternatives were made one at a time (tests/memory.rs) these
+    // cases failed at sizes that changed from one machine to the next: 3.2x to 3.8x
+    // at 1 MiB here, 3.5x at 4 MiB on the CI runner.
     let cases: Vec<(&str, usize, Make, Work)> = vec![
-        ("1.2.3-DIGITS: hazards (accepts x3, SemVer and PEP 440 parse)", 20, post(), Box::new(|s| {
+        ("1.2.3-DIGITS: hazards (accepts x3, SemVer and PEP 440 parse)", 22, post(), Box::new(|s| {
             black_box(hazards(s));
         })),
-        ("1.2.3-DIGITS: pep440 and SemVer compare", 20, post(), Box::new(|s| {
+        ("1.2.3-DIGITS: pep440 and SemVer compare", 22, post(), Box::new(|s| {
             let (a, b) = (pep440::parse(s).unwrap(), pep440::parse(&s[..s.len() - 1]).unwrap());
             let (c, d) = (parse(s).unwrap(), parse(&s[..s.len() - 1]).unwrap());
             black_box((pep440::compare(&a, &b), compare(&c, &d)));
         })),
-        ("==1.2.3-DIGITS: SpecifierSet parse and str", 20, Box::new(|n| format!("=={}", post_text(n - 2))), Box::new(|s| {
+        ("==1.2.3-DIGITS: SpecifierSet parse and str", 22, Box::new(|n| format!("=={}", post_text(n - 2))), Box::new(|s| {
             black_box(SpecifierSet::parse(s).unwrap().to_string());
         })),
-        ("pkg==1.2.3-DIGITS: Requirement parse and str", 20, Box::new(|n| format!("pkg=={}", post_text(n - 5))), Box::new(|s| {
+        ("pkg==1.2.3-DIGITS: Requirement parse and str", 22, Box::new(|n| format!("pkg=={}", post_text(n - 5))), Box::new(|s| {
             black_box(Requirement::parse(s).unwrap().to_string());
         })),
-        ("1.2.3aD.postD.devD: pep440 parse", 20, Box::new(|n| format!("1.2.3a{0}.post{0}.dev{0}", digits(n / 3 - 4))), Box::new(|s| {
+        ("1.2.3aD.postD.devD: pep440 parse", 22, Box::new(|n| format!("1.2.3a{0}.post{0}.dev{0}", digits(n / 3 - 4))), Box::new(|s| {
             black_box(pep440::parse(s).unwrap());
         })),
         ("!=0,!=1,...: SpecifierSet parse and str", 17, Box::new(|n| joined(n, ",", |i| format!("!={i}"))), Box::new(|s| {

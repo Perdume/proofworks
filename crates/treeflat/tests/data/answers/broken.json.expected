@@ -1,0 +1,11 @@
+findings:
+  high parse-error line 1 x1: JSON 문법 오류(1번째 줄 43번째 글자, ']' 근처): 값(객체, 배열, 문자열, 숫자, true, false, null)이 와야 해요
+format: json
+encoding: utf-8
+declared: -
+record path: -
+records: 0
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+columns:
+rows: 0
+| 

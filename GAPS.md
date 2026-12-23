@@ -44,11 +44,11 @@
 | 22 | G22 | dotenv-canon: compose 모델의 `${A:-${A:-…}}` 중첩이 시간·메모리 제곱(20만 단계 메모리 부족). 같은 종류로 npm 모델(빈 줄 연속)과 python 모델(닫히지 않은 `${` 연속)도 제곱 | 큰 `.env`에서 `lint`가 멈춤 | 수정됨 (compose 256 한도 오류, npm·python 선형화) |
 | 23 | G23 | csvguard `lint`가 리더 결과 8개와 RFC 표를 전부 문자열로 들고 있음(4 MB 파일 RSS 1.2 GB) | 큰 CSV에서 메모리 부족 | 수정됨 (`lint_summary`, RSS 210 MB) |
 | 24 | G24 | seqcov (OP-11): SeqCAN(3,11)이 9인지 10인지 미결. 9행 배열 없음(담금질 최선 미커버 4, LNS 3~5행 재해결 전부 UNSAT), 불가 증명은 case B(긴밀한 쌍) 22경우 중 3경우 완료·큐브 4,741개 중 341개 DRAT 검증 UNSAT(남은 약 77 CPU 시간), case A(전 쌍 4/5)는 이 분할로 수천 CPU 시간 추정. t=3 v=18,19,23~28과 t=4 v=7,10,11,12,14,16 배열은 읽은 최선값보다 작지만 2022년 표(유료)를 못 읽어 후보로만 등록 | 난제 축 | 스레드 (crates/seqcov/RESULTS.md, 재개 가능한 큐브 실행기, records.toml) |
-| 25 | G25 | locarr (OP-13): 이진 (1̄,2)-위치 배열 k=13이 12행인지 13행인지 미결. SAT를 1,030개 큐브로 나눠 분할 완전성(LRAT)과 큐브 136개를 검증했고 4시간 예산에서 시간 초과(남은 약 19 CPU 시간 추정). 상한 기록 22건(이진 k=13~23·30·40·50·100, 삼진 k=7~13)과 계수 하한(k=15~23에서 13·14)은 게이트가 재검사 | 난제 축 | 스레드 (research/locarr/RESULTS.md, 재개 가능한 큐브 기록 research/locarr/k13n12, records.toml) |
+| 25 | G25 | locarr (OP-13): 이진 (1̄,2)-위치 배열 k=13이 12행인지 13행인지 미결이었다. SAT를 1,030개 큐브로 나눠 분할 완전성(LRAT)과 큐브 136개를 검증한 뒤 4시간 예산에서 시간 초과. 상한 기록 22건(이진 k=13~23·30·40·50·100, 삼진 k=7~13)과 계수 하한(k=15~23에서 13·14)은 게이트가 재검사 | 난제 축 | 수정됨 (2026-12-18 남은 큐브 894개를 모두 반박: 1,030개 전부 UNSAT, 증명마다 lrat-check 통과, 22.9 CPU 시간. 12행 배열은 없으므로 k=13·14 모두 13행으로 확정. 주장은 crates/locarr/catalog/exact/claims.tsv, 기록은 research/locarr/k13n12, 게이트 `exact`가 열린 큐브가 없음을 확인) |
 | 26 | G26 | emailguard: 주석·그룹이 깊게 중첩되면 스택 넘침(RFC 5322 주석 파서, Python 모델) | 주소 한 줄로 CLI와 `proofkit check email`이 죽음 | 수정됨 (반복문. Python 모델은 CPython 실측에 맞춘 100단계까지, 그 밖은 "모델 밖"으로 보고) |
 | 27 | G27 | jsonguard: `hazards()`가 중첩마다 재귀한다. 또 깊은 중첩 자체가 세 파서의 불일치인데 hazard가 없었다 | 수십만 단계 입력에 스택 넘침, 1만 단계 문서를 "세 파서 일치"로 보고 | 수정됨 (반복문, `DeepNesting`, 세 파서 실측 기록) |
 | 28 | G28 | jcs: 깊이 한도가 없고, 중복 키 조회가 제곱 시간이며, 이름이 두 번 나오는 객체를 말없이 정규화한다 | MCP 서버가 모든 메시지를 이 파서로 읽는다. 서명 대상이 원문과 달라진다 | 수정됨 (`MAX_DEPTH` 128, 키 색인, `DuplicateName` 거부) |
-| 29 | G29 | jsonguard는 문자 단계만 본다. BOM, UTF-16/32, 잘못된 UTF-8, 값 뒤에 남은 데이터처럼 바이트를 글자로 바꾸는 단계에서 갈리는 문서는 hazard가 없다 | 바이트 수준에서 리더마다 다르게 읽히는 문서를 "일치"로 보고 (proofkit은 `json/not-checked`로 표시) | 열림 (실측 표와 브리프) |
+| 29 | G29 | jsonguard에 바이트를 글자로 바꾸는 단계의 hazard가 일부만 있다. BOM과 UTF-16/32는 넣었고, 잘못된 UTF-8과 값 뒤에 남은 데이터는 아직 없다 | 바이트 수준에서 리더마다 다르게 읽히는 문서를 "일치"로 보고 (proofkit은 잘못된 UTF-8을 `json/not-checked`로 표시) | 열림 (실측 표와 브리프) |
 | 30 | G30 | dotenv-canon·composespec: 392바이트 `.env`로 실제 로더 넷(python-dotenv, godotenv, compose-go, dotenvy)이 100 MB 값을 만들고 한 줄 더면 1 GB다. 모델도 그대로 따라가 8줄(446바이트)에서 `lint`·proofkit `scan`은 메모리 할당 실패로 죽고 composespec은 3.3 GB를 썼다. 같은 조사에서 godotenv 모델의 제곱 시간 경로 2곳과 compose 모델의 "중첩 255단 × 긴 글"(1 MiB에 8.6초·4.4 GB)이 더 나왔다 | 수백 바이트 파일 하나로 도구가 죽거나 멈춤 | 수정됨 (참조가 가져오는 값과 다시 읽는 글 합계 1 MiB 한도, composespec은 프로젝트 전체 16 MiB. 넘으면 로더의 판독·오류가 아니라 "모델 한계"로 보고) |
 | 31 | G31 | csvguard: 리더 모델 둘(papaparse, pandas)과 자체 리더·검사기에 입력 크기의 제곱으로 느려지는 경로가 있었다. 따옴표 필드만 한 줄로 이어진 128 KiB 문서의 `lint`가 4.7초였다 | 수백 KB 파일 하나로 도구가 멈춤 | 수정됨 (한 줄 2 MiB 세 모양에서 선형, 수정 전후 무작위 문서 64만 건의 결과 동일. pandas 모델에는 되풀이 읽기 한도 `runaway`가 생겼고 모델 한계로 따로 보고) |
 | 32 | G32 | 오라클 핀이 최신 판과 다르게 읽는다. csvguard의 papaparse 모델(5.5.3)은 5.7.1과 코퍼스 320,062건 중 2,316건, pandas 모델(3.0.5)은 3.1.2와 18,498건이 다르다(발견 2·6과 버퍼 넘침 예는 pandas 3.1에서 재현되지 않는다). 핀이 정확하므로 `oracle-drift`는 통과한다 | 최신 리더를 쓰는 사용자에게 지난 판의 판독과 경고를 준다. 오라클을 고정한 다른 크레이트도 같은 위험 | 열림 (두 모델 갱신, 그리고 핀이 최신 판보다 뒤처졌는지 알려 주는 점검이 필요) |
@@ -372,27 +372,33 @@ proofkit에 `check email`을 넣으며 한 내구 시험과, 같은 시험을 JS
 ### G29. JSON의 바이트 단계 (열림)
 
 jsonguard의 오라클은 문서를 문자열로 넘긴다(`research/round17/json/cases.json`). 실제 서비스는 바이트를
-받고, 바이트를 글자로 바꾸는 방식이 리더마다 다르다. `research/round17/json/bytes/run.sh`로 잰 결과
-(`RESULTS.txt`, CPython 3.13.18 / Go 1.24.7 / Node 22.23.5):
+받고, 바이트를 글자로 바꾸는 방식이 리더마다 다르다. `research/round17/json/bytes`로 잰 결과(문서 70개를
+읽는 방법 8가지로 읽음, `crates/jsonguard/tests/data/bytes-record.tsv`, CPython 3.13.18 / Go 1.24.7 / Node 22.23.5):
 
 | 문서 | Go `Unmarshal` | Python `json.loads(bytes)` | Node `JSON.parse(buffer)` | Node `Response.json()` |
 |---|---|---|---|---|
 | UTF-8 BOM + `{"a":1}` | 거부 | **읽음** | 거부 | **읽음** |
-| UTF-16(BOM 유무 무관), BOM 없는 UTF-32 | 거부 | **읽음** | 거부 | 거부 |
+| UTF-16, UTF-32(BOM 유무 무관) | 거부 | **읽음** | 거부 | 거부 |
 | 문자열 안의 `0xFF` | **U+FFFD로 읽음** | 거부 | **U+FFFD로 읽음** | **U+FFFD로 읽음** |
 | 잘린 시퀀스 `E2 82` | U+FFFD 2개 | 거부 | U+FFFD 1개 | U+FFFD 1개 |
 | CESU-8 서러게이트 `ED A0 80` | U+FFFD 3개 | **`\ud800`로 읽음** | U+FFFD 3개 | U+FFFD 3개 |
 | `{"a":1}` 뒤에 `0xFF` | 거부 | 거부 | 거부 | 거부 |
 
 같은 표에서 Go `json.NewDecoder(r).Decode`는 값 뒤의 쓰레기를 보지 않고 첫 값을 돌려준다(HTTP 핸들러에서
-흔한 호출). Node의 `Response.json()`은 BOM 두 개도 읽는다. 지금 `hazards()`는 이 문서들에 아무것도 내지 않고,
-엄격 파서는 전부 거부한다. proofkit은 UTF-8이 아닌 입력을 `json/not-checked`로 표시해 "문제없음"으로
-보이지 않게만 해 두었다.
+흔한 호출). Node의 `Response.json()`은 BOM 두 개도 읽는다. `hazards()`는 BOM과 UTF-16/32 말고는 이 문서들에 아무것도 내지 않고,
+엄격 파서는 전부 거부한다. proofkit은 BOM과 UTF-16/32를 판정하고(`json/byte-order-mark`, `json/utf16-or-utf32`),
+잘못된 UTF-8은 `json/not-checked`로 표시해 "문제없음"으로 보이지 않게만 해 두었다.
 
-할 일: (1) 바이트 문서용 오라클(16진 케이스, 리더별 진입점 열)을 고정 버전으로 기록하고 drift 검사에 넣는다.
-(2) `Hazard`에 BOM, UTF-8 아닌 인코딩, 문자열 안의 잘못된 UTF-8(치환 개수가 Go와 WHATWG 디코더에서 다른
-경우 포함)을 추가한다. (3) Go `Decoder`의 뒤따르는 데이터는 리더 모델 열을 하나 더 두는 문제라 따로 판단한다.
-(4) proofkit `check json`의 `json/not-checked`를 실제 판정으로 바꾼다.
+할 일: (1) 바이트 문서용 오라클(16진 케이스, 리더별 진입점 열)을 고정 버전으로 기록하고 drift 검사에 넣는다:
+했음. 리더 열은 Go `Unmarshal`·`Decoder`, Python `json.loads`의 bytes·str, Node `JSON.parse(buffer)`·fatal `TextDecoder`·
+`Response.json()`·`require()`이고 `make oracle-drift.jsonguard`가 다시 재서 비교한다. 리더가 갈리는 문서 50개 중
+`hazards()`가 아직 표시하지 못하는 것은 `crates/jsonguard/tests/bytes.rs`의 `NOT_FLAGGED_YET`에 있다.
+(2) `Hazard`에 BOM(했음: `ByteOrderMark`. BOM 뒤가 JSON인 문서, BOM 두 개는 `Response.json()`만 읽음), UTF-8 아닌
+인코딩(했음: `Utf16OrUtf32`. Python `json.detect_encoding`처럼 판단하고 `surrogatepass`로 디코딩해 Python이 읽는
+문서), 문자열 안의 잘못된 UTF-8(치환 개수가 Go와 WHATWG 디코더에서 다른 경우 포함)을 추가한다. (3) Go `Decoder`의
+뒤따르는 데이터는 리더 모델 열을 하나 더 두는 문제라 따로 판단한다.
+(4) proofkit `check json`과 `scan`의 `json/not-checked`를 실제 판정으로 바꾼다: BOM과 UTF-16/32는 했음, 잘못된
+UTF-8은 (2) 다음.
 
 ### G30. dotenv-canon·composespec: 변수 치환 폭발과 남은 제곱 경로 (수정됨)
 
@@ -484,6 +490,25 @@ G31을 고치며 실제 리더를 다시 설치했다가 알게 됐다. csvguard
 - 할 일: (1) 두 모델을 최신 판으로 옮기고 지난 판은 버전이 붙은 별도 id로 남길지 정한다. (2) 고정한 버전과
   레지스트리의 최신 버전을 나란히 보여 주고, 뒤처진 핀에 대해 코퍼스를 새 판으로 다시 읽어 차이 건수를 내는
   주간 점검을 만든다.
+- 결정(2026-12-11): 지난 판 모델은 따로 두지 않는다. `papaparse`·`pandas` id가 최신 판을 뜻하고, 지난 판의
+  판독은 git 기록과 FINDINGS 설명으로만 남는다.
+- papaparse (2026-12-11): 모델과 핀을 5.7.1로 옮겼다. 5.5.5부터는 필드 수가 가장 고른(delta가 가장 작은)
+  구분자가 이기고, 평균 필드 수는 delta가 같을 때만 본다. 5.5.4까지는 평균도 올려야 이겼다. 실제 5.7.1이
+  코퍼스 320,062건 기록과 적합성 43건을 그대로 내고, 6글자 이하 이식 문서 230,567건(전에는 230,591건; 새
+  추측으로 P01에 걸리는 24건이 빠졌다)과 `fmt` 출력 10,000건을 실제 리더 8개가 모두 표대로 읽는다. 5.5.4에서
+  5.7.1 사이의 다른 변경(헤더 BOM, `unparse`, 내려받기 시간 제한, 탐색 캐시)은 설정 없는 `Papa.parse(text)`의
+  판독을 바꾸지 않는다.
+- pandas (2026-12-18): 모델과 핀을 3.1.2로 옮겼다. 3.1의 토크나이저(C++로 다시 씀)는 공백으로 시작한 줄에서
+  그 줄의 처음(마지막 `\n`이나 `\r` 다음)보다 앞으로 되돌아가지 않고, 값의 NUL을 그대로 두고, 둘째 행부터 모든
+  행을 첫 행의 필드 수에 맞춘다(많으면 오류, 적으면 빈 문자열로 채움). 그래서 모델을 버퍼와 되풀이 읽기가 없는
+  상태 기계로 다시 썼고, 실제 3.1.2와 코퍼스 320,062건이 모두 같다. 핀은
+  `research/csvguard/oracles/python/requirements.txt`(pandas와 휠 셋)에 두고 `oracles/build.sh`가 그 판만 설치하며,
+  `oracle.py`는 다른 판을 거부한다. 고정 리더 8개가 NUL을 모두 같게 읽게 되어 규칙 N01을 없앴다(코드는 다시
+  쓰지 않는다). 6글자 이하 이식 문서는 460,557건(엄격 110,998건)으로 늘었고, 실제 리더 8개가 이 문서들과 `fmt`
+  출력 10,000건을 모두 표대로 읽는다. 3.1에 새로 생긴 병렬 읽기(경로로 준 5 MB 이상 파일)는 모델에 없다.
+- pandas (2026-12-22): 모델이 262,144글자마다 끊던 데이터 덩어리를 실제처럼 262,144바이트마다 끊는다. 그 경계가
+  줄 앞의 공백 안에 오면 pandas는 경계 앞의 공백을 잃고, 첫 행의 U+FEFF가 경계에 오면 그 글자를 버린다.
+  `check`가 이런 파일을 통과시켜서 규칙 S02를 더했다. 코퍼스는 320,066건이 됐다.
 
 ### G33. proofkit: 마무리하며 남긴 일 (열림)
 
@@ -502,9 +527,24 @@ G31을 고치며 실제 리더를 다시 설치했다가 알게 됐다. csvguard
 - **웹 플레이그라운드**: proofkit 명령줄 전체를 WebAssembly 모듈 하나로 빌드해 원본 실행 파일과 같은 답을
   내는 것까지 확인했다(2.9 MB, 압축 1.0 MB). 페이지(값 검사, 파일 검사, 변환 도구, 규칙 설명)와 브라우저
   종단 간 시험은 만들지 않았고, 초안 크레이트는 저장소에 넣지 않았다.
-- **하지 않은 기능**: 요청 단위 `http` 검사(지금은 값 단위), `scan`이 파일에서 비밀값을 찾는 일, 셸 단어
-  분리 MCP 도구, `canon email`, 깊은 JSON에 대한 `json/deep-nesting` 판정(jsonguard `validate`를 재귀 없이
-  고쳐야 한다), JSON의 바이트 단계(G29).
+- **깊은 JSON (수정됨, 2026-12-11)**: jsonguard에 `validate`를 넣었다. 엄격 파서와 같은 판정(오류 종류와
+  위치까지 같음)을 값을 만들지 않고 내며, 열린 배열·객체를 목록에 두어 깊이 제한도 재귀도 없다. 그 전에
+  엄격 파서의 UTF-8 해독기가 F8~FC 바이트를 글자로 받던 버그를 고쳤다(`"\xF8\x90\x80\x80"`이 U+10000).
+  proofkit `check json`과 `scan`은 이제 깊이와 관계없이 문서를 비교하고, Go·Python·JavaScript가 모두 읽는
+  9,998단계를 넘으면 `json/deep-nesting`(medium: CPython 3.13은 9,999단계부터, Go는 10,001단계부터 거부, Node는
+  읽음)을 낸다. CPython 3.14는 상수 대신 남은 스택으로 정한다(스택 8 MiB에서 약 4만 단계). 그래서 NaN이 든
+  깊은 문서도 읽는 리더가 있는 문서(`DIVERGENT`)다. `json/not-checked`는 잘못된 UTF-8에만 남는다(G29).
+  정규형(jcs)과 MCP 메시지 파서는 값을 만들므로 128단계 한도를 그대로 둔다.
+- **`canon email` (수정됨, 2026-12-18)**: `check email`이 보고하던 정규형(RFC 5321 Mailbox의 권장 표기,
+  도메인은 소문자, 로컬 부분은 쓴 그대로)을 `canon email`과 MCP `canonical_form`으로도 낸다. 라이브러리
+  열두 개가 모두 받아 같은 메일함으로 읽는 주소에만 주고, 갈리면 check의 요약과 규칙으로 거절한다
+  (`INFO@example.com`은 email-validator가 `info`로 읽어 거절).
+- **셸 단어 MCP 도구 (수정됨, 2026-12-18)**: MCP 서버에 `quote_shell_words`(단어 → POSIX 셸 명령줄,
+  `sh quote`와 같음)와 `split_shell_words`(명령줄 → 단어, `sh split`과 같음)를 더했다. 요약은 단어를 JSON
+  문자열로 보여 백슬래시와 줄바꿈을 구별하고, 구조화된 결과가 정확한 값이다. `skills/shell-quoting`의 1순위
+  도구가 이것이다.
+- **하지 않은 기능**: 요청 단위 `http` 검사(지금은 값 단위), `scan`이 파일에서 비밀값을 찾는 일, JSON의
+  잘못된 UTF-8과 값 뒤에 남은 데이터(G29).
 - **리더 모델 갱신**: G32.
 
 ### G34. main의 CI가 완주하지 못한다 (열림)
@@ -524,8 +564,8 @@ G31을 고치며 실제 리더를 다시 설치했다가 알게 됐다. csvguard
 - 할 일: (1) 취소는 PR에만 건다. `release.yml`은 이미
   `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`다. main에서는 돌던 실행이 끝나고 가장 최근 병합만 다음
   차례로 남는다. 같은 파일을 고칠 때 `make layout`도 잡으로 넣는다(지금은 `make verify` 전체를 돌릴 때만 검사한다).
-  (2) `oracle-drift.yml`에서 JDK를 설치하는 단계(`actions/setup-java`)의 조건에 `pathguard`를 더한다. 지금은 `datefmt`에서만
-  설치하므로 주간 점검의 `pathguard` 잡은 JDK 버전이 맞지 않아 `UNVERIFIED`로 끝난다.
+  (2) 끝냄(2026-12-22): 주간 점검의 `pathguard`와 `yamlguard` 잡은 러너의 기본 JDK(25)가 핀(21)과 달라 `UNVERIFIED`로
+  끝났다. 이제 `scripts/oracle-drift.sh`가 러너에 함께 깔린 JDK 21(`JAVA_HOME_21_X64`)을 찾아 쓴다. 워크플로는 그대로다.
   (3) 이미 병합된 커밋의 대기 실행을 취소한다. (4) main에서 `verify`와 `lean`이 한 번 끝까지 도는 것을 확인하고
   결과를 아래 "게이트 실측"에 적는다.
 
@@ -545,8 +585,10 @@ G33의 큰 입력 탐색에서 나온 네 엔진을 2026-12-10에 고쳤다. 넷
 
 - 남은 것: idnaguard에서 한 글자가 18자로 펼쳐지는 U+FDFA 모양은 `compare`에서 3만 2천 자에 1.2초다. 크기에
   비례하므로 이 항목에서는 닫는다.
-- idnaguard 게이트의 마지막 속도 하한(`bench --min-rate 1000000`)은 Windows 노트북에서 수정 전 main도 넘지
-  못한다(65만~79만 건/초). 4 vCPU Linux에서 정한 하한이라 CI가 돌아오면 거기서 다시 확인한다(G34).
+- idnaguard 게이트의 마지막 속도 하한(`bench --min-rate 1000000`, 브라우저 경로 `domain_to_ascii`에만 건다)은
+  Windows 노트북에서 수정 전 main도 넘지 못한다(65만~79만 건/초). 4 vCPU Linux에서 정한 하한이라 CI에서 다시
+  확인했다. 2026-12-10 GitHub 러너(ubuntu-26.04)의 `verify (idnaguard)` 잡 두 개에서 283만 건/초(PR #414, 65c214ef)와
+  524만 건/초(main 761e0301)로 하한의 2.8~5.2배라 하한은 그대로 둔다.
 - 다음: G33의 proofkit 회귀 시험(값 16종·파일 7종 전부를 크기 상한에서 시간 시험)은 이제 통과할 수 있다.
 
 ## 게이트 실측

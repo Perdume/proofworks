@@ -36,7 +36,7 @@ check digit as evidence, and context words as the tie-breaker.
 
 | kind | rule | confidence |
 |---|---|---|
-| 주민등록번호 `rrn`, 외국인등록번호 `frn` | valid date, sex digit 1-8 (9, 0 for 1800s with check digit), check digit (`(11 - Σ mod 11) mod 10`, foreigners `(13 - Σ mod 11) mod 10`); separator `-`, space, Unicode dashes or none; 880 EAN-13 barcodes excluded; 12 digits under a 주민번호 header (a spreadsheet dropped the leading 0) | high with check digit or context word; medium with a separator; bare 13 digits without either: low |
+| 주민등록번호 `rrn`, 외국인등록번호 `frn` | valid date, sex digit 1-8 (9, 0 for births 1860-1899 with check digit), check digit (`(11 - Σ mod 11) mod 10`, foreigners `(13 - Σ mod 11) mod 10`); separator `-`, space or none; next to 주민번호 also halves in two columns or lines and digits set apart one by one (`9 0 0 1 0 1 1 …`); 880 EAN-13 barcodes excluded; 법인등록번호 (same shape) excluded by its label, or by its own check digit where the person would be born before 1929; 10-12 digits under a 주민번호 header (a spreadsheet dropped the leading zeros) | high with check digit or context word; medium with a separator, or with a hyphen and the check digit next to a word such as 고객번호; bare 13 digits without either: low |
 | 전화번호 `phone` | 010 (4-digit middle), 011/016-019, area codes 02, 031-064, 070, 050x safe numbers, `(02) 123-4567`, `+82 10-…`, `+82 (0)2 …`; 10-digit cells under a phone header | mobile with separators: high |
 | 이메일 `email` | local@labels.tld | high |
 | 카드번호 `card` | Luhn + issuer range and length (Visa, Mastercard incl. 2221-2720, Amex, JCB, Diners, Discover, UnionPay, Korean domestic 94xx); 4-4-4-4, 4-6-5, 4-6-4, 4-4-4-4-3 | grouped: medium; bare digits need a context word |
@@ -57,6 +57,15 @@ finding; `주문`, `운송장`, `송장`, `바코드`, `상품`, `일련번호`,
 
 `Options::min_confidence` defaults to medium. Low findings are suggestions: a
 user interface can show them unchecked.
+
+A header that names 주민번호 next to something else (`주민번호/학번`) still counts for it.
+
+Numbers are read as they are typed: full-width digits (`０１０`), any dash
+(`–`, `‑`, `−`, `－`, `ㅡ`, a soft hyphen) also with spaces around it or a line
+break after it (`900101 - 1234568`), no-break and fixed-width spaces, and
+zero-width marks between digits all count as their ASCII equals, for every
+kind. Findings and masks keep the offsets and the characters of the text as
+given.
 
 ## Masking
 
@@ -107,8 +116,11 @@ on adversarial input; throughput (about 90 MB/s native on the counseling-notes
 corpus). `make verify-full` re-derives the Python oracle and runs a million
 documents through the round trip.
 
-Known limits: full-width digits (`０１０`) are not read as numbers; names are
-only found with a label, honorific, title or header (a bare list of names is
-not); foreign names only under a name header; the 880-barcode exclusion can
-hide a bare 13-digit 1988-born resident number that happens to pass the
-EAN-13 check (one in ten) unless a context word is near.
+Known limits: names are only found with a label, honorific, title or header (a
+bare list of names is not); foreign names only under a name header; the
+880-barcode exclusion can hide a bare 13-digit 1988-born resident number that
+happens to pass the EAN-13 check (one in ten) unless a context word is near; a
+법인등록번호 without a label is taken for a resident number when it reads as a
+birth since 2011 (`110111-3…`, `-4…`, `-7…`, `-8…`), as such a number issued
+since 2020-10 has random digits, or when it happens to pass that check digit
+too (one in ten).

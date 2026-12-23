@@ -1,0 +1,436 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\newcommand{\THR}{\mathrm{THR}}
+\newcommand{\MAJ}{\mathrm{MAJ}}
+\newcommand{\AND}{\mathrm{AND}}
+\newcommand{\OR}{\mathrm{OR}}
+\newcommand{\Med}{\mathrm{Med}}
+\newcommand{\known}{\rlap{$^\dagger$}}
+
+\title{The median of seven values needs at least nineteen min/max instructions}
+\author{The proofworks project\thanks{Repository \url{https://github.com/Perdume/proofworks},
+directory \texttt{research/medianet}; the Lean library \texttt{lean/Minmax} is in pull
+request~457, not merged yet. The searches, the formal proofs and this text were produced with the
+assistance of Claude (Anthropic) and have not been peer reviewed; every claim is backed by a
+certificate or a check described in the text.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Median filters compute the median of a small window with SIMD \texttt{min} and \texttt{max}
+instructions. The best median networks for $3$, $5$ and $7$ values use $4$, $10$ and $20$
+instructions once the unused halves of their comparators are dropped. Straight-line programs
+that may reuse any intermediate value are more general than networks; by the $0$-$1$ principle,
+the fewest instructions such a program needs for the median of $n$ values is the size of the
+smallest fan-in-two monotone circuit for the majority function $\MAJ_n$. This number is $4$ for
+$n=3$, a known value. We show that it is $10$ for $n=5$, where a published catalogue of circuits
+has $13$, and $19$ or $20$ for $n=7$; so the networks are optimal for $3$ and $5$ values, and the
+$20$-instruction network for $7$ values is at most one instruction from optimal. Along the way we
+certify the monotone circuit size of every other threshold function of at most five variables,
+known values as well, and determine that of $\THR^6_3$ and $\THR^6_4$ ($15$ gates). The lower
+bounds are unsatisfiability proofs, checked by \texttt{drat-trim} or \texttt{lrat-check}, of a SAT
+encoding whose soundness we prove, strengthened by a restriction argument that feeds the exact
+values for fewer variables into larger instances; the $18$-gate case of $\MAJ_7$ took $2{,}657$
+checked refutations. The reduction from programs to circuits, the upper bounds and the case
+$n=3$ are verified in Lean~4.
+\end{abstract}
+
+\section{Introduction}
+
+A $3\times3$, $5\times5$ or $7\times7$ median filter computes, for every pixel, the median of a
+window of $9$, $25$ or $49$ values. Fast implementations vectorize across pixels and evaluate a
+fixed sequence of \texttt{min} and \texttt{max} instructions, one per lane: a comparator
+network in which each comparator becomes a \texttt{min} and a \texttt{max}, and in which the
+halves that no later comparator reads are dropped. Dobbelaere's list of median
+networks~\cite{Dobbelaere} records this \emph{cost}: $4$, $10$, $20$ and $30$ live instructions
+for $3$, $5$, $7$ and $9$ values, following Sekanina~\cite{Sekanina2004}, whose evolutionary
+search for median circuits already used programs that are not networks.
+
+A \texttt{min}/\texttt{max} straight-line program is more flexible than a network: it may read
+a value any number of times, and compute $\min(a,b)$ without $\max(a,b)$. We ask how many
+instructions such programs need. Let $\Med(n)$ be the least number of \texttt{min} and
+\texttt{max} instructions in a program that returns the median of $n$ values ($n$ odd) for every
+input.
+
+\begin{theorem}\label{thm:main}
+$\Med(3)=4$, $\Med(5)=10$ and $19\le\Med(7)\le 20$.
+\end{theorem}
+
+The upper bounds are the networks. By the $0$-$1$ principle (Section~\ref{sec:model}),
+$\Med(n)$ is the least size of a fan-in-two $\AND$/$\OR$ circuit computing $\MAJ_n$, and more
+generally the least number of instructions that return the $k$-th largest of $n$ values is the
+monotone circuit size $s(k,n)$ of the threshold function
+$\THR^n_k(x)=[x_1+\dots+x_n\ge k]$. Asymptotic bounds on $s(2,n)$ and $s(3,n)$ are known
+(Sergeev~\cite{Sergeev2020}: $2n+\Theta(\sqrt n)$ and $3n+O(\log n)$).
+
+Some exact values for small $n$ were known. Knuth~\cite[Section~7.1.2, Figures~9 and~10]{Knuth4A}
+gives the least number of two-input gates of any kind for every symmetric function of four and of
+five variables: $7$ for $\THR^4_2$ and $\THR^4_3$, and $10$ for $\THR^5_4$, hence also for its dual
+$\THR^5_2$. These numbers bound $s(k,n)$ from below, and $\AND$/$\OR$ circuits of the same sizes
+exist. For $\MAJ_5$ the figure has $9$ gates, a number that $\AND$ and $\OR$ gates alone do not
+reach. For these two gates, Seidler~\cite{Seidler2022,Seidler2023} published catalogues with a
+program for every monotone function of at most five variables, up to symmetry, found by a computer
+search and presented as minimal~\cite[Section~2.3 and Table~2.5]{Seidler2023}. They have $4$ gates
+for $\THR^3_2$ and $7$ for $\THR^4_2$ and $\THR^4_3$, as here, but $11$ for $\THR^5_2$ and
+$\THR^5_4$ and $13$ for $\MAJ_5$, the largest entry of that table. The right number is $10$ in all
+three cases; Section~\ref{sec:results} prints a program for $\MAJ_5$. Seidler's dissertation itself
+notes that the pruning of its general search, of which the monotone one is a variant, may discard a
+circuit in which some gate feeds both operands of the last gate~\cite[Section~2.2.3]{Seidler2023}.
+We found no other exact value for small $n$ and $1<k<n$ in the literature (searched December 2026).
+
+\begin{theorem}\label{thm:table}
+The values of $s(k,n)$ for $n\le 7$ are as in Table~\ref{tab:thr}: exact for every $k$ when
+$n\le5$, $s(3,6)=s(4,6)=15$, $12\le s(2,6)=s(5,6)\le13$ and $19\le s(4,7)\le20$.
+\end{theorem}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{r|rrrrrrr}
+\toprule
+$n\backslash k$ & 1 & 2 & 3 & 4 & 5 & 6 & 7\\
+\midrule
+2 & 1 & 1 \\
+3 & 2 & 4\known & 2 \\
+4 & 3 & 7\known & 7\known & 3 \\
+5 & 4 & 10\known & \textbf{10} & 10\known & 4 \\
+6 & 5 & 12..13 & \textbf{15} & \textbf{15} & 12..13 & 5 \\
+7 & 6 & & & 19..20 & & & 6\\
+\bottomrule
+\end{tabular}
+\caption{Monotone circuit size $s(k,n)$ of $\THR^n_k$, the least number of \texttt{min}/\texttt{max}
+instructions that return the $k$-th largest of $n$ values. Bold: determined here. $\dagger$: known
+before (see the text), certified here again. $a..b$: proved lower bound $a$, circuit with $b$ gates.
+The columns $k=1$ and $k=n$ are $\OR$ and $\AND$ chains (Lemma~\ref{lem:basic}).}
+\label{tab:thr}
+\end{table}
+
+The lower bounds are proofs that a SAT encoding of ``a circuit with exactly $h$ gates computes
+$\THR^n_k$'' is unsatisfiable for every $h$ below the bound, in the style of SAT-based circuit
+synthesis~\cite{KKY2009,Knuth4A}. A plain encoding gives no answer for $\MAJ_7$ with $17$ gates within $45$
+minutes. What made
+the larger cases feasible is a \emph{restriction count} (Lemma~\ref{lem:restrict}): fixing
+inputs of a circuit for $\THR^n_k$ leaves a circuit for a smaller threshold function, so at least
+$s(k',n')$ gates must still be ``new'' on the matching rows. With $s(3,6)=15$ in hand, the
+$17$-gate case for $\MAJ_7$ takes about a second, and the $18$-gate case was refuted by cube and
+conquer with $2{,}657$ checked proofs.
+
+Section~\ref{sec:model} sets up programs and circuits, Section~\ref{sec:lemmas} proves the facts
+about minimal circuits that the encoding relies on, Section~\ref{sec:encoding} describes the
+encoding and the certificates, Section~\ref{sec:results} gives the results, and
+Section~\ref{sec:lean} what is verified in Lean~4~\cite{Lean4}.
+
+\section{Programs and circuits}\label{sec:model}
+
+\begin{definition}
+A \emph{min/max program} on $n$ inputs has registers $r_0,\dots,r_{n-1}$ holding the inputs and
+further registers; each instruction is $r_c\gets\min(r_a,r_b)$ or $r_c\gets\max(r_a,r_b)$. Its
+size is the number of instructions (three-operand form: copies are free, and a value may be read
+any number of times). A program \emph{returns the $k$-th largest} of $n$ values if a designated
+register holds it at the end, for every input from every totally ordered set.
+\end{definition}
+
+\begin{definition}
+A \emph{circuit} on $x_1,\dots,x_n$ is a sequence of gates, each the $\AND$ or the $\OR$ of two
+earlier signals (inputs or gates); its size is the number of gates, and it \emph{computes} $f$
+if some signal equals $f$ on $\{0,1\}^n$. $s(k,n)$ is the least size of a circuit computing
+$\THR^n_k$; for odd $n$, $\MAJ_n=\THR^n_{(n+1)/2}$.
+\end{definition}
+
+\begin{proposition}\label{prop:01}
+The least size of a min/max program returning the $k$-th largest of $n$ values is $s(k,n)$. In
+particular $\Med(n)=s(\frac{n+1}{2},n)$.
+\end{proposition}
+
+\begin{proof}
+On $0$-$1$ inputs $\min$ is $\AND$, $\max$ is $\OR$, and the $k$-th largest is $\THR^n_k$, so a
+program read as a circuit computes $\THR^n_k$. Conversely, a circuit for $\THR^n_k$, read as a
+program, returns the $k$-th largest: for a threshold $t$, the map $v\mapsto[v\ge t]$ commutes with
+$\min$ and $\max$ and with taking the $k$-th largest, so the output and the $k$-th largest agree
+on every threshold, hence are equal.
+\end{proof}
+
+Only the first direction is needed for lower bounds; Section~\ref{sec:lean} formalizes it.
+
+\section{Minimal circuits}\label{sec:lemmas}
+
+\begin{lemma}[slices]\label{lem:slice}
+A monotone function that agrees with $\THR^n_k$ on all inputs of weight $k-1$ and $k$ equals
+$\THR^n_k$.
+\end{lemma}
+
+\begin{proof}
+An input of weight at least $k$ lies above one of weight $k$, where the function is $1$; an
+input of weight at most $k-1$ lies below one of weight $k-1$, where it is $0$.
+\end{proof}
+
+We call these $\binom{n}{k-1}+\binom{n}{k}$ inputs the \emph{care rows}.
+
+\begin{lemma}\label{lem:basic}
+(a) $s(k,n)=s(n-k+1,n)$. (b) $s(1,n)=s(n,n)=n-1$. (c) A circuit of minimum size has no gate
+that is never read except the output, no constant gate and no two signals equal on the care
+rows.
+\end{lemma}
+
+\begin{proof}
+(a) Exchanging $\AND$ and $\OR$ turns a circuit for $f$ into one for the dual
+$f^*(x)=\neg f(\neg x)$, and $(\THR^n_k)^*=\THR^n_{n-k+1}$. (b) A chain gives $n-1$; a circuit
+whose output depends on all $n$ inputs needs $n-1$ fan-in-two gates. (c) Unread gates can be
+deleted. If a gate agrees on the care rows with an earlier signal, delete it and redirect its
+readers to that signal. If a gate is constant on the care rows, delete it together with every gate
+that it makes constant there, and redirect the readers of every gate that becomes equal to its
+other operand to that operand; the output is not constant, so it survives. Each time the result
+is monotone, agrees with the old signals on the care rows and is smaller, so by
+Lemma~\ref{lem:slice} it still computes $\THR^n_k$.
+\end{proof}
+
+\begin{lemma}[normal form]\label{lem:normal}
+Among all relabellings of the inputs, all topological orders of the gates and, when
+$k=\frac{n+1}{2}$, the dualization of Lemma~\ref{lem:basic}(a), take one whose sequence of keys
+$(b_i,a_i,t_i)$ (operands $a_i<b_i$, type $t_i$) is lexicographically least. Then (i) two adjacent
+gates of which the second does not read the first appear in increasing key order; (ii) input $j$
+is read for the first time no later than input $j+1$; (iii) the first gate reads $x_1$ and $x_2$;
+(iv) for $\MAJ_n$ the first gate is an $\AND$.
+\end{lemma}
+
+\begin{proof}
+(i) Otherwise swapping the two gates gives a smaller sequence. (ii) Otherwise exchanging the
+labels $j$ and $j+1$ lowers the key of the first gate that reads $j+1$ and changes no earlier key.
+(iii) follows from (ii). (iv) Dualization flips every type and keeps the operands, and the smaller
+of the two sequences has an $\AND$ first.
+\end{proof}
+
+Since the rules of Lemma~\ref{lem:basic}(c) exclude circuits padded with useless gates, a lower
+bound $G$ needs a refutation for every $h<G$, not only for $h=G-1$; the certificates contain them
+all.
+
+\begin{lemma}[restriction count]\label{lem:restrict}
+Fix a set $F$ of inputs to constants with $o$ ones, and let $R$ be the care rows of $\THR^n_k$
+that agree with the constants: these are exactly the care rows of $\THR^{n'}_{k'}$,
+$n'=n-|F|$, $k'=k-o$, on the free inputs. Call a gate \emph{new} on $R$ if its values on $R$ are
+not constant and differ from those of every free input and every earlier gate. If
+$1\le k'\le n'$ and $n'\ge2$, every circuit for $\THR^n_k$ has at least $s(k',n')$ gates that are
+new on $R$.
+\end{lemma}
+
+\begin{proof}
+Group the signals by their values on $R$; the new gates are the first gates of the groups that
+are neither constant nor contain a free input. The \emph{representative} of a signal is the
+constant, the free input, or the new gate of its group. Build a circuit on the free inputs from
+the new gates alone, wiring each new gate $j=a\circ b$ to the representatives of $a$ and $b$,
+which come before $j$. Neither representative is a constant and they differ, for otherwise $j$
+would be constant on $R$ or equal to an operand there, hence not new. So the result is a valid
+circuit, and by induction each new gate keeps its values on $R$. The group of the output, whose
+values on $R$ are those of $\THR^{n'}_{k'}$ on its care rows (neither constant nor a single
+input, as $n'\ge2$), has a new gate, and by Lemma~\ref{lem:slice} that gate computes
+$\THR^{n'}_{k'}$ in the new circuit. Hence there are at least $s(k',n')$ new gates.
+\end{proof}
+
+\paragraph{Selector-level form.} On $R$ a fixed input is a constant $c$. Call a gate
+\emph{absorbed} if it is an $\AND$ ($c=0$) or $\OR$ ($c=1$) reading a fixed input or an absorbed
+gate; it is constant on $R$. A gate that reads a fixed input or an absorbed gate is constant or
+equal to its other operand on $R$, so it is not new. The encoding states this on the operand
+choices, so that it applies before any value on $R$ is decided.
+
+\begin{lemma}[gate elimination~\cite{Wegener}]\label{lem:remove}
+If fixing $m$ essential inputs of $f$ leaves a non-constant function $f'$, then every circuit for
+$f$ has at least $s(f')+m$ gates.
+\end{lemma}
+
+\begin{proof}
+Under the constants, call a node constant if it is a fixed input or a gate the constants make
+constant, and a gate a copy if one operand is constant and the gate equals the other. Removing
+the set $D$ of constant and copy gates leaves a circuit for $f'$. In a minimum circuit every
+constant node is read, and only by gates in $D$; a copy reads one constant node and a constant gate
+at most two, so $m+|D_{\mathrm{const}}|\le2|D_{\mathrm{const}}|+|D_{\mathrm{copy}}|$, that is
+$|D|\ge m$.
+\end{proof}
+
+Fixing one input of $\MAJ_9$ to $0$ and one to $1$ leaves $\MAJ_7$, so
+$\Med(9)\ge\Med(7)+2\ge21$, against $30$ for the best network~\cite{Dobbelaere}.
+
+\section{Encoding and certificates}\label{sec:encoding}
+
+\paragraph{Variables.} For a circuit with exactly $h$ gates on $n$ inputs: one-hot operand
+selectors for the left and right operand of each gate (left before right), a type bit per gate,
+and the values of both operands and of the gate on each care row
+(\texttt{research/medianet/exact/maj\_cnf.py}). The output is the last gate and must equal
+$\THR^n_k$ on the care rows; by Lemma~\ref{lem:slice} that suffices.
+
+\paragraph{Rules.} Lemma~\ref{lem:normal}(i)--(iv) (the $\AND$ rule only for $\MAJ_n$),
+Lemma~\ref{lem:basic}(c) (every gate but the output
+is read; no gate is constant on the care rows; no two signals agree on all care rows), and, with
+\texttt{--restrict}, the counts of Lemma~\ref{lem:restrict} for every way of fixing one input
+(\texttt{--rdepth 1}) or one or two inputs (\texttt{--rdepth 2}), with the selector-level form
+(\texttt{--structural}). The counts use a table of proven lower bounds $s(k',n')$, each with the
+certificate it comes from. A circuit of minimum size in the normal form of
+Lemma~\ref{lem:normal} satisfies every rule, so the formula for $h$ is satisfiable if
+$s(k,n)=h$; refuting it for every $h<G$ proves $s(k,n)\ge G$.
+
+\paragraph{Checking.} Each refutation is a DRAT proof of kissat~4.0.4 checked by
+\texttt{drat-trim}~\cite{DRATtrim}, or an LRAT proof~\cite{LRAT} of CaDiCaL~3.1.0~\cite{CaDiCaL}
+checked by \texttt{lrat-check}, a program in the \texttt{drat-trim} repository (about $0.1$ of the
+solve time, against $1$ to $3$ times for \texttt{drat-trim}). Both checkers are C programs that are
+not themselves verified; the certified LRAT checkers of~\cite{LRAT} were not used. Large cases are
+split by cube and conquer~\cite{CnC} on the operands and types of the first gates: if the base
+formula with each cube is unsatisfiable, and so is the base formula with the negation of every cube
+(the \emph{cover}), the base formula is unsatisfiable. A cube not
+refuted within $120$\,s is replaced by its extensions on the next gate plus a cover for them. The
+certificate files record, for every formula, its SHA-256, the solver result, the times and the
+SHA-256 of the checked proof; a script regenerates every formula from the encoder and compares the
+hashes. An independent encoder without symmetry breaking, sharing no code with the first, also
+refutes $s(2,3)\le3$, $s(2,4)\le6$ and $s(3,4)\le6$.
+
+\section{Results}\label{sec:results}
+
+\paragraph{Up to five variables.} Every $h<s(k,n)$ is refuted by a single proof for $n\le5$; the
+largest, $\MAJ_5$ with $9$ gates, takes $5.6$\,s to solve and $5.9$\,s to check ($7.6$\,MB). The
+matching circuits are checked on all $2^n$ inputs. The $10$-instruction program for the median of
+five found by the solver is
+\[
+\begin{aligned}
+&a=\min(x_1,x_2),\ b=\max(x_1,x_2),\ c=\min(x_3,x_4),\ d=\max(x_3,x_4),\ e=\max(a,c),\\
+&f=\min(x_5,e),\ g=\max(x_5,e),\ h=\min(d,g),\ i=\min(b,h),\ \text{median}=\max(f,i),
+\end{aligned}
+\]
+the same size as the network of~\cite{Dobbelaere}: for $n=3$ and $n=5$ the extra freedom of
+programs does not help.
+
+\paragraph{Six variables.} $s(2,6)\ge12$: every $h\le11$ is refuted, and a $13$-gate circuit is
+known. $s(3,6)=s(4,6)=15$: the median network for $7$ values with one input fixed and duplicates
+merged gives $15$ gates. For the lower bound, $h\le12$ are refuted directly (restriction counts
+for one fixed input from the table for $n\le5$), $h=13$ by $186$ cube and cover refutations
+($105$\,s of solving), and $h=14$ by $1{,}564$ refutations after $44$ cubes were re-split
+($4.5$ CPU hours of solving, $3.0$ of checking with \texttt{drat-trim}). The hardest region at
+$h=14$ is the \emph{comparator prefix}, circuits that begin with $\AND(x_1,x_2)$ and $\OR(x_1,x_2)$.
+
+\paragraph{The median of seven.} With restriction counts for one and two fixed inputs from the
+table for $n\le6$ (including $s(3,6)=15$ and $s(2,6)\ge12$), $h\le17$ are refuted directly
+($h=17$: $1.2$\,s to solve, $9.6$\,s to check). For $h=18$ the $95$ cubes on the first three gates
+that survive unit propagation were refuted or re-split down to the seventh gate: $2{,}546$ cube
+leaves and $111$ covers, $2{,}657$ refutations in all, every proof checked ($121$ DRAT, $2{,}536$
+LRAT). Solving took $12.7$ CPU hours ($3.7$ of them in the $110$ attempts stopped at $120$\,s) and
+checking $2.0$, about five hours on four cores; the median time was $4.4$\,s for a cube leaf and
+$3.6$\,s over all $2{,}657$ refutations. This proves
+$s(4,7)\ge19$, hence $\Med(7)\ge19$, and completes the proof of Theorems~\ref{thm:main}
+and~\ref{thm:table}.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{rrrr}
+\toprule
+level (gate) & cubes & refuted & re-split\\
+\midrule
+0 (gates 1--3) & 95 & 68 & 27\\
+1 (gate 4) & 668 & 609 & 59\\
+2 (gate 5) & 1{,}400 & 1{,}377 & 23\\
+3 (gate 6) & 481 & 480 & 1\\
+4 (gate 7) & 12 & 12 & 0\\
+\bottomrule
+\end{tabular}
+\caption{Cube and conquer for $\MAJ_7$ with $18$ gates. A re-split cube is replaced by its
+extensions on the next gate and a cover formula. Certificate:
+\texttt{research/medianet/exact/certs/THR4\_7\_g18\_r2s\_d3.cert}.}
+\label{tab:cubes}
+\end{table}
+
+\paragraph{Is it $19$?} Window resynthesis of the $20$-instruction program (exact synthesis of
+windows of up to $14$ instructions, $590$ windows in $30$ minutes, equal-size moves allowed) found
+nothing smaller. The same encoding at $h=19$ has $146$ top-level cubes; of a random
+sample of eight, one was refuted in $143$\,s and seven were unfinished after $600$\,s each. At
+$h=18$, $68$ of $95$ cubes finished within $120$\,s, so $h=19$ is much harder for this
+encoding: the restriction counts lose one unit of slack ($19-15=4$ gates may vanish
+under one fixed input, instead of $3$).
+
+\section{Formal verification}\label{sec:lean}
+
+The Lean~4 library \texttt{lean/Minmax} (core Lean, no Mathlib; pull request~457 of the repository)
+uses the model of min/max programs
+of the repository's median-filter crate, in which a program is correct if, for every type with a
+lawful linear order, every input and every initial value of the other registers, each output is the
+element of the sorted input at the requested rank. It proves:
+\begin{itemize}
+\item \texttt{circuit\_of\_program}: a correct program with no precondition on $n\ge1$ inputs and
+$m$ operations yields
+a circuit with exactly $m$ gates whose signals include the truth table of $\THR^n_{n-r}$ for every
+rank $r$ it returns (the first half of Proposition~\ref{prop:01}); \texttt{circuit\_of\_median}
+specializes it to the median, rank $\lfloor n/2\rfloor$, and $\MAJ_n$;
+\item \texttt{medians3\_4}, \texttt{medians5\_10}, \texttt{medians7\_20}: programs with $4$, $10$
+and $20$ operations return the median of $3$, $5$ and $7$ values (kernel evaluation of an
+exhaustive $0$-$1$ check whose soundness is proved);
+\item \texttt{minMedianOps3\_eq}: $\Med(3)=4$ with no hypothesis, by a search in the kernel over
+the sets of truth tables of three variables reachable with at most three gates;
+\item \texttt{minMedianOps5} and \texttt{median7\_bounds}: $\Med(5)=10$ and $19\le\Med(7)\le20$,
+given the circuit lower bounds $s(3,5)\ge10$ and $s(4,7)\ge19$ as hypotheses.
+\end{itemize}
+The axioms are pinned in the build (\texttt{propext}, \texttt{Quot.sound},
+\texttt{Classical.choice}; no \texttt{native\_decide}). The SAT encoding and
+Lemmas~\ref{lem:slice}--\ref{lem:remove} are not formalized: the circuit lower bounds rest on
+the proofs above, on the encoder and on refutations that only \texttt{drat-trim} or
+\texttt{lrat-check} checked.
+
+\section{Reproduction}
+
+Everything is in \path{research/medianet} of the repository. \path{exact/prove_lower_bound.sh}
+and \path{exact/cube_prove.py} rebuild the certificates (kissat~4.0.4, CaDiCaL~3.1.0,
+\texttt{drat-trim} and \texttt{lrat-check} at a fixed commit); \path{exact/check_certs.py}
+regenerates every formula the certificates name from the encoder, compares the hashes and fails if
+a step, a cube or a cover that a bound needs has no refutation, or if a size for fewer variables
+that a formula counts on has no certificate (the $2{,}767$ formulas of the $18$-gate record for
+$\MAJ_7$, including the $110$ that timed out, take about $25$\,s); \path{exact/LEMMAS.md} states
+the lemmas of Section~\ref{sec:lemmas} as the encoder uses them. The circuits are in
+\path{exact/circuits} and \path{crates/medianet/kernels}, and \texttt{medianet verify} checks them
+on all $0$-$1$ inputs. The Lean library builds with \texttt{make lean} on the branch of pull
+request~457.
+
+\section{Open questions}
+
+Is $\Med(7)$ equal to $19$ or $20$? A $19$-instruction program would be the first median program
+for seven values below the network cost. A proof of $20$ could come from a lemma that removes the comparator-prefix region up front
+(the hardest cubes at $h=18$, and for $\THR^6_3$ at $14$ gates, lie there), from a
+gate-elimination argument for the output gate, or from a computation much larger than the one for
+$h=18$. Also open: $s(2,6)\in\{12,13\}$, and the gap $21\le\Med(9)\le30$.
+
+\begin{thebibliography}{99}
+\bibitem{CaDiCaL} A.~Biere, T.~Faller, K.~Fazekas, M.~Fleury, N.~Froleyks and F.~Pollitt,
+CaDiCaL 2.0, in \emph{CAV 2024}, LNCS 14681, 133--152.
+\bibitem{CnC} M.~J.~H. Heule, O.~Kullmann, S.~Wieringa and A.~Biere, Cube and conquer:
+guiding CDCL SAT solvers by lookaheads, in \emph{HVC 2011}, LNCS 7261 (2012), 50--65.
+\bibitem{Dobbelaere} B.~Dobbelaere, list of median networks,
+\url{https://bertdobbelaere.github.io/median_networks.html} (page of 6 December 2026).
+\bibitem{DRATtrim} N.~Wetzler, M.~J.~H.~Heule and W.~A.~Hunt~Jr., DRAT-trim: efficient checking
+and trimming using expressive clausal proofs, in \emph{SAT 2014}, LNCS 8561, 422--429.
+\bibitem{KKY2009} A.~Kojevnikov, A.~S.~Kulikov and G.~Yaroslavtsev, Finding efficient circuits
+using SAT-solvers, in \emph{SAT 2009}, LNCS 5584, 32--44.
+\bibitem{Knuth4A} D.~E.~Knuth, \emph{The Art of Computer Programming}, Vol.~4A: Combinatorial
+Algorithms, Part~1, Addison-Wesley, 2011, Section 7.1.2.
+\bibitem{LRAT} L.~Cruz-Filipe, M.~J.~H. Heule, W.~A. Hunt Jr., M.~Kaufmann and
+P.~Schneider-Kamp, Efficient certified RAT verification, in \emph{CADE-26}, LNCS 10395
+(2017) 220--236.
+\bibitem{Lean4} L.~de~Moura and S.~Ullrich, The Lean 4 theorem prover and programming language,
+in \emph{CADE-28}, LNCS 12699 (2021), 625--635.
+\bibitem{Seidler2022} B.~Seidler, Minimal circuits for Boolean functions of few variables (2022),
+\url{https://sites.math.rutgers.edu/~bas312/Research/slp/slp.html}, with the catalogues
+\texttt{MonoCatFileA3var.txt} to \texttt{MonoCatFileA5var.txt}.
+\bibitem{Seidler2023} B.~Seidler, \emph{Experimental mathematics techniques for Boolean functions
+and combinatorial games}, PhD dissertation, Rutgers, The State University of New Jersey, 2023.
+\bibitem{Sekanina2004} L.~Sekanina, Evolutionary design space exploration for median circuits,
+in \emph{Applications of Evolutionary Computing (EvoWorkshops 2004)}, LNCS 3005, 240--249.
+\bibitem{Sergeev2020} I.~S.~Sergeev, On the complexity of monotone circuits for threshold
+symmetric Boolean functions, \emph{Diskretnaya Matematika} 32(1) (2020).
+\bibitem{Wegener} I.~Wegener, \emph{The Complexity of Boolean Functions}, Wiley--Teubner, 1987.
+\end{thebibliography}
+
+\end{document}

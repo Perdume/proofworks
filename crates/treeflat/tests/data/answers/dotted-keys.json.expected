@@ -1,0 +1,15 @@
+findings:
+  low same-column line 0 x1: 열 이름이 겹쳐 뒤의 값을 썼어요(1번째 기록, "a.b"): 키에 점이 있어요
+format: json
+encoding: utf-8
+declared: -
+record path: $
+records: 1
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: $ (1)
+columns:
+  a.b	text
+  c	number
+rows: 1
+| a.b	c
+| nested	1

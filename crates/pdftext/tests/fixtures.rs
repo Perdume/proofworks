@@ -2,7 +2,9 @@
 //! overprint and dot leaders, unmapped codes, scans, rotated reading order.
 mod common;
 use common::*;
-use pdftext::{Mode, Options, lines, plain, tables};
+use pdftext::{
+    FormInput, ImageInput, Mode, Options, PageInput, Resources, lines, page, plain, tables,
+};
 use std::collections::{BTreeMap, HashMap};
 
 fn texts() -> BTreeMap<String, (String, bool)> {
@@ -302,6 +304,87 @@ fn unmapped_scanned_order() {
         assert_eq!(ls, v, "{f}: reading order");
         println!("rotated: {f}: /Rotate 90 page read in the order shown");
     }
+}
+
+/// How much of a page its images cover: strips and layers add up once, clips and the page's
+/// edge cut, and text on the page changes nothing.
+#[test]
+fn image_cover() {
+    let cover = |media_box: [f64; 4], content: &str| {
+        let mut resources = Resources::default();
+        let im = ImageInput {
+            width: 8,
+            height: 8,
+        };
+        resources.images.push((b"Im0".to_vec(), im));
+        resources.forms.push((
+            b"X0".to_vec(),
+            FormInput {
+                matrix: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+                bbox: Some([0.0, 0.0, 595.0, 421.0]),
+                content: b"q 595 0 0 842 0 0 cm /Im0 Do Q".to_vec(),
+                resources: None,
+            },
+        ));
+        let p = PageInput {
+            media_box,
+            rotate: 0,
+            content: content.as_bytes().to_vec(),
+            resources,
+        };
+        let on = Options {
+            paint_log: true,
+            ..Options::default()
+        };
+        let t = page(&p, &Options::default());
+        assert_eq!(t.image_cover, page(&p, &on).image_cover, "{content}");
+        t.image_cover
+    };
+    let a4 = [0.0, 0.0, 595.0, 842.0];
+    let near = |got: f32, want: f32, what: &str| {
+        assert!((got - want).abs() <= 0.04, "{what}: {got}, not {want}");
+    };
+    for (f, v) in tsv_rows("scanned") {
+        for t in run(&pages(&f), &Options::default()) {
+            assert_eq!(t.image_cover, 1.0, "{f}: pages {v:?}");
+        }
+    }
+    assert_eq!(cover(a4, "BT ET 0 0 595 842 re f"), 0.0);
+    // a scan stored as 60 strips, with a second layer over half of it
+    let mut strips = String::from("q 595 0 0 421 0 0 cm /Im0 Do Q ");
+    for i in 0..60 {
+        let h = 842.0 / 60.0;
+        strips += &format!("q 595 0 0 {h} 0 {} cm /Im0 Do Q ", i as f64 * h);
+    }
+    assert_eq!(cover(a4, &strips), 1.0);
+    // turned a quarter, mirrored, inline
+    assert_eq!(cover(a4, "q 0 842 -595 0 595 0 cm /Im0 Do Q"), 1.0);
+    assert_eq!(cover(a4, "q 595 0 0 -842 0 842 cm /Im0 Do Q"), 1.0);
+    let inline = "q 595 0 0 842 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID x EI Q";
+    assert_eq!(cover(a4, inline), 1.0);
+    near(
+        cover(a4, "q 595 0 0 421 0 421 cm /Im0 Do Q"),
+        0.5,
+        "top half",
+    );
+    // the clip box and a form's box cut it
+    let clipped = "0 0 297.5 842 re W n q 595 0 0 842 0 0 cm /Im0 Do Q";
+    near(cover(a4, clipped), 0.5, "clip");
+    near(cover(a4, "/X0 Do"), 0.5, "form box");
+    // off the page, a page whose box starts elsewhere, a page with no size
+    assert_eq!(cover(a4, "q 100 0 0 100 700 0 cm /Im0 Do Q"), 0.0);
+    near(
+        cover(
+            [100.0, 100.0, 695.0, 942.0],
+            "q 595 0 0 842 0 0 cm /Im0 Do Q",
+        ),
+        0.733,
+        "moved box",
+    );
+    assert_eq!(cover([0.0; 4], "q 595 0 0 842 0 0 cm /Im0 Do Q"), 0.0);
+    println!(
+        "scanned: image_cover: strips, layers, clips, forms, turned and inline images, page edges"
+    );
 }
 
 /// The hand-made operators (P26 raw_ops) give exactly these lines.

@@ -68,12 +68,25 @@ fn main() {
     while n < 10_000 {
         let width = 1 + r.below(4);
         let rows: Vec<Vec<String>> = (0..1 + r.below(14))
-            .map(|_| (0..width).map(|_| corpus::value(&mut r).replace(['\r', '\0'], "")).collect())
+            .map(|_| (0..width).map(|_| corpus::value(&mut r).replace('\r', "")).collect())
             .collect();
         let opts = FormatOptions { strict: n % 2 == 1, crlf: n % 3 == 0, pad: false };
         if let Ok(bytes) = format(&rows, opts) {
             out.write_all(line("format", std::str::from_utf8(&bytes).unwrap(), None).as_bytes()).unwrap();
             n += 1;
+        }
+    }
+    // Tables that are awkward where a data chunk of pandas starts; those that break S02 alone
+    // are its examples.
+    let mut n = 0;
+    while n < 64 {
+        let doc = corpus::chunk_doc(&mut r);
+        let found = check(doc.as_bytes(), Profile::default());
+        if found.is_empty() {
+            out.write_all(line("chunk", &doc, None).as_bytes()).unwrap();
+            n += 1;
+        } else if found.iter().all(|v| v.rule == Rule::S02) {
+            out.write_all(line("example", &doc, Some(Rule::S02)).as_bytes()).unwrap();
         }
     }
     for rule in Rule::ALL {

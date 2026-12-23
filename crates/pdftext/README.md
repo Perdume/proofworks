@@ -121,11 +121,34 @@ which also records what `pdftotext` reads).
   (11.5 pt glyphs 2.88 pt apart); the gate keeps all 333 of them.
 - **Unmapped**: a code with no Unicode (Identity-H without ToUnicode) is never
   made up: it is left out and counted in `unmapped`. A page with images and
-  no glyphs is `scanned`.
+  no glyphs is `scanned`. A scan that also carries a stamped line (a scanner
+  app's mark, a fax header, a typed name) is not: `image_cover`, the share of
+  the page its images cover, lets a caller tell it (a cover near 1 and few
+  glyphs).
 
 Lines: glyphs grouped by direction (0, 90, 180, 270°; others snap to the
 nearest) and baseline (within 0.4 × size), a space where the gap is over
-0.2 × size, read in the order the page is shown (`/Rotate` applied).
+0.2 × size, read in the order the page is shown (`/Rotate` applied). They run
+across the whole page.
+
+## Columns
+
+`columns` puts the lines of a page set in columns in the order they are read:
+what is above, each column to its end, what is below. It takes the lines
+(all, or those left when running headers are out) and the ruled tables, and
+gives parts; a page without columns is one part with the lines unchanged.
+
+A table without rulings looks like columns and has to stay in rows. The order
+the page was painted in tells them apart: word processors, TeX and browsers
+paint a column to its end before the next one, a table row by row. A gutter is
+a strip at least 0.8 × size wide that rows keep free of ink. The rows between
+two that run across it (a title, a caption) are cut wherever everything above
+was painted before everything below, which takes a table to single rows. What
+stays together is set in columns when it has four lines of text over both
+sides, those of a side beginning at one edge (list numbers and the labels of a
+drawing do not), and one side was painted before the other; in longer columns a
+line in eight may be out of order. Each side is looked through again, so three
+columns, a heading over two of them and a cell of several lines come out right.
 
 ## API
 
@@ -133,10 +156,11 @@ nearest) and baseline (within 0.4 × size), a space where the gap is over
 page(&PageInput, &Options) -> PageText {
     glyphs: Vec<Glyph { ch, x, y, size, dir, adv }>,   // paint order, duplicates removed
     segments: Vec<Seg { x0, y0, x1, y1, stroke }>,      // ruling candidates
-    removed_duplicates, unmapped, scanned, images,
+    removed_duplicates, unmapped, scanned, images, image_cover,
     paint: Vec<PaintOp>,                                // empty unless Options::paint_log
     rotate, media_box, truncated }
 lines(&PageText) -> Vec<Line { text, dir, bbox, size, chars }>
+columns(&PageText, Vec<Line>, &[Table]) -> Vec<Part { lines, column: bool }>
 plain(&[PageText]) -> String          // lines, '\n' each, '\x0c' after each page (as pdftotext)
 tables(&PageText, Mode::Auto | Lattice | Stream) -> Vec<Table { rows: Vec<Vec<Cell { text, row_span, col_span }>>, bbox, mode }>
 ```
@@ -226,7 +250,15 @@ $ pdftext tables lo_merged.dump | head -3
   tables; a header merged down and across comes out with its spans; two
   bordered tables on one page stay two;
 - overprint: 11 copies of a heading → 1; all 333 dot-leader dots kept;
-  unmapped codes counted, scans flagged, a `/Rotate 90` page read as shown;
+  unmapped codes counted, scans flagged, the share of a page its images cover
+  (strips, layers, clips, forms, inline images), a `/Rotate 90` page read as
+  shown;
+- columns: 144 pages of 2 to 4 columns under a title (gutters from 1 × size,
+  lines level or not, one that sticks out, a last column of one line) read a
+  column at a time; a heading or a wide line between two sections, `/Rotate 90`,
+  a line painted late, a heading beside its text; tables without rulings, tabbed
+  lists, list numbers, a fraction, long indices and the labels of a drawing stay
+  in rows; ruled tables are never divided; no glyph lost on any fixture;
 - speed: `page()` at least 1 M glyphs/s;
 - paint: pdftext's log judged with maskcheck's rules gives P33's verdict on all
   15 trap and clean fixtures (black, white and semi-transparent boxes, a
@@ -263,6 +295,8 @@ Fixtures and generators: `research/pdftext/` (`mk_fixtures.py`, `dump.py`,
   not looked at.
 - Text at angles other than 0/90/180/270° is grouped by its nearest direction;
   no right-to-left reordering.
+- Columns are told by the order of painting: a page whose columns were painted
+  across, row by row, stays in rows, and only level text is looked at.
 - Stream tables need at least two rows that line up; a single-column list is
   not a table. Lattice tables need lines in the content stream (not in an
   image).

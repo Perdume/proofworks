@@ -61,6 +61,15 @@ pub fn bizno_ok(d: &[u8]) -> bool {
     (10 - s % 10) % 10 == d[9] as u32
 }
 
+/// Is this the shape of a 법인등록번호: a registry office (1101-28xx), a kind of company
+/// (11-15 회사, 21 사단법인, 22 재단법인), a serial number and a check digit (weights 1,2,1,2,...)?
+pub(crate) fn company_ok(d: &[u8; 13]) -> bool {
+    let office = d[0] * 10 + d[1];
+    let kind = d[4] * 10 + d[5];
+    let s: u32 = d[..12].iter().enumerate().map(|(i, &x)| x as u32 * (1 + i as u32 % 2)).sum();
+    (11..=28).contains(&office) && matches!(kind, 11..=15 | 21 | 22) && (10 - s % 10) % 10 == d[12] as u32
+}
+
 /// Card issuer ranges (IIN) and the lengths each issues.
 pub(crate) fn card_iin_ok(d: &[u8]) -> bool {
     let n = d.len();

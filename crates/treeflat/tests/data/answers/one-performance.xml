@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<dbs>
+    <db>
+        <mt20id>PF000001</mt20id>
+        <prfnm>가나 이야기</prfnm>
+        <styurls>
+            <styurl>http://example.go.kr/1.jpg</styurl>
+            <styurl>http://example.go.kr/2.jpg</styurl>
+        </styurls>
+    </db>
+</dbs>

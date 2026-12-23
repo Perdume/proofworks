@@ -24,8 +24,10 @@
 #   ORACLE_DRIFT_UPSTREAM=1     fetch official suites from the default branch
 #                               instead of the pinned commit
 #   ORACLE_DRIFT_KEEP=1         keep the scratch directory for inspection
-#   ORACLE_DRIFT_CACHE=dir      npm / pip / Go build cache
+#   ORACLE_DRIFT_CACHE=dir      npm / pip / Go build cache and downloads
 #                               (default: target/oracle-cache)
+#   ORACLE_CHROMIUM_PATH=file   the Chromium that the browser oracles run
+#                               (default: the pinned build, downloaded)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -134,9 +136,20 @@ need_cc() {
   ORACLES+=("gcc $(gcc -dumpversion) -std=$ORACLE_CSTD / $libc")
 }
 need_java() {
-  command -v java >/dev/null && command -v javac >/dev/null || unverified "java/javac not found (pinned JDK $ORACLE_JAVA)"
-  local v
-  v="$(javac -version 2>&1 | grep -v '^Picked up' | awk '{print $2}')"
+  local v="" home="JAVA_HOME_${ORACLE_JAVA}_X64"
+  javac_version() { javac -version 2>&1 | grep -v '^Picked up' | awk '{print $2}'; }
+  if command -v java >/dev/null && command -v javac >/dev/null; then v="$(javac_version)"; fi
+  case "$v" in
+    "$ORACLE_JAVA" | "$ORACLE_JAVA".*) ;;
+    *)
+      # GitHub's runner image carries several JDKs and names each this way.
+      if [ -n "${!home:-}" ] && [ -x "${!home}/bin/javac" ]; then
+        export JAVA_HOME="${!home}" PATH="${!home}/bin:$PATH"
+        v="$(javac_version)"
+      fi
+      ;;
+  esac
+  [ -n "$v" ] || unverified "java/javac not found (pinned JDK $ORACLE_JAVA)"
   pin_check java "$v" "$ORACLE_JAVA"
   ORACLES+=("JDK $v")
 }
@@ -157,7 +170,12 @@ need_php() {
 need_dotnet() {
   command -v dotnet >/dev/null || unverified "dotnet not found (pinned .NET SDK $ORACLE_DOTNET)"
   local v
-  v="$(dotnet --version 2>/dev/null)"
+  # dotnet takes the newest SDK installed unless a global.json above the working
+  # directory asks for a line.
+  if [ -n "$(dotnet --list-sdks | grep "^$ORACLE_DOTNET\.")" ]; then
+    printf '{"sdk":{"version":"%s.100","rollForward":"latestFeature"}}\n' "$ORACLE_DOTNET" >"$TMP/global.json"
+  fi
+  v="$(cd "$TMP" && dotnet --version 2>/dev/null)"
   pin_check dotnet "$v" "$ORACLE_DOTNET"
   ORACLES+=(".NET SDK $v")
 }
@@ -232,17 +250,45 @@ npm_ci() {
     console.log(d.map(n => n + "@" + l.packages["node_modules/" + n].version).join(" "));')")
 }
 
-# need_chromium DIR: the Chromium of the Playwright that npm_ci installed in
-# DIR (downloaded by Playwright when not already there), at the pinned
-# version ORACLE_CHROMIUM.
+# need_chromium DIR [shell]: the pinned Chromium (ORACLE_CHROMIUM), driven by
+# the Playwright that npm_ci installed in DIR. The probes launch the program
+# that ORACLE_CHROMIUM_PATH names: the caller's, or else the Chrome for Testing
+# build downloaded here (`shell`: its headless shell).
 need_chromium() {
-  local dir="$1" v
-  if ! (cd "$TMP/$dir" && node -e 'require("fs").accessSync(require("playwright").chromium.executablePath())') 2>/dev/null; then
-    (cd "$TMP/$dir" && node node_modules/playwright/cli.js install --with-deps chromium) >"$TMP/.chromium.log" 2>&1 \
-      || { tail -5 "$TMP/.chromium.log"; unverified "could not download Playwright's Chromium (network?)"; }
+  local dir="$1" exe=chrome sha="$ORACLE_CHROMIUM_SHA256" name new v
+  if [ "${2:-}" = shell ]; then
+    exe=chrome-headless-shell sha="$ORACLE_CHROMIUM_SHELL_SHA256"
   fi
-  v="$(cd "$TMP/$dir" && node -e 'require("playwright").chromium.launch().then(async b => { console.log(b.version()); await b.close(); })' 2>"$TMP/.chromium.log")" \
-    || { tail -5 "$TMP/.chromium.log"; unverified "Chromium does not start here (missing system libraries? npx playwright install-deps chromium)"; }
+  if [ -z "${ORACLE_CHROMIUM_PATH:-}" ]; then
+    [ "$(uname -sm)" = "Linux x86_64" ] \
+      || unverified "the pinned Chromium is a Linux x86_64 build (ORACLE_CHROMIUM_PATH names another $ORACLE_CHROMIUM)"
+    name="$exe-linux64"
+    if [ ! -x "$CACHE/$exe-$ORACLE_CHROMIUM/$exe" ]; then
+      command -v unzip >/dev/null || unverified "unzip not found (needed for the pinned Chromium)"
+      need_net storage.googleapis.com
+      curl -fsSL --retry 3 -o "$TMP/$name.zip" \
+        "https://storage.googleapis.com/chrome-for-testing-public/$ORACLE_CHROMIUM/linux64/$name.zip" \
+        || unverified "could not download Chromium $ORACLE_CHROMIUM ($name.zip)"
+      echo "$sha  $TMP/$name.zip" | sha256sum -c --status \
+        || unverified "$name.zip is not the pinned build (sha256 in scripts/oracle-pins.env)"
+      # Unpacked beside its final place, so the cache never holds half a browser.
+      new="$(mktemp -d "$CACHE/$exe.XXXXXX")"
+      unzip -q "$TMP/$name.zip" -d "$new" && mv -T "$new/$name" "$CACHE/$exe-$ORACLE_CHROMIUM" && rmdir "$new" \
+        || unverified "could not unpack $name.zip into $CACHE"
+    fi
+    export ORACLE_CHROMIUM_PATH="$CACHE/$exe-$ORACLE_CHROMIUM/$exe"
+  fi
+  chromium_version() {
+    (cd "$TMP/$dir" && node -e '
+      require("playwright").chromium.launch({ executablePath: process.env.ORACLE_CHROMIUM_PATH })
+        .then(async (b) => { console.log(b.version()); await b.close(); });') 2>"$TMP/.chromium.log"
+  }
+  if ! v="$(chromium_version)"; then
+    # Most likely missing system libraries; Playwright knows their packages.
+    (cd "$TMP/$dir" && node node_modules/playwright/cli.js install-deps chromium) >"$TMP/.deps.log" 2>&1 || true
+    v="$(chromium_version)" \
+      || { tail -5 "$TMP/.chromium.log"; unverified "Chromium does not start here (missing system libraries? npx playwright install-deps chromium)"; }
+  fi
   if [ "$v" != "$ORACLE_CHROMIUM" ]; then
     if [ "${ORACLE_DRIFT_ANY_VERSION:-0}" = 1 ]; then
       UNPINNED+=("chromium $v (pinned $ORACLE_CHROMIUM)")
@@ -536,7 +582,7 @@ recipe() {
     # minimatch, picomatch, bash, git, EditorConfig, CPython, Go, BuildKit:
     need_npm
     need_go_toolchain "$ORACLE_GO_GLOBDIFF"
-    need_net registry.npmjs.org pypi.org files.pythonhosted.org mirrors.edge.kernel.org ftp.gnu.org github.com
+    need_net registry.npmjs.org pypi.org files.pythonhosted.org mirrors.edge.kernel.org github.com
     for t in cc make patch; do
       command -v "$t" >/dev/null || unverified "$t not found (needed to build the bash and git oracles)"
     done
@@ -672,7 +718,9 @@ recipe() {
     # PostgreSQL to_char / MySQL DATE_FORMAT (Docker images). zonenames.tsv
     # also carries TZif footers of the system tz database, so a tzdata
     # release that changes a rule shows up here; src/zonenames.rs is
-    # generated from it, and tests/data/tzif is copied from it.
+    # generated from it. The TZif files that record.sh copies are inputs of
+    # the corpus test and not compared: their bytes follow the zic that built
+    # them, and a rule that changes at a recorded instant changes an output.
     need_python
     need_npm
     need_cc
@@ -687,9 +735,6 @@ recipe() {
     local d=crates/datefmt/tests/data f
     for f in java java-sdf icu date-fns glibc python ruby php moment dayjs go php-date postgres mysql dotnet; do
       expect "$d/$f.tsv" "$d/sweep-$f.tsv"
-    done
-    for f in $(awk -F'\t' '$6 == "tzif" {print $4}' "$ROOT/$d/contexts-ext.tsv" | sort -u); do
-      expect "$d/tzif/$f"
     done
     expect "$d/zonenames.tsv" crates/datefmt/src/zonenames.rs
     npm_ci research/datefmt/oracles/datefns
@@ -722,20 +767,29 @@ recipe() {
       run "$dir" python3 -I nesting_py.py
       run "$dir" node nesting_node.js
       run "$dir" go run nesting_go.go
+      # What eight ways of reading JSON make of a document's bytes (a byte
+      # order mark, UTF-16 and UTF-32, bytes that are not UTF-8, data after
+      # the value); bytes/compare.py puts them side by side for tests/bytes.rs.
+      expect "$dir/bytes/cases.json" "$dir/bytes/b_go.tsv" "$dir/bytes/b_py.tsv" "$dir/bytes/b_node.tsv" "crates/jsonguard/tests/data/bytes-record.tsv"
+      run "$dir/bytes" python3 -I cases.py
+      run "$dir/bytes" python3 -I probe.py
+      run "$dir/bytes" go run probe.go
+      run "$dir/bytes" node probe.js
+      run "$dir/bytes" python3 -I compare.py
     fi
     run "$dir" python3 -I compare.py
     ;;
   cspguard)
     # Chromium is the oracle: gen.py writes the cases, oracle.js runs each
-    # one in the Chromium that the pinned Playwright ships and records what
-    # the browser did (no server; Playwright answers every request).
+    # one in the pinned Chromium's headless shell and records what the browser
+    # did (no server; Playwright answers every request).
     need_python
     need_npm
     need_net registry.npmjs.org
     stage research/cspguard
     expect crates/cspguard/tests/data/cases.jsonl crates/cspguard/tests/data/chromium.jsonl
     npm_ci research/cspguard
-    need_chromium research/cspguard
+    need_chromium research/cspguard shell
     run research/cspguard python3 -I gen.py
     run research/cspguard node oracle.js
     ;;
@@ -782,31 +836,23 @@ recipe() {
     ;;
 
   corsguard)
-    # Playwright's Chromium (package-lock pins playwright, which pins the
-    # browser build) runs every corpus case against local servers.
-    local dir=research/corsguard/oracle got
+    # The pinned Chromium runs every corpus case against local servers.
+    local dir=research/corsguard/oracle
     need_python
     need_npm
     need_net registry.npmjs.org
     stage research/corsguard
     expect crates/corsguard/tests/data/corpus.jsonl crates/corsguard/tests/data/chromium.jsonl
     npm_ci "$dir"
-    if ! (cd "$TMP/$dir" && node -e "process.exit(require('fs').existsSync(require('playwright').chromium.executablePath()) ? 0 : 1)"); then
-      (cd "$TMP/$dir" && npx --no-install playwright install --with-deps chromium) >"$TMP/.pw.log" 2>&1 \
-        || { tail -5 "$TMP/.pw.log"; unverified "could not install Playwright's Chromium"; }
-    fi
+    need_chromium "$dir"
     run "$dir" python3 -I gen.py ../../../crates/corsguard/tests/data/corpus.jsonl
     run "$dir" node run.mjs ../../../crates/corsguard/tests/data/corpus.jsonl ../../../crates/corsguard/tests/data/chromium.jsonl
-    got="$(head -1 "$TMP/crates/corsguard/tests/data/chromium.jsonl" | sed -E 's/.*"chromium": ?"([^"]*)".*/\1/')"
-    [ "$got" = "$ORACLE_CHROMIUM" ] || unverified "Chromium $got is not the pinned $ORACLE_CHROMIUM (scripts/oracle-pins.env)"
-    ORACLES+=("Chromium $got")
     ;;
 
   httpcache)
     # npm http-cache-semantics (package-lock) over the generated scenarios, and
-    # Playwright's Chromium (package-lock pins playwright, which pins the
-    # browser build) over the representative cases.
-    local lib=research/httpcache/oracle chr=research/httpcache/chromium data=../../../crates/httpcache/tests/data got
+    # the pinned Chromium over the representative cases.
+    local lib=research/httpcache/oracle chr=research/httpcache/chromium data=../../../crates/httpcache/tests/data
     need_python
     need_npm
     need_net registry.npmjs.org
@@ -815,17 +861,11 @@ recipe() {
       crates/httpcache/tests/data/chromium-cases.jsonl crates/httpcache/tests/data/chromium.jsonl
     npm_ci "$lib"
     npm_ci "$chr"
-    if ! (cd "$TMP/$chr" && node -e "process.exit(require('fs').existsSync(require('playwright').chromium.executablePath()) ? 0 : 1)"); then
-      (cd "$TMP/$chr" && npx --no-install playwright install --with-deps chromium) >"$TMP/.pw.log" 2>&1 \
-        || { tail -5 "$TMP/.pw.log"; unverified "could not install Playwright's Chromium"; }
-    fi
+    need_chromium "$chr"
     run "$lib" python3 -I gen.py "$data/corpus.jsonl"
     run "$lib" env TZ=UTC node run.js "$data/corpus.jsonl" "$data/hcs.jsonl"
     run "$chr" python3 -I cases.py "$data/chromium-cases.jsonl"
     run "$chr" node run.mjs "$data/chromium-cases.jsonl" "$data/chromium.jsonl"
-    got="$(head -1 "$TMP/crates/httpcache/tests/data/chromium.jsonl" | sed -E 's/.*"chromium": ?"([^"]*)".*/\1/')"
-    [ "$got" = "$ORACLE_CHROMIUM" ] || unverified "Chromium $got is not the pinned $ORACLE_CHROMIUM (scripts/oracle-pins.env)"
-    ORACLES+=("Chromium $got")
     ;;
 
   robotsguard)

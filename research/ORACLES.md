@@ -38,9 +38,14 @@ official suites from the default branch instead of the pinned commit,
 ## Pins
 
 - Interpreters: `scripts/oracle-pins.env` (CPython 3.13, Go 1.24, Node 22, JDK 21 for
-  datefmt and pathguard, and for datefmt Ruby 3.3, PHP 8.3, as major.minor lines; pathguard's
+  datefmt, pathguard and yamlguard, Ruby 3.3 for datefmt and yamlguard, and for datefmt PHP 8.3
+  and the .NET 8.0 SDK, as major.minor lines; pathguard's
   `std::path` probes run on whatever `rustc` is installed and record its version; imgref's module oracles need Go 1.25, so that probe runs
   on the exact go1.25.0 toolchain the go command downloads).
+- Chromium (corsguard, cspguard, httpcache): the Chrome for Testing build
+  `ORACLE_CHROMIUM` in `scripts/oracle-pins.env`, downloaded and checked by sha256.
+  Playwright, pinned by `package-lock.json`, only drives it: the browser it would
+  download for itself is another version.
 - C library probes: compiled with `-std=gnu17` (`ORACLE_CSTD`). The first CI run
   found why this matters: gcc 15 defaults to C23, and glibc >= 2.38 then maps
   `strtol` to the C23 version, whose base-0 parse also accepts a `0b` prefix
@@ -79,7 +84,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | imgref | Go distribution/reference v0.6.0, containerd v1.7.36, go-containerregistry v0.22.1 | `golden.tsv`, `tests/golden.rs` |
 | ipcanon | CPython `ipaddress` | `tests/corpus.rs`, `tests/prefix_corpus.rs` |
 | jcs | RFC 8785 vectors, cyberphone/json-canonicalization@32a4819; Node number formatting | 12 suite files, `numbers.tsv`, `tests/corpus.rs` |
-| jsonguard | Go `encoding/json`, Python `json`, Node `JSON.parse` | `cases.json`, `o_{go,py,node}.json`, `tests/oracle.rs`; nesting: `n_{go,py,node}.tsv`, `tests/data/nesting-record.tsv` |
+| jsonguard | Go `encoding/json`, Python `json`, Node `JSON.parse`; for documents as bytes also Go's `json.Decoder`, Python `json.loads` of bytes, Node `TextDecoder`, `Response.json()` and `require()` | `cases.json`, `o_{go,py,node}.json`, `tests/oracle.rs`; nesting: `n_{go,py,node}.tsv`, `tests/data/nesting-record.tsv`; bytes: `bytes/cases.json`, `bytes/b_{go,py,node}.tsv`, `tests/data/bytes-record.tsv` |
 | jsonpatch | RFC 6902 suite, json-patch/json-patch-tests@2a928f9; npm json-merge-patch 1.0.2 | 2 suite files, `out.json`, `tests/corpus.rs`, `tests/merge_corpus.rs` |
 | lockdiff | npm 12.2.3 (`@npmcli/arborist` loadVirtual, bundled node-semver 7.8.6) | 25 `tests/data/oracle/*/*.tsv`, 13 `tests/data/signals/*`, `changes.tsv`, `semver.tsv` |
 | maildate | CPython `email.utils`; Go `net/mail` cross-check | `tests/corpus.rs` |
@@ -96,7 +101,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | sfield | RFC 8941 suite, httpwg/structured-field-tests@d263143 | 11 suite files, `tests/corpus.rs` |
 | shlex | CPython `shlex` | `tests/corpus.rs` |
 | spdx | npm spdx-expression-parse 5.0.0, spdx-satisfies 6.0.1 (spdx-license-ids 3.0.24) | `tests/corpus.rs`, `tests/satisfies_corpus.rs`, `src/data.rs`, `src/ranges.rs` |
-| uriref | Go `net/url` (go1.24.7), CPython 3.13 `urljoin` | `tests/corpus.rs`, `tests/join_corpus.rs` |
+| uriref | Go `net/url` (go1.24.13), CPython 3.13 `urljoin` | `tests/corpus.rs`, `tests/join_corpus.rs` |
 | uritemplate | RFC 6570 suite, uri-templates/uritemplate-test@4171dac | 4 suite files, `tests/corpus.rs` |
 | uucode | CPython `binascii` | `tests/corpus.rs` |
 | verdiff | npm semver 7.8.6, PyPI packaging 26.3, Go golang.org/x/mod v0.33.0 | `tests/corpus.rs`, `tests/data/spec-{sets,contains,filter}.tsv`, `tests/data/pep440-order.tsv`, `tests/data/pep508-{reqs,markers,envs}.tsv` (PEP 508 requirements and markers; `requires_dist.txt` is a committed PyPI snapshot, not re-fetched) |

@@ -50,14 +50,15 @@ pub enum Rule {
     F01,
     /// A backslash right before a quote inside a quoted field.
     X01,
-    /// A NUL character.
-    N01,
     /// papaparse would split the document on another delimiter.
     P01,
     /// papaparse finds no delimiter (strict profile only).
     P02,
     /// A field longer than 131,072 characters.
     S01,
+    /// Blanks that start a record, or a U+FEFF in the first record, at a multiple of 262,144
+    /// bytes, where pandas starts its next data chunk.
+    S02,
     /// An empty unquoted field (strict profile only).
     Z01,
     /// The document ends with a line break (strict profile only).
@@ -80,10 +81,10 @@ impl Rule {
         Rule::K02,
         Rule::F01,
         Rule::X01,
-        Rule::N01,
         Rule::P01,
         Rule::P02,
         Rule::S01,
+        Rule::S02,
         Rule::Z01,
         Rule::T01,
     ];
@@ -104,10 +105,10 @@ impl Rule {
             Rule::K02 => "K02",
             Rule::F01 => "F01",
             Rule::X01 => "X01",
-            Rule::N01 => "N01",
             Rule::P01 => "P01",
             Rule::P02 => "P02",
             Rule::S01 => "S01",
+            Rule::S02 => "S02",
             Rule::Z01 => "Z01",
             Rule::T01 => "T01",
         }
@@ -134,10 +135,10 @@ impl Rule {
             Rule::K02 => "line of only spaces or tabs",
             Rule::F01 => "number of fields differs from the first record",
             Rule::X01 => "backslash before a quote inside a quoted field",
-            Rule::N01 => "NUL character",
             Rule::P01 => "papaparse guesses another delimiter",
             Rule::P02 => "papaparse finds no delimiter",
             Rule::S01 => "field longer than 131,072 characters",
+            Rule::S02 => "leading blanks or U+FEFF at a 256 KiB boundary",
             Rule::Z01 => "empty unquoted field",
             Rule::T01 => "line break at the end of the document",
         }
@@ -181,7 +182,6 @@ impl Rule {
             Rule::X01 => {
                 "PHP fgetcsv's default escape character is a backslash: it does not end the field at that quote."
             }
-            Rule::N01 => "pandas cuts every value at its first NUL.",
             Rule::P01 => {
                 "papaparse guesses the delimiter from the first 10 rows and would split this document on another character."
             }
@@ -189,6 +189,9 @@ impl Rule {
                 "papaparse needs at least two fields per row to settle on a comma; otherwise it reads with commas anyway but reports UndetectableDelimiter in its errors."
             }
             Rule::S01 => "Python's csv module stops with 'field larger than field limit (131072)'.",
+            Rule::S02 => {
+                "pandas reads 262,144 bytes at a time: of the spaces and tabs that start a record it loses those before such a boundary (in quotes it keeps them), and in the first record it drops a U+FEFF right after one, as a byte order mark."
+            }
             Rule::Z01 => "Ruby reads an empty unquoted field as nil, not \"\" (write it as \"\").",
             Rule::T01 => "papaparse (without skipEmptyLines) returns one more row [\"\"] after the last line break.",
         }
@@ -212,10 +215,10 @@ impl Rule {
             Rule::K02 => &[Pandas],
             Rule::F01 => &[Pandas, Go, Rust, CsvParse],
             Rule::X01 => &[Php],
-            Rule::N01 => &[Pandas],
             Rule::P01 => &[Papaparse],
             Rule::P02 => &[Papaparse],
             Rule::S01 => &[Python],
+            Rule::S02 => &[Pandas],
             Rule::Z01 => &[Ruby],
             Rule::T01 => &[Papaparse],
         }
@@ -228,8 +231,8 @@ impl Rule {
 
     /// Small documents that break this rule and no other (under the strict profile for
     /// the strict-only rules, the default profile otherwise); between them, every reader
-    /// in [`Rule::readers`] reads one of them differently. None for [`Rule::S01`], whose
-    /// smallest example is 128 KiB.
+    /// in [`Rule::readers`] reads one of them differently. None for [`Rule::S01`] and
+    /// [`Rule::S02`], whose smallest examples are 128 and 256 KiB.
     pub fn examples(self) -> &'static [&'static [u8]] {
         match self {
             Rule::U01 => &[b"a,\xff\n"],
@@ -245,10 +248,9 @@ impl Rule {
             Rule::K02 => &[b"a\n \nc\n"],
             Rule::F01 => &[b"a,b\nc\n"],
             Rule::X01 => &[b"\"a\\\"\"\",b\n"],
-            Rule::N01 => &[b"a,b\0c\n"],
             Rule::P01 => &[b"a;b;c,d\ne;f;g,h\n"],
             Rule::P02 => &[b"a\nb"],
-            Rule::S01 => &[],
+            Rule::S01 | Rule::S02 => &[],
             Rule::Z01 => &[b"a,,c"],
             Rule::T01 => &[b"a,b,c\n"],
         }
@@ -291,6 +293,26 @@ impl fmt::Display for Violation {
 
 /// The Python csv module's default field size limit.
 pub const FIELD_LIMIT: usize = 131_072;
+
+/// How many bytes pandas reads at a time: its data chunks start at the multiples of this.
+pub const PANDAS_CHUNK: usize = 262_144;
+
+/// Where a data chunk of pandas starts inside or right after the blanks that `text` starts
+/// with. `text` is a record, or its first value, at offset `at`. pandas goes back to the start
+/// of such a line to read it as a field, but not past the start of the chunk: the blanks
+/// before the chunk are lost.
+pub(crate) fn chunk_in_blanks(text: &[u8], at: usize) -> Option<usize> {
+    let blanks = text.iter().take_while(|&&b| b == b' ' || b == b'\t').count();
+    let chunk = (at + blanks) / PANDAS_CHUNK * PANDAS_CHUNK;
+    (chunk > at).then_some(chunk)
+}
+
+/// Where a data chunk of pandas starts with a U+FEFF of `text`, which is at offset `at`. As
+/// long as the first record goes on, pandas drops it as a byte order mark.
+pub(crate) fn chunk_at_bom(text: &[u8], at: usize) -> Option<usize> {
+    let mut chunks = (at.next_multiple_of(PANDAS_CHUNK)..at + text.len()).step_by(PANDAS_CHUNK);
+    chunks.find(|&chunk| text[chunk - at..].starts_with("\u{feff}".as_bytes()))
+}
 
 struct Lines<'a> {
     src: &'a [u8],
@@ -376,7 +398,7 @@ fn check_doc(doc: &Document, text: Option<&str>, lines: &Lines, profile: Profile
     }
     let mut style: Option<LineBreak> = None;
     let width = doc.records[0].fields.len();
-    for rec in &doc.records {
+    for (i, rec) in doc.records.iter().enumerate() {
         // C01: any CR but the one of this record's CRLF.
         let end = rec.span.end;
         let crlf_at = if rec.line_break == LineBreak::CrLf { Some(end) } else { None };
@@ -394,14 +416,17 @@ fn check_doc(doc: &Document, text: Option<&str>, lines: &Lines, profile: Profile
             }
         }
         let fields = &rec.fields;
+        let raw = &src[rec.span.clone()];
         // K01 / K02: a record that is one unquoted field of nothing or only blanks.
-        if fields.len() == 1 && !fields[0].quoted {
-            let v = &src[fields[0].span.clone()];
-            if v.is_empty() {
-                out.push(lines.at(Rule::K01, rec.span.start));
-            } else if v.iter().all(|&b| b == b' ' || b == b'\t') {
-                out.push(lines.at(Rule::K02, rec.span.start));
-            }
+        let blank = raw.iter().all(|&b| b == b' ' || b == b'\t');
+        if blank {
+            out.push(lines.at(if raw.is_empty() { Rule::K01 } else { Rule::K02 }, rec.span.start));
+        }
+        // S02: pandas loses the blanks before a chunk, or a U+FEFF at its start.
+        let in_blanks = if blank { None } else { chunk_in_blanks(raw, rec.span.start) };
+        let at_bom = if i == 0 { chunk_at_bom(raw, rec.span.start) } else { None };
+        if let Some(chunk) = in_blanks.or(at_bom) {
+            out.push(lines.at(Rule::S02, chunk));
         }
         if fields.len() != width {
             out.push(lines.at(Rule::F01, rec.span.start));
@@ -428,9 +453,6 @@ fn check_doc(doc: &Document, text: Option<&str>, lines: &Lines, profile: Profile
                 out.push(lines.at(Rule::Z01, f.span.start));
                 z01 = true;
             }
-        }
-        if let Some(i) = src[rec.span.clone()].iter().position(|&b| b == 0) {
-            out.push(lines.at(Rule::N01, rec.span.start + i));
         }
     }
     // L02: Ruby's row separator is decided by the first LF of the whole document.

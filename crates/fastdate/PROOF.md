@@ -541,9 +541,12 @@ Every one covers at least one day plus a leap second (86,401 s).
 `make verify` (section `series` of the Makefile, about 6 s) re-derives the certificate
 with the Rust and Python checkers, regenerates it byte for byte, rejects two tampered
 copies, checks the table as in section 7, runs the mutants and the speed gates (Joffe
-weekday <= 1.10x the previous `rem_euclid` version, fuzzy64 leap <= 1.25x
+weekday <= 1.10x the previous `rem_euclid` version, fuzzy64 leap <= 1.6x
 Neri-Schneider, ordinal64 <= 1.10x civil date plus a cumulative-days table, each
-timed in the same process in rotating order, median of per-round ratios).
+timed in the same process in rotating order, median of per-round ratios). The two
+leap tests compile to the same instructions, Neri-Schneider with one more (a rotate);
+how far apart they time depends on where the code lands, 1.00x to 1.41x on the
+GitHub runners, so that gate only catches a slower test.
 `make verify-full` reruns every scan (`fastdate series-verify proofs/series.tsv`).
 
 # Part III. Go's `time` package (OP-10)

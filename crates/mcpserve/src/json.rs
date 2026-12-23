@@ -31,6 +31,13 @@ pub enum ParseError {
     Syntax,
     /// Arrays and objects nested deeper than [`MAX_DEPTH`].
     TooDeep,
+    /// A `\u` escape for half of a surrogate pair (`"\ud800"`). The grammar of
+    /// JSON has it, and a [`Json`] string is Unicode text, which it is not. The
+    /// text was read up to there.
+    LoneSurrogate,
+    /// A number beyond the range of a double (`1e999`). The text was read up to
+    /// there.
+    NotADouble,
 }
 
 impl fmt::Display for ParseError {
@@ -38,6 +45,8 @@ impl fmt::Display for ParseError {
         match self {
             ParseError::Syntax => f.write_str("Invalid JSON"),
             ParseError::TooDeep => write!(f, "JSON nested deeper than {MAX_DEPTH} levels"),
+            ParseError::LoneSurrogate => f.write_str("a string holds a \\u escape for half of a surrogate pair, which is not Unicode text"),
+            ParseError::NotADouble => f.write_str("a number is beyond the range of a 64-bit float"),
         }
     }
 }
@@ -50,7 +59,60 @@ pub fn parse(text: &str) -> Result<Json, ParseError> {
     if nesting_exceeds(text.as_bytes(), MAX_DEPTH) {
         return Err(ParseError::TooDeep);
     }
-    jcs::parse(text).map_err(|_| ParseError::Syntax)
+    jcs::parse(text).map_err(|e| match e {
+        jcs::Error::LoneSurrogate => ParseError::LoneSurrogate,
+        jcs::Error::NotADouble => ParseError::NotADouble,
+        _ => ParseError::Syntax,
+    })
+}
+
+/// [`parse`], where U+FFFD stands in for each half of a surrogate pair and
+/// `null` for each number beyond the doubles: what a text says apart from the
+/// values that [`ParseError::LoneSurrogate`] and [`ParseError::NotADouble`] are
+/// about.
+pub(crate) fn parse_with_stand_ins(text: &str) -> Result<Json, ParseError> {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    let mut in_string = false;
+    while let Some(c) = rest.chars().next() {
+        let (len, stand_in) = if in_string && c == '\\' {
+            match half_of_a_pair(rest) {
+                Some(Half::First) if half_of_a_pair(&rest[6..]) == Some(Half::Second) => (12, None),
+                Some(_) => (6, Some("\\ufffd")),
+                // Another escape goes over whole: the quote of `\"` ends nothing.
+                None => (1 + rest[1..].chars().next().map_or(0, char::len_utf8), None),
+            }
+        } else if !in_string && (c == '-' || c.is_ascii_digit()) {
+            let len = rest.find(|c| !matches!(c, '0'..='9' | '+' | '-' | '.' | 'e' | 'E')).unwrap_or(rest.len());
+            match jcs::parse(&rest[..len]) {
+                // The number ends before the run does: `1e999-5`.
+                Err(jcs::Error::NotADouble) if rest[..len].parse::<f64>().is_err() => return Err(ParseError::Syntax),
+                Err(jcs::Error::NotADouble) => (len, Some("null")),
+                _ => (len, None),
+            }
+        } else {
+            in_string ^= c == '"';
+            (c.len_utf8(), None)
+        };
+        out.push_str(stand_in.unwrap_or(&rest[..len]));
+        rest = &rest[len..];
+    }
+    parse(&out)
+}
+
+#[derive(PartialEq)]
+enum Half {
+    First,
+    Second,
+}
+
+/// Which half of a surrogate pair the `\uXXXX` at the start of `text` is.
+fn half_of_a_pair(text: &str) -> Option<Half> {
+    match u16::from_str_radix(text.strip_prefix("\\u")?.get(..4)?, 16).ok()? {
+        0xd800..=0xdbff => Some(Half::First),
+        0xdc00..=0xdfff => Some(Half::Second),
+        _ => None,
+    }
 }
 
 /// True when `[`/`{` outside strings nest deeper than `limit`. Linear and
@@ -401,6 +463,34 @@ mod tests {
         for bad in ["", "{", "{\"a\":}", "[1,]", "01", "\"\\x\"", "nul", "{} {}", "\u{feff}{}"] {
             assert_eq!(parse(bad), Err(ParseError::Syntax), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn values_no_json_holds_have_stand_ins() {
+        // A pair stays, an escaped backslash starts no escape, and a number in
+        // a string is none.
+        for (text, error, stand_in) in [
+            (r#"["\ud800"]"#, ParseError::LoneSurrogate, "[\"\u{fffd}\"]"),
+            (r#"["\udc00\ud800","\ud83d\ude00"]"#, ParseError::LoneSurrogate, "[\"\u{fffd}\u{fffd}\",\"\u{1f600}\"]"),
+            (r#"["\uD83D\uD83D\uDE00"]"#, ParseError::LoneSurrogate, "[\"\u{fffd}\u{1f600}\"]"),
+            (r#"{"\udfff\\ud800":"\"\ud800"}"#, ParseError::LoneSurrogate, "{\"\u{fffd}\\\\ud800\":\"\\\"\u{fffd}\"}"),
+            (r#"[1e999,-1.5E+400,2,"1e999"]"#, ParseError::NotADouble, r#"[null,null,2,"1e999"]"#),
+            (r#"["é\udc00",1e999]"#, ParseError::LoneSurrogate, "[\"é\u{fffd}\",null]"),
+        ] {
+            assert_eq!(parse(text), Err(error), "{text}");
+            assert_eq!(parse_with_stand_ins(text).map(|v| to_string(&v)).as_deref(), Ok(stand_in), "{text}");
+        }
+        let long = "9".repeat(400);
+        assert_eq!(parse(&long), Err(ParseError::NotADouble));
+        assert_eq!(parse_with_stand_ins(&long), Ok(Json::Null));
+        // Nothing stands in for what is not JSON.
+        for bad in [
+            "", "[1e999-5]", "[1e999.5]", "[1e999e1]", "[01e999]", "[1.e999]", "[-]", "[+1e999]", "[1e999", r#"["\ud800]"#, r#"["\ud80"]"#, r#"["\ud800\u12"]"#, r#"["\ud800\x"]"#,
+            r#"["\ud800\é"]"#, r#"["\"#, r#"["\u"#, r#"["\ud800"#, r#"["\ud800\"#, r#"["\u+800"]"#, r#"["\ud8é"]"#,
+        ] {
+            assert_eq!(parse_with_stand_ins(bad), Err(ParseError::Syntax), "{bad:?}");
+        }
+        assert_eq!(parse_with_stand_ins(&format!("[1e999,{}", "[".repeat(200))), Err(ParseError::TooDeep));
     }
 
     #[test]

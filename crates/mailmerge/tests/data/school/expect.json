@@ -1,0 +1,20 @@
+{
+ "columns": [
+  "번호",
+  "학생",
+  "보호자",
+  "휴대폰",
+  "금액",
+  "마감일"
+ ],
+ "counts": {
+  "lms": 9,
+  "sms": 0,
+  "too-long": 0
+ },
+ "general": [],
+ "header_row": 3,
+ "messages": 9,
+ "sheet": "3반",
+ "to_column": "휴대폰"
+}

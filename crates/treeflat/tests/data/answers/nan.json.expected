@@ -1,0 +1,19 @@
+findings:
+  low non-standard-number line 1 x1: JSON에 없는 숫자 NaN: 글자 그대로 두었어요
+  low non-standard-number line 1 x1: JSON에 없는 숫자 Infinity: 글자 그대로 두었어요
+  low non-standard-number line 1 x1: JSON에 없는 숫자 -Infinity: 글자 그대로 두었어요
+format: json
+encoding: utf-8
+declared: -
+record path: $
+records: 1
+header: resultCode=- resultMsg=- totalCount=- pageNo=- numOfRows=-
+lists: $ (1)
+columns:
+  v	text
+  w	text
+  x	text
+  y	number
+rows: 1
+| v	w	x	y
+| NaN	Infinity	-Infinity	1

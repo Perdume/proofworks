@@ -375,13 +375,14 @@ fn percent(input: &[u8]) -> Result<Report, String> {
 // ---- json --------------------------------------------------------------------
 
 fn json(input: &[u8]) -> Result<Report, String> {
-    use crate::scan::{json_reading, JsonReading, JSON_TOO_DEEP};
+    use crate::scan::{json_behind_marks, json_deep_message, json_reading, JsonReading};
+    use jsonguard::Hazard;
     // Text that is not UTF-8 is read as the readers that decode it anyway
     // read it, with U+FFFD where a byte is wrong.
     let text = String::from_utf8_lossy(input);
     let utf8 = matches!(text, std::borrow::Cow::Borrowed(_));
     let mut report = Report::new("json", &text, Verdict::Consistent, "");
-    // The engine reads neither of these, and the parsers it models may: the
+    // The engine does not read this, and the parsers it models may: the
     // answer is that nothing was compared, never that the document is fine
     // or that it is refused.
     let not_checked = |report: &mut Report, why: &str, summary: &str| {
@@ -389,15 +390,28 @@ fn json(input: &[u8]) -> Result<Report, String> {
         report.verdict = Verdict::NotChecked;
         report.summary = summary.to_string();
     };
+    // Any depth is read: whether Go, Python and JavaScript all go that deep
+    // is a hazard of the engine's (json/deep-nesting).
     match json_reading(text.as_bytes()) {
-        JsonReading::TooDeep(_) => not_checked(
-            &mut report,
-            JSON_TOO_DEEP,
-            "Nested deeper than the 128 levels proofkit compares. Parsers read much further, so this may well be read; nothing in it was compared.",
-        ),
         JsonReading::Invalid(_) => {
-            report.verdict = Verdict::Rejected;
-            report.summary = "Not valid JSON (RFC 8259).".to_string();
+            // Not JSON as it stands. Some readers may decode it first.
+            let hazards = jsonguard::hazards(input);
+            if hazards.contains(&Hazard::ByteOrderMark) {
+                // What they read then is a document like any other.
+                for behind in json(json_behind_marks(input))?.findings {
+                    report.push(behind);
+                }
+                report.push(finding("json", "ByteOrderMark", None));
+                report.verdict = Verdict::Divergent;
+                report.summary = "Some readers drop the byte order mark at its start and read what follows, others refuse the document.".to_string();
+            } else if hazards.contains(&Hazard::Utf16OrUtf32) {
+                report.push(finding("json", "Utf16OrUtf32", None));
+                report.verdict = Verdict::Divergent;
+                report.summary = "Python's json module decodes these bytes as UTF-16 or UTF-32 and reads JSON from them; Go and JavaScript do not.".to_string();
+            } else {
+                report.verdict = Verdict::Rejected;
+                report.summary = "Not valid JSON (RFC 8259).".to_string();
+            }
         }
         JsonReading::Strict | JsonReading::PythonOnly if !utf8 => not_checked(
             &mut report,
@@ -406,11 +420,18 @@ fn json(input: &[u8]) -> Result<Report, String> {
         ),
         JsonReading::Strict => {
             for hazard in jsonguard::hazards(input) {
-                report.push(finding("json", &format!("{hazard:?}"), None));
+                let message = (hazard == Hazard::DeepNesting).then(|| json_deep_message(input));
+                report.push(finding("json", &format!("{hazard:?}"), message));
             }
             if disagrees(&report) {
                 report.verdict = Verdict::Divergent;
-                report.summary = "Go, Python and JavaScript do not read the same value from this document.".to_string();
+                let only_deep = report.findings.iter().filter(|f| f.severity > Severity::Low).all(|f| f.rule == "json/deep-nesting");
+                report.summary = if only_deep {
+                    "Valid JSON, nested deeper than Go, Python and JavaScript all read: some of them refuse it."
+                } else {
+                    "Go, Python and JavaScript do not read the same value from this document."
+                }
+                .to_string();
             } else {
                 report.summary = "Valid JSON; Go, Python and JavaScript read the same value.".to_string();
                 if report.findings.is_empty() {
@@ -421,6 +442,10 @@ fn json(input: &[u8]) -> Result<Report, String> {
         JsonReading::PythonOnly => {
             // Not JSON, but Python's json module reads NaN and Infinity by default.
             report.push(finding("json", "NanInfinityLiteral", None));
+            // And not every Python goes this deep.
+            if jsonguard::nesting(input) > jsonguard::NESTING_ALL_READ {
+                report.push(finding("json", "DeepNesting", Some(json_deep_message(input))));
+            }
             report.verdict = Verdict::Divergent;
             report.summary = "Not valid JSON, but Python's json module accepts NaN and Infinity literals.".to_string();
         }
@@ -698,8 +723,10 @@ fn email(input: &[u8]) -> Result<Report, String> {
     } else {
         report.summary = format!("The {} libraries compared accept this address and read the same mailbox.", count(compared));
         // The preferred form of RFC 5321, and the domain in lowercase: every
-        // library here compares domains without regard to case.
-        report.canonical = smtp.ok().map(|mailbox| {
+        // library here compares domains without regard to case. What a
+        // library that was left out makes of the address is not known, and
+        // then no spelling is known to be everyone's.
+        report.canonical = smtp.ok().filter(|_| left_out.is_empty()).map(|mailbox| {
             let preferred = mailbox.canonical();
             match preferred.rfind('@') {
                 Some(at) => format!("{}{}", &preferred[..at], preferred[at..].to_ascii_lowercase()),
@@ -830,6 +857,13 @@ mod tests {
         assert!(report.summary.starts_with("The eleven libraries compared accept"));
         assert!(report.readings.iter().any(|r| r.reader == "Python email-validator" && r.result.starts_with("not compared")));
         assert!(report.findings[1].message.ends_with("email-validator was not compared: its model covers ASCII inputs without \"xn--\" (Unicode input goes through NFC and IDNA 2008)"), "{}", report.findings[1].message);
+        // So there is no spelling to offer: of INFO@xn--bcher-kva.example
+        // email-validator 2.4 makes info@bücher.example, and it refuses
+        // user@xn--a.com.
+        for one_left_out in ["user@xn--bcher-kva.de", "INFO@xn--bcher-kva.example", "user@xn--a.com"] {
+            let report = run("email", one_left_out);
+            assert_eq!((report.verdict, report.canonical), (Verdict::Consistent, None), "{one_left_out}");
+        }
         // Readers left out for different reasons: each with what its own model covers.
         let report = run("email", &format!("{}x{}é@example.com", "(".repeat(101), ")".repeat(101)));
         let said = &report.findings.iter().find(|finding| finding.rule == "email/reader-not-modelled").expect("three readers are left out").message;
@@ -881,34 +915,58 @@ mod tests {
     }
 
     #[test]
-    fn json_nested_deeper_than_the_engine_reads_is_not_checked() {
+    fn json_is_compared_at_any_depth() {
         let nested = |levels: usize, inside: &str| format!("{}{inside}{}", "[".repeat(levels), "]".repeat(levels));
-        // The engine reads 128 arrays and objects open at once, with or without a value inside.
-        assert_eq!(run("json", &nested(128, "1")).verdict, Verdict::Consistent);
-        assert_eq!(run("json", &nested(128, "")).verdict, Verdict::Consistent);
-        assert_eq!(run("json", &nested(128, "9007199254740993")).verdict, Verdict::Divergent);
-        for document in [nested(129, "1"), nested(129, ""), nested(130, ""), "[".repeat(129), nested(1_000, "1"), nested(3_000_000, ""), "{\"a\":".repeat(200) + "1" + &"}".repeat(200), nested(200, "NaN"), format!("[NaN,{}]", nested(200, "1")), "[".repeat(3_000_000)] {
-            let report = run("json", &document);
-            assert_eq!(report.verdict, Verdict::NotChecked, "{:.40}: {}", document, report.summary);
-            assert_eq!(rules_of(&report), ["json/not-checked"]);
-            assert_eq!(report.findings[0].message, "not checked: nested deeper than 128 levels");
-            assert!(rules::find("json/not-checked").is_some_and(|rule| rule.detail.contains("10,000 levels")));
-            assert!(report.canonical.is_none());
-            for level in [Severity::Low, Severity::Medium, Severity::High] {
-                assert!(report.fails(level), "what was not compared passes at no level");
-            }
+        let all_read = jsonguard::NESTING_ALL_READ;
+        // Past the 128 levels the strict parser builds a value for, a
+        // document is compared like any other.
+        for levels in [128, 129, 1_000, all_read] {
+            let report = run("json", &nested(levels, "1"));
+            assert_eq!((report.verdict, rules_of(&report)), (Verdict::Consistent, vec![]), "{levels}");
+            assert_eq!(run("json", &nested(levels, "")).verdict, Verdict::Consistent, "{levels}");
+            assert_eq!(rules_of(&run("json", &nested(levels, "9007199254740993"))), ["json/unsafe-integer"], "{levels}");
+            let report = run("json", &format!("{}1{}", "{\"a\":".repeat(levels), "}".repeat(levels)));
+            assert_eq!(report.verdict, Verdict::Consistent, "{levels}");
         }
-        // Never closed and not that deep: nobody reads it.
-        assert_eq!(run("json", &"[".repeat(128)).verdict, Verdict::Rejected);
-        // A literal only Python reads, as deep as the engine goes, is compared
-        // like any other value there: taking it for a value adds no level.
+        // canonicalization (jcs) builds the value: up to 128 levels.
+        assert_eq!(run("json", &nested(128, "1")).canonical, Some(nested(128, "1")));
+        assert_eq!(run("json", &nested(129, "1")).canonical, None);
+        // One level more than all three read is one that some of them refuse.
+        for document in [nested(all_read + 1, "1"), nested(all_read + 1, ""), nested(3_000_000, "")] {
+            let report = run("json", &document);
+            assert_eq!((report.verdict, rules_of(&report)), (Verdict::Divergent, vec!["json/deep-nesting"]), "{:.40}", document);
+            assert!(report.summary.starts_with("Valid JSON, nested deeper than"), "{}", report.summary);
+            let levels = jsonguard::nesting(document.as_bytes());
+            assert_eq!(report.findings[0].message, format!("nested {} levels deep, past the 9,998 that Go, Python and JavaScript all read", crate::scan::thousands(levels)));
+            assert!(report.canonical.is_none());
+            assert!(report.fails(Severity::Medium) && !report.fails(Severity::High));
+        }
+        let both = run("json", &nested(all_read + 1, "1e999"));
+        assert_eq!(rules_of(&both), ["json/overflow", "json/deep-nesting"]);
+        assert!(both.summary.starts_with("Go, Python and JavaScript do not read the same value"), "{}", both.summary);
+        assert!(rules::find("json/deep-nesting").is_some_and(|rule| rule.severity == Severity::Medium && rule.detail.contains("10,000")));
+        // Never closed, at any depth: nobody reads it.
+        for levels in [128, 129, 3_000_000] {
+            assert_eq!(run("json", &"[".repeat(levels)).verdict, Verdict::Rejected, "{levels}");
+        }
+        // A literal only Python reads is compared like any other value:
+        // taking it for one adds no level. Past the depth all three read it
+        // is up to the version whether Python goes that deep (CPython 3.14
+        // does), so the document is not one nobody reads.
         for literal in ["NaN", "Infinity", "-Infinity"] {
-            let report = run("json", &nested(128, literal));
-            assert_eq!((report.verdict, rules_of(&report)), (Verdict::Divergent, vec!["json/nan-infinity-literal"]), "{literal}");
-            assert_eq!(run("json", &nested(129, literal)).verdict, Verdict::NotChecked, "{literal}");
+            for levels in [128, 129, all_read] {
+                let report = run("json", &nested(levels, literal));
+                assert_eq!((report.verdict, rules_of(&report)), (Verdict::Divergent, vec!["json/nan-infinity-literal"]), "{literal} {levels}");
+            }
+            for deeper in [nested(all_read + 1, literal), format!("[{literal},{}]", nested(all_read, "1")), nested(1_000_000, literal)] {
+                let report = run("json", &deeper);
+                assert_eq!((report.verdict, rules_of(&report)), (Verdict::Divergent, vec!["json/nan-infinity-literal", "json/deep-nesting"]), "{literal}");
+                assert!(report.findings[1].message.starts_with("nested ") && report.findings[1].message.contains("past the 9,998"), "{}", report.findings[1].message);
+            }
         }
         for nobody_reads in ["-NaN", "1NaN", "NaN1", "NaN NaN", "+Infinity"] {
             assert_eq!(run("json", &nested(128, nobody_reads)).verdict, Verdict::Rejected, "{nobody_reads}");
+            assert_eq!(run("json", &nested(1_000, nobody_reads)).verdict, Verdict::Rejected, "{nobody_reads}");
         }
     }
 
@@ -940,6 +998,42 @@ mod tests {
         // A wrong byte outside a string: nobody reads that.
         assert_eq!(check("json", b"[1,\xff2]").unwrap().verdict, Verdict::Rejected);
         assert_eq!(check("json", b"\xff").unwrap().verdict, Verdict::Rejected);
+    }
+
+    #[test]
+    fn json_that_some_readers_decode_first_is_divergent() {
+        let mark = |document: &[u8]| [b"\xef\xbb\xbf", document].concat();
+        let utf16 = |text: &str| text.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
+        for (document, rules) in [
+            // Python's json (given the bytes), fetch and require drop the
+            // mark; Go and JSON.parse of the decoded text refuse the document.
+            (mark(b"{\"id\": 9007199254740993}"), &["json/unsafe-integer", "json/byte-order-mark"][..]),
+            (mark(b"{\"a\": 1}"), &["json/byte-order-mark"]),
+            (mark(b"[NaN]"), &["json/nan-infinity-literal", "json/byte-order-mark"]),
+            // Two marks: fetch in Node still reads what follows.
+            (mark(&mark(b"1")), &["json/byte-order-mark"]),
+            // And a wrong byte in a string, which Node reads as U+FFFD.
+            (mark(b"[\"caf\xe9\"]"), &["json/not-checked", "json/byte-order-mark"]),
+            // Python's json decodes UTF-16 and UTF-32, with a mark of theirs or without.
+            (utf16("{\"id\": 9007199254740993}"), &["json/utf16-or-utf32"]),
+            (utf16("\u{feff}{\"a\": \"caf\u{e9}\"}"), &["json/utf16-or-utf32"]),
+            ("[1]".chars().flat_map(|c| (c as u32).to_be_bytes()).collect(), &["json/utf16-or-utf32"]),
+        ] {
+            let report = check("json", &document).unwrap();
+            assert_eq!((report.verdict, rules_of(&report)), (Verdict::Divergent, rules.to_vec()), "{document:x?}");
+            assert!(report.canonical.is_none());
+            assert!(report.fails(Severity::Medium));
+            for finding in &report.findings {
+                assert!(rules::find(&finding.rule).is_some(), "{} has no entry in rules.rs", finding.rule);
+            }
+        }
+        // What nobody reads stays rejected: no JSON behind the mark, three
+        // marks, NaN behind two (fetch refuses it), or bytes that Python,
+        // the one that takes NaN, cannot decode.
+        for document in [mark(b"{oops}"), mark(b""), mark(&mark(&mark(b"1"))), mark(&mark(b"[NaN]")), mark(b"[NaN,\"\xe9\"]"), utf16("{oops}"), b"\xff\xfe1".to_vec()] {
+            let report = check("json", &document).unwrap();
+            assert_eq!((report.verdict, rules_of(&report)), (Verdict::Rejected, vec![]), "{document:x?}");
+        }
     }
 
     #[test]

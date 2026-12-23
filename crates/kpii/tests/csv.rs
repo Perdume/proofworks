@@ -55,3 +55,22 @@ fn table() {
     assert_eq!((c[0].kind, c[0].start, c[0].end), (Kind::Name, 1, 10));
     println!("csv: header kinds, bare cells, zero-dropped numbers, order numbers left alone");
 }
+
+#[test]
+fn every_cell_is_read() {
+    let o = Options { latest_birth_year: 2026, ..Options::default() };
+    let found = |t: &str| -> Vec<(Kind, String)> { scan_csv(t, &o).1.iter().map(|f| (f.kind, t[f.start..f.end].to_string())).collect() };
+    let rrn = |v: &str| (Kind::Rrn, v.to_string());
+    // text after a closing quote, a quote that is never closed
+    assert_eq!(found("비고,번호\n\"본인\" 900101-1234568,1\n"), [rrn("900101-1234568")]);
+    assert_eq!(found("비고,주민번호\n\"본인,2011053123456\n가족,1012253123456\n"), [rrn("2011053123456"), rrn("1012253123456")]);
+    // white space that is no ASCII space around a cell
+    assert_eq!(found("주민번호\n\u{a0}102034123453\u{3000}\n"), [rrn("102034123453")]);
+    // a header for two kinds of numbers, a foreigner's number under 주민번호
+    for h in ["주민(외국인)등록번호", "주민/사업자번호", "주민번호"] {
+        assert_eq!(header_kind(h), Some(Kind::Rrn), "{h}");
+        assert_eq!(found(&format!("{h}\n9001015234567\n")), [(Kind::Frn, "9001015234567".to_string())], "{h}");
+    }
+    assert_eq!(header_kind("주민센터 전화번호"), Some(Kind::Phone));
+    println!("csv: text outside the quotes is read too");
+}

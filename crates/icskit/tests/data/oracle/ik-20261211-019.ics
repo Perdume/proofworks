@@ -1,0 +1,65 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//proofworks//icskit 0.1.0//KO
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-TIMEZONE:Asia/Seoul
+BEGIN:VTIMEZONE
+TZID:Asia/Seoul
+X-LIC-LOCATION:Asia/Seoul
+BEGIN:STANDARD
+TZOFFSETFROM:+0900
+TZOFFSETTO:+0900
+TZNAME:KST
+DTSTART:19700101T000000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:240c3b3e-cdeb-890c-ae97-8dd3b941d9d9
+DTSTAMP:20261201T000000Z
+DTSTART;TZID=Asia/Seoul:20260315T095900
+DTEND;TZID=Asia/Seoul:20260315T195900
+SUMMARY:a👨‍👩‍👧:Z😀👨‍👩‍👧(–뷁회의∑é학부
+ 모 총회한뷁🎄–~본관 3층한0·\;👨‍👩‍👧)
+ 본관 3층😀학부모 총회"😀회의한똠:\,\\
+LOCATION:Z∑뷁  ∑가\n∑한∑
+DESCRIPTION:~뷁\n)\\\n~\n회의0\\회의(본관 3층–뷁\n가😀0\,\n
+ 똠한 –😀한Z😀가–é회의"본관 3층a\n\n뷁똠본관 3
+ 층회의\n한(본관 3층Z\,)\n\;한Z·👨‍👩‍👧가뷁👨‍
+ 👩‍👧
+TRANSP:OPAQUE
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:a👨‍👩‍👧:Z😀👨‍👩‍👧(–뷁회의∑é
+ 학부모 총회한뷁🎄–~본관 3층한0·\;👨‍👩
+ ‍👧)본관 3층😀학부모 총회"😀회의한똠:\,\\
+TRIGGER:-PT30M
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:a👨‍👩‍👧:Z😀👨‍👩‍👧(–뷁회의∑é
+ 학부모 총회한뷁🎄–~본관 3층한0·\;👨‍👩
+ ‍👧)본관 3층😀학부모 총회"😀회의한똠:\,\\
+TRIGGER:-PT10M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:c86a6f51-34b9-80d7-9300-52b9ad83b214
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20261218
+DTEND;VALUE=DATE:20261220
+SUMMARY:(∑Z본관 3층
+DESCRIPTION:👨‍👩‍👧(본관 3층👨‍👩‍👧똠회의\n글
+ 글\n뷁글회의\;👨‍👩‍👧0(\\한·)∑Zé–🎄본관 3
+ 층~본관 3층\n뷁\n~·\n학부모 총회é\\🎄0\n)\nZ👨‍👩‍
+ 👧"\;본관 3층·(∑본관 3층👨‍👩‍👧é\,~:본관 3층😀
+ \\–\\
+RRULE:FREQ=DAILY;INTERVAL=2;UNTIL=20270711
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:(∑Z본관 3층
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

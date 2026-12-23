@@ -1,0 +1,32 @@
+findings:
+  medium partial-page line 0 x1: 전체 1062건 중 12건만 들어 있어요(pageNo 1, numOfRows 12). 나머지 페이지도 받아 함께 넣으면 모두 모여요
+format: xml
+encoding: utf-8
+declared: UTF-8
+record path: response.body.items.item
+records: 12
+header: resultCode=00 resultMsg=NORMAL SERVICE. totalCount=1062 pageNo=1 numOfRows=12
+lists: response.body.items.item (12)
+columns:
+  baseDate	text (code-like)
+  baseTime	text (leading-zero)
+  category	text
+  fcstDate	text (code-like)
+  fcstTime	text (leading-zero)
+  fcstValue	text (mixed)
+  nx	number
+  ny	number
+rows: 12
+| baseDate	baseTime	category	fcstDate	fcstTime	fcstValue	nx	ny
+| 20250115	0500	TMP	20250115	0600	-3	60	127
+| 20250115	0500	UUU	20250115	0600	0.7	60	127
+| 20250115	0500	VVV	20250115	0600	-1.2	60	127
+| 20250115	0500	VEC	20250115	0600	300	60	127
+| 20250115	0500	WSD	20250115	0600	1.8	60	127
+| 20250115	0500	SKY	20250115	0600	1	60	127
+| 20250115	0500	PTY	20250115	0600	0	60	127
+| 20250115	0500	POP	20250115	0600	20	60	127
+| 20250115	0500	WAV	20250115	0600	0	60	127
+| 20250115	0500	PCP	20250115	0600	강수없음	60	127
+| 20250115	0500	REH	20250115	0600	85	60	127
+| 20250115	0500	SNO	20250115	0600	적설없음	60	127

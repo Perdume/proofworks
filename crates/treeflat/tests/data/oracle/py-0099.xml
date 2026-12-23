@@ -1,0 +1,67 @@
+<response xmlns:ns1="urn:x">
+  <header>
+  <resultCode>03</resultCode>
+  <resultMsg>NORMAL SERVICE.</resultMsg>
+  </header>
+  <body>
+  <items>
+  <item>
+<nodeid>
+  <x unit="-">
+  <![CDATA[줄
+바꿈]]>
+  </x>
+  <x>20240101</x>
+  <floor>한글</floor>
+  <nodeid> 7 </nodeid>
+  <name>back\slash</name>
+  <name lang="0500">00123</name>
+  </nodeid>
+<code>
+  <![CDATA[20240101]]>
+  </code>
+<tags/>
+<item>1.5</item>
+</item>
+  <item>12345678901234567890</item>
+  <item unit='강수없음'>  82,500</item>
+  <item>
+<tags unit='é'>
+  <val unit='한글'>-0</val>
+  <name>
+  </name>
+  <floor>&lt;&amp;>
+  </floor>
+  <![CDATA[]]>
+  </tags>
+<tags>
+  <법정동코드/>
+  <법정동코드> 7 </법정동코드>
+  <data lang="-" id='가'>true</data>
+  <이름>
+  </이름>
+  <floor>0.1000</floor>
+  <![CDATA[]]>
+  </tags>
+<nodeid id="-">
+  <![CDATA[-]]>
+  </nodeid>
+<nodeid> 7 </nodeid>
+<sggCd>
+<baseDate>tab	here<!-- c -->
+  </baseDate>
+<addr>00123x</addr>
+<nodeid>0.1000</nodeid>
+<nodeid unit="NORMAL SERVICE.">
+  </nodeid>
+<pm10Value>0500</pm10Value>
+</sggCd>
+<baseDate id='20240101'>
+  </baseDate>
+</item>
+  </items>
+  <numOfRows>10</numOfRows>
+  <pageNo>1</pageNo>
+  <totalCount>4</totalCount>
+  </body>
+  </response>

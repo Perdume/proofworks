@@ -30,7 +30,9 @@ if ! echo "$SNAKEYAML_SHA256  bin/snakeyaml.jar" | sha256sum -c --status 2>/dev/
   echo "$SNAKEYAML_SHA256  bin/snakeyaml.jar" | sha256sum -c --status
 fi
 
-(cd go && GOFLAGS=-mod=readonly GOTOOLCHAIN=auto go build -o ../bin/readers-go .)
+# go/go.mod asks for a newer toolchain than the go on PATH may be.
+export GOFLAGS=-mod=readonly GOTOOLCHAIN=auto
+(cd go && go build -o ../bin/readers-go .)
 
 (cd node && { [ -d node_modules ] || npm ci --ignore-scripts --no-audit --no-fund --loglevel=error; })
 

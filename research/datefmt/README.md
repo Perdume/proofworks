@@ -78,6 +78,18 @@ JDK 21, Ruby 3.3, PHP 8.3, CPython 3.13, Node 22, Go 1.24 and .NET 8 lines
 and the PostgreSQL and MySQL image tags in `scripts/oracle-pins.env`; ICU4J
 by version and sha256; date-fns, moment and Day.js by lockfile;
 glibc and tzdata are reported (glibc 2.39, tzdata 2026e when recorded), so a
-change in either shows up as drift. tzdata 2026e made America/Vancouver
-permanent MST from 2026-11-01; the zone was dropped from the built-in table
-rather than encode a rule that differs before and after.
+change of either in a recorded output shows up as drift. tzdata 2026e made
+America/Vancouver permanent MST from 2026-11-01; the zone was dropped from the
+built-in table rather than encode a rule that differs before and after.
+
+Three things that differ between Ubuntu 24.04, where the record was made, and
+26.04 are kept out of it:
+
+- Dublin's DST flag, which Python's and PHP's `%s` and PHP's `I` print, is set
+  in winter in IANA's main form of the tz database (26.04) and in summer in the
+  rearguard form (24.04). The probes use the summer.
+- The long date of .NET's en-GB culture (`D`, `f`, `F`) has a comma after the
+  weekday with ICU 78 (26.04) and none with ICU 74 (24.04). The probe sets the
+  one without.
+- The bytes of a TZif file follow the `zic` that wrote it, so
+  `make oracle-drift.datefmt` does not compare the copies in `tests/data/tzif`.

@@ -1,0 +1,70 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//python icalendar//oracle//KO
+BEGIN:VTIMEZONE
+TZID:Asia/Seoul
+COMMENT:This timezone only works from 1970-01-01 to 2038-01-01.
+BEGIN:STANDARD
+DTSTART:19700101T000000
+TZNAME:KST
+TZOFFSETFROM:+0900
+TZOFFSETTO:+0900
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:19870510T030000
+RDATE:19880508T030000
+TZNAME:KDT
+TZOFFSETFROM:+0900
+TZOFFSETTO:+1000
+END:DAYLIGHT
+BEGIN:STANDARD
+DTSTART:19871011T030000
+RDATE:19881009T030000
+TZNAME:KST
+TZOFFSETFROM:+1000
+TZOFFSETTO:+0900
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+SUMMARY:한aé 🎄😀똠한·가~본관 3층∑é😀가·a🎄)\;\\"ᄒ
+ ᅡᆫ\;∑뷁∑é~😀학부모 총회(é한–
+DTSTART:20261010T213000
+DTEND:20261011T073000
+DTSTAMP:20261201T000000Z
+UID:py-20261211-8-0
+RRULE:FREQ=MONTHLY;COUNT=4
+DESCRIPTION:a학부모 총회–∑ \,∑∑( \n회의"·가ZZ"\;0 \n: \n)
+ ∑)본관 3층(\;0–a \n ∑0–0"본관 3층· \n  한
+LOCATION:∑ \na가한
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:한한똠"뷁–Z:Z~🎄·한:: \na회의é한한똠가ᄒ
+ ᅡᆫ🎄0학부모 총회(~본관 3층똠\\본관 3층\;한글뷁
+ 학부모 총회∑a\,é( Z한·é뷁학부모 총회회의∑(본
+ 관 3층\; 0뷁
+DTSTART;TZID=Asia/Seoul:20271022T030000
+DTEND;TZID=Asia/Seoul:20271022T043000
+DTSTAMP:20261201T000000Z
+UID:py-20261211-8-1
+DESCRIPTION:∑(\\a\,\;본관 3층\;(∑글\\🎄가뷁본관 3층:\,"회
+ 의·글한한 학부모 총회학부모 총회~Z· (a똠본관 3층
+ 뷁학부모 총회Z똠가\\∑·😀학부모 총회글–0학부모 총
+ 회é한\\ \n회의–가\,é똠 \n( 회의(학부모 총회–똠·
+ –본관 3층a한a"학부모 총회가é· \n\;🎄~ \\\;·Z:\\" Z
+LOCATION:a"\\글0:\,😀"회의0é글\,한글)(똠Z:한\,·éa가·
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:한뷁 0회의한0)뷁–😀한뷁가"똠~–본관 3
+ 층본관 3층·😀:Z🎄한한–학부모 총회🎄Z학부
+ 모 총회~😀한
+DTSTART:20261217T093000Z
+DTEND:20261217T110000Z
+DTSTAMP:20261201T000000Z
+UID:py-20261211-8-2
+RRULE:FREQ=WEEKLY;COUNT=8
+DESCRIPTION:가\;"\\\,0\\0똠Z뷁😀\;–∑~한한–\;(가
+ 회의뷁0–뷁
+LOCATION:한–~0회의–학부모 총회–\,\\🎄가(\,é·한
+ 똠한~∑한(똠똠똠똠
+END:VEVENT
+END:VCALENDAR

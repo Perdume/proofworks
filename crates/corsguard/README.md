@@ -157,8 +157,8 @@ responses 370, redirects 399, opaque `null` origin 44, Local Network Access 31,
 preflight cache 36, random chains 1,600). `run.mjs` serves each case from five
 local raw-TCP servers on different ports (the page's origin, two cross-origin
 targets, a page Chromium is told is public, and the same under a host name so it
-is not a secure context) and runs it through Playwright's Chromium (Playwright
-1.63.0, Chromium 158.0.8127.88, pinned by `package-lock.json`). It records every
+is not a secure context) and runs it through Chromium 158.0.8127.88 (Chrome for
+Testing, pinned in `scripts/oracle-pins.env`, driven by Playwright). It records every
 request the servers saw (method, `Origin`, `Access-Control-Request-*`), the
 values of the case's headers as received, the `fetch()` result with the readable
 header names, and Chromium's console message.

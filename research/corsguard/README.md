@@ -7,7 +7,7 @@ Chromium as the oracle for [crates/corsguard](../../crates/corsguard).
   `python3 -I gen.py OUT SEED COUNT` writes COUNT fresh random cases.
 - `oracle/run.mjs CORPUS OUT` serves every case from five local raw-TCP servers
   (ports 47801-47805, `CORSGUARD_PORT_BASE` moves them) and runs it in
-  Playwright's Chromium: page A, cross-origin targets B and C, page D that
+  Chromium: page A, cross-origin targets B and C, page D that
   Chromium is told is in the public address space
   (`--ip-address-space-overrides`), and E, the same under the name
   `public.test` (`--host-resolver-rules`) so it is not a secure context.
@@ -17,10 +17,13 @@ Chromium as the oracle for [crates/corsguard](../../crates/corsguard).
   `fetch()` result and Chromium's console message (from CDP `Log.entryAdded`).
   FormData boundaries are recorded with the random part as `x`s, so two runs
   produce the same bytes.
-- `oracle/package.json` + `package-lock.json` pin Playwright 1.63.0, which
-  pins Chromium 158.0.8127.88 (`ORACLE_CHROMIUM` in `scripts/oracle-pins.env`).
-  `CORSGUARD_BROWSER=shell` uses Playwright's headless shell instead of the full
-  Chromium build; the two records differ only in the browser's own
+- The browser is Chrome for Testing 158.0.8127.88 (`ORACLE_CHROMIUM` in
+  `scripts/oracle-pins.env`, which `make oracle-drift.corsguard` downloads and
+  checks), named by `ORACLE_CHROMIUM_PATH` and driven by Playwright 1.63.0
+  (`oracle/package.json` + `package-lock.json`). Without that variable
+  `run.mjs` starts the Chromium that Playwright downloads for itself, which is
+  another version. `CORSGUARD_BROWSER=shell` uses Playwright's headless shell
+  instead of the full build; the two records differ only in the browser's own
   `Sec-CH-UA` brand values (15 cases that set a `Sec-` header the browser
   replaces), never in a CORS decision.
 

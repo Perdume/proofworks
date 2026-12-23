@@ -23,6 +23,7 @@ pub mod csv;
 pub mod input;
 pub mod json;
 pub mod lin;
+mod page;
 pub mod pdf;
 pub mod report;
 pub mod view;

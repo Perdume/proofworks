@@ -1,0 +1,15 @@
+findings:
+format: json
+encoding: utf-8
+declared: -
+record path: result.policyList
+records: 2
+header: resultCode=200 resultMsg=성공적으로 데이터를 가지고 왔습니다. totalCount=2 pageNo=1 numOfRows=10
+lists: result.policyList (2)
+columns:
+  plcyNo	text (leading-zero)
+  plcyNm	text
+rows: 2
+| plcyNo	plcyNm
+| 0001	가 정책
+| 0002	나 정책

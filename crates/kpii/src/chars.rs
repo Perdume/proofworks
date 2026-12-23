@@ -101,62 +101,74 @@ pub(crate) fn digit_run(b: &[u8], hi: usize, mut i: usize) -> usize {
     i
 }
 
-/// Length of a dash at `i`: `-` or one of the Unicode dashes people paste
-/// (U+2010..U+2015, U+2212 minus, U+FE63, U+FF0D). 0 if none.
-#[inline]
-pub(crate) fn dash_len(b: &[u8], hi: usize, i: usize) -> usize {
-    if i >= hi {
-        return 0;
+/// What stands between two digit groups.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Gap {
+    /// Nothing that joins them.
+    None,
+    /// `-` or `--`, also with a line break after it.
+    Dash,
+    /// A dash with spaces around it.
+    SpacedDash,
+    /// One space.
+    Space,
+    /// `.`
+    Dot,
+    /// Several spaces, tabs, or a line break without a dash before it: two columns or lines.
+    Wide,
+}
+
+/// The gap at `i` and the digit after it: what it is and its length (0 without a digit there).
+pub(crate) fn gap(b: &[u8], hi: usize, i: usize) -> (Gap, usize) {
+    let run = |mut p: usize, max: usize| {
+        let m = hi.min(p + max);
+        while p < m && b[p] == b' ' {
+            p += 1;
+        }
+        p
+    };
+    let line_break = |p: usize| {
+        let p = if p < hi && b[p] == b'\r' { p + 1 } else { p };
+        (p < hi && b[p] == b'\n').then_some(p + 1)
+    };
+    if i >= hi || !matches!(b[i], b' ' | b'-' | b'.' | b'\t' | b'\r' | b'\n') {
+        return (Gap::None, 0);
     }
-    if b[i] == b'-' {
-        return 1;
+    if b[i] == b'.' {
+        return if is_digit(b, hi, i + 1) { (Gap::Dot, 1) } else { (Gap::None, 0) };
     }
-    if i + 3 <= hi && (b[i] == 0xE2 || b[i] == 0xEF) {
-        let c = decode(b, i).0;
-        if (0x2010..=0x2015).contains(&c) || c == 0x2212 || c == 0xFE63 || c == 0xFF0D {
-            return 3;
+    let p = run(i, 3);
+    if p < hi && b[p] == b'-' {
+        let d = if p + 1 < hi && b[p + 1] == b'-' { p + 2 } else { p + 1 };
+        let q = run(d, 3);
+        let (q, tight) = match line_break(q) {
+            Some(n) => (run(n, 16), true),
+            None => (q, q == d),
+        };
+        if is_digit(b, hi, q) {
+            return (if tight && p == i { Gap::Dash } else { Gap::SpacedDash }, q - i);
         }
     }
-    0
-}
-
-/// Length of the dash that ends at `i`, 0 if none.
-#[inline]
-pub(crate) fn dash_len_before(b: &[u8], lo: usize, i: usize) -> usize {
-    if i > lo && b[i - 1] == b'-' {
-        return 1;
+    if b[i] == b' ' && is_digit(b, hi, i + 1) {
+        return (Gap::Space, 1);
     }
-    if i >= lo + 3 && dash_len(b, i, i - 3) == 3 {
-        return 3;
+    let mut p = i;
+    let mut dash = false;
+    while p < hi && p - i < 32 {
+        match b[p] {
+            b' ' | b'\t' | b'\r' | b'\n' => p += 1,
+            b'-' if !dash => {
+                dash = true;
+                p += 1;
+            }
+            _ => break,
+        }
     }
-    0
-}
-
-/// Separator classes for digit groups.
-pub(crate) const DASH: u8 = 1;
-pub(crate) const SPACE: u8 = 2;
-pub(crate) const DOT: u8 = 4;
-
-/// Length of one group separator at `i` allowed by `set`, 0 if none.
-#[inline]
-pub(crate) fn sep_len(b: &[u8], hi: usize, i: usize, set: u8) -> usize {
-    if i >= hi {
-        return 0;
-    }
-    if set & SPACE != 0 && b[i] == b' ' {
-        return 1;
-    }
-    if set & DOT != 0 && b[i] == b'.' {
-        return 1;
-    }
-    if set & DASH != 0 {
-        return dash_len(b, hi, i);
-    }
-    0
+    if is_digit(b, hi, p) { (Gap::Wide, p - i) } else { (Gap::None, 0) }
 }
 
 /// Left edge of a number token: `i` does not continue a word or a longer
-/// number (`12-900101...`, `1.5`).
+/// number (`12-900101...`, `1.5`). A comma or a slash ends a number (`1,2`).
 pub(crate) fn left_ok(b: &[u8], lo: usize, i: usize) -> bool {
     if i <= lo {
         return true;
@@ -165,14 +177,7 @@ pub(crate) fn left_ok(b: &[u8], lo: usize, i: usize) -> bool {
     if is_word(p) || p == b'+' || p == b'@' {
         return false;
     }
-    if p == b'.' || p == b',' || p == b'/' {
-        return !(i >= lo + 2 && b[i - 2].is_ascii_digit());
-    }
-    let d = dash_len_before(b, lo, i);
-    if d > 0 {
-        return !(i >= lo + d + 1 && b[i - d - 1].is_ascii_digit());
-    }
-    true
+    !((p == b'.' || p == b'-') && i >= lo + 2 && b[i - 2].is_ascii_digit())
 }
 
 /// Right edge of a number token ending at `e`.
@@ -184,14 +189,7 @@ pub(crate) fn right_ok(b: &[u8], hi: usize, e: usize) -> bool {
     if is_word(c) || c == b'@' {
         return false;
     }
-    if c == b'.' || c == b',' || c == b'/' {
-        return !is_digit(b, hi, e + 1);
-    }
-    let d = dash_len(b, hi, e);
-    if d > 0 {
-        return !is_digit(b, hi, e + d);
-    }
-    true
+    !((c == b'.' || c == b'-') && is_digit(b, hi, e + 1))
 }
 
 /// Is `s` (UTF-8 bytes) equal to `t`?

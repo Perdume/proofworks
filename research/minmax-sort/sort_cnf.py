@@ -224,7 +224,7 @@ def build(n, g, ranks, table=None, rdepth=1):
                 add(d)
     if table:
         add_restrictions(n, g, ranks, rows, x, gates, table, rdepth, new, add)
-    meta = {"n": n, "g": g, "ranks": ranks, "rows": R, "l": l, "r": r, "t": t, "o": o}
+    meta = {"n": n, "g": g, "ranks": ranks, "rows": R, "l": l, "r": r, "t": t, "o": o, "x": x}
     return nv[0], clauses, meta
 
 

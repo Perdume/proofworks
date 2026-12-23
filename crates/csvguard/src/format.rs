@@ -3,13 +3,13 @@
 //! [`format`] is a writer for the portable profile: it quotes only where it must, writes LF
 //! (or CRLF) line breaks, and then runs [`check`] on its own output. It returns bytes only
 //! when the check passes, so the output is read as the given table by every modelled
-//! reader; a value no portable document can hold (a carriage return, a NUL, a field over
-//! Python's limit, ...) is an error that names the rule and the cell.
+//! reader; a value no portable document can hold (a carriage return, a field over Python's
+//! limit, ...) is an error that names the rule and the cell.
 //!
 //! The output is canonical: formatting the table that [`crate::parse`] reads from it gives
 //! the same bytes again.
 
-use crate::portable::{FIELD_LIMIT, Profile, Rule, Violation, check};
+use crate::portable::{FIELD_LIMIT, Profile, Rule, Violation, check, chunk_at_bom, chunk_in_blanks};
 use crate::writer::{needs_quotes, write_field};
 use alloc::vec::Vec;
 use core::fmt;
@@ -137,8 +137,9 @@ where
         if found.is_empty() {
             return Ok(out);
         }
-        // Only papaparse's delimiter guess can be helped by quoting more.
-        if found.iter().any(|v| v.rule != Rule::P01) {
+        // Quoting more helps against papaparse's delimiter guess, and moves the text after it
+        // away from where a data chunk of pandas starts.
+        if found.iter().any(|v| !matches!(v.rule, Rule::P01 | Rule::S02)) {
             return Err(FormatError::Violations(found));
         }
         last = found;
@@ -151,8 +152,6 @@ fn unportable(v: &[u8]) -> Option<Rule> {
     let Ok(s) = core::str::from_utf8(v) else { return Some(Rule::U01) };
     if v.contains(&b'\r') {
         Some(Rule::C01)
-    } else if v.contains(&0) {
-        Some(Rule::N01)
     } else if v.len() > FIELD_LIMIT && s.chars().count() > FIELD_LIMIT {
         Some(Rule::S01)
     } else {
@@ -166,6 +165,11 @@ fn must_quote(v: &[u8], row: usize, field: usize, width: usize, opts: FormatOpti
         || (width == 1 && v.iter().all(|&b| b == b' ' || b == b'\t'))
         || (opts.strict && v.is_empty())
         || (row == 0 && field == 0 && v.starts_with("\u{feff}".as_bytes()))
+}
+
+/// pandas would lose blanks or a U+FEFF of the value, written unquoted at byte `at`.
+fn cut_by_pandas(v: &[u8], row: usize, field: usize, at: usize) -> bool {
+    (field == 0 && chunk_in_blanks(v, at).is_some()) || (row == 0 && chunk_at_bom(v, at).is_some())
 }
 
 /// Quoting the value does not hand PHP's backslash escape a quote.
@@ -184,11 +188,12 @@ fn write<F: AsRef<[u8]>>(table: &[Vec<F>], width: usize, opts: FormatOptions, qu
             let v = row.get(j).map_or(empty, |v| v.as_ref());
             let quote = must_quote(v, i, j, width, opts)
                 || (can_quote(v)
-                    && match quoting {
-                        Quoting::Minimal => false,
-                        Quoting::Delimiters => v.iter().any(|b| b"\t|;\x1e\x1f".contains(b)),
-                        Quoting::All => true,
-                    });
+                    && (cut_by_pandas(v, i, j, out.len())
+                        || match quoting {
+                            Quoting::Minimal => false,
+                            Quoting::Delimiters => v.iter().any(|b| b"\t|;\x1e\x1f".contains(b)),
+                            Quoting::All => true,
+                        }));
             write_field(&mut out, v, quote);
         }
         if !(opts.strict && i + 1 == table.len()) {

@@ -215,7 +215,13 @@ Behaviour the corpus pins down, each reproduced by `datefmt compare`:
   time); glibc, Ruby and PHP drop them (`-0456`).
 - Python and PHP `%s` hand the wall-clock fields to glibc `mktime()` in the
   process zone, so they are off by the UTC offset (an hour less in DST); C
-  and Ruby print the true epoch.
+  and Ruby print the true epoch. For Europe/Dublin, which half of the year is
+  DST there (and in PHP's `I`) depends on how the tz database was built: the
+  winter in IANA's main form, the summer in the rearguard form of some
+  distributions. datefmt takes the summer.
+- .NET's en-GB long date (`D`, `f`, `F`) follows the system's ICU:
+  `Monday 29 December 2025` with ICU 74, `Monday, 29 December 2025` with ICU
+  78. datefmt prints the first.
 - ICU prints the text `null` for `OO`, `OOO` and other letter counts it has no
   format for; java.time and SimpleDateFormat reject them, date-fns prints
   `GMT+0`.
@@ -258,7 +264,7 @@ Behaviour the corpus pins down, each reproduced by `datefmt compare`:
 
 `make verify` (about 30 s): hygiene, wasm build, the corpus and API tests,
 CLI conformance. `make verify-full` adds the oracle re-run
-(`make oracle-drift.datefmt`: all fifteen libraries over every case, 45 files
+(`make oracle-drift.datefmt`: all fifteen libraries over every case, 32 files
 byte-identical; it needs go, the .NET SDK and a Docker daemon for PostgreSQL
 and MySQL), built-in zones vs system tzdata, and the case lists regenerated.
 See the Makefile for what each step needs.

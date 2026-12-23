@@ -24,8 +24,8 @@
 //! ```
 //!
 //! Main entry points: [`page`] (glyphs, segments, counts, optional paint
-//! log), [`lines`], [`plain`], [`tables`], and [`dump`] for the plain-text
-//! page format the CLI and the tests read.
+//! log), [`lines`], [`columns`], [`plain`], [`tables`], and [`dump`] for the
+//! plain-text page format the CLI and the tests read.
 #![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -33,6 +33,7 @@
 extern crate alloc;
 
 pub mod cmap;
+mod columns;
 pub mod dump;
 mod font;
 mod interp;
@@ -48,6 +49,7 @@ mod tables;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+pub use columns::columns;
 pub use layout::{lines, plain};
 pub use table::tables;
 
@@ -333,6 +335,10 @@ pub struct PageText {
     pub scanned: bool,
     /// Images drawn (XObjects and inline).
     pub images: u32,
+    /// The share of the page its images cover, 0..=1: their boxes cut to the clip boxes, layers
+    /// and strips counted once, to about 1/32 of a side. A scan with a line of text stamped on
+    /// it is not [`PageText::scanned`]; it is a page with a cover near 1 and few glyphs.
+    pub image_cover: f32,
     /// The paint log ([`Options::paint_log`]).
     pub paint: Vec<PaintOp>,
     /// The page's `/Rotate`, for reading order.
@@ -367,6 +373,15 @@ pub struct Line {
     /// For each character of `text`, its glyph number in
     /// [`PageText::glyphs`] (`u32::MAX` for an inserted space).
     pub chars: Vec<u32>,
+}
+
+/// Lines read to the end before those of the next part ([`columns`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Part {
+    /// The lines, top to bottom.
+    pub lines: Vec<Line>,
+    /// A column with another one beside it, not the full width of the page.
+    pub column: bool,
 }
 
 /// How [`tables`] finds tables.

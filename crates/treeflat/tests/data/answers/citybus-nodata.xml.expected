@@ -1,0 +1,11 @@
+findings:
+  low no-data line 0 x1: 결과가 0건이에요(결과 코드 4: 결과가 없습니다.)
+format: xml
+encoding: utf-8
+declared: UTF-8
+record path: -
+records: 0
+header: resultCode=4 resultMsg=결과가 없습니다. totalCount=- pageNo=- numOfRows=-
+columns:
+rows: 0
+| 

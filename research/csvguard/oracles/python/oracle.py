@@ -4,20 +4,28 @@
 
 STREAM is a sequence of documents, each `<byte length>\n<bytes>`. One JSON line per
 document: {"rows": [[field, ...], ...], "err": null | "kind"}. Fields are str, or null
-where pandas pads a short row. Documents are UTF-8.
+where pandas pads a short row (up to pandas 3.0; 3.1 pads with ""). Documents are UTF-8.
 
 python: csv.reader over the text as a file opened with newline='' (the documented way),
         default excel dialect; rows read before an error are kept.
 pandas: read_csv(header=None, dtype=str, keep_default_na=False, na_filter=False), C engine;
-        no rows on an error.
+        no rows on an error. The pandas that python/requirements.txt pins, which
+        oracles/build.sh installs into python/lib; any other pandas is refused.
 """
-import csv, io, json, sys
+import csv, io, json, os, sys
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 which = sys.argv[1]
 if which == "pandas":
     import warnings
     warnings.simplefilter("ignore")
+    sys.path.insert(0, os.path.join(HERE, "lib"))
     import pandas as pd
+    pin = [l.strip()[len("pandas=="):] for l in open(os.path.join(HERE, "requirements.txt"))
+           if l.startswith("pandas==")][0]
+    if pd.__version__ != pin:
+        sys.exit(f"oracle.py: pandas {pd.__version__} at {os.path.dirname(pd.__file__)}, "
+                 f"but requirements.txt pins {pin}: run oracles/build.sh")
 
 
 def docs(data):

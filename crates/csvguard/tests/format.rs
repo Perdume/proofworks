@@ -7,11 +7,32 @@
 //! * formatting what they parse to gives the same bytes again.
 //!
 //! When it refuses, the reason must hold: the named value really holds what the rule
-//! forbids.
+//! forbids. The same for tables that are awkward where a data chunk of pandas starts.
 mod support;
 
+use csvguard::portable::PANDAS_CHUNK;
+use csvguard::writer::needs_quotes;
 use csvguard::{Dialect, FormatError, FormatOptions, Profile, Rule, check, format, lint, parse};
-use support::corpus::{Rng, value};
+use std::thread;
+use support::corpus::{Rng, chunk_doc, value};
+
+/// `out`, what `format` wrote for `rows`, passes the check, is read as `rows` by every model
+/// and formats to itself. `name` is the table for a message.
+fn reads_back(name: &dyn std::fmt::Debug, rows: &[Vec<String>], opts: FormatOptions, out: &[u8]) {
+    let profile = Profile { strict: opts.strict };
+    assert_eq!(check(out, profile), [], "{name:?} {opts:?}");
+    let report = lint(out, profile);
+    assert!(report.table == rows, "{name:?} {opts:?}: another table");
+    for rr in &report.readers {
+        assert!(
+            rr.difference.is_none(),
+            "{name:?} {opts:?}: {} {}",
+            rr.dialect.id(),
+            rr.difference.as_ref().unwrap()
+        );
+    }
+    assert!(format(parse(out).rows(), opts).unwrap() == out, "{name:?} {opts:?}: not canonical");
+}
 
 #[test]
 fn formatted_tables_read_back_everywhere() {
@@ -26,7 +47,7 @@ fn formatted_tables_read_back_everywhere() {
                     .map(|_| {
                         let v = if r.chance(70) { value(&mut r) } else { String::from("v") };
                         // Values no portable document holds, in a quarter of the tables only.
-                        if i % 4 == 0 { v } else { v.replace(['\r', '\0'], "").replace("\\\"", "\"") }
+                        if i % 4 == 0 { v } else { v.replace('\r', "").replace("\\\"", "\"") }
                     })
                     .collect()
             })
@@ -35,20 +56,7 @@ fn formatted_tables_read_back_everywhere() {
         match format(&rows, opts) {
             Ok(out) => {
                 ok += 1;
-                let profile = Profile { strict: opts.strict };
-                assert!(check(&out, profile).is_empty(), "{rows:?}: {:?}", String::from_utf8_lossy(&out));
-                let report = lint(&out, profile);
-                assert_eq!(report.table, rows);
-                for rr in &report.readers {
-                    assert!(
-                        rr.difference.is_none(),
-                        "{rows:?} {opts:?}: {} {}",
-                        rr.dialect.id(),
-                        rr.difference.as_ref().unwrap()
-                    );
-                }
-                let again = format(parse(&out).rows(), opts).unwrap();
-                assert_eq!(again, out, "not canonical");
+                reads_back(&rows, &rows, opts, &out);
             }
             Err(e) => {
                 refused += 1;
@@ -57,7 +65,6 @@ fn formatted_tables_read_back_everywhere() {
                         let v = &rows[*row][*field];
                         let holds = match rule {
                             Rule::C01 => v.contains('\r'),
-                            Rule::N01 => v.contains('\0'),
                             Rule::X01 => v.contains("\\\"") || v.ends_with('\\'),
                             _ => false,
                         };
@@ -79,6 +86,57 @@ fn formatted_tables_read_back_everywhere() {
     }
     println!("format: {ok} random tables written and read back by all eight models, {refused} refused {reasons:?}");
     assert!(ok > 10_000);
+}
+
+/// Formats random table `i` of those that are awkward where a data chunk of pandas starts, and
+/// returns how many values are in quotes only for that (S02); `None` if it is refused.
+fn chunk_table(i: u64) -> Option<usize> {
+    let doc = chunk_doc(&mut Rng::new(0xF0C4 + i));
+    let text = |v: std::borrow::Cow<[u8]>| String::from_utf8(v.into_owned()).unwrap();
+    let rows = parse(doc.as_bytes()).rows();
+    let rows: Vec<Vec<String>> = rows.into_iter().map(|r| r.into_iter().map(text).collect()).collect();
+    let strict = rows[0].len() > 1 && !doc.ends_with('\n');
+    let opts = FormatOptions { strict, crlf: doc.contains("\r\n"), pad: false };
+    let out = match format(&rows, opts) {
+        Ok(out) => out,
+        // As in the small tables: no quotes help against a line break in the first CRLF record.
+        Err(FormatError::Violations(v)) if v.iter().all(|v| v.rule == Rule::L02) => return None,
+        Err(e) => panic!("chunk table {i}: {e}"),
+    };
+    reads_back(&format_args!("chunk table {i}"), &rows, opts, &out);
+    let written = parse(&out);
+    let quoted = written.records.iter().flat_map(|r| &r.fields).filter(|f| {
+        let v = f.value(&out);
+        let blank = v.iter().all(|&b| b == b' ' || b == b'\t');
+        f.quoted && !needs_quotes(&v) && !(blank && (rows[0].len() == 1 || v.is_empty()))
+    });
+    Some(quoted.count())
+}
+
+#[test]
+fn formatted_tables_read_back_at_chunk_boundaries() {
+    let part = |part: u64| (part * 16..part * 16 + 16).filter_map(chunk_table).collect::<Vec<_>>();
+    let quoted: Vec<usize> = thread::scope(|s| {
+        let parts: Vec<_> = (0..4).map(|i| s.spawn(move || part(i))).collect();
+        parts.into_iter().flat_map(|part| part.join().unwrap()).collect()
+    });
+    let (n, some) = (quoted.len(), quoted.iter().filter(|&&n| n > 0).count());
+    println!("format: {n} tables read back by all eight models at chunk boundaries, {some} with quotes for that");
+    assert!(n > 50 && some >= 5);
+
+    // One line in 40,000 needs quotes: pandas would lose the first of its blanks.
+    let opts = FormatOptions::default();
+    let out = String::from_utf8(format(vec![["   a", "b"]; 40_000], opts).unwrap()).unwrap();
+    assert_eq!(out, format!("{0}\"   a\",b\n{1}", "   a,b\n".repeat(37_449), "   a,b\n".repeat(2_550)));
+    // Where PHP does not let the value be quoted, quotes before it move it.
+    let mut rows = vec![vec!["   a".to_string(), "b".to_string()]; 40_000];
+    rows[37_449][0] = "   C:\\".into();
+    let out = format(&rows, opts).unwrap();
+    reads_back(&"a path at the boundary", &rows, opts, &out);
+    // A U+FEFF in the first value that quotes cannot move: refused.
+    let text = "한".repeat(PANDAS_CHUNK / 3);
+    let refused = format([[format!("{},ab\u{feff}", &text[3..]), "b".into()]], opts);
+    assert!(matches!(refused, Err(FormatError::Violations(v)) if v[0].rule == Rule::S02));
 }
 
 #[test]

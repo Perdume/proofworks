@@ -19,6 +19,8 @@ pub const ORACLE: &[(&str, &[u8], bool)] = &[
     ("trailing_data", b"{\"a\": 1}x", false),
     ("bom_prefix", b"\xef\xbb\xbf{\"a\": 1}", false),
     ("neg_zero", b"{\"n\": -0}", true),
+    ("neg_zero_frac", b"{\"n\": -0.0}", false),
+    ("neg_zero_exp", b"{\"n\": -0e5}", false),
     ("frac_precision", b"{\"n\": 0.1}", false),
     ("deep_frac", b"{\"n\": 1.0000000000000002}", false),
     ("empty_doc", b"", false),

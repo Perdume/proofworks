@@ -72,7 +72,7 @@ Parsers do not agree on where this URL points.
 
 - `scan`: 저장소의 Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정 파일을 git이 보는 대로 훑어, 프로그램마다 다르게 읽는 줄을 보고 (7종). 값은 보고서에 나오지 않고, CI용 출력(`--format github`, `--format sarif`)이 있다
 - `check`: URL, 호스트·IP, 도메인(IDNA), 쿼리 문자열, 쿠키, Content-Type, data: URL, base64, hex, percent, 정수, 실수, JSON, 컨테이너 이미지, 버전 문자열, 이메일 주소를 실제 파서들이 어떻게 읽는지 비교 (16종)
-- `canon`: 모두가 똑같이 읽는 정규 표기(JSON, URL, IP, CIDR, 이미지 참조)
+- `canon`: 모두가 똑같이 읽는 정규 표기(JSON, URL, IP, CIDR, 이미지 참조, 이메일 주소)
 - `encode` / `decode` / `hash` / `sh`: 레퍼런스와 바이트 단위로 같은 코덱·체크섬·셸 단어 처리
 - `mcp`: 같은 검사와 아래 devfacts 도구 전부를 MCP 서버 하나로 제공한다. `claude mcp add proofkit -- proofkit mcp` 한 줄이면 Claude Code가 파서 동작, git·GitHub·cron·npm·Kubernetes·CORS 동작을 추측하지 않고 물어본다. 파일은 프로젝트 루트 아래만 읽고, 파일을 쓰거나 네트워크에 연결하는 도구는 없다
 - `--json`, `--lines`, `--fail-on`, 종료 코드 0/1/2로 스크립트와 CI에서 바로 쓴다
@@ -306,6 +306,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [kmask](crates/kmask) | **개인정보 가리개**: AI·외주에 넘기기 전 글과 CSV에서 개인정보를 가리고 받은 답을 되돌리는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/kmask/dist/kmask.html)) + CLI. 옛 한글(CP949)·UTF-16 파일도 읽음 |
 | [ooxmlscan](crates/ooxmlscan) | 엑셀(.xlsx)의 숨은 곳 41종(숨긴·아주 숨긴 시트, 숨긴 행·열, `;;;` 서식, 흰 글씨, 메모, 피벗 캐시, 외부 링크 값, 문서 속성, 사진 GPS 등)을 찾아 글 조각으로 내주고 지운 사본·가린 사본을 만드는 엔진. expat과 5만 문서 일치하는 XML 토크나이저 |
 | [sendcheck](crates/sendcheck) | **보내기 전 점검** 제품: 엑셀 파일의 숨은 곳마다 개인정보가 몇 건인지 세고, 지우고 가린 사본을 만든 뒤 다시 점검한다. CLI + WASM, 브라우저 앱 [apps/sendcheck](apps/sendcheck) |
+| [mailmerge](crates/mailmerge) | **문구 만들기**: 엑셀 명단으로 사람마다 이름을 넣은 단체 문자·메일 문구를 만든다. `{이름}이/가`처럼 쓴 조사를 이름의 받침(숫자는 읽는 소리, 대문자는 글자 이름)에 맞춰 고르고, EUC-KR 바이트로 단문(90)·장문(2,000)을 판정하고, 이모지·KS X 1001 밖 글자·빈 칸·휴대폰이 아닌 번호·앞의 0이 지워진 번호·잘못 쓴 메일 주소·두 번 받는 사람을 찾는다. CLI + WASM, 브라우저 앱 [apps/mailmerge](apps/mailmerge) |
 | [hanenc](crates/hanenc) | 한국어 글자 저장 방식 엔진: UTF-8·UTF-16·CP949 판별(이유와 확신도 포함), WHATWG euc-kr과 다이제스트 일치하는 CP949 코덱(못 담는 글자 보고), Unicode 17 NFC/NFD/NFKC/NFKD, 윈도우 파일 이름 검사 |
 | [zipkit](crates/zipkit) | 압축파일(ZIP) 엔진: 읽기(ZIP64, 데이터 디스크립터, 유니코드 경로 필드), 데이터를 건드리지 않고 이름만 다시 쓰기, 쓰기, DEFLATE 압축·풀기. 겹치는 항목(zip 폭탄 모양)은 거부. `no_std`·wasm |
 | [zipfix](crates/zipfix) | **압축파일 이름 고치기**: 맥과 윈도우를 오가며 깨진 ZIP 속 한글 이름(자소 분리, CP949)과 `__MACOSX` 찌꺼기를 안의 데이터는 건드리지 않고 고치는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/zipfix/dist/zipfix.html)) + CLI |
@@ -314,14 +315,17 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [xlslegacy](crates/xlslegacy) | 옛 엑셀(.xls) 판독 엔진: 은행·학교·관공서가 주는 세 종류(엑셀 97-2003·5.0/95 BIFF, HTML 위장 .xls, 엑셀 2003 XML)를 [xlsxread](crates/xlsxread)와 같은 표로 읽음. 수식과 캐시 값, 날짜 서식, 병합 칸, euc-kr. 암호 걸린 파일은 알아보고 알림. `no_std`·wasm |
 | [mdparse](crates/mdparse) | AI 답변 마크다운을 Word·HWP용 문서 모델(문단, 굵게·기울임 런, 목록, 표, 각주, 수식)로 읽는 CommonMark 0.31.2 + GFM 파서. 공식 예제 652/652·672/672 바이트 일치, `**"인용"**을` 같은 한국어 강조는 CJK 개정안 레퍼런스와 4,028건 일치, 병적 입력 선형 시간 |
 | [csvfix](crates/csvfix) | **CSV 엑셀 깨짐 고치기**: CSV를 엑셀에서 열면 깨지는 한글, 사라지는 0, 15자리 넘는 번호, 날짜로 바뀌는 값을 칸마다 미리 보여 주고, 값이 그대로 남는 .xlsx나 엑셀용·옛 프로그램용(CP949)·웹용 CSV로 바꾸는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/csvfix/dist/csvfix.html)) + CLI |
+| [depositmatch](crates/depositmatch) | **입금 대조**: 통장 거래내역(은행에서 받은 .xls·.xlsx·CSV)과 명단을 맞춰 입금마다 누구 몫인지 이유와 함께 짝 짓고(보호자 이름, 형제가 한 번에 낸 돈, 나눠 낸 돈, 두세 달 치), 같은 이름·`하은맘`·`외1`처럼 애매한 입금은 후보와 추천을 보여 주고 버튼으로 정하게 하며, 안 낸 사람·결과 엑셀·입금자명을 기억한 명단을 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/depositmatch/dist/depositmatch.html)) + CLI |
 | [docxwrite](crates/docxwrite) | 워드(.docx) 작성기: 제목은 Word 내장 "제목 1~6"(탐색 창·목차), 9단계 목록은 `numbering.xml`(1. 가. 1)), 표·인용·코드·링크, 한글 글꼴(맑은 고딕, eastAsia) 기본, 보고서·공문 양식. 무작위 문서 2,000개를 LibreOffice가 같은 구조로 읽고 ECMA-376 스키마 통과. `hwpxwrite`와 같은 문서 모델·JSON |
 | [hwpxwrite](crates/hwpxwrite) | 한글(.hwpx) 작성기: 제목은 한글 "개요 1~6"(개요 보기·차례), 10단계 문단 번호(1. 가. 1) 가) (1) (가) ① ㉮), 표(머리 행 반복)·인용·코드·링크, 함초롬바탕·함초롬돋움 기본, 보고서·공문(휴먼명조, 공문 여백) 양식. 무작위 문서 1,000개를 python-hwpx 7.3.1이 OWPML 스키마·열기 안전 검사 통과로 같게 읽음. `docxwrite`와 같은 문서 모델·JSON |
 | [aidoc](crates/aidoc) | **AI 답변을 한글·워드 문서로**: ChatGPT·Claude·Gemini 답변(마크다운이나 웹 화면 복사)을 붙여넣으면 `**`·`#`·`|---|` 없이 제목·목록·표·코드가 살아 있는 .hwpx와 .docx로. 기본·보고서(1. 가. 1) 제목 번호)·공문(항목 기호, 붙임, 끝., 날짜·금액 표기) 양식, 기호 없는 깨끗한 글 복사. 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/aidoc/dist/aidoc.html)) + CLI. `mdparse`·`docxwrite`·`hwpxwrite`·`gongmun`·`zipkit` 묶음 |
 | [doctext](crates/doctext) | 문서 본문 추출 엔진: 워드(.docx)·한글(.hwpx)·ODT·TXT에서 문단과 제목 수준, 보이는 그대로의 목록 번호(`제1조`, `1.`, `가.`, `①`), 표(병합 칸 격자 유지), 각주·미주, 머리말·꼬리말을 따로, 변경 내용 추적은 반영·거부·둘 다 표시로, 숨은 글은 표시해 꺼냄. 옛 .hwp·.doc는 알아보고 HWPX·DOCX로 저장하라고 안내. LibreOffice가 저장한 무작위 문서 500개와 python-hwpx 문서 500개에서 원본 모델과 차이 0 |
 | [secretmask](crates/secretmask) | **비밀 키 가리개**: 로그·설정을 AI·이슈·메신저에 붙이기 전 API 키·토큰·비밀번호·개인 키를 가리고 받은 답을 되돌리는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/secretmask/dist/secretmask.html)) + CLI(`--check`로 pre-commit·CI). 엔진 [secretscan](crates/secretscan)이 검증 숫자·키 수식으로 진짜형과 문서 예시를 가름, `--pii`로 한국 개인정보(kpii)도 |
+| [pwko](crates/pwko) | 한국 사용자에 맞춘 **비밀번호 강도 검사** 엔진: 맞히는 데 드는 시도 횟수와 0~4점(zxcvbn 방식)에 영문 자판으로 친 한글(`dkssud` = 안녕), 한글·로마자 이름과 낱말, 한국식 생년월일·전화·주민등록번호 모양, 자판 따라 치기를 더해 무엇이 쉬운지 한국어로 설명. 유출 비밀번호 목록은 쓰지 않음. `no_std`, 의존성 0. 같은 낱말 목록의 zxcvbn 4.5.0과 2,062개 점수 일치, 두벌식 풀이는 파이썬 2차 구현과 11,172음절 일치. [데모 화면](apps/pwko)([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/pwko/dist/pwko.html), [WASM](crates/pwko-demo)) |
 | [secretscan](crates/secretscan) | 비밀값 탐지·가리기 엔진: API 키와 토큰(GitHub·npm·PyPI·Slack·AWS 등), JWT, 개인 키, URL과 설정 속 비밀번호를 찾고, 검증 숫자와 키 수식으로 진짜 형식과 문서 예시를 가름. 일부·전체·되돌릴 수 있는 가리기 |
 | [kakaolog](crates/kakaolog) | 카카오톡 대화 내보내기 판독 엔진: PC·안드로이드·아이폰 `.txt`(한국어·영어)와 PC·맥 `.csv`를 메시지 표(시각·보낸 사람·종류·글·원래 줄 번호)로 읽는다. 형식은 출처 달린 데이터 표([SPEC.md](crates/kakaolog/SPEC.md)), 메시지 안에 붙여 넣은 대화 줄은 고르지 않고 의심 표시(재현율: 한 줄 인용 99%, 묶음 99%) |
 | [sheetmerge](crates/sheetmerge) | **엑셀 합치기**: 지점·반·월별 엑셀·CSV 수십 개(압축파일도)를 한 표로. 제목 줄 밑 머리글 찾기, 순서·이름이 다른 열 맞추기(`금액(원)`=`금액`, `연락처`↔`전화번호`는 물어봄), 합계·빈 줄·중복 빼기, 출처 열, 0과 긴 번호를 지키는 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetmerge/dist/sheetmerge.html)) + CLI |
+| [apidata](crates/apidata) | **공공데이터 엑셀로**: 공공데이터포털 같은 오픈API에서 받은 JSON·XML 응답(쪽별로 받은 여러 파일, EUC-KR·UTF-16도)을 한 표로. 목록(`item`) 찾기, 묶인 값은 `place.addr.road` 같은 열로, 배열은 열마다·한 칸에·줄마다, 코드와 앞의 0·긴 번호는 글자로 숫자는 숫자로, 인증키·호출 한도 같은 API 오류 코드와 받다 만 쪽을 쉬운 말로 알려 주고 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/apidata/dist/apidata.html)) + CLI |
 | [tablediff](crates/tablediff) | 표 비교·합치기 엔진: 키 열 추천, 키나 순서로 짝지은 줄 차이와 바뀐 칸, 중복·빈 키, 옮긴 줄, 여러 표의 머리글 맞추기, 중복을 뺀 합치기. `no_std`·wasm |
 | [satkit](crates/satkit) | SAT·MaxSAT 풀이 엔진: 브라우저에서도 도는 CDCL 풀이기, 부딪치는 조건 골라내기, DRAT 증명 출력과 검사기, 개수·가중치 조건 변환, 가중 MaxSAT. 자리 배치와 시험 감독 배정이 씀. `no_std` |
 | [rostermodel](crates/rostermodel) | 근무표 조건 엔진: 필요 인원·경력자·금지 순서·연속 제한·휴무 수·요청·공정성을 가중 MaxSAT 식으로 바꾸고, 풀이를 근무표로 되돌리고, 어긴 조건을 말로 설명(`5일 D: 1명 부족 (필요 5명, 배정 4명)`). [dutyroster](crates/dutyroster)의 엔진. `no_std`·wasm |
@@ -331,25 +335,31 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [panelassign](crates/panelassign) | **위원 배정·상담 시간 배정**: 지원자마다 심사위원 r명을 같은 소속·신고한 이해충돌은 빼고, 위원 정원을 지키며, 분야가 맞는 위원으로 채우는 배정(빈 자리 최소 → 분야 안 맞는 배정 최소 → 점수 합 최대 → 부담 고르게)을 최소 비용 흐름으로 찾고 최적성 증명서를 붙이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/panelassign/dist/panelassign.html)) + CLI. 못 채운 자리는 "제척 n명, 정원 찬 위원 n명"으로 이유를 대고, 손 배정(앞에서부터)과 한 줄 비교. 상담·면접 시간 배정(1~3지망이나 구글 설문 체크박스, 배정 못 받는 사람 최소·1지망 최대), 안내 문구. 증명서 시트가 든 엑셀과 위원별 명단 .hwpx. [choicealloc](crates/choicealloc) 엔진 |
 | [clubassign](crates/clubassign) | **동아리·방과후·선택과목 희망 배정**: 구글 설문지·네이버 폼 내보내기(그리드 "희망 동아리 [1지망]" 열, CP949 CSV, 엑셀)와 정원을 넣으면 "미배정 최소" 또는 "1지망 최대" 정책의 가장 좋은 배정을 [choicealloc](crates/choicealloc) 최소 비용 흐름으로 찾아 학교 방식(1지망 추첨 후 남은 자리, 추첨 순서대로 고르기)과 막대로 나란히 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/clubassign/dist/clubassign.html)) + CLI. P31 600명에서 미배정 2명(흔한 방식은 추첨 20번 평균 72명). 철자 실수 묶기, 고정 배정·작년 동아리 제외·학년 우선, 공개 시드 추첨([drawproof](crates/drawproof)), 증명서 시트가 든 엑셀·동아리별 명단 .hwpx·CSV, 받은 엑셀을 다시 넣어 "최선"/"바뀐 결과" 확인 |
 | [fairdraw](crates/fairdraw) | **공정한 추첨기**: 경품·주차·동호수·발표 순서·조 편성 추첨을 아무도 미리 정할 수 없고 누구나 다시 확인하게. 약속 번호를 먼저 공지하고, 추첨일 로또 번호와 주최자의 비밀을 섞어 뽑고, 검증 기록을 이 파일 하나에 붙이면 같은 결과인지·약속과 같은지 확인하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/fairdraw/dist/fairdraw.html)) + CLI. 엑셀 명단, 전화번호 뒤 4자리, 등수별·대기 순번. [drawproof](crates/drawproof) 엔진 |
+| [labelprint](crates/labelprint) | **주소 라벨·봉투 인쇄**: 엑셀 주소록(.xlsx·.xls·CSV·붙여넣기)을 시중 A4 라벨지(8-65칸)나 규격 봉투·대봉투에 칸 맞춰 찍는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/labelprint/dist/labelprint.html)) + CLI. 인쇄 전에 옛 6자리·앞자리 0이 빠진·시·도가 다른 우편번호, 군위군·전남광주통합특별시·인천 영종·검단 같은 바뀐 지역, 같은 분 두 번을 행 번호로 알림. 시작 칸, 우편번호 순서, 인쇄 위치 맞추기, 자로 잰 라벨지. 인쇄한 PDF에서 글자가 칸 안, 정한 자리 1 mm 안인지 검증 |
 | [drawproof](crates/drawproof) | 검증 가능한 추첨 엔진: 비밀과 명단을 먼저 약속하고, 나중에 정해지는 공개 값을 섞어 치우침 없이 뽑고(SHA-256), 누구나 다시 확인할 수 있는 글 기록을 남김. `no_std` |
 | [img2pdf](crates/img2pdf) | **사진을 PDF로**: 서류 사진·스캔·캡처 여러 장을 PDF 하나로. JPEG은 그림 데이터를 한 바이트도 바꾸지 않고 넣고(화질 손실 0), 휴대폰 EXIF 방향대로 바로 세우고, 위치정보·촬영 정보는 빼고, 용량 상한을 주면 그 안으로 줄이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/img2pdf/dist/img2pdf.html)) + CLI. 자르기·비스듬한 문서 펴기, pypdf·poppler로 검증 |
 | [gongmun](crates/gongmun) | 공문서 표기 점검·자동 수정 엔진: 날짜 `2026. 12. 9.`·틀린 요일, 24시각제 시각, 금액 `금113,560원(금일십일만삼천오백육십원)`과 한글 불일치, 항목 기호 1.→가.→1)→가)→(1)→(가)→①→㉮, `끝.`·붙임, 쌍점·쉼표·괄호와 괄호 뒤 조사, 맞춤법·띄어쓰기·다듬은 말·극존칭. 규칙마다 2025 행정업무운영 편람 쪽수 |
 | [hangulkit](crates/hangulkit) | 한글 처리 엔진(es-hangul 2.4.0과 같은 결과): 자모 분해·조합, 초성 검색(`ㄱㅅ`→`검색`), 받침, 조사(`URL`+으로/로→`URL로`), 숫자·금액 읽기와 되읽기, 공문서 금액 `금113,560원(금일십일만삼천오백육십원)`, 표준 발음, 로마자 표기, 두벌식 자판 변환. es-hangul 자체 테스트 965건·무작위 9,000건 차분 일치, 로마자 표기법 공식 예시 94건 대조, [C 헤더·WASM·JS 래퍼](crates/hangulkit-ffi) |
 | [dutyroster](crates/dutyroster) | **근무표 짜기**: 병동 3교대·2교대·당직 근무표를 조건(필요 인원, 경력자, 금지 순서, 연속 제한, 휴무 수, 요청, 공정성)을 [rostermodel](crates/rostermodel) 규칙으로 바꿔 MaxSAT([satkit](crates/satkit))으로 짜고, 사람이 모자라면 부족한 자리를 알려 주며, 손으로 고친 칸을 다시 점검하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/dutyroster/dist/dutyroster.html)) + CLI |
+| [icskit](crates/icskit) | **달력 파일(.ics)** 엔진: 구글·애플·삼성·아웃룩·네이버 달력이 똑같이 가져가는 .ics 작성(한글 글자를 자르지 않는 75바이트 줄 접기, 서울 시간대 정의, 하루 종일 일정의 끝 날짜, 다시 가져와도 겹치지 않는 UID, 알림), 아무 .ics 판독, 앱이 거부하거나 일정이 빠지고 겹치고 시각이 밀리고 한글이 깨질 곳 28가지를 한국어로 알림. `no_std`, 의존성 0. 파이썬 icalendar 7.3.3과 같은 판독(기록 일정 130개, 두 작성기의 새 달력 600개) |
 | [gongmunapp](crates/gongmunapp) | **공문서 점검기**: 공문 본문을 붙여 넣으면 편람 표기 위반마다 밑줄과 이유·근거 쪽수를 보여 주고, 하나씩·종류별·전부 고쳐 처음 글과 비교한 뒤 복사하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/gongmun/dist/gongmun.html)) + CLI. 금액 한글 변환, 날짜·시각 변환, 민원 문서 모드 |
 | [neiscount](crates/neiscount) | 학교생활기록부 글자수 엔진: 나이스 바이트(기재요령 각주대로 한글 3·영문·숫자 1·엔터 1), 학교급·학년도별 영역 한도(2024 고, 2025·2026 초·중·고), 한도에 맞춰 문장 끝에서 자르기, 기재요령이 금지한 표현 16개 범주(공인어학시험·교외대회·대학명·부모 직업 등)를 근거 쪽수와 함께 찾음. 규칙은 학년도별 데이터 파일 |
 | [saenggibu](crates/saenggibu) | **생기부 점검기**: 학교생활기록부 문장의 나이스 바이트를 영역 한도와 비교하고 기재요령이 금지한 표현에 밑줄과 근거 쪽수를 다는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/saenggibu/dist/saenggibu.html)) + CLI. 한도에 맞춰 문장 끝에서 자르기, 반 전체 엑셀·CSV를 점검해 문제 칸을 칠하고 메모를 단 결과 엑셀. 규칙은 학년도마다 바뀌므로 화면의 학년도를 확인 |
+| [vcardkit](crates/vcardkit) | 연락처 파일(.vcf) 엔진: 엑셀 표(이름·휴대폰·이메일·소속·생일·그룹 칸, 한글·영어 제목)에서 아이폰·안드로이드·구글·네이버가 똑같이 가져가는 vCard 3.0(옛 휴대폰·아웃룩용 2.1, 4.0도)을 쓰고(75바이트 줄 접기와 2.1 QUOTED-PRINTABLE이 한글 글자를 자르지 않음: 11,172자 × 75자리 전수, 남궁·제갈 같은 두 글자 성, 전화번호 한 형식, 같은 입력은 같은 바이트·같은 UID), 애플·구글·삼성·아웃룩이 내보낸 .vcf와 UTF-16 파일을 읽고, 휴대폰이 거부하거나 연락처가 빠지거나 겹치거나 한글이 깨질 곳 30가지를 한국어로 알려 줌. Python vobject 0.9.12와 연락처 119개 일치. `no_std`·wasm |
 | [fname](crates/fname) | 파일 이름 규칙 엔진: 윈도우·맥·리눅스·OneDrive가 받지 않는 이름(예약어 `CON.txt`, 끝의 `.`, 금지 문자, 길이)을 출처 단 표로 검사, 찾아 바꾸기(`*`·`?`)·번호·날짜·복사 흔적 지우기·명단 틀 `{학번}_{이름}` 규칙 줄, 한국어 이름 명단 짝짓기(가장 긴 일치, 경계, 동명이인은 "확인 필요"), 겹치지 않고 순환(a→b, b→a)도 임시 이름으로 푸는 바꾸기 계획과 정확한 되돌리기. 이름을 직접 바꾸지는 않음 |
 | [renamer](crates/renamer) | **파일 이름 일괄 정리**: 걷은 과제·사진·스캔 서류의 이름을 규칙 줄(복사본 표시 지우기, 찾아 바꾸기, 번호, 찍은 날짜, 공백 정리), 엑셀 대응표(옛 이름 → 새 이름), 명단 틀(`{학번}_{이름}_{과제}`, 엑셀 명렬표에서)대로 한꺼번에 바꾸고, 미리 보기에서 겹침·명단에 없음·확인 필요·과제를 안 낸 사람을 짚는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/renamer/dist/renamer.html)) + CLI. 크롬·엣지는 고른 폴더에서 바로 바꾸고(맞바꾸기는 임시 이름을 거침) 되돌리기 목록(.csv)으로 되돌림, 다른 브라우저는 이름 바꾼 사본 zip. 엔진 fname·xlsxread·jpegmeta·zipkit·hanenc, 앱 경로 계획이 fname과 같음을 확인 |
 | [sheetmap](crates/sheetmap) | **양식 변환 규칙** 엔진: 주문서를 택배·마켓 업로드 양식으로 바꾸는 레시피(버전 있는 JSON: 출력 열마다 단계, 취소 줄 빼기·한 칸 여러 상품 펼치기·중복 빼기·정렬). 전화(+82·빠진 0·전각)·우편번호 5자리·날짜(오전/오후·엑셀 일련번호)·숫자 정리, 못 고친 값은 그대로 두고 알림, 레시피를 한국어로 설명. 파이썬 2차 구현과 400만 입력 일치 |
 | [sheetform](crates/sheetform) | **양식 변환기**: 쇼핑몰 주문서를 택배사 업로드 양식으로, 직원 명단을 다른 시스템 양식으로 바꾸는 규칙을 한 번 만들어 두고 다시 쓰는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetform/dist/sheetform.html)) + CLI. [sheetmap](crates/sheetmap) 엔진 |
+| [treeflat](crates/treeflat) | **JSON·XML을 표로 펼치기** 엔진: 공공데이터포털(data.go.kr)·서울 열린데이터광장·odcloud API 응답에서 기록 목록을 찾아 한 기록 = 한 줄, 아래 경로 = 열로 펼침. 숫자·글자를 쓰인 그대로 두고(`00123`, `"    82,500"`) 열마다 숫자/글자(이유: 코드처럼 보임·섞임 등)를 판정, 배열은 번호·한 칸에 합치기·줄로 펼치기, 여러 페이지 합치기, API 오류 코드를 한국어로 설명. 자체 JSON·XML 판독기(의존성 0). 파이썬 2차 구현과 같은 표, 배열 없는 JSON은 pandas `json_normalize`와도 같은 칸 |
 | [stampcut](crates/stampcut) | **도장·서명 배경 제거**: 스캔·휴대폰 사진의 도장·서명에서 종이와 그림자를 지우고 잉크만 남겨, 정한 mm·DPI(PNG `pHYs` 기록)의 투명 PNG로 만드는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/stampcut/dist/stampcut.html)) + CLI. 잉크 색 고르기·통일, 회전·자르기, 여러 장 ZIP. 받은 파일이 엔진 결과와 바이트 단위로 같음 |
 | [inkmask](crates/inkmask) | 도장·서명의 **잉크만 남기는** 엔진: 그림자와 조명 기울기를 걷어 내고 잉크 색을 찾아 종이를 투명하게. 정수 연산만 써서 네이티브와 wasm의 결과가 바이트 단위로 같음. `no_std`·wasm |
 | [wdiff](crates/wdiff) | 한국어 문서 비교 엔진: 계약서·규정 두 판에서 바뀐 곳을 어절·글자 단위로 짚고(`30일 → 60일`, `9,400,000원 → 9,900,000원`) 금액·날짜·기간·비율·조항 번호 변경을 따로 표시. 문단 patience 정렬 → 어절 Myers → 글자 차이, 옮긴 문단(번호 바뀐 조항 포함), 띄어쓰기·숫자 표기만 바뀐 곳 거르기. 100쪽 25 ms |
 | [simdoc](crates/simdoc) | 여러 글 사이 **같은 구간 찾기** 엔진: 모든 글 쌍에서 겹치는 구간을 원문 위치로 돌려줌(위노잉, MOSS 방식). 띄어쓰기·문장 부호·대소문자가 달라도 19자 이상 겹치면 반드시 찾고, 과제 안내문처럼 모두에게 있는 글은 뺌. `no_std`·wasm |
+| [copycheck](crates/copycheck) | **과제 서로 베낀 곳 찾기**: 학생 과제 수십 편(한글 .hwp·.hwpx, 워드 .docx, ODT, PDF, TXT를 섞어도 되고, 폴더나 학습 플랫폼에서 받은 압축파일 그대로)에서 학생 글끼리 같은 구간을 찾아 많이 겹친 짝부터 보여 주고, 두 글을 나란히 놓아 같은 곳을 칠하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/copycheck/dist/copycheck.html)) + CLI. 띄어쓰기·문장 부호를 바꿔도 19자 이상 같으면 반드시 찾고, 과제 안내문처럼 모두가 받은 글은 빼며, 세 사람이 나눠 가진 글은 누구를 거쳤을 수 있는지 알려 줌. 베꼈는지 판정하지 않고 같은 곳과 위치만 보여 줌, 엑셀로 받기. `simdoc`·`doctext`·`hwp5read`·`pdfpages`·`pdftext`·`zipkit`·`hanenc`·`ooxml` 묶음 |
 | [sheetdiff](crates/sheetdiff) | **엑셀 비교**: 명단·재고·정산 파일의 옛 판과 새 판에서 추가된 줄, 삭제된 줄, 바뀐 칸을 찾아 색칠한 .xlsx 보고서로 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetdiff/dist/sheetdiff.html)) + CLI. 키 열 추천, 머리글 행·열 순서 맞추기, CSV(CP949)와 엑셀 섞어 비교 |
 | [pseudocheck](crates/pseudocheck) | **가명처리 적정성 검사**: 엑셀·CSV 자료에서 나이·성별·지역·날짜 조합으로 혼자 드러나는 사람과 k명 미만 무리를 세고, 어디까지 뭉개면 k-익명성(과 l-다양성)을 맞추는지 최소 통과 조합을 모두 표로 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/pseudocheck/dist/pseudocheck.html)) + CLI. 식별자 열 지우기, 생년월일→나이, 주소 표기 흔들림, 읽지 못한 값 보고, 처리 내역 시트가 든 엑셀과 검토 보고서(.hwpx/.docx). 적정 여부는 판정하지 않음 |
 | [doccompare](crates/doccompare) | **문서 비교**: 계약서·규정·보도자료의 옛 판과 새 판(워드 .docx, 한글 .hwp·.hwpx, ODT, PDF, TXT, 붙여넣은 글을 섞어도 됨)에서 바뀐 곳을 낱말·글자 단위로 짚고, 금액·날짜·기간·비율·조항 번호 변경을 맨 위에 모아 "제5조(대금 지급) · 표 1 · 2행 3열"처럼 위치와 함께 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/doccompare/dist/doccompare.html)) + CLI. 나란히·한 줄 보기, 옮긴 문단, 변경 추적 수락·거부, PDF는 줄을 문단으로 잇고 머리말·쪽 번호를 빼고 읽음(스캔 PDF는 안내), 인쇄용 보고서·CSV. `wdiff`·`doctext`·`hwp5read`·`pdfpages`·`pdftext`·`zipkit`·`hanenc` 묶음 |
+| [piscan](crates/piscan) | **내 PC 개인정보 파일 찾기**: 폴더를 고르면 안의 엑셀(.xlsx·.xls)·한글(.hwp·.hwpx)·워드(.docx)·ODT·파워포인트(.pptx)·PDF·CSV·TXT와 ZIP 속 문서까지 열어 주민등록번호·외국인등록번호(여권·운전면허·카드·계좌번호도)가 든 파일을 찾고, '-'가 있거나 열 제목이 주민등록번호인 값은 **확실**, 13자리 숫자만 있는 값은 **확인 필요**로 나눠 가린 예시와 위치("명단 B3", "2쪽", "표 1 (3행 2열)")와 함께 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/piscan/dist/piscan.html)) + CLI. 스캔 PDF·암호 문서·손상 파일·옛 .doc·.ppt는 '읽지 못함'과 이유로 따로 알리고, 암호를 알면 넣어 다시 살펴보며(짐작하지 않음), 결과는 값을 가린 엑셀로, 고른 파일은 AES-256 암호 ZIP 사본으로 묶는다(지우지는 않음). `kpii`·`xlsxread`·`xlslegacy`·`doctext`·`hwp5read`·`pdfpages`·`pdftext`·`lockkit`·`zipkit`·`cfbkit`·`hanenc`·`ooxml` 묶음 |
 | [hwp5read](crates/hwp5read) | 한글 **.hwp(HWP 5.0) 본문 읽기** 엔진: 문단(개요 번호 1.·가.·글머리표 재구성), 표(합친 칸·캡션·표 안의 표), 머리말·꼬리말, 각주·미주, 글상자, 그림 참조를 doctext와 같은 블록 모형으로, 굵게·기울임·크기·정렬까지. 암호·배포용·DRM 문서는 판별해 안내만. 옛한글 PUA는 그대로 두고 경고. pyhwp 샘플과 옛한글 자리 뺀 일치 1.0000, 보도자료 23건 pdftotext 대조 가중 평균 0.992 |
 | [hwpconv](crates/hwpconv) | **한글(.hwp) 문서를 HWPX·워드·텍스트로**: 한컴오피스 없이 .hwp를 한글 HWPX(.hwpx), 워드(.docx), 마크다운, 텍스트로 바꾸고 문서 속 그림을 원래 파일 그대로 zip으로. 여러 파일은 zip 하나로. 표(합친 칸·표 안의 표·캡션), 굵게·기울임·밑줄·취소선·크기·글꼴, 정렬, 번호, 각주, 그림을 옮기고 빠지는 것(수식·도형·쪽 배치)은 파일마다 변환 보고서로. 암호·배포용·DRM 문서는 이유와 푸는 방법을 알리고 멈춤. 보도자료 23건을 앱 경로로 바꿔 LibreOffice·doctext로 다시 읽은 글자가 원문과 1.0000, 표 257개 행·열 일치. 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/hwpconv/dist/hwpconv.html)) + CLI. `hwp5read`·`docxwrite`·`hwpxwrite`·`zipkit` 묶음 |
 | [cfbkit](crates/cfbkit) | MS **복합 문서(CFB) 그릇** 엔진: 옛 엑셀 .xls·옛 워드 .doc·.ppt·암호 걸린 오피스 파일·한글 .hwp가 쓰는 그릇을 스트림 경로 → 바이트 맵으로 읽고 쓴다. 버전 3·4, DIFAT, 미니 스트림, 저장소 중첩, 순환·범위 밖·겹친 사슬·거짓 크기는 오류(손상된 스트림만 표시), 레드-블랙 디렉터리, 같은 입력이면 같은 바이트. LibreOffice가 cfbkit이 쓴 .xls(CSV 값)·.doc·암호 .xlsx·8 MB DIFAT 파일을 열고, 공개 시험 파일 6개를 LibreOffice와 같게 읽음. `no_std`·wasm |
@@ -374,6 +384,10 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 
 엑셀 파일을 메일·단톡방·홈페이지에 올리기 전에 [`apps/sendcheck/dist/sendcheck.html`](apps/sendcheck/dist/sendcheck.html)을 내려받아 더블클릭하고 파일을 끌어다 놓는다. 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 "보이는 곳 / 숨은 곳" 두 단으로, 숨긴·아주 숨긴 시트, 숨긴 행·열, 필터로 가린 행, `;;;` 서식, 흰 글씨, 메모와 작성자, 피벗 표에 남은 원본, 외부 링크 값, 문서 정보(작성자·회사), 사진 위치 같은 숨은 곳마다 무엇이 몇 개 있고 그중 개인정보(이름·주민번호·전화·주소 등)가 몇 건인지 가린 예시(`홍*동`, `010-****-5678`)와 함께 보여 준다. **보내도 되는 사본 만들기**를 누르면 보이는 값을 바꾸지 않는 숨은 곳은 지우고(수식이 쓰는 숨긴 시트는 남긴다), 남는 숨은 곳의 개인정보는 가린 뒤, 만든 사본을 다시 점검해 "숨은 곳의 개인정보 106건 → 0건"처럼 보여 준다. 명령줄에서는 `sendcheck check 명단.xlsx`, `sendcheck copy 명단.xlsx 명단-보내기용.xlsx`.
 
+#### 이름 넣은 단체 문자 만들기
+
+학부모·고객 명단으로 단체 문자나 메일을 보내기 전에 [`apps/mailmerge/dist/mailmerge.html`](apps/mailmerge/dist/mailmerge.html)을 내려받아 더블클릭하고 명단(.xlsx, .xls, .csv)을 끌어다 놓거나 엑셀에서 표를 복사해 붙여 넣는다. 인터넷이 없어도 되고 명단은 그 컴퓨터 밖으로 나가지 않는다. `{보호자}님, {학생}이/가 3월 현장학습에 가요.`처럼 쓰면(열 이름 단추를 누르면 `{열}`이 들어간다) 사람마다 `김영희님, 김민수가 …`, `박정우님, 이서연이 …`처럼 조사까지 맞춘 문구와 바이트(단문·장문)가 바로 보이고, 빈 칸, 받는 사람이 없거나 휴대폰 번호가 아닌 줄, 엑셀이 앞의 0을 지운 번호(`1034567890` → `010-3456-7890`), 두 번 받는 사람, 이모지처럼 문자로 가지 않는 글자가 몇 행에 있는지 나온다. **문구 고치기**는 이모지를 비슷한 기호로 바꾸거나 지우고 한 가지로 쓴 조사(`{이름}은`)를 `{이름}은/는`으로 바꾼다. **엑셀로 받기**는 받는 사람·문구·바이트·확인할 점이 한 줄씩 든 파일을 만든다. 명령줄에서는 `mailmerge check -t '{이름}님 …' 명단.xlsx`, `mailmerge make -t '…' 명단.xlsx`, `mailmerge count '문구'`.
+
 #### 공문 보내기 전 표기 점검
 
 기안하기 전에 [`apps/gongmun/dist/gongmun.html`](apps/gongmun/dist/gongmun.html)을 내려받아 더블클릭하고 한글 프로그램에서 복사한 본문을 붙여 넣는다. 인터넷이 없어도 되고 글은 그 컴퓨터 밖으로 나가지 않는다. `2026.12.9(목)`, `오후 3시`, `113,560원`, `일시 : `, 건너뛴 항목 기호, 빠진 `끝.`처럼 「행정업무운영 편람」에 어긋난 곳마다 밑줄과 이유, 근거 쪽수(2025 편람·경기도교육청 안내)를 보여 주고, **전부 고치기**를 누르면 `2026. 12. 9.(수) 15:00`, `금113,560원(금일십일만삼천오백육십원)`, `일시: `, `  끝.`으로 고친 뒤 처음 글과 비교해 보여 준다. 오전·오후 없는 `3시`처럼 사람이 판단할 것은 고치지 않고 알려 준다. 금액 한글 변환과 날짜·시각 변환 탭이 있고, 민원 문서는 존칭을 허용하는 설정이 있다. 명령줄에서는 `gongmunapp check 공문.txt`, `gongmunapp fix 공문.txt -o 고친공문.txt`.
@@ -382,9 +396,17 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 
 받은 CSV를 엑셀에서 열기 전에 [`apps/csvfix/dist/csvfix.html`](apps/csvfix/dist/csvfix.html)을 내려받아 더블클릭하고 CSV 파일을 끌어다 놓는다(여러 개, 붙여넣기도 된다). 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 "엑셀에서 바로 열면 한글이 깨지고, 14칸의 값이 바뀌어요"처럼 무엇이 몇 칸 바뀌는지와 예(`01012345678 → 1012345678`, `1234567812345678 → 1.23457E+15`, `1-2 → 날짜`)를 보여 주고, 표 미리보기에서 바뀌는 칸을 빨갛게 표시한다. **바꿔서 받기**를 누르면 번호 열은 글자로 지키고 계산할 숫자는 숫자로 남긴 엑셀 파일이 저장된다. 관공서·은행에 올릴 옛 방식(CP949) CSV, 웹용 CSV로도 받을 수 있다. 명령줄에서는 `csvfix check 고객.csv`, `csvfix convert 고객.csv`.
 
+#### 통장 입금을 명단과 맞추기
+
+학원비·회비·모임비를 받은 뒤 [`apps/depositmatch/dist/depositmatch.html`](apps/depositmatch/dist/depositmatch.html)을 내려받아 더블클릭하고, 인터넷뱅킹에서 받은 거래내역(.xls·.xlsx·CSV)과 명단(엑셀, CSV, 엑셀에서 복사해 붙여 넣은 표, 이름만 적은 줄)을 끌어다 놓는다. 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 입금자명이 이름이나 보호자 이름과 같거나 `이영희3월`, `김철수 회비`처럼 이름 옆에 흔한 말만 붙어 있으면 입금마다 누구 몫인지 이유와 함께 맞추고, 형제가 한 번에 낸 돈은 나누고 두 번에 나눠 낸 돈은 합친다. 같은 이름이 둘이거나 `하은맘`처럼 성이 빠졌거나 한 글자가 다르거나 `외1`처럼 여러 명 몫이면 틀리게 맞추지 않고 **확인 필요**로 후보와 추천을 보여 주며, 버튼 하나로 정한다. 사람마다 냄·덜 냄·더 냄·안 냄, 결과 엑셀(요약, 명단별, 입금별), 정한 입금자명을 기억한 명단을 받고, 다음 달에 그 명단을 쓰면 같은 입금이 바로 맞춰진다. 명령줄에서는 `depositmatch 거래내역.xls 명단.xlsx`.
+
 #### 다음 달 근무표 짜기
 
 [`apps/dutyroster/dist/dutyroster.html`](apps/dutyroster/dist/dutyroster.html)을 내려받아 더블클릭한다. 인터넷이 없어도 되고 이름과 요청은 그 컴퓨터 밖으로 나가지 않는다. 사람(등급, 못 하는 근무, 지난달 마지막 사흘), 근무별 필요 인원(평일·주말), 규칙(꼭/가능하면), 요청 휴무 달력을 채우고 **근무표 짜기**를 누르면 더 나은 근무표가 나올 때마다 보여 주고, 사람이 모자라면 "5일 N: 1명 부족 (필요 3명, 배정 2명)"처럼 부족한 자리를 알려 준다. 칸을 고치면 바로 다시 점검하고(빨간 테두리와 이유), 고친 칸은 고정한 채 다시 짤 수 있다. 인쇄용 엑셀과 다음 달에 다시 쓸 설정 파일로 받는다. 명령줄에서는 `dutyroster solve 병동.json`, `dutyroster xlsx 병동.json 근무표.json`.
+
+#### 공공데이터 API 응답을 엑셀로
+
+공공데이터포털(data.go.kr) 같은 오픈API에서 받은 JSON·XML 응답을 표로 볼 때 [`apps/apidata/dist/apidata.html`](apps/apidata/dist/apidata.html)을 내려받아 더블클릭하고 응답 파일을 끌어다 놓는다(쪽별로 받은 여러 파일도 한 번에, 브라우저에 뜬 응답은 복사해 붙여넣어도 된다). 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 파일마다 결과 코드, 건수, 전체 건수와 쪽을 보여 주고, 인증키가 등록되지 않았거나 하루 호출 한도·1초 요청 수를 넘은 오류 응답이 섞여 있으면 어떤 파일인지와 할 일을, 전체 건수보다 적게 모였으면 빠진 쪽이 있다고 알려 준다. 응답 안의 목록을 찾아 한 건을 한 줄로 펴고, 묶인 값은 `place.addr.road` 같은 열로, 한 건 안의 여러 값은 열마다·한 칸에·줄마다 중 골라 담는다. **엑셀로 받기**를 누르면 우편번호·코드 앞의 0과 긴 번호는 글자로, 금액·인원은 숫자로 적힌 엑셀 파일이 저장되고, 둘째 시트에 읽은 파일과 알림이 남는다. 명령줄에서는 `apidata check 응답.xml`, `apidata convert 아파트매매_p*.xml`.
 
 #### 사진 여러 장을 PDF 하나로
 
@@ -393,6 +415,10 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 #### AI 답변을 한글·워드 문서로
 
 AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`](apps/aidoc/dist/aidoc.html)을 내려받아 더블클릭하고, 답변 아래 "복사" 단추로 복사한 글(또는 답변을 끌어 선택해 복사한 화면)을 위 칸에 붙여넣는다. 미리보기에서 기본·보고서·공문 양식을 고르고 **한글 문서 받기**(.hwpx)나 **워드 문서 받기**(.docx)를 누른다. 표는 표로, 목록은 목록으로, 코드는 고정폭 글꼴로 들어가고 `**`, `#`, `|---|` 같은 기호는 남지 않는다. 공문 양식은 제목을 1. 가. 1) 항목으로 바꾸고 끝에 "끝."을 붙이며 날짜·시각·금액 표기를 고친다. 메일이나 메신저에는 **깨끗한 글로 복사**. 명령줄에서는 `aidoc hwpx 답변.md --form gongmun`.
+
+#### 주소 라벨·봉투 인쇄
+
+가정통신문·초대장·연하장을 여러 곳에 보낼 때 [`apps/labelprint/dist/labelprint.html`](apps/labelprint/dist/labelprint.html)을 내려받아 더블클릭하고 엑셀 주소록(.xlsx·.xls·CSV, 엑셀에서 복사해 붙여넣기도 된다)을 끌어 놓는다. 우편번호·주소·상세주소·받는 분 열을 알아서 찾고(틀리면 고른다), 옛 6자리 우편번호, 엑셀이 지운 앞자리 0, 주소와 시·도가 다른 우편번호, 군위군(2023년 대구)·전남광주통합특별시·인천 영종구·검단구(2026년 7월) 같은 바뀐 지역, 같은 분 두 번을 행 번호와 함께 알려 준다. 라벨지(A4 8·10·14·16·18·21·24·65칸)나 봉투를 고르고 시작 칸, 귀하·님, 우편번호 순서를 정한 뒤 미리보기를 보고 **인쇄하기**(배율 100%, 여백 없음, 머리글·바닥글 끄기). 처음에는 칸 테두리 점선을 켜고 보통 종이에 찍어 라벨지와 겹쳐 보고, 밀리면 인쇄 위치를 mm 단위로 맞춘다. 주소록은 이 컴퓨터 밖으로 나가지 않는다. 명령줄에서는 `labelprint check 주소록.xlsx`, `labelprint print --template a4-24 -o 라벨.html 주소록.xlsx`.
 
 #### 한글(.hwp) 파일을 HWPX·워드로
 
@@ -406,9 +432,17 @@ AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`]
 
 흩어진 사진 폴더를 정리할 때 [`apps/photosort/dist/photosort.html`](apps/photosort/dist/photosort.html)을 내려받아 더블클릭하고 사진 폴더를 끌어다 놓는다(파일 여러 개도 된다). 인터넷이 없어도 되고 사진은 그 컴퓨터 밖으로 나가지 않는다. 표에서 파일마다 새 이름(`2026/03/2026-03-02_143015.jpg`)과 찍은 시각의 근거(사진 정보, 동영상 정보, 파일 이름, 수정한 시각)를 확인하고, 폴더 나누기와 비슷한 사진 기준을 고른다. 똑같은 파일은 하나만 넣고, 비슷한 사진 묶음은 미리보기를 보며 남길 것을 고르거나 "추천만 넣기"를 누른다. **zip 받기**를 누르면 정리된 사본과 `정리 목록.csv`가 든 ZIP이 내려받아지고 원본은 그대로다(크롬·엣지는 폴더에 바로 쓸 수도 있다). 명령줄에서는 `photosort zip 사진폴더 -o 정리.zip`.
 
+#### 과제 서로 베낀 곳 찾기
+
+수행평가 보고서·독후감을 걷었을 때 [`apps/copycheck/dist/copycheck.html`](apps/copycheck/dist/copycheck.html)을 내려받아 더블클릭하고 학생 과제 파일을 한꺼번에 끌어다 놓는다(파일 여러 개, 폴더, 학습 플랫폼에서 받은 압축파일 모두 되고 한글·워드·PDF를 섞어도 된다). 과제 안내문처럼 모두가 받은 글은 오른쪽 칸에 놓으면 그 글과 같은 부분은 빼고 찾는다. 인터넷이 없어도 되고 학생 글은 그 컴퓨터 밖으로 나가지 않는다. 화면은 "같은 구간이 있는 짝 6쌍"처럼 결론부터 보여 주고, 짝을 누르면 두 글을 나란히 놓고 같은 구간을 칠해 **다음 구간**으로 차례로 짚는다. 띄어쓰기를 지우거나 문장 부호를 바꾼 문장도 19자 이상 같으면 찾고, 읽지 못한 파일(스캔한 PDF, 옛 .hwp 3.0 등)은 이유와 함께 따로 알린다. 베꼈는지는 판단하지 않고 같은 곳과 위치만 보여 준다. 엑셀 파일로 받는다. 명령줄에서는 `copycheck --exclude 안내문.hwp 과제/`, `copycheck --exclude 안내문.hwpx 3반.zip --xlsx 결과.xlsx`.
+
 #### 파일 이름 한꺼번에 바꾸기
 
 걷은 과제나 사진 이름을 맞출 때 [`apps/renamer/dist/renamer.html`](apps/renamer/dist/renamer.html)을 내려받아 더블클릭한다. 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 크롬·엣지에서는 **폴더 고르기**로 폴더를 고르고, 다른 브라우저는 파일을 끌어다 놓는다. "명단대로 과제 이름 맞추기"를 누르고 명렬표(.xlsx나 CSV)와 과제 이름을 넣으면 `10202_이민수_독후감.hwp`처럼 바뀔 이름이 표로 나오고, 겹치는 이름(`_2`), 명단에 없는 파일, 두 사람이 다 맞아 확인이 필요한 파일, **과제를 안 낸 사람**이 따로 보인다. 엑셀 대응표(옛 이름, 새 이름 두 열), 번호·찍은 날짜 붙이기, 복사본 표시 지우기도 규칙 줄로 쌓는다. **이름 바꾸기**를 누르면 되돌리기 목록(.csv)을 먼저 내려받고 그 폴더에서 이름을 바꾸며, "방금 바꾼 것 되돌리기"나 나중에 그 목록으로 원래 이름을 되찾는다. 다른 브라우저는 이름 바꾼 사본 zip을 받는다(원본은 그대로). 명령줄에서는 `renamer plan 요청.json 폴더`, `renamer apply 요청.json 폴더 -o 되돌리기.csv`, `renamer undo 되돌리기.csv 폴더 --apply`.
+
+#### 내 PC 개인정보 파일 찾기
+
+매달 PC 개인정보 점검을 할 때 [`apps/piscan/dist/piscan.html`](apps/piscan/dist/piscan.html)을 내려받아 더블클릭하고 **폴더 고르기**로 문서 폴더를 고른다(폴더를 끌어다 놓아도 된다). 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 "개인정보가 든 파일 17개를 찾았어요"처럼 결론부터 보여 주고, 파일마다 확실·확인 필요 건수와 `900101-1******` 같은 가린 예시, "명단 B3"·"2쪽" 같은 위치를 보여 준다. 스캔한 PDF·암호 문서·손상된 파일·옛 형식은 '읽지 못함'에 이유와 함께 모아 '0건'을 '안전'으로 읽지 않게 하고, 암호를 알면 넣어 다시 살펴본다. 결과는 값을 가린 엑셀로 저장하고, 고른 파일은 AES-256 암호 ZIP 사본으로 묶어 내려받는다(원본은 직접 지운다). 명령줄에서는 `piscan 문서폴더`, `piscan report 문서폴더 -o 결과.xlsx`, `piscan lock 명단.xlsx -o 보관.zip --password-file 암호.txt`.
 
 #### 엑셀 여러 개를 한 표로
 
@@ -425,6 +459,10 @@ AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`]
 #### 생기부 글자수와 기재 금지 사항 점검
 
 [`apps/saenggibu/dist/saenggibu.html`](apps/saenggibu/dist/saenggibu.html)을 내려받아 더블클릭하고 학교급과 학년도를 고른 뒤 세특·행특 글을 붙여 넣는다. 인터넷이 없어도 되고 학생 기록은 그 컴퓨터 밖으로 나가지 않는다. 기재요령 각주대로 센 나이스 바이트가 영역 한도까지 얼마 남았는지, 넘으면 문장 끝 어디서 자르면 되는지 보여 주고, 공인어학시험·교외상·대학명·부모 직업처럼 적지 말라는 표현에 밑줄과 기재요령 쪽수를 단다. 반 전체 엑셀·CSV를 넣으면 학생마다 점검해 넘은 칸은 빨강, 금지 의심 칸은 노랑으로 칠하고 메모를 단 결과 엑셀을 준다. 규칙은 학년도마다 바뀌므로 화면의 학년도를 확인한다. 명령줄에서는 `saenggibu --batch 3반.xlsx -o 결과.xlsx`.
+
+#### 비밀번호가 얼마나 쉬운지 보기
+
+[`apps/pwko/dist/pwko.html`](apps/pwko/dist/pwko.html)을 내려받아 더블클릭하고 비밀번호를 친다. 인터넷이 없어도 되고 비밀번호는 저장하지도 보내지도 않는다. 치는 대로 0~4점 막대와 통과 여부, 맞히려면 몇 번 시도해야 하는지가 나오고, 찾은 조각(영문 자판으로 친 한글 `dkssud` = 안녕, 이름, 생일, 전화번호, 자판 따라 치기)마다 왜 쉬운지 한국어로 알려 준다. 처음에는 가린 채로 보여 주고 **보이기**를 눌러야 글자와 "한글 자판으로 치면: 안녕950315" 같은 풀이가 나온다. 통과 기준(기본 3점)과 "한국 패턴 끄기"(zxcvbn과 같은 검사)를 고를 수 있고, 아래에서 한/영 자판을 바꿔 볼 수 있다. 엔진은 [crates/pwko](crates/pwko).
 
 #### 자리 바꾸기·모둠 나누기
 

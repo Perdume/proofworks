@@ -21,7 +21,9 @@
 #               quote` quotes exactly the bare words that dash, bash, zsh,
 #               ksh93, mksh, busybox sh or yash read as something else, of
 #               9,729 tried in each (tests/data/sh-bare-words.tsv, recorded
-#               by research/proofkit/sh-bare-words/record.py).
+#               by research/proofkit/sh-bare-words/record.py), and `sh split`
+#               finds the commands and words they find on 2,848 lines
+#               (tests/data/sh-split.tsv, by research/proofkit/sh-split).
 #             - robustness: hostile bytes never panic a check or a scan; every
 #               report is printable (no control or direction-override
 #               characters) and valid JSON or SARIF; every canonical form
@@ -37,10 +39,10 @@
 #             - documented: codecs round-trip and hit known answers; the
 #               command line keeps its exit statuses, JSON shape and messages
 #               (tests/cli.rs, tests/scan.rs); the MCP server holds a
-#               conversation in both generations of the protocol and reads
-#               nothing outside its root (tests/mcp.rs); every console
-#               example in README.md reproduces byte for byte; every
-#               developer tool runs as `proofkit <tool>` with its own
+#               conversation in both generations of the protocol, and its
+#               scan_files reads nothing outside the root (tests/mcp.rs);
+#               every console example in README.md reproduces byte for byte;
+#               every developer tool runs as `proofkit <tool>` with its own
 #               arguments, input and exit status, and its help, version and
 #               usage errors name `proofkit <tool>` (tests/tools.rs).
 #

@@ -1,0 +1,91 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//proofworks//icskit 0.1.0//KO
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:é학부모 총회~)
+BEGIN:VEVENT
+UID:39d332bf-1b05-8e58-bca0-4bd37a75b193
+DTSTAMP:20261201T000000Z
+DTSTART:20270803T011500
+DTEND:20270804T021500
+SUMMARY:\;)\,:Z·–(한학부모 총회(∑0😀똠🎄\\글 \\~똠회의
+ 한é"–\\글뷁본관 3층)글\n똠~ –한똠\,😀\,"~한🎄 
+ 👨‍👩‍👧🎄a
+LOCATION:)a\n\;é–가본관 3층🎄a뷁é:\,👨‍👩‍👧
+DESCRIPTION:\;똠글\,똠\,학부모 총회\n:~·한회의~a한– 
+ 학부모 총회~~한é본관 3층"😀é뷁회의똠\;🎄\;\\)글😀·
+ 한학부모 총회\\본관 3층"한"\;a0가\,🎄)Z:∑·뷁"∑é)
+ ·🎄뷁(·éZ뷁회의똠\n 한😀\;한회의Z∑🎄∑∑\,😀
+ 학부모 총회:0본관 3층·본관 3층🎄a\;\n~뷁한🎄)본관 3층
+ ))Z\;한:한🎄\,a가
+RRULE:FREQ=WEEKLY;COUNT=2
+TRANSP:OPAQUE
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:\;)\,:Z·–(한학부모 총회(∑0😀똠🎄\\글 \\~똠회
+ 의한é"–\\글뷁본관 3층)글\n똠~ –한똠\,😀\,"~한🎄
+  👨‍👩‍👧🎄a
+TRIGGER:-P1D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:0a042df1-78aa-85b7-85ba-25ab7906177e
+DTSTAMP:20261201T000000Z
+DTSTART:20270306T055900
+SUMMARY:é\,회의"회의\n·똠본관 3층👨‍👩‍👧Z\;뷁∑0"회
+ 의\\뷁\n\\~😀·👨‍👩‍👧\n0–:)\n학부모 총회\,학부모
+  총회본관 3층\;~
+LOCATION:–é가∑a👨‍👩‍👧본관 3층\n똠👨‍👩‍👧é
+ "글Za똠뷁똠 글본관 3층똠한~∑)뷁a\\
+DESCRIPTION:👨‍👩‍👧~글회의👨‍👩‍👧 ~∑)한a
+ 글)é한한–뷁~Z:한a·\n가😀회의학부모 총
+ 회– 회의한(👨‍👩‍👧é"글a\,0한~\\😀한 Z\,
+ \nZ회의)본관 3층한∑\n:–🎄 –"–👨‍👩‍👧👨‍👩
+ ‍👧
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:3f156cdc-dd50-8e76-92d6-b3f5c479821d
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20270404
+DTEND;VALUE=DATE:20270410
+SUMMARY::\\)(–:\n똠👨‍👩‍👧👨‍👩‍👧\,"\\
+DESCRIPTION:é글Z🎄 뷁 \né\;"뷁본관 3층회의글~(글😀(0회의
+ ∑a똠a\\\,글\n😀~😀Z~··\; a∑)한뷁:Z똠∑\;é~👨‍
+ 👩‍👧(–"·똠:∑한가회의a~😀a🎄🎄)·–똠"뷁
+ 😀글글\n"–👨‍👩‍👧👨‍👩‍👧é뷁(\;
+CATEGORIES:학부모 총회∑한가
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ik-13-3@example.com
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20270304
+DTEND;VALUE=DATE:20270307
+SUMMARY:글👨‍👩‍👧\n\\:\n회의한👨‍👩‍👧회의·" 
+ 똠\n\\\n본관 3층~0😀한뷁🎄글∑ 👨‍👩‍👧(한·–é
+ 가뷁\na\;–한Z~)\n"글\,·한\,
+LOCATION:\\·\\학부모 총회학부모 총회본관 3층똠뷁뷁👨‍
+ 👩‍👧:학부모 총회똠본관 3층학부모 총회한~∑–(\;Z  
+ ·한\nZa
+DESCRIPTION:–0(é😀∑한뷁"👨‍👩‍👧é\;😀0 🎄·
+ 똠\n\;한): 🎄본관 3층학부모 총회é∑\\∑~(:뷁a\\–\;가가
+ –:0∑학부모 총회한 )\,\\"aé회의학부모 총회
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:글👨‍👩‍👧\n\\:\n회의한👨‍👩‍👧회의·
+ " 똠\n\\\n본관 3층~0😀한뷁🎄글∑ 👨‍👩‍👧(한·–é
+ 가뷁\na\;–한Z~)\n"글\,·한\,
+TRIGGER:-PT10M
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:글👨‍👩‍👧\n\\:\n회의한👨‍👩‍👧회의·
+ " 똠\n\\\n본관 3층~0😀한뷁🎄글∑ 👨‍👩‍👧(한·–é
+ 가뷁\na\;–한Z~)\n"글\,·한\,
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

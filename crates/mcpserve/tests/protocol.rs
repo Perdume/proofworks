@@ -184,6 +184,17 @@ fn json_rpc_errors() {
         (r#"{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":3}}"#, r#"{"jsonrpc":"2.0","id":12,"error":{"code":-32602,"message":"Invalid params for tools/call: 'name' must be a string"}}"#),
         (r#"{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"add","arguments":"a=1"}}"#, r#"{"jsonrpc":"2.0","id":13,"error":{"code":-32602,"message":"Invalid params for tools/call: 'arguments' must be an object"}}"#),
         (r#"{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"nope"}}"#, r#"{"jsonrpc":"2.0","id":14,"error":{"code":-32602,"message":"Unknown tool: nope","data":{"available":["add","echo","delete_note","boom","bad_output"]}}}"#),
+        // JSON, with a value no `Json` holds: the request is refused by its id, or its sender would wait for the answer.
+        (r#"{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"echo","arguments":{"text":"caf\udce9.txt"}}}"#, r#"{"jsonrpc":"2.0","id":15,"error":{"code":-32600,"message":"Invalid Request: a string holds a \\u escape for half of a surrogate pair, which is not Unicode text"}}"#),
+        (r#"{"params":{"name":"echo","arguments":{"\uD83D\u0041":"\ud83d\ude00\\ud800"}},"method":"tools/call","id":"a","jsonrpc":"2.0"}"#, r#"{"jsonrpc":"2.0","id":"a","error":{"code":-32600,"message":"Invalid Request: a string holds a \\u escape for half of a surrogate pair, which is not Unicode text"}}"#),
+        (r#"{"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"add","arguments":{"a":-1e999,"b":"1e999"}}}"#, r#"{"jsonrpc":"2.0","id":16,"error":{"code":-32600,"message":"Invalid Request: a number is beyond the range of a 64-bit float"}}"#),
+        // An id that cannot be given back, and a line that is not JSON for another reason as well.
+        (r#"{"jsonrpc":"2.0","id":"\ud800","method":"ping"}"#, r#"{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request: a string holds a \\u escape for half of a surrogate pair, which is not Unicode text"}}"#),
+        (r#"{"jsonrpc":"2.0","id":1e999,"method":"ping"}"#, r#"{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request: a number is beyond the range of a 64-bit float"}}"#),
+        (r#"{"jsonrpc":"2.0","id":17,"method":"ping","params":{"x":"\ud800"}"#, r#"{"jsonrpc":"2.0","error":{"code":-32700,"message":"Parse error: Invalid JSON"}}"#),
+        (r#"{"jsonrpc":"2.0","id":18,"method":"ping","params":{"x":01e999}}"#, r#"{"jsonrpc":"2.0","error":{"code":-32700,"message":"Parse error: Invalid JSON"}}"#),
+        // Every request of a batch is refused; what needs no answer gets none.
+        (r#"[{"jsonrpc":"2.0","id":19,"method":"ping"},{"jsonrpc":"2.0","method":"notifications/x","params":{"r":"\ud800"}},{"jsonrpc":"2.0","id":20,"method":"ping"}]"#, r#"[{"jsonrpc":"2.0","id":19,"error":{"code":-32600,"message":"Invalid Request: a string holds a \\u escape for half of a surrogate pair, which is not Unicode text"}},{"jsonrpc":"2.0","id":20,"error":{"code":-32600,"message":"Invalid Request: a string holds a \\u escape for half of a surrogate pair, which is not Unicode text"}}]"#),
     ];
     for (line, want) in cases {
         let got = s.handle(line).unwrap_or_else(|| panic!("no reply to {line}"));
@@ -206,6 +217,8 @@ fn notifications_responses_and_blank_lines_get_no_reply() {
         r#"{"jsonrpc":"2.0","method":"no/such/notification"}"#,
         r#"{"jsonrpc":"2.0","id":5,"result":{}}"#,
         r#"{"jsonrpc":"2.0","id":6,"error":{"code":1,"message":"m"}}"#,
+        r#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1,"reason":"\ud83d"}}"#,
+        r#"{"jsonrpc":"2.0","id":5,"result":{"x":1e999}}"#,
         "",
         "\n",
         "  \r\n",

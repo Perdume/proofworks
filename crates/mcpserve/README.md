@@ -99,6 +99,7 @@ The handler only runs with arguments that passed the schema. A model that sends
 |---|---|
 | line is not JSON, or nested deeper than 128 levels | `-32700 Parse error: ...`, no `id` member |
 | not an object, `jsonrpc` not `"2.0"`, bad `id` or `method` | `-32600 Invalid Request: ...` |
+| a string with half of a surrogate pair (`"\ud800"`), or a number beyond a 64-bit float (`1e999`) | `-32600 Invalid Request: ...` with the request's `id`; in a batch, for every request of it |
 | line longer than the limit (32 MiB, `Server::max_message_bytes`) | `-32600`, the line is skipped without buffering it |
 | unknown method (e.g. `resources/list`, `subscriptions/listen`) | `-32601 Method not found: <method>` |
 | unknown tool | `-32602 Unknown tool: <name>`, `data.available` lists the tools |
@@ -157,7 +158,7 @@ Pointer (`#/properties/x: unsupported keyword "pattern"`).
   whitelist test (unsupported keywords, malformed keyword values).
 - **conversations**: modern discover → list → call; `initialize` →
   `initialized` → list → call for each legacy revision with the exact member
-  set per version; `-32022`; a 16-case JSON-RPC error table; a nesting bomb;
+  set per version; `-32022`; a 24-case JSON-RPC error table; a nesting bomb;
   notifications; batches; schema violations; three rounds of panic isolation;
   the output-schema guard; `serve()` over buffers (CRLF, blank lines, invalid
   UTF-8, oversize lines, no final newline); build-time panics for bad tool

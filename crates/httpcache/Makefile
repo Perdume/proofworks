@@ -18,13 +18,13 @@
 #               (tests/data/chromium.jsonl) agree with the RFC verdict
 #             - rfc, lint, cli and unit tests
 #
-# verify-full (needs node and npm ci of research/httpcache/oracle, plus
-# Playwright's Chromium for the browser cases; ~1 min):
-#   oracle    regenerate the corpus and re-run the library on it: both files
-#             must come out byte for byte (same as `make oracle-drift.httpcache`)
+# verify-full (needs node + npm, and network once; ~1 min):
+#   oracle    `make oracle-drift.httpcache`: the corpus and the browser cases are
+#             regenerated, the library and the pinned Chromium (ORACLE_CHROMIUM in
+#             scripts/oracle-pins.env, downloaded there) re-run on them, and all
+#             four files must come out byte for byte
 #   fresh     FRESH new random scenarios (seed SEED) through the library: the
 #             model must agree on every one
-#   chromium  re-run the browser cases in Chromium: same record
 #
 # record (not a gate): regenerate corpus, records and divergences.tsv after a
 # deliberate change.
@@ -43,7 +43,7 @@ TMP := $(or $(TMPDIR),/tmp)/httpcache-verify
 SEED ?= 2
 FRESH ?= 20000
 
-.PHONY: verify verify-full hygiene wasm test setup oracle fresh chromium record
+.PHONY: verify verify-full hygiene wasm test setup oracle fresh record
 
 verify: hygiene wasm test
 	@echo "httpcache: all quick gates passed"
@@ -67,15 +67,10 @@ test:
 setup:
 	@cd $(R) && { [ -d node_modules/http-cache-semantics ] || npm ci --ignore-scripts --no-audit --no-fund --loglevel=error; }
 
-verify-full: verify setup oracle fresh chromium
+verify-full: verify oracle setup fresh
 
 oracle:
-	@mkdir -p $(TMP)
-	cd $(R) && $(PY) -I gen.py $(TMP)/corpus.jsonl
-	@cmp -s $(TMP)/corpus.jsonl $(D)/corpus.jsonl || { echo 'httpcache: gen.py no longer produces tests/data/corpus.jsonl (make record)'; exit 1; }
-	cd $(R) && TZ=UTC $(NODE) run.js $(TMP)/corpus.jsonl $(TMP)/hcs.jsonl
-	@cmp -s $(TMP)/hcs.jsonl $(D)/hcs.jsonl || { diff $(D)/hcs.jsonl $(TMP)/hcs.jsonl | head -10; echo 'httpcache: http-cache-semantics no longer produces the committed record'; exit 1; }
-	@echo "httpcache: http-cache-semantics re-ran $$(wc -l < $(D)/corpus.jsonl) scenarios; record identical"
+	@$(ROOT)/scripts/oracle-drift.sh httpcache
 
 fresh:
 	@mkdir -p $(TMP)
@@ -84,16 +79,11 @@ fresh:
 	HTTPCACHE_CORPUS=$(TMP)/fresh.jsonl HTTPCACHE_RECORD=$(TMP)/fresh-rec.jsonl \
 	  $(CARGO) test -q --release -p httpcache --test oracle -- --nocapture 2>&1 | grep -oE '(oracle: [0-9].*|mismatches.*|test result.*)'
 
-chromium:
-	@mkdir -p $(TMP)
+# The Chromium that `oracle` downloaded, unless ORACLE_CHROMIUM_PATH names one.
+record: export ORACLE_CHROMIUM_PATH ?= $(abspath $(ROOT)/target/oracle-cache/chrome-$(shell sed -n 's/^ORACLE_CHROMIUM=//p' $(ROOT)/scripts/oracle-pins.env)/chrome)
+record: setup
+	@test -x "$$ORACLE_CHROMIUM_PATH" || { echo "httpcache: no Chromium at $$ORACLE_CHROMIUM_PATH (make oracle fetches the pinned one)"; exit 1; }
 	@cd $(C) && { [ -d node_modules/playwright ] || npm ci --ignore-scripts --no-audit --no-fund --loglevel=error; }
-	cd $(C) && $(PY) -I cases.py $(TMP)/chromium-cases.jsonl
-	@cmp -s $(TMP)/chromium-cases.jsonl $(D)/chromium-cases.jsonl || { echo 'httpcache: cases.py no longer produces tests/data/chromium-cases.jsonl (make record)'; exit 1; }
-	cd $(C) && $(NODE) run.mjs $(CURDIR)/$(D)/chromium-cases.jsonl $(TMP)/chromium.jsonl
-	@cmp -s $(TMP)/chromium.jsonl $(D)/chromium.jsonl || { diff $(D)/chromium.jsonl $(TMP)/chromium.jsonl | head -20; echo 'httpcache: Chromium no longer produces the committed record'; exit 1; }
-	@echo "httpcache: Chromium re-ran $$(($$(wc -l < $(D)/chromium.jsonl) - 1)) cases; record identical"
-
-record:
 	cd $(R) && $(PY) -I gen.py $(CURDIR)/$(D)/corpus.jsonl
 	cd $(R) && TZ=UTC $(NODE) run.js $(CURDIR)/$(D)/corpus.jsonl $(CURDIR)/$(D)/hcs.jsonl
 	cd $(C) && $(PY) -I cases.py $(CURDIR)/$(D)/chromium-cases.jsonl

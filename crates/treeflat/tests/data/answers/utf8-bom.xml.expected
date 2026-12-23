@@ -1,0 +1,20 @@
+findings:
+  low single-record-object line 0 x1: 결과가 1건이라 목록(response.body.items.item) 대신 객체 하나로 왔어요: 1행으로 읽었어요
+format: xml
+encoding: utf-8-bom
+declared: UTF-8
+record path: response.body.items.item
+records: 1
+header: resultCode=00 resultMsg=NORMAL SERVICE. totalCount=1 pageNo=1 numOfRows=10
+columns:
+  arrprevstationcnt	number
+  arrtime	number
+  nodeid	text
+  nodenm	text
+  routeid	text
+  routeno	text (code-like)
+  routetp	text
+  vehicletp	text
+rows: 1
+| arrprevstationcnt	arrtime	nodeid	nodenm	routeid	routeno	routetp	vehicletp
+| 3	235	DJB8001793	북대전IC	DJB30300002	5	간선버스	저상버스

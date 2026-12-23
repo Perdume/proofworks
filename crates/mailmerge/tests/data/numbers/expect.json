@@ -1,0 +1,15 @@
+{
+ "columns": [
+  "값",
+  "번호"
+ ],
+ "counts": {
+  "lms": 29,
+  "sms": 15,
+  "too-long": 0
+ },
+ "general": [],
+ "header_row": 1,
+ "messages": 44,
+ "to_column": "번호"
+}

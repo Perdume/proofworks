@@ -1,0 +1,7 @@
+medium control-char 8 1
+medium bad-bday 9 1
+medium bad-email 10 1
+low old-encoding 3 1
+low bare-param 5 1
+low bad-escape 6 1
+low unescaped-text 7 1

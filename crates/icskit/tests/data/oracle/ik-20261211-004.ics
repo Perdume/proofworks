@@ -1,0 +1,36 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//proofworks//icskit 0.1.0//KO
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:0~(뷁( –0
+X-WR-TIMEZONE:Asia/Seoul
+BEGIN:VTIMEZONE
+TZID:Asia/Seoul
+X-LIC-LOCATION:Asia/Seoul
+BEGIN:STANDARD
+TZOFFSETFROM:+0900
+TZOFFSETTO:+0900
+TZNAME:KST
+DTSTART:19700101T000000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:a34d37b4-e4f4-88ce-a4b1-f1692e6250f9
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20280104
+DTEND;VALUE=DATE:20280109
+SUMMARY:0글\,가한🎄😀 a본관 3층(한 가é학부모 총회(
+ 뷁~\,Z가똠é)한\n😀똠 한\\\n가
+LOCATION:본관 3층∑글한본관 3층∑∑\;~:éé한한:똠\;똠
+ 회의Z)(:"뷁본관 3층
+DESCRIPTION:\;a학부모 총회\\:~한:–~\\a한한😀 똠본
+ 관 3층똠∑~Z뷁0\né한🎄∑\\한0😀·🎄\,):\\학부
+ 모 총회∑한한\n🎄학부모 총회한:é :회의é가똠글
+ 본관 3층😀)\n(뷁뷁뷁\,🎄\;학부모 총회–\,본관 3층\n뷁
+ ∑)Z한🎄😀Z:글😀é\\ 🎄·회의\n·é본관 3층👨‍👩‍
+ 👧é회의글
+RRULE:FREQ=MONTHLY;INTERVAL=3;UNTIL=20280708
+TRANSP:TRANSPARENT
+END:VEVENT
+END:VCALENDAR

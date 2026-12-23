@@ -71,12 +71,12 @@ printf 'g\n../../g\n?y\n' | uriref 'http://a/b/c/d;p?q'
   projection; absolute references resolve to themselves (dot-normalized).
 
 - **join models**: `python::urljoin` and `go::resolve_reference` equal
-  CPython 3.13.18 and go1.24.7 on 10,421 recorded pairs each
+  CPython 3.13.18 and go1.24.13 on 10,480 recorded pairs each
   (`tests/join_corpus.rs`: hand-picked traps plus random pairs from a grammar
   of bases and references, errors included), and never panic on 300k random
   pairs. `make -C crates/uriref live` resolves fresh random pairs (seed = the
   current hour) with the `python3` and `go` on `PATH` and compares again;
-  the last run was 200,000 pairs, 0 mismatches.
+  the last run was 300,000 pairs, 0 mismatches.
 
 Oracle and generator: `research/round41/uriref/` (§5.2 corpus) and
 `research/uriref/join/` (join models).

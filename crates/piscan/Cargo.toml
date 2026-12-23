@@ -1,0 +1,38 @@
+[package]
+name = "piscan"
+version = "0.1.0"
+description = "내 PC 개인정보 파일 찾기: find the files in a folder that hold resident registration numbers and other Korean personal data (Excel, Hangul, Word, PDF, CSV, text, ZIP), say how sure each find is and which files could not be read, write a masked result workbook and an AES-256 locked ZIP copy. CLI and a WebAssembly module for the offline single-file web app (engines: kpii, doctext, hwp5read, pdftext, pdfpages, xlsxread, xlslegacy, cfbkit, lockkit, zipkit, hanenc, ooxml)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/piscan"
+publish = false
+keywords = ["pii", "korean", "privacy", "scanner", "wasm"]
+categories = ["text-processing", "command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` is also a name on crates.io, and a caret range would let the publish
+# dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+kpii = { version = "=0.1.0", path = "../kpii", default-features = false }
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+doctext = { version = "=0.1.0", path = "../doctext", default-features = false }
+hwp5read = { version = "=0.1.0", path = "../hwp5read", default-features = false }
+pdfpages = { version = "=0.1.0", path = "../pdfpages", default-features = false }
+pdftext = { version = "=0.1.0", path = "../pdftext", default-features = false }
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }
+xlslegacy = { version = "=0.1.0", path = "../xlslegacy", default-features = false }
+cfbkit = { version = "=0.1.0", path = "../cfbkit", default-features = false }
+lockkit = { version = "=0.1.0", path = "../lockkit", default-features = false }
+ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
+
+[[bin]]
+name = "piscan"
+path = "src/main.rs"
