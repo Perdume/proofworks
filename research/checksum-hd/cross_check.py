@@ -10,6 +10,11 @@
    bits (and CRC-32's known 3006 for w = 4), compared with hdsearch.
 3. Koopman's published values reproduced by hdsearch: CRC-32 and CRC-32C lists
    (and with --full Jones HD=6, ECMA HD=5).
+4. The specialised engines (crtlog, zech) against hdsearch and Koopman.
+5. hdfast against hdsearch on 32-bit CRCs, weights 4 to 12, and its --lo
+   continuation: a run over [LO, N) finds what one run over [0, N) finds,
+   and a run below the minimum finds nothing (hdfast_brute.py compares it
+   with brute force on 12 small CRCs).
 Exit 1 on any disagreement.
 """
 import itertools
@@ -172,4 +177,30 @@ n4 += same("crtlog ECMA w=4", run_l([crt, "0x42f0e1eba9ea3693", "4", "126800", "
 tot4 += 1
 n4 += same("zech Jones w=4", run_l([zech, "0xad93d23594c935a9", "4", "1626900", "4"]), 1626758 + 64)
 print(f"specialised engines: {n4}/{tot4} agree (crtlog vs hdsearch on 32-bit (x+1)^2*p15*q15, ECMA HD=5, zech Jones HD=5)")
+
+# 5. hdfast against hdsearch, and the --lo continuation
+fast = os.path.join(bindir, "hdfast")
+
+
+def fast_l(poly, width, w, n, lo=None):
+    return run_l([fast, hex(poly), str(width), str(w), str(n)] + (["--lo", str(lo)] if lo else []))
+
+
+n5 = 0
+tot5 = 0
+# bounds just above the minimum (Koopman's CRC-32 and CRC-32C rows give L_w), so
+# every run is short and finds few multiples; odd weights of CRC-32C do not exist
+cases = [(0x04C11DB7, 32, w, n) for w, n in ((4, 3010), (5, 303), (6, 206), (7, 126), (8, 92), (9, 69), (10, 56), (11, 47), (12, 45))]
+cases += [(0x1EDC6F41, 32, w, n) for w, n in ((4, 5280), (6, 212), (8, 82), (10, 55), (12, 43))]
+cases += [(0x402D00FF, 32, w, n) for w, n in ((4, 3000), (6, 400), (8, 120), (10, 80))]
+for poly, width, w, n in cases:
+    want = rust(poly, width, w, n)
+    tot5 += 1
+    n5 += same(f"hdfast poly={poly:#x} w={w} n={n}", fast_l(poly, width, w, n), want)
+    if want is not None and want - 8 > w:
+        tot5 += 3
+        n5 += same(f"hdfast --lo poly={poly:#x} w={w} [{want - 8}, {want + 3})", fast_l(poly, width, w, want + 3, want - 8), want)
+        n5 += same(f"hdfast one-degree chunk poly={poly:#x} w={w} [{want}, {want + 1})", fast_l(poly, width, w, want + 1, want), want)
+        n5 += same(f"hdfast below the minimum poly={poly:#x} w={w} n={want}", fast_l(poly, width, w, want), None)
+print(f"hdfast: {n5}/{tot5} agree (vs hdsearch on CRC-32, CRC-32C, (x+1)^2*p15*q15; --lo continuation)")
 sys.exit(1 if fails else 0)

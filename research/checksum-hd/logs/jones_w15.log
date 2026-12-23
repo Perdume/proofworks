@@ -1,0 +1,38 @@
+### 2026-12-18T07:08:13Z $ hdfast 0xad93d23594c935a9 64 15 110
+hdfast w=15 N=110 lo=14 a=7 (2+5) b=7 (2+5) kbits=19 slots=2^17 |X|=2.980e10 |Y|=2.980e10 |X_t|~56833 threads=4 avx512
+tables in 16.4s: U=5886 V=116828271 P=5886 Q=116828271 (shared with V)
+RESULT poly=0xad93d23594c935a9 width=64 w=15 N=110 L_w>=110 (none of degree < 110) secs=481.8 probes=29796772356 inserts=29796772356 candidates=3107892 kbits=19 split=2+5/2+5
+### 2026-12-18T07:16:15Z $ hdfast 0xad93d23594c935a9 64 15 116 --lo 110
+hdfast w=15 N=116 lo=110 a=7 (2+5) b=7 (2+5) kbits=20 slots=2^17 |X|=4.381e10 |Y|=1.402e10 |X_t|~41784 threads=4 avx512
+tables in 26.7s: U=6555 V=36647877 P=6555 Q=153476148
+RESULT poly=0xad93d23594c935a9 width=64 w=15 N=116 lo=110 (none of degree in [110, 116)) secs=666.1 probes=14017013704 inserts=43813786060 candidates=481450 kbits=20 split=2+5/2+5
+### 2026-12-19T07:59:51Z $ hdfast 0xad93d23594c935a9 64 15 122 --lo 116
+hdfast w=15 N=122 lo=116 a=7 (2+5) b=7 (2+5) kbits=21 slots=2^17 |X|=6.314e10 |Y|=1.933e10 |X_t|~30108 threads=4 avx512
+tables in 42.6s: U=7260 V=45316446 P=7260 Q=198792594
+RESULT poly=0xad93d23594c935a9 width=64 w=15 N=122 lo=116 (none of degree in [116, 122)) secs=1325.2 probes=19326528320 inserts=63140314380 candidates=312170 kbits=21 split=2+5/2+5
+### 2026-12-19T08:21:57Z $ hdfast 0xad93d23594c935a9 64 15 129 --lo 122
+hdfast w=15 N=129 lo=122 a=7 (2+5) b=7 (2+5) kbits=21 slots=2^17 |X|=9.453e10 |Y|=3.139e10 |X_t|~45073 threads=4 avx512
+tables in 60.8s: U=8128 V=65773806 P=8128 Q=264566400
+RESULT poly=0xad93d23594c935a9 width=64 w=15 N=129 lo=122 (none of degree in [122, 129)) secs=1643.4 probes=31385480820 inserts=94525795200 candidates=1245264 kbits=21 split=2+5/2+5
+### 2026-12-19T08:49:21Z $ hdfast 0xad93d23594c935a9 64 15 136 --lo 129
+hdfast w=15 N=136 lo=129 a=7 (2+5) b=7 (2+5) kbits=22 slots=2^17 |X|=1.384e11 |Y|=4.391e10 |X_t|~33005 threads=4 avx512
+tables in 84.2s: U=9045 V=82133877 P=9045 Q=346700277
+RESULT poly=0xad93d23594c935a9 width=64 w=15 N=136 lo=129 (none of degree in [129, 136)) secs=2966.7 probes=43906672545 inserts=138432467745 candidates=512318 kbits=22 split=2+5/2+5
+### 2026-12-19T09:38:48Z $ hdfast 0xad93d23594c935a9 64 15 143 --lo 136
+hdfast w=15 N=143 lo=136 a=7 (2+5) b=7 (2+5) kbits=22 slots=2^17 |X|=1.988e11 |Y|=6.034e10 |X_t|~47391 threads=4 avx512
+tables in 127.0s: U=10011 V=101372061 P=10011 Q=448072338
+RESULT poly=0xad93d23594c935a9 width=64 w=15 N=143 lo=136 (none of degree in [136, 143)) secs=4561.9 probes=60340956103 inserts=198773423848 candidates=2971529 kbits=22 split=2+5/2+5
+### 2026-12-19T10:54:51Z $ hdfast 0xad93d23594c935a9 64 15 151 --lo 143
+hdfast w=15 N=151 lo=143 a=7 (2+5) b=7 (2+5) kbits=23 slots=2^17 |X|=2.941e11 |Y|=9.534e10 |X_t|~35061 threads=4 avx512
+tables in 244.1s: U=11175 V=143527692 P=11175 Q=591600030
+RESULT poly=0xad93d23594c935a9 width=64 w=15 N=151 lo=143 (none of degree in [143, 151)) secs=8304.4 probes=95336305352 inserts=294109729200 candidates=1781613 kbits=23 split=2+5/2+5
+### 2026-12-19T13:13:41Z $ hdfast 0xad93d23594c935a9 64 15 159 --lo 151 --mem 14
+hdfast w=15 N=159 lo=151 a=7 (2+5) b=7 (2+5) kbits=23 slots=2^17 |X|=4.262e11 |Y|=1.321e11 |X_t|~50810 threads=4 avx512
+tables in 255.5s: U=12403 V=178154956 P=12403 Q=769754986
+RESULT poly=0xad93d23594c935a9 width=64 w=15 N=159 lo=151 (none of degree in [151, 159)) secs=11559.8 probes=132114603048 inserts=426224332248 candidates=8554704 kbits=23 split=2+5/2+5
+### 2026-12-19T22:08:46Z $ hdfast 0xad93d23594c935a9 64 15 167 --b2 5 --a2 5 --slots 20 --kbits 20
+hdfast w=15 N=167 lo=14 a=7 (2+5) b=7 (2+5) kbits=20 slots=2^20 |X|=6.063e11 |Y|=6.063e11 |X_t|~578168 threads=4 avx512
+tables in 132.3s: U=13695 V=988455798 P=13695 Q=988455798 (shared with V)
+HIT w=15 D=162 exps=0,7,17,28,30,33,63,70,87,100,111,116,118,148,162
+FOUND weight=15 count=2 min_degree=162
+RESULT poly=0xad93d23594c935a9 width=64 w=15 N=167 L_w=162 (exact: every weight-15 multiple of degree < 167 enumerated) secs=6019.7 probes=606252889440 inserts=606252889440 candidates=175183463 kbits=20 split=2+5/2+5

@@ -110,28 +110,30 @@ Longest data word (bits) with at least the given HD, from
 [`research/checksum-hd`](../../research/checksum-hd/RESULTS.md) (OP-20), which
 fills the cells that Koopman's 64-bit table
 (https://users.ece.cmu.edu/~koopman/crc/crc64.html, 2019) leaves open or gives
-only as a lower bound. `a .. b`: between `a` (exhaustive search) and `b`
-(witness). `>= a`: lower bound only. Every upper bound has a witness file.
+only as a lower bound. Every entry is exact: a witness file gives the upper
+end and an exhaustive search the lower one (for ECMA-182 up to HD 8, a proof
+without search, checked in Lean).
 
 <!-- table.py begin -->
 
 | HD | XZ / ECMA-182 | Redis / Jones | NVMe | Go ISO |
 |---:|---:|---:|---:|---:|
 | 3 | 8,589,606,850 | 18,446,744,073,709,551,551 | 18,446,744,073,709,551,551 | 18,446,744,073,709,551,551 |
-| 4 | 8,589,606,850 | 1,999,999,936 .. 12,296,205,748 | 3,279,135,603 | 2,302,312,099 |
+| 4 | 8,589,606,850 | 12,296,205,748 | 3,279,135,603 | 2,302,312,099 |
 | 5 | 126,701 | 1,626,758 | 3,838,716 | 6,082,497 |
 | 6 | 126,701 | 76,349 | 142,570 |  |
 | 7 | 65,470 | 20,947 | 12,998 |  |
 | 8 | 65,470 | 4,938 | 4,434 |  |
-| 9 | 1,339 | 1,951 | 1,015 .. 4,434 |  |
+| 9 | 1,339 | 1,951 | 1,676 |  |
 | 10 | 1,339 | 653 | 1,015 |  |
-| 11 | 460 | 463 | 337 .. 1,015 |  |
+| 11 | 460 | 463 | 522 |  |
 | 12 | 460 | 273 | 337 |  |
-| 13 | 171 | 232 .. 273 | 149 .. 337 |  |
+| 13 | 171 | 237 | 219 |  |
 | 14 | 171 | 153 | 149 |  |
-| 15 | 88 | <= 153 | <= 149 |  |
-| 16 | 88 | <= 153 | <= 149 |  |
-| 17 | <= 88 |  |  |  |
+| 15 | 88 | 105 | 120 |  |
+| 16 | 88 | 98 | 79 |  |
+| 17 | 65 |  |  |  |
+| 18 | 65 |  |  |  |
 
 <!-- table.py end -->
 

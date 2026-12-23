@@ -1,0 +1,48 @@
+### 2026-12-18T03:07:57Z $ hdfast 0xad93d23594c93659 64 14 120
+hdfast w=14 N=120 lo=13 a=6 (1+5) b=7 (2+5) kbits=16 slots=2^17 |X|=3.470e9 |Y|=5.602e10 |X_t|~52950 threads=4 avx512
+tables in 15.5s: U=7021 V=182637273 P=119 Q=182637273 (shared with V)
+RESULT poly=0xad93d23594c93659 width=64 w=14 N=120 L_w>=120 (none of degree < 120) secs=92.6 probes=56017460733 inserts=3470108187 candidates=3993015 kbits=16 split=1+5/2+5
+### 2026-12-18T03:09:30Z $ hdfast 0xad93d23594c93659 64 14 127 --lo 120
+hdfast w=14 N=127 lo=120 a=6 (1+5) b=7 (2+5) kbits=17 slots=2^17 |X|=4.925e9 |Y|=2.841e10 |X_t|~37576 threads=4 avx512
+tables in 29.1s: U=7875 V=61585377 P=126 Q=244222650
+RESULT poly=0xad93d23594c93659 width=64 w=14 N=127 lo=120 (none of degree in [120, 127)) secs=99.4 probes=28413798267 inserts=4925156775 candidates=591527 kbits=17 split=1+5/2+5
+### 2026-12-18T03:11:10Z $ hdfast 0xad93d23594c93659 64 14 134 --lo 127
+hdfast w=14 N=134 lo=127 a=6 (1+5) b=7 (2+5) kbits=17 slots=2^17 |X|=6.857e9 |Y|=3.997e10 |X_t|~52312 threads=4 avx512
+tables in 47.2s: U=8778 V=77179431 P=133 Q=321402081
+RESULT poly=0xad93d23594c93659 width=64 w=14 N=134 lo=127 (none of degree in [127, 134)) secs=140.5 probes=39966651208 inserts=6856577728 candidates=2971031 kbits=17 split=1+5/2+5
+### 2026-12-18T03:13:31Z $ hdfast 0xad93d23594c93659 64 14 141 --lo 134
+hdfast w=14 N=141 lo=134 a=6 (1+5) b=7 (2+5) kbits=18 slots=2^17 |X|=9.382e9 |Y|=5.520e10 |X_t|~35788 threads=4 avx512
+tables in 64.3s: U=9730 V=95563447 P=140 Q=416965528
+RESULT poly=0xad93d23594c93659 width=64 w=14 N=141 lo=134 (none of degree in [134, 141)) secs=190.8 probes=55195099352 inserts=9381724380 candidates=888954 kbits=18 split=1+5/2+5
+### 2026-12-18T03:16:50Z $ hdfast 0xad93d23594c93659 64 14 142 --lo 141
+hdfast w=14 N=142 lo=141 a=6 (2+4) b=7 (1+6) kbits=18 slots=2^17 |X|=9.799e9 |Y|=9.382e9 |X_t|~37379 threads=4 avx512
+
+thread 'main' (16957) panicked at /home/user/proofworks/research/checksum-hd/hdfast.rs:218:9:
+assertion failed: r < u32::MAX as u64
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+### 2026-12-18T06:02:57Z $ hdfast 0xad93d23594c93659 64 14 149 --lo 141
+hdfast w=14 N=149 lo=141 a=6 (1+5) b=7 (2+5) kbits=18 slots=2^17 |X|=1.317e10 |Y|=8.762e10 |X_t|~50249 threads=4 avx512
+tables in 100.9s: U=10878 V=135723896 P=148 Q=552689424
+RESULT poly=0xad93d23594c93659 width=64 w=14 N=149 lo=141 (none of degree in [141, 149)) secs=314.6 probes=87619167672 inserts=13172431272 candidates=5419518 kbits=18 split=1+5/2+5
+### 2026-12-18T06:08:12Z $ hdfast 0xad93d23594c93659 64 14 157 --lo 149
+hdfast w=14 N=157 lo=149 a=6 (2+4) b=7 (2+5) kbits=19 slots=2^17 |X|=1.816e10 |Y|=1.220e11 |X_t|~34641 threads=4 avx512
+tables in 28.3s: U=12090 V=168967512 P=12090 Q=23738715
+RESULT poly=0xad93d23594c93659 width=64 w=14 N=157 lo=149 (none of degree in [149, 157)) secs=670.1 probes=121967098968 inserts=18161699556 candidates=2060817 kbits=19 split=2+4/2+5
+### 2026-12-18T06:19:23Z $ hdfast 0xad93d23594c93659 64 14 165 --lo 157
+hdfast w=14 N=165 lo=157 a=6 (2+4) b=7 (2+5) kbits=19 slots=2^17 |X|=2.464e10 |Y|=1.669e11 |X_t|~46988 threads=4 avx512
+tables in 30.5s: U=13366 V=207975096 P=13366 Q=29051001
+RESULT poly=0xad93d23594c93659 width=64 w=14 N=165 lo=157 (none of degree in [157, 165)) secs=786.2 probes=166873483512 inserts=24635248848 candidates=7895919 kbits=19 split=2+4/2+5
+### 2026-12-18T06:32:29Z $ hdfast 0xad93d23594c93659 64 14 174 --lo 165
+hdfast w=14 N=174 lo=165 a=6 (2+4) b=7 (2+5) kbits=20 slots=2^17 |X|=3.411e10 |Y|=2.577e11 |X_t|~32530 threads=4 avx512
+tables in 44.4s: U=14878 V=288586047 P=14878 Q=36041955
+RESULT poly=0xad93d23594c93659 width=64 w=14 N=174 lo=165 (none of degree in [165, 174)) secs=1421.0 probes=257716917060 inserts=34110106212 candidates=3742187 kbits=20 split=2+4/2+5
+### 2026-12-18T06:56:10Z $ hdfast 0xad93d23594c93659 64 14 183 --lo 174
+hdfast w=14 N=183 lo=174 a=6 (2+4) b=7 (2+5) kbits=20 slots=2^17 |X|=4.644e10 |Y|=3.540e11 |X_t|~44293 threads=4 avx512
+tables in 52.9s: U=16471 V=356178927 P=16471 Q=44224635
+RESULT poly=0xad93d23594c93659 width=64 w=14 N=183 lo=174 (none of degree in [174, 183)) secs=1747.5 probes=353983073964 inserts=46444711677 candidates=13291487 kbits=20 split=2+4/2+5
+### 2026-12-19T23:52:19Z $ hdfast 0xad93d23594c93659 64 14 199 --lo 183 --b2 5 --a2 4 --slots 20
+hdfast w=14 N=199 lo=183 a=6 (2+4) b=7 (2+5) kbits=18 slots=2^20 |X|=7.753e10 |Y|=9.587e11 |X_t|~295739 threads=4 avx512
+tables in 86.0s: U=19503 V=835744728 P=19503 Q=62117055
+HIT w=14 D=184 exps=0,3,32,38,40,45,47,78,91,106,141,167,176,184
+FOUND weight=14 count=4 min_degree=184
+RESULT poly=0xad93d23594c93659 width=64 w=14 N=199 L_w=184 (exact: every weight-14 multiple of degree in [183, 199) enumerated) secs=1930.6 probes=958680870576 inserts=77526225777 candidates=18979484 kbits=18 split=2+4/2+5

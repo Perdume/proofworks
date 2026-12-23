@@ -23,11 +23,15 @@
 #               Python integers (verify_witnesses.py) and `checksum witness`;
 #             - orders.py: the order of x (HD=3 lengths) with a prime
 #               certificate for each polynomial;
-#             - cross_check.py: the three search programs against brute force,
-#               an independent Python search and Koopman's published values;
+#             - cross_check.py: the search programs against brute force, an
+#               independent Python search, Koopman's published values and each
+#               other (hdfast against hdsearch, and its --lo continuation);
+#             - hdfast_brute.py: hdfast against plain enumeration on 12 small
+#               CRCs (every minimum-degree multiple, both kernels);
 #             - ecma_bch.py: the facts the ECMA-182 weight-6 proof uses;
-#             - gen_known.py --check / table.py --check: src/known.rs, the
-#               README table and RESULTS.md follow from the witnesses and logs.
+#             - gen_known.py --check / table.py --check / gen_lean.py --check:
+#               src/known.rs, the README table, RESULTS.md and the Lean table
+#               rows (lean/Checksum/*.lean) follow from the witnesses and logs.
 #
 # verify-full also re-runs the shorter exact searches behind the CRC-64 table
 # (research/checksum-hd/rerun.sh quick, a few minutes) and runs oracle-drift (scripts/oracle-drift.sh checksum): the pinned
@@ -74,7 +78,9 @@ hd:
 	@echo "hd: ECMA-182 weight-6 proof: $$(grep -c '^ok' $(ROOT)/target/checksum-bch.log) premises check"
 	@python3 -I $(HD)/gen_known.py --check
 	@python3 -I $(HD)/table.py --check
+	@python3 -I $(HD)/gen_lean.py --check
 	@python3 -I $(HD)/cross_check.py $$($(HD)/build.sh)/hdsearch
+	@python3 -I $(HD)/hdfast_brute.py $$($(HD)/build.sh)/hdfast
 
 hd-full:
 	@$(HD)/rerun.sh quick

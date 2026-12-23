@@ -4,10 +4,10 @@
 #                 or an unused-variable slip fails the gate. Each lib pins the axioms of its
 #                 headline theorems with `#guard_msgs in #print axioms` (lean/README.md).
 #                 First checks that generated sources match their inputs (sortnet-networks,
-#                 medianet-sync).
+#                 medianet-sync, floatproof-sync, checksum-sync).
 LAKE ?= lake
 
-.PHONY: verify deps sortnet-networks floatproof-sync medianet-sync
+.PHONY: verify deps sortnet-networks floatproof-sync medianet-sync checksum-sync
 
 # No package dependencies: the manifest must list none.
 deps:
@@ -27,6 +27,11 @@ floatproof-sync:
 	@python3 ../crates/floatproof/tools/lean_hits.py --check
 	@python3 ../crates/floatproof/tools/lean_certs.py --check
 
-verify: deps sortnet-networks medianet-sync floatproof-sync
+# Checksum/{Ecma,Jones,Nvme,Iso}.lean are generated from research/checksum-hd/witnesses and
+# logs by gen_lean.py: fail if they are stale.
+checksum-sync:
+	@python3 -I ../research/checksum-hd/gen_lean.py --check
+
+verify: deps sortnet-networks medianet-sync floatproof-sync checksum-sync
 	@command -v $(LAKE) >/dev/null || { echo 'lean: lake not found (install elan: https://github.com/leanprover/elan; the toolchain comes from lean/lean-toolchain)'; exit 1; }
 	$(LAKE) build --wfail

@@ -1,0 +1,7 @@
+# nvme: shortest weight-8 multiple of the CRC polynomial
+# found by: hdfast 0xad93d23594c93659 64 8 1759 --lo 1570  (2026-12-18T02:41:45Z, 94.9 s)
+# degrees below 1570 were covered by the earlier runs in logs/nvme_w8.log (none found there)
+# exhaustive: every weight-8 multiple with lowest term x^0 and degree < 1759 was enumerated;
+# the minimum degree among them is 1740, so a 8-bit error is undetected from data length 1677 bits
+poly=0xad93d23594c93659 width=64 weight=8 degree=1740 bound=1759
+exps=0,95,133,142,568,761,1460,1740

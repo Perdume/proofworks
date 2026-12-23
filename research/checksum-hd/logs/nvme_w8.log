@@ -2,3 +2,21 @@
 mitm w=8 N=1079 a=3 (1+2) b=4 (2+2) kbits=12 |A|=2.082e8 |B|=5.596e10 |A_t|~50832 U-overhead=2.38e9 mode=hash-probe threads=4
 tables built in 0.0s (U_a=1078, V_a=580503, U_b=580503, V_b=580503)
 RESULT poly=0xad93d23594c93659 width=64 w=8 N=1079 L_w>=1079 (none of degree < 1079) secs=92.0 probes=55955651675
+### 2026-12-18T02:38:33Z $ hdfast 0xad93d23594c93659 64 8 1250 --lo 1079
+hdfast w=8 N=1250 lo=1079 a=3 (0+3) b=4 (1+3) kbits=13 slots=2^17 |X|=3.240e8 |Y|=4.496e10 |X_t|~39546 threads=4 avx512
+tables in 25.3s: U=1249 V=115753548 P=1 Q=323960624
+RESULT poly=0xad93d23594c93659 width=64 w=8 N=1250 lo=1079 (none of degree in [1079, 1250)) secs=51.8 probes=44958082701 inserts=323960624 candidates=1127384 kbits=13 split=0+3/1+3
+### 2026-12-18T02:39:25Z $ hdfast 0xad93d23594c93659 64 8 1401 --lo 1250
+hdfast w=8 N=1401 lo=1250 a=3 (0+3) b=4 (1+3) kbits=13 slots=2^17 |X|=4.564e8 |Y|=5.847e10 |X_t|~55707 threads=4 avx512
+tables in 35.5s: U=1400 V=132393176 P=1 Q=456353800
+RESULT poly=0xad93d23594c93659 width=64 w=8 N=1401 lo=1250 (none of degree in [1250, 1401)) secs=69.6 probes=58467830274 inserts=456353800 candidates=5508872 kbits=13 split=0+3/1+3
+### 2026-12-18T02:40:35Z $ hdfast 0xad93d23594c93659 64 8 1570 --lo 1401
+hdfast w=8 N=1570 lo=1401 a=3 (1+2) b=4 (1+3) kbits=14 slots=2^17 |X|=6.425e8 |Y|=9.217e10 |X_t|~39216 threads=4 avx512
+tables in 14.6s: U=1569 V=186166344 P=1569 Q=1230096
+RESULT poly=0xad93d23594c93659 width=64 w=8 N=1570 lo=1401 (none of degree in [1401, 1570)) secs=69.9 probes=92165071726 inserts=642520144 candidates=2267482 kbits=14 split=1+2/1+3
+### 2026-12-18T02:41:45Z $ hdfast 0xad93d23594c93659 64 8 1759 --lo 1570
+hdfast w=8 N=1759 lo=1570 a=3 (1+2) b=4 (1+3) kbits=14 slots=2^17 |X|=9.040e8 |Y|=1.451e11 |X_t|~55175 threads=4 avx512
+tables in 14.8s: U=1758 V=261470412 P=1758 Q=1544403
+HIT w=8 D=1740 exps=0,95,133,142,568,761,1460,1740
+FOUND weight=8 count=1 min_degree=1740
+RESULT poly=0xad93d23594c93659 width=64 w=8 N=1759 L_w=1740 (exact: every weight-8 multiple of degree in [1570, 1759) enumerated) secs=94.9 probes=145079220069 inserts=903990556 candidates=13099402 kbits=14 split=1+2/1+3

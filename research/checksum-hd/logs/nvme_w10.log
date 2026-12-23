@@ -2,3 +2,25 @@
 mitm w=10 N=401 a=4 (1+3) b=5 (2+3) kbits=14 |A|=1.051e9 |B|=8.322e10 |A_t|~64132 U-overhead=1.31e9 mode=hash-probe threads=4
 tables built in 0.7s (U_a=400, V_a=10586800, U_b=79800, V_b=10586800)
 RESULT poly=0xad93d23594c93659 width=64 w=10 N=401 L_w>=401 (none of degree < 401) secs=154.8 probes=83218600080
+### 2026-12-18T01:06:19Z $ hdfast 0xad93d23594c93659 64 10 430 --lo 401
+hdfast w=10 N=430 lo=401 a=4 (1+3) b=5 (1+4) kbits=15 slots=2^17 |X|=1.392e9 |Y|=3.507e10 |X_t|~42470 threads=4 avx512
+tables in 24.7s: U=429 V=340901351 P=429 Q=13067054
+RESULT poly=0xad93d23594c93659 width=64 w=10 N=430 lo=401 (none of degree in [401, 430)) secs=48.2 probes=35070906255 inserts=1391641251 candidates=1126539 kbits=15 split=1+3/1+4
+### 2026-12-18T01:07:07Z $ hdfast 0xad93d23594c93659 64 10 465 --lo 430
+hdfast w=10 N=465 lo=430 a=4 (1+3) b=5 (1+4) kbits=15 slots=2^17 |X|=1.906e9 |Y|=5.711e10 |X_t|~58181 threads=4 avx512
+tables in 39.3s: U=464 V=514831625 P=464 Q=16542064
+RESULT poly=0xad93d23594c93659 width=64 w=10 N=465 lo=430 (none of degree in [430, 465)) secs=73.3 probes=57105998257 inserts=1906472876 candidates=6430893 kbits=15 split=1+3/1+4
+### 2026-12-18T01:08:21Z $ hdfast 0xad93d23594c93659 64 10 503 --lo 465
+hdfast w=10 N=503 lo=465 a=4 (1+3) b=5 (2+3) kbits=16 slots=2^17 |X|=2.615e9 |Y|=8.502e10 |X_t|~39895 threads=4 avx512
+tables in 1.3s: U=125751 V=4416436 P=502 Q=20958500
+RESULT poly=0xad93d23594c93659 width=64 w=10 N=503 lo=465 (none of degree in [465, 503)) secs=128.7 probes=85015953758 inserts=2614572875 candidates=2220041 kbits=16 split=1+3/2+3
+### 2026-12-18T01:10:30Z $ hdfast 0xad93d23594c93659 64 10 544 --lo 503
+hdfast w=10 N=544 lo=503 a=4 (1+3) b=5 (2+3) kbits=16 slots=2^17 |X|=3.582e9 |Y|=1.258e11 |X_t|~54664 threads=4 avx512
+tables in 2.0s: U=147153 V=5578091 P=543 Q=26536591
+RESULT poly=0xad93d23594c93659 width=64 w=10 N=544 lo=503 (none of degree in [503, 544)) secs=176.8 probes=125775550473 inserts=3582439785 candidates=10985012 kbits=16 split=1+3/2+3
+### 2026-12-18T01:13:27Z $ hdfast 0xad93d23594c93659 64 10 588 --lo 544
+hdfast w=10 N=588 lo=544 a=4 (1+3) b=5 (2+3) kbits=17 slots=2^17 |X|=4.897e9 |Y|=1.848e11 |X_t|~37358 threads=4 avx512
+tables in 2.5s: U=171991 V=7001654 P=587 Q=33538245
+HIT w=10 D=586 exps=0,150,174,177,287,308,429,549,584,586
+FOUND weight=10 count=1 min_degree=586
+RESULT poly=0xad93d23594c93659 width=64 w=10 N=588 L_w=586 (exact: every weight-10 multiple of degree in [544, 588) enumerated) secs=331.9 probes=184754658759 inserts=4896583770 candidates=3875629 kbits=17 split=1+3/2+3

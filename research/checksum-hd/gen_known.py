@@ -4,17 +4,17 @@
 
 Sources: witnesses/<name>_w<w>.txt (shortest multiple of weight w, exact
 below the bound it states) and logs/<name>_w<w>.log (a weight with no
-witness yet: the largest bound N reported as "none of degree < N").
+witness yet: the largest N such that the logged runs together enumerated
+every degree below N, logcov.py).
 Weight 2 comes from orders.py (x^ord + 1). With --check, exit 1 if the file
 on disk differs from what would be written.
 """
-import glob
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gf2  # noqa: E402
+from logcov import coverage  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "crates", "checksum", "src", "known.rs")
@@ -36,7 +36,7 @@ def witness(name, w):
     for line in open(p):
         if line.startswith("poly="):
             kv = dict(x.split("=", 1) for x in line.split())
-            exact = int(kv["bound"]) > int(kv["degree"])
+            exact = int(kv["bound"]) > int(kv["degree"]) or (bound(name, w) or 0) >= int(kv["degree"])
         if line.startswith("exps="):
             # only a witness whose search covered every lower degree is exact
             return [int(x) for x in line[5:].split(",")] if exact else None
@@ -47,11 +47,8 @@ def bound(name, w):
     p = os.path.join(HERE, "logs", f"{name}_w{w}.log")
     if not os.path.exists(p):
         return None
-    best = None
-    for m in re.finditer(r"L_w>=(\d+) \(none of degree < (\d+)\)", open(p).read()):
-        n = int(m.group(2))
-        best = n if best is None else max(best, n)
-    return best
+    lo, _ = coverage(p, w)
+    return lo if lo > w - 1 else None
 
 
 def render():
