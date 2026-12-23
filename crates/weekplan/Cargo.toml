@@ -1,0 +1,19 @@
+[package]
+name = "weekplan"
+version = "0.1.0"
+description = "고교학점제 주간 시간표의 모델과 검사기: days and periods, classes, teachers and when they cannot come, special rooms, common lessons and elective blocks read from JSON; a finished timetable checked rule by rule with messages in Korean. No solver yet"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/weekplan"
+publish = false
+keywords = ["timetable", "school", "korean"]
+categories = ["algorithms"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[dependencies]
+# The JSON reader and writer.
+blockmodel = { version = "=0.1.0", path = "../blockmodel", default-features = false }
